@@ -101,6 +101,9 @@ if(STRATA_HIP_GFX906)
 endif()
 option(STRATA_ENABLE_HIP "Build the HIP targets for wave32 AMD GPUs (gfx1100, gfx1201; gfx1012/gfx1030 unvalidated)" OFF)
 option(STRATA_PREFILL_MMQ "Build the optional GGML MMQ prefill path for HIP" OFF)
+# llama.cpp PR #31751 on the pinned ggml (cmake/strata_ggml_rdna3_j32.cmake): the RDNA3 MMQ q8_0 vec-dot keeps its k01
+# loop rolled at J == 32 (no register spill; same bits). Opt-in until a build-vs-build A/B (MOD_PLAN.md section 6).
+option(STRATA_MMQ_RDNA3_J32_ROLLED "HIP prompt MMQ: llama.cpp #31751 J=32 rolled k01 loop on RDNA3 (needs STRATA_PREFILL_MMQ)" OFF)
 # The community-made AMD changes (include/strata/core/amd_community.hpp): on by default.  This option is the build half of the one
 # switch STRATA_AMD_COMMUNITY_TUNING: OFF compiles the portable signed-byte dot for gfx1010 again (the SDWA sequence of #4855).
 # The rocBLAS tables are switched at run time (STRATA_AMD_COMMUNITY_TUNING=0).
@@ -1059,6 +1062,11 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     # #313: the RDNA3 WMMA GEMMs include hip_runtime.h: AMD builds only (a CUDA build never sees this file)
     target_sources(strata_prefill PRIVATE src/prefill/wmma_gemm.cu)
   endif()
+  # STRATA_PF_GU_EXACT (opt-in at run time; android-imdad 90434843b4 / 9caad8f2bb): the experts' gate/up products for a
+  # group of experts, bit for bit rocBLAS's.  Its Tensile kernel is the code object embedded in gu_tensile_gfx1100.inc
+  # (assembled from gu_tensile_gfx1100.s, which is not built), loaded with hipModuleLoadData: no assembler step here.
+  # Every backend compiles the file (a CUDA build gets its stubs, which answer false), so prefill.cpp links everywhere.
+  target_sources(strata_prefill PRIVATE src/prefill/gu_exact.cu)
   target_include_directories(strata_prefill PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${_strata_gpu_include_directories})
   target_link_libraries(strata_prefill PUBLIC strata_engine ${_strata_gpu_blas_target} ${_strata_gpu_runtime_target})
   if(STRATA_ENABLE_CUDA)
@@ -1749,7 +1757,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(router_chain_bench PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(router_chain_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   # B6: the dense projections' time per verify row at the model's shapes, default vs STRATA_B6_MMVQ_ROWS, bitwise
-  if(STRATA_ENABLE_CUDA)
+  if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_executable(b6_mmvq_bench src/kernels/b6_mmvq_bench.cpp)
     target_include_directories(b6_mmvq_bench PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(b6_mmvq_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
@@ -1903,7 +1911,8 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_include_directories(rdna_mmvq_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(rdna_mmvq_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
     add_test(NAME rdna_mmvq_parity COMMAND rdna_mmvq_parity)
-    set_tests_properties(rdna_mmvq_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    # the sweep goes to 32 columns; the kernel takes 17..32 only with this (default limit 16): 193 false FAILs without it
+    set_tests_properties(rdna_mmvq_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT "STRATA_RDNA_KQ_MAXCOLS=32")
   endif()
   if(STRATA_HIP_GFX906)
     # the S6 router (STRATA_HIP_ROUTER_FAST=1 on gfx906) against the portable kernel, bitwise, on wave64
@@ -2928,6 +2937,29 @@ if(STRATA_NATIVE_EXPERTS)
         list(APPEND _strata_mmq_sources "${_strata_tq_overlay_dir}/template-instances/mmq-instance-${_t}.cu")
       endforeach()
     endif()
+    set(_strata_j32_on OFF)
+    if(STRATA_MMQ_RDNA3_J32_ROLLED)
+      # #31751: every MMQ instance compiles from an overlay whose mmq-vec-dot.cuh keeps the J == 32 k01 loop rolled
+      include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/strata_ggml_rdna3_j32.cmake)
+      set(_strata_j32_dir "${CMAKE_BINARY_DIR}/ggml-rdna3-j32")
+      set(_strata_j32_from "${_strata_mmq}")
+      set(_strata_j32_types ${_strata_mmq_types})
+      if(_strata_mmq_tq_overlay)
+        set(_strata_j32_from "${_strata_tq_overlay_dir}")
+        list(APPEND _strata_j32_types tq2_t tqk6 tqk7 tqp5 tqp6 tqp7)
+      endif()
+      strata_ggml_rdna3_j32("${_strata_mmq}" "${_strata_j32_from}" "${_strata_j32_dir}" ${_strata_j32_types})
+      if(STRATA_RDNA3_J32_OK)
+        list(FILTER _strata_mmq_sources EXCLUDE REGEX "/template-instances/mmq-instance-[a-z0-9_]+[.]cu$")
+        foreach(_t IN LISTS _strata_j32_types)
+          list(APPEND _strata_mmq_sources "${_strata_j32_dir}/template-instances/mmq-instance-${_t}.cu")
+        endforeach()
+        set(_strata_j32_on ON)
+        message(STATUS "RDNA3 J=32 MMQ (llama.cpp #31751): overlay in ${_strata_j32_dir}")
+      else()
+        message(WARNING "STRATA_MMQ_RDNA3_J32_ROLLED is on but the overlay could not be written: the pinned MMQ is used")
+      endif()
+    endif()
     set_source_files_properties(${_strata_mmq_sources} PROPERTIES LANGUAGE HIP)
     # moe_fused.cu is Strata's own CUDA-shaped source: it takes the HIP compat headers, ggml's MMQ sources do not
     set_source_files_properties(src/prefill/moe_fused.cu src/prefill/moe_fused_iq.cu src/prefill/moe_f16_kq.cu
@@ -2938,6 +2970,10 @@ if(STRATA_NATIVE_EXPERTS)
       PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     if(_strata_mmq_tq_overlay)
       target_include_directories(strata_mmq BEFORE PRIVATE ${_strata_tq_overlay_dir} ${_strata_tq_overlay_dir}/include)
+    endif()
+    if(_strata_j32_on)
+      target_include_directories(strata_mmq BEFORE PRIVATE ${_strata_j32_dir})   # added last with BEFORE: first on the path
+      target_compile_definitions(strata_mmq PRIVATE STRATA_MMQ_RDNA3_J32=1)
     endif()
     target_compile_definitions(strata_mmq PRIVATE GGML_USE_HIP=1)
     if(STRATA_MMQ_KQUANTS)
@@ -3121,7 +3157,7 @@ if(STRATA_ENABLE_CUDA AND STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_
   target_link_libraries(hit_cpu_order_parity PRIVATE strata_kernels strata_kernels_cpu ${_strata_gpu_runtime_target})
 endif()
 
-# bench/TEST_PLAN.md 4.2 probes (tools/pancake/probes/): OFF by default, never part of "all"; each has its build line in
+# MOD_PLAN.md section 5 "Probes before ports" probes (tools/pancake/probes/): OFF by default, never part of "all"; each has its build line in
 # its header.  q2_rows_bench = 4.2.4 (x86 CPU, no engine), empty_grid_probe = 4.2.1 (HIP build, needs a GPU to run).
 option(STRATA_BUILD_PROBES "Add the 4.2 probe targets (q2_rows_bench, empty_grid_probe) to the build graph" OFF)
 if(STRATA_BUILD_PROBES)

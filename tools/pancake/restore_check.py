@@ -17,7 +17,7 @@ conversation to disk) and a server restart before "follow-up" (QUIT hands what i
 main turn after the first resumes from a state read back from disk; its answers must match the "reread" arm, and the
 engine log must show the tier writing and reading back.
 
-    python tools/pancake/restore_check.py [--preset flashnext-iq2_xs-hip] [--port 18437] [--max-tokens 96] [--disk] [--tool-boundary]
+    python tools/pancake/restore_check.py [--preset retired/flashnext-iq2_xs-hip] [--port 18437] [--max-tokens 96] [--disk] [--tool-boundary]
                                           [--control] [--teacher-forced] [--out FILE.json]
     python tools/pancake/restore_check.py --analyze FILE.json [--control-from OTHER.json]     (offline, no engine)
     python tools/pancake/restore_check.py --simulate FILE.json [...]                          (offline, no engine)
@@ -277,7 +277,7 @@ def compare(arms, reread):
 ALPHA = 0.05            # one-sided level of the divergence-rate test
 BUG_POS = 3             # a run must be able to flag a cache arm that splits from the re-read arm here (text unit) in every turn
 TOP_LOGPROBS = 5        # --teacher-forced: alternatives listed per token (the flip check needs both tokens of a split listed)
-LP_TOL = 0.05           # nats, UNCALIBRATED (pancake-docs/batch4/equiv-gate.md): below this a logprob difference is float noise
+LP_TOL = 0.05           # nats, UNCALIBRATED (TEST_LEDGER.md): below this a logprob difference is float noise
 LP_NOISE_FACTOR = 2.0   # a cache arm may deviate this many times as far as the control did
 MIN_LP_TOKENS = 32      # shared tokens over the hit turns below which the logprob check cannot clear an arm
 UNIT = re.compile(r"\w+|\s+|[^\w\s]")   # the saved runs hold text, not token ids: positions count these pieces (about one token each)
@@ -556,7 +556,7 @@ def judge(a, arms, reread, control, idle):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--preset", default="flashnext-iq2_xs-hip",
+    ap.add_argument("--preset", default="retired/flashnext-iq2_xs-hip",
                     help="configs/pancake preset (the exact HIP preset keeps decoding deterministic)")
     ap.add_argument("--port", type=int, default=18437)
     ap.add_argument("--max-tokens", type=int, default=96,

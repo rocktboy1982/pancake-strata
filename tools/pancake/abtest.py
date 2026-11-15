@@ -24,7 +24,7 @@ Spec (JSON):
 
     python tools/pancake/abtest.py SPEC.json --out bench/results/<day>-<name>.jsonl [--reps 3] [--max-load 1.0]
 
-Test tiers (bench/TEST_PLAN.md "How every test runs"):
+Test tiers (MOD_PLAN.md section 2):
   --tier screen   one A B pass, cases short + edit, 2 requests per case in the same server; verdict per arm:
                   promote (>= +2% on a case, no case below -3%) or drop.  Minutes per arm.  Use it first, always.
                   The long* cases are dropped (tens of seconds per read, and the plain screens judge decode), except the longdec*
@@ -874,7 +874,9 @@ def text_check(results, arms, cases):
         at = [res.get("texts", {}) for res in results.get(a, [])]
         if not at:
             continue
-        same = all(t.get(c) == bt[0].get(c) for t in at for c in cases if c in bt[0])
+        # any base pass may be the reference: a case whose base text differs between base passes is placement-dependent, and an arm
+        # that equals one of them is as exact as the base is with itself
+        same = all(t.get(c) in [b.get(c) for b in bt] for t in at for c in cases if c in bt[0])
         print(f"  {a:20s} {'identical on every case -> exact' if same else 'DIFFERENT text -> lossy or placement-dependent: quality gate'}")
 
 

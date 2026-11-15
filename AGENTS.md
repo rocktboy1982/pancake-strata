@@ -3,24 +3,54 @@
 `pancake-strata` is a performance fork of [Strata](https://github.com/Niko1221/Strata): measured kernels, cache and
 scheduling changes, and a benchmark suite on top of the upstream engine, app and terminal. Work here is engine-first;
 the app and terminal are inherited and change rarely. Target: single-user agent serving on an RX 7900 XT 20 GB
-(HIP/gfx1100, Linux) and an RTX 3060 12 GB (CUDA/sm_86). Daily models: Qwen3.8-Flash-Next (IQ2_XS, Q2_0) and
+(HIP/gfx1100, Linux) (the RTX 3060 12 GB, CUDA/sm_86, was removed 2026-11-08; CUDA stays buildable). Daily models: Qwen3.8-Flash-Next (IQ2_XS, Q2_0) and
 Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
+
+## Documentation rules (owner, 2026-11-15) - read first, apply always
+
+1. **Three files hold all fork knowledge.** Only these are maintained, at the repository root:
+
+   | file | what goes in it | when to update |
+   |---|---|---|
+   | `MOD_PLAN.md` | what the daily preset runs (with test ids), decisions waiting for the owner, the GPU queue, code to write, defects, parked items, the do-not-repeat list, architecture facts | whenever a decision, status or priority changes |
+   | `TEST_LEDGER.md` | one row per test ever run: next free id `T-nnn` in its area table; date, item, spec, hw, tier/reps, numbers per case, exact/text, verdict, archive path | in the same commit as every run, including no-gain, aborted and offline runs |
+   | `LEADS.md` | every unported idea (fork commit, upstream PR, paper, hardware note) with the author number and whether our tree has it | when a new idea is found; a chosen lead moves to MOD_PLAN.md |
+
+2. **Never create another document**, in any folder, from any agent or tool: no reports, notes, status, findings,
+   night results, analyses, plans, design notes or summaries (no `*_REPORT.md`, `NIGHT_RESULTS_*.md`, `pancake-docs/*.md`,
+   `docs/*` fork notes). If you are about to write one, put its content into the right one of the three files instead.
+3. **Allowed besides the three:** `AGENTS.md` (these rules), `README.md` (reader-facing summary that points to the three
+   files), specs in `bench/specs/`, raw machine output in `bench/results/<date>-<name>/` and
+   `pancake-docs/research/bench/` (files the tools write: jsonl, json, stdout, summaries; no hand-written prose), and code
+   comments. Inherited upstream `docs/` stays as upstream has it. One generated view is allowed: `plan.html` (the
+   filterable plan board: plan items by status, every test by verdict, the full plan). Never edit it by hand; rebuild it
+   with `python3 tools/pancake/plan_page.py` and commit it in the same commit as every change to MOD_PLAN.md or
+   TEST_LEDGER.md, so it never goes stale.
+4. **Cite only the three files** (and specs / raw archives) in code comments, spec notes, commit messages and docs:
+   tests by id (`TEST_LEDGER.md T-123`), plan items by section (`MOD_PLAN.md section 5`), ideas as `LEADS.md`. Never cite a
+   deleted document or an old commit's file.
+5. **Every claim needs a ledger row.** Do not state a number that is not in TEST_LEDGER.md or in a raw archive.
+6. **Keep the three in step:** a test result goes to TEST_LEDGER.md, its decision to MOD_PLAN.md (sections 3-5), and a
+   lead that got tested moves out of LEADS.md into MOD_PLAN.md / TEST_LEDGER.md.
+7. **Ledger ids are taken at commit time.** Several agents append rows (Windows box, Linux box). Right before committing,
+   `git fetch` and merge `port/rdna3-decode`, then give each new row the next free `T-nnn` after the highest id in the
+   merged TEST_LEDGER.md; on a merge conflict in the ledger keep both sides in id order and renumber your own rows, never
+   the other agent's.
+8. **Every lead is followed (owner, 2026-11-15).** Port each lead from LEADS.md and from the forks as a default-off
+   `STRATA_*` switch (byte-identical default, classified in `conversation_disk_env.def`), build, `ctest`, add an A/B spec
+   for the night queue, and record the result. Never drop a lead because reasoning says it will not help here ("our preset
+   does not use that path", "attention is < 1%", "pcie-frac is 0", "large port"): test, never judge by reading. Only
+   hardware this box does not have (two GPUs, CUDA sm_86) is parked, and it stays in LEADS.md.
 
 ## Where the truth lives
 
-- `README.md` - measured results (§2), how it works (§5), `STRATA_*`/flag census (§6), subsystem walkthrough (§7),
-  build/run (§8), credits (§9).
-- `PANCAKE_STATUS.md` - what is built and tested now, and what runs next; `MOD_PLAN.md` - the authoritative plan,
-  the night queue, and the "not adopted" ledger (closed decisions, plus the trigger to reopen parked ones). The plan
-  can list an item and still forbid starting it (Phase 18: no start until researched and the plan is reviewed).
-- `pancake-docs/` - the fork's long-form record; start at `pancake-docs/research/README.md` for the topic reports.
-  `docs/` is mostly inherited upstream, but fork findings live there too (`docs/PANCAKE_FINDINGS.md`,
-  `docs/QUANTS.md`), as do the shared references (`docs/AI_REFERENCE.md`, `docs/DETAILS.md`, `docs/AMD_HIP.md`,
-  `docs/WINDOWS_CUDA_SM75.md`).
-- `reports/` holds root-relative copies of the research `report.md` files; when you edit one, sync its copy (same
-  text, links differ).
-- `bench/results/<date>-<name>/` - raw evidence (`README.md`, `REPORT.md`, `.jsonl`/`.json` rows); the running test
-  and findings ledger is `docs/PANCAKE_FINDINGS.md`. Do not claim a number that is not there or that you measured.
+- `MOD_PLAN.md`, `TEST_LEDGER.md`, `LEADS.md` - see the rules above.
+- `README.md` - reader-facing: measured results (section 2), how it works, switch census (section 6), build/run
+  (section 8), credits (section 9).
+- Raw evidence: `bench/specs/`, `bench/results/<date>-<name>/`, `pancake-docs/research/bench/` (result archives, run
+  scripts, night-queue logs), `bench/quality/`, `bench/prefetch/`.
+- `docs/` is inherited upstream; the kept shared references are `docs/QUANTS.md`, `docs/AI_REFERENCE.md`,
+  `docs/DETAILS.md`, `docs/AMD_HIP.md`, `docs/MODELS.md`.
 
 ## Layout
 
@@ -38,7 +68,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
 
 `main` is the default/release line. Engine work lives on topic branches (`dev/*`, `work/*`, `feat/*`, for example
 `dev/p17/integration`). New work starts from the base named by the active MOD_PLAN phase (Phase 18 workers branch from
-`port/rdna3-decode` and merge back there), not blindly from `main`. Run `git branch -r` and read `PANCAKE_STATUS.md`
+`port/rdna3-decode` and merge back there), not blindly from `main`. Run `git branch -r` and read `MOD_PLAN.md`
 before assuming a switch or feature exists.
 
 ## Build
@@ -65,7 +95,7 @@ cmake --build build-cuda --target strata strata-poly -j8
   paths to `/build-hip/`.
 - CMake fetches the pinned llama.cpp revision; for an offline build pass `-DSTRATA_GGML_DIR=<checkout>`.
 - Never enable CUDA and HIP in one build. `strata-poly` is CUDA-only.
-- Windows: the documented path is CUDA (`docs/WINDOWS_CUDA_SM75.md`). `build_matrix.sh`, `abtest.py` (reads
+- Windows: the documented path is CUDA (README section 8 (recipe: MOD_PLAN.md section 10)). `build_matrix.sh`, `abtest.py` (reads
   `/proc`), `test_phase.sh`, `night_queue.py` and the other `.sh` gates are Linux-only; use WSL for measurement work.
 
 ## Tests
@@ -107,7 +137,8 @@ python -m pytest tests/terminal
   machine, marks noisy runs and repeats them; it refuses to start beside a running engine/server (exit 3).
 - Judge speed changes only by paired A/B, never one run:
   `python tools/pancake/abtest.py SPEC.json --out bench/results/<day>-<name>.jsonl`. Run 1 is warm-up and is
-  discarded; keep the second pass. Promotion bar: >= 2% end to end (>= 3% for lossy). Start with `--tier screen`;
+  discarded; keep the second pass. Screen: promote from 0% up, drop if any case is below -3% (owner rule 2026-11-13); decide at confirm with the bar
+  >= 2% end to end (>= 3% for lossy). Start with `--tier screen`;
   confirm with `--block 3 --warmup 1 --outlier robust --reclaim-max 3 --reps 9`.
 - Lossy arms also need `tools/pancake/quality_gate.py` (token forcing); for close variants use
   `tools/pancake/task_gate.py` (KLD/top-1 agreement alone does not predict task score).
@@ -115,10 +146,9 @@ python -m pytest tests/terminal
   `--flags` that this fork does not read (a 2026-11-12 audit dropped `STRATA_MTP_DRAFT_ALL` from spec 34 as an inert
   arm this way). An arm that is not in `conversation_disk_env.def` or parsed in `generate.cpp`/`serve` is a no-op, not
   a test.
-- Specs live in `bench/specs/`; results go to `bench/results/<date>-<name>/`, and night outcomes plus owner
-  decisions to `pancake-docs/NIGHT_RESULTS_<date>.md` / `pancake-docs/PRESET_BUNDLES.md`. Update
-  `PANCAKE_STATUS.md` / `MOD_PLAN.md` when a result changes the plan; daily presets can differ from engine defaults
-  by owner decision.
+- Specs live in `bench/specs/`; raw results go to `bench/results/<date>-<name>/`. Every run (including no-gain and
+  aborted ones) gets a row in `TEST_LEDGER.md`; a result that changes a decision updates `MOD_PLAN.md` (sections 3-5).
+  Daily presets can differ from engine defaults by owner decision.
 - GPU-heavy plans run through `tools/pancake/night_queue.py` (plan in `night_queue_plan.json`; `--dry-run` first) or
   `tools/pancake/test_phase.sh` on a quiet night, not during the day.
 - The tools parse the engine's own log lines (prompt/decode tok/s, park/restore/skip). Do not remove or reword them
@@ -137,8 +167,8 @@ python -m pytest tests/terminal
   to the owner's `/home/dan/...` paths, so set `STRATA_DATA` and `MODELS` on another machine.
 - Model-pack recommendation policy: ISTA-DASLab -> Unsloth -> Gyro -> others, only a pack that fits the model and
   card; honor an explicit user choice.
-- When adopting code or an idea from another project, add the credit in README §9 and
-  `pancake-docs/RESEARCH_AND_FINDINGS.md` §4 in the same commit.
+- When adopting code or an idea from another project, add the credit in README §9 in the same commit (fork, commit,
+  author numbers), and mark the lead in `LEADS.md`.
 
 ## Claims and docs
 
@@ -146,7 +176,7 @@ python -m pytest tests/terminal
   model/quant, preset and measurement; no claim without a measurement.
 - Label conclusions drawn from reading code (not reproduced) as "unconfirmed static analysis"
   (`CONTRIBUTING.md`); never present fake-engine or fixture results as hardware measurements.
-- In `pancake-docs/research/`, label claims `[code]`, `[measured]`, `[paper]`, `[derived]` or `[unverified]`.
+- In `LEADS.md`, label claims `[code]`, `[measured]`, `[paper]`, `[derived]` or `[unverified]`.
 - Keep passed / failed / not run separate when reporting validation.
 
 ## Contributing
