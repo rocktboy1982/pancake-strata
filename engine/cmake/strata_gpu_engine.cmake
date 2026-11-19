@@ -97,6 +97,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/dflash2.cu
                           src/kernels/cuda/iq_kernels.cu
                           src/kernels/cuda/rdna_gr.cu
+                          src/kernels/cuda/rdna_gr_q8.cu
                           src/kernels/cuda/rdna_mmvq.cu
                           src/kernels/cuda/megakernel_gdn.cu
                           src/kernels/cuda/vhead_bitplane.cu
@@ -792,6 +793,22 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(rdna_gr_parity rdna_gr_parity_q8 PROPERTIES ENVIRONMENT "STRATA_GR_RDNA=0")
     set_tests_properties(rdna_gr_parity_q8_fused PROPERTIES ENVIRONMENT "STRATA_GR_RDNA=0;STRATA_GR_FUSED=1")
     set_tests_properties(rdna_gr_parity rdna_gr_parity_q8 rdna_gr_parity_q8_fused PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    # pancake's int8 + fp16-scale hyper-connection read (rdna_gr_q8.cu, STRATA_GR_RDNA_Q8; ported at owner order, default off) against the
+    # default read: the int8 read, its int8-activation A8 form, A8 with the inject rows in their own blocks (STRATA_GR_INJ_UP), and that
+    # in one fused launch (skipped to the two-launch read where the grid is not co-resident: always on Windows)
+    add_executable(rdna_gr_q8_parity src/kernels/rdna_gr_q8_parity.cpp)
+    target_include_directories(rdna_gr_q8_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(rdna_gr_q8_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME rdna_gr_q8_parity COMMAND rdna_gr_q8_parity)
+    add_test(NAME rdna_gr_q8_parity_a8 COMMAND rdna_gr_q8_parity --tol 3e-2)
+    add_test(NAME rdna_gr_q8_parity_a8_injup COMMAND rdna_gr_q8_parity --tol 3e-2)
+    add_test(NAME rdna_gr_q8_parity_a8_fused COMMAND rdna_gr_q8_parity --tol 3e-2)
+    set_tests_properties(rdna_gr_q8_parity PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=0;STRATA_GR_INJ_UP=0;STRATA_GR_FUSED=0")
+    set_tests_properties(rdna_gr_q8_parity_a8 PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=1;STRATA_GR_INJ_UP=0;STRATA_GR_FUSED=0")
+    set_tests_properties(rdna_gr_q8_parity_a8_injup PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=1;STRATA_GR_INJ_UP=1;STRATA_GR_FUSED=0")
+    set_tests_properties(rdna_gr_q8_parity_a8_fused PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=1;STRATA_GR_INJ_UP=1;STRATA_GR_FUSED=1")
+    set_tests_properties(rdna_gr_q8_parity rdna_gr_q8_parity_a8 rdna_gr_q8_parity_a8_injup rdna_gr_q8_parity_a8_fused
+                         PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   endif()
 
   add_executable(dequant_s2_parity src/kernels/dequant_s2_parity.cpp)
