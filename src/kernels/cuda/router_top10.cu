@@ -52,9 +52,11 @@
 //     comparisons and that is the right trade here: n = 512, every comparison is independent, and the old
 //     version was O(k*n) with a serial `exp` inside.
 #include "strata/kernels/router_top10.hpp"
+#include "strata/kernels/sampler_f32.hpp"
 
 #include <cuda_runtime.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -184,6 +186,210 @@ __global__ void router_top10_kernel(const float* __restrict__ logits, int n_toke
         for (int i = 0; i < k; ++i)
             weights[(size_t) t * k + i] = (float) ((double) weights[(size_t) t * k + i] / sc);
     }
+}
+
+
+// ---- STRATA_ROUTER_F32=1 (sampler_f32.hpp, LEADS.md Part U U2b): f32 CLONES of router_top10_kernel and of the HIP fast kernel.  NEW kernels: the f64 ones
+// above and below are not touched.  Softmax in f32 (expf, f32 sums, 1 / sum in f32), p = e * inv in f32, the SAME selection (the largest p, the LOWEST index
+// on a tie), the renormalisation sum and divide in f32 with ggml's 2**-14 clamp.  Not bit-equal to the f64 kernels (p can differ by an ulp or two, so two
+// experts whose logits differ by a few ulp can swap ranks); LOSSY by class.  No f64 instruction in either kernel.
+__global__ void router_top10_f32_kernel(const float* __restrict__ logits, int n_tokens, int n_expert, int k,
+                                        int* __restrict__ ids, float* __restrict__ weights) {
+    extern __shared__ unsigned char s_raw[];
+    const size_t taken_bytes = ((size_t) n_expert + 15u) & ~(size_t) 15u;
+    unsigned char* s_taken = s_raw;
+    float* s_ex = (float*) (s_raw + taken_bytes);
+    float* s_p = s_ex + n_expert;
+    __shared__ float s_red[RT_MAX_THREADS / 32];
+    __shared__ int s_rid[RT_MAX_THREADS / 32];
+    __shared__ float s_sum;
+
+    const int t = blockIdx.x;
+    if (t >= n_tokens) return;
+    const int tid = threadIdx.x;
+    const int nt = blockDim.x;
+    const float* l = logits + (size_t) t * n_expert;
+
+    float mx = -INFINITY;
+    for (int e = tid; e < n_expert; e += nt) mx = fmaxf(mx, l[e]);
+    for (int off = 16; off > 0; off >>= 1) mx = fmaxf(mx, __shfl_down_sync(0xffffffffu, mx, off));
+    if ((tid & 31) == 0) s_red[tid >> 5] = mx;
+    __syncthreads();
+    if (tid < 32) {
+        const int nw = (nt + 31) >> 5;
+        float v = (tid < nw) ? s_red[tid] : -INFINITY;
+        for (int off = 16; off > 0; off >>= 1) v = fmaxf(v, __shfl_down_sync(0xffffffffu, v, off));
+        if (tid == 0) s_red[0] = v;
+    }
+    __syncthreads();
+    mx = s_red[0];
+
+    for (int e = tid; e < n_expert; e += nt) s_ex[e] = expf(l[e] - mx);
+    __syncthreads();
+    if (tid == 0) {   // ascending, one thread, as the f64 kernel (the order is fixed, so the result does not depend on the block size)
+        float sum = 0.0f;
+        for (int e = 0; e < n_expert; ++e) sum += s_ex[e];
+        s_sum = sum;
+    }
+    __syncthreads();
+    const float inv = 1.0f / s_sum;
+    for (int e = tid; e < n_expert; e += nt) s_p[e] = s_ex[e] * inv;
+    __syncthreads();
+
+    for (int e = tid; e < n_expert; e += nt) s_taken[e] = 0;
+    __syncthreads();
+    for (int i = 0; i < k; ++i) {
+        float bv = -INFINITY;
+        int bi = n_expert;
+        for (int e = tid; e < n_expert; e += nt) {
+            if (s_taken[e]) continue;
+            const float pe = s_p[e];
+            if (pe > bv) { bv = pe; bi = e; }
+        }
+        for (int off = 16; off > 0; off >>= 1) {
+            const float ov = __shfl_down_sync(0xffffffffu, bv, off);
+            const int oi = __shfl_down_sync(0xffffffffu, bi, off);
+            if (ov > bv || (ov == bv && oi < bi)) { bv = ov; bi = oi; }
+        }
+        if ((tid & 31) == 0) { s_red[tid >> 5] = bv; s_rid[tid >> 5] = bi; }
+        __syncthreads();
+        if (tid < 32) {
+            const int nw = (nt + 31) >> 5;
+            float v = (tid < nw) ? s_red[tid] : -INFINITY;
+            int ix = (tid < nw) ? s_rid[tid] : n_expert;
+            for (int off = 16; off > 0; off >>= 1) {
+                const float ov = __shfl_down_sync(0xffffffffu, v, off);
+                const int oi = __shfl_down_sync(0xffffffffu, ix, off);
+                if (ov > v || (ov == v && oi < ix)) { v = ov; ix = oi; }
+            }
+            if (tid == 0 && ix < n_expert) {
+                ids[(size_t) t * k + i] = ix;
+                weights[(size_t) t * k + i] = v;
+                s_taken[ix] = 1;
+            }
+        }
+        __syncthreads();
+    }
+    __syncthreads();
+    if (tid == 0) {
+        float s = 0.0f;
+        for (int i = 0; i < k; ++i) s += weights[(size_t) t * k + i];
+        const float sc = fmaxf(s, 6.103515625e-05f);       // 2**-14
+        for (int i = 0; i < k; ++i) weights[(size_t) t * k + i] = weights[(size_t) t * k + i] / sc;
+    }
+}
+
+// The fast kernel's shape in f32 (wave 0 selects with p in registers; the renormalisation from registers).  The sum is a per-thread chain then a warp
+// butterfly then the warps in order, all f32: no bracket and no serial fallback (they exist to reproduce an f64 serial sum bit for bit; here the sum is f32).
+__global__ void router_top10_fast_f32_kernel(const float* __restrict__ logits, int n_tokens, int n_expert, int k,
+                                             int* __restrict__ ids, float* __restrict__ weights) {
+    extern __shared__ unsigned char s_raw[];
+    float* s_ex = (float*) s_raw;
+    __shared__ float s_red[RT_MAX_THREADS / 32];
+    __shared__ float s_fred[RT_MAX_THREADS / 32];
+    const int t = blockIdx.x;
+    if (t >= n_tokens) return;
+    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
+    const int nt = blockDim.x, nw = (nt + 31) >> 5;
+    const float* l = logits + (size_t) t * n_expert;
+    float mx = -INFINITY;
+    for (int e = tid; e < n_expert; e += nt) mx = fmaxf(mx, l[e]);
+    for (int off = 16; off > 0; off >>= 1) mx = fmaxf(mx, __shfl_down_sync(0xffffffffu, mx, off));
+    if (lane == 0) s_red[warp] = mx;
+    __syncthreads();
+    if (tid < 32) {
+        float v = (tid < nw) ? s_red[tid] : -INFINITY;
+        for (int off = 16; off > 0; off >>= 1) v = fmaxf(v, __shfl_down_sync(0xffffffffu, v, off));
+        if (tid == 0) s_red[0] = v;
+    }
+    __syncthreads();
+    mx = s_red[0];
+    float part = 0.0f;
+    for (int e = tid; e < n_expert; e += nt) {
+        const float x = expf(l[e] - mx);
+        s_ex[e] = x;
+        part += x;
+    }
+    for (int off = 16; off > 0; off >>= 1) part += __shfl_xor_sync(0xffffffffu, part, off);
+    if (lane == 0) s_fred[warp] = part;
+    __syncthreads();
+    float tot = 0.0f;
+    for (int w = 0; w < nw; ++w) tot += s_fred[w];
+    const float inv = 1.0f / tot;
+    if (warp != 0) return;
+    constexpr int PER = 16;
+    float pv[PER];
+    unsigned live = 0;
+#pragma unroll
+    for (int j = 0; j < PER; ++j) {
+        const int e = lane + 32 * j;
+        pv[j] = -INFINITY;
+        if (e < n_expert) { pv[j] = s_ex[e] * inv; live |= 1u << j; }
+    }
+    float my_w = 0.0f;
+    int my_id = 0, nsel = 0;
+    for (int i = 0; i < k; ++i) {
+        float bv = -INFINITY;
+        int bi = n_expert;
+#pragma unroll
+        for (int j = 0; j < PER; ++j)
+            if (((live >> j) & 1u) && pv[j] > bv) { bv = pv[j]; bi = lane + 32 * j; }
+        for (int off = 16; off > 0; off >>= 1) {
+            const float ov = __shfl_xor_sync(0xffffffffu, bv, off);
+            const int oi = __shfl_xor_sync(0xffffffffu, bi, off);
+            if (ov > bv || (ov == bv && oi < bi)) { bv = ov; bi = oi; }
+        }
+        if (bi >= n_expert) break;
+        if ((bi & 31) == lane) live &= ~(1u << (bi >> 5));
+        if (lane == i) { my_w = bv; my_id = bi; }
+        nsel = i + 1;
+    }
+    if (nsel == k) {
+        float s = 0.0f;
+        for (int i = 0; i < k; ++i) s += __shfl_sync(0xffffffffu, my_w, i);
+        const float sc = fmaxf(s, 6.103515625e-05f);       // 2**-14
+        if (lane < k) {
+            ids[(size_t) t * k + lane] = my_id;
+            weights[(size_t) t * k + lane] = my_w / sc;
+        }
+    } else {   // as the f64 fast kernel: unwritten ranks keep what the buffer held and are renormalised too
+        if (lane < nsel) { ids[(size_t) t * k + lane] = my_id; weights[(size_t) t * k + lane] = my_w; }
+        __threadfence();
+        if (lane == 0) {
+            float s = 0.0f;
+            for (int i = 0; i < k; ++i) s += weights[(size_t) t * k + i];
+            const float sc = fmaxf(s, 6.103515625e-05f);
+            for (int i = 0; i < k; ++i) weights[(size_t) t * k + i] = weights[(size_t) t * k + i] / sc;
+        }
+    }
+}
+
+std::atomic<int> g_router_f32_force{-1};
+std::atomic<unsigned long long> g_router_f32_launches{0};
+bool router_f32_on() {
+    const int f = g_router_f32_force.load();
+    if (f >= 0) return f == 1;
+    static const bool on = sf32::env_on("STRATA_ROUTER_F32");
+    return on;
+}
+
+// variant 0: the portable f32 kernel; 1: the fast f32 kernel (n_expert <= 512, k <= 32).  False when nothing was launched.
+bool router_f32_launch(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights, void* stream,
+                       int variant) {
+    if (n_tokens <= 0 || n_expert <= 0 || k <= 0 || k > 64 || n_expert > RT_MAX_THREADS * 64) return false;
+    if (variant == 1 && (n_expert > 512 || k > 32)) return false;
+    int threads = n_expert < RT_MAX_THREADS ? n_expert : RT_MAX_THREADS;
+    threads = (threads + 31) & ~31;
+    const size_t taken_bytes = ((size_t) n_expert + 15u) & ~(size_t) 15u;
+    g_router_f32_launches.fetch_add(1);
+    if (variant == 1) {
+        router_top10_fast_f32_kernel<<<(unsigned) n_tokens, threads, (size_t) n_expert * sizeof(float),
+                                       (cudaStream_t) stream>>>(logits, n_tokens, n_expert, k, ids, weights);
+    } else {
+        router_top10_f32_kernel<<<(unsigned) n_tokens, threads, taken_bytes + 2 * (size_t) n_expert * sizeof(float),
+                                  (cudaStream_t) stream>>>(logits, n_tokens, n_expert, k, ids, weights);
+    }
+    return cudaGetLastError() == cudaSuccess;
 }
 
 
@@ -405,6 +611,14 @@ void launch_generic(const float* logits, int n_tokens, int n_expert, int k, int*
 
 }  // namespace
 
+void router_f32_test_force(int mode) { g_router_f32_force.store(mode < 0 ? -1 : (mode > 0 ? 1 : 0)); }
+unsigned long long router_f32_launches() { return g_router_f32_launches.load(); }
+
+bool router_top10_f32_variant(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
+                              void* stream, int variant) {
+    return router_f32_launch(logits, n_tokens, n_expert, k, ids, weights, stream, variant);
+}
+
 bool router_top10_variant(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
                           void* stream, int variant) {
 #if defined(__HIPCC__)
@@ -421,6 +635,24 @@ bool router_top10_variant(const float* logits, int n_tokens, int n_expert, int k
 
 void router_top10(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
                   void* stream) {
+    if (router_f32_on()) {   // STRATA_ROUTER_F32=1: the f32 clone (the fast shape where the HIP default would run it, else the portable one)
+        const int variant =
+#if defined(__HIPCC__)
+            (n_expert > 64 && n_expert <= 512 && k <= 32) ? 1 :
+#endif
+            0;
+        if (n_tokens <= 0 || n_expert <= 0 || k <= 0) return;
+        if (k > 64 || n_expert > RT_MAX_THREADS * 64) {
+            std::fprintf(stderr, "router_top10: k %d / n_expert %d is past the kernel's bounds\n", k, n_expert);
+            std::exit(1);
+        }
+        if (!router_f32_launch(logits, n_tokens, n_expert, k, ids, weights, stream, variant)) {
+            std::fprintf(stderr, "router_top10 f32 launch: %s\n", cudaGetErrorString(cudaGetLastError()));
+            std::exit(1);
+        }
+        if (stream == nullptr && cudaDeviceSynchronize() != cudaSuccess) std::exit(1);
+        return;
+    }
 #if defined(__HIPCC__)
     {
 #if defined(STRATA_HIP_GFX906)
