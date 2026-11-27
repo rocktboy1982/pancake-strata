@@ -1,0 +1,9 @@
+{
+ "tokens": 9410,
+ "differences": 418,
+ "near_ties": 275,
+ "not_near_ties": 143,
+ "top1_agreement_pct": 95.558,
+ "margin": 0.75,
+ "gate": "FAIL"
+}

@@ -1,0 +1,30 @@
+scoring plain-upstream (a) ...
+scoring plain-upstream (b) ...
+scoring updated-exact ...
+scoring updated ...
+scoring updated-turbo ...
+updated-exact            REJECT
+      0
+     ],
+     "events_p": 0.00015,
+     "event_rule": "REJECT",
+     "verdict": "REJECT"
+    }
+    near-tie: top-1 agreement 95.696%, 405 differences, 256 near-ties (margin <= 0.75): FAIL
+updated                  REJECT
+      0
+     ],
+     "events_p": 0.00412,
+     "event_rule": "REJECT",
+     "verdict": "REJECT"
+    }
+    near-tie: top-1 agreement 95.42%, 431 differences, 288 near-ties (margin <= 0.75): FAIL
+updated-turbo            REJECT
+      0
+     ],
+     "events_p": 0.00046,
+     "event_rule": "REJECT",
+     "verdict": "REJECT"
+    }
+    near-tie: top-1 agreement 95.558%, 418 differences, 275 near-ties (margin <= 0.75): FAIL
+GATE2_DONE rc=0
