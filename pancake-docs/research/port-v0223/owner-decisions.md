@@ -10,3 +10,6 @@
    - With our switches unset, the build behaves exactly like plain v0.2.23.
    - Adapt = build our idea on top of upstream's new kernel, not replace upstream's kernel with our old one. Where nothing of ours is left to add, drop ours and say so.
    - Every rename is listed (old name -> new name) in the settings register, the presets and the ledger, so old ledger rows stay readable.
+5. "When ready do a test to compare them" (owner 2026-11-27): after the port builds and passes its tests, run the comparison without asking again.
+   Assistant's reading of "them": plain upstream v0.2.23, our port on v0.2.23, and the two earlier ones already built here (stock v0.2.16, old updated). Same box, same session: speed (short, edit, long decode, prompt reading) and the quality gate with plain v0.2.23 as the stock.
+6. "Move the project to D also if space is low, you have my blessing" (2026-11-27). Port worktrees live in /home/dan/clone-of-d/src/port-v0223/wt/ ; builds under /mnt/pancake (D). A worktree an agent is using moves only after that agent finishes. Parallel git checkouts on the NTFS drive are avoided (checkout.workers=1, one at a time).
