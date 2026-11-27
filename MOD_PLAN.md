@@ -90,6 +90,8 @@ Written by the PC session, which queued box jobs before this block existed. Noth
 
 (c) PREFILL REGRESSION check (`bench-prefill-regress.v1.sh`, T-1170: old pancake main eec0c0896 vs new, about 2 h) is part of the held batch. Its question (a user reports -18% prefill between engine 0.1.58 and 0.1.62 on an RX 9060 XT) is partly covered by the port's four-build comparison. The reply draft to that user is in ledger row T-1170 and waits for the owner to post.
 
+(d) HARNESS FIXES from the box checks (branch `lead/harness-fixes`, PC only, nothing run on the box; T-1185, T-1186, T-1187): quality_gate.py prints the near-tie column as ADVISORY with the stock-vs-stock value (T-1185); abtest.py puts body, elapsed time and request kind into every START-FAILED reason and retries a mid-run non-death 503 up to `ABTEST_MIDRUN_503_RETRIES` (default 6) times (T-1186); `tools/pancake/disk_report.py` is the read-only report for the full root disk (T-1187). Pin the box harness to a commit that has them before the next race; the real abtest run with the retry is not validated.
+
 (d) Shared box rule (proposal): one engine at a time. Builds are not measurements, but any measured run needs a quiet box. The attribution arms must not start an engine while a measured comparison runs, and the reverse. The port session owns the box for measured runs from its integration wave on. The attribution job finishes its remaining arms before that, or is paused by touching `/home/dan/auto-runs/gate-attrib-2026-11-27/PAUSE`. Whether the attribution script honours a PAUSE file: ask the PC session (not checkable from here).
 
 ## 2. Rules
