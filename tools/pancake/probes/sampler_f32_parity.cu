@@ -16,7 +16,11 @@
 // Box (HIP, idle GPU only, TEST_LEDGER.md T-1114):
 //   hipcc -O2 --offload-arch=gfx1100 -DSTRATA_USE_HIP=1 -include include/strata/platform/hip_compat/cuda_runtime.h -I include/strata/platform/hip_compat -I include -I src \
 //     tools/pancake/probes/sampler_f32_parity.cu src/kernels/cuda/sampler.cu src/kernels/cuda/router_top10.cu -o /tmp/sampler_f32_parity
-// Lines "RESULT key=value" are the machine output; the exit code is 0 only when every bound holds.
+// Lines "RESULT key=value" are the machine output; the exit code is 0 only when every bound holds, 77 (ctest SKIP_RETURN_CODE) when there is no device.
+// CTEST (CMakeLists.txt: sampler_f32_parity, sampler_f32_parity_one_block): `sampler_f32_parity --quick` = 4096 rows per set, 1500 law launches, fixed seeds, no timing
+// section, about 10 s on a GTX 1660 Ti.  The bounds are the measured ones of TEST_LEDGER.md T-1111 / T-1113: sampled tail 0 .. 8 token mismatches per 1e6 rows per set
+// (each one a draw within the f32 cumulative error of a boundary; the device probe cannot see the draw, so the bound is the count: ceil(8e-6 * rows), plus 3 for the
+// tie-heavy sets which measured 3 in 65,536), greedy 0 mismatches, router ids 0 set and 0 order mismatches, max relative weight error 4.2e-7 (measured 4.1e-7).
 #include "strata/kernels/router_top10.hpp"
 #include "strata/kernels/sampler.hpp"
 #include "strata/kernels/sampler_f32.hpp"
@@ -97,9 +101,15 @@ static std::vector<double> exact_law(const std::vector<float>& sel, float top_p,
 }
 
 int main(int argc, char** argv) {
-    const int rows_per_set = argc > 1 ? std::atoi(argv[1]) : 4096;
+    const bool quick = argc > 1 && std::strcmp(argv[1], "--quick") == 0;
+    const int rows_per_set = (argc > 1 && !quick) ? std::atoi(argv[1]) : 4096;
     const int V = argc > 2 ? std::atoi(argv[2]) : 248320;
     const int B = 64;   // rows per launch (the split path's kSplitMaxRows)
+    int ndev = 0;
+    if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) {
+        std::printf("RESULT skip no device\n");
+        return 77;
+    }
     int dev = 0;
     CK(cudaGetDevice(&dev));
     cudaDeviceProp prop{};
@@ -169,9 +179,15 @@ int main(int argc, char** argv) {
         }
         std::printf("RESULT sampler set=%s rows=%ld mismatch=%ld rate=%.3g\n", s.name, rows, mism, rows ? (double) mism / rows : 0.0);
         if (s.p.temperature == 0.0f) check(mism == 0, "greedy_all_rows_equal");
-        else { total_rows += rows; total_mismatch += mism; }
+        else {
+            total_rows += rows; total_mismatch += mism;
+            // ledger bound: 0 .. 8 mismatches per 1e6 rows (boundary events), +3 for the tie-heavy sets (T-1113 measured 3 in 65,536)
+            const long allowed = (long) std::ceil(8e-6 * (double) rows) + (s.quant ? 3 : 0);
+            std::printf("RESULT sampler set=%s allowed=%ld\n", s.name, allowed);
+            check(mism <= allowed, s.name);
+        }
     }
-    check(total_rows > 0 && (double) total_mismatch / (double) total_rows < 1e-3, "sampler_mismatch_rate_below_1e-3");
+    check(total_rows > 0 && (double) total_mismatch / (double) total_rows < 1e-4, "sampler_mismatch_rate_below_1e-4");
 
     // ---- 3. the law on toy logits
     {
@@ -184,7 +200,7 @@ int main(int argc, char** argv) {
         CK(cudaMemcpy(d_toy, toy.data(), toy.size() * sizeof(float), cudaMemcpyHostToDevice));
         SamplerParams p = mk(K, 0.9f, 0.0f, 1.0f);
         const std::vector<double> law = exact_law(sel, p.top_p, p.min_p, p.temperature);
-        const int launches = 6000;
+        const int launches = quick ? 1500 : 6000;
         std::vector<double> cnt0(K, 0.0), cnt1(K, 0.0);
         for (int l = 0; l < launches; ++l) {
             p.seed = 77;
@@ -272,11 +288,14 @@ int main(int argc, char** argv) {
                 }
                 std::printf("RESULT router variant=%s quant=%d rows=%d set_mismatch=%ld order_mismatch=%ld rows_bit_equal_weights=%ld max_rel_weight_err=%.3g max_abs_sum_minus_1=%.3g\n",
                             var ? "fast_f32" : "portable_f32", quant, R, set_mis, ord_mis, bit_eq, maxrel, maxsum);
-                check((double) ord_mis / R < 1e-3, var ? "router_fast_f32_order_rate" : "router_portable_f32_order_rate");
-                check(maxrel < 1e-5 || ord_mis > 0, "router_weight_rel_err_below_1e-5");
+                check(set_mis == 0, var ? "router_fast_f32_id_set_equal" : "router_portable_f32_id_set_equal");
+                check(ord_mis == 0, var ? "router_fast_f32_id_order_equal" : "router_portable_f32_id_order_equal");
+                check(maxrel < 4.2e-7, var ? "router_fast_f32_weight_rel_err_below_4.2e-7" : "router_portable_f32_weight_rel_err_below_4.2e-7");
+                check(maxsum < 1e-5, "router_weights_sum_to_1");
             }
         }
         // ---- 5. time
+        if (quick) goto done;
         cudaEvent_t e0, e1;
         CK(cudaEventCreate(&e0));
         CK(cudaEventCreate(&e1));
@@ -303,6 +322,7 @@ int main(int argc, char** argv) {
         const double s32 = timeit([&] { run_sampler(d_logits, 1, V, p, d_o1, 1); });
         std::printf("RESULT time sampler_us f64=%.2f f32=%.2f (1 row, vocab %d, whole sample_tokens incl. the sync of the null stream)\n", s64, s32, V);
     }
+  done:
     std::printf("RESULT overall %s\n", g_ok ? "PASS" : "FAIL");
     return g_ok ? 0 : 1;
 }

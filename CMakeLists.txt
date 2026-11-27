@@ -2149,6 +2149,20 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(router_top10_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(router_top10_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME router_top10_parity COMMAND router_top10_parity --selftest)
+  # U2b (STRATA_SAMPLER_F32, STRATA_ROUTER_F32): the f32 clones of the sampler tail and the router against the f64
+  # originals through the public entry points, fixed seeds, --quick = 4096 rows per set (about 5 s).  Asserts the
+  # TEST_LEDGER.md T-1111 / T-1113 bounds: default path launches no clone, greedy 0 mismatches, sampled tail <= 8 per 1e6
+  # rows (boundary events), router ids 0 mismatches, weights within 4.2e-7 relative.  77 = no device.  The one_block
+  # twin runs the same on the one-block sampler path.
+  add_executable(sampler_f32_parity tools/pancake/probes/sampler_f32_parity.cu)
+  target_include_directories(sampler_f32_parity PRIVATE ${_strata_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(sampler_f32_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  add_test(NAME sampler_f32_parity COMMAND sampler_f32_parity --quick)
+  set_tests_properties(sampler_f32_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+                       ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=0")
+  add_test(NAME sampler_f32_parity_one_block COMMAND sampler_f32_parity --quick)
+  set_tests_properties(sampler_f32_parity_one_block PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+                       ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=1")
   # #783 PR-c: the multi-token router and the k = 10 float4 combine, bitwise against the single-token contracts
   add_executable(native_multi_parity src/kernels/native_multi_parity.cpp)
   target_include_directories(native_multi_parity PRIVATE ${_strata_gpu_include_directories})
