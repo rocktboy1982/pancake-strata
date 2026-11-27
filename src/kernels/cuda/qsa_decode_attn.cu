@@ -15,10 +15,15 @@
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
+#include <atomic>
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#if defined(__HIPCC__) && !defined(cudaOccupancyMaxActiveBlocksPerMultiprocessor)   // (not in the compat header: only STRATA_ATTN_SPLIT_OCC asks)
+#define cudaOccupancyMaxActiveBlocksPerMultiprocessor hipOccupancyMaxActiveBlocksPerMultiprocessor
+#endif
 
 namespace strata::kernels {
 namespace {
@@ -1377,6 +1382,42 @@ int64_t qsa_split_grid_target() {
     static const int64_t v = qsa_split_target(std::getenv("STRATA_QSA_SPLIT_GRID"));
     return v;
 }
+// LEADS.md Part V #13 (STRATA_ATTN_SPLIT_OCC=1, opt-in, bitwise like the grid switch): the target is the number of workgroups resident at once = the
+// card's multiprocessors x the split kernel instance's workgroups per multiprocessor (asked of the runtime, so it sees the real VGPR / LDS use of
+// kv mode `M` and the lane-cell form).  STRATA_QSA_SPLIT_GRID=N wins.  Unset, the answer is 0 and nothing below changes.
+bool qsa_split_occ_on() {
+    static const bool on = qsa_split_occ_env(std::getenv("STRATA_ATTN_SPLIT_OCC"));
+    return on;
+}
+template <int M, bool LC>
+int64_t split_resident_of() {
+    int dev = 0, mps = 0, per = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 16) return 0;
+    static std::atomic<int64_t> cache[16];   // (zero: static storage) 0 = not asked yet, -1 = the runtime had no answer
+    int64_t v = cache[dev].load(std::memory_order_relaxed);
+    if (v == 0) {
+        cudaDeviceGetAttribute(&mps, cudaDevAttrMultiProcessorCount, dev);
+        cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per, attn_chunk_split_kernel<M, LC>, THREADS, 0);
+        v = qsa_split_resident(mps, per);
+        if (v <= 0) v = -1;
+        cache[dev].store(v, std::memory_order_relaxed);
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true))
+            std::fprintf(stderr, "strata: STRATA_ATTN_SPLIT_OCC=1 - decode attention split target = %d multiprocessors x %d workgroups (kv mode %d%s) = %lld resident\n",
+                         mps, per, M, LC ? ", lane cell" : "", (long long) v);
+    }
+    return v > 0 ? v : 0;
+}
+int64_t split_resident(int m, bool lane_cell) {
+    if (lane_cell) return m == 3 ? split_resident_of<3, true>() : m == 2 ? split_resident_of<2, true>() : m == 1 ? split_resident_of<1, true>() : split_resident_of<0, true>();
+    return m == 3 ? split_resident_of<3, false>() : m == 2 ? split_resident_of<2, false>() : m == 1 ? split_resident_of<1, false>() : split_resident_of<0, false>();
+}
+// the target for one launch: the explicit grid, else the resident count under STRATA_ATTN_SPLIT_OCC=1, else 0 (the default grid, no work done)
+int64_t qsa_split_launch_target(int kv_mode, bool lane_cell) {
+    const int64_t grid = qsa_split_grid_target();
+    if (grid > 0 || !qsa_split_occ_on()) return grid;
+    return qsa_split_effective_target(grid, true, split_resident(kv_mode, lane_cell));
+}
 // the split kernels' launch for kv_mode `m`, `blocks` blocks per (kv head, query)
 void launch_chunk_split(int m, int blocks, int64_t n_q, int n_chunks, const float* q, const QsaAttnPools& pools, const int32_t* ids,
                         const int32_t* steps, const QsaShapes& s, float scale, float* part_acc, float* part_m, float* part_l, int64_t cap,
@@ -1556,7 +1597,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
         // LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID=N (opt-in, bitwise); kernel 4 = the parity harness's name for it (3 blocks per (kv head, query), so the loop
         // runs several chunks).  It stands aside where VWIN / QMAJOR ran above, and where another chunk kernel is chosen below (PR #540's, the Turing v3,
         // the gfx906 swizzle).
-        int split_blocks = kernel == 4 ? (n_chunks > 3 ? 3 : 0) : kernel < 0 ? qsa_split_blocks(qsa_split_grid_target(), s.n_head_kv, n_q, n_chunks) : 0;
+        int split_blocks = kernel == 4 ? (n_chunks > 3 ? 3 : 0) : kernel < 0 ? qsa_split_blocks(qsa_split_launch_target(kv_mode, lane_cell), s.n_head_kv, n_q, n_chunks) : 0;
 #if defined(STRATA_ATTN_PRE75_BUILT)
         if (pre) split_blocks = 0;
 #endif
@@ -1826,7 +1867,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     // pancake: STRATA_ATTN_WMMA=1 - the chunk pass on gfx11 matrix cores; the merge below is the same
     const bool wmma_done = qsa_decode_attn_wmma_on() && strata::dispatch::served_if("attn.decode.wmma_step", qsa_decode_attn_wmma_chunks(q, pools, ids, step, cap, s, scratch, 1, st));
     // LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID=N for the single query too (bitwise; not where PR #540's or the Turing v3 kernel runs)
-    int split_blocks1 = qsa_split_blocks(qsa_split_grid_target(), s.n_head_kv, 1, n_chunks);
+    int split_blocks1 = qsa_split_blocks(qsa_split_launch_target(kv_mode, false), s.n_head_kv, 1, n_chunks);
 #if defined(STRATA_ATTN_PRE75_BUILT)
     if (pre75_attn()) split_blocks1 = 0;
 #endif
@@ -1878,7 +1919,7 @@ void qsa_decode_attn_chunks_only(const float* q, const QsaAttnPools& pools, cons
                                  int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, int daily_chunk,
                                  void* stream) {
     if (n_q <= 0 || n_q > 65535 || s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch ||
-        !q || !ids || !steps || !pools.page_table || daily_chunk < 0 || daily_chunk > 5) {
+        !q || !ids || !steps || !pools.page_table || daily_chunk < -1 || daily_chunk > 5) {
         std::fprintf(stderr, "qsa_decode_attn_chunks_only: unsupported geometry or missing buffers\n");
         std::exit(1);
     }

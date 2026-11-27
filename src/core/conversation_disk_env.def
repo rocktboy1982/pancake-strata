@@ -445,6 +445,7 @@ STRATA_ENV("STRATA_ATTN_LANECELL_W12", Speed, "LEADS.md Part L L7: the lane-cell
 STRATA_ENV("STRATA_ATTN_QMAJOR", Speed, "LEADS.md LongSpec/Hybrid Tree: decode attention chunk blocks launched query-fastest; bitwise (qsa_merge_daily_parity chunk kernel 2)")
 STRATA_ENV("STRATA_ATTN_VWIN_ROWS", Speed, "LEADS.md Part O O8: 4 queries a verify-window attention block instead of 2 (HIP only, with STRATA_ATTN_VWIN=1); bitwise (qsa_merge_daily_parity chunk kernel 5)")
 STRATA_ENV("STRATA_QSA_SPLIT_GRID", Speed, "LEADS.md Part O O9: the QSA decode chunk pass with about N workgroups in all, each block running several 64-cell chunks; bitwise (qsa_merge_daily_parity chunk kernel 4)")
+STRATA_ENV("STRATA_ATTN_SPLIT_OCC", Speed, "LEADS.md Part V #13: the QSA decode split target = workgroups resident at once (multiprocessors x the split kernel's occupancy from the runtime); STRATA_QSA_SPLIT_GRID wins; bitwise (schedule only, same partial slots and merge)")
 STRATA_ENV("STRATA_PERSIST_LAYER", Speed, "LEADS.md Part O O7: reserved, read by persist_launch.hpp, the decode loop does not launch a persistent layer yet (scheduling only when wired: same bits)")
 STRATA_ENV("STRATA_GDN_SNAP_IN_CHUNK", Speed, "LEADS.md Part O O6: reserved, read by gdn_snap.hpp, the prompt loop does not plan in-chunk snapshots yet (same state bytes at the checkpoint when wired)")
 STRATA_ENV("STRATA_ATTN_VWIN", Speed, "LEADS.md A50 verify-window attention: two queries a chunk block, a shared pool row K/V read once; bitwise (qsa_merge_daily_parity chunk kernel 3)")

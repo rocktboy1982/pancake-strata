@@ -846,6 +846,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(qsa_qmajor_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
     add_test(NAME qsa_qmajor_parity COMMAND qsa_qmajor_parity)
     set_tests_properties(qsa_qmajor_parity PROPERTIES ENVIRONMENT "STRATA_ATTN_QMAJOR=1" SKIP_RETURN_CODE 77)
+    # LEADS.md Part V #13 (STRATA_ATTN_SPLIT_OCC): the production entries with the split target = workgroups resident at once, bitwise against the reference
+    add_test(NAME qsa_split_occ_parity COMMAND qsa_qmajor_parity)
+    set_tests_properties(qsa_split_occ_parity PROPERTIES ENVIRONMENT "STRATA_ATTN_SPLIT_OCC=1" SKIP_RETURN_CODE 77)
   endif()
   # Exact gfx1100 prompt scorer (PR1825 method port): optional standalone test,
   # also available where the published source omits tests/.
@@ -956,6 +959,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     # LEADS.md "LongSpec/Hybrid Tree" (STRATA_ATTN_QMAJOR): the production entry with the query-major launch on
     add_test(NAME qsa_merge_daily_parity_qmajor COMMAND qsa_merge_daily_parity)
     set_tests_properties(qsa_merge_daily_parity_qmajor PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_QMAJOR=1"
+                         SKIP_RETURN_CODE 77)
+    # LEADS.md Part V #13 (STRATA_ATTN_SPLIT_OCC): the same sweep with the occupancy split target (the split kernel serves the production entries)
+    add_test(NAME qsa_merge_daily_parity_split_occ COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_split_occ PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_SPLIT_OCC=1"
                          SKIP_RETURN_CODE 77)
     # the prompt path's block scores on the thread-per-head kernel (Turing) against the warp kernel, bitwise
     add_executable(qsa_scores_parity src/kernels/qsa_scores_parity.cpp)
