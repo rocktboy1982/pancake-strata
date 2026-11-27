@@ -1,0 +1,65 @@
+hipc_check: SDK 6.2 at C:\Program Files\AMD\ROCm\6.2: clang version 19.0.0git (git@github.amd.com:Compute-Mirrors/llvm-project 5353ca3e0e5ae54a31eeebe223da212fa405567a)
+kernel                                                     VGPR SGPR  scr  spV  spS    LDS occ  instr
+kernels::attn_chunk_kernel                                  125   40    0    0    0  15872  10   3108
+kernels::attn_chunk_kernel                                  124   38    0    0    0  15872  10   2904
+kernels::attn_chunk_kernel                                  126   41    0    0    0  15872  10   3157
+kernels::attn_chunk_kernel                                  125   38    0    0    0  15872  10   2010
+kernels::attn_chunk_kernel                                   68   44    0    0    0  15872  16   1710
+kernels::attn_chunk_kernel                                   39   44    0    0    0  15872  16   1163
+kernels::attn_chunk_kernel                                   38   50    0    0    0  15872  16   1048
+kernels::attn_chunk_kernel                                   34   50    0    0    0  15872  16   1095
+kernels::attn_chunk_kernel                                   38   44    0    0    0  15872  16   1154
+kernels::attn_chunk_kernel                                   36   40    0    0    0  15872  16   1097
+kernels::attn_chunk_lc12_kernel                             109   40    0    0    0  15872  12   3590
+kernels::attn_chunk_lc12_kernel                             109   38    0    0    0  15872  12   3416
+kernels::attn_chunk_lc12_kernel                             110   41    0    0    0  15872  12   3704
+kernels::attn_chunk_lc12_kernel                             120   38   32    7    0  15872  12   2000
+kernels::attn_chunk_qmajor_kernel                            38   50    0    0    0  15872  16   1049
+kernels::attn_chunk_qmajor_kernel                            34   38    0    0    0  15872  16   1095
+kernels::attn_chunk_qmajor_kernel                            38   44    0    0    0  15872  16   1154
+kernels::attn_chunk_qmajor_kernel                            36   40    0    0    0  15872  16   1097
+kernels::attn_chunk_rows_kernel                              38   50    0    0    0  15872  16   1053
+kernels::attn_chunk_rows_kernel                              34   50    0    0    0  15872  16   1102
+kernels::attn_chunk_rows_kernel                              38   42    0    0    0  15872  16   1161
+kernels::attn_chunk_rows_kernel                              36   38    0    0    0  15872  16   1104
+kernels::attn_chunk_shared_kernel                            70   44    0    0    0    256  16   3512
+kernels::attn_chunk_shared_kernel                            71   42    0    0    0    256  16   3573
+kernels::attn_chunk_shared_kernel                            71   42    0    0    0    256  16   3501
+kernels::attn_chunk_shared_kernel                            69   42    0    0    0    256  16   3447
+kernels::attn_chunk_slots_kernel                            125   40    0    0    0  15872  10   3113
+kernels::attn_chunk_slots_kernel                            124   38    0    0    0  15872  10   2911
+kernels::attn_chunk_slots_kernel                            126   41    0    0    0  15872  10   3163
+kernels::attn_chunk_slots_kernel                            125   38    0    0    0  15872  10   2016
+kernels::attn_chunk_slots_kernel                             38   50    0    0    0  15872  16   1053
+kernels::attn_chunk_slots_kernel                             34   50    0    0    0  15872  16   1102
+kernels::attn_chunk_slots_kernel                             38   42    0    0    0  15872  16   1161
+kernels::attn_chunk_slots_kernel                             36   38    0    0    0  15872  16   1104
+kernels::attn_chunk_slots_lc12_kernel                       109   40    0    0    0  15872  12   3595
+kernels::attn_chunk_slots_lc12_kernel                       109   38    0    0    0  15872  12   3423
+kernels::attn_chunk_slots_lc12_kernel                       110   41    0    0    0  15872  12   3710
+kernels::attn_chunk_slots_lc12_kernel                       120   38   32    7    0  15872  12   2006
+kernels::attn_chunk_split_kernel                            176   46    0    0    0  15872   8   3017
+kernels::attn_chunk_split_kernel                            166   46    0    0    0  15872   9   2863
+kernels::attn_chunk_split_kernel                            177   48    0    0    0  15872   8   3144
+kernels::attn_chunk_split_kernel                            170   46    0    0    0  15872   8   1923
+kernels::attn_chunk_split_kernel                             58   48    0    0    0  15872  16   1044
+kernels::attn_chunk_split_kernel                             53   49    0    0    0  15872  16   1092
+kernels::attn_chunk_split_kernel                             59   48    0    0    0  15872  16   1140
+kernels::attn_chunk_split_kernel                             54   48    0    0    0  15872  16   1078
+kernels::attn_chunk_window_kernel                            73   48    0    0    0  63488   4   3515
+kernels::attn_chunk_window_kernel                            73   52    0    0    0  63488   4   3767
+kernels::attn_chunk_window_kernel                            73   46    0    0    0  63488   4   3490
+kernels::attn_chunk_window_kernel                            71   44    0    0    0  63488   4   3334
+kernels::attn_chunk_window_kernel                            46   42    0    0    0  31744   8   1891
+kernels::attn_chunk_window_kernel                            46   46    0    0    0  31744   8   2015
+kernels::attn_chunk_window_kernel                            46   40    0    0    0  31744   8   1878
+kernels::attn_chunk_window_kernel                            44   38    0    0    0  31744   8   1787
+kernels::attn_merge_bound_kernel                              9   26    0    0    0      0  16    166
+kernels::attn_merge_kernel                                    9   26    0    0    0      0  16    151
+kernels::attn_merge_v2_kernel                                39   64    0    0    0      0  16   1224
+note: new: kernels::attn_chunk_shared_kernel
+note: new: kernels::attn_chunk_shared_kernel
+note: new: kernels::attn_chunk_shared_kernel
+note: new: kernels::attn_chunk_shared_kernel
+check: 0 regression(s), 4 note(s)
+exit 0

@@ -1,0 +1,40 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-fast-hip.json",
+ "lossy": false,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "longdec64k"
+ ],
+ "reps": 3,
+ "arms": {
+  "base": {},
+  "shared-scan": {
+   "env": {
+    "STRATA_VERIFY_SHARED_SCAN": "1"
+   }
+  }
+ },
+ "note": "LEADS.md Part V row 6 (L3 + O8), CODED, NOT RUN ON THE BOX: the verify-window attention that scans the UNION of four rows' chunk lists once per kv head (attn_chunk_shared_kernel, 64.8 KB of dynamic LDS, 66-68 VGPRs, 0 spills, SDK compile T-1122) against the default one-block-per-row chunk kernel. Exact: bit for bit the default (qsa_shared_scan_parity, T-1121: 1664 of 1664 cases on a GTX 1660 Ti, partials, merged output and production entry), so lossy is false and no quality gate is needed. RUN FIRST, WITHOUT THE ENGINE: build-hip/qsa_shared_scan_parity (must PASS on gfx1100) and `qsa_shared_scan_parity --bench` (kernel alone; table in TEST_LEDGER.md T-1120); the engine A/B below only if the kernel gain is >= 5% on the int8 top-k-blocks rows at T 3..5 (the MTP window). On the GTX 1660 Ti the kernel was SLOWER than the default (one block an SM at 64.8 KB of LDS, T-1121), so the gfx1100 bench decides. Screen: promote from 0%, drop below -3%.",
+ "predict": [
+  {
+   "arm": "shared-scan",
+   "case": "longdec32k",
+   "lo": -6.0,
+   "hi": 2.0,
+   "why": "attention is 3% of a short window and 6-12% at long context (T-017, T-051), so even a 20% kernel gain is under 2% end to end; one block a CU at 64.8 KB of LDS can lose"
+  },
+  {
+   "arm": "shared-scan",
+   "case": "short",
+   "lo": -3.0,
+   "hi": 1.0,
+   "why": "identity selections below 2,051 cells: the union is the shared prefix, but the kernel is the heavier one"
+  }
+ ],
+ "stop": [
+  "do not run this spec unless the qsa_shared_scan_parity --bench kernel gain is >= 5% (int8, topk-blocks, T 3..5, width 2051 and 4099)",
+  "drop shared-scan if it is below -3% on any case (screen rule)"
+ ]
+}
