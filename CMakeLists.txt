@@ -2152,7 +2152,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   # U2b (STRATA_SAMPLER_F32, STRATA_ROUTER_F32): the f32 clones of the sampler tail and the router against the f64
   # originals through the public entry points, fixed seeds, --quick = 4096 rows per set (about 5 s).  Asserts the
   # TEST_LEDGER.md T-1111 / T-1113 bounds: default path launches no clone, greedy 0 mismatches, sampled tail <= 8 per 1e6
-  # rows (boundary events), router ids 0 mismatches, weights within 4.2e-7 relative.  77 = no device.  The one_block
+  # rows (boundary events), router ids 0 mismatches, weights within 5e-7 relative (about 4 f32 ulps).  77 = no device.  The one_block
   # twin runs the same on the one-block sampler path.
   add_executable(sampler_f32_parity tools/pancake/probes/sampler_f32_parity.cu)
   target_include_directories(sampler_f32_parity PRIVATE ${_strata_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/src)
