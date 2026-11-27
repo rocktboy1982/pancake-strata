@@ -17,3 +17,7 @@ PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.45 77.0 s (0.4
 rep 0 updated              short 99.9 short 88.0 edit 66.8 edit 84.9 longdec64k 72.5/1458p 65238t  foreign CPU 2% [('kcompactd0', 12), ('kworker/9:1-mm_percpu_wq', 1), ('localsearch-3', 1)]  gpu 2055/1249 MHz 60C 166W gtt 25M cpu 3524MHz 64C igpu 0%/vcn 0% fclk 1600
 REGIME-STILL-SLOW updated: first start prefill 1560 / load 0.29 GiB/s (paused 16:45:13), second start prefill 1458 / load 0.46 GiB/s
 SETTLE 120 after a 180 s run
+STARTDIAG 2026-11-21T16:54:22 prev_run_s=180 gap_s=305 rd_sect=166164775808 wr_sect=110786920 io_ticks_ms=129170835 d_rd_sect=78107792 d_wr_sect=96 d_io_ticks_ms=114529 cached_kb=14447596 mlocked_kb=64 memavail_kb=57173332 nvme_temp_c=48 compact_stall_d=2
+STARTLOAD 2026-11-21T16:55:13 loaded 33.02 GiB at 1.08 GiB/s rate=1.08
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.42 34.3 s (1.06 GiB/s; stopped; waited 15.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
