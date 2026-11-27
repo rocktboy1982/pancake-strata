@@ -1,0 +1,24 @@
+capped: tier=arena keep_gib=12 big_free_gib=34
+[strata] sampling defaults from the config: temperature=0.1, top_p=0.95, top_k=20
+loading the model (the first start takes a minute or two) ...
+[strata] effort_position end: a request's non-default reasoning effort goes right before the answer, so changing it keeps the cached conversation
+[strata] starting the engine: reading the model's weights ...
+[strata] loading the experts into RAM (about 39 GB) and locking part of them for the GPU.
+         YOUR PC CAN BE SLOW OR STOP RESPONDING FOR 1-3 MINUTES NOW - this is normal.
+         Please wait and don't close this window; the server says when it is ready.
+[strata] still starting (25 s) - please wait ...
+[strata] experts loaded: 33.02 GiB at 1.00 GiB/s (42 s so far)
+[strata] filling the GPU's expert cache (10647 experts, 14.26 GiB of VRAM) ...
+[strata] almost ready ...
+[strata] thinking budget: closed at a sentence or line end, at most 512 tokens past it (reasoning_budget_grace)
+ready: http://127.0.0.1:8080/v1  (OpenAI: /v1/chat/completions, Anthropic: /v1/messages, context 131072 tokens)
+       open http://127.0.0.1:8080/ in a browser to chat; close this window to stop the model
+[strata] reading the prompt: 64 of 71 tokens, 2 s so far
+[strata] answering: 73 of max 512 tokens, 84.2 tok/s, 3 s
+[strata] answering: 137 of max 512 tokens, 12.1 tok/s, 13 s
+[strata] answering: 137 of max 512 tokens, 6.4 tok/s, 23 s
+[strata] the engine stopped unexpectedly (exit code -15). Unrecoverable native verification failure: verify: timed out at layer 31; its GPU waits were released but the GPU did not finish within 5 s (#267) The next request starts the engine again. Its log: /home/dan/clone-of-d/pancake-box/benchsweep/harness/pancake-benchus.log
+[strata] done: 138 tokens in 29 s (5.1 tok/s) (error, cancel=False)
+
+[strata] stopping (Ctrl+C again to end the engine at once) ...
+[strata] stopped

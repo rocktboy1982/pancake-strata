@@ -1,0 +1,126 @@
+case longdec10k: 32073 chars, sha1 35c546a8b467, target 10000 tokens (a unique run line is prepended to every request)
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+case longdec100k: 320073 chars, sha1 de7aa27b48cb, target 100000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-11-27T07:35:26 prev_run_s=NA gap_s=NA rd_sect=8711544662 wr_sect=8753176 io_ticks_ms=7754768 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=19758488 mlocked_kb=64 memavail_kb=61218400 nvme_temp_c=54 compact_stall_d=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 42.8 s (0.85 GiB/s; eof; waited 10.4 s for the arena)
+STARTLOAD 2026-11-27T07:36:23 loaded 33.02 GiB at 0.78 GiB/s rate=0.78
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 plain-upstream       longdec10k 91.0/728p 10365t longdec32k 93.6/823p 31453t longdec64k 75.3/807p 65241t longdec100k 82.7/786p 101029t longdec10k 91.8/721p 10365t longdec32k 84.1/807p 31454t longdec64k 82.6/807p 65242t longdec100k 79.0/790p 101030t longdec10k 95.1/730p 10366t longdec32k 91.2/802p 31454t longdec64k 77.8/807p 65242t longdec100k 77.9/788p 101030t  foreign CPU 2% [('kcompactd0', 24), ('kworker/20:3-events', 6), ('kworker/0:1-events', 3)]  gpu 2408/1247 MHz 89C 255W gtt 198M cpu 2184MHz 85C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 1154 s run
+STARTDIAG 2026-11-27T07:56:45 prev_run_s=1154 gap_s=1279 rd_sect=8795831806 wr_sect=34602352 io_ticks_ms=7816699 d_rd_sect=84287144 d_wr_sect=25849176 d_io_ticks_ms=61931 cached_kb=14772332 mlocked_kb=64 memavail_kb=61219912 nvme_temp_c=51 compact_stall_d=1133
+STARTLOAD 2026-11-27T07:57:27 loaded 33.02 GiB at 1.20 GiB/s rate=1.20
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 31.45 29.5 s (1.07 GiB/s; stopped; waited 11.0 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 updated              longdec10k 123.4/1954p 10366t longdec32k 117.9/2830p 31454t longdec64k 100.5/2994p 65242t longdec100k 103.8/3017p 101030t longdec10k 119.6/2232p 10366t longdec32k 117.9/2897p 31454t longdec64k 103.8/3129p 65242t longdec100k 112.3/3040p 101030t longdec10k 74.3/585p 10366t longdec32k 99.5/2954p 31454t longdec64k 105.8/3124p 65242t longdec100k 109.6/3038p 101030t  foreign CPU 3% [('kcompactd0', 31), ('kworker/0:3-events', 11), ('kworker/0:1-events', 3)]  gpu 2323/1249 MHz 82C 242W gtt 198M cpu 2228MHz 83C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 382 s run
+STARTDIAG 2026-11-27T08:05:12 prev_run_s=382 gap_s=507 rd_sect=8854882894 wr_sect=62403576 io_ticks_ms=7880997 d_rd_sect=59051088 d_wr_sect=27801224 d_io_ticks_ms=64298 cached_kb=17608128 mlocked_kb=64 memavail_kb=61163908 nvme_temp_c=51 compact_stall_d=296
+STARTLOAD 2026-11-27T08:06:08 loaded 33.02 GiB at 0.77 GiB/s rate=0.77
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 28.83 46.0 s (0.63 GiB/s; stopped; waited 8.5 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 updated-exact        longdec10k 100.2/2133p 10366t longdec32k 76.4/2480p 31454t longdec64k 93.3/1443p 65242t longdec100k 99.2/2225p 101030t longdec10k 97.8/2139p 10366t longdec32k 116.7/2466p 31454t longdec64k 92.7/2338p 65242t longdec100k 101.6/2238p 101030t longdec10k 111.7/2011p 10366t longdec32k 112.1/2467p 31454t longdec64k 100.3/2335p 65242t longdec100k 101.8/2232p 101030t  foreign CPU 2% [('kcompactd0', 14), ('kworker/0:1-events_freezable', 4), ('kworker/0:3-events_freezable', 1)]  gpu 2384/1249 MHz 84C 253W gtt 198M cpu 2302MHz 83C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 484 s run
+STARTDIAG 2026-11-27T08:15:21 prev_run_s=484 gap_s=609 rd_sect=8952228574 wr_sect=81393800 io_ticks_ms=7972187 d_rd_sect=97345680 d_wr_sect=18990224 d_io_ticks_ms=91190 cached_kb=19317368 mlocked_kb=64 memavail_kb=61176844 nvme_temp_c=59 compact_stall_d=4
+STARTLOAD 2026-11-27T08:16:15 loaded 33.02 GiB at 0.86 GiB/s rate=0.86
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.52 41.1 s (0.89 GiB/s; stopped; waited 11.4 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 updated-turbo: FAILED (start crashed (HTTPError: HTTP Error 503: Service Unavailable))
+START-FAILED updated-turbo start crashed (HTTPError: HTTP Error 503: Service Unavailable)
+SETTLE 120 after a 286 s run
+STARTDIAG 2026-11-27T08:22:12 prev_run_s=286 gap_s=411 rd_sect=9032267206 wr_sect=99509472 io_ticks_ms=8025893 d_rd_sect=80038632 d_wr_sect=18115672 d_io_ticks_ms=53706 cached_kb=17841788 mlocked_kb=64 memavail_kb=60936504 nvme_temp_c=49 compact_stall_d=12
+STARTLOAD 2026-11-27T08:23:08 loaded 33.02 GiB at 0.80 GiB/s rate=0.80
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 34.97 43.8 s (0.80 GiB/s; stopped; waited 10.7 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 1 updated-turbo: FAILED (start crashed (HTTPError: HTTP Error 503: Service Unavailable))
+START-FAILED updated-turbo start crashed (HTTPError: HTTP Error 503: Service Unavailable)
+STARTDIAG 2026-11-27T08:24:02 prev_run_s=105 gap_s=110 rd_sect=9117704198 wr_sect=99510456 io_ticks_ms=8064579 d_rd_sect=85436992 d_wr_sect=984 d_io_ticks_ms=38686 cached_kb=20849832 mlocked_kb=64 memavail_kb=60909208 nvme_temp_c=56 compact_stall_d=4
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 38.5 s (0.95 GiB/s; eof; waited 11.6 s for the arena)
+STARTLOAD 2026-11-27T08:24:57 loaded 33.02 GiB at 0.85 GiB/s rate=0.85
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 1 updated-exact        longdec10k 107.8/2145p 10366t longdec32k 108.9/2488p 31454t longdec64k 104.4/2329p 65242t longdec100k 101.3/2219p 101030t longdec10k 111.5/2151p 10366t longdec32k 105.0/2368p 31454t longdec64k 89.5/2352p 65242t longdec100k 100.9/2245p 101030t longdec10k 110.0/2140p 10366t longdec32k 113.7/2466p 31454t longdec64k 102.5/2338p 65242t longdec100k 81.7/2241p 101030t  foreign CPU 7% [('kcompactd0', 16), ('kworker/0:3-events', 3), ('kworker/0:1-events', 3)]  gpu 2391/1192 MHz 84C 252W gtt 195M cpu 2301MHz 83C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 465 s run
+STARTDIAG 2026-11-27T08:33:51 prev_run_s=465 gap_s=590 rd_sect=9195737134 wr_sect=118502608 io_ticks_ms=8119880 d_rd_sect=78032936 d_wr_sect=18992152 d_io_ticks_ms=55301 cached_kb=18993512 mlocked_kb=64 memavail_kb=60916928 nvme_temp_c=50 compact_stall_d=1646
+STARTLOAD 2026-11-27T08:34:49 loaded 33.02 GiB at 0.83 GiB/s rate=0.83
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 25.02 43.0 s (0.58 GiB/s; stopped; waited 13.5 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 1 updated              longdec10k 114.4/2035p 10366t longdec32k 115.5/2692p 31454t longdec64k 67.2/3131p 65242t longdec100k 114.6/3016p 101030t longdec10k 112.7/2205p 10366t longdec32k 107.2/2941p 31454t longdec64k 107.5/3068p 65242t longdec100k 111.5/2538p 101030t longdec10k 121.7/1687p 10366t longdec32k 115.8/2930p 31454t longdec64k 111.5/3024p 65242t longdec100k 111.5/3006p 101030t  foreign CPU 4% [('kcompactd0', 33), ('kworker/0:0-events_freezable', 11), ('kworker/20:0-mm_percpu_wq', 8)]  gpu 2364/1249 MHz 83C 252W gtt 191M cpu 2364MHz 83C igpu 0%/vcn 0% fclk 0
+rep 0 updated: slow start (more than 8.75% below the arm's other starts): run again
+SETTLE 120 after a 395 s run
+STARTDIAG 2026-11-27T08:42:31 prev_run_s=395 gap_s=520 rd_sect=9280201534 wr_sect=146303880 io_ticks_ms=8195402 d_rd_sect=84464400 d_wr_sect=27801272 d_io_ticks_ms=75522 cached_kb=17318824 mlocked_kb=64 memavail_kb=60965704 nvme_temp_c=50 compact_stall_d=644
+STARTLOAD 2026-11-27T08:43:24 loaded 33.02 GiB at 0.88 GiB/s rate=0.88
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 40.3 s (0.91 GiB/s; stopped; waited 11.0 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 updated              longdec10k 119.3/2034p 10366t longdec32k 117.2/2830p 31454t longdec64k 104.5/2953p 65243t longdec100k 110.0/3016p 101031t longdec10k 119.3/2231p 10367t longdec32k 118.8/2952p 31455t longdec64k 100.8/2999p 65243t longdec100k 113.1/2992p 101031t longdec10k 121.1/2204p 10367t longdec32k 119.5/2927p 31455t longdec64k 109.4/3018p 65243t longdec100k 111.5/2987p 101031t  foreign CPU 4% [('kcompactd0', 33), ('kworker/0:0-events_freezable', 9), ('kworker/0:3-events_freezable', 8)]  gpu 2360/1249 MHz 84C 246W gtt 191M cpu 2261MHz 82C igpu 0%/vcn 0% fclk 0
+rep 1 updated: slow start (more than 8.75% below the arm's other starts): run again
+SETTLE 120 after a 401 s run
+STARTDIAG 2026-11-27T08:51:17 prev_run_s=401 gap_s=526 rd_sect=9354841782 wr_sect=174105176 io_ticks_ms=8285692 d_rd_sect=74640248 d_wr_sect=27801296 d_io_ticks_ms=90290 cached_kb=17431096 mlocked_kb=64 memavail_kb=60984932 nvme_temp_c=50 compact_stall_d=138
+STARTLOAD 2026-11-27T08:52:09 loaded 33.02 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 28.38 40.5 s (0.70 GiB/s; stopped; waited 10.0 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 1 updated              longdec10k 126.6/2060p 10367t longdec32k 120.6/2838p 31455t longdec64k 104.9/3008p 65243t longdec100k 109.8/3025p 101031t longdec10k 120.5/2236p 10367t longdec32k 119.9/2950p 31455t longdec64k 101.3/3104p 65243t longdec100k 106.2/3071p 101031t longdec10k 122.5/2193p 10367t longdec32k 116.8/2926p 31455t longdec64k 110.1/3089p 65243t longdec100k 103.7/3060p 101031t  foreign CPU 3% [('kcompactd0', 26), ('kworker/0:0-events_freezable', 9), ('kworker/0:3-events', 8)]  gpu 2315/1249 MHz 84C 244W gtt 191M cpu 2300MHz 83C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 377 s run
+STARTDIAG 2026-11-27T08:59:39 prev_run_s=377 gap_s=502 rd_sect=9433258606 wr_sect=201906400 io_ticks_ms=8342937 d_rd_sect=78416824 d_wr_sect=27801224 d_io_ticks_ms=57245 cached_kb=17539900 mlocked_kb=64 memavail_kb=61029224 nvme_temp_c=50 compact_stall_d=7
+STARTLOAD 2026-11-27T09:00:24 loaded 33.02 GiB at 1.01 GiB/s rate=1.01
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 35.0 s (1.04 GiB/s; stopped; waited 8.3 s for the arena)
+  longdec10k: 10338 prompt tokens by count_tokens (target 10000)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 1 plain-upstream       longdec10k 93.7/745p 10367t longdec32k 91.4/823p 31455t longdec64k 75.7/808p 65243t longdec100k 79.2/788p 101031t longdec10k 94.0/723p 10367t longdec32k 88.0/812p 31455t longdec64k 81.3/809p 65243t longdec100k 80.5/790p 101031t longdec10k 90.0/340p 10367t longdec32k 93.5/811p 31455t longdec64k 78.5/795p 65243t longdec100k 82.2/790p 101031t  foreign CPU 2% [('kcompactd0', 23), ('kworker/0:0-events', 4), ('localsearch-3', 1)]  gpu 2394/1244 MHz 89C 253W gtt 191M cpu 2224MHz 86C igpu 0%/vcn 0% fclk 0
+
+outlier rule robust: 2 slow starts left out (more than 8.75% below the arm's reference start on a case; a robust run repeats them), 2 passes dropped (|x - median| > 3.5 x max(1.4826 MAD, 2.5% of the median) within arm, case and request slot, >= 3 values; the pass goes whole)
+  updated              rep 0 attempt 0 slow start (means): longdec10k 105.8, longdec32k 111.8, longdec64k 103.4, longdec100k 108.6
+  updated              rep 1 attempt 0 slow start (means): longdec10k 116.3, longdec32k 112.8, longdec64k 95.4, longdec100k 112.5
+  updated-exact        rep 0 attempt 0 pass 1: longdec10k 100.2, longdec32k 76.4 outside [87.9, 133.1], longdec64k 93.3, longdec100k 99.2
+  updated-exact        rep 1 attempt 0 pass 3: longdec10k 110.0, longdec32k 113.7, longdec64k 102.5, longdec100k 81.7 outside [92.3, 109.9]
+
+block of 3 passes per start: intervals widened by sqrt(design effect 1.90) (1 + (passes - 1) x 0.45, the start-shared share of the noise)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  longdec10k plain-upstream           92.6 +-   2.8  (n=6)
+  longdec10k updated                 121.5 +-   4.0  (n=6)   vs plain-upstream: +31.3% +-  4.7%  -> better
+  longdec10k updated-exact           107.2 +-  14.3  (n=4)   vs plain-upstream: +14.6% +- 12.4%  -> better
+  longdec10k updated-turbo        no clean runs
+  longdec32k plain-upstream           90.3 +-   5.3  (n=6)
+  longdec32k updated                 118.8 +-   2.2  (n=6)   vs plain-upstream: +31.6% +-  7.2%  -> better
+  longdec32k updated-exact           110.7 +-  10.9  (n=4)   vs plain-upstream: +24.4% +- 17.7%  -> better
+  longdec32k updated-turbo        no clean runs
+  longdec64k plain-upstream           78.5 +-   4.3  (n=6)
+  longdec64k updated                 105.2 +-   5.7  (n=6)   vs plain-upstream: +33.9% +- 11.0%  -> better
+  longdec64k updated-exact            96.7 +-  15.0  (n=4)   vs plain-upstream: +22.1% +- 27.5%  -> no difference
+  longdec64k updated-turbo        no clean runs
+  longdec100k plain-upstream           80.2 +-   2.7  (n=6)
+  longdec100k updated                 109.0 +-   5.0  (n=6)   vs plain-upstream: +35.9% +-  8.8%  -> better
+  longdec100k updated-exact           101.4 +-   0.9  (n=4)   vs plain-upstream: +27.7% +-  4.0%  -> better
+  longdec100k updated-turbo        no clean runs
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  updated              identical on every case -> exact
+  updated-exact        identical on every case -> exact

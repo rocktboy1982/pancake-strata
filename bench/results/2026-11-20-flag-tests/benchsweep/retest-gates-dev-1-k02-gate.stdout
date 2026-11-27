@@ -1,0 +1,11 @@
+scoring minus-G2-other-lossy-preset-flags (a) ...
+scoring minus-G2-other-lossy-preset-flags (b) ...
+scoring updated ...
+updated                  INCONCLUSIVE
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "INCONCLUSIVE"
+    }
+    near-tie: top-1 agreement 95.526%, 421 differences, 303 near-ties (margin <= 0.75): FAIL

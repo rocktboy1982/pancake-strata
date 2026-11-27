@@ -1,0 +1,83 @@
+STARTDIAG 2026-11-27T07:07:37 prev_run_s=NA gap_s=NA rd_sect=7962343958 wr_sect=7088056 io_ticks_ms=7295786 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=22573380 mlocked_kb=64 memavail_kb=61090588 nvme_temp_c=65 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 42.4 s (0.86 GiB/s; eof; waited 40.1 s for the arena)
+STARTLOAD 2026-11-27T07:09:22 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+rep 0 plain-upstream       short 81.2 edit 77.6 short 77.7 edit 85.8 short 81.8 edit 83.8  foreign CPU 3% [('kcompactd0', 8), ('kworker/0:1-events', 2), ('localsearch-3', 1)]  gpu 2768/1249 MHz 75C 230W gtt 198M cpu 3011MHz 74C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 177 s run
+STARTDIAG 2026-11-27T07:12:38 prev_run_s=177 gap_s=302 rd_sect=8041581630 wr_sect=8207256 io_ticks_ms=7383223 d_rd_sect=79237672 d_wr_sect=1119200 d_io_ticks_ms=87437 cached_kb=19956040 mlocked_kb=64 memavail_kb=61100228 nvme_temp_c=55 compact_stall_d=4026
+STARTLOAD 2026-11-27T07:13:36 loaded 33.02 GiB at 0.86 GiB/s rate=0.86
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 26.89 41.2 s (0.65 GiB/s; stopped; waited 15.3 s for the arena)
+rep 0 updated              short 106.3 edit 94.0 short 114.9 edit 95.7 short 116.9 edit 94.3  foreign CPU 4% [('khugepaged', 2), ('kworker/u133:1-KFD IH', 2), ('claude', 1)]  gpu 2586/1249 MHz 70C 198W gtt 194M cpu 3240MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-11-27T07:14:38 prev_run_s=115 gap_s=120 rd_sect=8128863894 wr_sect=8207720 io_ticks_ms=7416399 d_rd_sect=87282264 d_wr_sect=464 d_io_ticks_ms=33176 cached_kb=21633296 mlocked_kb=64 memavail_kb=61116840 nvme_temp_c=58 compact_stall_d=1122
+STARTLOAD 2026-11-27T07:15:20 loaded 33.02 GiB at 1.34 GiB/s rate=1.34
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 35.14 26.9 s (1.31 GiB/s; stopped; waited 13.6 s for the arena)
+rep 0 updated-exact        short 104.3 edit 79.9 short 105.3 edit 86.5 short 104.7 edit 84.2  foreign CPU 3% [('kcompactd0', 2), ('localsearch-3', 1), ('claude', 1)]  gpu 2736/1249 MHz 71C 221W gtt 198M cpu 3107MHz 69C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-11-27T07:16:23 prev_run_s=99 gap_s=104 rd_sect=8178829454 wr_sect=8207920 io_ticks_ms=7436855 d_rd_sect=49965560 d_wr_sect=200 d_io_ticks_ms=20456 cached_kb=22089688 mlocked_kb=64 memavail_kb=61102968 nvme_temp_c=58 compact_stall_d=1760
+STARTLOAD 2026-11-27T07:17:07 loaded 33.02 GiB at 1.18 GiB/s rate=1.18
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 14.17 30.8 s (0.46 GiB/s; stopped; waited 11.7 s for the arena)
+rep 0 updated-turbo        short 118.2 edit 99.2 short 108.3 edit 94.9 short 107.4 edit 98.5  foreign CPU 3% [('kcompactd0', 3), ('kworker/u133:10-KFD IH', 2), ('localsearch-3', 1)]  gpu 2716/1249 MHz 72C 225W gtt 194M cpu 3365MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-11-27T07:18:08 prev_run_s=101 gap_s=106 rd_sect=8237325382 wr_sect=8208144 io_ticks_ms=7462365 d_rd_sect=58495928 d_wr_sect=224 d_io_ticks_ms=25510 cached_kb=21618308 mlocked_kb=64 memavail_kb=61147640 nvme_temp_c=58 compact_stall_d=1276
+STARTLOAD 2026-11-27T07:18:48 loaded 33.02 GiB at 1.39 GiB/s rate=1.39
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 32.03 26.9 s (1.19 GiB/s; stopped; waited 11.6 s for the arena)
+rep 1 updated-turbo        short 109.5 edit 91.8 short 109.2 edit 96.9 short 98.9 edit 100.0  foreign CPU 4% [('kcompactd0', 6), ('kworker/0:2-events', 2), ('kworker/u133:15-KFD IH', 1)]  gpu 2821/1249 MHz 72C 242W gtt 194M cpu 3292MHz 58C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-11-27T07:19:51 prev_run_s=97 gap_s=102 rd_sect=8287406894 wr_sect=8208320 io_ticks_ms=7482403 d_rd_sect=50081512 d_wr_sect=176 d_io_ticks_ms=20038 cached_kb=20628932 mlocked_kb=64 memavail_kb=61158364 nvme_temp_c=58 compact_stall_d=953
+STARTLOAD 2026-11-27T07:20:43 loaded 33.02 GiB at 0.87 GiB/s rate=0.87
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 27.80 41.0 s (0.68 GiB/s; stopped; waited 9.5 s for the arena)
+rep 1 updated-exact        short 103.0 edit 93.8 short 107.5 edit 99.6 short 99.4 edit 97.9  foreign CPU 4% [('kcompactd0', 5), ('localsearch-3', 1), ('rcu_preempt', 0)]  gpu 2847/1249 MHz 72C 249W gtt 198M cpu 2997MHz 68C igpu 0%/vcn 0% fclk 0
+rep 0 updated-exact: slow start (more than 8.75% below the arm's other starts): run again
+STARTDIAG 2026-11-27T07:21:44 prev_run_s=108 gap_s=113 rd_sect=8371889646 wr_sect=8208520 io_ticks_ms=7515242 d_rd_sect=84482752 d_wr_sect=200 d_io_ticks_ms=32839 cached_kb=20450636 mlocked_kb=64 memavail_kb=61190596 nvme_temp_c=60 compact_stall_d=789
+STARTLOAD 2026-11-27T07:22:37 loaded 33.02 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 35.06 39.9 s (0.88 GiB/s; stopped; waited 11.6 s for the arena)
+rep 0 updated-exact        short 102.3 edit 89.7 short 108.5 edit 85.7 short 100.5 edit 89.8  foreign CPU 4% [('kcompactd0', 16), ('kworker/0:2-events', 2), ('localsearch-3', 1)]  gpu 2881/1249 MHz 71C 238W gtt 198M cpu 3145MHz 69C igpu 0%/vcn 0% fclk 0
+rep 0 updated-exact: slow start (more than 8.75% below the arm's other starts): run again
+STARTDIAG 2026-11-27T07:23:41 prev_run_s=113 gap_s=118 rd_sect=8442465854 wr_sect=8208712 io_ticks_ms=7545858 d_rd_sect=70576208 d_wr_sect=192 d_io_ticks_ms=30616 cached_kb=18459344 mlocked_kb=64 memavail_kb=61189960 nvme_temp_c=59 compact_stall_d=927
+STARTLOAD 2026-11-27T07:24:31 loaded 33.02 GiB at 0.88 GiB/s rate=0.88
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 26.78 40.2 s (0.67 GiB/s; stopped; waited 8.3 s for the arena)
+rep 0 updated-exact        short 104.9 edit 88.8 short 100.4 edit 89.5 short 104.0 edit 88.5  foreign CPU 3% [('claude', 3), ('localsearch-3', 1), ('systemd-journal', 0)]  gpu 2880/1249 MHz 72C 239W gtt 198M cpu 2952MHz 69C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-11-27T07:25:34 prev_run_s=107 gap_s=112 rd_sect=8520660014 wr_sect=8208928 io_ticks_ms=7578284 d_rd_sect=78194160 d_wr_sect=216 d_io_ticks_ms=32426 cached_kb=21956044 mlocked_kb=64 memavail_kb=61198536 nvme_temp_c=60 compact_stall_d=3
+STARTLOAD 2026-11-27T07:26:23 loaded 33.02 GiB at 1.04 GiB/s rate=1.04
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 35.11 34.9 s (1.01 GiB/s; stopped; waited 12.6 s for the arena)
+rep 1 updated              short 111.2 edit 81.5 short 108.1 edit 68.6 short 99.3 edit 78.8  foreign CPU 4% [('kcompactd0', 6), ('kworker/0:1-events', 1), ('kworker/0:2-events', 1)]  gpu 2847/1249 MHz 71C 226W gtt 194M cpu 3154MHz 58C igpu 0%/vcn 0% fclk 0
+rep 1 updated: slow start (more than 8.75% below the arm's other starts): run again
+STARTDIAG 2026-11-27T07:27:28 prev_run_s=110 gap_s=115 rd_sect=8578851166 wr_sect=8209128 io_ticks_ms=7613125 d_rd_sect=58191152 d_wr_sect=200 d_io_ticks_ms=34841 cached_kb=20648968 mlocked_kb=64 memavail_kb=61217224 nvme_temp_c=59 compact_stall_d=1717
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-11-27T07:29:37 loaded 33.02 GiB at 0.34 GiB/s rate=0.34
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 28.70 101.7 s (0.28 GiB/s; stopped; waited 23.7 s for the arena)
+rep 1 updated              short 107.4 edit 88.8 short 101.0 edit 96.7 short 108.4 edit 97.9  foreign CPU 4% [('kcompactd0', 4), ('kworker/0:2-events_freezable', 1), ('gnome-shell', 1)]  gpu 2800/1249 MHz 70C 228W gtt 194M cpu 3343MHz 56C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 188 s run
+STARTDIAG 2026-11-27T07:32:42 prev_run_s=188 gap_s=314 rd_sect=8646343790 wr_sect=8209392 io_ticks_ms=7724708 d_rd_sect=67492624 d_wr_sect=264 d_io_ticks_ms=111583 cached_kb=21540052 mlocked_kb=64 memavail_kb=61194816 nvme_temp_c=53 compact_stall_d=1138
+STARTLOAD 2026-11-27T07:33:34 loaded 33.02 GiB at 0.91 GiB/s rate=0.91
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 35.06 38.7 s (0.91 GiB/s; stopped; waited 11.8 s for the arena)
+rep 1 plain-upstream       short 78.0 edit 79.3 short 77.3 edit 82.6 short 78.2 edit 80.1  foreign CPU 3% [('kcompactd0', 6), ('kworker/17:0-events', 3), ('localsearch-3', 1)]  gpu 2805/1249 MHz 75C 238W gtt 198M cpu 3131MHz 73C igpu 0%/vcn 0% fclk 0
+
+outlier rule robust: 3 slow starts left out (more than 8.75% below the arm's reference start on a case; a robust run repeats them), 1 passes dropped (|x - median| > 3.5 x max(1.4826 MAD, 2.5% of the median) within arm, case and request slot, >= 3 values; the pass goes whole)
+  updated-exact        rep 0 attempt 0 slow start (means): short 104.8, edit 83.5
+  updated-exact        rep 0 attempt 1 slow start (means): short 103.8, edit 88.4
+  updated              rep 1 attempt 0 slow start (means): short 106.2, edit 76.3
+  updated-turbo        rep 1 attempt 0 pass 3: short 98.9 outside [99.2, 118.3], edit 100.0
+
+block of 3 passes per start: intervals widened by sqrt(design effect 1.90) (1 + (passes - 1) x 0.45, the start-shared share of the noise)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  plain-upstream           79.0 +-   2.8  (n=6)
+                              drafts accepted 0.70
+  short  updated                 109.1 +-   8.5  (n=6)   vs plain-upstream: +38.1% +-  9.7%  -> better
+                              drafts accepted 0.69
+  short  updated-exact           103.2 +-   4.3  (n=6)   vs plain-upstream: +30.6% +-  5.9%  -> better
+                              drafts accepted 0.73
+  short  updated-turbo           110.5 +-   7.5  (n=5)   vs plain-upstream: +39.6% +-  8.8%  -> better
+                              drafts accepted 0.71
+  edit   plain-upstream           81.5 +-   4.4  (n=6)
+                              drafts accepted 0.96
+  edit   updated                  94.6 +-   4.6  (n=6)   vs plain-upstream: +16.0% +-  6.3%  -> better
+                              drafts accepted 0.95
+  edit   updated-exact            93.0 +-   7.0  (n=6)   vs plain-upstream: +14.1% +- 10.8%  -> better
+                              drafts accepted 0.96
+  edit   updated-turbo            96.3 +-   5.1  (n=5)   vs plain-upstream: +17.7% +-  9.6%  -> better
+                              drafts accepted 0.94
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  updated              DIFFERENT text -> lossy or placement-dependent: quality gate
+  updated-exact        DIFFERENT text -> lossy or placement-dependent: quality gate
+  updated-turbo        DIFFERENT text -> lossy or placement-dependent: quality gate

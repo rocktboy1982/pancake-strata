@@ -1,0 +1,4 @@
+BLOCK k01 gate 2700 us /home/dan/auto-runs/benchsweep/work/retest-gates-dev-1-k01.json updated minus-G1-hc-upmix-pf-hcdown short,edit,longdec64k G1-hc-upmix-pf-hcdown
+BLOCK k02 gate 2700 us /home/dan/auto-runs/benchsweep/work/retest-gates-dev-1-k02.json updated minus-G2-other-lossy-preset-flags short,edit,longdec64k G2-other-lossy-preset-flags
+RETEST gates-dev-1: 2 blocks, estimate 5400 s
+ESTIMATE 5400

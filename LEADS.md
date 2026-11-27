@@ -1716,3 +1716,56 @@ Host-only here: U1 (fixture test, and compile-only gfx1100 with the PC's ROCm 6.
 ### U.12 Not verified (`[unverified]`)
 
 Whether any f64 kernel of U2 runs on our HIP hot path; the instruction rates of `v_dot4_i32_iu8` and of VALU on our card (U4); whether clang 23 shares LLVM 24's non-repeatable VOPD pairing; the time split of our F16 prompt-expert kernel between staging, decode and WMMA, and its TFLOP/s; whether our QSA prompt-side indexer reads block keys coalesced (the decode score kernel reads linear `pooled` rows, `[code]`); FP64 rate on gfx11 (their README says 1:64, I recall 1:32); Infinity cache sizes (96 MB and 80 MB are AMD's specification, not in either tree); the cause of the 16.0 GT/s sysfs reading against a Gen3 root port; every number in the tables is the fork author's or a poster's on their hardware; I read the journal in full, the libr3d README, the analysis report sections 1-5, the final handover, the final tables, the risk register lines and the build files, but not the 835-line real-against-ideal table in full, the checklist, the Flash-Next audit, `spec.md`, the per-kernel headers beyond the ones cited, or the docs folder of the fork.
+
+## Part V: ranked shortlist of 20 leads from Parts N to U for the 5950X / PCIe 4.0 box (2026-11-27, T-1031; nothing ported or run)
+
+Source: LEADS.md Parts N to U (lead ids in brackets).
+Ranking = expected gain on THIS box (RX 7900 XT, Ryzen 9 5950X, PCIe 4.0, arena in RAM, decode about 110 tok/s) / cost.
+Gains are the authors' numbers on THEIR hardware or my reading ([derived]); none measured here, except where a T-row is named. Rule 8: each gets a default-off switch.
+"grep" = hits for the lead's switch/key term in src include tools serve of origin/port/rdna3-decode (0 = absent on this branch).
+
+| # | lead | kind | their number (their hw) | grep here | first step |
+|---|---|---|---|---|---|
+| 1 | O5 keep the PCIe link awake (ASPM L1 sleeps during a launch; a tiny mapped-host-memory segment keeps it up) | exact, host/engine | 233 to 246 t/s (+5.6%) | n/a | CLOSED, see below |
+| 2 | S11 launch order of the small decode ops (router read beside mixer reduction, k/v ahead of q+gate, indexer keys behind attention) | exact | +3.3% tok/s, 156 paired requests (W7900) | not checked | read our decode launch order, port as an order switch |
+| 3 | Q2 PROMPT_TAIL (seed adaptive expert usage from the last prompt chunk) | exact | decode window 51.4 to 48.6 ms after a long prompt (3060, SSD-bound) | 0 | port, A/B on long-prompt-then-decode case |
+| 4 | S9 no separate tail chunk (cut a prompt so the last chunk is not tiny) | exact | 1.42x prefill at 972 tokens (W7900) | 0 | read our chunk cutting; test chunk plan switch on short and edit prompts |
+| 5 | Q1 read-while-typing prefill (`POST /v1/prefill`, warm checkpoint at the draft's stable prefix) | exact, TTFT | none (UX) | 0 | server + web UI; measured as TTFT of a typed prompt |
+| 6 | L3 + O8 verify rows share ONE KV scan per kv head | exact | verify 1.1x of one row at T=4 vs 3.4x split (their kernel) | 2 (check what exists) | read our verify attention, bench kernel alone first |
+| 7 | S12 block / traversal verification of the MTP chain | lossless | +2.1% tok/s (CI +0.3..+3.7) | 2 (term "traversal", check) | read mtp.cpp accept rule, port traversal verify |
+| 8 | S4 + U6 VOPD on/off and compile repeatability (`-mllvm -amdgpu-enable-vopd=false`) | exact, compile only | VOPD pairing = 1.4-3.5% faster prefill GEMM | 0 | compile the hot TUs twice, compare digests; then one build-flag arm |
+| 9 | S10 skip QSA indexer launches below 2,051 tokens | exact | +1.1..+1.5% below 2K | 4 (check) | check whether our qsa already skips; below the bar alone, bundle with #2 |
+| 10 | XL1 + XL2 EXL3 2.18 bpw experts (KLD 0.0497 vs our IQ2_XS 0.1172) with the vendored kernels | lossy, big bet | quality number is for OUR model family; fork +9-12% decode on 7900 XTX at IQ3_S..2.68 | 0 | engine-free KLD/perplexity of the public 2.18 and 1.66 experts against IQ2_XS first, then the kernel |
+| 11 | Q5 drafter K/V in FP16 beside int8 main K/V | exact output | queued, no result | 0 | one switch, acceptance on long context |
+| 12 | S13 + Q3 MTP drafter experts in host memory / MTP_SLOTS (frees 338-675 MiB VRAM for the main cache) | exact | 650 MiB more slab on W7900 | 0 | likely noise on our arena-in-RAM box; cheap switch |
+| 13 | O9 attention split count = workgroups that run at once | exact | 4.11 to 3.97, 5.09 to 4.68, 9.39 to 8.99 ms/token | not checked | read our split rule on 96 CU; kernel bench |
+| 14 | U8 page-run register prefetch in decode attention | exact | 85% of their attention time was KV staging; kernel time down (see LEADS.md Part U) | not checked | read our staging loop first |
+| 15 | L4 lazy online-softmax rescale in f16 WMMA attention | exact algebra | skips most rescales | 2 (attention_verify, check) | only if #6 lands |
+| 16 | S7 usage-gated predictive copy (pause when under 30% of copies were used) | exact | resting rule; our always-on copies were negative (T-528, T-806) | not checked | usage-gated copy never tried here; screen once |
+| 17 | U7 verify GEMV for 2-4 rows: split the 128-K i32 dot into four chains | exact | 1.044x at M=1, 1.058x at M=2/4 (kernel only) | 4 (sudot4/dot4 terms, check) | below the bar alone; bundle with #6 |
+| 18 | O3 (+S2) KFD eviction counters (`/sys/class/kfd/kfd/proc/PID/stats_*/evicted_ms`) in the harness | method | n/a | 0 | read-only; may explain the slow box states of T-1006 / T-1027 |
+| 19 | Q7 + L9 + U3 method bundle: paired sequential decision, run receipt (binary/prompt hashes, DPM line, power cap), served-path census | method | their 2%-gap rule "won" 35% of null runs | partly (INERT line exists) | fold into the harness; read-only for the box |
+| 20 | L1 copy-lane n-gram source for native MTP | exact | not stated here | 4 (check, may be ours) | read ours first; port only the missing part |
+
+### Closed or not for us (do not repeat)
+- S1 hardware queues 1 / 2: measured in the us17 hwq step, 2026-11-27 (T-1028): no difference on short and edit; 64K screen n=1, its confirm timed out.
+- Q13 looped GDN layers: negative by their own number. S5 chunked GDN prefill: our `STRATA_GDN_CHUNKED_MIN` dropped, T-1027 (-9.5% longdec64k). S6 GDN state f16: lossy, no gate path yet.
+- Q6 / Q8 / Q10 (re-check gate, shift cap, mask) and the whole stand-in family: REJECT, T-961.
+- Q12 learned look-ahead: parked by their own numbers. XL9 / XL10 own quantisation: not recommended.
+- Everything that needs TP2, two cards, RDNA4 or fp8: no hardware.
+
+### Caveats
+- Their hardware differs (3060 SSD-bound, W7900, gfx1151, R9700). Under 2% end to end is below our bar (kernel gain x share >= 2% before an engine A/B).
+- "grep" is a text search of this branch, not a code read. Rule 2026-11-15 (check the code before assessing) means every lead above needs its code compared before it is coded; leads 6 to 20 are "not compared".
+- The 5950X and PCIe 4.0 change the odds for anything host- or link-bound (#1, #3, #16): re-derive before trusting their numbers.
+
+### Code comparison of leads 1 to 5 (2026-11-27; read-only; the competitor source is not on disk, so their side rests on the LEADS.md text)
+File:line references come from a read-only subagent's report (OUR code read; nothing built or run).
+
+- #1 O5 link awake: CLOSED for this box. `tools/pancake/pcie_link.py` on 2026-11-27 reports L1-OFF on 0000:2f:00.0 (link 16 GT/s x16, no ASPM reported on the path): the sleeping-link effect cannot exist here.
+- #2 S11 launch order: PARTLY PRESENT (compared). k and v are already ahead of q (src/core/verify.cpp:2362-2373, 3156-3187). The indexer key launches BEFORE k and v on the main stream (the one reorder missing, around verify.cpp:3130-3200). The shared expert already has its own stream (verify.cpp:836-845), so "shared down before routed down" is a cross-stream race, not an order. GDN launch list not traced. LEADS puts the gain under 1% and our launch-fusion screens were noise (T-604, T-612, T-614, T-616); the window is CPU-wait bound. LOW priority, bundle with S10. Switch STRATA_DECODE_ORDER.
+- #3 Q2 PROMPT_TAIL: MISSING (compared; prefill.cpp not read in full). `ExpertSeeder` (include/strata/program/expert_seed.hpp) seeds only at request start (generate.cpp:18774-18780); nothing seen counting the last prompt chunk's routing. Port: prefill.cpp (count), generate.cpp near 14358 and 18774, expert_seed.hpp. Their box is read-wait bound, ours is not, and the seeder's own replay found small, sometimes negative, seeding gains: close quickly if the first A/B on the long64k / after-long case is flat. Switch STRATA_PROMPT_TAIL.
+- #4 S9 tail chunk: PARTLY PRESENT (compared). Chunks are one size with the remainder last (`chunk_lengths`, include/strata/program/prefill_plan.hpp ~160); a short last chunk is staged. Default-off defences exist: `STRATA_PREFILL_EQUAL_TAIL` (min chunk 8192, so no help at 972 tokens), `balanced_chunk`, `STRATA_PREFILL_CPU_SHARE`. The `n-1` cut always makes the last token its own segment. No tail-anchor / span-first equivalent. Port: prefill_plan.hpp, generate.cpp:20982-21030; switch STRATA_PF_TAIL_MERGE; first a host chunk-plan unit test, then TTFT at long1k and long3k. Gain only on cold prompts whose cut leaves a small staged chunk.
+- #5 Q1 read-while-typing: PARTLY PRESENT, endpoint missing (compared). Prefix and checkpoint cache, pin (`strata_prefix` to `pin=N`), a prefill-only GEN line exist (serve/server.py:2503, 3006, 1988-1994, 3106-3109). Missing: the `/v1/prefill` route, the web UI trigger (serve/web/app.js), cancelling a queued warm, the stable-prefix computation (state cannot rewind: common prefix minus one token). Switch STRATA_PREFILL_WARM. Interactive web chat only; API and agent clients gain nothing. Measure as TTFT of the full prompt after a 3K-token warm against a cold control.
+
+Suggested start: #4's host chunk-plan unit test (no box time) and #3's switch.

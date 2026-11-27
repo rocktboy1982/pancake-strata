@@ -1,0 +1,917 @@
+{
+ "schema": "pancake.sweep-triage/2",
+ "branch": "us",
+ "slices": [
+  "usSRF"
+ ],
+ "protected": {},
+ "drift_max": 5.0,
+ "design": "rigor",
+ "flags": {
+  "STRATA_MTP_CATCHUP_ALL": {
+   "flag": "STRATA_MTP_CATCHUP_ALL",
+   "kind": "plus",
+   "exact": true,
+   "env": {
+    "STRATA_MTP_CATCHUP_ALL": "0"
+   },
+   "args": {},
+   "arm": "plus-MTP_CATCHUP_ALL",
+   "keys": [
+    "STRATA_MTP_CATCHUP_ALL"
+   ],
+   "why": "coded switch (disk-env class Speed: drafting/stop policy: the tokens change, the state of given tokens does not); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR: 1 clean pair(s) of 3 (need 2); invalid: base start SLOW (prefill 2426/2385); pair drift short +8.9 %",
+   "pass1": {
+    "short": -3.52,
+    "edit": 1.12,
+    "longdec64k": -0.48,
+    "longdec64k-prompt": 0.2
+   },
+   "pass2": null,
+   "pass2_clean": false,
+   "carry": false,
+   "n_clean": 1,
+   "n_pairs": 3,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 0.22,
+      "edit": -2.09,
+      "longdec64k": 13.0,
+      "longdec64k-prompt": 0.91
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2426/2385)",
+     "arm_pf": 2427.6,
+     "base_pf": [
+      2426.1,
+      2385.2
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01cc.jsonl",
+     "eff": {
+      "short": -4.14,
+      "edit": -1.62,
+      "longdec64k": -4.18,
+      "longdec64k-prompt": 0.68
+     },
+     "clean": false,
+     "why": "pair drift short +8.9 %",
+     "arm_pf": 2444.4,
+     "base_pf": [
+      2425.2,
+      2430.4
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01c.jsonl",
+     "eff": {
+      "short": -3.52,
+      "edit": 1.12,
+      "longdec64k": -0.48,
+      "longdec64k-prompt": 0.2
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2432.4,
+     "base_pf": [
+      2430.3,
+      2424.6
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  },
+  "STRATA_MTP_TOP2": {
+   "flag": "STRATA_MTP_TOP2",
+   "kind": "plus",
+   "exact": true,
+   "env": {
+    "STRATA_MTP_TOP2": "1"
+   },
+   "args": {},
+   "arm": "plus-MTP_TOP2",
+   "keys": [
+    "STRATA_MTP_TOP2"
+   ],
+   "why": "coded switch (disk-env class Speed: drafting/stop policy: the tokens change, the state of given tokens does not); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "slice": "usSRF",
+   "verdict": "KEEP",
+   "reason": "RIGOR 2 clean pairs: ADD longdec64k +4.13 % (pairs +4.4/+3.9) (>= +2 % on a non-prompt case, >= 2 pairs positive, no clean pair <= -3 % elsewhere)",
+   "pass1": {
+    "short": 0.33,
+    "edit": -2.67,
+    "longdec64k": 3.89,
+    "longdec64k-prompt": -0.04
+   },
+   "pass2": {
+    "edit": -0.38,
+    "longdec64k": 4.13,
+    "longdec64k-prompt": 0.28,
+    "short": 0.77
+   },
+   "pass2_clean": true,
+   "carry": false,
+   "n_clean": 2,
+   "n_pairs": 2,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 1.21,
+      "edit": 1.92,
+      "longdec64k": 4.38,
+      "longdec64k-prompt": 0.6
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2446.0,
+     "base_pf": [
+      2436.5,
+      2426.1
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": 0.33,
+      "edit": -2.67,
+      "longdec64k": 3.89,
+      "longdec64k-prompt": -0.04
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2442.1,
+     "base_pf": [
+      2447.1,
+      2439.2
+     ]
+    }
+   ],
+   "rigor_label": "ADD"
+  },
+  "STRATA_FUSE_HEAD_GR": {
+   "flag": "STRATA_FUSE_HEAD_GR",
+   "kind": "plus",
+   "exact": false,
+   "env": {
+    "STRATA_FUSE_HEAD_GR": "1"
+   },
+   "args": {},
+   "arm": "plus-FUSE_HEAD_GR",
+   "keys": [
+    "STRATA_FUSE_HEAD_GR"
+   ],
+   "why": "coded switch (disk-env class Unsure: head HC read fused); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR: 1 clean pair(s) of 4 (need 2); invalid: base start SLOW (prefill 2426/2385); arm start SLOW (prefill 1599); base start SLOW (prefill 2435/1559); pair drift edit -7.0 %; pair drift short +8.9 %",
+   "pass1": {
+    "short": -0.24,
+    "edit": -4.06,
+    "longdec64k": -2.11,
+    "longdec64k-prompt": -0.4
+   },
+   "pass2": null,
+   "pass2_clean": false,
+   "carry": false,
+   "n_clean": 1,
+   "n_pairs": 4,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 3.53,
+      "edit": 1.95,
+      "longdec64k": -1.44,
+      "longdec64k-prompt": 0.95
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2426/2385)",
+     "arm_pf": 2428.6,
+     "base_pf": [
+      2426.1,
+      2385.2
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01c.jsonl",
+     "eff": {
+      "short": -9.76,
+      "edit": -0.13,
+      "longdec64k": -27.47,
+      "longdec64k-prompt": -19.95
+     },
+     "clean": false,
+     "why": "arm start SLOW (prefill 1599); base start SLOW (prefill 2435/1559); pair drift edit -7.0 %",
+     "arm_pf": 1598.7,
+     "base_pf": [
+      2435.4,
+      1559.0
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01cc.jsonl",
+     "eff": {
+      "short": 1.86,
+      "edit": -3.34,
+      "longdec64k": -3.07,
+      "longdec64k-prompt": 0.07
+     },
+     "clean": false,
+     "why": "pair drift short +8.9 %",
+     "arm_pf": 2429.5,
+     "base_pf": [
+      2425.2,
+      2430.4
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": -0.24,
+      "edit": -4.06,
+      "longdec64k": -2.11,
+      "longdec64k-prompt": -0.4
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2433.4,
+     "base_pf": [
+      2447.1,
+      2439.2
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  },
+  "STRATA_IQ_STAGE_GRID": {
+   "flag": "STRATA_IQ_STAGE_GRID",
+   "kind": "plus",
+   "exact": true,
+   "env": {
+    "STRATA_IQ_STAGE_GRID": "0"
+   },
+   "args": {},
+   "arm": "plus-IQ_STAGE_GRID",
+   "keys": [
+    "STRATA_IQ_STAGE_GRID"
+   ],
+   "why": "coded switch (disk-env class Speed: bitwise: documented (docs/README/code comment/parity test)); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR: 1 clean pair(s) of 3 (need 2); invalid: base start SLOW (prefill 2426/2385); pair drift short +8.9 %",
+   "pass1": {
+    "short": -3.94,
+    "edit": 1.57,
+    "longdec64k": -3.93,
+    "longdec64k-prompt": -0.06
+   },
+   "pass2": null,
+   "pass2_clean": false,
+   "carry": false,
+   "n_clean": 1,
+   "n_pairs": 3,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": -0.49,
+      "edit": -5.37,
+      "longdec64k": 11.03,
+      "longdec64k-prompt": 1.66
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2426/2385)",
+     "arm_pf": 2445.5,
+     "base_pf": [
+      2426.1,
+      2385.2
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01cc.jsonl",
+     "eff": {
+      "short": -2.28,
+      "edit": -3.95,
+      "longdec64k": -2.09,
+      "longdec64k-prompt": 0.39
+     },
+     "clean": false,
+     "why": "pair drift short +8.9 %",
+     "arm_pf": 2437.2,
+     "base_pf": [
+      2425.2,
+      2430.4
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01c.jsonl",
+     "eff": {
+      "short": -3.94,
+      "edit": 1.57,
+      "longdec64k": -3.93,
+      "longdec64k-prompt": -0.06
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2426.0,
+     "base_pf": [
+      2430.3,
+      2424.6
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  },
+  "STRATA_STAGER_RING": {
+   "flag": "STRATA_STAGER_RING",
+   "kind": "minus",
+   "exact": true,
+   "env": {
+    "STRATA_STAGER_RING": "64"
+   },
+   "args": {},
+   "arm": "minus-STAGER_RING",
+   "keys": [
+    "STRATA_STAGER_RING"
+   ],
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR: 1 clean pair(s) of 5 (need 2); invalid: base start SLOW (prefill 2426/2385); base start SLOW (prefill 2435/1559); pair drift edit -7.0 %; pair drift short +8.9 %; arm start SLOW (prefill 1636); base start SLOW (prefill 2439/2437)",
+   "pass1": {
+    "short": 1.1,
+    "edit": 0.76,
+    "longdec64k": 3.35,
+    "longdec64k-prompt": 0.06
+   },
+   "pass2": null,
+   "pass2_clean": false,
+   "carry": false,
+   "n_clean": 1,
+   "n_pairs": 5,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": -1.99,
+      "edit": -1.94,
+      "longdec64k": -13.37,
+      "longdec64k-prompt": -0.96
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2426/2385)",
+     "arm_pf": 2428.9,
+     "base_pf": [
+      2426.1,
+      2385.2
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01c.jsonl",
+     "eff": {
+      "short": 0.27,
+      "edit": -7.45,
+      "longdec64k": -1.46,
+      "longdec64k-prompt": -18.07
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2435/1559); pair drift edit -7.0 %",
+     "arm_pf": 2437.8,
+     "base_pf": [
+      2435.4,
+      1559.0
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01cc.jsonl",
+     "eff": {
+      "short": 5.81,
+      "edit": 1.97,
+      "longdec64k": -0.83,
+      "longdec64k-prompt": -0.8
+     },
+     "clean": false,
+     "why": "pair drift short +8.9 %",
+     "arm_pf": 2447.3,
+     "base_pf": [
+      2425.2,
+      2430.4
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": 12.47,
+      "edit": 50.48,
+      "longdec64k": 32.15,
+      "longdec64k-prompt": 49.0
+     },
+     "clean": false,
+     "why": "arm start SLOW (prefill 1636); base start SLOW (prefill 2439/2437)",
+     "arm_pf": 1636.2,
+     "base_pf": [
+      2439.2,
+      2436.7
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01c.jsonl",
+     "eff": {
+      "short": 1.1,
+      "edit": 0.76,
+      "longdec64k": 3.35,
+      "longdec64k-prompt": 0.06
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2425.9,
+     "base_pf": [
+      2430.3,
+      2424.6
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  },
+  "STRATA_IQ_STAGE_TABLES": {
+   "flag": "STRATA_IQ_STAGE_TABLES",
+   "kind": "plus",
+   "exact": true,
+   "env": {
+    "STRATA_IQ_STAGE_TABLES": "0"
+   },
+   "args": {},
+   "arm": "plus-IQ_STAGE_TABLES",
+   "keys": [
+    "STRATA_IQ_STAGE_TABLES"
+   ],
+   "why": "coded switch (disk-env class Speed: bitwise: documented (docs/README/code comment/parity test)); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR 2 clean pairs: between the bars (short -1.63 % (pairs +1.5/-4.8), edit -2.55 % (pairs -2.8/-2.3), longdec64k +2.38 % (pairs +4.8/-0.1)): reported, not dropped",
+   "pass1": {
+    "short": -4.78,
+    "edit": -2.28,
+    "longdec64k": -0.07,
+    "longdec64k-prompt": 0.82
+   },
+   "pass2": {
+    "edit": -2.55,
+    "longdec64k": 2.38,
+    "longdec64k-prompt": 0.72,
+    "short": -1.63
+   },
+   "pass2_clean": true,
+   "carry": false,
+   "n_clean": 2,
+   "n_pairs": 2,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 1.52,
+      "edit": -2.83,
+      "longdec64k": 4.83,
+      "longdec64k-prompt": 0.62
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2446.3,
+     "base_pf": [
+      2436.5,
+      2426.1
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01c.jsonl",
+     "eff": {
+      "short": -4.78,
+      "edit": -2.28,
+      "longdec64k": -0.07,
+      "longdec64k-prompt": 0.82
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2447.3,
+     "base_pf": [
+      2430.3,
+      2424.6
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  },
+  "STRATA_GDN_CHUNKED_MIN": {
+   "flag": "STRATA_GDN_CHUNKED_MIN",
+   "kind": "plus",
+   "exact": false,
+   "env": {
+    "STRATA_GDN_CHUNKED_MIN": "0"
+   },
+   "args": {},
+   "arm": "plus-GDN_CHUNKED_MIN",
+   "keys": [
+    "STRATA_GDN_CHUNKED_MIN"
+   ],
+   "why": "coded switch (disk-env class KeyIfSet: length from which the chunked GDN scan applies (default 30000 on gfx12)); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "slice": "usSRF",
+   "verdict": "DROP",
+   "reason": "RIGOR 2 clean pairs: repeated loss longdec64k -9.46 % (pairs -12.8/-6.1): having the flag ON hurts",
+   "pass1": {
+    "short": 0.42,
+    "edit": 0.97,
+    "longdec64k": -6.07,
+    "longdec64k-prompt": -0.18
+   },
+   "pass2": {
+    "edit": -0.35,
+    "longdec64k": -9.46,
+    "longdec64k-prompt": -7.54,
+    "short": 0.51
+   },
+   "pass2_clean": true,
+   "carry": false,
+   "n_clean": 2,
+   "n_pairs": 2,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 0.6,
+      "edit": -1.67,
+      "longdec64k": -12.84,
+      "longdec64k-prompt": -14.89
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2069.2,
+     "base_pf": [
+      2436.5,
+      2426.1
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": 0.42,
+      "edit": 0.97,
+      "longdec64k": -6.07,
+      "longdec64k-prompt": -0.18
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2438.8,
+     "base_pf": [
+      2447.1,
+      2439.2
+     ]
+    }
+   ],
+   "rigor_label": "DROP"
+  },
+  "STRATA_KV_HOST_DMA": {
+   "flag": "STRATA_KV_HOST_DMA",
+   "kind": "minus",
+   "exact": true,
+   "env": {
+    "STRATA_KV_HOST_DMA": "1"
+   },
+   "args": {},
+   "arm": "minus-KV_HOST_DMA",
+   "keys": [
+    "STRATA_KV_HOST_DMA"
+   ],
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR 2 clean pairs: between the bars (short +2.64 % (pairs -0.1/+5.3), edit +1.95 % (pairs +4.1/-0.2), longdec64k -0.08 % (pairs -2.8/+2.6)): reported, not dropped",
+   "pass1": {
+    "short": 5.35,
+    "edit": -0.18,
+    "longdec64k": 2.62,
+    "longdec64k-prompt": 0.59
+   },
+   "pass2": {
+    "edit": 1.95,
+    "longdec64k": -0.08,
+    "longdec64k-prompt": 0.74,
+    "short": 2.64
+   },
+   "pass2_clean": true,
+   "carry": false,
+   "n_clean": 2,
+   "n_pairs": 3,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": -0.07,
+      "edit": 4.07,
+      "longdec64k": -2.79,
+      "longdec64k-prompt": 0.9
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2409.5,
+     "base_pf": [
+      2436.5,
+      2426.1
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": -1.54,
+      "edit": -0.93,
+      "longdec64k": -0.27,
+      "longdec64k-prompt": 0.59
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2439/2437)",
+     "arm_pf": 2423.7,
+     "base_pf": [
+      2439.2,
+      2436.7
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01c.jsonl",
+     "eff": {
+      "short": 5.35,
+      "edit": -0.18,
+      "longdec64k": 2.62,
+      "longdec64k-prompt": 0.59
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2413.3,
+     "base_pf": [
+      2430.3,
+      2424.6
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  },
+  "STRATA_HEAD_MIX_MULTI": {
+   "flag": "STRATA_HEAD_MIX_MULTI",
+   "kind": "minus",
+   "exact": true,
+   "env": {
+    "STRATA_HEAD_MIX_MULTI": "1"
+   },
+   "args": {},
+   "arm": "minus-HEAD_MIX_MULTI",
+   "keys": [
+    "STRATA_HEAD_MIX_MULTI"
+   ],
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "slice": "usSRF",
+   "verdict": "KEEP",
+   "reason": "RIGOR 2 clean pairs: KEEP edit +3.21 % (pairs +3.6/+2.8), longdec64k +7.20 % (pairs +5.1/+9.3) (>= +2 % on a non-prompt case, >= 2 pairs positive, no clean pair <= -3 % elsewhere)",
+   "pass1": {
+    "short": 0.42,
+    "edit": 2.8,
+    "longdec64k": 9.31,
+    "longdec64k-prompt": 1.89
+   },
+   "pass2": {
+    "edit": 3.21,
+    "longdec64k": 7.2,
+    "longdec64k-prompt": 0.79,
+    "short": 0.67
+   },
+   "pass2_clean": true,
+   "carry": false,
+   "n_clean": 2,
+   "n_pairs": 2,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 0.91,
+      "edit": 3.62,
+      "longdec64k": 5.08,
+      "longdec64k-prompt": -0.3
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2438.6,
+     "base_pf": [
+      2436.5,
+      2426.1
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": 0.42,
+      "edit": 2.8,
+      "longdec64k": 9.31,
+      "longdec64k-prompt": 1.89
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2397.8,
+     "base_pf": [
+      2447.1,
+      2439.2
+     ]
+    }
+   ],
+   "rigor_label": "KEEP"
+  },
+  "STRATA_PREFILL_CPU_SHARE_MAX": {
+   "flag": "STRATA_PREFILL_CPU_SHARE_MAX",
+   "kind": "minus",
+   "exact": true,
+   "env": {
+    "STRATA_PREFILL_CPU_SHARE_MAX": "4096"
+   },
+   "args": {},
+   "arm": "minus-PREFILL_CPU_SHARE_MAX",
+   "keys": [
+    "STRATA_PREFILL_CPU_SHARE_MAX"
+   ],
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "slice": "usSRF",
+   "verdict": "MIXED",
+   "reason": "RIGOR 2 clean pairs: gain edit +4.09 % (pairs +5.3/+2.9) but a clean pair <= -3 % on longdec64k: nothing ships",
+   "pass1": {
+    "short": 0.6,
+    "edit": 2.92,
+    "longdec64k": 19.66,
+    "longdec64k-prompt": 17.41
+   },
+   "pass2": {
+    "edit": 4.09,
+    "longdec64k": 8.15,
+    "longdec64k-prompt": 9.56,
+    "short": 0.09
+   },
+   "pass2_clean": true,
+   "carry": false,
+   "n_clean": 2,
+   "n_pairs": 2,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": -0.42,
+      "edit": 5.26,
+      "longdec64k": -3.36,
+      "longdec64k-prompt": 1.72
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2390.1,
+     "base_pf": [
+      2436.5,
+      2426.1
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": 0.6,
+      "edit": 2.92,
+      "longdec64k": 19.66,
+      "longdec64k-prompt": 17.41
+     },
+     "clean": true,
+     "why": "",
+     "arm_pf": 2080.9,
+     "base_pf": [
+      2447.1,
+      2439.2
+     ]
+    }
+   ],
+   "rigor_label": "MIXED"
+  },
+  "STRATA_GR_RDNA": {
+   "flag": "STRATA_GR_RDNA",
+   "kind": "minus",
+   "exact": true,
+   "env": {
+    "STRATA_GR_RDNA": "1"
+   },
+   "args": {},
+   "arm": "minus-GR_RDNA",
+   "keys": [
+    "STRATA_GR_RDNA"
+   ],
+   "why": "core preset flag: pass-1 minus-arm gain, confirm it individually",
+   "source": "owner list (stage 1: the named retest flags that are not in the untested registry)",
+   "slice": "usSRF",
+   "verdict": "INCONCLUSIVE",
+   "reason": "RIGOR: 0 clean pair(s) of 4 (need 2); invalid: base start SLOW (prefill 2426/2385); base start SLOW (prefill 2435/1559); pair drift edit -7.0 %; pair drift short +8.9 %; arm start SLOW (prefill 1709)",
+   "pass1": {
+    "short": 22.62,
+    "edit": 48.72,
+    "longdec64k": 65.95,
+    "longdec64k-prompt": 42.94
+   },
+   "pass2": null,
+   "pass2_clean": false,
+   "carry": false,
+   "n_clean": 0,
+   "n_pairs": 4,
+   "design": "FINAL ROUND (owner 2026-11-21): 2 clean pairs, arm and bases FAST, ABBA over 2 passes",
+   "rigor": [
+    {
+     "file": "us-p1-usSRF-1-b01.jsonl",
+     "eff": {
+      "short": 16.32,
+      "edit": 20.17,
+      "longdec64k": 26.69,
+      "longdec64k-prompt": -8.75
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2426/2385)",
+     "arm_pf": 2636.4,
+     "base_pf": [
+      2426.1,
+      2385.2
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01c.jsonl",
+     "eff": {
+      "short": 15.59,
+      "edit": 9.17,
+      "longdec64k": 18.56,
+      "longdec64k-prompt": -24.29
+     },
+     "clean": false,
+     "why": "base start SLOW (prefill 2435/1559); pair drift edit -7.0 %",
+     "arm_pf": 2637.9,
+     "base_pf": [
+      2435.4,
+      1559.0
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-1-b01cc.jsonl",
+     "eff": {
+      "short": 19.35,
+      "edit": 20.34,
+      "longdec64k": 11.86,
+      "longdec64k-prompt": -7.37
+     },
+     "clean": false,
+     "why": "pair drift short +8.9 %",
+     "arm_pf": 2621.0,
+     "base_pf": [
+      2425.2,
+      2430.4
+     ]
+    },
+    {
+     "file": "us-p1-usSRF-2-b01.jsonl",
+     "eff": {
+      "short": 22.62,
+      "edit": 48.72,
+      "longdec64k": 65.95,
+      "longdec64k-prompt": 42.94
+     },
+     "clean": false,
+     "why": "arm start SLOW (prefill 1709)",
+     "arm_pf": 1709.2,
+     "base_pf": [
+      2447.1,
+      2439.2
+     ]
+    }
+   ],
+   "rigor_label": "INCONCLUSIVE"
+  }
+ }
+}

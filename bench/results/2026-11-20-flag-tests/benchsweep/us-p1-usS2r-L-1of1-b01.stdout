@@ -1,0 +1,111 @@
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-11-21T15:54:36 prev_run_s=NA gap_s=NA rd_sect=164310387296 wr_sect=110784400 io_ticks_ms=127714453 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=14597696 mlocked_kb=64 memavail_kb=57217864 nvme_temp_c=47 compact_stall_d=NA
+STARTLOAD 2026-11-21T15:55:24 loaded 33.02 GiB at 1.11 GiB/s rate=1.11
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.47 34.1 s (1.07 GiB/s; stopped; waited 12.2 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 102.1 short 107.2 edit 154.0 edit 170.5 longdec64k 83.6/2151p 65241t  foreign CPU 9% [('kcompactd0', 51), ('kworker/12:2-mm_percpu_wq', 4), ('kworker/12:1-events', 2)]  gpu 2040/1249 MHz 61C 188W gtt 25M cpu 3625MHz 65C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+STARTDIAG 2026-11-21T15:56:33 prev_run_s=111 gap_s=116 rd_sect=164392787800 wr_sect=110785160 io_ticks_ms=127755981 d_rd_sect=82400504 d_wr_sect=760 d_io_ticks_ms=41528 cached_kb=13464844 mlocked_kb=64 memavail_kb=57267248 nvme_temp_c=51 compact_stall_d=3
+STARTLOAD 2026-11-21T15:57:28 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 29.05 38.6 s (0.75 GiB/s; stopped; waited 14.7 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 updated              short 109.5 short 103.7 edit 169.3 edit 171.9 longdec64k 83.1/2180p 65241t  foreign CPU 5% [('kcompactd0', 14), ('kswapd0', 3), ('kworker/1:1-events', 1)]  gpu 2043/1249 MHz 63C 189W gtt 25M cpu 3541MHz 66C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+STARTDIAG 2026-11-21T15:58:32 prev_run_s=115 gap_s=120 rd_sect=164504357232 wr_sect=110785296 io_ticks_ms=127806232 d_rd_sect=111569432 d_wr_sect=136 d_io_ticks_ms=50251 cached_kb=13965060 mlocked_kb=64 memavail_kb=57245980 nvme_temp_c=52 compact_stall_d=8
+STARTLOAD 2026-11-21T15:59:17 loaded 33.02 GiB at 1.09 GiB/s rate=1.09
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 33.7 s (1.08 GiB/s; stopped; waited 9.6 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 minus-GR_RDNA_Q8     short 97.5 short 107.2 edit 162.3 edit 171.6 longdec64k 67.7/2250p 65241t  foreign CPU 28% [('kcompactd0', 68), ('kworker/12:2-events_freezable', 3), ('kworker/9:2-events', 2)]  gpu 1923/1249 MHz 63C 174W gtt 25M cpu 3649MHz 66C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+rep 0 minus-GR_RDNA_Q8: every attempt noisy, keeping the quietest (28% foreign CPU)
+STARTDIAG 2026-11-21T16:00:26 prev_run_s=109 gap_s=114 rd_sect=164587357800 wr_sect=110785384 io_ticks_ms=127847125 d_rd_sect=83000568 d_wr_sect=88 d_io_ticks_ms=40893 cached_kb=11521924 mlocked_kb=64 memavail_kb=57253056 nvme_temp_c=52 compact_stall_d=13
+STARTLOAD 2026-11-21T16:01:14 loaded 33.02 GiB at 1.07 GiB/s rate=1.07
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 34.5 s (1.05 GiB/s; stopped; waited 11.8 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 minus-SELECT_WMMA    short 98.2 short 100.2 edit 163.0 edit 176.1 longdec64k 80.7/2050p 65241t  foreign CPU 13% [('kcompactd0', 34), ('kworker/3:0-mm_percpu_wq', 11), ('kworker/11:3-mm_percpu_wq', 4)]  gpu 2032/1249 MHz 65C 197W gtt 25M cpu 3767MHz 66C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+rep 0 minus-SELECT_WMMA: every attempt noisy, keeping the quietest (13% foreign CPU)
+STARTDIAG 2026-11-21T16:02:20 prev_run_s=109 gap_s=114 rd_sect=164670658728 wr_sect=110785496 io_ticks_ms=127889607 d_rd_sect=83300928 d_wr_sect=112 d_io_ticks_ms=42482 cached_kb=11845232 mlocked_kb=64 memavail_kb=57245304 nvme_temp_c=52 compact_stall_d=14
+STARTLOAD 2026-11-21T16:03:12 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 34.20 38.5 s (0.89 GiB/s; stopped; waited 11.8 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-m1              short 109.7 short 103.5 edit 168.7 edit 170.9 longdec64k 87.1/2180p 65241t  foreign CPU 4% [('kcompactd0', 6), ('kworker/0:1-events', 2), ('kswapd0', 2)]  gpu 2022/1249 MHz 64C 184W gtt 25M cpu 3539MHz 66C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+STARTDIAG 2026-11-21T16:04:17 prev_run_s=112 gap_s=117 rd_sect=164777897792 wr_sect=110785576 io_ticks_ms=127939011 d_rd_sect=107239064 d_wr_sect=80 d_io_ticks_ms=49404 cached_kb=14933752 mlocked_kb=64 memavail_kb=57285544 nvme_temp_c=53 compact_stall_d=10
+STARTLOAD 2026-11-21T16:05:06 loaded 33.02 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.42 35.6 s (1.02 GiB/s; stopped; waited 11.7 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 minus-GR_INJ_UP      short 101.1 short 102.4 edit 159.0 edit 166.1 longdec64k 82.5/2154p 65241t  foreign CPU 15% [('kcompactd0', 67), ('kworker/13:3-mm_percpu_wq', 7), ('kworker/11:3-mm_percpu_wq', 4)]  gpu 2031/1249 MHz 65C 196W gtt 25M cpu 3852MHz 66C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+rep 0 minus-GR_INJ_UP: every attempt noisy, keeping the quietest (15% foreign CPU)
+STARTDIAG 2026-11-21T16:06:14 prev_run_s=112 gap_s=117 rd_sect=164858060008 wr_sect=110785640 io_ticks_ms=127981696 d_rd_sect=80162216 d_wr_sect=64 d_io_ticks_ms=42685 cached_kb=11638832 mlocked_kb=64 memavail_kb=57279840 nvme_temp_c=52 compact_stall_d=11
+STARTLOAD 2026-11-21T16:07:08 loaded 33.02 GiB at 0.94 GiB/s rate=0.94
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 26.69 39.3 s (0.68 GiB/s; stopped; waited 13.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-AMD_COMMUNITY_TUNING short 106.9 short 103.7 edit 167.8 edit 170.1 longdec64k 84.1/2178p 65241t  foreign CPU 5% [('kcompactd0', 10), ('kworker/1:2-events', 6), ('kswapd0', 2)]  gpu 2046/1249 MHz 64C 184W gtt 25M cpu 3718MHz 67C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+rep 0 plus-AMD_COMMUNITY_TUNING: every attempt noisy, keeping the quietest (5% foreign CPU)
+STARTDIAG 2026-11-21T16:08:17 prev_run_s=118 gap_s=123 rd_sect=164965354664 wr_sect=110785752 io_ticks_ms=128037992 d_rd_sect=107294656 d_wr_sect=112 d_io_ticks_ms=56296 cached_kb=14203268 mlocked_kb=64 memavail_kb=57265768 nvme_temp_c=54 compact_stall_d=13
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 15.31 147.7 s (0.10 GiB/s; capped; waited 16.3 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+SLOWLOAD waiting for the engine: not ready, elapsed 240 s
+STARTLOAD 2026-11-21T16:12:18 loaded 33.02 GiB at 0.15 GiB/s rate=0.15
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 92.1 short 75.9 edit 168.4 edit 123.5 longdec64k 83.9/1435p 65241t  foreign CPU 13% [('kcompactd0', 78), ('kworker/9:0-events_freezable', 4), ('kworker/11:3-events_freezable', 3)]  gpu 2013/1249 MHz 61C 183W gtt 25M cpu 3686MHz 65C igpu 0%/vcn 0% fclk 1600  NOISY -> repeat
+REGIME-PAUSE base-late: SLOW box state (cold 64K prefill 1435, pack load 0.15 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 120 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 325 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-21T16:17:47 prev_run_s=325 gap_s=570 rd_sect=165096035016 wr_sect=110785864 io_ticks_ms=128331108 d_rd_sect=130680352 d_wr_sect=112 d_io_ticks_ms=293116 cached_kb=38741996 mlocked_kb=64 memavail_kb=57283004 nvme_temp_c=45 compact_stall_d=21
+STARTLOAD 2026-11-21T16:18:36 loaded 33.02 GiB at 1.06 GiB/s rate=1.06
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.42 34.8 s (1.05 GiB/s; stopped; waited 12.5 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 110.6 short 103.8 edit 168.7 edit 168.5 longdec64k 82.5/2180p 65241t  foreign CPU 2% [('kcompactd0', 4), ('localsearch-3', 1), ('kworker/u65:17-KFD IH', 1)]  gpu 2028/1249 MHz 60C 182W gtt 25M cpu 3669MHz 66C igpu 0%/vcn 0% fclk 1600
+REGIME-RECOVERED base-late: first start prefill 1435 / load 0.15 GiB/s (paused 16:13:42), second start prefill 2180 / load 1.06 GiB/s
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  updated                 106.6 +-  36.9  (n=2)
+                              drafts accepted 0.71
+  short  minus-GR_RDNA_Q8        102.3 +-  61.6  (n=2)   vs updated:  -4.0% +- 92.4%  -> no difference
+                              drafts accepted 0.73
+  short  minus-SELECT_WMMA        99.2 +-  12.7  (n=2)   vs updated:  -6.9% +- 46.5%  -> no difference
+                              drafts accepted 0.67
+  short  base-m1                 106.6 +-  39.4  (n=2)   vs updated:  +0.0% +-  2.4%  -> no difference
+                              drafts accepted 0.71
+  short  minus-GR_INJ_UP         101.8 +-   8.3  (n=2)   vs updated:  -4.5% +- 42.3%  -> no difference
+                              drafts accepted 0.70
+  short  plus-AMD_COMMUNITY_TUNING    105.3 +-  20.3  (n=2)   vs updated:  -1.2% +- 15.5%  -> no difference
+                              drafts accepted 0.71
+  short  base-late               107.2 +-  43.2  (n=2)   vs updated:  +0.6% +-  6.0%  -> no difference
+                              drafts accepted 0.71
+  edit   updated                 170.6 +-  16.5  (n=2)
+                              drafts accepted 0.89
+  edit   minus-GR_RDNA_Q8        166.9 +-  59.1  (n=2)   vs updated:  -2.1% +- 25.0%  -> no difference
+                              drafts accepted 0.90
+  edit   minus-SELECT_WMMA       169.6 +-  83.3  (n=2)   vs updated:  -0.6% +- 39.1%  -> no difference
+                              drafts accepted 0.89
+  edit   base-m1                 169.8 +-  14.0  (n=2)   vs updated:  -0.5% +-  1.5%  -> no difference
+                              drafts accepted 0.89
+  edit   minus-GR_INJ_UP         162.6 +-  45.1  (n=2)   vs updated:  -4.7% +- 16.8%  -> no difference
+                              drafts accepted 0.90
+  edit   plus-AMD_COMMUNITY_TUNING    168.9 +-  14.6  (n=2)   vs updated:  -1.0% +-  1.1%  -> no difference
+                              drafts accepted 0.90
+  edit   base-late               168.6 +-   1.3  (n=2)   vs updated:  -1.2% +- 10.4%  -> no difference
+                              drafts accepted 0.89
+  longdec64k updated                  83.1 +-   nan  (n=1)
+  longdec64k minus-GR_RDNA_Q8         67.7 +-   nan  (n=1)   vs updated: -18.5% +-  nan%  -> no difference
+  longdec64k minus-SELECT_WMMA        80.7 +-   nan  (n=1)   vs updated:  -2.9% +-  nan%  -> no difference
+  longdec64k base-m1                  87.1 +-   nan  (n=1)   vs updated:  +4.8% +-  nan%  -> no difference
+  longdec64k minus-GR_INJ_UP          82.5 +-   nan  (n=1)   vs updated:  -0.7% +-  nan%  -> no difference
+  longdec64k plus-AMD_COMMUNITY_TUNING     84.1 +-   nan  (n=1)   vs updated:  +1.2% +-  nan%  -> no difference
+  longdec64k base-late                82.5 +-   nan  (n=1)   vs updated:  -0.7% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  minus-GR_RDNA_Q8     DIFFERENT text -> lossy or placement-dependent: quality gate
+  minus-SELECT_WMMA    DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-m1              identical on every case -> exact
+  minus-GR_INJ_UP      DIFFERENT text -> lossy or placement-dependent: quality gate
+  plus-AMD_COMMUNITY_TUNING DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +0.6%  edit -1.2%  longdec64k -0.7%
+  minus-GR_RDNA_Q8     short -4.3%  edit -1.6%  longdec64k -18.2%  -> drop
+  minus-SELECT_WMMA    short -7.2%  edit -0.0%  longdec64k -2.5%  -> drop
+  base-m1              short -0.3%  edit +0.1%  longdec64k +5.2%  -> PROMOTE to confirm
+  minus-GR_INJ_UP      short -4.8%  edit -4.2%  longdec64k -0.4%  -> drop
+  plus-AMD_COMMUNITY_TUNING short -1.5%  edit -0.4%  longdec64k +1.6%  -> PROMOTE to confirm

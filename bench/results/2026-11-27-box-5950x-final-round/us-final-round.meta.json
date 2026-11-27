@@ -1,0 +1,474 @@
+{
+ "schema": "pancake.sweep-select/1",
+ "verdicts": [
+  "FINAL-ROUND"
+ ],
+ "flags": {
+  "plus-MTP_CATCHUP_ALL": {
+   "flag": "STRATA_MTP_CATCHUP_ALL",
+   "kind": "plus",
+   "keys": [
+    "STRATA_MTP_CATCHUP_ALL"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_MTP_CATCHUP_ALL": "0"
+   },
+   "args": {},
+   "why": "coded switch (disk-env class Speed: drafting/stop policy: the tokens change, the state of given tokens does not); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "run1": {
+    "short": -0.63,
+    "edit": -1.79,
+    "longdec64k": 6.42,
+    "longdec64k-prompt": -0.13
+   },
+   "run1_best": "longdec64k",
+   "arm": "plus-MTP_CATCHUP_ALL",
+   "slice": "usS2r-4-1of1",
+   "pass1": {},
+   "promising": false,
+   "pass2": null,
+   "block": null,
+   "drift1": {},
+   "clean1": false,
+   "blocks_run": [],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "verdict": "UNTESTED",
+   "reason": "no pass-1 rows for this arm",
+   "final_rank": 1,
+   "final_why": "LOST (no rows: ONE-RUN: 1 clean run(s) of the 1 behind the verdict)",
+   "final_lost": true
+  },
+  "plus-MTP_TOP2": {
+   "flag": "STRATA_MTP_TOP2",
+   "kind": "plus",
+   "keys": [
+    "STRATA_MTP_TOP2"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_MTP_TOP2": "1"
+   },
+   "args": {},
+   "why": "coded switch (disk-env class Speed: drafting/stop policy: the tokens change, the state of given tokens does not); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "run1": {
+    "short": 2.87,
+    "edit": 0.85,
+    "longdec64k": -3.0,
+    "longdec64k-prompt": 0.39
+   },
+   "run1_best": "short",
+   "arm": "plus-MTP_TOP2",
+   "slice": "usS2r-4-1of1",
+   "pass1": {},
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS2r-4-1of1-b01",
+   "drift1": {},
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS2r-4-1of1-b01"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "verdict": "UNTESTED",
+   "reason": "no pass-1 rows for this arm",
+   "final_rank": 2,
+   "final_why": "LOST (no rows: ONE-RUN: 1 clean run(s) of the 1 behind the verdict)",
+   "final_lost": true
+  },
+  "plus-FUSE_HEAD_GR": {
+   "flag": "STRATA_FUSE_HEAD_GR",
+   "kind": "plus",
+   "keys": [
+    "STRATA_FUSE_HEAD_GR"
+   ],
+   "exact": false,
+   "env": {
+    "STRATA_FUSE_HEAD_GR": "1"
+   },
+   "args": {},
+   "why": "coded switch (disk-env class Unsure: head HC read fused); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "run1": null,
+   "run1_best": null,
+   "arm": "plus-FUSE_HEAD_GR",
+   "slice": "usS1-L1of5x",
+   "pass1": {},
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b03",
+   "drift1": {},
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b03"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "verdict": "UNTESTED",
+   "reason": "no pass-1 rows for this arm",
+   "final_rank": 3,
+   "final_why": "LOST (no rows: NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "plus-IQ_STAGE_GRID": {
+   "flag": "STRATA_IQ_STAGE_GRID",
+   "kind": "plus",
+   "keys": [
+    "STRATA_IQ_STAGE_GRID"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_IQ_STAGE_GRID": "0"
+   },
+   "args": {},
+   "why": "coded switch (disk-env class Speed: bitwise: documented (docs/README/code comment/parity test)); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "run1": null,
+   "run1_best": null,
+   "arm": "plus-IQ_STAGE_GRID",
+   "slice": "usS1-L1of5x",
+   "pass1": {},
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b03",
+   "drift1": {},
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b03"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "verdict": "UNTESTED",
+   "reason": "no pass-1 rows for this arm",
+   "final_rank": 4,
+   "final_why": "LOST (no rows: NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "minus-STAGER_RING": {
+   "flag": "STRATA_STAGER_RING",
+   "kind": "minus",
+   "keys": [
+    "STRATA_STAGER_RING"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_STAGER_RING": "64"
+   },
+   "args": {},
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "run1": null,
+   "run1_best": null,
+   "arm": "minus-STAGER_RING",
+   "slice": "usS1-L1of5x",
+   "pass1": {
+    "short": 16.7,
+    "edit": -2.83,
+    "longdec64k": 8.92,
+    "longdec64k-prompt": -4.7
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b02",
+   "drift1": {
+    "short": 10.59,
+    "edit": -16.53,
+    "longdec64k": 55.53
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b02"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "floor_note": "a metric below -3 % in pass 1 (short +16.7 %): reported, the confirm decides",
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS1-L1of5x-b02 base drift longdec64k +55.5 % > 5 % (after its re-run): no verdict; promising numbers: carried to the follow-up RETEST slice",
+   "final_rank": 5,
+   "final_why": "LOST (its arm was cut by a block time limit: SLOW run 1: arm start SLOW (prefill 1612); base start SLOW (prefill 1584/1489); pair drift longdec64k +55.5 %; NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "plus-IQ_STAGE_TABLES": {
+   "flag": "STRATA_IQ_STAGE_TABLES",
+   "kind": "plus",
+   "keys": [
+    "STRATA_IQ_STAGE_TABLES"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_IQ_STAGE_TABLES": "0"
+   },
+   "args": {},
+   "why": "coded switch (disk-env class Speed: bitwise: documented (docs/README/code comment/parity test)); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "run1": null,
+   "run1_best": null,
+   "arm": "plus-IQ_STAGE_TABLES",
+   "slice": "usS1-L1of5x",
+   "pass1": {
+    "short": 8.13,
+    "edit": 3.44,
+    "longdec64k": -2.79,
+    "longdec64k-prompt": -8.86
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b03",
+   "drift1": {
+    "short": -16.92,
+    "edit": 1.82,
+    "longdec64k": -12.0
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b03"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "floor_note": "a metric below -3 % in pass 1 (longdec64k-prompt -8.9 %): reported, the confirm decides",
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS1-L1of5x-b03 base drift short -16.9 % > 5 % (after its re-run): no verdict; promising numbers: carried to the follow-up RETEST slice",
+   "final_rank": 6,
+   "final_why": "LOST (its arm was cut by a block time limit: SLOW run 1: arm start SLOW (prefill 1659); base start SLOW (prefill 2181/1459); pair drift short -16.9 %; NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "plus-GDN_CHUNKED_MIN": {
+   "flag": "STRATA_GDN_CHUNKED_MIN",
+   "kind": "plus",
+   "keys": [
+    "STRATA_GDN_CHUNKED_MIN"
+   ],
+   "exact": false,
+   "env": {
+    "STRATA_GDN_CHUNKED_MIN": "0"
+   },
+   "args": {},
+   "why": "coded switch (disk-env class KeyIfSet: length from which the chunked GDN scan applies (default 30000 on gfx12)); no gfx1100 ledger row",
+   "source": "conversation_disk_env.def + branch code",
+   "run1": null,
+   "run1_best": null,
+   "arm": "plus-GDN_CHUNKED_MIN",
+   "slice": "usS1-L1of5x",
+   "pass1": {
+    "short": 7.16,
+    "edit": 6.4,
+    "longdec64k": 5.52,
+    "longdec64k-prompt": 19.66
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b03",
+   "drift1": {
+    "short": -16.92,
+    "edit": 1.82,
+    "longdec64k": -12.0
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b03"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS1-L1of5x-b03 base drift short -16.9 % > 5 % (after its re-run): no verdict; promising numbers: carried to the follow-up RETEST slice",
+   "final_rank": 7,
+   "final_why": "LOST (its arm was cut by a block time limit: SLOW run 1: base start SLOW (prefill 2181/1459); pair drift short -16.9 %; NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "minus-KV_HOST_DMA": {
+   "flag": "STRATA_KV_HOST_DMA",
+   "kind": "minus",
+   "keys": [
+    "STRATA_KV_HOST_DMA"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_KV_HOST_DMA": "1"
+   },
+   "args": {},
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "run1": null,
+   "run1_best": null,
+   "arm": "minus-KV_HOST_DMA",
+   "slice": "usS1-L1of5x",
+   "pass1": {
+    "short": 4.32,
+    "edit": -4.05,
+    "longdec64k": -21.16,
+    "longdec64k-prompt": -12.56
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b02",
+   "drift1": {
+    "short": -2.63,
+    "edit": -4.09,
+    "longdec64k": -39.83
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b02"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "floor_note": "a metric below -3 % in pass 1 (longdec64k -21.2 %): reported, the confirm decides",
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS1-L1of5x-b02 base drift longdec64k -39.8 % > 5 % (after its re-run): no verdict; promising numbers: carried to the follow-up RETEST slice",
+   "final_rank": 8,
+   "final_why": "LOST (its arm was cut by a block time limit: SLOW run 1: base start SLOW (prefill 2183/1584); pair drift longdec64k -39.8 %; NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "minus-HEAD_MIX_MULTI": {
+   "flag": "STRATA_HEAD_MIX_MULTI",
+   "kind": "minus",
+   "keys": [
+    "STRATA_HEAD_MIX_MULTI"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_HEAD_MIX_MULTI": "1"
+   },
+   "args": {},
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "run1": null,
+   "run1_best": null,
+   "arm": "minus-HEAD_MIX_MULTI",
+   "slice": "usS1-L1of5x",
+   "pass1": {
+    "short": -2.3,
+    "edit": 2.01,
+    "longdec64k": -16.16,
+    "longdec64k-prompt": -13.61
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b02",
+   "drift1": {
+    "short": -2.63,
+    "edit": -4.09,
+    "longdec64k": -39.83
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b02"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "floor_note": "a metric below -3 % in pass 1 (longdec64k -16.2 %): reported, the confirm decides",
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS1-L1of5x-b02 base drift longdec64k -39.8 % > 5 % (after its re-run): no verdict; promising numbers: carried to the follow-up RETEST slice",
+   "final_rank": 9,
+   "final_why": "LOST (its arm was cut by a block time limit: SLOW run 1: base start SLOW (prefill 2183/1584); pair drift longdec64k -39.8 %; NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "minus-PREFILL_CPU_SHARE_MAX": {
+   "flag": "STRATA_PREFILL_CPU_SHARE_MAX",
+   "kind": "minus",
+   "keys": [
+    "STRATA_PREFILL_CPU_SHARE_MAX"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_PREFILL_CPU_SHARE_MAX": "4096"
+   },
+   "args": {},
+   "why": "in the updated arm; no gfx1100 ledger row, no 2026-11-19 box verdict",
+   "source": "updated arm",
+   "run1": null,
+   "run1_best": null,
+   "arm": "minus-PREFILL_CPU_SHARE_MAX",
+   "slice": "usS1-L1of5x",
+   "pass1": {
+    "short": -8.64,
+    "edit": -5.65,
+    "longdec64k": -17.64,
+    "longdec64k-prompt": -20.03
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS1-L1of5x-b02",
+   "drift1": {
+    "short": 10.59,
+    "edit": -16.53,
+    "longdec64k": 55.53
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS1-L1of5x-b02"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS1-L1of5x-b02 base drift longdec64k +55.5 % > 5 % (after its re-run): no verdict",
+   "final_rank": 10,
+   "final_why": "LOST (its arm was cut by a block time limit: SLOW run 1: base start SLOW (prefill 1584/1489); pair drift longdec64k +55.5 %; NO-RUN: no usable run)",
+   "final_lost": true
+  },
+  "minus-GR_RDNA": {
+   "flag": "STRATA_GR_RDNA",
+   "kind": "minus",
+   "keys": [
+    "STRATA_GR_RDNA"
+   ],
+   "exact": true,
+   "env": {
+    "STRATA_GR_RDNA": "1"
+   },
+   "args": {},
+   "why": "core preset flag: pass-1 minus-arm gain, confirm it individually",
+   "source": "owner list (stage 1: the named retest flags that are not in the untested registry)",
+   "run1": {
+    "short": 31.55,
+    "edit": 11.42,
+    "longdec64k": 49.81,
+    "longdec64k-prompt": 20.02
+   },
+   "run1_best": "longdec64k",
+   "arm": "minus-GR_RDNA",
+   "slice": "usS2rr-2-1of1",
+   "pass1": {
+    "short": 7.91,
+    "edit": 10.77,
+    "longdec64k": 8.21,
+    "longdec64k-prompt": -4.55
+   },
+   "promising": false,
+   "pass2": null,
+   "block": "us-p1-usS2rr-2-1of1-b01",
+   "drift1": {
+    "short": -0.58,
+    "edit": 8.4,
+    "longdec64k": -3.09
+   },
+   "clean1": false,
+   "blocks_run": [
+    "us-p1-usS2rr-2-1of1-b01"
+   ],
+   "pass2_drift": null,
+   "pass2_clean": null,
+   "carry": false,
+   "floor_note": "a metric below -3 % in pass 1 (edit +10.8 %): reported, the confirm decides",
+   "verdict": "INCONCLUSIVE",
+   "reason": "pass-1 block us-p1-usS2rr-2-1of1-b01 base drift edit +8.4 % > 5 % (after its re-run): no verdict; promising numbers: carried to the follow-up RETEST slice",
+   "final_rank": 11,
+   "final_why": "ranked by run-1 evidence (best case +49.8 %)",
+   "final_lost": false
+  }
+ }
+}
