@@ -238,6 +238,38 @@ def test_gate_dev_collect_maps_group_verdicts_to_flags(tmp_path):
     assert out["flags"] == {"A": "PASS", "B": "PASS"} and out["not_run"] == ["G3"] and out["groups"][1]["verdict"] == "NOT-RUN"
 
 
+def _gd_dir(path, arm_file, verdict):
+    path.mkdir()
+    (path / "verdicts.json").write_text(json.dumps({"updated": verdict}))
+    if arm_file:
+        (path / (arm_file + ".json")).write_text("{}")
+    return str(path)
+
+
+_GD_SEL = {"gates": [{"flag": "G1", "flags": ["A", "B"], "arm_name": "minus-G1", "verdict_arm": "updated"},
+                     {"flag": "G2", "flags": ["C"], "arm_name": "minus-G2", "verdict_arm": "updated"}], "backlog": []}
+
+
+def test_gate_dev_collect_same_verdict_arm_reads_each_groups_own_dir(tmp_path):    # the real 2026-11-27 case: both MINUS groups judge `updated`, G1 PASS, G2 INCONCLUSIVE
+    k1, k2 = _gd_dir(tmp_path / "k01", "minus-G1", "PASS"), _gd_dir(tmp_path / "k02", "minus-G2", "INCONCLUSIVE")
+    for dirs in ([k1, k2], [k2, k1]):
+        out = S.gate_dev_collect(_GD_SEL, dirs)
+        assert [g["verdict"] for g in out["groups"]] == ["PASS", "INCONCLUSIVE"]
+        assert out["flags"] == {"A": "PASS", "B": "PASS", "C": "INCONCLUSIVE"}
+
+
+def test_gate_dev_collect_one_dir_only(tmp_path):
+    k1 = _gd_dir(tmp_path / "k01", "minus-G1", "PASS")
+    out = S.gate_dev_collect(_GD_SEL, [k1])
+    assert [g["verdict"] for g in out["groups"]] == ["PASS", "PASS"]       # G2 has no own arm file: merged fallback (old behaviour)
+
+
+def test_gate_dev_collect_no_arm_file_falls_back_to_merged(tmp_path):
+    k1, k2 = _gd_dir(tmp_path / "k01", None, "PASS"), _gd_dir(tmp_path / "k02", None, "INCONCLUSIVE")
+    out = S.gate_dev_collect(_GD_SEL, [k1, k2])
+    assert [g["verdict"] for g in out["groups"]] == ["INCONCLUSIVE", "INCONCLUSIVE"]
+
+
 def test_gate_dev_on_the_real_configs():
     root = HERE.parent.parent
     ld = lambda p: json.loads(Path(p).read_text(encoding="utf-8"))

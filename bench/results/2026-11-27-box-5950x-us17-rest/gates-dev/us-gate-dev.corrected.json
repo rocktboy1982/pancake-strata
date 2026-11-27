@@ -1,0 +1,52 @@
+{
+ "schema": "pancake.gate-dev/1",
+ "flags": {
+  "STRATA_HC_UPMIX": "PASS",
+  "STRATA_PF_HCDOWN": "PASS",
+  "STRATA_PROMPT_ATTN_IMMA": "INCONCLUSIVE",
+  "STRATA_PREFILL_CPU_SHARE": "INCONCLUSIVE",
+  "STRATA_SELECT_WMMA": "INCONCLUSIVE",
+  "STRATA_PREFILL_AUTO_MAX": "INCONCLUSIVE",
+  "STRATA_GDN_CONVL2": "INCONCLUSIVE",
+  "STRATA_PA_FAST": "INCONCLUSIVE",
+  "STRATA_PF_F16": "INCONCLUSIVE",
+  "STRATA_HIPBLASLT_TUNING": "INCONCLUSIVE",
+  "STRATA_GR_RDNA_Q8": "INCONCLUSIVE",
+  "STRATA_GR_RDNA_A8": "INCONCLUSIVE",
+  "STRATA_GR_INJ_UP": "INCONCLUSIVE",
+  "STRATA_GR_FUSED": "INCONCLUSIVE"
+ },
+ "groups": [
+  {
+   "group": "G1-hc-upmix-pf-hcdown",
+   "flags": [
+    "STRATA_HC_UPMIX",
+    "STRATA_PF_HCDOWN"
+   ],
+   "arm": "updated",
+   "verdict": "PASS"
+  },
+  {
+   "group": "G2-other-lossy-preset-flags",
+   "flags": [
+    "STRATA_PROMPT_ATTN_IMMA",
+    "STRATA_PREFILL_CPU_SHARE",
+    "STRATA_SELECT_WMMA",
+    "STRATA_PREFILL_AUTO_MAX",
+    "STRATA_GDN_CONVL2",
+    "STRATA_PA_FAST",
+    "STRATA_PF_F16",
+    "STRATA_HIPBLASLT_TUNING",
+    "STRATA_GR_RDNA_Q8",
+    "STRATA_GR_RDNA_A8",
+    "STRATA_GR_INJ_UP",
+    "STRATA_GR_FUSED"
+   ],
+   "arm": "updated",
+   "verdict": "INCONCLUSIVE"
+  }
+ ],
+ "not_run": [
+  "G3-turbo-lookup-max-t"
+ ]
+}
