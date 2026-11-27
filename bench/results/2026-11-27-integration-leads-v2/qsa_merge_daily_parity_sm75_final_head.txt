@@ -1,0 +1,6 @@
+qsa_merge_daily_parity on device 0 (NVIDIA GeForce GTX 1660 Ti, 7.5)
+[fp16] 290 cases, bit-identical (0 differ)
+[int8] 291 cases, bit-identical (0 differ)
+[q4_0] 294 cases, bit-identical (0 differ)
+[k8v4] 293 cases, bit-identical (0 differ)
+qsa_merge_daily_parity: 1168 cases, 0 differ, 21190308 nonzero output values in all -> PASS

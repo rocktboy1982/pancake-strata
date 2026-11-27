@@ -78,14 +78,15 @@ SPECS="273:decode-order-small:cpu:30 224:q2-prompt-tail-screen:cpu:86 256:pf-no-
 292:sampler-f32:sampler_f32_parity:39 293:router-f32:sampler_f32_parity:39"
 # phase 6 (only what still fits the budget, in this order): lossy / low-expected-gain / table-dependent specs
 TAIL_SPECS="257:snap-state-f16:cpu:39 255:hipblaslt-heuristic-arms:cpu:76 277:reduce-f32:cpu:39 280:gdn-wmma-prefill:cpu:57 263:census-mapped-switches:none:78
-264:verify-gemv-chains:rdna_chains_parity:35 275:attn-kv-prefetch:qsa_kv_prefetch_parity:65 294:verify-shared-scan-screen:qsa_shared_scan_parity:60"
+264:verify-gemv-chains:rdna_chains_parity:35 275:attn-kv-prefetch:qsa_kv_prefetch_parity:65 294:verify-shared-scan-screen:qsa_shared_scan_parity:60
+296:attn-split-occ-screen:qsa_split_occ_parity:57 298:turn-timing-parse-cache:cpu:40 299:ple-admit-gather:cpu:57"
 # specs that need an owner switch after their kernel gate (BELOW THE CUT): the number -> the variable
 GATED_SPECS="264 275 294"
 SKIPPED="295 (confirm of 294: only after 294 earns it) | S10 (not wired) | 253 254 (S1 measured by the port, T-1028) | 270 (ROCm 10.2 only: T7 decode copy batch needs HIP 7.17) | 261 (T8 extra flags: unverified names, 2 more builds) | 276 (F16 ablation ladder: 8 h build)"
-PARITY="rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on sampler_f32_parity"
-# the fixed steps of phases 1-3 + P (minutes): sync 3, configure 3, build $EST_BUILD, parity build 8, ctest cpu 8, parity tests 18, sampler_f32 5, kvpf configure + parity build + run 12, P-REGRESS 120 (BL_EST_PREGRESS_MIN: about 2 h, 2.5 h worst case, T-1170), kres_t9 30, hipflags_probe 2, probes 7, kernel gates (shared scan bench, u7-u8) 15
+PARITY="rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on qsa_split_occ_parity qsa_merge_daily_parity_split_occ sampler_f32_parity"
+# the fixed steps of phases 1-3 + P (minutes): sync 3, configure 3, build $EST_BUILD, parity build 8, ctest cpu 8, parity tests 21, sampler_f32 5, kvpf configure + parity build + run 12, P-REGRESS 120 (BL_EST_PREGRESS_MIN: about 2 h, 2.5 h worst case, T-1170), kres_t9 30, hipflags_probe 2, probes 7, kernel gates (shared scan bench, u7-u8) 15
 EST_PREG=${BL_EST_PREGRESS_MIN:-120}
-FIXED_MIN=$((3 + 3 + EST_BUILD + 8 + 8 + 18 + 5 + 12 + EST_PREG + 30 + 2 + 7 + 15))
+FIXED_MIN=$((3 + 3 + EST_BUILD + 8 + 8 + 21 + 5 + 12 + EST_PREG + 30 + 2 + 7 + 15))
 spec_extra() { case $1 in 260) echo $((2 * EST_BUILD));; 275) echo 5;; *) echo 0;; esac; }     # the builds a spec adds (default + vopd-off; the strata binary of build-kvpf)
 if [ -n "${BL_DRY:-}" ]; then
   echo "PLAN v2 root=$ROOT out=$OUT ref=$REF phases='$PHASES' budget=$((BUDGET / 60)) min  (5950X, PCIe 4.0 x16, ROCm 10.0 at $ROCM; /mnt/pancake -> $PANCAKE_REAL)"
@@ -202,13 +203,13 @@ if has_phase 1; then
   step build 14400 "$CM --build $BUILD --target strata strata_tests -j$JOBS" || abort "BUILD: strata / strata_tests failed (see $OUT/build.log)"
   # the GPU parity targets that exist in this configuration (a missing one is logged, not an error); hip_gdn_chunked_ck is a test of the target hip_gdn_chunked
   PT=
-  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked rdna_chains_parity qsa_shared_scan_parity; do
+  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked rdna_chains_parity qsa_shared_scan_parity qsa_qmajor_parity qsa_merge_daily_parity; do
     if "$NINJA" -C "$BUILD" -t targets all 2>/dev/null | grep -q "^$t:"; then PT="$PT $t"; else say "NOTE target $t does not exist in this configuration"; fi
   done
   step build_parity 7200 "$CM --build $BUILD --target $PT -j${JOBS:-8}"
   step ctest_cpu 3600 "cd $BUILD && $CTEST -L cpu --output-on-failure --timeout 120"
   [ -s "$OUT/rc.ctest_cpu" ] && cp "$OUT/rc.ctest_cpu" "$OUT/rc.cpu"
-  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on; do
+  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on qsa_split_occ_parity qsa_merge_daily_parity_split_occ; do
     if ok build_parity; then step "$t" 1800 "cd $BUILD && $CTEST -R '^$t\$' --output-on-failure --timeout 900"; else say "SKIP parity $t: build_parity failed"; echo 9 > "$OUT/rc.$t"; fi
   done
   # U8: the prefetch kernel is a build macro: its own build directory, the default build stays as it is
