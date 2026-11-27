@@ -1,0 +1,23 @@
+{
+ "drift_check": true,
+ "base": "configs/pancake/flashnext-iq2_xs-fast-hip.json",
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "long3k"
+ ],
+ "reps": 1,
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/src/build-win/strata"
+  },
+  "router-f32": {
+   "exe": "/home/dan/clone-of-d/src/build-win/strata",
+   "env": {
+    "STRATA_ROUTER_F32": "1"
+   }
+  }
+ },
+ "note": "LEADS.md Part U U2b, TEST_LEDGER.md T-1116: STRATA_ROUTER_F32=1 (default off, class KeyIfSet): the f32 clones of the f64 MoE router softmax / top-k / renormalisation (router_top10_f32_kernel, router_top10_fast_f32_kernel next to the untouched router_top10_kernel / router_top10_fast_kernel in src/kernels/cuda/router_top10.cu). CODED, NOT RUN. THE ARM IS LOSSY: the experts chosen can differ from the f64 kernels where two logits are a few ulp apart and the weights differ in their last bits (host emulation T-1111: 0 id mismatches in 9 x 20,000 rows incl. tied and near-tied logits, max relative weight error 7.1e-7; GPU T-1113: 0 in 2 x 65,536 rows per variant), so the arm needs tools/pancake/quality_gate.py / task_gate.py BEFORE anything ships. RUN THIS ONLY AFTER the dispatch census (lead U3, branch lead/U3) shows that router_top10 launches under the preset: under --native with 512 experts and 10 used the engine calls native_router_top10 (src/core/layer.cpp, src/core/mtp.cpp) and not router_top10, so on a static reading the arm is the base (INERT) and a flat A/B proves nothing. Greedy decode (abtest default temperature 0) is the right setting here: the router is on every layer of every token, prefill and decode."
+}

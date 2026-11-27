@@ -23,4 +23,9 @@ void router_top10(const float* logits, int n_tokens, int n_expert, int k, int* i
 bool router_top10_variant(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
                           void* stream, int variant);
 
+/// STRATA_ROUTER_F32 clones (sampler_f32.hpp): 0 the portable f32 kernel, 1 the fast f32 kernel (n_expert <= 512, k <= 32); both build on CUDA and HIP.
+/// False (nothing launched) outside the geometry.  Lossy by class: the ids can differ from router_top10's where two logits are a few ulp apart.
+bool router_top10_f32_variant(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
+                              void* stream, int variant);
+
 }  // namespace strata::kernels

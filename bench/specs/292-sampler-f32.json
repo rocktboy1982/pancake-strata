@@ -1,0 +1,26 @@
+{
+ "drift_check": true,
+ "base": "configs/pancake/flashnext-iq2_xs-fast-hip.json",
+ "lossy": true,
+ "temperature": 0.7,
+ "top_p": 0.95,
+ "seed": 1234,
+ "cases": [
+  "short",
+  "edit",
+  "long3k"
+ ],
+ "reps": 1,
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/src/build-win/strata"
+  },
+  "sampler-f32": {
+   "exe": "/home/dan/clone-of-d/src/build-win/strata",
+   "env": {
+    "STRATA_SAMPLER_F32": "1"
+   }
+  }
+ },
+ "note": "LEADS.md Part U U2b, TEST_LEDGER.md T-1115: STRATA_SAMPLER_F32=1 (default off, class KeyIfSet): the f32 clones of the f64 sampled tail (sampler_kernel, sampled_tail_warp via sampler_split_merge_kernel / sampler_one_block_kernel / staged_split_merge_kernel / coupled_merge_kernel, sampled_probs_warp via spec_draft_merge_kernel / spec_verify_merge_kernel in src/kernels/cuda/sampler.cu; include/strata/kernels/sampler_f32.hpp). CODED, NOT RUN. THE ARM IS LOSSY: the sampled token law is the same (chi-square and total-variation tests T-1111 / T-1112, GPU parity T-1113) but the token is not bit-equal at a cut or cumulative boundary (GTX 1660 Ti probe: 3 mismatching rows in 65,536 on the tie-heavy k=64 set, 0 in the 7 other sets of 65,536 rows each, T-1113), so the arm needs tools/pancake/quality_gate.py (token forcing) and the sampled-text distribution check BEFORE anything ships; any gain shown here is not a verdict. Only a SAMPLED request reaches the clone (temperature 0 takes the greedy argmax, which has no f64): this spec sends temperature 0.7, top_p 0.95, seed 1234 (the abtest keys), so the base arm and the clone arm run the same request; sampled text differs run to run and the drift_check line is informational. Run only after the device probe (T-1114) passed on the card: tools/pancake/probes/sampler_f32_parity.cu. Gain expected small: the tail is one warp of at most 64 entries per decode token (decode is 1 sampler launch per token; GTX 1660 Ti, split path, 1 row: 83 / 95 / 104 us f64 against 74 / 85 / 108 us f32 in three runs, i.e. within noise; one-block path 1463 us against 1163 us, T-1113; the RX 7900 XT has its own FP64 rate: unmeasured). Screen = run 1, rescreen = run 2, two-run verdict (flag testing protocol); a flat result is a verdict only if the engine log shows a sampled request actually ran (serve --speculative paths use spec_verify_merge_kernel / spec_draft_merge_kernel, plain decode uses the split pair)."
+}
