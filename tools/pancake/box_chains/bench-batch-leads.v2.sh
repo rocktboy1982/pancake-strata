@@ -4,9 +4,14 @@
 # ROCm 10.0 ONLY (/opt/rocm/core-10.0; the 10.2 install is pending and needs the owner), /mnt/pancake = a symlink to /home/dan/clone-of-d/pancake-box on an NTFS drive (builds there are
 # allowed; free space and exec bit are checked, every path is resolved with readlink -f first).  Every lead switch is default OFF.
 # ORDER (by priority): 1 sync + build + ctest -L cpu + GPU parity (rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity
-#   hip_gdn_chunked_ck rdna_chains_parity sampler_f32_parity); 2 compile-only (kres-t9 with the ISA audit, hipflags probe); 3 read-only probes (gpu_snapshot, valu_rate + wmma_rate);
-#   4 the A/B specs by expected gain on THIS box, each screen run 1 then rescreen run 2 of the HIGH arms (AGENTS.md flag testing protocol); 5 profiling (needs PROF_CMD);
-#   6 TAIL (only inside the time budget): the remaining specs, ctest -L gpu, retained replay.
+#   hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity(+_on) sampler_f32_parity); P P-REGRESS: the prefill-regression check (owner order: a user reports prefill 1702 -> 1394 t/s between
+#   engine 0.1.58 and 0.1.62 on an RX 9060 XT) = tools/pancake/box_chains/bench-prefill-regress.v1.sh when that file exists in the tree (about 90 min, higher priority than every lead A/B; its
+#   builds are not measurements, its measured part runs alone); 2 compile-only (kres-t9 with the ISA audit, hipflags probe); 3 read-only probes (gpu_snapshot, valu_rate + wmma_rate) and the
+#   kernel-level gates (qsa_shared_scan_parity --bench = L3 + O8); 4 the A/B specs by expected gain on THIS box, each screen run 1 then rescreen run 2 of the HIGH arms (AGENTS.md flag testing
+#   protocol); 5 profiling (needs PROF_CMD); 6 TAIL (only inside the time budget): the remaining specs, ctest -L gpu, retained replay.
+# BELOW THE CUT (owner 2026-11-27, estimates under 0.5% are not worth a spec now; LEADS.md Part W): S10 (+0.4% at most: host rule, not wired, no spec), U7 (< 0.5%) and U8 (<= 0.3%) get their kernel-level
+#   parity / gates only (u7-u8-kernel-gate.v1.sh in the tail); their engine A/B specs 264 / 275 run only with BL_RUN_264=1 / BL_RUN_275=1 (set them after the kernel microbench shows >= 5 % / >= 10 %).
+#   L3 + O8 (lead/L3-O8, kernel qsa_shared_scan, bit-exact on sm_75 but 17-50 % slower there): its box microbench gates it; specs 294 / 295 run only with BL_RUN_294=1 (shared >= 5 % faster than the default kernel on gfx1100).
 # TIME BUDGET: BL_BUDGET_S (default 28800 = 8 h of box time).  Every step has an estimate (BL_DRY=1 prints them with the running total and the CUT LINE); before a spec the script
 #   adds the elapsed time to the estimate and SKIPS the spec with a CUT line when it would end after the budget (a cheaper later spec may still fit).  Estimates are guesses
 #   from TEST_LEDGER.md T-1027 (a screen start about 5 min short/edit, 6.5 min with long3k/long10k, 9.5 min with 32K/64K, base starts included) and a 60 min full build on the
@@ -52,7 +57,7 @@ BUDGET=${BL_BUDGET_S:-28800}                                                    
 EST_BUILD=${BL_EST_BUILD_MIN:-60}                                                      # minutes of one full HIP build on the 5950X (a guess: no box build time in the ledger)
 CMAKE_REF=${BL_CMAKE_REF:-/home/dan/clone-of-d/src/build-win}
 DATA=/home/dan/clone-of-d/Strata-data
-PHASES=${BL_PHASES:-"1 2 3 4 5 6"}
+PHASES=${BL_PHASES:-"1 P 2 3 4 5 6"}
 SRC=$ROOT/src                     # the synced tree of $REF (tar xmf: mtimes reset)
 BUILD=$SRC/build-hip              # default flags: the conventional name tools/pancake/test_phase.sh and the presets expect
 KVPF=$ROOT/build-kvpf             # -DSTRATA_ATTN_KV_PREFETCH=ON (spec 275)
@@ -69,20 +74,25 @@ T0=$(date +%s)
 SPECS="273:decode-order-small:cpu:30 224:q2-prompt-tail-screen:cpu:86 256:pf-no-tail-chunk:cpu:57 271:pcopy-rest-usage:cpu:45 272:swap-budget-residency:cpu:50
 225:q5-mtp-kv-fp16-screen:cpu:57 262:q4-swap-grace-count-kept-screen:cpu:76 259:q7-tune-paired-screen:cpu:76 274:mtp-head-host:cpu:52
 282:q3-mtp-slots-screen:s2_expert_grouped_parity:67 283:q3-mtp-slots-installs-screen:s2_expert_grouped_parity:67 258:mtp-block-verify:spec_block_verify_parity:30
-264:verify-gemv-chains:rdna_chains_parity:35 275:attn-kv-prefetch:qsa_kv_prefetch_parity:65 260:hip-vopd-build-ab:hipflags_build:67
+260:hip-vopd-build-ab:hipflags_build:67
 292:sampler-f32:sampler_f32_parity:39 293:router-f32:sampler_f32_parity:39"
 # phase 6 (only what still fits the budget, in this order): lossy / low-expected-gain / table-dependent specs
-TAIL_SPECS="257:snap-state-f16:cpu:39 255:hipblaslt-heuristic-arms:cpu:76 277:reduce-f32:cpu:39 280:gdn-wmma-prefill:cpu:57 263:census-mapped-switches:none:78"
-SKIPPED="253 254 (S1 measured by the port, T-1028) | 270 (ROCm 10.2 only: T7 decode copy batch needs HIP 7.17) | 261 (T8 extra flags: unverified names, 2 more builds) | 276 (F16 ablation ladder: 8 h build)"
-PARITY="rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity sampler_f32_parity"
-# the fixed steps of phases 1-3 (minutes): sync 3, configure 3, build $EST_BUILD, parity build 20, ctest cpu 8, parity tests 15, sampler_f32 5, kvpf configure + parity build + run 28, kres_t9 30, hipflags_probe 2, probes 7
-FIXED_MIN=$((3 + 3 + EST_BUILD + 20 + 8 + 15 + 5 + 28 + 30 + 2 + 7))
+TAIL_SPECS="257:snap-state-f16:cpu:39 255:hipblaslt-heuristic-arms:cpu:76 277:reduce-f32:cpu:39 280:gdn-wmma-prefill:cpu:57 263:census-mapped-switches:none:78
+264:verify-gemv-chains:rdna_chains_parity:35 275:attn-kv-prefetch:qsa_kv_prefetch_parity:65 294:verify-shared-scan-screen:qsa_shared_scan_parity:60"
+# specs that need an owner switch after their kernel gate (BELOW THE CUT): the number -> the variable
+GATED_SPECS="264 275 294"
+SKIPPED="295 (confirm of 294: only after 294 earns it) | S10 (not wired) | 253 254 (S1 measured by the port, T-1028) | 270 (ROCm 10.2 only: T7 decode copy batch needs HIP 7.17) | 261 (T8 extra flags: unverified names, 2 more builds) | 276 (F16 ablation ladder: 8 h build)"
+PARITY="rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on sampler_f32_parity"
+# the fixed steps of phases 1-3 + P (minutes): sync 3, configure 3, build $EST_BUILD, parity build 20, ctest cpu 8, parity tests 18, sampler_f32 5, kvpf configure + parity build + run 28, P-REGRESS 90 (BL_EST_PREGRESS_MIN), kres_t9 30, hipflags_probe 2, probes 7, kernel gates (shared scan bench, u7-u8) 15
+EST_PREG=${BL_EST_PREGRESS_MIN:-90}
+FIXED_MIN=$((3 + 3 + EST_BUILD + 20 + 8 + 18 + 5 + 28 + EST_PREG + 30 + 2 + 7 + 15))
 spec_extra() { case $1 in 260) echo $((2 * EST_BUILD));; 275) echo 20;; *) echo 0;; esac; }     # the builds a spec adds (default + vopd-off; the strata binary of build-kvpf)
 if [ -n "${BL_DRY:-}" ]; then
   echo "PLAN v2 root=$ROOT out=$OUT ref=$REF phases='$PHASES' budget=$((BUDGET / 60)) min  (5950X, PCIe 4.0 x16, ROCm 10.0 at $ROCM; /mnt/pancake -> $PANCAKE_REAL)"
   echo "PHASE 1 [$FIXED_MIN min incl. phases 2-3] sync $REF; free-space / NTFS exec-bit check; configure + build (default flags) $BUILD (~${EST_BUILD} min); ctest -L cpu (~8); GPU parity: $PARITY (qsa_kv_prefetch_parity in build-kvpf, ~28; sampler_f32_parity hipcc'd by hand)"
+  echo "PHASE P P-REGRESS (~${EST_PREG} min): tools/pancake/box_chains/bench-prefill-regress.v1.sh if it exists in the synced tree (sh -n first), else a SKIP line"
   echo "PHASE 2 compile-only: kres-t9.sh (kernel resources + ISA audit, ~30), hipflags-probe.v1.sh (~2); isa_default_check.py only on a git clone"
-  echo "PHASE 3 read-only probes: gpu_snapshot.py idle, u4-valu-rate-chain.v1.sh (valu_rate + wmma_rate, ~7)"
+  echo "PHASE 3 read-only probes: gpu_snapshot.py idle, u4-valu-rate-chain.v1.sh (valu_rate + wmma_rate, ~7); kernel gates: qsa_shared_scan_parity --bench x2 (L3 + O8, ~8)"
   echo "PHASE 4 A/B specs (screen run 1, HIGH >= ${HIGH_BAR} % any case -> rescreen run 2), box minutes: running total starts at the fixed steps ($FIXED_MIN)"
   tot=$FIXED_MIN; cut=
   for e in $SPECS; do
@@ -91,7 +101,7 @@ if [ -n "${BL_DRY:-}" ]; then
     echo "  spec $n $nm gate=$g est ${m} min (builds +$x) total $tot min"
   done
   echo "PHASE 5 profiling: prof-t11.v1.sh, trace-t12.v1.sh, att-t13.v1.sh (each needs PROF_CMD; see its header), gpu_snapshot.py load/after"
-  echo "PHASE 6 TAIL, only inside the budget: ctest -L gpu (~30), retained replay (~30), then specs:"
+  echo "PHASE 6 TAIL, only inside the budget: ctest -L gpu (~30), retained replay (~30), u7-u8-kernel-gate.v1.sh (~20, kernel level only), then specs (264 / 275 / 294 need BL_RUN_<n>=1 after their kernel gate):"
   for e in $TAIL_SPECS; do echo "  spec ${e%%:*} $(echo "${e#*:}" | sed 's/:/ gate=/; s/:/ est /')"; done
   echo "NOT IN THE BATCH: $SKIPPED"
   echo BATCHLEADS_DONE
@@ -192,13 +202,13 @@ if has_phase 1; then
   step build 14400 "$CM --build $BUILD --target strata strata_tests -j$JOBS" || abort "BUILD: strata / strata_tests failed (see $OUT/build.log)"
   # the GPU parity targets that exist in this configuration (a missing one is logged, not an error); hip_gdn_chunked_ck is a test of the target hip_gdn_chunked
   PT=
-  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked rdna_chains_parity; do
+  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked rdna_chains_parity qsa_shared_scan_parity; do
     if "$NINJA" -C "$BUILD" -t targets all 2>/dev/null | grep -q "^$t:"; then PT="$PT $t"; else say "NOTE target $t does not exist in this configuration"; fi
   done
   step build_parity 7200 "$CM --build $BUILD --target $PT -j${JOBS:-8}"
   step ctest_cpu 3600 "cd $BUILD && $CTEST -L cpu --output-on-failure --timeout 120"
   [ -s "$OUT/rc.ctest_cpu" ] && cp "$OUT/rc.ctest_cpu" "$OUT/rc.cpu"
-  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity; do
+  for t in rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on; do
     if ok build_parity; then step "$t" 1800 "cd $BUILD && $CTEST -R '^$t\$' --output-on-failure --timeout 900"; else say "SKIP parity $t: build_parity failed"; echo 9 > "$OUT/rc.$t"; fi
   done
   # U8: the prefetch kernel is a build macro: its own build directory, the default build stays as it is
@@ -215,6 +225,19 @@ if has_phase 1; then
     step sampler_f32_run3 900 "cd $SRC && STRATA_OLD_SAMPLER=1 $ROOT/sampler_f32_parity"
     if ok sampler_f32_run1 && ok sampler_f32_run2 && ok sampler_f32_run3; then echo 0 > "$OUT/rc.sampler_f32_parity"; else echo 1 > "$OUT/rc.sampler_f32_parity"; fi
   else say "SKIP sampler_f32_parity runs: the hipcc build failed"; echo 9 > "$OUT/rc.sampler_f32_parity"; fi
+fi
+
+# ------------------------------------------------------------------ PHASE P: P-REGRESS, the prefill-regression check (owner order 2026-11-27): bench-prefill-regress.v1.sh builds the old pancake main for HIP
+# (builds are not measurements), then the two-point prefill benchmark old against new on gfx1100 and the env A/B on the new engine.  It runs ALONE (no other measured step overlaps: this
+# script runs one step at a time and the script itself checks for a busy box).  Absent file = a SKIP line (the script may not have been pushed when this batch was written).
+if has_phase P; then
+  say "PHASE P P-REGRESS (about ${EST_PREG:-90} min)"
+  [ -d "$SRC" ] || abort "phase P needs the synced tree $SRC (run phase 1 first)"
+  PR=$SRC/tools/pancake/box_chains/bench-prefill-regress.v1.sh
+  if [ ! -f "$PR" ]; then say "SKIP P-REGRESS: $PR does not exist in $REF (not pushed when this runbook was written; push it and merge, or copy it in)"
+  elif ! sh -n "$PR" 2>/dev/null; then say "SKIP P-REGRESS: sh -n $PR failed"; echo 9 > "$OUT/rc.p_regress"
+  elif ! fits ${EST_PREG:-90}; then say "CUT P-REGRESS: elapsed $(( $(elapsed) / 60 )) min + ${EST_PREG:-90} min > budget"
+  else step p_regress $(( ${EST_PREG:-90} * 60 * 2 )) "cd $SRC && sh $PR"; fi
 fi
 
 # (kres-t9.sh and prof-*.sh match the substring 'bench-' in ANY command line, including this script's own: they are started with KRES_SKIP_BUSY=1 / PROF_SKIP_BUSY=1; this script has
@@ -241,6 +264,12 @@ if has_phase 3; then
   BC=$SRC/tools/pancake/box_chains
   step snap_idle 300 "cd $SRC && $HPY tools/pancake/gpu_snapshot.py --phase idle --out $OUT/snap"
   step valu_wmma_rate 1800 "cd $SRC && sh $BC/u4-valu-rate-chain.v1.sh $SRC"
+  # L3 + O8 (lead/L3-O8): its box order = parity must pass (phase 1), then the kernel microbench twice with the GPU alone; spec 294 only if shared is >= 5 % faster than the default kernel (BL_RUN_294=1)
+  if ok qsa_shared_scan_parity && ok qsa_shared_scan_parity_on; then
+    step shared_scan_bench_1 900 "cd $BUILD && ./qsa_shared_scan_parity --bench"
+    step shared_scan_bench_2 900 "cd $BUILD && ./qsa_shared_scan_parity --bench"
+    say "NOTE L3 + O8: read $OUT/shared_scan_bench_1.log and _2.log: spec 294 runs only when the shared kernel is >= 5 % faster than default (then set BL_RUN_294=1 and start phase 4 / 6 for it: BL_ONLY_SPECS=294)"
+  else say "SKIP shared_scan_bench: qsa_shared_scan_parity / _on did not pass on gfx1100 (a failure = nothing else of L3 + O8 runs)"; fi
 fi
 
 # ------------------------------------------------------------------ PHASE 4: the A/B specs of the leads, flag testing protocol (owner 2026-11-20): screen run 1 (--tier screen --drift-check), an arm with a
@@ -279,14 +308,18 @@ run_spec() {
     *) ok "$gate" || { say "SKIP spec $num: $gate did not pass (gate)"; return 0; } ;;
   esac
   [ -f "bench/specs/$f.json" ] || { say "SKIP spec $num: bench/specs/$f.json is missing in $REF"; return 0; }
+  case " $GATED_SPECS " in *" $num "*)
+    eval "gv=\${BL_RUN_$num:-}"
+    [ -n "$gv" ] || { say "BELOW CUT spec $num $name: engine A/B only after the kernel-level gate earns it (U7 >= 5 %, U8 >= 10 %, L3 + O8 shared >= 5 %: u7-u8-kernel-gate.v1.sh / shared_scan_bench logs) and BL_RUN_$num=1"; return 0; } ;;
+  esac
   est=$((est + $(spec_extra "$num")))
   fits "$est" || { say "CUT spec $num $name: elapsed $(( $(elapsed) / 60 )) min + estimate $est min > budget $((BUDGET / 60)) min (not run; it stays queued for the next batch)"; return 0; }
   case $num in
     275) # U8: the engine of the prefetch build (the parity target was built in phase 1)
       step build_kvpf_strata 7200 "$CM --build $KVPF --target strata -j${JOBS:-12}"; ok build_kvpf_strata || { say "SKIP spec 275: the strata build with STRATA_ATTN_KV_PREFETCH=ON failed"; return 0; } ;;
     260) # S4: TWO builds, default flags and -mllvm -amdgpu-enable-vopd=false (arm default-b = the default binary again: the noise control of the two-binary comparison)
-      step hipflags_build_default 14400 "HF_ROOT=$HF_ROOT HF_SRC=$SRC HF_TAG=default sh $BC/hipflags-build.v1.sh"
-      step hipflags_build_vopd-off 14400 "HF_ROOT=$HF_ROOT HF_SRC=$SRC HF_TAG=vopd-off HF_VOPD=off sh $BC/hipflags-build.v1.sh"
+      step hipflags_build_default 14400 "CM=$CM NINJA=$NINJA HF_ROOT=$HF_ROOT HF_SRC=$SRC HF_TAG=default sh $BC/hipflags-build.v1.sh"
+      step hipflags_build_vopd-off 14400 "CM=$CM NINJA=$NINJA HF_ROOT=$HF_ROOT HF_SRC=$SRC HF_TAG=vopd-off HF_VOPD=off sh $BC/hipflags-build.v1.sh"
       if ok hipflags_build_default && ok hipflags_build_vopd-off; then echo 0 > "$OUT/rc.hipflags_build"; else echo 1 > "$OUT/rc.hipflags_build"; fi
       ok hipflags_build || { say "SKIP spec 260: the hipflags builds did not both succeed"; return 0; }
       fits 40 && step hipflags_repeat 7200 "HF_ROOT=$HF_ROOT HF_BUILD=$HF_ROOT/build-default sh $BC/hipflags-repeat.v1.sh" ;;
@@ -348,6 +381,7 @@ if has_phase 6; then
   # the default-path control of U7 / U8 and the sweep of the existing GPU tests (bitwise, switch off): a failure here is a regression of the default
   if fits 30; then step ctest_gpu 7200 "cd $BUILD && $CTEST -L gpu --output-on-failure --timeout 900 -E '^(ple_parity|platform_memory_test)\$'"; else say "CUT ctest_gpu (budget)"; fi
   if fits 30; then step retained_replay 3600 "cd $SRC && OUT=$OUT/probe-chained sh $BC/probe-chained.v1.sh"; else say "CUT retained_replay (budget)"; fi
+  if fits 20; then step u7_u8_kernel_gate 3600 "cd $SRC && sh $BC/u7-u8-kernel-gate.v1.sh $SRC $BUILD $KVPF"; else say "CUT u7_u8_kernel_gate (budget)"; fi
   for e in $TAIL_SPECS; do run_spec "$e"; done
   step snap_end 300 "cd $SRC && $HPY tools/pancake/gpu_snapshot.py --phase end --out $OUT/snap"
 fi
