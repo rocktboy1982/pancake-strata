@@ -678,6 +678,228 @@ int attn_vwin_rows() {
 #endif
 }
 
+// LEADS.md Part V row 6 (L3 + O8): STRATA_VERIFY_SHARED_SCAN=1 (opt-in, default off; exact by construction).  One block per
+// (chunk, KV head, group of SSR = 4 consecutive verify rows).  Each row keeps its OWN chunk: the 64 cells of its own selection
+// list, so every (row, head) partial (m, l, acc) is made from the same cells in the same order as attn_chunk_kernel's.  What is
+// shared is the LOAD: the rows' chunk-j lists (ascending, unique, as qsa_block_topk returns them) are merged into their union,
+// each union cell's K row is read once and scored for every row that holds it, and its V value is read once and added to every
+// such row's accumulators.  attn_chunk_window_kernel (STRATA_ATTN_VWIN) shares only a cell that sits at the SAME index in the
+// rows' lists, so one extra or missing cell in a row's selection (a different top-k block, the causal tail) misaligns the rest
+// and the sharing is lost; the union does not care where a cell sits in a row's list.
+// Exactness: the score of (row, cell) is the default's expression (8-term dot per lane, warp_sum, * scale); the softmax is the
+// default's code on the row's own 64 slots (slot = index in the row's list, so the lane / lane + 32 sum order is unchanged); the
+// value sum for a row visits its cells in its own ascending order (union order restricted to a row is that row's order) with the
+// same fmaf.  A list that is not strictly ascending (unordered or repeated ids; the contract says ascending and unique) makes the
+// block run with no sharing at all (every row item its own union entry, row after row): still exact, only not shared.
+// LDS 64,768 bytes a block (dynamic; the attribute is set once per device and KV format), 256 threads; TEST_LEDGER.md T-1120.
+constexpr int SSR = 4;                                   // rows a block serves
+static_assert(SSR * CHUNK == THREADS, "one union item per thread");
+constexpr int SS_SQ_B = SSR * G * HD * 4;                // query rows, 49,152
+constexpr int SS_SP_B = SSR * G * CHUNK * 4;             // scores / probabilities, 12,288
+constexpr int SS_UROW_B = SSR * CHUNK * 8;               // pool row of each union entry (-1 masked, -2 dead), 2,048
+constexpr int SS_LI_B = SSR * SSR * CHUNK;               // [row][union entry] -> index in the row's list or -1, 1,024
+constexpr int SS_VALID_B = SSR * CHUNK;                  // [row][slot] cell present and resident, 256
+constexpr int SS_BYTES = SS_SQ_B + SS_SP_B + SS_UROW_B + SS_LI_B + SS_VALID_B;
+static_assert(SS_BYTES <= 65536, "gfx1100 and sm_75 (opt-in) allow 64 KB of shared memory a block");
+
+template <int KV_MODE>
+__global__ void __launch_bounds__(THREADS) attn_chunk_shared_kernel(const float* __restrict__ q, QsaAttnPools p,
+                                                                    const int32_t* __restrict__ ids,
+                                                                    const int32_t* __restrict__ step, int n_kv_heads,
+                                                                    int page_size, float scale,
+                                                                    float* __restrict__ part_acc,
+                                                                    float* __restrict__ part_m,
+                                                                    float* __restrict__ part_l, int n_chunks, int cap,
+                                                                    long long scratch_stride, int n_q) {
+    extern __shared__ __align__(16) unsigned char ss_raw[];
+    float(*sq)[G][HD] = reinterpret_cast<float(*)[G][HD]>(ss_raw);
+    float(*sp)[G][CHUNK] = reinterpret_cast<float(*)[G][CHUNK]>(ss_raw + SS_SQ_B);
+    long long* urow = reinterpret_cast<long long*>(ss_raw + SS_SQ_B + SS_SP_B);
+    int8_t* li = reinterpret_cast<int8_t*>(ss_raw + SS_SQ_B + SS_SP_B + SS_UROW_B);   // [SSR][SSR * CHUNK]
+    uint8_t* rvalid = reinterpret_cast<uint8_t*>(ss_raw + SS_SQ_B + SS_SP_B + SS_UROW_B + SS_LI_B);
+    // the union build's scratch lives in the score tile (written only after the build): cell ids, leader flags, prefix counts
+    int* cellv = reinterpret_cast<int*>(ss_raw + SS_SQ_B);                                   // [SSR][CHUNK]
+    uint8_t* lead = reinterpret_cast<uint8_t*>(ss_raw + SS_SQ_B) + SSR * CHUNK * 4;          // [SSR][CHUNK]
+    uint8_t* lcnt = lead + SSR * CHUNK;                                                      // [SSR][CHUNK + 8]
+    const int chunk = (int) blockIdx.x, kvh = (int) blockIdx.y, z0 = (int) blockIdx.z * SSR;
+    const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
+    const int c0 = chunk * CHUNK;
+    const int slot = kvh * n_chunks + chunk;
+    int n_here[SSR];
+    bool live[SSR];
+    bool any = false;
+#pragma unroll
+    for (int rr = 0; rr < SSR; ++rr) {
+        const int qz = z0 + rr;
+        n_here[rr] = qz < n_q ? min(CHUNK, __ldg(step + (size_t) qz * kStepCount + kStepWidth) - c0) : 0;
+        live[rr] = n_here[rr] > 0;
+        any = any || live[rr];
+        if (qz < n_q && !live[rr] && t < G) {   // attn_chunk_body's empty chunk
+            part_m[(size_t) qz * (size_t) scratch_stride + slot * G + t] = -FLT_MAX;
+            part_l[(size_t) qz * (size_t) scratch_stride + slot * G + t] = 0.0f;
+        }
+    }
+    if (!any) return;   // (uniform over the block)
+#pragma unroll
+    for (int rr = 0; rr < SSR; ++rr) {
+        if (!live[rr]) continue;
+        const float* qq = q + (size_t) (z0 + rr) * (size_t) (n_kv_heads * G) * HD;
+        for (int i = t; i < G * HD; i += THREADS) sq[rr][i / HD][i % HD] = qq[(size_t) (kvh * G) * HD + i];
+    }
+    // ---- the union of the rows' chunk lists: item t = (row irr, slot ii) ----
+    const int irr = t / CHUNK, ii = t % CHUNK;
+    int myv = 0x7fffffff;
+    bool mylive = false;
+    {
+        int nh = 0;
+#pragma unroll
+        for (int rr = 0; rr < SSR; ++rr) nh = rr == irr ? n_here[rr] : nh;
+        mylive = ii < nh;   // n_here is 0 for a dead row
+        if (mylive) myv = ids[(size_t) (z0 + irr) * (size_t) cap + c0 + ii];
+    }
+    cellv[t] = myv;
+    reinterpret_cast<int*>(li)[t] = -1;   // 256 ints = the 1,024 entries of li
+    rvalid[t] = 0;
+    __syncthreads();
+    const bool unordered = __syncthreads_or((mylive && ii > 0 && myv <= cellv[t - 1]) ? 1 : 0) != 0;
+    long long my_row = -1;
+    if (mylive) {
+        const long long page = (long long) p.page_table[myv / page_size];
+        if (page >= 0) my_row = (page * n_kv_heads + kvh) * page_size + (myv % page_size);
+        rvalid[t] = my_row >= 0 ? 1 : 0;
+    }
+    int U;
+    if (unordered) {   // no sharing: entry t is item t; a dead item is a dead entry
+        urow[t] = mylive ? my_row : -2;
+        if (mylive) li[irr * (SSR * CHUNK) + t] = (int8_t) ii;
+        U = SSR * CHUNK;
+    } else {
+        // leader = the lowest row that holds the cell; lcnt[r][i] = leaders among r's first i slots
+        bool is_lead = mylive;
+#pragma unroll
+        for (int rr = 0; rr < SSR; ++rr) {
+            if (rr >= irr || !is_lead) continue;
+            int lo = 0, hi = CHUNK;   // lower bound of myv in row rr's (INT_MAX padded) list
+            while (lo < hi) { const int mid = (lo + hi) >> 1; if (cellv[rr * CHUNK + mid] < myv) lo = mid + 1; else hi = mid; }
+            if (lo < CHUNK && cellv[rr * CHUNK + lo] == myv) is_lead = false;
+        }
+        lead[t] = is_lead ? 1 : 0;
+        __syncthreads();
+        if (t < SSR) {
+            uint8_t run = 0;
+            lcnt[t * (CHUNK + 8)] = 0;
+            for (int i = 0; i < CHUNK; ++i) { run = (uint8_t) (run + lead[t * CHUNK + i]); lcnt[t * (CHUNK + 8) + i + 1] = run; }
+        }
+        __syncthreads();
+        U = 0;
+#pragma unroll
+        for (int rr = 0; rr < SSR; ++rr) U += lcnt[rr * (CHUNK + 8) + CHUNK];
+        if (mylive) {
+            int rank = 0;   // distinct cells below myv
+#pragma unroll
+            for (int rr = 0; rr < SSR; ++rr) {
+                int lo = 0, hi = CHUNK;
+                while (lo < hi) { const int mid = (lo + hi) >> 1; if (cellv[rr * CHUNK + mid] < myv) lo = mid + 1; else hi = mid; }
+                rank += lcnt[rr * (CHUNK + 8) + lo];
+            }
+            li[irr * (SSR * CHUNK) + rank] = (int8_t) ii;
+            if (is_lead) urow[rank] = my_row;
+        }
+    }
+    __syncthreads();   // the build is done: the score tile is free
+    for (int i = t; i < SSR * G * CHUNK; i += THREADS) (&sp[0][0][0])[i] = -FLT_MAX;
+    __syncthreads();
+    // scores: warp w takes union entries w, w + 8, ...; the K row is loaded once and scored for every row holding the cell
+    for (int u = warp; u < U; u += WARPS) {
+        const long long r = urow[u];
+        if (r < 0) continue;   // masked (score stays -FLT_MAX, weight 0) or dead
+        float k8[8];
+        load8<KV_MODE>(p, false, r, lane * 8, k8);
+#pragma unroll
+        for (int rr = 0; rr < SSR; ++rr) {
+            const int slot_i = li[rr * (SSR * CHUNK) + u];
+            if (slot_i < 0) continue;
+#pragma unroll
+            for (int h = 0; h < G; ++h) {
+                const float4 qa = *reinterpret_cast<const float4*>(&sq[rr][h][lane * 8]);
+                const float4 qb = *reinterpret_cast<const float4*>(&sq[rr][h][lane * 8 + 4]);
+                float s = k8[0] * qa.x + k8[1] * qa.y + k8[2] * qa.z + k8[3] * qa.w +
+                          k8[4] * qb.x + k8[5] * qb.y + k8[6] * qb.z + k8[7] * qb.w;
+                s = warp_sum(s);
+                if (lane == 0) sp[rr][h][slot_i] = s * scale;
+            }
+        }
+    }
+    __syncthreads();
+    // per (row, head) chunk max and exp-sum (attn_chunk_body's per-head code on the row's own 64 slots)
+    for (int ph = warp; ph < SSR * G; ph += WARPS) {
+        const int rr = ph / G, h = ph % G;
+        if (!live[rr]) continue;
+        const float a = sp[rr][h][lane], b = sp[rr][h][lane + 32];
+        const float m = warp_max(fmaxf(a, b));
+        const float ea = rvalid[rr * CHUNK + lane] ? __expf(a - m) : 0.0f;
+        const float eb = rvalid[rr * CHUNK + lane + 32] ? __expf(b - m) : 0.0f;
+        sp[rr][h][lane] = ea;
+        sp[rr][h][lane + 32] = eb;
+        const float l = warp_sum(ea + eb);
+        if (lane == 0) {
+            part_m[(size_t) (z0 + rr) * (size_t) scratch_stride + slot * G + h] = m;
+            part_l[(size_t) (z0 + rr) * (size_t) scratch_stride + slot * G + h] = l;
+        }
+    }
+    __syncthreads();
+    // values: thread t owns dimension t for every row's 12 heads; a union entry's V value is loaded once
+    float acc[SSR][G];
+#pragma unroll
+    for (int rr = 0; rr < SSR; ++rr)
+#pragma unroll
+        for (int h = 0; h < G; ++h) acc[rr][h] = 0.0f;
+    for (int u = 0; u < U; ++u) {
+        const long long r = urow[u];
+        if (r < 0) continue;
+        const float v = attn_load_v<KV_MODE>(p, r, t);
+#pragma unroll
+        for (int rr = 0; rr < SSR; ++rr) {
+            const int slot_i = li[rr * (SSR * CHUNK) + u];
+            if (slot_i < 0) continue;
+#pragma unroll
+            for (int h = 0; h < G; ++h) acc[rr][h] = fmaf(sp[rr][h][slot_i], v, acc[rr][h]);
+        }
+    }
+#pragma unroll
+    for (int rr = 0; rr < SSR; ++rr) {
+        if (!live[rr]) continue;
+        float* pa = part_acc + (size_t) (z0 + rr) * (size_t) scratch_stride;
+#pragma unroll
+        for (int h = 0; h < G; ++h) pa[((size_t) slot * G + h) * HD + t] = acc[rr][h];
+    }
+}
+bool attn_shared_scan_on() {
+    static const bool v = [] { const char* e = std::getenv("STRATA_VERIFY_SHARED_SCAN"); return e != nullptr && e[0] == '1' && e[1] == '\0'; }();
+    return v;
+}
+// the launch; false (nothing launched) when the card will not give the kernel its 64 KB of shared memory (the caller runs the default kernels)
+template <int KV_MODE>
+bool launch_shared_scan(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps, int n_kv_heads, int page_size, float scale,
+                        float* part_acc, float* part_m, float* part_l, int n_chunks, int cap, long long stride, int n_q, cudaStream_t st) {
+    static bool attr[64] = {};
+    static bool no[64] = {};
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { (void) cudaGetLastError(); return false; }
+    if (no[dev]) return false;
+    if (!attr[dev]) {
+        if (cudaFuncSetAttribute(attn_chunk_shared_kernel<KV_MODE>, cudaFuncAttributeMaxDynamicSharedMemorySize, SS_BYTES) != cudaSuccess) {
+            (void) cudaGetLastError();
+            no[dev] = true;
+            return false;
+        }
+        attr[dev] = true;
+    }
+    const dim3 g((unsigned) n_chunks, (unsigned) n_kv_heads, (unsigned) ((n_q + SSR - 1) / SSR));
+    attn_chunk_shared_kernel<KV_MODE><<<g, THREADS, SS_BYTES, st>>>(q, pools, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l, n_chunks, cap, stride, n_q);
+    return true;
+}
+
 #if !defined(__HIPCC__)
 // Turing (INT8 pools): attn_chunk_kernel<1> bit for bit, rearranged for the SM's shared-memory pipe, which the
 // default kernel saturates (its time grew with the queries even with the SMs half empty).  Three changes, none to an
@@ -1487,6 +1709,32 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     // STRATA_ATTN_VWIN=1 (opt-in, bitwise; LEADS.md A50): two queries a block, a shared pool row's K / V read
     // once for both (attn_chunk_window_kernel); kernel 3 = the parity harness's name for it.  It stands aside where
     // QMAJOR does, and is asked first (with both set, VWIN runs).
+    // LEADS.md Part V row 6 (L3 + O8): STRATA_VERIFY_SHARED_SCAN=1 (opt-in, bitwise; kernel 6 = the parity harness's name for it): four rows a block,
+    // the union of the rows' chunk lists scanned once (attn_chunk_shared_kernel).  Asked before VWIN; it stands aside where VWIN / QMAJOR do.
+    {
+        bool shared = kernel == 6;
+        if (kernel < 0 && n_q > 1 && attn_shared_scan_on() && !lane_cell) {
+            shared = true;
+#if defined(STRATA_ATTN_PRE75_BUILT)
+            if (pre) shared = false;
+#endif
+#if defined(STRATA_HIP_GFX906)
+            if (use_query_swizzle) shared = false;
+#endif
+#if !defined(__HIPCC__)
+            if (kv_mode == 1 && attn_v3_on()) shared = false;
+#endif
+        }
+        if (shared) {
+#define STRATA_ATTN_SS(M) launch_shared_scan<M>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride, (int) n_q, st)
+            const bool ran = kv_mode == 3 ? STRATA_ATTN_SS(3) : kv_mode == 2 ? STRATA_ATTN_SS(2) : kv_mode == 1 ? STRATA_ATTN_SS(1) : STRATA_ATTN_SS(0);
+#undef STRATA_ATTN_SS
+            if (ran) {
+                strata::dispatch::served("attn.decode.chunk.shared_scan");
+                return;
+            }
+        }
+    }
     {
         bool vwin = kernel == 3 || kernel == 5;   // 5: the parity harness's name for the 4-row form (HIP)
         if (kernel < 0 && n_q > 1 && attn_vwin_on() && !lane_cell) {
@@ -1878,7 +2126,7 @@ void qsa_decode_attn_chunks_only(const float* q, const QsaAttnPools& pools, cons
                                  int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, int daily_chunk,
                                  void* stream) {
     if (n_q <= 0 || n_q > 65535 || s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch ||
-        !q || !ids || !steps || !pools.page_table || daily_chunk < 0 || daily_chunk > 5) {
+        !q || !ids || !steps || !pools.page_table || daily_chunk < 0 || daily_chunk > 6) {
         std::fprintf(stderr, "qsa_decode_attn_chunks_only: unsupported geometry or missing buffers\n");
         std::exit(1);
     }
