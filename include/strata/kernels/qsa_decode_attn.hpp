@@ -74,7 +74,8 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
 /// query-fastest (STRATA_ATTN_QMAJOR, LEADS.md "LongSpec/Hybrid Tree"), 3: two queries a block with a shared pool row's
 /// K / V read once (STRATA_ATTN_VWIN, LEADS.md A50), 4: attn_chunk_split_kernel with 3 blocks per (kv head, query)
 /// (STRATA_QSA_SPLIT_GRID, LEADS.md Part O O9), 5: four queries a block (STRATA_ATTN_VWIN_ROWS=4, HIP), 6: four queries a block over the UNION of their
-/// chunk lists, each cell's K / V read once (STRATA_VERIFY_SHARED_SCAN, LEADS.md Part V row 6).  `merge_only` merges those
+/// chunk lists, each cell's K / V read once (STRATA_VERIFY_SHARED_SCAN, LEADS.md Part V row 6), -1: the environment's choice as the production entries make it (the --bench-split arm of
+/// the harness: STRATA_ATTN_SPLIT_OCC / STRATA_QSA_SPLIT_GRID).  `merge_only` merges those
 /// partials with `v2` 0: attn_merge_kernel, 1: attn_merge_v2_kernel (STRATA_ATTN_MERGE_V2, on with STRATA_ATTN_DAILY).
 /// Width must not exceed an unaligned cap (the chunk pass keeps its upstream contract); for aligned caps the grid
 /// bounds widths above cap.  One input can go through every pair and the outputs be compared bit for bit.
