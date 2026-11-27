@@ -80,6 +80,18 @@ STATUS 2026-11-27 about 23:59 (T-1183). Wave 1: bug fixes (7), decode path (ROUT
 
 Already upstream (no code): RDNA_Q6K and the GR_RDNA family (on by default on gfx1100), POOL_FUSE_PHASES as POOL_DEP for IQ2_XS, PREFILL_EQUAL_TAIL equivalent, #6776 fix. Excluded: src/poly, src/qwen35 changes, about 95% of the kernel diff and about 447 switches (never kept), the conversation disk tier, box chains and simulators. Open for the owner: PSI_GUARD (default-on, never A/B'd), PIN_PARK_TOKENS. Known risks: v0.2.23 turns on new gfx1100 defaults (LFUSE, ATTN_MERGE_V2, HIP_FAST_DEC, IQ2_XS em0=8), so every old gain is re-measured; a clean auto-merge is unsafe (duplicate Q6K dispatch); ECAP's 9-row gate never opens without --lookup-max-t (read from code); T-1032 / T-1180 gate cause still open.
 
+### PC session box jobs and leads (2026-11-28 00:00)
+
+Written by the PC session, which queued box jobs before this block existed. Nothing below runs without the port session knowing.
+
+(a) GATE ATTRIBUTION job, box dir `/home/dan/auto-runs/gate-attrib-2026-11-27/`: arms A0..A2 done, B1..B6 prepared. Each arm is one `strata --serve` plus a force_check score, about 7-13 min per arm. It waits while the box is busy (a ninja build counts as busy). It needs the GPU alone for about 1-1.5 h in total. INTERIM RESULT round 1 (scored against the stored stock TSVs of the race gate, 48 requests, 9410 tokens; T-1184): A0 = updated-strata v0.2.16 source with stock args and empty env: PASS (rate diff +0.048 pt, CI -0.050..+0.151, 0 events). A1 = A0 + placement args (--adapt-swaps 32, --pool-affinity measure, --pcie-frac 0) + the pancake expert profile: PASS (+0.090 pt, CI -0.056..+0.247, 0 events). A2 = A0 + the 58 exact env keys of the `updated-exact` arm: REJECT (+2.003 pt, CI +1.342..+2.813, 0 events). So the ~3-point quality shift of the race gate (T-1180) comes from the ENV FLAG SET, not from the source difference between v0.2.16 and updated-strata and not from placement. Rounds 2-3 (B1..B6) split the env flags in groups, then single flags. For the port: presets and tuned flags must not carry the guilty group without a gate (owner rule 2: lossy needs quality_gate PASS against plain v0.2.23).
+
+(b) LEAD BATCH test (`bench-batch-leads.v2.sh` from `integration/leads-v2`, trimmed to P-REGRESS + specs 273/224/256/271, about 7.7 h) is HELD. Its waiter was cancelled at 23:55 (file `go-when-free.v2.sh`, cancel file `WAITER2_CANCEL`) because the box is needed for the v0.2.23 port builds, tests and the four-build comparison. Those leads sit on branches `lead/*` and `integration/leads-v2` on the v0.2.16 base, most with an expected gain under 1% (LEADS.md Part W). They are rebased onto v0.2.23 only if the owner still wants them after the port.
+
+(c) PREFILL REGRESSION check (`bench-prefill-regress.v1.sh`, T-1170: old pancake main eec0c0896 vs new, about 2 h) is part of the held batch. Its question (a user reports -18% prefill between engine 0.1.58 and 0.1.62 on an RX 9060 XT) is partly covered by the port's four-build comparison. The reply draft to that user is in ledger row T-1170 and waits for the owner to post.
+
+(d) Shared box rule (proposal): one engine at a time. Builds are not measurements, but any measured run needs a quiet box. The attribution arms must not start an engine while a measured comparison runs, and the reverse. The port session owns the box for measured runs from its integration wave on. The attribution job finishes its remaining arms before that, or is paused by touching `/home/dan/auto-runs/gate-attrib-2026-11-27/PAUSE`. Whether the attribution script honours a PAUSE file: ask the PC session (not checkable from here).
+
 ## 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):
