@@ -1,0 +1,41 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-fast-hip.json",
+ "lossy": false,
+ "cases": [
+  "short",
+  "edit",
+  "longdec10k",
+  "longdec32k"
+ ],
+ "reps": 5,
+ "arms": {
+  "base": {},
+  "plus-ATTN_SPLIT_OCC": {
+   "env": {
+    "STRATA_ATTN_SPLIT_OCC": "1"
+   }
+  }
+ },
+ "note": "LEADS.md Part V #13 (O9), CODED, NOT RUN ON THE BOX: STRATA_ATTN_SPLIT_OCC=1 sets the decode attention split target to the number of workgroups resident at once = multiprocessors x the split kernel's workgroups per multiprocessor, both asked of the runtime (include/strata/kernels/qsa_split.hpp, src/kernels/cuda/qsa_decode_attn.cu); on the RX 7900 XT (84 CUs = 42 WGPs) the plain split kernel (47-52 VGPRs, LDS 15,872 B, 256 threads) is expected at 8 workgroups per WGP = 336 resident (the lane-cell form, 163-165 VGPRs, 4 per WGP = 168; gfx1100 default is the plain form), the same numbers as the fixed-N arms of specs 197 / 198. The start log line 'STRATA_ATTN_SPLIT_OCC=1 - ... multiprocessors x workgroups' must read 42 x 8 = 336 (a different product means the runtime counts CUs not WGPs or the compiler's occupancy differs: report it). Blocks per (kv head, query) = resident / (2 n_q), no split when that reaches the chunk count, so short context is the default grid. Exact: only the schedule moves (same partial slots, same merge); check first with qsa_merge_daily_parity (production entries under the env) and the --bench-split chunk-pass microbench. Applies only where attn_chunk_kernel runs (not with STRATA_ATTN_WMMA, PRE75, VWIN, QMAJOR); STRATA_QSA_SPLIT_GRID wins when both are set (do not set both). Protocol: one arm, screen run 1 then rescreen (AGENTS.md flag testing protocol); a case >= +2% is HIGH. CONFIRM: --block 3 --warmup 1 --outlier robust --reclaim-max 3 --reps 5, only after the screen and rescreen call it HIGH.",
+ "predict": [
+  {
+   "arm": "plus-ATTN_SPLIT_OCC",
+   "case": "longdec32k",
+   "lo": -1.0,
+   "hi": 4.0,
+   "why": "the authors' 3-8% at depth on a card with one task per resident workgroup; ours already cuts 64-cell chunks, so the gain can only be fewer scheduling rounds; fixed-N arms of specs 197 / 198 bracket it"
+  },
+  {
+   "arm": "plus-ATTN_SPLIT_OCC",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 1.0,
+   "why": "short context has few chunks: no split, the default grid"
+  }
+ ],
+ "stop": [
+  "drop the arm if it is below +0.5% on longdec32k and longdec10k in both runs (rule: AGENTS.md flag testing protocol, run 2 must repeat the benefit)",
+  "a start log line whose multiprocessors x workgroups is not 42 x 8 = 336 is reported, not judged",
+  "promote to the daily preset only at >= 2% end to end on longdec32k and no case below -1%"
+ ]
+}
