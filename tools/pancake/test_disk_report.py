@@ -1,4 +1,4 @@
-"""T-1186: disk_report.py against a fake directory tree and a fake df / du (nothing walks the real filesystem)."""
+"""T-1187: disk_report.py against a fake directory tree and a fake df / du (nothing walks the real filesystem)."""
 import json
 import os
 

@@ -1,4 +1,4 @@
-"""T-1184: abtest.request() mid-run 503 retry (ABTEST_MIDRUN_503_RETRIES) and the full START-FAILED reason, against a real local HTTP server
+"""T-1186: abtest.request() mid-run 503 retry (ABTEST_MIDRUN_503_RETRIES) and the full START-FAILED reason, against a real local HTTP server
 that plays a script of answers (no engine)."""
 import http.server
 import json

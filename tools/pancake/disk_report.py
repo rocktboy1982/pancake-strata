@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""disk_report.py - read-only disk usage report for the Linux box (T-1186).  OWNER RULE: THIS TOOL DELETES NOTHING.
+"""disk_report.py - read-only disk usage report for the Linux box (T-1187).  OWNER RULE: THIS TOOL DELETES NOTHING.
 
 It prints (1) df of every mount, (2) the top-N space consumers of one filesystem (`du -x`, depth 2-3, under nice / ionice when
 they exist), grouped (home caches, venvs, build dirs, snaps, journal, apt cache, old kernels, results, other) and marked
