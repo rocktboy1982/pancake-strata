@@ -5,7 +5,7 @@
 # allowed; free space and exec bit are checked, every path is resolved with readlink -f first).  Every lead switch is default OFF.
 # ORDER (by priority): 1 sync + build + ctest -L cpu + GPU parity (rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity
 #   hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity(+_on) sampler_f32_parity); P P-REGRESS: the prefill-regression check (owner order: a user reports prefill 1702 -> 1394 t/s between
-#   engine 0.1.58 and 0.1.62 on an RX 9060 XT) = tools/pancake/box_chains/bench-prefill-regress.v1.sh when that file exists in the tree (about 90 min, higher priority than every lead A/B; its
+#   engine 0.1.58 and 0.1.62 on an RX 9060 XT) = tools/pancake/box_chains/bench-prefill-regress.v1.sh when that file exists in the tree (about 2 h, higher priority than every lead A/B; its
 #   builds are not measurements, its measured part runs alone); 2 compile-only (kres-t9 with the ISA audit, hipflags probe); 3 read-only probes (gpu_snapshot, valu_rate + wmma_rate) and the
 #   kernel-level gates (qsa_shared_scan_parity --bench = L3 + O8); 4 the A/B specs by expected gain on THIS box, each screen run 1 then rescreen run 2 of the HIGH arms (AGENTS.md flag testing
 #   protocol); 5 profiling (needs PROF_CMD); 6 TAIL (only inside the time budget): the remaining specs, ctest -L gpu, retained replay.
@@ -14,8 +14,8 @@
 #   L3 + O8 (lead/L3-O8, kernel qsa_shared_scan, bit-exact on sm_75 but 17-50 % slower there): its box microbench gates it; specs 294 / 295 run only with BL_RUN_294=1 (shared >= 5 % faster than the default kernel on gfx1100).
 # TIME BUDGET: BL_BUDGET_S (default 28800 = 8 h of box time).  Every step has an estimate (BL_DRY=1 prints them with the running total and the CUT LINE); before a spec the script
 #   adds the elapsed time to the estimate and SKIPS the spec with a CUT line when it would end after the budget (a cheaper later spec may still fit).  Estimates are guesses
-#   from TEST_LEDGER.md T-1027 (a screen start about 5 min short/edit, 6.5 min with long3k/long10k, 9.5 min with 32K/64K, base starts included) and a 60 min full build on the
-#   5950X (no build time on this box is in the ledger yet: BL_EST_BUILD_MIN).
+#   from TEST_LEDGER.md T-1027 (a screen start about 5 min short/edit, 6.5 min with long3k/long10k, 9.5 min with 32K/64K, base starts included) and a 10 min full build on the
+#   5950X (T-1170: 3.6 min warm, 8-10 min with -j8 and nice; BL_EST_BUILD_MIN).
 # ROCm-10.2-ONLY items are skipped with a SKIP line (spec 270, T7 decode copy batch / STRATA_PF_COPY_BATCH re-run: needs HIP 7.17 / ROCm 10.2, owner install pending).  Specs 253 / 254 (S1 hardware
 #   queues) are NOT run: the port measured S1 on this box (TEST_LEDGER.md T-1028, specs 290 / 291).  Spec 276 (ablation ladder, 8 h build) and 261 (T8 extra flags, unverified flag names) are not in the batch.
 # RULES (all enforced below): IDLE ONLY - it REFUSES (exit 3, one log line) while any busy-pattern process runs, and it does not wait for one (start it by hand when the
@@ -54,7 +54,7 @@ if [ -z "$NINJA" ]; then for c in $S/Strata-win/.venv/bin/ninja $S/Strata/.venv/
 CTEST=${BL_CTEST:-/home/linuxbrew/.linuxbrew/bin/ctest}
 HPY=${BL_HARNESS_PY:-$S/Strata-win/.venv/bin/python}; [ -x "$HPY" ] || HPY=python3     # the harness python of AGENTS.md (ABTEST_PYTHON)
 BUDGET=${BL_BUDGET_S:-28800}                                                           # 8 h of box time
-EST_BUILD=${BL_EST_BUILD_MIN:-60}                                                      # minutes of one full HIP build on the 5950X (a guess: no box build time in the ledger)
+EST_BUILD=${BL_EST_BUILD_MIN:-10}                                                      # minutes of one full HIP build on the 5950X (T-1170: a full HIP build of this box took 3.6 min warm, 8-10 min with -j8 and nice)
 CMAKE_REF=${BL_CMAKE_REF:-/home/dan/clone-of-d/src/build-win}
 DATA=/home/dan/clone-of-d/Strata-data
 PHASES=${BL_PHASES:-"1 P 2 3 4 5 6"}
@@ -83,13 +83,13 @@ TAIL_SPECS="257:snap-state-f16:cpu:39 255:hipblaslt-heuristic-arms:cpu:76 277:re
 GATED_SPECS="264 275 294"
 SKIPPED="295 (confirm of 294: only after 294 earns it) | S10 (not wired) | 253 254 (S1 measured by the port, T-1028) | 270 (ROCm 10.2 only: T7 decode copy batch needs HIP 7.17) | 261 (T8 extra flags: unverified names, 2 more builds) | 276 (F16 ablation ladder: 8 h build)"
 PARITY="rdna_mmvq_parity rdna_gr_parity verify_ecap_test s2_expert_grouped_parity qsa_kv_prefetch_parity spec_block_verify_parity hip_gdn_chunked_ck rdna_chains_parity qsa_shared_scan_parity qsa_shared_scan_parity_on sampler_f32_parity"
-# the fixed steps of phases 1-3 + P (minutes): sync 3, configure 3, build $EST_BUILD, parity build 20, ctest cpu 8, parity tests 18, sampler_f32 5, kvpf configure + parity build + run 28, P-REGRESS 90 (BL_EST_PREGRESS_MIN), kres_t9 30, hipflags_probe 2, probes 7, kernel gates (shared scan bench, u7-u8) 15
-EST_PREG=${BL_EST_PREGRESS_MIN:-90}
-FIXED_MIN=$((3 + 3 + EST_BUILD + 20 + 8 + 18 + 5 + 28 + EST_PREG + 30 + 2 + 7 + 15))
-spec_extra() { case $1 in 260) echo $((2 * EST_BUILD));; 275) echo 20;; *) echo 0;; esac; }     # the builds a spec adds (default + vopd-off; the strata binary of build-kvpf)
+# the fixed steps of phases 1-3 + P (minutes): sync 3, configure 3, build $EST_BUILD, parity build 8, ctest cpu 8, parity tests 18, sampler_f32 5, kvpf configure + parity build + run 12, P-REGRESS 120 (BL_EST_PREGRESS_MIN: about 2 h, 2.5 h worst case, T-1170), kres_t9 30, hipflags_probe 2, probes 7, kernel gates (shared scan bench, u7-u8) 15
+EST_PREG=${BL_EST_PREGRESS_MIN:-120}
+FIXED_MIN=$((3 + 3 + EST_BUILD + 8 + 8 + 18 + 5 + 12 + EST_PREG + 30 + 2 + 7 + 15))
+spec_extra() { case $1 in 260) echo $((2 * EST_BUILD));; 275) echo 5;; *) echo 0;; esac; }     # the builds a spec adds (default + vopd-off; the strata binary of build-kvpf)
 if [ -n "${BL_DRY:-}" ]; then
   echo "PLAN v2 root=$ROOT out=$OUT ref=$REF phases='$PHASES' budget=$((BUDGET / 60)) min  (5950X, PCIe 4.0 x16, ROCm 10.0 at $ROCM; /mnt/pancake -> $PANCAKE_REAL)"
-  echo "PHASE 1 [$FIXED_MIN min incl. phases 2-3] sync $REF; free-space / NTFS exec-bit check; configure + build (default flags) $BUILD (~${EST_BUILD} min); ctest -L cpu (~8); GPU parity: $PARITY (qsa_kv_prefetch_parity in build-kvpf, ~28; sampler_f32_parity hipcc'd by hand)"
+  echo "PHASE 1 [$FIXED_MIN min incl. phases 2-3] sync $REF; free-space / NTFS exec-bit check; configure + build (default flags) $BUILD (~${EST_BUILD} min); ctest -L cpu (~8); GPU parity: $PARITY (qsa_kv_prefetch_parity in build-kvpf, ~12; sampler_f32_parity hipcc'd by hand)"
   echo "PHASE P P-REGRESS (~${EST_PREG} min): tools/pancake/box_chains/bench-prefill-regress.v1.sh if it exists in the synced tree (sh -n first), else a SKIP line"
   echo "PHASE 2 compile-only: kres-t9.sh (kernel resources + ISA audit, ~30), hipflags-probe.v1.sh (~2); isa_default_check.py only on a git clone"
   echo "PHASE 3 read-only probes: gpu_snapshot.py idle, u4-valu-rate-chain.v1.sh (valu_rate + wmma_rate, ~7); kernel gates: qsa_shared_scan_parity --bench x2 (L3 + O8, ~8)"
@@ -231,13 +231,13 @@ fi
 # (builds are not measurements), then the two-point prefill benchmark old against new on gfx1100 and the env A/B on the new engine.  It runs ALONE (no other measured step overlaps: this
 # script runs one step at a time and the script itself checks for a busy box).  Absent file = a SKIP line (the script may not have been pushed when this batch was written).
 if has_phase P; then
-  say "PHASE P P-REGRESS (about ${EST_PREG:-90} min)"
+  say "PHASE P P-REGRESS (about ${EST_PREG:-120} min)"
   [ -d "$SRC" ] || abort "phase P needs the synced tree $SRC (run phase 1 first)"
   PR=$SRC/tools/pancake/box_chains/bench-prefill-regress.v1.sh
   if [ ! -f "$PR" ]; then say "SKIP P-REGRESS: $PR does not exist in $REF (not pushed when this runbook was written; push it and merge, or copy it in)"
   elif ! sh -n "$PR" 2>/dev/null; then say "SKIP P-REGRESS: sh -n $PR failed"; echo 9 > "$OUT/rc.p_regress"
-  elif ! fits ${EST_PREG:-90}; then say "CUT P-REGRESS: elapsed $(( $(elapsed) / 60 )) min + ${EST_PREG:-90} min > budget"
-  else step p_regress $(( ${EST_PREG:-90} * 60 * 2 )) "cd $SRC && sh $PR"; fi
+  elif ! fits ${EST_PREG:-120}; then say "CUT P-REGRESS: elapsed $(( $(elapsed) / 60 )) min + ${EST_PREG:-120} min > budget"
+  else step p_regress $(( ${EST_PREG:-120} * 60 * 2 )) "cd $SRC && sh $PR"; fi
 fi
 
 # (kres-t9.sh and prof-*.sh match the substring 'bench-' in ANY command line, including this script's own: they are started with KRES_SKIP_BUSY=1 / PROF_SKIP_BUSY=1; this script has
