@@ -14,7 +14,7 @@ HF_OUT=${HF_OUT:-$HF_ROOT/repeat-$(date +%m%d-%H%M%S)}; HF_VARIANT=${HF_VARIANT:
 fail() { echo "ERROR $*"; exit 2; }
 [ -f "$HF_BUILD/compile_commands.json" ] || fail "no $HF_BUILD/compile_commands.json (run hipflags-build.v1.sh first)"
 command -v python3 >/dev/null 2>&1 || fail "no python3"
-if pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-(sched|sweep|retest|final|exact|updated)[.a-z0-9]*\.sh|[r]un-queue-us[0-9a-z-]*\.sh" >/dev/null 2>&1; then
+if pgrep -f "[c]make --build|[n]inja|[c]lang++|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-(sched|sweep|retest|final|exact|updated)[.a-z0-9]*\.sh|[r]un-queue-us[0-9a-z-]*\.sh" >/dev/null 2>&1; then
   fail "the box is busy: not starting, nothing changed"
 fi
 mkdir -p "$HF_OUT" || fail "cannot create $HF_OUT"

@@ -7,13 +7,13 @@
 #        3 the probe (valu_rate, defaults: 4 / 8 / 12 waves per SIMD, about 2 minutes) | 4 the report (ops per clock per CU, % of theoretical on 84 CUs) |
 #        5 the existing wmma_rate probe (iu8 / iu4 rows, a few seconds; its CLI is unchanged).
 # Output: $OUT = /home/dan/auto-runs/u4-valu-rate-<timestamp>/ (valu_rate.s, isa.txt, valu_rate.out, report.txt, wmma_rate.out, chain.log).
-# Read the verdict lines of report.txt, then record the numbers in TEST_LEDGER.md (rows T-1062..), never in a new document.
+# Read the verdict lines of report.txt, then record the numbers in TEST_LEDGER.md (rows T-1238..), never in a new document.
 SRC=${1:-/home/dan/clone-of-d/src/Strata-win}
 TS=$(date +%Y%m%d_%H%M%S)
 OUT=/home/dan/auto-runs/u4-valu-rate-$TS
 HIPCC=${HIPCC:-/opt/rocm/core-10.0/bin/hipcc}
 export LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
-busy() { pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-sweep|[b]ench-sched|[r]un-queue-us|[w]in-chain[A-Za-z0-9]*\.sh|[v]alu_rate|[w]mma_rate" >/dev/null; }
+busy() { pgrep -f "[c]make --build|[n]inja|[c]lang++|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-sweep|[b]ench-sched|[r]un-queue-us|[w]in-chain[A-Za-z0-9]*\.sh|[v]alu_rate|[w]mma_rate" >/dev/null; }
 if busy; then
   echo "REFUSED $(date +%F_%T): a busy-pattern process is running (flag screen / queue / build / test); the probe needs an idle GPU. Nothing was done." >&2
   exit 3

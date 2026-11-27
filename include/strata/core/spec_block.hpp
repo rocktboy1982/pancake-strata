@@ -25,7 +25,7 @@
 //
 // Status: this is the pure rule, host-tested.  The device form (spec_block_dev.hpp: flat layout, per-entry arithmetic, a serial twin
 // of the kernel flow tested against this file) runs in sampler.cu spec_block_rows_kernel + spec_block_verify_kernel, launched by
-// verify.cpp only with STRATA_MTP_BLOCK_VERIFY=1 (LEADS.md S12; TEST_LEDGER.md T-1081: coded, not run on a GPU).
+// verify.cpp only with STRATA_MTP_BLOCK_VERIFY=1 (LEADS.md S12; TEST_LEDGER.md T-1257: coded, not run on a GPU).
 #pragma once
 
 #include <algorithm>

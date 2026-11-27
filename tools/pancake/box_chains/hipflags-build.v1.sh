@@ -27,7 +27,7 @@ say() { echo "$*" | tee -a "$LOG"; }
 [ -f "$HF_SRC/cmake/strata_hip_flags.cmake" ] || fail "$HF_SRC has no cmake/strata_hip_flags.cmake (tree is older than lead/S4-T8)"
 for f in "$CM" "$NINJA" "$ROCM/lib/llvm/bin/clang++"; do [ -x "$f" ] || fail "missing $f"; done
 FREE=$(df -Pk /mnt/pancake 2>/dev/null | awk 'NR==2{print $4}'); [ "${FREE:-0}" -ge 2097152 ] || fail "/mnt/pancake has ${FREE:-0} KB free (< 2 GB); nothing was deleted"
-if pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-(sched|sweep|retest|final|exact|updated)[.a-z0-9]*\.sh|[r]un-queue-us[0-9a-z-]*\.sh" >/dev/null 2>&1; then
+if pgrep -f "[c]make --build|[n]inja|[c]lang++|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-(sched|sweep|retest|final|exact|updated)[.a-z0-9]*\.sh|[r]un-queue-us[0-9a-z-]*\.sh" >/dev/null 2>&1; then
   fail "the box is busy (a measured job, a build or a queue runs): not starting, nothing changed"
 fi
 mkdir -p "$BUILD"

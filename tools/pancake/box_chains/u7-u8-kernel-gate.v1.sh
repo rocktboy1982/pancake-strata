@@ -14,7 +14,7 @@
 #         D  U8 configure + build qsa_kv_prefetch_parity in $B8, ctest it (bitwise, 288 cases), and the default-build control (qsa_merge_daily_parity)
 #         E  U8 kernel timing: qsa_kv_prefetch_parity is a correctness test; the timing is rocprof on hip_decode_attn_wmma_parity --bench-style runs or the
 #            engine log; this script only prints the exact rocprof line to run by hand (no engine start here).
-# Output: /home/dan/auto-runs/u7u8-gate-<timestamp>/ (chain.log, ctest-*.txt, b6-*.txt).  Record the numbers in TEST_LEDGER.md rows T-1060.. only.
+# Output: /home/dan/auto-runs/u7u8-gate-<timestamp>/ (chain.log, ctest-*.txt, b6-*.txt).  Record the numbers in TEST_LEDGER.md rows T-1236.. only.
 SRC=${1:-/home/dan/clone-of-d/src/Strata-win}
 B7=${2:-/home/dan/clone-of-d/src/build-win}
 B8=${3:-/mnt/pancake/build-kvpf}
@@ -22,7 +22,7 @@ TS=$(date +%Y%m%d_%H%M%S)
 OUT=/home/dan/auto-runs/u7u8-gate-$TS
 CM=${CM:-/home/linuxbrew/.linuxbrew/bin/cmake}; CT=${CT:-/home/linuxbrew/.linuxbrew/bin/ctest}
 export LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
-busy() { pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-sweep|[b]ench-sched|[r]un-queue-us|[w]in-chain[A-Za-z0-9]*\.sh|[u]4-valu-rate|[r]dna_chains_parity|[q]sa_kv_prefetch_parity" >/dev/null; }
+busy() { pgrep -f "[c]make --build|[n]inja|[c]lang++|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-sweep|[b]ench-sched|[r]un-queue-us|[w]in-chain[A-Za-z0-9]*\.sh|[u]4-valu-rate|[r]dna_chains_parity|[q]sa_kv_prefetch_parity" >/dev/null; }
 if busy; then
   echo "REFUSED $(date +%F_%T): a busy-pattern process is running; the gate needs an idle box. Nothing was done." >&2
   exit 3

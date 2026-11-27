@@ -71,7 +71,7 @@ def spec(exe_root: str, which: str = "full") -> dict:
         "reps": 1,
         "arms": arms,
         "note": (
-            "LEADS.md Part U U5, TEST_LEDGER.md T-1070: stage ablation ladder of the F16 prompt-expert kernel. BENCH ONLY: every arm except base is a "
+            "LEADS.md Part U U5, TEST_LEDGER.md T-1246: stage ablation ladder of the F16 prompt-expert kernel. BENCH ONLY: every arm except base is a "
             "binary built with -DSTRATA_BENCH_ABLATION and STRATA_ABL_* macros (src/prefill/moe_f16_ablate.cuh) that REMOVE ONE STAGE, so the text is wrong "
             "by design and only prompt tok/s is read (no drift check of text, no quality gate). Arms: base = the engine unchanged; noload, nodeq, nowiden, "
             "nostore, noread, nowmma, noepi = one stage removed; cum2..cum7 = the stages removed one after another in ladder order (cum1 is noload, "

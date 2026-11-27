@@ -1,5 +1,5 @@
 #!/bin/sh
-# bench-ablate-f16.sh - STAGE ABLATION LADDER of the F16 prompt-expert kernel (LEADS.md Part U, lead U5; TEST_LEDGER.md T-1070; spec 276).  NOT RUN: written on the
+# bench-ablate-f16.sh - STAGE ABLATION LADDER of the F16 prompt-expert kernel (LEADS.md Part U, lead U5; TEST_LEDGER.md T-1246; spec 276).  NOT RUN: written on the
 # Windows PC, the box was busy with the flag screen.  IDLE ONLY: it waits (quick idle, as the other chains) until none of the benchmark / build jobs of the box
 # runs, starts nothing while the sweep queue (run-queue-us*.sh, bench-sweep*.sh, bench-sched*.sh) is alive, deletes NOTHING (every directory it makes is new; an
 # existing run directory stops it), and never edits a queue file.  The name has no "win-chain" / "tail-chain": it is started by hand (or by the scheduler as

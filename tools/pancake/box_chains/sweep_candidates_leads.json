@@ -1,5 +1,5 @@
 {
- "note": "Registry of the lead arms of integration/leads-2026-11-21 for tools/pancake/box_chains/sweep.py (--registry sweep_candidates_leads.json --branch us). The frozen sweep_candidates.json is NOT edited. Every arm is a default-OFF lead switch with no gfx1100 verdict; env-only arms (spec arms that need another build, another config or arguments are run by their own spec: 255, 260, 261, 275, 276, 274 head-host + --mtp-q4). Generated from bench/specs/ (TEST_LEDGER.md T-1104).",
+ "note": "Registry of the lead arms of integration/leads-v2 (integration/leads-2026-11-21 plus lead/U2b-f32-clones; the arms of integration/leads-2026-11-21 are unchanged) for tools/pancake/box_chains/sweep.py (--registry sweep_candidates_leads.json --branch us). The frozen sweep_candidates.json is NOT edited. Every arm is a default-OFF lead switch with no gfx1100 verdict; env-only arms (spec arms that need another build, another config or arguments are run by their own spec: 255, 260, 261, 275, 276, 274 head-host + --mtp-q4). v2 changes: GPU_MAX_HW_QUEUES arms removed (S1 was measured on the box, TEST_LEDGER.md T-1204, specs 290 / 291 of the port); STRATA_SAMPLER_F32 and STRATA_ROUTER_F32 added (specs 292 / 293, lossy). Arms of ROCm-10.2-only items (spec 270, T7 copy batch) stay listed but the v2 runbook skips them on the ROCm 10.0 box (TEST_LEDGER.md T-1148).",
  "lossy": [
   "STRATA_ATTN_LANECELL",
   "STRATA_ATTN_MERGE_V2",
@@ -13,6 +13,8 @@
   "STRATA_PF_GEMM",
   "STRATA_PF_HCDOWN",
   "STRATA_REDUCE_F32",
+  "STRATA_ROUTER_F32",
+  "STRATA_SAMPLER_F32",
   "STRATA_SNAP_STATE_F16",
   "pf-ahead-batch16",
   "pf-ahead-batch4",
@@ -427,22 +429,22 @@
     "exact": true
    },
    {
-    "name": "GPU_MAX_HW_QUEUES",
+    "name": "STRATA_SAMPLER_F32",
     "env": {
-     "GPU_MAX_HW_QUEUES": "1"
+     "STRATA_SAMPLER_F32": "1"
     },
-    "why": "lead switch, default OFF, coded on an integration lead branch (integration/leads-2026-11-21); never run on gfx1100; A/B spec 253-hwq-decode.json",
-    "source": "bench/specs/253-hwq-decode.json",
-    "exact": true
+    "why": "lead switch, default OFF, f32 clone of the f64 kernels (LEADS.md Part U U2b), LOSSY (quality gate before it ships), coded on lead/U2b-f32-clones (integration/leads-v2); never run on gfx1100; A/B spec bench/specs/292-sampler-f32.json",
+    "source": "bench/specs/292-sampler-f32.json",
+    "exact": false
    },
    {
-    "name": "hwq2",
+    "name": "STRATA_ROUTER_F32",
     "env": {
-     "GPU_MAX_HW_QUEUES": "2"
+     "STRATA_ROUTER_F32": "1"
     },
-    "why": "lead switch, default OFF, coded on an integration lead branch (integration/leads-2026-11-21); never run on gfx1100; A/B spec 253-hwq-decode.json",
-    "source": "bench/specs/253-hwq-decode.json",
-    "exact": true
+    "why": "lead switch, default OFF, f32 clone of the f64 kernels (LEADS.md Part U U2b), LOSSY (quality gate before it ships), coded on lead/U2b-f32-clones (integration/leads-v2); never run on gfx1100; A/B spec bench/specs/293-router-f32.json",
+    "source": "bench/specs/293-router-f32.json",
+    "exact": false
    }
   ]
  },

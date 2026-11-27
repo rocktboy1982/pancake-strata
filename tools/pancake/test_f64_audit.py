@@ -1,4 +1,4 @@
-"""Tests of tools/pancake/f64_audit.py (LEADS.md Part U, lead U2, TEST_LEDGER.md T-1071): the device-code detector on fixture sources, no repository scan needed."""
+"""Tests of tools/pancake/f64_audit.py (LEADS.md Part U, lead U2, TEST_LEDGER.md T-1247): the device-code detector on fixture sources, no repository scan needed."""
 import sys
 from pathlib import Path
 

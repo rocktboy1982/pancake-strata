@@ -2,7 +2,7 @@
 # bench-batch-leads.v1.sh - THE BOX BATCH TEST of the 15 lead branches merged on integration/leads-2026-11-21 (owner order 2026-11-21: "develop all the agents work and
 # we will test after the batch is done").  NOT RUN: written on the Windows PC while the box held the flag screen.  Every lead switch is default OFF; this chain builds
 # the integration branch, runs the unit / parity tests, the compile-only tools, the read-only probes, the A/B specs of the leads (flag testing protocol) and the
-# profiling chains, in that order, in NEW directories only.  The ordered runbook with owner actions is TEST_LEDGER.md T-1104 and MOD_PLAN.md section 6 item 66.
+# profiling chains, in that order, in NEW directories only.  The ordered runbook with owner actions is TEST_LEDGER.md T-1280 and MOD_PLAN.md section 6 item 66.
 #
 # RULES (all enforced below): IDLE ONLY - it REFUSES (exit 3, one log line) while any busy-pattern process runs, and it does not wait for one (start it by hand when the
 #   flag screen / queue is done); it writes only into NEW directories ($ROOT under /mnt/pancake, $OUT under /home/dan/auto-runs; an existing one stops it); it NEVER deletes,
@@ -189,7 +189,7 @@ if has_phase 2; then
   step hipflags_build_extra-cumode 14400 "HF_ROOT=$HF_ROOT HF_SRC=$SRC HF_TAG=extra-cumode HF_EXTRA='-mcumode' HF_EXTRA_SCOPE=all sh $BC/hipflags-build.v1.sh"
   if ok hipflags_build_default && ok hipflags_build_default-b && ok hipflags_build_vopd-off; then echo 0 > "$OUT/rc.hipflags_build"; else echo 1 > "$OUT/rc.hipflags_build"; fi
   step hipflags_repeat 7200 "HF_ROOT=$HF_ROOT HF_BUILD=$HF_ROOT/build-default sh $BC/hipflags-repeat.v1.sh"
-  # the default path of every touched kernel is unchanged: needs a git clone for `git archive <rev>`; the PC did this with SDK 6.2 (T-1104), the box repeats it with LLVM 24
+  # the default path of every touched kernel is unchanged: needs a git clone for `git archive <rev>`; the PC did this with SDK 6.2 (T-1280), the box repeats it with LLVM 24
   if [ -d "$SRC/.git" ]; then step isa_default 7200 "cd $SRC && python3 tools/pancake/isa_default_check.py --rev ${BL_ISA_REV:-origin/port/rdna3-decode} --clang $ROCM/lib/llvm/bin/clang++ --files src/kernels/cuda/elementwise.cu src/kernels/cuda/gdn.cu src/kernels/cuda/ple.cu src/kernels/cuda/qsa.cu src/kernels/cuda/sampler.cu src/kernels/cuda/rdna_mmvq.cu src/kernels/cuda/rdna_gr.cu src/kernels/cuda/qsa_decode_attn.cu"
   else say "SKIP isa_default: $SRC is a tarball sync, not a git clone (do it on a clone: python3 tools/pancake/isa_default_check.py --rev <port ref>)"; fi
 fi

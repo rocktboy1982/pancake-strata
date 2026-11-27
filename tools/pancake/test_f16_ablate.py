@@ -1,4 +1,4 @@
-"""Tests of tools/pancake/f16_ablate.py (LEADS.md Part U, lead U5, TEST_LEDGER.md T-1070): the report arithmetic on a synthetic run, the spec, the macro
+"""Tests of tools/pancake/f16_ablate.py (LEADS.md Part U, lead U5, TEST_LEDGER.md T-1246): the report arithmetic on a synthetic run, the spec, the macro
 table against src/prefill/moe_f16_ablate.cuh, and the default-unchanged rule (the ablation blocks stripped from the three kernel sources give the
 text of the commit before them).  No GPU, no box."""
 import json

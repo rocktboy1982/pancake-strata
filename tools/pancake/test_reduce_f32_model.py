@@ -1,4 +1,4 @@
-"""Tests of tools/pancake/reduce_f32_model.py (LEADS.md Part U, lead U2, TEST_LEDGER.md T-1071): the host emulation of STRATA_REDUCE_F32=1 against the f64
+"""Tests of tools/pancake/reduce_f32_model.py (LEADS.md Part U, lead U2, TEST_LEDGER.md T-1247): the host emulation of STRATA_REDUCE_F32=1 against the f64
 originals, plus static checks that the switch is wired the way the ledger says (default instantiation, env class).  No GPU."""
 import re
 import sys
