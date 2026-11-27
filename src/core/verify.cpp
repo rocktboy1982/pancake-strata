@@ -5,6 +5,7 @@
 #define STRATA_VERIFY_HGL 1
 #endif
 #include "strata/core/batch_rows.hpp"
+#include "strata/core/window_canary.hpp"
 #include "strata/core/sm75_series.hpp"
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/defaults_026.hpp"
@@ -35,7 +36,10 @@
 #endif
 #include "strata/core/remote_expert_opt.hpp"
 #include "strata/core/dma_batch.hpp"
+#include "strata/core/decode_order.hpp"   // STRATA_DECODE_ORDER_SMALL (LEADS.md Part S row S11)
 #include "strata/core/spec_prob.hpp"
+#include "strata/core/spec_block.hpp"
+#include "strata/core/spec_block_dev.hpp"
 #include "strata/core/spec_proposal.hpp"
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -3180,7 +3184,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                     if (!branch(pfork_, cs, side2_, "fork") || !q_chain(side2_)) return false;
                     if (cudaEventRecord(pjoin_, side2_) != cudaSuccess) { err = "verify: the queries' branch could not join"; return false; }
                 }
-                if (!sidem) idx_key(cs);
+                // STRATA_DECODE_ORDER_SMALL=1 (LEADS.md Part S row S11, default off; decode_order.hpp): the indexer's key projection
+                // moves to just before the indexer's append (it only reads mixed_ and writes idx_raw, which nothing in between
+                // touches), behind the K / V projection and the cell appends; unset: first, as always
+                static const bool idx_key_late = strata::core::decode_order::idx_key_late(strata::core::decode_order::active_order());
+                if (!sidem && !idx_key_late) idx_key(cs);
                 stamp(l, 7, grp);
                 // STRATA_MMVQ_SET: k, v (and q when no branch computes it) in one launch; q_chain then skips its mm
                 {
@@ -3252,6 +3260,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                         kv_append_step(st.k_pool, st.v_pool, st.page_table, step_t, kcur_ + t * NKV * HD,
                                        vcur_ + t * NKV * HD, s, cs, &st.host);
                 }
+                if (!sidem && idx_key_late) idx_key(cs);   // STRATA_DECODE_ORDER_SMALL
                 if (!sidem) idx_append(cs);
                 stamp(l, 9, grp);
                 if (qbr) {
@@ -4837,6 +4846,8 @@ bool Verifier::capture_commit(std::string& err) {
 
 void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
     using namespace strata::kernels;
+    if (strata::core::window_canary::enabled() && h_out_ != nullptr)   // STRATA_WINDOW_CANARY (debug, off): guard the output rows past this window
+        strata::core::window_canary::fill(h_out_, (size_t) T, (size_t) max_t_ + 4);
     const ModelGeometry& g = *g_;
     const QsaShapes s = shapes_of(g);
     int32_t* const pk = h_pos_ + (size_t) max_t_ * g.n_head;
@@ -5597,6 +5608,11 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             if (d_spec_ != nullptr) {
                 const int nq = measure ? spec_nq_ : std::min(spec_nq_, T - 1);
                 int32_t* d_q = d_spec_ + kVerifyMaxT;
+                // STRATA_MTP_BLOCK_VERIFY=1 (LEADS.md S12): a sampled window with the drafter lists is judged by block verification
+                // (sampler.cu spec_block_rows_kernel + spec_block_verify_kernel); switch off: always the token-by-token kernel
+                static const bool block_asked = strata::core::spec_block_verify_on();
+                const bool block_route = strata::core::spec_verify_route(block_asked, sampled, measure, T, nq, kVerifyMaxT) ==
+                                         strata::core::VerifyRoute::Block;
                 if ((T == 1 || cudaMemcpyAsync(d_spec_, tokens + 1, (size_t) (T - 1) * sizeof(int32_t), cudaMemcpyHostToDevice, cs_) ==
                         cudaSuccess) &&
                     (nq == 0 || cudaMemcpyAsync(d_q, spec_q_, (size_t) nq * strata::core::kSpecQStride * sizeof(int32_t),
@@ -5604,8 +5620,12 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
                     judged = measure
                         ? sample_tokens_proposal(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp,
                                                  d_spec_, d_q, nq, m_out_, cs_)
-                        : sample_tokens_spec(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp,
-                                             d_spec_, d_q, nq, m_out_, cs_);
+                        : (block_route && sample_tokens_spec_block(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp,
+                                                                   d_spec_, d_q, nq, m_out_, cs_))
+                              || (!block_route && sample_tokens_spec(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp,
+                                                                     d_spec_, d_q, nq, m_out_, cs_))
+                              || (block_route && sample_tokens_spec(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp,
+                                                                    d_spec_, d_q, nq, m_out_, cs_));
             }
         }
         spec_q_ = nullptr;
@@ -5615,8 +5635,15 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             err = "verify: proposal sampler unavailable or allocation/copy/launch failed";
             return false;
         }
-        if (judged) ++spec_windows;
-        else sample_tokens(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp, m_out_, cs_);
+        if (judged) {
+            ++spec_windows;
+            static bool block_said = false;   // STRATA_MTP_BLOCK_VERIFY=1: said once (the route is decided where the window is launched)
+            if (!block_said && strata::core::spec_block_verify_on()) {
+                block_said = true;
+                std::fprintf(stderr, "strata verify: STRATA_MTP_BLOCK_VERIFY=1: sampled windows with drafter lists are judged by "
+                                     "block verification (LEADS.md S12; same output law, host-tested rule, device kernel not yet run)\n");
+            }
+        } else sample_tokens(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp, m_out_, cs_);
         if (cudaStreamSynchronize(cs_) != cudaSuccess) {   // m_out_ is the mapped h_out_: synced, it is readable
             err = "verify: the head sampling failed";
             return false;
@@ -5628,6 +5655,11 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
                 err = "verify: invalid proposal candidate or zero NULL residual";
                 return false;
             }
+    }
+    if (strata::core::window_canary::enabled() && h_out_ != nullptr) {   // STRATA_WINDOW_CANARY: the window is synchronised here; log only, never fails the window
+        const long bad = strata::core::window_canary::first_bad(h_out_, (size_t) T, (size_t) max_t_ + 4);
+        if (bad >= 0)
+            std::fprintf(stderr, "%s\n", strata::core::window_canary::describe("h_out_", T, (size_t) T, (size_t) max_t_ + 4, bad).c_str());
     }
     for (int t = 0; t < T; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
     if (ecap_win && wpol_.on()) {   // STRATA_WINDOW_POLICY: the accepted drafts of this window (the matching prefix)

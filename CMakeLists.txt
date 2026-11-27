@@ -109,6 +109,9 @@ option(STRATA_MMQ_RDNA3_J32_ROLLED "HIP prompt MMQ: llama.cpp #31751 J=32 rolled
 # mmvf/mmvq sums).  Lossy risk: approximate transcendentals and denormals flushed to zero.  Opt-in until a build-vs-build
 # A/B with token forcing (LEADS.md Part F, #31625).
 option(STRATA_HIP_FAST_MATH "HIP prompt MMQ: llama.cpp #31625 fast-math flags on strata_mmq (lossy risk; needs STRATA_PREFILL_MMQ)" OFF)
+# LEADS.md Part U U8: the register-prefetch decode attention chunk kernel (attn_chunk_pf_kernel in qsa_decode_attn.cu), compiled in only with
+# this option and switched on at run time by STRATA_ATTN_KV_PREFETCH=1 (off by default); bitwise the default kernel (a parity test, no tolerance).
+option(STRATA_ATTN_KV_PREFETCH "Compile the U8 register-prefetch decode attention kernel (run-time switch STRATA_ATTN_KV_PREFETCH=1, default off)" OFF)
 # The community-made AMD changes (include/strata/core/amd_community.hpp): on by default.  This option is the build half of the one
 # switch STRATA_AMD_COMMUNITY_TUNING: OFF compiles the portable signed-byte dot for gfx1010 again (the SDWA sequence of #4855).
 # The rocBLAS tables are switched at run time (STRATA_AMD_COMMUNITY_TUNING=0).
@@ -174,6 +177,42 @@ if(STRATA_ENABLE_CUDA AND STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
 endif()
 if(STRATA_ENABLE_HIP)
   include(cmake/hip_backend.cmake)
+endif()
+# LEADS.md Part S S4 / Part T T8: compiler flag options for the HIP sources, default-off (no flag, byte-identical build).
+# STRATA_HIP_VOPD=default|off|on (-mllvm -amdgpu-enable-vopd=false|true on every HIP source); STRATA_HIP_EXTRA_FLAGS="..."
+# (strings passed as given, UNVERIFIED flag names; scope STRATA_HIP_EXTRA_FLAGS_SCOPE=mmq|all). See cmake/strata_hip_flags.cmake.
+set(STRATA_HIP_VOPD "default" CACHE STRING "HIP VOPD dual-issue pairing: default (no flag), off or on (-mllvm -amdgpu-enable-vopd=...)")
+set_property(CACHE STRATA_HIP_VOPD PROPERTY STRINGS default off on)
+set(STRATA_HIP_EXTRA_FLAGS "" CACHE STRING "Extra hipcc/amdclang flags for the HIP sources (default empty; flag names unverified)")
+set(STRATA_HIP_EXTRA_FLAGS_SCOPE "mmq" CACHE STRING "Where STRATA_HIP_EXTRA_FLAGS applies: mmq (strata_mmq only) or all")
+set_property(CACHE STRATA_HIP_EXTRA_FLAGS_SCOPE PROPERTY STRINGS mmq all)
+include(cmake/strata_hip_flags.cmake)
+set(_strata_hip_vopd_items "")
+set(_strata_hip_extra_items "")
+if(STRATA_ENABLE_HIP)
+  strata_hip_flag_items("${STRATA_HIP_VOPD}" "" _strata_hip_vopd_items)
+  strata_hip_flag_items("default" "${STRATA_HIP_EXTRA_FLAGS}" _strata_hip_extra_items)
+  if(NOT STRATA_HIP_EXTRA_FLAGS_SCOPE STREQUAL "mmq" AND NOT STRATA_HIP_EXTRA_FLAGS_SCOPE STREQUAL "all")
+    message(FATAL_ERROR "STRATA_HIP_EXTRA_FLAGS_SCOPE must be mmq or all (got '${STRATA_HIP_EXTRA_FLAGS_SCOPE}')")
+  endif()
+  foreach(_it IN LISTS _strata_hip_vopd_items)
+    add_compile_options("$<$<COMPILE_LANGUAGE:HIP>:${_it}>")
+  endforeach()
+  if(_strata_hip_vopd_items)
+    message(STATUS "HIP VOPD option: ${STRATA_HIP_VOPD} (${_strata_hip_vopd_items})")
+  endif()
+  if(_strata_hip_extra_items AND STRATA_HIP_EXTRA_FLAGS_SCOPE STREQUAL "all")
+    foreach(_it IN LISTS _strata_hip_extra_items)
+      add_compile_options("$<$<COMPILE_LANGUAGE:HIP>:${_it}>")
+    endforeach()
+  endif()
+  if(_strata_hip_extra_items)
+    message(STATUS "HIP extra flags (${STRATA_HIP_EXTRA_FLAGS_SCOPE}): ${STRATA_HIP_EXTRA_FLAGS}")
+  endif()
+  if(STRATA_BUILD_TESTS)
+    add_test(NAME hip_flag_options COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/strata_hip_flags_test.cmake)
+    set_tests_properties(hip_flag_options PROPERTIES LABELS cpu)
+  endif()
 endif()
 # The test suite and the micro benchmarks live in tests/ and bench/micro/, which the published source leaves out.
 set(_strata_tests_default OFF)
@@ -398,10 +437,20 @@ if(STRATA_BUILD_TESTS)
   add_executable(batch_telemetry_test src/core/batch_telemetry_test.cpp)
   target_include_directories(batch_telemetry_test PRIVATE include)
   add_test(NAME batch_telemetry_test COMMAND batch_telemetry_test)
+  # LEADS.md Part U U7: the integer re-association of STRATA_VERIFY_GEMV_CHAINS on the host (no GPU)
+  add_executable(rdna_chain_split_test tests/core/rdna_chain_split_test.cpp)
+  target_include_directories(rdna_chain_split_test PRIVATE include)
+  add_test(NAME rdna_chain_split_test COMMAND rdna_chain_split_test)
   # #5718 follow-up: the stall report's list of GPU streams a host may wait on, and its lines (faked queries, no GPU)
   add_executable(stream_watch_test tests/core/stream_watch_test.cpp)
   target_include_directories(stream_watch_test PRIVATE include)
   add_test(NAME stream_watch_test COMMAND stream_watch_test)
+  # LEADS.md Part U U3: the served-path census counters of dispatch_stats.hpp (default off, hits / declines, merged names; one process a mode)
+  add_executable(dispatch_served_test tests/core/dispatch_served_test.cpp)
+  target_include_directories(dispatch_served_test PRIVATE include)
+  foreach(mode off on report stats0)
+    add_test(NAME dispatch_served_test_${mode} COMMAND dispatch_served_test ${mode})
+  endforeach()
   # AMD on Linux: how long the driver paused this process's GPU work (a fake KFD tree; the stall and request lines)
   add_executable(gpu_pause_time_test tests/core/gpu_pause_time_test.cpp)
   target_include_directories(gpu_pause_time_test PRIVATE include)
@@ -435,6 +484,13 @@ if(STRATA_BUILD_TESTS)
   add_executable(tuning_header_arch_family_test tests/prefill/tuning_header_arch_family_test.cpp)
   target_include_directories(tuning_header_arch_family_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")
   add_test(NAME tuning_header_arch_family_test COMMAND tuning_header_arch_family_test)
+
+  # the hipBLASLt policy layer (LEADS.md Part T T2 / T3 / T4): table lookup miss / strict / nearest, heuristic selection and the
+  # warm-up plan against fake backends (host only; the HIP adapters in src/prefill/gemm.cu are box-only)
+  add_executable(hipblaslt_policy_test tests/prefill/hipblaslt_policy_test.cpp)
+  target_include_directories(hipblaslt_policy_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")
+  target_compile_definitions(hipblaslt_policy_test PRIVATE STRATA_TEST_TABLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tools/hip")
+  add_test(NAME hipblaslt_policy_test COMMAND hipblaslt_policy_test)
 
   # the auto layer split's minimum stage size (#1616): header-only rule, no GPU
   add_executable(split_rules_test tests/program/split_rules_test.cpp)
@@ -526,6 +582,16 @@ if(STRATA_BUILD_TESTS)
   add_executable(expert_seed_test tests/program/expert_seed_test.cpp)
   target_include_directories(expert_seed_test PRIVATE include)
   add_test(NAME expert_seed_test COMMAND expert_seed_test)
+
+  # LEADS.md Part Q5: STRATA_MTP_KV_FP16, the drafter's K/V format rule (header-only, no GPU)
+  add_executable(mtp_kv_policy_test tests/core/mtp_kv_policy_test.cpp)
+  target_include_directories(mtp_kv_policy_test PRIVATE include)
+  add_test(NAME mtp_kv_policy_test COMMAND mtp_kv_policy_test)
+
+  # LEADS.md Part Q2: STRATA_PROMPT_TAIL, the last prompt chunk's routing seeds the decode tier (header-only, no GPU)
+  add_executable(prompt_tail_test tests/program/prompt_tail_test.cpp)
+  target_include_directories(prompt_tail_test PRIVATE include)
+  add_test(NAME prompt_tail_test COMMAND prompt_tail_test)
 
   # MOD_PLAN F13: which verify windows may take STRATA_ROUTE_PRIOR's bonus (STRATA_ROUTE_PRIOR_SCOPE: think / tool call / code fence state; header-only, no GPU)
   add_executable(route_prior_scope_test tests/program/route_prior_scope_test.cpp)
@@ -714,6 +780,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/ngram/ple_reader.cpp
                           src/platform/direct_file.cpp)
   target_link_libraries(strata_kernels PUBLIC strata_core strata_artifact)
+  if(STRATA_ATTN_KV_PREFETCH)   # LEADS.md Part U U8: compiles attn_chunk_pf_kernel (off: nothing new is built)
+    target_compile_definitions(strata_kernels PRIVATE STRATA_ATTN_KV_PREFETCH=1)
+  endif()
   # pancake, opt-in kernels: STRATA_TEAL / _TEAL_UNION / _DOWN_T / _LQER (ffn_sparse.cu)
   target_sources(strata_kernels PRIVATE src/kernels/cuda/ffn_sparse.cu)
   target_sources(strata_kernels PRIVATE src/kernels/cuda/rkv.cu)   # STRATA_RKV
@@ -869,6 +938,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(qsa_slots_parity_lanecell PROPERTIES ENVIRONMENT "STRATA_ATTN_LANECELL=1")
     # fork: the Daily's decode attention (STRATA_ATTN_DAILY=1: PR #540's chunk kernel on every card and the bounded
     # merge) against upstream's kernels, bitwise; the production entries checked with the variable off and on
+    # LEADS.md Part U U8: the register-prefetch decode attention against the default kernel, bitwise (only in a build with -DSTRATA_ATTN_KV_PREFETCH=ON; exit 77 otherwise)
+    add_executable(qsa_kv_prefetch_parity src/kernels/qsa_kv_prefetch_parity.cpp)
+    target_include_directories(qsa_kv_prefetch_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+    target_link_libraries(qsa_kv_prefetch_parity PRIVATE strata_kernels CUDA::cudart)
+    add_test(NAME qsa_kv_prefetch_parity COMMAND qsa_kv_prefetch_parity)
+    set_tests_properties(qsa_kv_prefetch_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
     add_executable(qsa_merge_daily_parity src/kernels/qsa_merge_daily_parity.cpp)
     target_include_directories(qsa_merge_daily_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
     target_link_libraries(qsa_merge_daily_parity PRIVATE strata_kernels CUDA::cudart)
@@ -1542,7 +1617,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_gdn_chunked COMMAND hip_gdn_chunked)
     add_test(NAME hip_gdn_chunked_off COMMAND hip_gdn_chunked --off)
     add_test(NAME hip_gdn_chunked_default COMMAND hip_gdn_chunked --default)
-    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default)
+    # LEADS.md Part S S5: the chunk-32 WMMA kernels (STRATA_GDN_WMMA_PREFILL=1, gfx11), parity against the FP32 recurrence within the bounds of the
+    # chunk-16 kernels; the off / default runs above assert that the new kernels never launched (hip_gdn_chunked_ck prints the launch count).
+    add_test(NAME hip_gdn_chunked_ck COMMAND hip_gdn_chunked --ck)
+    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default hip_gdn_chunked_ck)
     # GDN prompt stage bench (gates + conv + recurrence, per-piece times and output/state hashes at 4K/16K/32K); a measurement
     # tool, run by hand with the STRATA_GDN_* knobs under test - no add_test
     add_executable(hip_gdn_stage_bench tests/hip/gdn_stage_bench.cpp)
@@ -1958,6 +2036,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_link_libraries(spec_verify_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME spec_verify_parity COMMAND spec_verify_parity)
   set_tests_properties(spec_verify_parity PROPERTIES ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=0")
+  # the DEVICE block verifier (STRATA_MTP_BLOCK_VERIFY, S12 follow-up) against its serial twin (spec_block_dev.hpp run_serial) on the same logits
+  add_executable(spec_block_verify_parity src/kernels/spec_block_verify_parity.cpp)
+  target_include_directories(spec_block_verify_parity PRIVATE ${_strata_gpu_include_directories})
+  target_link_libraries(spec_block_verify_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  add_test(NAME spec_block_verify_parity COMMAND spec_block_verify_parity)
+  set_tests_properties(spec_block_verify_parity PROPERTIES ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=0")
   # MOD_PLAN.md section 6 item 17 part 17 (STRATA_DEVICE_ACCEPT): the device accept + commit record vs the host rule
   add_executable(device_accept_parity src/kernels/device_accept_parity.cpp)
   target_include_directories(device_accept_parity PRIVATE ${_strata_gpu_include_directories})
@@ -2107,6 +2191,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME rdna_mmvq_parity COMMAND rdna_mmvq_parity)
     # the sweep goes to 32 columns; the kernel takes 17..32 only with this (default limit 16): 193 false FAILs without it
     set_tests_properties(rdna_mmvq_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT "STRATA_RDNA_KQ_MAXCOLS=32")
+    # LEADS.md Part U U7 STRATA_VERIFY_GEMV_CHAINS=2|4: the chain kernels bitwise the original RDNA kernels (GPU; the env is set through rdna_chains_override)
+    add_executable(rdna_chains_parity src/kernels/rdna_chains_parity.cpp)
+    target_include_directories(rdna_chains_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(rdna_chains_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME rdna_chains_parity COMMAND rdna_chains_parity)
+    set_tests_properties(rdna_chains_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
     # STRATA_MMVQ_SET (jstamagal/Strata-gfx1030 324081287b): the one-launch projection set bitwise native_mmvq, both reductions
     add_executable(mmvq_set_parity src/kernels/mmvq_set_parity.cpp)
     target_include_directories(mmvq_set_parity PRIVATE ${_strata_gpu_include_directories})
@@ -2438,6 +2528,23 @@ if(STRATA_BUILD_TESTS)
   add_executable(tier_protect_test src/program/tier_protect_test.cpp)   # MOD_PLAN.md section 6 items 19/26: STRATA_ADAPT_PROTECT
   target_include_directories(tier_protect_test PRIVATE include)
   add_test(NAME tier_protect_test COMMAND tier_protect_test)
+  # LEADS.md Part Q7: STRATA_TUNE_PAIRED, the paired sequential decision of the swaps-per-round climb (header-only, no GPU)
+  add_executable(swap_budget_paired_test tests/program/swap_budget_paired_test.cpp)
+  target_include_directories(swap_budget_paired_test PRIVATE include)
+  add_test(NAME swap_budget_paired_test COMMAND swap_budget_paired_test)
+
+  # LEADS.md Part Q4: STRATA_SWAP_GRACE (a swapped-in expert is no victim for N rounds) and STRATA_COUNT_KEPT (the usage counts keep only the
+  # rows a verify window kept); both header-only, no GPU
+  add_executable(swap_grace_test tests/program/swap_grace_test.cpp)
+  target_include_directories(swap_grace_test PRIVATE include)
+  add_test(NAME swap_grace_test COMMAND swap_grace_test)
+  add_executable(kept_count_test tests/program/kept_count_test.cpp)
+  target_include_directories(kept_count_test PRIVATE include)
+  add_test(NAME kept_count_test COMMAND kept_count_test)
+  # LEADS.md Part Q3: STRATA_MTP_SLOTS, the host map + CLOCK policy of the MTP drafter's expert slots and the acceptance proxy (header-only, no GPU)
+  add_executable(mtp_slots_test tests/core/mtp_slots_test.cpp)
+  target_include_directories(mtp_slots_test PRIVATE include)
+  add_test(NAME mtp_slots_test COMMAND mtp_slots_test)
   add_executable(head_shortlist_test src/program/head_shortlist_test.cpp)   # MOD_PLAN.md section 6 item 38: STRATA_HEAD_SHORTLIST
   target_include_directories(head_shortlist_test PRIVATE include)
   add_test(NAME head_shortlist_test COMMAND head_shortlist_test)
@@ -2476,9 +2583,27 @@ if(STRATA_BUILD_TESTS)
   add_executable(lookahead_weights_test src/program/lookahead_weights_test.cpp)   # MOD_PLAN.md section 6 item 29: STRATA_LOOKAHEAD_WEIGHTS / STRATA_PRED_DUMP
   target_include_directories(lookahead_weights_test PRIVATE include)
   add_test(NAME lookahead_weights_test COMMAND lookahead_weights_test)
+  add_executable(copy_batch_test src/core/copy_batch_test.cpp)   # LEADS.md Part T row T7: STRATA_DECODE_COPY_BATCH (host logic, fake backend)
+  target_include_directories(copy_batch_test PRIVATE include)
+  add_test(NAME copy_batch_test COMMAND copy_batch_test)
   add_executable(prefetch_prev_test src/program/prefetch_prev_test.cpp)   # MOD_PLAN.md section 6 (BigMoeOnEdge switches): STRATA_PREFETCH_PREV
   target_include_directories(prefetch_prev_test PRIVATE include)
   add_test(NAME prefetch_prev_test COMMAND prefetch_prev_test)
+  add_executable(pcopy_rest_test src/program/pcopy_rest_test.cpp)   # LEADS.md Part S row S7: STRATA_PCOPY_REST_USAGE (the rule, host only)
+  target_include_directories(pcopy_rest_test PRIVATE include)
+  add_test(NAME pcopy_rest_test COMMAND pcopy_rest_test)
+  add_executable(swap_budget_residency_test src/program/swap_budget_residency_test.cpp)   # LEADS.md Part S row S8: STRATA_SWAP_BUDGET_RESIDENCY (schedule + budget, host only)
+  target_include_directories(swap_budget_residency_test PRIVATE include)
+  add_test(NAME swap_budget_residency_test COMMAND swap_budget_residency_test)
+  add_executable(decode_order_test src/core/decode_order_test.cpp)   # LEADS.md Part S row S11: STRATA_DECODE_ORDER_SMALL (launch-order table, host only)
+  target_include_directories(decode_order_test PRIVATE include)
+  add_test(NAME decode_order_test COMMAND decode_order_test)
+  add_executable(mtp_head_host_test src/core/mtp_head_host_test.cpp)   # LEADS.md Part S row S13: STRATA_MTP_HEAD_HOST (placement rule + budget arithmetic, host only)
+  target_include_directories(mtp_head_host_test PRIVATE include)
+  add_test(NAME mtp_head_host_test COMMAND mtp_head_host_test)
+  add_executable(qsa_skip_short_test src/core/qsa_skip_short_test.cpp)   # LEADS.md Part S row S10: STRATA_QSA_SKIP_SHORT (the host rule, not wired)
+  target_include_directories(qsa_skip_short_test PRIVATE include)
+  add_test(NAME qsa_skip_short_test COMMAND qsa_skip_short_test)
   add_executable(route_range_test src/program/route_range_test.cpp)   # MOD_PLAN.md section 6 (BigMoeOnEdge switches): STRATA_ROUTE_RANGE
   target_include_directories(route_range_test PRIVATE include)
   add_test(NAME route_range_test COMMAND route_range_test)
@@ -2499,6 +2624,9 @@ if(STRATA_BUILD_TESTS)
   add_executable(qsa_split_test src/kernels/qsa_split_test.cpp)   # LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID's blocks-per-head rule and chunk visit order
   target_include_directories(qsa_split_test PRIVATE include)
   add_test(NAME qsa_split_test COMMAND qsa_split_test)
+  add_executable(gdn_wmma_ck_test src/prefill/gdn_wmma_ck_test.cpp)   # LEADS.md Part S S5: routing rule, shared index math and the CPU reference of the chunk-32 gfx11 GDN scan (no GPU)
+  target_include_directories(gdn_wmma_ck_test PRIVATE include)
+  add_test(NAME gdn_wmma_ck_test COMMAND gdn_wmma_ck_test)
   add_executable(gdn_snap_test src/prefill/gdn_snap_test.cpp)   # LEADS.md Part O O6: in-chunk snapshot chunk plan, layout, host reference of the recurrence
   target_include_directories(gdn_snap_test PRIVATE include)
   add_test(NAME gdn_snap_test COMMAND gdn_snap_test)
@@ -2634,6 +2762,22 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
   add_executable(spec_prob_test src/core/spec_prob_test.cpp)
   target_include_directories(spec_prob_test PRIVATE include)
   add_test(NAME spec_prob_test COMMAND spec_prob_test)
+  # block verification of the MTP drafts (STRATA_MTP_BLOCK_VERIFY, LEADS.md S12): exact enumeration, chi-square, greedy equality (CPU)
+  add_executable(spec_block_test src/core/spec_block_test.cpp)
+  target_include_directories(spec_block_test PRIVATE include)
+  add_test(NAME spec_block_test COMMAND spec_block_test)
+  # the GDN state of a snapshot as FP16 (STRATA_SNAP_STATE_F16, LEADS.md S6): conversion, error bound, blob, restore model (CPU)
+  add_executable(gdn_state_f16_test src/core/gdn_state_f16_test.cpp)
+  target_include_directories(gdn_state_f16_test PRIVATE include)
+  add_test(NAME gdn_state_f16_test COMMAND gdn_state_f16_test)
+  # the compact snapshot store: blob blocks of any size, header flag both ways, streamed live state (STRATA_SNAP_STATE_F16, S6 follow-up) (CPU)
+  add_executable(gdn_snap_blob_test src/core/gdn_snap_blob_test.cpp src/core/conversation_file.cpp)
+  target_include_directories(gdn_snap_blob_test PRIVATE include)
+  add_test(NAME gdn_snap_blob_test COMMAND gdn_snap_blob_test)
+  # the device form of block verification: kernel flow on the flat layout against the rule, engine loop law, route (STRATA_MTP_BLOCK_VERIFY, S12 follow-up) (CPU)
+  add_executable(spec_block_dev_test src/core/spec_block_dev_test.cpp)
+  target_include_directories(spec_block_dev_test PRIVATE include)
+  add_test(NAME spec_block_dev_test COMMAND spec_block_dev_test)
   # gated proposal packets (STRATA_SPEC_PROB=1, pick gate): masked measure, NULL tail, root rescue (header-only, CPU)
   add_executable(gated_proposal_test src/core/gated_proposal_test.cpp)
   target_include_directories(gated_proposal_test PRIVATE include)
@@ -2649,6 +2793,10 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
   add_executable(draft_cap_test src/core/draft_cap_test.cpp)
   target_include_directories(draft_cap_test PRIVATE include)
   add_test(NAME draft_cap_test COMMAND draft_cap_test)
+  # STRATA_WINDOW_CANARY: the fill-and-check helpers of the capacity canary (header-only, CPU; LEADS.md Part U U9)
+  add_executable(window_canary_test src/core/window_canary_test.cpp)
+  target_include_directories(window_canary_test PRIVATE include)
+  add_test(NAME window_canary_test COMMAND window_canary_test)
   # STRATA_LIGHT_EXPERT_CPU's prior ranking (expert_tiers.hpp, tctien342/strata-x 5576b48144)
   add_executable(expert_tiers_test src/core/expert_tiers_test.cpp)
   target_include_directories(expert_tiers_test PRIVATE include)
@@ -3370,6 +3518,16 @@ if(STRATA_NATIVE_EXPERTS)
     # moe_fused.cu is Strata's own CUDA-shaped source: it takes the HIP compat headers, ggml's MMQ sources do not
     set_source_files_properties(src/prefill/moe_fused.cu src/prefill/moe_fused_iq.cu src/prefill/moe_f16_kq.cu
                                 PROPERTIES INCLUDE_DIRECTORIES "${STRATA_HIP_COMPAT_INCLUDE_DIR}")
+    # LEADS.md Part U U5 (BENCH ONLY, default empty = nothing changes): the stage-ablation macros of the F16 prompt-expert kernels
+    # (src/prefill/moe_f16_ablate.cuh) are defined for these two translation units alone, so a variant build recompiles two files and
+    # relinks.  Their results are wrong on purpose; the headers refuse a STRATA_ABL_* macro without STRATA_BENCH_ABLATION.
+    #   cmake ... -DSTRATA_BENCH_ABLATION_DEFS="STRATA_ABL_NO_WMMA;STRATA_ABL_NO_EPILOGUE"   (tools/pancake/box_chains/bench-ablate-f16.sh)
+    set(STRATA_BENCH_ABLATION_DEFS "" CACHE STRING "BENCH ONLY: STRATA_ABL_* ablation macros for moe_fused_iq.cu and moe_f16_kq.cu (wrong results by design)")
+    if(STRATA_BENCH_ABLATION_DEFS)
+      message(WARNING "STRATA_BENCH_ABLATION_DEFS=${STRATA_BENCH_ABLATION_DEFS}: the F16 prompt-expert kernels are ablated, this binary computes wrong results on purpose (bench only)")
+      set_property(SOURCE src/prefill/moe_fused_iq.cu src/prefill/moe_f16_kq.cu APPEND PROPERTY COMPILE_DEFINITIONS
+                   STRATA_BENCH_ABLATION ${STRATA_BENCH_ABLATION_DEFS})
+    endif()
     add_library(strata_mmq STATIC ${_strata_mmq_sources})
     target_include_directories(strata_mmq
       PRIVATE "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_mmq}"
@@ -3387,6 +3545,11 @@ if(STRATA_NATIVE_EXPERTS)
       target_compile_options(strata_mmq PRIVATE
         "$<$<COMPILE_LANGUAGE:HIP>:-funsafe-math-optimizations;-fno-associative-math;-fno-math-errno;-fno-rounding-math;-fgpu-flush-denormals-to-zero;-fsigned-zeros;-fgpu-approx-transcendentals>")
       message(STATUS "HIP fast-math (llama.cpp #31625) on strata_mmq")
+    endif()
+    if(_strata_hip_extra_items AND STRATA_HIP_EXTRA_FLAGS_SCOPE STREQUAL "mmq")
+      foreach(_it IN LISTS _strata_hip_extra_items)
+        target_compile_options(strata_mmq PRIVATE "$<$<COMPILE_LANGUAGE:HIP>:${_it}>")
+      endforeach()
     endif()
     if(STRATA_MMQ_KQUANTS)
       target_compile_definitions(strata_mmq PRIVATE STRATA_MMQ_KQUANTS=1)
@@ -3612,6 +3775,9 @@ if(STRATA_BUILD_PROBES)
     add_executable(wmma_rate_probe EXCLUDE_FROM_ALL tools/pancake/probes/wmma_rate.hip.cpp)
     set_source_files_properties(tools/pancake/probes/wmma_rate.hip.cpp PROPERTIES LANGUAGE HIP)
     target_link_libraries(wmma_rate_probe PRIVATE strata_hip_runtime)   # LEADS.md Part L L2: f16 / iu8 / iu4 WMMA rate, needs a gfx11 GPU
+    add_executable(valu_rate_probe EXCLUDE_FROM_ALL tools/pancake/probes/valu_rate.hip.cpp)
+    set_source_files_properties(tools/pancake/probes/valu_rate.hip.cpp PROPERTIES LANGUAGE HIP)
+    target_link_libraries(valu_rate_probe PRIVATE strata_hip_runtime)   # LEADS.md Part U U4: sudot4 / dot2 / mad24 / VALU / VOPD / LDS / WMMA-f16 rates per CU, needs a gfx11 GPU (tools/pancake/probes/valu_rate_report.py reads the output)
     add_executable(int4_wmma_probe EXCLUDE_FROM_ALL tools/pancake/probes/int4_wmma.hip.cpp)
     set_source_files_properties(tools/pancake/probes/int4_wmma.hip.cpp PROPERTIES LANGUAGE HIP)
     target_include_directories(int4_wmma_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -4109,9 +4275,9 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
   # there is no GPU (vmm_test, pin_budget_test) stay gpu, so they get real coverage in the GPU run.
   set(_strata_tests_cpu
     batch_telemetry_test logit_bias_test gguf_reader_test gguf_split_test model_family_test batch_read_test
-    gguf_geometry_test tuning_header_arch_family_test split_rules_test gpu_report_test stage_reserve_test vram_calib_test
+    gguf_geometry_test tuning_header_arch_family_test hipblaslt_policy_test split_rules_test gpu_report_test stage_reserve_test vram_calib_test
     split_walk_test prefill_plan_test share_rules_test qsa_two_pass_test qsa_two_pass_status_test
-    routed_stream_test timer_marks_test mmq_ids_margin_test adaptive_range_test promo_chunk_test expert_seed_test route_prior_scope_test route_prior_auto_test defer_rank_test defer_auto_test think_probe_test run_manifest_test
+    routed_stream_test timer_marks_test mmq_ids_margin_test adaptive_range_test promo_chunk_test expert_seed_test mtp_kv_policy_test prompt_tail_test route_prior_scope_test route_prior_auto_test defer_rank_test defer_auto_test think_probe_test run_manifest_test
     host_limits_test io_priority_test exchange_storage_test memory_guard_test mem_pressure_test conversation_disk_tier_test conversation_disk_env_test file_expert_source_test
     switch_report_test
     expert_profile_save_test expert_profile_version_test expert_layout_test grammar_test grammar_schema_test
@@ -4123,6 +4289,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
     knob_trial_test
     ckpt_async_plan_test
     ckpt_stride_test
+    swap_budget_paired_test swap_grace_test kept_count_test mtp_slots_test
     ple_warm_test
     free_settle_test
     copy_lane_test
@@ -4130,14 +4297,20 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
     diag_rules_test
     lookahead_weights_test
     prefetch_prev_test
+    copy_batch_test
+    pcopy_rest_test
+    swap_budget_residency_test
+    decode_order_test
+    mtp_head_host_test
+    qsa_skip_short_test
     route_range_test
     lookahead_skip_test
     lookahead_ctrl_test
-    persist_tape_test persist_launch_test qsa_split_test gdn_snap_test act_f16_test
+    persist_tape_test persist_launch_test qsa_split_test gdn_snap_test gdn_wmma_ck_test act_f16_test
     draft_vocab_test spec_start_test message_boundary_test fork_bugfix_rules_test moe_tile_rule_test split_ring_test conv_cache_test adapt_decay_test tier_policy_score_test tier_stat_policy_test tier_victim_test tier_spec_copy_test tier_protect_test head_shortlist_test head_gather_test tier_miss_budget_test expert_entropy_test
     window_limits_test serve_stop_bound_test stream_watch_test gpu_pause_time_test lookup_default_test window_evict_test draft_kv_plan_test
-    coupled_draft_test penalty_window_test slot_history_test spec_prob_test gated_proposal_test
-    spec_admission_default spec_admission_pick spec_admission_top spec_admission_exact_top_only draft_cap_test expert_tiers_test ngram_mod_test verify_ecap_test miss_budget_test fragile_recheck_test kv_ring_test
+    coupled_draft_test penalty_window_test slot_history_test spec_prob_test spec_block_test gdn_state_f16_test gdn_snap_blob_test spec_block_dev_test gated_proposal_test
+    spec_admission_default spec_admission_pick spec_admission_top spec_admission_exact_top_only draft_cap_test window_canary_test expert_tiers_test ngram_mod_test verify_ecap_test miss_budget_test fragile_recheck_test kv_ring_test
     subfit_trace_test subfit_samples_test subfit_learn_test subfit_ladder_test subfit_apply_host_test subfit_fit_math_test
     bf16_bits_test batch_rows_test batch_groups_test dequant_q5_1_test native_arithmetic_parity
     native_arithmetic_parity_avx native_arithmetic_parity_kq256 native_arithmetic_parity_mt1

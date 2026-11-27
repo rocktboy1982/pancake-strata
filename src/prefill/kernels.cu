@@ -1,12 +1,14 @@
 // src/prefill/kernels.cu - see include/strata/prefill/kernels.hpp.
 #include "strata/prefill/kernels.hpp"
 #include "strata/prefill/gdn_chunk.hpp"
+#include "strata/prefill/gdn_wmma_ck.hpp"   // STRATA_GDN_WMMA_PREFILL (LEADS.md Part S S5)
 #include "strata/prefill/gdn_probe.hpp"
 #include "strata/kernels/mrope.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/router_top10.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/diag_rules.hpp"   // T-630: launch_error_line
+#include "strata/core/dispatch_stats.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -24,6 +26,7 @@ namespace {
 
 constexpr int N = 2560, HC = 4, D = N * HC, LR = 320;
 constexpr int S = 128, HK = 16, HV = 48, C = 10240;
+static unsigned long long g_gdn_ck_launches = 0;   // launches of the STRATA_GDN_WMMA_PREFILL kernels in this process (the default-path test: stays 0 unless the switch is on)
 
 __device__ __forceinline__ float warp_sum(float v) {
 #pragma unroll
@@ -2273,6 +2276,7 @@ __global__ void __launch_bounds__(GW_NW * 32) gdn_wmma_scan_kernel(float* __rest
         for (int v = 0; v < 8; ++v) state[(size_t) (16 * j + 2 * v + hi) * rs + (size_t) vh * S + col] = s[j][v];
 }
 #include "gdn_wmma12.inc"
+#include "gdn_wmma_ck.inc"   // STRATA_GDN_WMMA_PREFILL=1: chunk 32 on gfx11 (default off)
 // The opt-in chunked recurrence on gfx11 and gfx12 (STRATA_GDN_CHUNKED=1): false (nothing launched) on another part.  y, the
 // FP32 scratch of the other kernels (T x 6144 floats), holds T and P (1 KB per chunk and value head: T x 3 KB).
 bool gdn_rec_wmma(float* state, const float* h, const float* gate, const float* beta, const float* z, const float* gamma,
@@ -2292,6 +2296,13 @@ bool gdn_rec_wmma(float* state, const float* h, const float* gate, const float* 
         last_device = dev;
     }
     if (!gfx11 && !gfx12) return false;
+    {   // STRATA_GDN_WMMA_PREFILL=1 (default off, gfx11 only): the chunk-32 kernels (gdn_wmma_ck.inc); unset or 0 never gets here
+        static const int ck_env = strata::prefill::gdn_ck::parse_env(std::getenv("STRATA_GDN_WMMA_PREFILL"));
+        if (strata::prefill::gdn_ck::route(ck_env, gdn_chunked_env(), gfx11, T, ld16)) {
+            gdn_rec_wmma_ck(state, h, gate, beta, z, gamma, eps, y, y16, T, s, ld16);
+            return true;
+        }
+    }
     if (gfx12 && T < kGdnW12MinT) return false;
     if (gdn_chunked_env() < 0 && !(gfx12 && gdn_chunked_auto(T))) return false;   // unset: gfx12, long chunks only
     const int64_t nch = (T + GW_CK - 1) / GW_CK;
@@ -3200,13 +3211,14 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
         // STRATA_GDN_CHUNKED=1 (opt-in): the chunked recurrence on the gfx11 matrix cores, FP16 operands (other bits;
         // a shorter chunk or another part takes the kernels below)
         static const bool chunked = gdn_chunked_env() != 0;   // (unset: gdn_rec_wmma applies the gfx12 length gate)
-        if (chunked && !serial && gdn_rec_wmma(state, h, gate, beta, z, gamma, eps, y, y16, T, (cudaStream_t) stream, ld16)) {
+        if (chunked && !serial && strata::dispatch::served_if("pf.gdn.rec.wmma_chunked", gdn_rec_wmma(state, h, gate, beta, z, gamma, eps, y, y16, T, (cudaStream_t) stream, ld16))) {
             check("gdn_recurrence (chunked, WMMA)");
             return;
         }
     }
     if (variant == 3) {   // diagnostics: the quad recurrence + the old norm kernel
         if (T > 0) {
+            strata::dispatch::served("pf.gdn.rec.quad_diag");
             gdn_rec_quad_kernel<<<HV * (S / QCB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
             if (with_out)
                 gdn_out_norm_kernel<<<dim3((unsigned) T, HV), S, 0, (cudaStream_t) stream>>>(z, gamma, eps, y, y16, ld16);
@@ -3215,6 +3227,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     }
     if (variant == 4 || variant == 5) {   // diagnostics: the quad recurrence's PP / two-column kernels + the norm
         if (T > 0) {
+            strata::dispatch::served("pf.gdn.rec.quad_pp_diag");
             if (variant == 5)
                 gdn_rec_quad2c_kernel<<<HV * (S / C2CB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
             else
@@ -3229,6 +3242,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     if (variant == 1) {
         if (T > 0) {
             static const int pp = [] { const char* v = std::getenv("STRATA_GDN_PP"); return v ? std::atoi(v) : 0; }();
+            strata::dispatch::served(pp == 2 ? "pf.gdn.rec.quad2c" : pp ? "pf.gdn.rec.quad_pp" : "pf.gdn.rec.quad");
             if (pp == 2)
                 gdn_rec_quad2c_kernel<<<HV * (S / C2CB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
             else if (pp)
@@ -3290,6 +3304,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     } else
 #endif
     if ((serial && with_out) || T <= 0 || variant == 2) {   // the fused kernel needs z/gamma: only with the output
+        strata::dispatch::served("pf.gdn.rec.heads_fused");
         gdn_rec_kernel<<<HV, dim3(S, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, z, gamma, eps, y, y16, T, ld16);
     } else {
         static const bool pipe = [] { const char* v = std::getenv("STRATA_GDN_PIPELINE"); return v == nullptr || std::atoi(v) != 0; }();
@@ -3373,8 +3388,10 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
         }
         if (pr) { pr->selected = sel; pr->wanted = wanted == kGdnAuto ? sel : wanted; pr->reason = why; ++pr->calls; }
         normed_any = normed;
+        strata::dispatch::served(sel == kGdnTc ? "pf.gdn.rec.tc" : sel == kGdnTcSplit ? "pf.gdn.rec.tc_split" : sel == kGdnChunked ? "pf.gdn.rec.chunked" : sel == kGdnKeyHead ? "pf.gdn.rec.keyhead" : sel == kGdnPipe ? "pf.gdn.rec.cols_pipe" : sel == kGdnCols ? "pf.gdn.rec.cols" : "pf.gdn.rec.none");
         if (sel == kGdnNone) { check("gdn_recurrence (forced path not eligible: nothing launched)"); return; }
 #else
+        strata::dispatch::served(pipe ? "pf.gdn.rec.cols_pipe" : "pf.gdn.rec.cols");
         if (pipe)   // the software-pipelined loads (same bits)
             gdn_rec_cols_pipe_kernel<<<HV * NCB, dim3(CB, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
         else
@@ -3397,6 +3414,7 @@ void gdn_recurrence_snapshots(float* state, const float* h, const float* gate, c
     gdn_rec_cols_snap_kernel<<<HV * NCB, dim3(CB, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T, snap_pos, n_snap, snap_out);
 }
 int64_t gdn_snapshot_state_floats() { return (int64_t) S * HV * S; }
+unsigned long long gdn_wmma_ck_launches() { return g_gdn_ck_launches; }
 void gdn_recurrence_variant(int variant, float* state, const float* h, const float* gate, const float* beta,
                             const float* z, const float* gamma, float eps, float* y, uint16_t* y16, int64_t T,
                             void* stream, int64_t ld16) {
