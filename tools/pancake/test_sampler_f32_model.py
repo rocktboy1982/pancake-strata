@@ -146,7 +146,7 @@ def test_switches_are_classified_key_if_set():
 
 def test_spec_files_use_free_numbers_and_the_switches():
     import json
-    for num, env in (("290", "STRATA_SAMPLER_F32"), ("291", "STRATA_ROUTER_F32")):
+    for num, env in (("292", "STRATA_SAMPLER_F32"), ("293", "STRATA_ROUTER_F32")):
         files = list((ROOT / "bench/specs").glob(f"{num}-*.json"))
         assert len(files) == 1, num
         spec = json.loads(files[0].read_text(encoding="utf-8"))
