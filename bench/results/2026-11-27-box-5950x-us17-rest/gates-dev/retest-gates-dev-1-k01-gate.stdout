@@ -1,0 +1,11 @@
+scoring minus-G1-hc-upmix-pf-hcdown (a) ...
+scoring minus-G1-hc-upmix-pf-hcdown (b) ...
+scoring updated ...
+updated                  PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 95.494%, 424 differences, 328 near-ties (margin <= 0.75): FAIL

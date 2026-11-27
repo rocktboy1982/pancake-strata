@@ -1,0 +1,3 @@
+  hwq1: long64k +13.4%  -> WIN (bar 1%), exact
+  hwq2: long64k +21.8%  -> WIN (bar 1%), exact
+CONFIRM bench/specs/291-hwq-long64k.json base,hwq1,hwq2

@@ -715,6 +715,8 @@ xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests)
   `HW_QUEUES` default, `SELECT_LONG` (T-010, T-011), FK-04 aux-cpus / kv-grow (T-391), spec 31 arms (T-389), A20 entropy
   stop host cost (+17% thinking time, T-529), A43 / A38 constrained edits (T-443, T-459), A31 GDN chunk 64 numbers
   (T-103), dedup, MEXT, new compression ISAs (LEADS.md section 0 "Closed").
+- Final round of the flag screen on the CHANGED BOX (5950X, PCIe 4.0; T-1027, 2026-11-27): STRATA_GDN_CHUNKED_MIN closed (longdec64k -9.5%, two clean pairs). STRATA_MTP_TOP2 and STRATA_HEAD_MIX_MULTI KEEP (+4.1% longdec64k; +3.2% edit / +7.2% longdec64k), lossy gates pending (GATES-DEV). STRATA_PREFILL_CPU_SHARE_MAX MIXED (edit +4.1%, longdec64k pair -3% or worse): nothing ships. Seven flags stay INCONCLUSIVE (slow box states), in the backlog, not rerun.
+- us17 rest on the 5950X box (T-1028..T-1030): hardware queues 1 / 2 no benefit on short and edit (64K undecided). Final race: `updated` +38% short, +16% edit, +31..36% long decode over stock v0.2.16; quality gate PENDING, so not verified. Next work: LEADS.md Part V shortlist (T-1031); O5 link keep-awake closed (L1 off on this box).
 
 ## 10. Architecture facts worth knowing before touching the code
 

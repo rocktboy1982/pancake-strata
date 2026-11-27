@@ -1,0 +1,138 @@
+{
+ "schema": "pancake.final-round-backlog/1",
+ "note": "undecided flags the FINAL ROUND budget did not reach (nothing is dropped); rerun final-round-select with a larger --budget-s",
+ "flags": [
+  {
+   "flag": "STRATA_SH_STREAM",
+   "arm": "minus-SH_STREAM",
+   "kind": "minus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 29.61,
+   "lost": false,
+   "clean_runs": 0,
+   "why": "ranked by run-1 evidence (best case +29.6 %)"
+  },
+  {
+   "flag": "STRATA_GR_RDNA_Q8",
+   "arm": "minus-GR_RDNA_Q8",
+   "kind": "minus",
+   "exact": false,
+   "verdict": "INCONCLUSIVE",
+   "best": 13.35,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +13.3 %)"
+  },
+  {
+   "flag": "STRATA_ADAPT_NOWAIT",
+   "arm": "plus-ADAPT_NOWAIT",
+   "kind": "plus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 7.93,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +7.9 %)"
+  },
+  {
+   "flag": "STRATA_GR_INJ_UP",
+   "arm": "minus-GR_INJ_UP",
+   "kind": "minus",
+   "exact": false,
+   "verdict": "INCONCLUSIVE",
+   "best": 7.41,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +7.4 %)"
+  },
+  {
+   "flag": "STRATA_AMD_COMMUNITY_TUNING",
+   "arm": "plus-AMD_COMMUNITY_TUNING",
+   "kind": "plus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 7.34,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +7.3 %)"
+  },
+  {
+   "flag": "STRATA_ATTN_LANECELL",
+   "arm": "plus-ATTN_LANECELL",
+   "kind": "plus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 6.93,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +6.9 %)"
+  },
+  {
+   "flag": "STRATA_EXPDEC",
+   "arm": "minus-EXPDEC",
+   "kind": "minus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 5.89,
+   "lost": false,
+   "clean_runs": 0,
+   "why": "ranked by run-1 evidence (best case +5.9 %)"
+  },
+  {
+   "flag": "STRATA_VERIFY_COHERENT",
+   "arm": "plus-VERIFY_COHERENT",
+   "kind": "plus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 5.52,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +5.5 %)"
+  },
+  {
+   "flag": "STRATA_GDN_TC",
+   "arm": "plus-GDN_TC",
+   "kind": "plus",
+   "exact": false,
+   "verdict": "INCONCLUSIVE",
+   "best": 4.66,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +4.7 %)"
+  },
+  {
+   "flag": "STRATA_PREFILL_HOST_PLAN",
+   "arm": "plus-PREFILL_HOST_PLAN",
+   "kind": "plus",
+   "exact": false,
+   "verdict": "INCONCLUSIVE",
+   "best": 2.92,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +2.9 %)"
+  },
+  {
+   "flag": "STRATA_VERIFY_ASYNC_LAUNCH",
+   "arm": "plus-VERIFY_ASYNC_LAUNCH",
+   "kind": "plus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": 2.33,
+   "lost": false,
+   "clean_runs": 1,
+   "why": "ranked by run-1 evidence (best case +2.3 %)"
+  },
+  {
+   "flag": "--pool-affinity",
+   "arm": "minus-pool-affinity",
+   "kind": "minus",
+   "exact": true,
+   "verdict": "INCONCLUSIVE",
+   "best": -0.72,
+   "lost": false,
+   "clean_runs": 0,
+   "why": "ranked by run-1 evidence (best case -0.7 %)"
+  }
+ ]
+}

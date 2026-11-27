@@ -1,0 +1,28 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-11-27T05:58:33 prev_run_s=NA gap_s=NA rd_sect=7178908758 wr_sect=5631336 io_ticks_ms=6153846 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=21742196 mlocked_kb=64 memavail_kb=61059092 nvme_temp_c=56 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-27T06:00:31 loaded 33.02 GiB at 0.37 GiB/s rate=0.37
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 12.36 93.5 s (0.13 GiB/s; stopped; waited 20.7 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 long64k 97.5/3128p 65240t long64k 97.6/3228p 65240t long64k 112.4/3213p 65240t  foreign CPU 2% [('kcompactd0', 7), ('kworker/1:0-mm_percpu_wq', 7), ('kswapd0', 6)]  gpu 2348/1209 MHz 74C 251W gtt 115M cpu 2242MHz 76C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 226 s run
+STARTDIAG 2026-11-27T06:04:24 prev_run_s=226 gap_s=351 rd_sect=7254256454 wr_sect=5631592 io_ticks_ms=6291393 d_rd_sect=75347696 d_wr_sect=256 d_io_ticks_ms=137547 cached_kb=20438804 mlocked_kb=64 memavail_kb=61078204 nvme_temp_c=55 compact_stall_d=1
+STARTLOAD 2026-11-27T06:05:13 loaded 33.02 GiB at 1.04 GiB/s rate=1.04
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 13.11 33.2 s (0.39 GiB/s; stopped; waited 14.3 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 hwq1                 long64k 96.3/2761p 65240t long64k 98.5/2832p 65240t long64k 118.9/2830p 65240t  foreign CPU 2% [('kcompactd0', 6), ('kswapd0', 6), ('kworker/1:0-events', 6)]  gpu 2379/1249 MHz 76C 251W gtt 115M cpu 2098MHz 77C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 155 s run
+STARTDIAG 2026-11-27T06:09:04 prev_run_s=155 gap_s=280 rd_sect=7331530630 wr_sect=5631824 io_ticks_ms=6334127 d_rd_sect=77274176 d_wr_sect=232 d_io_ticks_ms=42734 cached_kb=20607040 mlocked_kb=64 memavail_kb=61017172 nvme_temp_c=48 compact_stall_d=2
+STARTLOAD 2026-11-27T06:09:53 loaded 33.02 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 14.22 31.9 s (0.45 GiB/s; stopped; waited 15.6 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 hwq2                 long64k 103.7/3116p 65241t long64k 116.0/3217p 65241t long64k 105.5/3250p 65241t  foreign CPU 3% [('kswapd0', 9), ('kworker/2:2+events_freezable', 7), ('kcompactd0', 5)]  gpu 2359/1249 MHz 76C 251W gtt 115M cpu 2232MHz 76C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 144 s run
+STARTDIAG 2026-11-27T06:13:33 prev_run_s=144 gap_s=269 rd_sect=7409765830 wr_sect=5632048 io_ticks_ms=6376702 d_rd_sect=78235200 d_wr_sect=224 d_io_ticks_ms=42575 cached_kb=20607052 mlocked_kb=64 memavail_kb=61095460 nvme_temp_c=51 compact_stall_d=2
+STARTLOAD 2026-11-27T06:14:23 loaded 33.02 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 17.45 32.7 s (0.53 GiB/s; stopped; waited 15.6 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 hwq2                 long64k 120.7/3128p 65241t long64k 93.6/3231p 65241t long64k 99.0/3253p 65241t  foreign CPU 3% [('kswapd0', 8), ('kcompactd0', 5), ('kworker/7:2-events', 5)]  gpu 2345/1249 MHz 75C 256W gtt 115M cpu 2216MHz 77C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 144 s run
+STARTDIAG 2026-11-27T06:18:02 prev_run_s=144 gap_s=269 rd_sect=7492564502 wr_sect=5632256 io_ticks_ms=6421175 d_rd_sect=82798672 d_wr_sect=208 d_io_ticks_ms=44473 cached_kb=20644620 mlocked_kb=64 memavail_kb=61084840 nvme_temp_c=51 compact_stall_d=2
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 13.03 8.4 s (1.55 GiB/s; stopped; waited 14.3 s for the arena)

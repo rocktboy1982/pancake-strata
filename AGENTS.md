@@ -235,6 +235,7 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
 
 ## Box operations (Linux box 192.168.100.82, RX 7900 XT)
 
+- HARDWARE since 2026-11-26: Ryzen 9 5950X (was 5700G), RX 7900 XT at PCIe 4.0 x16 (`0000:2f:00.0`). `/mnt/pancake` is a symlink to `/home/dan/clone-of-d/pancake-box` (NTFS), because `/` has only a few GB free; if the NTFS volume is dirty after a crash it does not mount (chkdsk from Windows, T-1030). The busy patterns must say `[c]lang\+\+`: `[c]lang` also matches a clangd language server.
 - One measured job at a time, everything serialized; no CPU work beside it. Every chain waits until the box is idle
   (30 s quick idle between steps, 3 min before a chain's first step), stops `pancake.service` only when no client is
   connected and restarts it at the end, and ends with a DONE marker line.
