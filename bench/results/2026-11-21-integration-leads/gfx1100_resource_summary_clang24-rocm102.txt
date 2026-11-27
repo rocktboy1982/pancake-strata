@@ -1,0 +1,188 @@
+SOURCE | kernels 6.2 base/new | kernels 10.2 base/new | ISA diff 10.2 (default)
+src/kernels/cuda/elementwise.cu | 19 20 | 19 20 | diff 0 gone 0 ident 19 added 1
+src/kernels/cuda/fused_gdn.cu | 4 4 | 4 4 | diff 0 gone 0 ident 4 added 0
+src/kernels/cuda/gdn.cu | 5 7 | 5 7 | diff 0 gone 0 ident 5 added 2
+src/kernels/cuda/ple.cu | 9 12 | 9 12 | diff 0 gone 0 ident 10 added 3
+src/kernels/cuda/qsa.cu | 8 9 | 8 9 | diff 0 gone 0 ident 8 added 1
+src/kernels/cuda/qsa_decode_attn.cu | 71 71 | 71 71 | diff 0 gone 0 ident 71 added 0
+src/kernels/cuda/qsa_pattn.cu | 0 0 | 0 0 | diff 0 gone 0 ident 0 added 0
+src/kernels/cuda/qsa_prompt_attn.cu | 45 45 | 45 45 | diff 0 gone 0 ident 45 added 0
+src/kernels/cuda/qsa_select.cu | 30 30 | 30 30 | diff 0 gone 0 ident 31 added 0
+src/kernels/cuda/rdna_gr.cu | 82 82 | 82 82 | diff 0 gone 0 ident 82 added 0
+src/kernels/cuda/rdna_mmvq.cu | 158 286 | 158 286 | diff 0 gone 0 ident 158 added 128
+src/kernels/cuda/s2_expert_grouped.cu | 25 26 | 25 26 | diff 0 gone 0 ident 25 added 1
+src/kernels/cuda/sampler.cu | 17 19 | 17 19 | diff 0 gone 0 ident 17 added 2
+src/prefill/gemm.cu | 0 0 | 5 5 | diff 0 gone 0 ident 9 added 0
+src/prefill/kernels.cu | 71 73 | 71 73 | diff 0 gone 0 ident 75 added 2
+src/prefill/moe_f16_kq.cu | 16 16 | 16 16 | diff 0 gone 0 ident 16 added 0
+src/prefill/moe_fused.cu | 6 6 | 6 6 | diff 0 gone 0 ident 6 added 0
+src/prefill/moe_fused_iq.cu | 112 112 | 112 112 | diff 0 gone 0 ident 117 added 0
+src/prefill/moe_iq4_w4a8.cu | 0 0 | 0 0 | diff 0 gone 0 ident 0 added 0
+src/prefill/moe_mmq.cu | 0 0 | 14 14 | diff 0 gone 0 ident 14 added 0
+src/prefill/wmma_gemm.cu | 9 9 | 9 9 | diff 0 gone 0 ident 9 added 0
+src/kernels/rdna_chains_parity.cpp | 0 0 | 0 0 | n/a
+src/kernels/s2_expert_grouped_parity.cpp | 0 0 | 0 0 | diff 0 gone 0 ident 0 added 0
+src/kernels/qsa_kv_prefetch_parity.cpp | 0 0 | 0 0 | n/a
+
+CHANGED BETWEEN COMPILERS (new side; spill dwords or scratch differ):
+qsa_decode_attn.cu attn_chunk_lc12_kernel syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (120, 38, 7, 32, 15872) 10.2 (120, 38, 13, 56, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (134, 40, 0, 80, 15872) 10.2 (100, 42, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (155, 40, 0, 560, 15872) 10.2 (149, 40, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (177, 62, 0, 144, 15872) 10.2 (132, 42, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (196, 69, 0, 272, 15872) 10.2 (138, 40, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (155, 40, 0, 560, 15872) 10.2 (149, 40, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (115, 40, 0, 80, 15872) 10.2 (84, 40, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (149, 38, 0, 560, 15872) 10.2 (183, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (169, 40, 0, 144, 15872) 10.2 (137, 40, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (141, 41, 0, 272, 15872) 10.2 (153, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (149, 38, 0, 560, 15872) 10.2 (183, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (134, 42, 0, 80, 15872) 10.2 (100, 44, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (155, 41, 0, 560, 15872) 10.2 (149, 42, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (177, 64, 0, 144, 15872) 10.2 (132, 44, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (196, 71, 0, 272, 15872) 10.2 (138, 42, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (155, 41, 0, 560, 15872) 10.2 (149, 42, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (121, 40, 0, 80, 15872) 10.2 (97, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (151, 38, 0, 560, 15872) 10.2 (141, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (167, 69, 0, 144, 15872) 10.2 (128, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (178, 72, 0, 272, 15872) 10.2 (136, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_kernel_pre75 syms fNS0_12QsaAttnPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (151, 38, 0, 560, 15872) 10.2 (141, 38, 0, 0, 15872)
+qsa_decode_attn.cu attn_chunk_slots_lc12_kernel syms _16QsaAttnSlotPoolsEPKiS7_iifPfS8_S8_iix 6.2 vgpr/sgpr/spill/scr/lds (120, 38, 7, 32, 15872) 10.2 (120, 38, 13, 56, 15872)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 43, 34, 140, 17984) 10.2 (226, 42, 0, 0, 17984)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 42, 30, 124, 17984) 10.2 (224, 40, 0, 0, 17984)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 43, 34, 140, 19008) 10.2 (226, 42, 0, 0, 19008)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 42, 30, 124, 19008) 10.2 (224, 40, 0, 0, 19008)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 42, 13, 56, 21648) 10.2 (242, 39, 0, 0, 21648)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 42, 11, 48, 21648) 10.2 (240, 40, 0, 0, 21648)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 40, 33, 136, 17984) 10.2 (225, 40, 0, 0, 17984)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 40, 31, 128, 17984) 10.2 (223, 38, 0, 0, 17984)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 40, 33, 136, 19008) 10.2 (225, 40, 0, 0, 19008)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 40, 31, 128, 19008) 10.2 (223, 38, 0, 0, 19008)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 38, 12, 52, 21648) 10.2 (241, 38, 0, 0, 21648)
+qsa_prompt_attn.cu prompt_attn_wmma_kernel syms PKfNS0_12QsaAttnPoolsEPKiS7_iifPfiS4_Ptx 6.2 vgpr/sgpr/spill/scr/lds (256, 38, 10, 44, 21648) 10.2 (239, 38, 0, 0, 21648)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i2EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 37, 126, 380, 18496) 10.2 (166, 39, 0, 0, 18496)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i2EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 34, 130, 396, 18496) 10.2 (164, 37, 0, 0, 18496)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i1EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 37, 126, 380, 19520) 10.2 (166, 39, 0, 0, 19520)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i1EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 34, 130, 396, 19520) 10.2 (164, 37, 0, 0, 19520)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i2EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 37, 165, 536, 18496) 10.2 (208, 39, 0, 0, 18496)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i2EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 34, 157, 504, 18496) 10.2 (206, 37, 0, 0, 18496)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i1EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 37, 165, 536, 19520) 10.2 (208, 39, 0, 0, 19520)
+qsa_prompt_attn.cu prompt_attn_wmma_q4_kernel syms i1EEEvPKfNS0_12QsaAttnPoolsEPKiS7_iifPfi 6.2 vgpr/sgpr/spill/scr/lds (256, 34, 157, 504, 19520) 10.2 (206, 37, 0, 0, 19520)
+qsa_select.cu block_scores_slots_kernel syms ts_kernelENS1_13ScoreSlotKeysEPKfPKixPfb 6.2 vgpr/sgpr/spill/scr/lds (35, 24, 0, 48, 16512) 10.2 (38, 39, 0, 0, 16512)
+qsa_select.cu block_scores_rows_kernel syms ores_rows_kernelILi2EEEvPKfS4_S4_PKiixPf 6.2 vgpr/sgpr/spill/scr/lds (44, 20, 0, 144, 32) 10.2 (65, 84, 0, 0, 32)
+qsa_select.cu block_scores_rows_kernel syms ores_rows_kernelILi3EEEvPKfS4_S4_PKiixPf 6.2 vgpr/sgpr/spill/scr/lds (43, 23, 0, 208, 56) 10.2 (79, 84, 0, 0, 56)
+qsa_select.cu block_scores_rows_kernel syms ores_rows_kernelILi4EEEvPKfS4_S4_PKiixPf 6.2 vgpr/sgpr/spill/scr/lds (43, 23, 0, 272, 64) 10.2 (97, 84, 0, 0, 64)
+qsa_select.cu block_topk_opt_kernel syms block_topk_opt_kernelILb1EEEvPKfPKixxPib 6.2 vgpr/sgpr/spill/scr/lds (256, 107, 60, 132, 3112) 10.2 (256, 107, 56, 124, 3112)
+qsa_select.cu block_topk_reg_kernel syms block_topk_reg_kernelILi66EEEvPKfPKixxPi 6.2 vgpr/sgpr/spill/scr/lds (192, 107, 188, 380, 32908) 10.2 (192, 107, 88, 180, 32908)
+rdna_gr.cu rdna_gr_down_q8 syms 5rdna_gr_down_q8ILi3ELi2EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 3, 16, 15456) 10.2 (192, 28, 4, 20, 15456)
+rdna_gr.cu rdna_gr_down_q8 syms 5rdna_gr_down_q8ILi4ELi2EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 3, 16, 20608) 10.2 (192, 28, 4, 20, 20608)
+rdna_gr.cu rdna_gr_down_q8 syms 5rdna_gr_down_q8ILi5ELi2EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 2, 12, 25760) 10.2 (192, 28, 3, 16, 25760)
+rdna_gr.cu rdna_gr_down_q8 syms 5rdna_gr_down_q8ILi6ELi2EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 2, 12, 30912) 10.2 (192, 28, 3, 16, 30912)
+rdna_gr.cu rdna_gr_down_q8 syms 5rdna_gr_down_q8ILi7ELi2EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 2, 12, 36064) 10.2 (195, 28, 0, 0, 36064)
+rdna_gr.cu rdna_gr_down syms _112rdna_gr_downILi7ELi4EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 56, 228, 36064) 10.2 (248, 28, 0, 0, 36064)
+rdna_gr.cu rdna_gr_down_q8 syms 5rdna_gr_down_q8ILi8ELi2EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 2, 12, 41216) 10.2 (195, 28, 0, 0, 41216)
+rdna_gr.cu rdna_gr_down syms _112rdna_gr_downILi8ELi4EEEvNS1_6RdnaGrE 6.2 vgpr/sgpr/spill/scr/lds (192, 32, 56, 228, 41216) 10.2 (248, 28, 0, 0, 41216)
+rdna_mmvq.cu rdna_wmma_q6k_kernel syms 6k_kernelILi1ELi1EEEvPKhPKNS1_3Q81EPfiii 6.2 vgpr/sgpr/spill/scr/lds (237, 22, 0, 0, 0) 10.2 (256, 26, 33, 136, 0)
+kernels.cu gdn_wmma_ck_scan_kernel syms ck_scan_kernelEPfPKfS4_S4_S4_S4_PKjfPtxx 6.2 vgpr/sgpr/spill/scr/lds (256, 59, 311, 1200, 60160) 10.2 (206, 54, 0, 0, 60160)
+moe_f16_kq.cu gate_up_kernel syms PKiPK15HIP_vector_typeIiLj2EES8_PKhS8_Ph 6.2 vgpr/sgpr/spill/scr/lds (104, 24, 0, 96, 14592) 10.2 (109, 22, 0, 0, 10496)
+moe_f16_kq.cu gate_up_kernel syms PKiPK15HIP_vector_typeIiLj2EES8_PKhS8_Ph 6.2 vgpr/sgpr/spill/scr/lds (93, 24, 0, 96, 13568) 10.2 (101, 22, 0, 0, 9472)
+moe_f16_kq.cu gate_up_kernel syms PKiPK15HIP_vector_typeIiLj2EES8_PKhS8_Ph 6.2 vgpr/sgpr/spill/scr/lds (127, 32, 0, 320, 23168) 10.2 (183, 32, 0, 0, 23168)
+moe_f16_kq.cu gate_up_kernel syms PKiPK15HIP_vector_typeIiLj2EES8_PKhS8_Ph 6.2 vgpr/sgpr/spill/scr/lds (116, 32, 0, 320, 22144) 10.2 (174, 32, 0, 0, 22144)
+moe_f16_kq.cu gate_up_kernel syms PKiPK15HIP_vector_typeIiLj2EES8_PKhS8_Ph 6.2 vgpr/sgpr/spill/scr/lds (111, 26, 0, 192, 14720) 10.2 (135, 26, 0, 0, 14720)
+moe_f16_kq.cu gate_up_kernel syms PKiPK15HIP_vector_typeIiLj2EES8_PKhS8_Ph 6.2 vgpr/sgpr/spill/scr/lds (100, 26, 0, 192, 13696) 10.2 (125, 23, 0, 0, 13696)
+moe_f16_kq.cu down_kernel syms omEPKiPK15HIP_vector_typeIiLj2EES8_PKhPf 6.2 vgpr/sgpr/spill/scr/lds (71, 22, 0, 96, 10496) 10.2 (82, 22, 0, 0, 10496)
+moe_f16_kq.cu down_kernel syms omEPKiPK15HIP_vector_typeIiLj2EES8_PKhPf 6.2 vgpr/sgpr/spill/scr/lds (71, 18, 0, 96, 10496) 10.2 (83, 22, 0, 0, 10496)
+moe_f16_kq.cu down_kernel syms omEPKiPK15HIP_vector_typeIiLj2EES8_PKhPf 6.2 vgpr/sgpr/spill/scr/lds (96, 25, 0, 288, 23168) 10.2 (148, 24, 0, 0, 23168)
+moe_f16_kq.cu down_kernel syms omEPKiPK15HIP_vector_typeIiLj2EES8_PKhPf 6.2 vgpr/sgpr/spill/scr/lds (96, 24, 0, 288, 23168) 10.2 (148, 24, 0, 0, 23168)
+moe_f16_kq.cu down_kernel syms omEPKiPK15HIP_vector_typeIiLj2EES8_PKhPf 6.2 vgpr/sgpr/spill/scr/lds (80, 22, 0, 160, 14720) 10.2 (104, 22, 0, 0, 14720)
+moe_f16_kq.cu down_kernel syms omEPKiPK15HIP_vector_typeIiLj2EES8_PKhPf 6.2 vgpr/sgpr/spill/scr/lds (80, 22, 0, 160, 14720) 10.2 (105, 22, 0, 0, 14720)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (256, 66, 19, 80, 53760) 10.2 (256, 40, 62, 128, 53760)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 20, 0, 96, 19712) 10.2 (84, 20, 0, 0, 19712)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (89, 27, 0, 288, 32384) 10.2 (143, 27, 0, 0, 32384)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 22, 0, 160, 23936) 10.2 (100, 22, 0, 0, 23936)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 21, 0, 96, 21760) 10.2 (84, 20, 0, 0, 21760)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (89, 27, 0, 288, 34432) 10.2 (143, 27, 0, 0, 34432)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 21, 0, 160, 25984) 10.2 (100, 22, 0, 0, 25984)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 20, 0, 96, 27904) 10.2 (84, 20, 0, 0, 27904)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (91, 27, 0, 288, 40576) 10.2 (144, 27, 0, 0, 40576)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 21, 0, 160, 32128) 10.2 (100, 22, 0, 0, 32128)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 20, 0, 96, 18688) 10.2 (84, 20, 0, 0, 18688)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (91, 27, 0, 288, 31360) 10.2 (145, 27, 0, 0, 31360)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 21, 0, 160, 22912) 10.2 (100, 22, 0, 0, 22912)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 20, 0, 96, 21760) 10.2 (84, 20, 0, 0, 21760)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (92, 26, 0, 288, 34432) 10.2 (145, 26, 0, 0, 34432)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 22, 0, 160, 25984) 10.2 (100, 22, 0, 0, 25984)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 21, 0, 96, 15616) 10.2 (84, 21, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (92, 29, 0, 288, 28288) 10.2 (146, 29, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 23, 0, 160, 19840) 10.2 (100, 23, 0, 0, 19840)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 41, 25, 104, 28928) 10.2 (223, 33, 0, 0, 28928)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 66, 147, 352, 30976) 10.2 (256, 40, 66, 156, 30976)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (256, 66, 20, 84, 47616) 10.2 (256, 40, 68, 140, 47616)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 66, 146, 348, 37120) 10.2 (256, 40, 76, 128, 37120)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 41, 28, 116, 27904) 10.2 (224, 33, 0, 0, 27904)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 41, 29, 120, 30976) 10.2 (224, 33, 0, 0, 30976)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 40, 26, 108, 24832) 10.2 (224, 33, 0, 0, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 47, 114, 320, 24832) 10.2 (256, 33, 13, 56, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (256, 47, 0, 40, 41472) 10.2 (256, 33, 13, 56, 41472)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 47, 164, 416, 24832) 10.2 (256, 33, 36, 84, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (256, 47, 5, 56, 41472) 10.2 (256, 33, 36, 84, 41472)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 44, 29, 120, 24832) 10.2 (228, 37, 0, 0, 24832)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (65, 18, 0, 96, 15616) 10.2 (72, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (65, 18, 0, 96, 15616) 10.2 (72, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (88, 24, 0, 288, 28288) 10.2 (142, 24, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (73, 22, 0, 160, 19840) 10.2 (94, 18, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (88, 24, 0, 288, 28288) 10.2 (142, 24, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (73, 22, 0, 160, 19840) 10.2 (94, 18, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (70, 18, 0, 96, 15616) 10.2 (76, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (70, 18, 0, 96, 15616) 10.2 (77, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (93, 26, 0, 288, 28288) 10.2 (142, 24, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 22, 0, 160, 19840) 10.2 (98, 18, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (93, 26, 0, 288, 28288) 10.2 (143, 24, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (78, 22, 0, 160, 19840) 10.2 (99, 18, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (66, 18, 0, 96, 15616) 10.2 (73, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (66, 18, 0, 96, 15616) 10.2 (74, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (90, 26, 0, 288, 28288) 10.2 (143, 24, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (74, 22, 0, 160, 19840) 10.2 (95, 18, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (90, 26, 0, 288, 28288) 10.2 (143, 24, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (74, 22, 0, 160, 19840) 10.2 (96, 18, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (65, 18, 0, 96, 15616) 10.2 (72, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (65, 18, 0, 96, 15616) 10.2 (73, 18, 0, 0, 15616)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (89, 29, 0, 288, 28288) 10.2 (142, 27, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (73, 22, 0, 160, 19840) 10.2 (94, 21, 0, 0, 19840)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (89, 29, 0, 288, 28288) 10.2 (142, 27, 0, 0, 28288)
+moe_fused_iq.cu native_f16_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (73, 22, 0, 160, 19840) 10.2 (95, 21, 0, 0, 19840)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 39, 24, 100, 24832) 10.2 (224, 29, 0, 0, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 39, 29, 120, 24832) 10.2 (227, 30, 0, 0, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 44, 101, 296, 24832) 10.2 (256, 30, 7, 32, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (256, 44, 0, 40, 24832) 10.2 (256, 30, 7, 32, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 39, 31, 128, 24832) 10.2 (230, 30, 0, 0, 24832)
+moe_fused_iq.cu native_w11_kernel syms ENS1_10NativeGeomENS2_6TablesEPKhPKiPhPf 6.2 vgpr/sgpr/spill/scr/lds (192, 40, 28, 116, 24832) 10.2 (226, 33, 0, 0, 24832)
+wmma_gemm.cu kernel_hcd_exact syms _ZN3pfg16kernel_hcd_exactEPKtiS1_Pfi 6.2 vgpr/sgpr/spill/scr/lds (256, 20, 170, 556, 36864) 10.2 (202, 18, 0, 0, 36864)
+wmma_gemm.cu kernel syms kernelILi256ELi64EEEvPKDF16_S2_Pfiiiiiii 6.2 vgpr/sgpr/spill/scr/lds (256, 22, 80, 196, 61440) 10.2 (215, 20, 0, 0, 61440)
+
+NEW KERNELS (added vs base):
+elementwise.cu silu_kernel 2 | 6.2: vgpr 9..14 sgpr 18..18 spill 0..0 scr 0..0 lds 0..0 | 10.2: vgpr 9..14 sgpr 18..18 spill 0..0 scr 0..0 lds 0..0
+gdn.cu gdn_l2_kernel 2 | 6.2: vgpr 7..11 sgpr 18..18 spill 0..0 scr 0..0 lds 4..8 | 10.2: vgpr 7..7 sgpr 18..18 spill 0..0 scr 0..0 lds 4..8
+gdn.cu gdn_out_norm_kernel 2 | 6.2: vgpr 12..13 sgpr 20..20 spill 0..0 scr 0..0 lds 4..8 | 10.2: vgpr 12..13 sgpr 20..20 spill 0..0 scr 0..0 lds 4..8
+ple.cu gnorm_kernel 2 | 6.2: vgpr 9..13 sgpr 18..18 spill 0..0 scr 0..0 lds 32..64 | 10.2: vgpr 9..13 sgpr 18..18 spill 0..0 scr 0..0 lds 32..64
+ple.cu bf16_gemv_kernel 2 | 6.2: vgpr 10..11 sgpr 18..18 spill 0..0 scr 0..0 lds 0..0 | 10.2: vgpr 8..11 sgpr 18..18 spill 0..0 scr 0..0 lds 0..0
+ple.cu gate_kernel 2 | 6.2: vgpr 9..11 sgpr 21..21 spill 0..0 scr 0..0 lds 32..64 | 10.2: vgpr 9..11 sgpr 18..18 spill 0..0 scr 0..0 lds 32..64
+qsa.cu indexer_key_append_kernel 2 | 6.2: vgpr 14..18 sgpr 32..32 spill 0..0 scr 0..0 lds 0..0 | 10.2: vgpr 15..18 sgpr 32..32 spill 0..0 scr 0..0 lds 0..0
+rdna_mmvq.cu rdna_kq_chain_kernel 96 | 6.2: vgpr 58..95 sgpr 18..22 spill 0..0 scr 0..0 lds 0..0 | 10.2: vgpr 57..96 sgpr 18..26 spill 0..0 scr 0..0 lds 0..0
+rdna_mmvq.cu rdna_q6k_chain_kernel 32 | 6.2: vgpr 57..90 sgpr 18..20 spill 0..0 scr 0..0 lds 0..0 | 10.2: vgpr 60..96 sgpr 18..21 spill 0..0 scr 0..0 lds 0..0
+s2_expert_grouped.cu group_resident_ptr_kernel 1 | 6.2: vgpr 15..15 sgpr 41..41 spill 0..0 scr 0..0 lds 3088..3088 | 10.2: vgpr 43..43 sgpr 42..42 spill 0..0 scr 0..0 lds 3088..3088
+sampler.cu spec_block_rows_kernel 1 | 6.2: vgpr 17..17 sgpr 47..47 spill 0..0 scr 0..0 lds 33792..33792 | 10.2: vgpr 23..23 sgpr 43..43 spill 0..0 scr 0..0 lds 33792..33792
+sampler.cu spec_block_verify_kernel 1 | 6.2: vgpr 27..27 sgpr 80..80 spill 0..0 scr 0..0 lds 648..648 | 10.2: vgpr 25..25 sgpr 78..78 spill 0..0 scr 0..0 lds 648..648
+kernels.cu gdn_wmma_ck_prep_kernel 1 | 6.2: vgpr 120..120 sgpr 22..22 spill 0..0 scr 0..0 lds 13056..13056 | 10.2: vgpr 122..122 sgpr 22..22 spill 0..0 scr 0..0 lds 13056..13056
+kernels.cu gdn_wmma_ck_scan_kernel 1 | 6.2: vgpr 256..256 sgpr 59..59 spill 311..311 scr 1200..1200 lds 60160..60160 | 10.2: vgpr 206..206 sgpr 54..54 spill 0..0 scr 0..0 lds 60160..60160
+
+EXTRA 10.2 COMPILES (same flags; base = port 591983d9e, new = integration head 5a20770c8)
+src/prefill/gemm.cu: compiles with 10.2 (+ -I rocm-sdk-devel/include for hipblas): 5 kernels base and new, default ISA identical, max 8 VGPR, 0 spills
+src/prefill/moe_f16_kq.cu (-DGGML_USE_HIP=1 + ggml include dirs of pancake-strata-us/engine/third_party/strata-llama): 16 kernels, identical, 0 spills
+src/prefill/moe_fused_iq.cu (same ggml flags): 112 kernels, identical, 10 spilling kernels
+src/prefill/moe_mmq.cu (NO hip_compat dir and no forced cuda_runtime.h, as CMake does for ggml sources; -DGGML_USE_HIP=1, ggml include dirs, rocm-sdk-devel include for hipblas): 14 kernels base and new, identical, max 35 VGPR
+src/prefill/moe_iq4_w4a8.cu: compiles, emits no kernel (CUDA-only source, as with 6.2)
+src/kernels/cuda/qsa_pattn.cu: compiles, emits no kernel (STRATA_PATTN_BUILT is CUDA sm_60 only, by design)
+qsa_decode_attn.cu with -DSTRATA_ATTN_KV_PREFETCH=1: 71 -> 75 kernels, the 71 default kernels identical; attn_chunk_pf_kernel<0..3>: 6.2 VGPR 36..38 SGPR 38..42 spill 0 scratch 0 LDS 15872; 10.2 VGPR 39..41 SGPR 38..42 spill 0 scratch 0 LDS 15872
+
+lead/U2b-f32-clones (4b4400d52) against base, 10.2: default instruction streams identical for all kernels of sampler.cu (17), router_top10.cu (3), elementwise (19), gdn (5), ple (10), qsa (8); clones: sampler 9 new instances (sampler_kernel F32 20 VGPR, sampler_one_block F32 23..59, split/staged/coupled/spec merge 23..29 VGPR, LDS up to 34304), router_top10_f32_kernel 15 VGPR, router_top10_fast_f32_kernel 43 VGPR, silu / gdn_l2 / gdn_out_norm / gnorm / gate / bf16_gemv / indexer_key_append F32 7..18 VGPR; 0 spills and 0 scratch in every clone
+src/kernels/cuda/native_mmvq.cu: compiles with 10.2 under include/strata/hip_compat (the sdot4 / dot1-insts error of the earlier try came from the gfx906 layer include/strata/platform/hip_compat, not from the target): 1691 kernel instances base and new, default ISA identical (0 differ, 0 gone), 27 instances with spills or scratch (16 b6_mmvq_rows_kernel, 11 native_mmvq_wave_kernel), max 256 VGPR; compile takes about 40 minutes per side
