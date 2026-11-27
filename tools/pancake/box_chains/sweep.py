@@ -1605,15 +1605,19 @@ def gate_dev_select(plain, upd, turbo, tri, lossy_registry, base_path, upd_arm=N
 def gate_dev_collect(select, dirs):
     """us-gate-dev.json from the gate output dirs (verdicts.json {arm name: verdict}) and the select file: {flags: {flag: verdict}, groups: [...]}.  A PASS of a group is a PASS of each of its
     flags; any other verdict is that verdict for each flag of the group (for the turbo build only PASS counts; nothing is removed from the preset by it)."""
-    got = {}
-    for d in dirs:
+    def load(d):
         p = os.path.join(d, "verdicts.json")
-        if os.path.exists(p):
-            got.update(json.load(open(p, encoding="utf-8")))
+        return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    merged = {}
+    for d in dirs:
+        merged.update(load(d))
     flags, groups = {}, []
     for g in select.get("gates", []):
-        v = got.get(g.get("verdict_arm") or g["arm_name"])
-        groups.append({"group": g["flag"], "flags": g["flags"], "arm": g.get("verdict_arm") or g["arm_name"], "verdict": v or "NOT-RUN"})
+        va = g.get("verdict_arm") or g["arm_name"]
+        # MINUS groups all judge the arm `updated`: read the verdict of the gate dir that holds THIS group's own arm file (<arm_name>.json), not the merged dict (the last dir would win)
+        own = [d for d in dirs if os.path.exists(os.path.join(d, g["arm_name"] + ".json"))]
+        v = load(own[0]).get(va) if own else merged.get(va)
+        groups.append({"group": g["flag"], "flags": g["flags"], "arm": va, "verdict": v or "NOT-RUN"})
         if v:
             for f in g["flags"]:
                 flags[f] = v
