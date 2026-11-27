@@ -1,0 +1,12 @@
+# Port to upstream v0.2.23: owner decisions (2026-11-27)
+
+1. Scope: port ONLY the changes we kept (daily preset / kept updated arm / KEEP or adopted and not reverted, plus needed fixes). Priority 1, multiple agents.
+2. DQ_FAST: retest it. Port it, test it FIRST, drop it if it is not OK.
+   - "OK" as the assistant will apply it (existing project bar, lossy): at least +3% on the measured case, no case below -3%, and quality_gate.py verdict PASS against plain v0.2.23. The near-tie column is reported, not decisive (it also fails exact-class arms, T-960).
+3. Tuned flags: yes. Bring ours, but where upstream's tuned flags already have a key with a different value/config, keep THEIRS. Only add what they do not have.
+4. Overlaps with upstream's new kernels: ADAPT our changes to the new v0.2.23 kernels; renaming our switches is allowed.
+   How the assistant applies it:
+   - Upstream's switch names and meanings stay as they are. Where our name now means something else upstream (PF_F16), or collides, our feature gets a new name.
+   - With our switches unset, the build behaves exactly like plain v0.2.23.
+   - Adapt = build our idea on top of upstream's new kernel, not replace upstream's kernel with our old one. Where nothing of ours is left to add, drop ours and say so.
+   - Every rename is listed (old name -> new name) in the settings register, the presets and the ledger, so old ledger rows stay readable.

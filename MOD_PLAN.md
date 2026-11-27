@@ -57,6 +57,27 @@ all policy: the ECAP row gate (edit +41.7%, T-588), the router lookahead (+10%, 
 T-194). Trend rule: R&D time goes first to the track whose budget share is largest; a track is stopped after its
 tier-0 (offline) step if the replay shows < 3% of window time to win.
 
+## PRIORITY 1: port the KEPT changes to upstream v0.2.23 (owner order 2026-11-27, multiple agents; T-1182)
+
+Reports (read-only inventory, nothing built or run; "compared" marks inside): `pancake-docs/research/port-v0223/` (A tested set, B kernels, C engine, D prefill + DQ_FAST, E poly / platform, F server / tools; owner-decisions.md).
+
+Owner rules: (1) only the changes we KEPT; (2) DQ_FAST: port, test first, drop if not OK (+3% on its case, no case below -3%, quality gate PASS against plain v0.2.23; near-tie reported only); (3) tuned flags: add only what upstream's file lacks, theirs wins on a conflict; (4) adapt our changes to the new v0.2.23 kernels, renaming allowed: upstream names and meanings stay, our switches unset = plain v0.2.23, every rename listed.
+
+Base: new branch `port/v0223` = snapshot of tag v0.2.23 (`.github` as on our remote: the push token has no workflow scope). Template: `origin/updated-strata-v0.2.17` (b286e49b6, 7da571955, 07220776c, 4e28deea6, ed5129de2: engine hunks apply with offsets; one conflict, `GpuPlanSink` in expert_source.hpp).
+
+| wave | owner of files | content |
+|---|---|---|
+| 1 decode path | verify.cpp/.hpp, expert_source.cpp/.hpp, generate.cpp, native_bf16 / native_moe / native_router / verify_kernels | ECAP (lossy), ROUTE_PUBLISH, COMBINE_CPU, WAIT_FUSE, router 7/8-column instances (T-557) |
+| 1 fixes | the files of the fixes only, none of the decode-path files | sampler NaN (T-573), gdn_gate (T-576), embed grid overflow, bounded KV-stream miss list, PLE reader close, arena THP threshold, ConversationCache::put |
+| 1 AMD kernels | native_mmvq, hip_compat/intrinsics.hpp, their parity tests | RDNA_MMVQ_WAVE=3 on gfx1100, gfx11 DPP shuffle |
+| 1 DQ_FAST | dequant_bf16.cu, its parity tool | DQ_FAST with a toggle and a HIP parity registration; confirm IQ2_XS reaches Q6_K / IQ4_XS first |
+| 1 server | terminal/ | loop guard, reasoning_budget_grace, turn log, agent counters, portal / status page, disconnect fix 5.10, tools needed to gate and bench |
+| 2 engine | generate.cpp (after wave 1) | grammar T-315 (engine + server; must ship with ECAP, T-591), GPU router lookahead (T-192), ADAPT_PERSIST, --pcie-frac 0 PCIe skip (high risk), GR_RDNA_Q8 on upstream's rdna_gr.cu (lossy), hipBLASLt descriptor cache, KVA seq_start guard |
+| 2 config | configs/, tuned flags, docs, README-PANCAKE.md credits | presets on upstream names (drop our HC_Q8=0, it would switch upstream's int8 read off; re-check PF_F16, EXPDEC, RDNA_Q6K against upstream's new defaults), tuned flags add-only, frozen bench prompts |
+| 3 integration | one owner | merge, HIP gfx1100 build, ctest, parity, review; box A/B per overlap, DQ_FAST test, quality gate against plain v0.2.23, speed race |
+
+Already upstream (no code): RDNA_Q6K and the GR_RDNA family (on by default on gfx1100), POOL_FUSE_PHASES as POOL_DEP for IQ2_XS, PREFILL_EQUAL_TAIL equivalent, #6776 fix. Excluded: src/poly, src/qwen35 changes, about 95% of the kernel diff and about 447 switches (never kept), the conversation disk tier, box chains and simulators. Open for the owner: PSI_GUARD (default-on, never A/B'd), PIN_PARK_TOKENS. Known risks: v0.2.23 turns on new gfx1100 defaults (LFUSE, ATTN_MERGE_V2, HIP_FAST_DEC, IQ2_XS em0=8), so every old gain is re-measured; a clean auto-merge is unsafe (duplicate Q6K dispatch); ECAP's 9-row gate never opens without --lookup-max-t (read from code); T-1032 / T-1180 gate cause still open.
+
 ## 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):
