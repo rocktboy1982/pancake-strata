@@ -1842,6 +1842,28 @@ Ordering note: 1 and 2 need no engine code at all; 3 starts with a read-only lin
 | H: serboox HEAD_BOUND_PRUNE (two-stage verify head with a norm bound) | the lm_head kernel share of the 24.8 ms window is not in T-017 / T-020; the author never ran it | rocprof share of the head kernel, then offline how often the bound holds |
 | T1, T2, T3, T7 ROCm 10.2 bundle (side-by-side install, table 100500, hipBLASLt heuristic arm, copy batching) | nothing about 10.2 has been measured on this box; T-096 shows the size of a wrong table (1,345 against 1,850 to 1,920 tok/s, -28%) so the downside and upside of a table are not small | T1 build-vs-build screen of the SAME source on 10.0 and 10.2 (the T-815 design), long64k prompt and short decode, then T2 / T3 / T7 as arms; needs the owner's root install |
 
+STATE 2026-11-28: all 11 rows priced in W.6 below (T-1188, T-1189, T-1300 to T-1303): 1 passes (B90), 8 below 0.5%, 2 still unknown (B75, T7 prompt side).
+
+### W.6 The 11 UNKNOWN rows priced (2026-11-28, T-1188, T-1189, T-1300 to T-1303; PC only: the box was not used except one read-only copy of the 2.3 MB turn log; STATE tags for W.3)
+
+Method as W.0 (their number x our share x transfer, ledger ids cited). Point = best single estimate on the stage metric; range = what the inputs allow. Cut = 0.5%.
+
+| lead | STATE | estimate (point) | range | confidence | verdict |
+|---|---|---|---|---|---|
+| A `STRATA_PROMPT_STAGE_MEMO` | PRICED, below | 0.0% | 0 to 0.2% | high | below 0.5%: the fork memoises dropped (layer, expert) pairs that a prompt re-reads from the pack FILES in every chunk (RAM-relief packs: their 10.1K prompt, 3 layers at 46-212 s); our served log shows `file_blobs` = 0 on all 3,575 turns (arena in RAM), and a 184-token delta is one chunk, so nothing repeats (T-1189) |
+| B35 tool-boundary checkpoints, Marconi eviction | PRICED, below | 0.1% of agent time | 0 to 0.3% | medium-low (3 sessions, 58 turns of 2K+ tokens) | below 0.5%: every divergent warm turn of the log lost 50 to 1,132 tokens (8 turns, 4,474 tokens = 1.9 s of 1,410 s); a tool-boundary checkpoint can recover at most that; Marconi eviction only matters when parked states exceed the budget, and spec 128 shows 0 cold re-reads with the conversation cache (T-948) (T-1188) |
+| B36 multi-state prefix store | PRICED, below | 0.1% | 0 to 0.9% | low-medium | below 0.5%: the 8 cold re-reads of agent conversations cost 183.6 s of the 1,410 s, but every one has stack distance 0 or 1 and is already served by the 4-slot conversation cache (T-946 to T-948); what a radix store adds is a prefix shared by DIFFERENT conversations: 3,000 shared tokens x 3 first turns = 3.8 s = 0.27% (10,000 tokens = 0.9%, an upper bound: the log has no text) (T-1188) |
+| B70 TUNE + conv-cache routing (#5516, open draft) | PRICED, below | 0.0% | 0 to 0.5% | medium | below 0.5%: TUNE saves a 93-100 s restart per setting (ops, no throughput); `--conv-route` gives their +10.1% prefill / TTFT 0.522 to 0.304 s only for single-shot traffic that parks its context; ours parks only at 8,192+ tokens (preset D2): 277 of 281 fresh short agent-class turns follow a turn under 1K tokens, nothing is parked there, and their 0.7 s time to first token is the same fixed floor as a warm 50-token delta (T-810: 0.59 to 0.77 s) (T-1189) |
+| B75 Trellis "S" 2-bit quant (#3384) | BLOCKED | n/a | n/a | n/a | still unknown (needs: the box KLD run, same first step as XL1, prepared on origin/lead/XL1-XL2-prep, not redone here) |
+| B90 DDR4-3600 / FCLK 1800 | PRICED, passes (conditional, no engine code) | 1.2% decode | 0 to 3% | low | passes 0.5% if the box DIMMs run below DDR4-3600 / FCLK 1800; owner BIOS action; read-only facts and a probe tool written (T-1301) |
+| H serboox HEAD_BOUND_PRUNE | PRICED, below | 0.2% | 0 to 1.3% | low | below 0.5%: head = 337.7 MB (322 MiB, IQ4_XS, 2,560 x 248,320) = 1.4 ms of the 24.8 ms window (5.6%; 8.7% of its 15.9 ms GPU part); an exact norm bound prunes few rows, the lossy shortlist ceiling is 1.9 to 4.2% (T-691), so the exact one cannot exceed that (T-1300) |
+| T1 ROCm 10.2 beside 10.0 | PRICED, below | 0.2% | 0 to 1% | low | below 0.5% alone; it is the gate for T2, T3, T7 and the build-vs-build screen (T-1302) |
+| T2 hipBLASLt table 100500 | PRICED, below as a gain | 0.3% prompt | 0 to 2% | low | below 0.5%; but REQUIRED before any 10.2 use: no table = -28% prompt (T-096), the 100401 file cannot load on 10.2 (T-1302) |
+| T3 hipBLASLt heuristic arm | PRICED, below | 0.1% prompt | 0 to 1.5% | low | below 0.5% (bounded by T2's headroom) (T-1302) |
+| T7 copy batching on 10.2 | UNKNOWN stays (prompt side) | 0.3% prompt, 0.1% decode | 0 to 2% prompt | low | still unknown (needs: the PROMPT rows of the T-919 stdout `/home/dan/auto-runs/winG-149-pf-copy-batch.stdout` (never read), then a 10.2 build) (T-1302) |
+
+Totals: 1 passes (B90, hardware, conditional), 8 below, 2 still unknown (B75 blocked on the box KLD run, T7 prompt side). The whole ROCm 10.2 bundle (T1 + T2 + T3 + T6 + T7) adds to about 0.9% prompt and 0.3% decode at the points above (0.35% of agent turn time): it is worth a build-vs-build screen only when the owner installs 10.2 for other reasons. Nothing was coded under rule 8: the one row that passes needs no engine code. Measurement recipes for the rows that stay open are in T-1303.
+
 ### W.4 NOT WORTH TRYING NOW (21 rows on 20 lines, because H L1092 and L8 are one idea; point estimate < 0.5%; the number is recorded)
 
 Metric: D = decode tok/s, P = prompt tok/s. "x" = share, probability.
