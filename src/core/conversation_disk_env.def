@@ -447,6 +447,7 @@ STRATA_ENV("STRATA_ATTN_VWIN_ROWS", Speed, "LEADS.md Part O O8: 4 queries a veri
 STRATA_ENV("STRATA_QSA_SPLIT_GRID", Speed, "LEADS.md Part O O9: the QSA decode chunk pass with about N workgroups in all, each block running several 64-cell chunks; bitwise (qsa_merge_daily_parity chunk kernel 4)")
 STRATA_ENV("STRATA_PERSIST_LAYER", Speed, "LEADS.md Part O O7: reserved, read by persist_launch.hpp, the decode loop does not launch a persistent layer yet (scheduling only when wired: same bits)")
 STRATA_ENV("STRATA_GDN_SNAP_IN_CHUNK", Speed, "LEADS.md Part O O6: reserved, read by gdn_snap.hpp, the prompt loop does not plan in-chunk snapshots yet (same state bytes at the checkpoint when wired)")
+STRATA_ENV("STRATA_VERIFY_SHARED_SCAN", Speed, "LEADS.md Part V row 6 (L3 + O8): verify-window attention, four rows a block over the union of their chunk lists, each cell K/V read once; bitwise (qsa_shared_scan_parity)")
 STRATA_ENV("STRATA_ATTN_VWIN", Speed, "LEADS.md A50 verify-window attention: two queries a chunk block, a shared pool row K/V read once; bitwise (qsa_merge_daily_parity chunk kernel 3)")
 STRATA_ENV("STRATA_ATTN_MERGE_BOUND", Speed, "bitwise: merge stops at the last filled chunk (android-imdad caa9b00115)")
 STRATA_ENV("STRATA_ATTN_MERGE_V2", Speed, "bitwise: documented (docs/README/code comment/parity test)")
