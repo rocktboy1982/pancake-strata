@@ -117,9 +117,18 @@ def short_name(mangled: str) -> str:
     return "::".join(parts[-2:]) if parts else mangled
 
 
-def compile_command(src: Path, clang: str, rocm: str | None, asm_out: Path, defs=(), includes=(), cflags=()) -> list:
+def compat_dir(src: Path, root: Path | None = None) -> Path:
+    """The CUDA-name compat header directory a source compiles against.  The RDNA sources (rdna_*) are built on the RDNA branch of the real HIP build
+    with include/strata/hip_compat (cmake/hip_backend.cmake, STRATA_HIP_COMPAT_INCLUDE_DIR); the gfx906 layer include/strata/platform/hip_compat defines
+    STRATA_HIP_GFX906 and compiles their kernels out, which left the device-only table EMPTY.  Every other source keeps the platform layer as before.
+    --compat DIR overrides both."""
+    inc = (root or ROOT) / "include" / "strata"
+    return inc / "hip_compat" if Path(src).name.startswith("rdna_") else inc / "platform" / "hip_compat"
+
+
+def compile_command(src: Path, clang: str, rocm: str | None, asm_out: Path, defs=(), includes=(), cflags=(), compat: Path | None = None) -> list:
     inc = ROOT / "include"
-    compat = inc / "strata" / "platform" / "hip_compat"
+    compat = Path(compat) if compat else compat_dir(src)
     cmd = [clang, "-x", "hip", "--offload-arch=gfx1100", "--offload-device-only"]
     if rocm:
         cmd.append(f"--rocm-path={rocm}")
@@ -130,10 +139,10 @@ def compile_command(src: Path, clang: str, rocm: str | None, asm_out: Path, defs
     return cmd
 
 
-def analyse(src: Path, clang: str, rocm: str | None, tmp: Path, defs=(), includes=(), cflags=()) -> tuple:
+def analyse(src: Path, clang: str, rocm: str | None, tmp: Path, defs=(), includes=(), cflags=(), compat: Path | None = None) -> tuple:
     """-> ({kernel: row}, error text or None).  row = resources + {"instr", "sha1", "short"}; a kernel without assembly digest keeps its resources."""
     asm_out = tmp / (src.stem + ".s")
-    p = subprocess.run(compile_command(src, clang, rocm, asm_out, defs, includes, cflags), capture_output=True, text=True, errors="replace")
+    p = subprocess.run(compile_command(src, clang, rocm, asm_out, defs, includes, cflags, compat), capture_output=True, text=True, errors="replace")
     res = parse_remarks(p.stderr)
     if p.returncode != 0 and not res:
         err = [l for l in p.stderr.splitlines() if "error" in l][:3]
@@ -197,6 +206,7 @@ def main(argv=None) -> int:
     ap.add_argument("--define", action="append", default=[], help="extra -D (repeatable)")
     ap.add_argument("--cflag", action="append", default=[], help="extra compiler flag, written --cflag=-O1 (repeatable; later flags win, so -O1 overrides the default -O3)")
     ap.add_argument("--include", action="append", default=[], help="extra -I (repeatable): iq_kernels.cu needs the ggml include directory, which only the box has")
+    ap.add_argument("--compat", help="compat header directory for every source (default: include/strata/hip_compat for rdna_* sources, include/strata/platform/hip_compat for the rest)")
     ap.add_argument("--out", help="write the table as JSON")
     ap.add_argument("--update", help="write/overwrite this baseline JSON")
     ap.add_argument("--check", help="compare with this baseline JSON")
@@ -214,7 +224,7 @@ def main(argv=None) -> int:
     tmp.mkdir(parents=True, exist_ok=True)
     rows, errors = {}, {}
     for s in srcs:
-        r, err = analyse(s, clang, rocm, tmp, a.define, a.include, a.cflag)
+        r, err = analyse(s, clang, rocm, tmp, a.define, a.include, a.cflag, a.compat)
         if err:
             errors[str(s)] = err
             print(f"ERROR {s}: {err}", file=sys.stderr)
