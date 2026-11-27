@@ -1,4 +1,5 @@
 """Tests for kernel_resources.py: parser, digest and the regression rule on fixed text (no compiler, no GPU) (LEADS.md Part O O1 / O2)."""
+import os
 import sys
 from pathlib import Path
 
@@ -210,3 +211,42 @@ def test_repeat_clean_and_differing(tmp_path):
 def test_repeat_records_compile_errors(tmp_path):
     r = K.repeat_check(Path("x.cu"), 2, "clang", None, tmp_path, run=lambda *a: ({}, "clang exit 1"))
     assert r["errors"] == ["clang exit 1", "clang exit 1"] and r["differ"] == []
+
+
+def test_rdna_sources_take_the_hip_compat_dir_others_the_platform_layer():
+    """Fake source + fake compiler: the -I that goes first and the -include header name the real HIP layer for rdna_* only (the gfx906 layer left
+    the rdna_* device-only table empty); --compat overrides."""
+    inc = K.ROOT / "include" / "strata"
+    for name, want in (("rdna_mmvq.cu", inc / "hip_compat"), ("rdna_gr.cu", inc / "hip_compat"), ("native_mmvq.cu", inc / "platform" / "hip_compat"),
+                       ("sampler.cu", inc / "platform" / "hip_compat")):
+        cmd = K.compile_command(Path("src/kernels/cuda") / name, "fake-clang", None, Path("o.s"))
+        assert cmd[0] == "fake-clang"
+        first_i = next(a for a in cmd if a.startswith("-I"))
+        assert first_i == f"-I{want}", (name, first_i)
+        assert cmd[cmd.index("-include") + 1] == str(want / "cuda_runtime.h")
+        assert f"-I{inc.parent}" in cmd
+    cmd = K.compile_command(Path("rdna_x.cu"), "fake-clang", None, Path("o.s"), compat=Path("/x/compat"))
+    assert "-I/x/compat" in cmd or f"-I{Path('/x/compat')}" in cmd
+
+
+def test_analyse_passes_the_rdna_compat_dir_to_the_compiler(tmp_path, monkeypatch):
+    """The fake compiler records its command line and prints a remark; the table is non-empty and the command carries hip_compat for an rdna_ source."""
+    src = tmp_path / "rdna_fake.cu"
+    src.write_text("// fake\n")
+    seen = {}
+
+    class P:
+        returncode = 0
+        stderr = (f"rdna_fake.cu:1:1: remark: Function Name: _Z4fakev {TAG}\n"
+                  f"rdna_fake.cu:1:1: remark:     VGPRs: 12 {TAG}\n")
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        Path(cmd[cmd.index("-o") + 1]).write_text("_Z4fakev:\n\ts_endpgm\n.Lfunc_end0:\n")
+        return P()
+
+    monkeypatch.setattr(K.subprocess, "run", fake_run)
+    rows, err = K.analyse(src, "fake-clang", None, tmp_path)
+    assert err is None and rows and next(iter(rows.values()))["vgprs"] == 12
+    assert any(a.endswith("include" + os.sep + "strata" + os.sep + "hip_compat") for a in seen["cmd"] if a.startswith("-I"))
+    assert not any("platform" in a for a in seen["cmd"] if a.startswith("-I"))
