@@ -2582,6 +2582,9 @@ if(STRATA_BUILD_TESTS)
   add_executable(ple_warm_test src/program/ple_warm_test.cpp)   # MOD_PLAN.md section 6 item 50: STRATA_PLE_WARM
   target_include_directories(ple_warm_test PRIVATE include)
   add_test(NAME ple_warm_test COMMAND ple_warm_test)
+  add_executable(ple_admit_test tests/program/ple_admit_test.cpp)   # LEADS.md Part W B99: STRATA_PLE_ADMIT_GATHER whole-prompt gather
+  target_include_directories(ple_admit_test PRIVATE include)
+  add_test(NAME ple_admit_test COMMAND ple_admit_test)
   add_executable(free_settle_test src/program/free_settle_test.cpp)   # LEADS.md Part P L5: STRATA_FREE_SETTLE_MS
   target_include_directories(free_settle_test PRIVATE include)
   add_test(NAME free_settle_test COMMAND free_settle_test)
@@ -4307,6 +4310,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
     ckpt_stride_test
     swap_budget_paired_test swap_grace_test kept_count_test mtp_slots_test
     ple_warm_test
+    ple_admit_test
     free_settle_test
     copy_lane_test
     session_keep_root_test

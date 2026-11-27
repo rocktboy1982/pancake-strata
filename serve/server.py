@@ -70,6 +70,8 @@ from serve import runconfig  # noqa: E402
 from serve import park_divergence  # noqa: E402
 from serve import request_capture  # noqa: E402
 from serve import async_stream  # noqa: E402
+from serve import parse_cache  # noqa: E402  (STRATA_PARSE_CACHE, default off)
+from serve import turn_timing  # noqa: E402  (STRATA_TURN_TIMING, default off)
 from serve.prompt_normalize import normalize_prompt_newlines, prompt_nl_normalize_enabled  # noqa: E402
 from serve.webfiles import subtree_file as web_subtree_file  # noqa: E402
 from strata_control import engine_component  # noqa: E402
@@ -5303,6 +5305,7 @@ class Service:
         # same ids as a full encode: tools/strata_tokenizer.py PromptEncoder).  Tokenizers without resume points
         # encode in full.
         self.prompts = None
+        self.parse_cache = None                           # STRATA_PARSE_CACHE=1 (default off): serve/parse_cache.py, made on first use
         if hasattr(tokenizer, "encode_marked") and hasattr(tokenizer, "max_special_len"):
             from strata_tokenizer import PromptEncoder
             # one kept prompt per conversation the engine's cache can hold (--conversation-cache-slots); the
@@ -6628,6 +6631,8 @@ class Service:
                           "decode_tok_s": h.get("decode_tok_s"), "hit_rate": h.get("hit_rate"),
                           "drafts_offered": h.get("drafts_offered"), "drafts_accepted": h.get("drafts_accepted"),
                           "finish": h.get("finish")})
+            if h.get("turn_timing"):                    # STRATA_TURN_TIMING=1 only
+                turns[-1]["turn_timing"] = turn_timing.rounded(h["turn_timing"])
         return turns
 
     def render_prompt(self, messages, tools, kwargs) -> str:
@@ -6674,6 +6679,17 @@ class Service:
         A control token's text (<|im_start|>, <|im_end|>, <|endoftext|>, ...) inside a message is text as well: only
         the control tokens the template writes are control tokens.  `store=False` (a token count) reuses the kept
         prompts without adding or replacing one."""
+        memo = None
+        if parse_cache.enabled():                       # STRATA_PARSE_CACHE=1 (default off): the same request again is not re-rendered
+            if self.parse_cache is None:
+                self.parse_cache = parse_cache.ParseCache()
+            memo = parse_cache.key_of(messages, tools, kwargs, self._parse_cache_context())
+            if memo is not None:
+                hit = self.parse_cache.get(memo, store)
+                if hit is not None:
+                    return hit
+        timing = turn_timing.enabled()                  # STRATA_TURN_TIMING=1 (default off, log only)
+        t0 = time.perf_counter() if timing else 0.0
         if getattr(self, "canonical_tools", False):   # opt-in (Speedy 2bc7a7e06f71): tools in a stable order
             tools = canonical_tools(tools)
         marked, marked_tools, changed = mark_think_literals(messages, tools, self.literals)
@@ -6681,10 +6697,25 @@ class Service:
         plain = ()
         if changed:
             prompt, plain = unmark_think_literals(prompt, self.literals)
+        if timing:
+            t1 = time.perf_counter()
+            turn_timing.add("render_ms", t1 - t0)
         if self.prompts is not None:            # #567: only what follows the last special shared with a recent prompt
-            return self.prompts.encode(prompt, plain, store)
-        return self.tok.encode(prompt, parse_special=True, plain=plain) if plain else \
-            self.tok.encode(prompt, parse_special=True)
+            ids = self.prompts.encode(prompt, plain, store)
+        else:
+            ids = self.tok.encode(prompt, parse_special=True, plain=plain) if plain else                 self.tok.encode(prompt, parse_special=True)
+        if timing:
+            turn_timing.add("encode_ms", time.perf_counter() - t1)
+        if memo is not None:
+            self.parse_cache.put(memo, ids, store)
+        return ids
+
+    def _parse_cache_context(self) -> tuple:
+        """What besides the request the render and the encode read (serve/parse_cache.py): a change is a miss."""
+        return (self.family, hashlib.sha256(self.template.source.encode("utf-8", "replace")).hexdigest()
+                if hasattr(self.template, "source") else id(self.template), id(self.tok),
+                self.prompts is not None, bool(getattr(self, "effort_end", False)),
+                bool(getattr(self, "canonical_tools", False)), repr(self.literals), parse_cache.env_state())
 
     @contextlib.contextmanager
     def _turn(self, cancel=None):
@@ -6738,6 +6769,8 @@ class Service:
     def forget_prompt(self, ids):
         if self.prompts is not None:
             self.prompts.forget(ids)
+        if self.parse_cache is not None:
+            self.parse_cache.forget(ids)
 
 
     def prepare(self, messages, tools, kwargs, max_new=None, force=None, req=None, cancel=None):
@@ -6788,6 +6821,9 @@ class Service:
             req.pop("_loop_behaviour", None)
             req.pop("_loop_finish", None)
             req.pop("_agent_counters", None)
+            req.pop("_turn_timing", None)
+            if turn_timing.enabled() and turn_timing.current() is not None:   # STRATA_TURN_TIMING=1 (default off)
+                req["_turn_timing"] = turn_timing.current()
             if agent is not None:
                 req["_agent_counters"] = agent
             if guarded and behaviour:                    # (item 33: the answer's done["loop_guard"] lines)
@@ -8221,6 +8257,10 @@ class Service:
                                     self.history[-1]["think_margins"] = ent.margins
                             # A21: the temperature the request asked for (null: the request sent none)
                             self.history[-1]["temperature"] = (sampling or {}).get("temperature")
+                            tt = (sampling or {}).get("_turn_timing") if turn_timing.enabled() else None
+                            if tt is not None:           # STRATA_TURN_TIMING=1: the dict itself, so the response time added later shows
+                                self.history[-1]["turn_timing"] = tt
+                                print(turn_timing.line(tt, request_id), flush=True)
                             self._write_turn_log(self.history[-1], thinking_n, max_new,
                                                  self.request_effort(sampling) if thinking else None,
                                                  (sampling or {}).get("_agent_counters")
@@ -9400,7 +9440,12 @@ def make_handler(svc: Service):
                     for key in ("error", "usage", "timings"):
                         if key in obj:
                             self.record[key] = obj[key]
-            body = json.dumps(obj, ensure_ascii=False).encode()
+            if turn_timing.enabled():                  # STRATA_TURN_TIMING=1 (default off)
+                t_resp = time.perf_counter()
+                body = json.dumps(obj, ensure_ascii=False).encode()
+                turn_timing.add("response_ms", time.perf_counter() - t_resp)
+            else:
+                body = json.dumps(obj, ensure_ascii=False).encode()
             # 5.10: the response is complete; a client may close right after its last Content-Length byte, so the
             # watcher retires first (a failed send still reaches do_POST's own disconnect handling)
             if self.watch_done is not None:
@@ -10310,9 +10355,15 @@ def make_handler(svc: Service):
                 warm_req = prefill_warm.is_warm(req, self.headers)
                 if not warm_req:
                     prefill_warm.GATE.note_real()        # a real request: the warms still queued give their place up
+            timing = turn_timing.enabled()               # STRATA_TURN_TIMING=1 (default off, log only)
+            if timing:
+                turn_timing.begin()
+                t_parse = time.perf_counter()
             req = svc.with_shared(req, "openai")
             bias_api.normalize(req.get("logit_bias"), len(getattr(svc.tok, "tokens", ())) or None)
             messages, tools, kw = openai_to_messages(req, svc.reasoning_keeper)
+            if timing:
+                turn_timing.add("parse_ms", time.perf_counter() - t_parse)
             require_messages(messages)                # an empty conversation is a 400, as OpenAI answers it, not a reply to nothing
             self._no_local_images(messages)
             if tool_choice_of(req.get("tool_choice"))[0] == "none":   # as the Responses route: no tools are offered
@@ -10400,6 +10451,11 @@ def make_handler(svc: Service):
                 for c in chunks:
                     if c is None:
                         self.wfile.write(b": keep-alive\n\n")      # an SSE comment: clients ignore it
+                    elif timing:
+                        t_resp = time.perf_counter()
+                        payload = b"data: " + json.dumps(c, ensure_ascii=False).encode() + b"\n\n"
+                        turn_timing.add("response_ms", time.perf_counter() - t_resp)
+                        self.wfile.write(payload)
                     else:
                         self.wfile.write(b"data: " + json.dumps(c, ensure_ascii=False).encode() + b"\n\n")
                     self.wfile.flush()
@@ -10614,9 +10670,15 @@ def make_handler(svc: Service):
 
         def _anthropic(self, req):
             svc.load()
+            timing = turn_timing.enabled()               # STRATA_TURN_TIMING=1 (default off, log only)
+            if timing:
+                turn_timing.begin()
+                t_parse = time.perf_counter()
             req = svc.with_shared(req, "anthropic")
             mark_side_query(req)                              # STRATA_SIDE_QUERY_ONESHOT (default off)
             messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked, svc.reasoning_keeper)
+            if timing:
+                turn_timing.add("parse_ms", time.perf_counter() - t_parse)
             self._no_local_images(messages)
             callable_tools, deferred = anthropic_tools(req)     # #4663: the deferred tools are callable, unlisted
             if tool_choice_of(req.get("tool_choice"))[0] == "none":   # Anthropic's {"type": "none"}: no tools offered
@@ -10646,6 +10708,13 @@ def make_handler(svc: Service):
                 for item in events:
                     if item is None:
                         self.wfile.write(b": keep-alive\n\n")
+                    elif timing:
+                        name, e = item
+                        t_resp = time.perf_counter()
+                        payload = f"event: {name}\n".encode() + b"data: " + \
+                            json.dumps(e, ensure_ascii=False).encode() + b"\n\n"
+                        turn_timing.add("response_ms", time.perf_counter() - t_resp)
+                        self.wfile.write(payload)
                     else:
                         name, e = item
                         self.wfile.write(f"event: {name}\n".encode() + b"data: " +
