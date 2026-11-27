@@ -1768,4 +1768,120 @@ File:line references come from a read-only subagent's report (OUR code read; not
 - #4 S9 tail chunk: STATE 2026-11-27: CODED on lead/S6-S9-S12 as `STRATA_PREFILL_NO_TAIL_CHUNK=1` (default off, chunk planner only, T-1207, spec 256; the switch is not STRATA_PF_TAIL_MERGE). Comparison before that: PARTLY PRESENT (compared). Chunks are one size with the remainder last (`chunk_lengths`, include/strata/program/prefill_plan.hpp ~160); a short last chunk is staged. Default-off defences exist: `STRATA_PREFILL_EQUAL_TAIL` (min chunk 8192, so no help at 972 tokens), `balanced_chunk`, `STRATA_PREFILL_CPU_SHARE`. The `n-1` cut always makes the last token its own segment. No tail-anchor / span-first equivalent. Port: prefill_plan.hpp, generate.cpp:20982-21030; switch STRATA_PF_TAIL_MERGE; first a host chunk-plan unit test, then TTFT at long1k and long3k. Gain only on cold prompts whose cut leaves a small staged chunk.
 - #5 Q1 read-while-typing: STATE 2026-11-27: the endpoint is CODED on lead/Q1-Q2-Q5 (`POST /v1/prefill`, web trigger, cancel of a queued warm, stable prefix = common prefix minus one token; switch `STRATA_PREFILL_TYPING`, default off, T-1220), not STRATA_PREFILL_WARM. Comparison before that: PARTLY PRESENT, endpoint missing (compared). Prefix and checkpoint cache, pin (`strata_prefix` to `pin=N`), a prefill-only GEN line exist (serve/server.py:2503, 3006, 1988-1994, 3106-3109). Missing: the `/v1/prefill` route, the web UI trigger (serve/web/app.js), cancelling a queued warm, the stable-prefix computation (state cannot rewind: common prefix minus one token). Switch STRATA_PREFILL_WARM. Interactive web chat only; API and agent clients gain nothing. Measure as TTFT of the full prompt after a 3K-token warm against a cold control.
 
+<<<<<<< HEAD
 Suggested start (written before the leads were merged): #4's host chunk-plan unit test and #3's switch. Both are coded now (see the STATE column); the box batch runbook is `tools/pancake/box_chains/bench-batch-leads.v2.sh`.
+=======
+Suggested start: #4's host chunk-plan unit test (no box time) and #3's switch.
+
+## Part W: inventory and estimates for the leads outside the top 20 (owner order 2026-11-27, T-1140; assessment only, nothing coded, built or run; the box was not touched)
+
+Owner order: "for the rest of the leads assess how many are remaining and what can be used by us and estimate gains; if below 0.5% then not worth trying right now". Every number below is `[derived]` from LEADS.md text and TEST_LEDGER.md rows; none is measured here. The Linux box was not used.
+
+### W.0 Definitions, method, caveats
+
+- Inventory = every table row of LEADS.md section 0 and Parts A to U that names a lead (812 rows; there is no Part M; Part V is the top 20 itself and is not counted). A row is one lead as written; the same idea can sit in two Parts (for example the GDN chunk-64 idea is A31, B42, E, L6 and S5), so rows are not unique ideas.
+- Status as written, folded into six classes:
+  - top 20: the entry is in the Part V shortlist (20 entries, 27 lead ids: O3 O5 O8 O9, P L1 L3 L4 L9, Q1 Q2 Q3 Q5 Q7, S2 S4 S7 S9 S10 S11 S12 S13, U3 U6 U7 U8, XL1 XL2).
+  - ours: already coded (a switch or tool exists in src / tools / serve; the "in our src" column names it, or the row says CODED / HAVE / already) or adopted. Whether a coded switch works is NOT re-assessed here: its test is the flag screen (T-1001, T-1027) and the queued specs.
+  - closed: rejected, measured negative or dropped (T-ids named in the row or in the Closed-questions lists), parked (two GPUs, other hardware), or not applicable (other model, other quant format, RDNA4, Windows, Instinct).
+  - evidence / method: a fact table row, a test method, a diagnostic or a study with no direct speed gain (for example T9 to T13, U1, U4).
+  - non-speed: correctness, ops, build or hygiene rows.
+  - REMAINING = not coded, not closed, not top 20, with a speed claim. These are the leads this Part prices.
+- Gain = (stage gain the author measured, source named) x (share of OUR stage time from the ledger) x (probability it transfers to this box, 0..1). Stage shares used: short decode window 24.8 ms = 15.9 GPU / 5.2 CPU / 2.2 other, edit window 37.4 ms = 15.8 / 17.4 / 2.5 + 1.7 (MOD_PLAN.md section 1; T-017); GPU kernel time shares (T-020, T-029): combine_cpu spin 38.3%, rdna_kq about 10%, expdec_gu + native_down about 13%, gr_fused 5.6%, bf16 mmvf 5.1%, QSA attention 3.0% + scores 1.4%; GPU waiting for the CPU rows 31% of kernel time (T-021); served agent time 40% prompt / 56% decode / 4% other, mean turn 4.1 s, prompt_ms p50 736 ms (T-627); launch cost 2.7 to 3.0 us per dependent node (T-809); F16 prompt-expert kernel about half of prefill (U5 row, T-820); GDN 11.9% of prefill (A31 row).
+- The cut is applied to the point estimate on the STAGE metric the lead acts on (decode tok/s, prompt tok/s, or turn time for host overhead), the quantity the screens measure. The column "turn" gives the same number scaled to served agent time (decode x 0.56, prompt x 0.40); on that stricter reading two of the four WORTH rows below (B99, U5) fall under 0.5% as well (the owner can flip the reading: nothing here is coded).
+- Measured negatives lower the estimates: always-on copies negative (T-528, T-806), swap budget bytes are not the lever (T-199, T-248: 16 / 64 / 96 swaps within noise), launch fusions and kernel switches read as noise (T-604, T-612, T-614, T-616), lookahead prefetch 0.97x (T-190), no offline cache policy beats our tier (T-669: tier 81.17% hit against 78.9 to 80.0%), lossy stand-in family REJECT (T-961).
+- Box caveat: the shares come from the 5700G / PCIe 3.0 era ledger rows (T-017, T-020, T-021, T-627); the 5950X / PCIe 4.0 box changes the odds for anything host- or link-bound, and the box shows slow states (T-1006, T-1027) that make any gain under about 3% unreadable in a screen. Confidence is therefore low for every row.
+
+### W.1 Counts
+
+| Part | rows | top 20 | ours (coded / have) | closed / rejected / not applicable | evidence / method | non-speed | REMAINING |
+|---|---|---|---|---|---|---|---|
+| Section 0 (2026-11-15 additions) | 31 | 0 | 27 | 2 | 2 | 0 | 0 |
+| A fork research | 129 | 0 | 111 | 3 | 11 | 3 | 1 |
+| B engine-speed families | 147 | 0 | 103 | 24 | 3 | 6 | 11 |
+| C unported academic | 74 | 0 | 69 | 2 | 3 | 0 | 0 |
+| D hardware / platform | 63 | 0 | 42 | 5 | 16 | 0 | 0 |
+| E avalon / literature | 88 | 0 | 64 | 8 | 16 | 0 | 0 |
+| F avalon upgrades, prose gap, window overhead | 96 | 0 | 69 | 17 | 4 | 4 | 2 |
+| G placement statistics | 9 | 0 | 2 | 7 | 0 | 0 | 0 |
+| H fork scan 2026-11-16 | 18 | 0 | 9 | 6 | 1 | 0 | 2 |
+| I BigMoeOnEdge | 15 | 0 | 8 | 6 | 0 | 0 | 1 |
+| J kindi | 9 | 0 | 7 | 1 | 0 | 1 | 0 |
+| K Tensward | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| L rdna3-int4 | 20 | 0 | 13 | 1 | 3 | 0 | 3 |
+| N kvcached | 8 | 0 | 3 | 3 | 1 | 0 | 1 |
+| O caminus | 14 | 4 | 9 | 0 | 0 | 0 | 1 |
+| P hipfire | 15 | 4 | 8 | 2 | 1 | 0 | 0 |
+| Q Strata-HotRod | 14 | 5 | 0 | 6 | 1 | 0 | 2 |
+| R EXL3 / QTIP | 10 | 2 | 0 | 3 | 4 | 0 | 1 |
+| S radiance | 16 | 8 | 0 | 6 | 0 | 0 | 2 |
+| T ROCm 10.x | 26 | 0 | 2 | 6 | 9 | 2 | 7 |
+| U radiance-rdna3 | 9 | 4 | 0 | 0 | 2 | 1 | 2 |
+| total | 812 | 27 | 547 | 108 | 77 | 17 | 36 |
+
+Reading: 812 rows; 27 ids are in the top 20; 547 are already ours; 108 closed; 77 evidence / method; 17 non-speed; 36 REMAINING. Of the 36: WORTH A TRY 4, NOT WORTH NOW 21, UNKNOWN 11 (unknowns are counted in neither of the other two). The classifier for Parts A to K reads the "in our src" column (a file reference = ours); Parts L to U were mapped by hand from the row's own status words; about 15 rows in A to K were corrected by hand (listed in W.5). A different reading of "ours" or "closed" moves a few rows, not the order of magnitude. 18 of the 547 coded rows say outright that they are untested or not run (Parts L, N, O, P): they wait for the box, not for this assessment.
+
+Remaining by id: A (the STAGE_MEMO row in Part A, line "STRATA_PROMPT_STAGE_MEMO"), B12 B35 B36 B45 B70 B75 B88 B90 B99 B100 B140, F (keep-alive #30492, `hipStreamWaitValue32` item 16), H (dardeaw fp16-KV prompt attention, serboox HEAD_BOUND_PRUNE), I3, L8 L9 L11 (Part L), N2, O10, Q4 Q11, XL7, S3 S8, T1 T2 T3 T7 T8 T14 T17, U2 U5.
+
+### W.2 WORTH A TRY (point estimate >= 0.5%), ranked by estimate / effort
+
+Each gets a default-off switch if it is ever coded (rule 8); the owner explicitly allows skipping below 0.5%, so the NOT WORTH rows are a measured-by-estimate skip with the number recorded, not a silent one.
+
+| rank | lead | applicable here | mechanism | gain = stage gain x our share x transfer | range / point / confidence | turn | cost and switch |
+|---|---|---|---|---|---|---|---|
+| 1 | T14 power profile COMPUTE + socket limit (host setting) | yes (RX 7900 XT, performance level already `high`, active profile BOOTUP_DEFAULT per the T14 row) | keep GFXCLK from dropping in the GPU idle gaps of a bursty window | 0 to 5% decode (T14 row, `[derived]`, no evidence) x 0.5 (GPU idle gaps: wait_flag 31% of kernel time T-021, gaps over 1 ms 14% of wall T-020) x 0.4 (clocks already held `high`; T-1006 slow/fast box states suggest the clock state matters) | 0 to 5%, point 1.0% decode, confidence low | 0.6% | no code; owner root commands (`pp_power_profile_mode`), 1 h box A B B A on short / edit / long64k with the run receipt (P L9); no engine switch |
+| 2 | B88 per-turn host overhead (`t_parse`, `t_render`, `t_encode`) | yes (serve/ is Python) | time the three stages, cache what repeats (render and encode of the unchanged prefix) | stage = served turn; ceiling = the measured "other" 4% of agent time (T-627: 1,410 s over 341 turns, about 0.17 s a turn; B88 says 60 to 300 ms of Python) x 0.4 recoverable x 0.6 (PromptEncoder already caches part, Part 0 row) | 0.2 to 1.6%, point 0.9% of turn time, confidence low-medium | 0.9% | about 80 lines in serve/server.py (+ a unit test), no box time: replay on a recorded turn log; first step log-only `STRATA_TURN_TIMING=1`, then `STRATA_PARSE_CACHE=1` |
+| 3 | B99 PLE gather at request admission, multi-threaded (+ the PLE host read) | with changes (PLE shard on SSD, T-274 mmap row) | do the per-layer-embedding row gather once at admission on several threads instead of per chunk | PLE host share of a long cold prompt about 10% (T-274: PLE host 4.3 s in a 42.9 s TTFT, RTX 3060) x 0.25 recoverable (mmap recovered 1.0 s of 4.3, T-274) x 0.5 (arena in RAM, `STRATA_PLE_WARM` coded, PCIe 4.0 box) | 0 to 3%, point 1.0% on cold prompts of 16K tokens or more, confidence low | 0.2% | step 0 free: read the PLE host line of `STRATA_PREFILL_TIMING` on long64k; code about 120 lines in src/core/ple_reader.cpp and src/program/generate.cpp, switch `STRATA_PLE_ADMIT_GATHER=1`; 0.5 h box screen (long32k, long64k) |
+| 4 | U5 ablation ladder for the F16 prompt-expert kernel (3 bench-only macros) | yes (bench target only, results wrong by design) | apportion kernel time into staging loads, LDS reads and WMMA, then decide whether any tile work can pay | their exposed staging 15 to 18% (W46, U5 row) x 0.5 (kernel share of prefill) x 0.3 recoverable (ten variants refused on their side; ours T-801, T-917, T-880 found nothing) x 0.5 transfer | 0 to 3%, point 1.1% prompt, confidence low (a result under 5% of the kernel closes it, as the row says) | 0.45% | about 150 lines, src/prefill/moe_fused_iq.cu (`STRATA_ABL_NO_STAGE_LOAD`, `STRATA_ABL_NO_LDS_READ`, `STRATA_ABL_NO_MMA`, never set in the engine target) + one micro-benchmark target; about 2 h box; run U1's census first for instruction counts |
+
+Ordering note: 1 and 2 need no engine code at all; 3 starts with a read-only line; 4 is the only one that is a kernel project, and the row itself says to stop under 5%.
+
+### W.3 UNKNOWN (no number can be derived from our ledger; not counted as worth or not worth)
+
+| lead | why unknown | the measurement that settles it |
+|---|---|---|
+| A: `STRATA_PROMPT_STAGE_MEMO` (+14 to 20% short turns, gfx906) | the row says what it is called, not what it memoises; "left" since 2026-11-15 | read the fork commit; then split `prompt_ms` (p50 736 ms, T-627) of a 184-token delta into staging and compute with `STRATA_PREFILL_TIMING` |
+| B35 tool-boundary checkpoints + Marconi eviction (TTFT -71% on SWE traces) | the served turn log is thin (T-627: 341 agent turns, reused share mean 0.139) and T-948 was aborted | `replay_turns.py` on a recorded agent session with checkpoints at tool boundaries against the current kinds |
+| B36 multi-state prefix store (radix / TTL) | single-slot serving; value depends on how often a turn returns to an earlier conversation | offline: for every cold turn in the turn log, does its prefix match an earlier conversation of the last N turns (no box) |
+| B70 per-request TUNE + conversation-cache routing by traffic shape (#5516) | no number in the sources | read the upstream PR text, then decide |
+| B75 Trellis "S" 2-bit quant (#3384) | quality per byte unknown; format change | engine-free KLD against IQ2_XS, the same first step as XL1 |
+| B90 DDR4-3600 / FCLK 1800 + STREAM | the 5950X box's memory speed is not in the ledger (5700G number 33 GB/s no longer applies); up to 1.1x on the CPU part (5.2 of 24.8 ms short, 17.4 of 37.4 ms edit) would be 0 to about 2% decode | read-only `dmidecode -t memory` and a STREAM read run on the box (owner or a box job; no ssh from this session) |
+| H: serboox HEAD_BOUND_PRUNE (two-stage verify head with a norm bound) | the lm_head kernel share of the 24.8 ms window is not in T-017 / T-020; the author never ran it | rocprof share of the head kernel, then offline how often the bound holds |
+| T1, T2, T3, T7 ROCm 10.2 bundle (side-by-side install, table 100500, hipBLASLt heuristic arm, copy batching) | nothing about 10.2 has been measured on this box; T-096 shows the size of a wrong table (1,345 against 1,850 to 1,920 tok/s, -28%) so the downside and upside of a table are not small | T1 build-vs-build screen of the SAME source on 10.0 and 10.2 (the T-815 design), long64k prompt and short decode, then T2 / T3 / T7 as arms; needs the owner's root install |
+
+### W.4 NOT WORTH TRYING NOW (21 rows on 20 lines, because H L1092 and L8 are one idea; point estimate < 0.5%; the number is recorded)
+
+Metric: D = decode tok/s, P = prompt tok/s. "x" = share, probability.
+
+| lead | est. | method and reason |
+|---|---|---|
+| B12 ProMoE planner / reordered execution | 0.3% D | 9% (their, over LRU, PCIe 4.0) x 0.3 expert-miss share of the window (5.2 / 24.8 short, 17.4 / 37.4 edit) x 0.12 (our tier already beats LRU-class policies by about 1 hit point or more, T-669; lookahead 0.97x, T-190) |
+| B45 gated-residual small-M mix / combine kernels | 0.1% D | 1 to 5% (item 32) x about 5% kernel share (gr_fused is the nearest, 5.6%, T-020) x 0.5; fusion screens are noise (T-604, T-612, T-614, T-616) |
+| B100 hipBLASLt descriptor cache beyond T=8192 | 0.1% P | 7 to 20 ms host a chunk against 1 to 3 s chunks at 800 to 1,300 tok/s = 0.3 to 1.0%, x 0.2 exposed (async submit overlaps the GPU) x 0.5 |
+| B140 remove graph memset / memcpy nodes, linear-chain graph | 0.2% D | ceiling 2.4 ms a window (1,000 nodes x 2.4 us, unsourced) x 0.1 removable (node census not taken) x 0.5 GPU-critical x 0.4; T-809 3 us per dependent node; window is CPU-wait bound (T-021) |
+| F keep-alive after streamed response (#30492) | 0.02% turn | one TCP reconnect per turn, about 1 ms against a 4.1 s mean turn (T-627) |
+| F `hipStreamWaitValue32` replacing spin kernels | 0.1% D | source ceiling about 0.3% of node cost, latency unchanged (row), x 0.5 |
+| H dardeaw fp16-KV WMMA prompt attention + L8 WMMA flash attention for the QSA prompt path | 0.4% P | at most 4.7% of a 42K prompt (attention 6.7%, B65 / MOD_PLAN.md item 49 b) x 0.4 (share of prompts of 32K or more) x 0.2 (needs an fp16 KV arm; the daily preset is `--kv int8`; lossy f16) |
+| I3 ROUTE_AHEAD (lossy routing from an earlier layer) | 0.0% D | their +17 to +40% removes SSD / host read stalls, which an arena in RAM does not have; 84.7% slot agreement is the stand-in family REJECTed at 92% top-1 (T-961); lookahead 0.97x (T-190) |
+| L9 in-kernel split-KV combine (ATTN_MERGE_FOLD) | 0.13% D | 12 QSA layers x 5.3 us (2.2 + 3.1 gap, row) = 64 us of 24.8 ms = 0.26%, x 0.5; the authors got 0.3% at best |
+| L11 raw-buffer weight loads (IQ expert matvec) | 0.15% D | 3% (the probe's own closing bar) x 0.17 of the window in load-bound kernels (27% of kernel time x 0.64 GPU share, T-020) x 0.3; T-050 global-loads A/B never ran |
+| N2 elastic K/V ring under host streaming | 0.1% D | bound 2.7% of slots (N2 row), T-273: +5% slots, no decode change |
+| O10 fp16 activations instead of Q8_1 (quality lever) | -0.3% D | their cost at most 0.08 ms a token = 0.3% of the window; the gain is quality (20x to 50x closer on a fixture, T-889), not speed; the tile is not written |
+| Q4 swap grace + kept-rows counting | 0.2% D | their text: under 1% `[derived]`, never measured; swap budget bytes are not the lever (T-199, T-248) |
+| Q11 router / look-ahead micro-kernels (ROUTER_FUSED, GR_DOWN_WPC) | 0.1% D | their own measurement: no gain (59.3 live vs 58.8 fused, RTX 3060); our launch fusions are noise (T-604 to T-616) |
+| XL7 PLE table at 3 bits | 0.3% P | 10% PLE host share (T-274) x 0.62 fewer bytes x 0.3 bound by reading x 0.15 (needs a file in a format we do not have; depends on XL1) |
+| S3 chained launches without AQL barrier bit | 0.4% D | ceiling about 1,185 nodes a window (395 kernels x 3 tokens, T-029) x 1 us saved = 4.8% x 0.4 (GPU-critical share) x 0.2 (needs a raw ROCr queue, high risk); effort very large |
+| S8 residency-gated swap budget | 0.2% D | their own best case +1.75% x 0.1: our fixed 32 swaps and the 16 / 64 / 96 screens are flat (T-199, T-248) |
+| T8 compiler flag set (`STRATA_HIP_EXTRA_FLAGS`) | 0.4% P, 0.15% D | 3% on ALU-bound kernels (T8 row) x 0.5 (F16 prompt kernel share) x 0.3 for prompt; x 0.17 for decode; fast-math and scheduling fence were flat (T-815); the VOPD arm is already top-20 #8 (S4) |
+| T17 CU masking for the aux stream | 0.2% D | 0 to 2% (row) x 0.2; costs 4 of 84 CUs = about 5% ALU time |
+| U2 f64 to f32 in device code | 0.4% P | GDN 11.9% of prefill x about 20% of it in f64 (silu / gdn_l2 / key-block norm, row) x 0.5 gain x 0.3; decode about 0; the U1 census would settle it at no box cost |
+
+Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most), U7 (under 0.5% end to end) and U8 (at most 0.3%) already fall under the cut in Part V and Part S / U text; the Part V shortlist itself was not re-priced here.
+
+### W.5 Notes and corrections
+
+- Hand corrections in Parts A to K (the automatic reading of the "in our src" column was overridden): A (`gdn_gate_kernel` first-token bug, temperature / NaN greedy, PleReader::close) = non-speed; B42, B113, B114, B65 and the other B rows that the Closed-questions list or a T-id closes = closed; B15, B30, B60, B62, B76, B77, B112, B121, B124, B125, B132 = ours in kind (named cross-references: A9, GDN_SPECLA, `STRATA_PREFILL_LAYER_MAJOR`, Part 0 rows, ECAP v2, the loan, `STRATA_SHADOW_MISS`); F rows 1046 to 1051 = evidence / non-speed notes; G rows = closed in kind (T-669, T-671); H rows 1095, 1096, 1097, 1099, 1101, 1104 = closed.
+- H L1092 and L8 are the same idea (gfx11 WMMA prompt attention): priced once on one line, counted as two rows, so the 21 NOT WORTH rows appear on 20 lines in W.4.
+- No remaining lead beats 1.1% on its stage metric. The prize is not in the leftovers: almost every lead outside the top 20 was coded under the rule 8 order and waits in the flag screen; the 36 uncoded ones are small, unknown or closed by the numbers above.
+- Order of work if the owner wants to spend anything: T14 (no code), B88 (log-only first), B99 step 0 (read one timing line), then the unknowns A (read the commit), B36 (offline log count), B90 (read-only memory facts); U5 only if the box has an idle hour.
+>>>>>>> origin/port/rdna3-decode
