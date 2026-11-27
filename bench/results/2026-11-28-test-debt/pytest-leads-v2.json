@@ -1,0 +1,4004 @@
+{
+ "bench/test_gfx906_qsa_query_swizzle_guard.py": {
+  "rc": 2,
+  "summary": "1 warning, 1 error in 1.05s",
+  "fails": [
+   "ERROR bench/test_gfx906_qsa_query_swizzle_guard.py - FileNotFoundError: [WinE..."
+  ],
+  "secs": 3
+ },
+ "serve/test_admit_order.py": {
+  "rc": 0,
+  "summary": "4 passed, 1 warning in 5.05s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_answer_speed.py": {
+  "rc": 0,
+  "summary": "6 passed, 1 warning in 4.45s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_agent_loop.py": {
+  "rc": 0,
+  "summary": "36 passed, 1 warning in 11.46s",
+  "fails": [],
+  "secs": 14
+ },
+ "serve/test_anthropic_base_url.py": {
+  "rc": 0,
+  "summary": "2 passed, 3 skipped, 1 warning in 6.85s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_anthropic_tool_results.py": {
+  "rc": 0,
+  "summary": "10 passed, 1 warning, 14 subtests passed in 4.98s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_async_stream.py": {
+  "rc": 0,
+  "summary": "4 passed, 1 warning in 0.41s",
+  "fails": [],
+  "secs": 2
+ },
+ "serve/test_async_compact.py": {
+  "rc": 0,
+  "summary": "3 passed, 1 warning in 4.74s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_cache_drop.py": {
+  "rc": 0,
+  "summary": "3 passed, 1 skipped, 1 warning in 0.34s",
+  "fails": [],
+  "secs": 2
+ },
+ "serve/test_abort_sync.py": {
+  "rc": 0,
+  "summary": "3 passed, 1 warning in 20.80s",
+  "fails": [],
+  "secs": 23
+ },
+ "serve/test_budget_by_effort.py": {
+  "rc": 0,
+  "summary": "5 passed, 1 warning in 4.64s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_canonical_tools.py": {
+  "rc": 0,
+  "summary": "8 passed, 1 warning in 5.59s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_chat_tool_results.py": {
+  "rc": 0,
+  "summary": "7 passed, 1 warning, 10 subtests passed in 6.04s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_chunked_body.py": {
+  "rc": 0,
+  "summary": "12 passed, 1 warning, 11 subtests passed in 6.20s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_context_dedup.py": {
+  "rc": 0,
+  "summary": "17 passed, 1 warning in 5.13s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_control_cancel.py": {
+  "rc": 0,
+  "summary": "2 passed, 1 warning in 4.69s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_conv_router.py": {
+  "rc": 0,
+  "summary": "11 passed, 1 warning in 4.11s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_context_overflow.py": {
+  "rc": 0,
+  "summary": "5 passed, 1 warning, 54 subtests passed in 7.78s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_domain_classify.py": {
+  "rc": 0,
+  "summary": "7 passed, 1 warning in 6.13s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_draft_layer.py": {
+  "rc": 0,
+  "summary": "4 passed, 1 warning in 9.41s",
+  "fails": [],
+  "secs": 13
+ },
+ "serve/test_detok.py": {
+  "rc": 0,
+  "summary": "4 passed, 5 skipped, 1 warning in 21.67s",
+  "fails": [],
+  "secs": 25
+ },
+ "serve/test_ds4_restore_points.py": {
+  "rc": 0,
+  "summary": "11 passed, 1 warning in 9.42s",
+  "fails": [],
+  "secs": 13
+ },
+ "serve/test_ds_pictures.py": {
+  "rc": 0,
+  "summary": "19 passed in 10.13s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_drafting_retry.py": {
+  "rc": 0,
+  "summary": "7 passed, 1 warning in 42.40s",
+  "fails": [],
+  "secs": 47
+ },
+ "serve/test_ds_parallel.py": {
+  "rc": 0,
+  "summary": "8 passed, 1 warning in 34.34s",
+  "fails": [],
+  "secs": 37
+ },
+ "serve/test_engine_arch_note.py": {
+  "rc": 0,
+  "summary": "5 passed in 4.57s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_effort_paths.py": {
+  "rc": 0,
+  "summary": "12 passed, 49 subtests passed in 9.07s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_env_to_user.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.64s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_exif_orientation.py": {
+  "rc": 0,
+  "summary": "9 passed, 7 subtests passed in 5.19s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_dsv41.py": {
+  "rc": 0,
+  "summary": "64 passed, 1 skipped, 20 subtests passed in 45.73s",
+  "fails": [],
+  "secs": 48
+ },
+ "serve/test_family_name.py": {
+  "rc": 0,
+  "summary": "3 passed in 4.75s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_fatal_gpu_restart.py": {
+  "rc": 0,
+  "summary": "7 passed in 5.48s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_frontend.py": {
+  "rc": 0,
+  "summary": "26 passed, 58 subtests passed in 7.59s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_gpu_roles_server.py": {
+  "rc": 0,
+  "summary": "8 passed in 5.88s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_grammar.py": {
+  "rc": 0,
+  "summary": "3 passed in 6.49s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_grammar_routes.py": {
+  "rc": 0,
+  "summary": "4 passed in 6.11s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_history_tools.py": {
+  "rc": 0,
+  "summary": "12 passed in 5.10s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_early_stop.py": {
+  "rc": 0,
+  "summary": "35 passed in 72.30s (0:01:12)",
+  "fails": [],
+  "secs": 75
+ },
+ "serve/test_idle_sleep.py": {
+  "rc": 0,
+  "summary": "4 passed in 7.12s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_iommu_check.py": {
+  "rc": 0,
+  "summary": "10 skipped in 0.71s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_json_watcher_retirement.py": {
+  "rc": 1,
+  "summary": "1 failed in 3.50s",
+  "fails": [
+   "FAILED serve/test_json_watcher_retirement.py::JsonWatcherRetirement::test_completed_body_early_eof_and_write_failure"
+  ],
+  "secs": 7
+ },
+ "serve/test_keepawake.py": {
+  "rc": 0,
+  "summary": "6 passed in 4.66s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_images.py": {
+  "rc": 0,
+  "summary": "21 passed, 16 subtests passed in 20.99s",
+  "fails": [],
+  "secs": 25
+ },
+ "serve/test_keep_reasoning.py": {
+  "rc": 0,
+  "summary": "19 passed in 12.02s",
+  "fails": [],
+  "secs": 16
+ },
+ "serve/test_leftover_engines.py": {
+  "rc": 0,
+  "summary": "5 passed in 4.45s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_knob_trial.py": {
+  "rc": 0,
+  "summary": "13 passed in 8.75s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_fatal_recovery.py": {
+  "rc": 0,
+  "summary": "8 passed in 62.57s (0:01:02)",
+  "fails": [],
+  "secs": 66
+ },
+ "serve/test_lifecycle.py": {
+  "rc": 0,
+  "summary": "9 passed, 2 subtests passed in 13.06s",
+  "fails": [],
+  "secs": 16
+ },
+ "serve/test_lifeline.py": {
+  "rc": 0,
+  "summary": "3 passed, 4 skipped in 9.79s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_logit_bias.py": {
+  "rc": 0,
+  "summary": "12 passed, 19 subtests passed in 8.93s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_logprobs.py": {
+  "rc": 0,
+  "summary": "32 passed in 21.59s",
+  "fails": [],
+  "secs": 25
+ },
+ "serve/test_loop_guard.py": {
+  "rc": 0,
+  "summary": "67 passed, 25 subtests passed in 28.17s",
+  "fails": [],
+  "secs": 32
+ },
+ "serve/test_logprobs_parallel.py": {
+  "rc": 0,
+  "summary": "6 passed in 47.86s",
+  "fails": [],
+  "secs": 52
+ },
+ "serve/test_mcp_media.py": {
+  "rc": 0,
+  "summary": "20 passed, 25 subtests passed in 18.13s",
+  "fails": [],
+  "secs": 22
+ },
+ "serve/test_mcp.py": {
+  "rc": 0,
+  "summary": "30 passed, 8 subtests passed in 50.34s",
+  "fails": [],
+  "secs": 53
+ },
+ "serve/test_model_card_sampling.py": {
+  "rc": 0,
+  "summary": "6 passed in 8.05s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_native_tool_parser.py": {
+  "rc": 0,
+  "summary": "8 passed, 54 subtests passed in 1.21s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_monitor.py": {
+  "rc": 0,
+  "summary": "10 passed, 8 subtests passed in 15.50s",
+  "fails": [],
+  "secs": 19
+ },
+ "serve/test_mcp_async.py": {
+  "rc": 0,
+  "summary": "35 passed in 76.70s (0:01:16)",
+  "fails": [],
+  "secs": 80
+ },
+ "serve/test_param_end_options.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.88s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_park_divergence.py": {
+  "rc": 0,
+  "summary": "21 passed in 4.81s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_park_divergence_review.py": {
+  "rc": 0,
+  "summary": "1 passed, 1 xfailed in 0.95s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_parser_call_scan.py": {
+  "rc": 0,
+  "summary": "2 passed in 2.38s",
+  "fails": [],
+  "secs": 5
+ },
+ "serve/test_parser_hold.py": {
+  "rc": 0,
+  "summary": "3 passed in 1.31s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_parser_markdown_code.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.93s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_mcp_spec.py": {
+  "rc": 0,
+  "summary": "37 passed in 71.88s (0:01:11)",
+  "fails": [],
+  "secs": 76
+ },
+ "serve/test_parser_track.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.24s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_pool_cores.py": {
+  "rc": 0,
+  "summary": "5 passed in 9.78s",
+  "fails": [],
+  "secs": 13
+ },
+ "serve/test_prefill_warm.py": {
+  "rc": 0,
+  "summary": "10 passed in 8.10s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_prometheus.py": {
+  "rc": 0,
+  "summary": "6 passed in 8.38s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_prompt_kind.py": {
+  "rc": 0,
+  "summary": "17 passed in 0.65s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_prompt_normalize.py": {
+  "rc": 0,
+  "summary": "8 passed in 4.23s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_prompt_encoder.py": {
+  "rc": 0,
+  "summary": "7 passed, 4800 subtests passed in 27.04s",
+  "fails": [],
+  "secs": 30
+ },
+ "serve/test_q36_config.py": {
+  "rc": 0,
+  "summary": "4 passed in 9.54s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_queue_keepalive.py": {
+  "rc": 0,
+  "summary": "3 passed in 7.96s",
+  "fails": [],
+  "secs": 13
+ },
+ "serve/test_quoted_call_values.py": {
+  "rc": 0,
+  "summary": "2 passed, 36 subtests passed in 1.21s",
+  "fails": [],
+  "secs": 5
+ },
+ "serve/test_reader_follows_engine.py": {
+  "rc": 0,
+  "summary": "4 passed in 4.50s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_parallel_yield.py": {
+  "rc": 0,
+  "summary": "17 passed in 132.64s (0:02:12)",
+  "fails": [],
+  "secs": 137
+ },
+ "serve/test_ready_timeout.py": {
+  "rc": 0,
+  "summary": "1 passed, 2 skipped, 4 subtests passed in 23.27s",
+  "fails": [],
+  "secs": 27
+ },
+ "serve/test_reasoning_loop_recovery.py": {
+  "rc": 0,
+  "summary": "18 passed in 26.49s",
+  "fails": [],
+  "secs": 31
+ },
+ "serve/test_reasoning_rescue.py": {
+  "rc": 0,
+  "summary": "22 passed, 908 subtests passed in 20.32s",
+  "fails": [],
+  "secs": 26
+ },
+ "serve/test_reasoning_tools.py": {
+  "rc": 0,
+  "summary": "19 passed, 54 subtests passed in 14.11s",
+  "fails": [],
+  "secs": 18
+ },
+ "serve/test_quiet_cancel.py": {
+  "rc": 0,
+  "summary": "5 passed, 13 subtests passed in 89.02s (0:01:29)",
+  "fails": [],
+  "secs": 93
+ },
+ "serve/test_request_accounting.py": {
+  "rc": 0,
+  "summary": "14 passed in 11.90s",
+  "fails": [],
+  "secs": 14
+ },
+ "serve/test_request_capture.py": {
+  "rc": 0,
+  "summary": "8 passed, 1 skipped, 4 subtests passed in 9.49s",
+  "fails": [],
+  "secs": 13
+ },
+ "serve/test_parallel.py": {
+  "rc": 0,
+  "summary": "54 passed in 204.87s (0:03:24)",
+  "fails": [],
+  "secs": 209
+ },
+ "serve/test_resource_warnings.py": {
+  "rc": 0,
+  "summary": "3 skipped in 7.37s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_request_hardening.py": {
+  "rc": 0,
+  "summary": "10 passed, 16 subtests passed in 10.24s",
+  "fails": [],
+  "secs": 13
+ },
+ "serve/test_responses.py": {
+  "rc": 0,
+  "summary": "42 passed, 1 skipped, 3 subtests passed in 25.02s",
+  "fails": [],
+  "secs": 30
+ },
+ "serve/test_replicas.py": {
+  "rc": 0,
+  "summary": "28 passed, 2 skipped in 68.45s (0:01:08)",
+  "fails": [],
+  "secs": 72
+ },
+ "serve/test_runconfig.py": {
+  "rc": 0,
+  "summary": "9 passed, 21 subtests passed in 9.42s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_security.py": {
+  "rc": 0,
+  "summary": "32 passed in 20.63s",
+  "fails": [],
+  "secs": 24
+ },
+ "serve/test_rumination.py": {
+  "rc": 0,
+  "summary": "24 passed in 56.77s",
+  "fails": [],
+  "secs": 61
+ },
+ "serve/test_serve_robustness.py": {
+  "rc": 0,
+  "summary": "10 passed, 2 warnings in 27.32s",
+  "fails": [],
+  "secs": 30
+ },
+ "serve/test_session_save_retry.py": {
+  "rc": 0,
+  "summary": "13 passed, 12 subtests passed in 7.69s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_slot_alloc.py": {
+  "rc": 0,
+  "summary": "7 passed, 4004 subtests passed in 6.96s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_speed_average.py": {
+  "rc": 0,
+  "summary": "7 passed in 3.76s",
+  "fails": [],
+  "secs": 6
+ },
+ "serve/test_split.py": {
+  "rc": 0,
+  "summary": "19 passed in 4.56s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_slots.py": {
+  "rc": 0,
+  "summary": "29 passed, 1 skipped, 7 subtests passed in 15.53s",
+  "fails": [],
+  "secs": 18
+ },
+ "serve/test_restart_waiters.py": {
+  "rc": 0,
+  "summary": "11 passed in 94.37s (0:01:34)",
+  "fails": [],
+  "secs": 99
+ },
+ "serve/test_split_fallback.py": {
+  "rc": 0,
+  "summary": "6 passed in 12.85s",
+  "fails": [],
+  "secs": 15
+ },
+ "serve/test_stop_closed_pipe.py": {
+  "rc": 0,
+  "summary": "4 passed in 5.01s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_status_page.py": {
+  "rc": 0,
+  "summary": "20 passed in 18.19s",
+  "fails": [],
+  "secs": 22
+ },
+ "serve/test_stop_holdback.py": {
+  "rc": 0,
+  "summary": "17 passed, 3115 subtests passed in 15.94s",
+  "fails": [],
+  "secs": 19
+ },
+ "serve/test_think_probe.py": {
+  "rc": 0,
+  "summary": "3 passed in 6.11s",
+  "fails": [],
+  "secs": 9
+ },
+ "serve/test_structured.py": {
+  "rc": 0,
+  "summary": "13 passed, 3 skipped, 20 subtests passed in 16.06s",
+  "fails": [],
+  "secs": 19
+ },
+ "serve/test_thinking_policy.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.46s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_addition.py": {
+  "rc": 0,
+  "summary": "11 passed in 0.88s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tolerant_tool_calls.py": {
+  "rc": 0,
+  "summary": "9 passed, 12 subtests passed in 5.03s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_tool_call_envelope.py": {
+  "rc": 0,
+  "summary": "11 passed, 32 subtests passed in 0.77s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_boundary_marks.py": {
+  "rc": 0,
+  "summary": "12 passed, 2 subtests passed in 4.78s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_tool_call_unclosed.py": {
+  "rc": 0,
+  "summary": "6 passed, 110 subtests passed in 0.96s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_idle.py": {
+  "rc": 0,
+  "summary": "7 passed in 1.49s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_tool_name_alias.py": {
+  "rc": 0,
+  "summary": "15 passed, 15 subtests passed in 0.93s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_tool_corpus.py": {
+  "rc": 0,
+  "summary": "4 passed in 7.92s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_tool_name_mcp_member.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.75s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_name_prefix.py": {
+  "rc": 0,
+  "summary": "16 passed in 0.85s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_name_space.py": {
+  "rc": 0,
+  "summary": "2 passed, 4 subtests passed in 0.66s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_opener_misspelt.py": {
+  "rc": 0,
+  "summary": "11 passed in 0.89s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_search.py": {
+  "rc": 0,
+  "summary": "13 passed in 4.38s",
+  "fails": [],
+  "secs": 6
+ },
+ "serve/test_tool_routes.py": {
+  "rc": 0,
+  "summary": "5 passed, 30 subtests passed in 7.77s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_tool_snip.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.70s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_tool_steps.py": {
+  "rc": 0,
+  "summary": "10 passed, 15 subtests passed in 1.18s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_trailing_reminder.py": {
+  "rc": 0,
+  "summary": "2 passed in 4.22s",
+  "fails": [],
+  "secs": 6
+ },
+ "serve/test_turn_log.py": {
+  "rc": 0,
+  "summary": "3 passed in 7.43s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_vision_busy.py": {
+  "rc": 0,
+  "summary": "4 passed in 3.69s",
+  "fails": [],
+  "secs": 6
+ },
+ "serve/test_vision_elastic.py": {
+  "rc": 0,
+  "summary": "17 passed in 7.80s",
+  "fails": [],
+  "secs": 10
+ },
+ "serve/test_turn_timing_parse_cache.py": {
+  "rc": 0,
+  "summary": "10 passed, 724 subtests passed in 25.16s",
+  "fails": [],
+  "secs": 28
+ },
+ "serve/test_vision_elastic_http.py": {
+  "rc": 0,
+  "summary": "2 passed, 1 skipped, 24 subtests passed in 8.95s",
+  "fails": [],
+  "secs": 11
+ },
+ "serve/test_vision_start_error.py": {
+  "rc": 0,
+  "summary": "7 passed, 3 subtests passed in 3.98s",
+  "fails": [],
+  "secs": 6
+ },
+ "serve/test_vision_token_limit.py": {
+  "rc": 0,
+  "summary": "8 passed in 3.98s",
+  "fails": [],
+  "secs": 6
+ },
+ "serve/test_vision_tool_image.py": {
+  "rc": 0,
+  "summary": "4 passed in 5.87s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_vision_workdir.py": {
+  "rc": 0,
+  "summary": "2 passed in 4.69s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_web_api_key.py": {
+  "rc": 0,
+  "summary": "8 passed, 2 subtests passed in 2.15s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_web_badges.py": {
+  "rc": 0,
+  "summary": "2 passed in 0.37s",
+  "fails": [],
+  "secs": 2
+ },
+ "serve/test_vram.py": {
+  "rc": 0,
+  "summary": "7 passed in 9.19s",
+  "fails": [],
+  "secs": 12
+ },
+ "serve/test_web_follow.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.67s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_web_history.py": {
+  "rc": 0,
+  "summary": "10 passed, 1 skipped, 4 subtests passed in 5.05s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_web_i18n.py": {
+  "rc": 0,
+  "summary": "6 passed, 18 subtests passed in 5.83s",
+  "fails": [],
+  "secs": 8
+ },
+ "serve/test_web_load_unload.py": {
+  "rc": 0,
+  "summary": "8 passed in 0.74s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_web_preview.py": {
+  "rc": 0,
+  "summary": "4 passed, 1 skipped, 9 subtests passed in 5.05s",
+  "fails": [],
+  "secs": 7
+ },
+ "serve/test_web_sampling.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.24s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_web_start_question.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.40s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_winjob.py": {
+  "rc": 0,
+  "summary": "3 passed in 2.57s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_web_math.py": {
+  "rc": 0,
+  "summary": "6 passed, 35 subtests passed in 15.39s",
+  "fails": [],
+  "secs": 18
+ },
+ "tests/desktop/test_app_version.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.16s",
+  "fails": [],
+  "secs": 2
+ },
+ "serve/test_yield_accounting.py": {
+  "rc": 0,
+  "summary": "4 passed in 25.81s",
+  "fails": [],
+  "secs": 28
+ },
+ "tests/desktop/test_fetch_node.py": {
+  "rc": 1,
+  "summary": "1 failed, 2 passed in 2.85s",
+  "fails": [
+   "FAILED tests/desktop/test_fetch_node.py::PowerShellTests::test_a_zip_with_the_wrong_digest_is_refused_and_nothing_is_installed"
+  ],
+  "secs": 5
+ },
+ "tests/desktop/test_nsis_layout.py": {
+  "rc": 0,
+  "summary": "4 passed, 6 skipped in 0.18s",
+  "fails": [],
+  "secs": 2
+ },
+ "tests/desktop/test_tester_readme.py": {
+  "rc": 0,
+  "summary": "4 skipped in 0.36s",
+  "fails": [],
+  "secs": 2
+ },
+ "tests/split/test_split_engine.py": {
+  "rc": 0,
+  "summary": "57 passed in 1.73s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/split/test_split_gen_keys.py": {
+  "rc": 1,
+  "summary": "1 failed, 4 passed in 4.33s",
+  "fails": [
+   "FAILED tests/split/test_split_gen_keys.py::SplitGenKeys::test_every_key_the_server_can_send_is_classified"
+  ],
+  "secs": 7
+ },
+ "tests/split/test_split_hcsplit.py": {
+  "rc": 0,
+  "summary": "9 passed in 0.25s",
+  "fails": [],
+  "secs": 3
+ },
+ "serve/test_server.py": {
+  "rc": 0,
+  "summary": "379 passed, 3 skipped, 526 subtests passed in 245.03s (0:04:05)",
+  "fails": [],
+  "secs": 251
+ },
+ "tests/sycl/test_setup_intel_prefill.py": {
+  "rc": 0,
+  "summary": "5 passed in 4.13s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/sycl/test_intel_two_card_spec.py": {
+  "rc": 0,
+  "summary": "12 passed in 8.72s",
+  "fails": [],
+  "secs": 12
+ },
+ "tests/terminal/test_amd_four_card.py": {
+  "rc": 0,
+  "summary": "14 passed, 5 subtests passed in 9.01s",
+  "fails": [],
+  "secs": 12
+ },
+ "tests/terminal/test_app_isolation.py": {
+  "rc": 0,
+  "summary": "3 passed in 4.97s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_archive_gaps.py": {
+  "rc": 0,
+  "summary": "10 passed, 1 skipped in 1.93s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_app_prerelease_version.py": {
+  "rc": 0,
+  "summary": "3 passed in 2.51s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_backend_choice.py": {
+  "rc": 0,
+  "summary": "9 passed in 6.15s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/terminal/test_bench_community_amd.py": {
+  "rc": 0,
+  "summary": "3 skipped in 1.04s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/desktop/test_control_install.py": {
+  "rc": 1,
+  "summary": "1 failed, 22 passed, 1 skipped, 17 subtests passed in 87.56s (0:01:27)",
+  "fails": [
+   "FAILED tests/desktop/test_control_install.py::InstallerServerTests::test_a_real_install_reaches_the_model_download_with_nothing_else_acquired"
+  ],
+  "secs": 90
+ },
+ "tests/terminal/test_bench_facts_amd.py": {
+  "rc": 0,
+  "summary": "1 passed, 8 skipped in 0.76s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_bench_redaction_0213_qatui.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.64s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_bench_stop.py": {
+  "rc": 0,
+  "summary": "4 passed in 44.62s",
+  "fails": [],
+  "secs": 47
+ },
+ "tests/terminal/test_bench_term_0213_qatui.py": {
+  "rc": 0,
+  "summary": "1 passed, 4 skipped in 1.06s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_bench.py": {
+  "rc": 0,
+  "summary": "25 passed in 85.28s (0:01:25)",
+  "fails": [],
+  "secs": 88
+ },
+ "tests/terminal/test_bench_standard.py": {
+  "rc": 1,
+  "summary": "2 failed, 72 passed in 72.38s (0:01:12)",
+  "fails": [
+   "FAILED tests/terminal/test_bench_standard.py::RunTests::test_a_request_that_never_finishes_times_out",
+   "FAILED tests/terminal/test_bench_standard.py::EngineProcessTests::test_start_engine_runs_serve_with_the_profile_and_stop_ends_only_that_process"
+  ],
+  "secs": 75
+ },
+ "tests/terminal/test_bundle_imports.py": {
+  "rc": 0,
+  "summary": "4 passed, 1 skipped in 23.00s",
+  "fails": [],
+  "secs": 25
+ },
+ "tests/terminal/test_bundle_tools_paths.py": {
+  "rc": 0,
+  "summary": "3 passed in 21.52s",
+  "fails": [],
+  "secs": 24
+ },
+ "tests/terminal/test_chat_highlight.py": {
+  "rc": 0,
+  "summary": "8 passed in 0.80s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_cim_cache_0213_qatui.py": {
+  "rc": 0,
+  "summary": "5 passed in 0.65s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_calibration.py": {
+  "rc": 0,
+  "summary": "29 passed, 2 skipped in 26.37s",
+  "fails": [],
+  "secs": 29
+ },
+ "tests/terminal/test_client_output_cap_0213.py": {
+  "rc": 0,
+  "summary": "8 passed in 0.80s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_cloudflared_find.py": {
+  "rc": 0,
+  "summary": "8 passed, 5 skipped in 0.93s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_cmake_script_policies.py": {
+  "rc": 0,
+  "summary": "1 passed in 0.70s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_component_start.py": {
+  "rc": 1,
+  "summary": "2 failed, 6 passed in 20.28s",
+  "fails": [
+   "FAILED tests/terminal/test_component_start.py::ComponentStart::test_a_packaged_stub_engine_starts_and_a_changed_library_does_not",
+   "FAILED tests/terminal/test_component_start.py::ComponentStart::test_start_runs_the_engine_from_the_component_folder_and_stop_ends_it"
+  ],
+  "secs": 24
+ },
+ "tests/terminal/test_connections.py": {
+  "rc": 0,
+  "summary": "8 passed, 2 subtests passed in 20.61s",
+  "fails": [],
+  "secs": 23
+ },
+ "tests/terminal/test_cfg_paths.py": {
+  "rc": 1,
+  "summary": "4 failed, 7 passed in 51.49s",
+  "fails": [
+   "FAILED tests/terminal/test_cfg_paths.py::StaleConfigPaths::test_a_start_planned_on_the_old_file_is_not_refused_because_strata_rewrote_it",
+   "FAILED tests/terminal/test_cfg_paths.py::StaleConfigPaths::test_a_terminal_start_rewrites_the_config_once_and_says_so_in_one_line",
+   "FAILED tests/terminal/test_cfg_paths.py::StaleConfigPaths::test_an_app_start_with_die_with_pid_does_the_same",
+   "FAILED tests/terminal/test_cfg_paths.py::StaleConfigPaths::test_every_saved_profile_is_repaired_by_one_start"
+  ],
+  "secs": 55
+ },
+ "tests/terminal/test_cpu_topology.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.80s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_cpu_pack_avx512.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.20s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_deepseek_word_flags_0213.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.97s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_default_object_access.py": {
+  "rc": 1,
+  "summary": "1 failed in 1.55s",
+  "fails": [
+   "FAILED tests/terminal/test_default_object_access.py::DefaultObjectAccess::test_adopting_user_defaults_preserves_child_identity"
+  ],
+  "secs": 4
+ },
+ "tests/terminal/test_disk_space.py": {
+  "rc": 0,
+  "summary": "4 passed in 2.33s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_docker_fetch.py": {
+  "rc": 0,
+  "summary": "5 skipped in 1.88s",
+  "fails": [],
+  "secs": 4
+ },
+ "serve/test_stream_ownership.py": {
+  "rc": 0,
+  "summary": "14 passed, 1 skipped in 391.39s (0:06:31)",
+  "fails": [],
+  "secs": 394
+ },
+ "tests/terminal/test_docker_files.py": {
+  "rc": 1,
+  "summary": "1 failed, 14 passed, 6 skipped in 2.22s",
+  "fails": [
+   "FAILED tests/terminal/test_docker_files.py::Scripts::test_smoke_test_parses_with_bash"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_download_dedup.py": {
+  "rc": 0,
+  "summary": "12 passed in 4.49s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_discovery.py": {
+  "rc": 0,
+  "summary": "22 passed in 31.58s",
+  "fails": [],
+  "secs": 34
+ },
+ "tests/terminal/test_data_dir_choice.py": {
+  "rc": 0,
+  "summary": "17 passed in 41.04s",
+  "fails": [],
+  "secs": 44
+ },
+ "tests/terminal/test_drafting_auto_mtp.py": {
+  "rc": 0,
+  "summary": "9 passed in 1.03s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_drafting_selector_q4.py": {
+  "rc": 0,
+  "summary": "15 passed in 5.30s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_drafting_hardware.py": {
+  "rc": 1,
+  "summary": "2 failed, 26 passed in 12.76s",
+  "fails": [
+   "FAILED tests/terminal/test_drafting_hardware.py::TheTerminalStep::test_only_flash_next_on_a_cuda_or_hip_engine_gets_the_step",
+   "FAILED tests/terminal/test_drafting_hardware.py::TheTerminalStep::test_the_choice_is_saved_as_the_flag_would_and_auto_writes_nothing"
+  ],
+  "secs": 16
+ },
+ "tests/terminal/test_download_integrity.py": {
+  "rc": 0,
+  "summary": "30 passed in 39.37s",
+  "fails": [],
+  "secs": 43
+ },
+ "tests/terminal/test_drafting_streaming_class.py": {
+  "rc": 0,
+  "summary": "15 passed in 3.68s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_drafting_single.py": {
+  "rc": 0,
+  "summary": "22 passed in 11.83s",
+  "fails": [],
+  "secs": 15
+ },
+ "tests/terminal/test_drafting.py": {
+  "rc": 1,
+  "summary": "1 failed, 73 passed in 36.94s",
+  "fails": [
+   "FAILED tests/terminal/test_drafting.py::EngineArguments::test_the_server_applies_it_at_every_start"
+  ],
+  "secs": 41
+ },
+ "tests/terminal/test_drafting_switch.py": {
+  "rc": 1,
+  "summary": "1 failed, 6 passed in 1.83s",
+  "fails": [
+   "FAILED tests/terminal/test_drafting_switch.py::TheChoiceStaysWithItsFamily::test_the_model_list_does_it_when_the_person_changes_model"
+  ],
+  "secs": 6
+ },
+ "tests/terminal/test_driver_floor_028.py": {
+  "rc": 0,
+  "summary": "14 passed in 5.18s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_dsv41_async_t.py": {
+  "rc": 0,
+  "summary": "5 passed in 4.29s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_drain.py": {
+  "rc": 1,
+  "summary": "1 failed, 2 passed in 8.90s",
+  "fails": [
+   "FAILED tests/terminal/test_drain.py::DrainTests::test_drain_rejects_new_inference_and_reports_state"
+  ],
+  "secs": 12
+ },
+ "tests/terminal/test_dsv41_cards_nvidia_029.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.83s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_dsv41_fit.py": {
+  "rc": 0,
+  "summary": "15 passed in 0.72s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_dsv41_fit_mac.py": {
+  "rc": 0,
+  "summary": "14 passed in 0.86s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_dsv41_import_preview.py": {
+  "rc": 0,
+  "summary": "11 passed in 4.89s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_drafting_tuned.py": {
+  "rc": 0,
+  "summary": "100 passed in 30.00s",
+  "fails": [],
+  "secs": 34
+ },
+ "tests/terminal/test_dsv41_mac_vision.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.88s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_dsv41_engine.py": {
+  "rc": 0,
+  "summary": "28 passed in 29.83s",
+  "fails": [],
+  "secs": 33
+ },
+ "tests/terminal/test_dsv41_context.py": {
+  "rc": 0,
+  "summary": "13 passed in 31.53s",
+  "fails": [],
+  "secs": 35
+ },
+ "tests/terminal/test_dsv41_own_files_and_mmproj.py": {
+  "rc": 1,
+  "summary": "4 failed, 9 passed in 8.49s",
+  "fails": [
+   "FAILED tests/terminal/test_dsv41_own_files_and_mmproj.py::OwnDeepSeekFiles::test_a_part_that_is_missing_is_said_plainly",
+   "FAILED tests/terminal/test_dsv41_own_files_and_mmproj.py::OwnDeepSeekFiles::test_files_of_another_model_go_on_to_the_usual_check",
+   "FAILED tests/terminal/test_dsv41_own_files_and_mmproj.py::OwnDeepSeekFiles::test_the_guided_screen_takes_a_six_shard_set_and_names_a_missing_part",
+   "FAILED tests/terminal/test_dsv41_own_files_and_mmproj.py::OwnDeepSeekFiles::test_the_guided_screen_takes_the_ud_files_as_deepseek_instead_of_saying_a_shard_could_not_be_read"
+  ],
+  "secs": 12
+ },
+ "tests/terminal/test_dsv41_tune.py": {
+  "rc": 0,
+  "summary": "8 passed in 0.79s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_dsv41_prefill_chunk.py": {
+  "rc": 0,
+  "summary": "6 passed in 5.16s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/terminal/test_dsv41_tui_items.py": {
+  "rc": 1,
+  "summary": "1 failed, 24 passed in 27.13s",
+  "fails": [
+   "FAILED tests/terminal/test_dsv41_tui_items.py::Screens::test_missing_package_is_named_not_a_traceback"
+  ],
+  "secs": 31
+ },
+ "tests/terminal/test_dsv41_update_path.py": {
+  "rc": 0,
+  "summary": "12 passed in 26.48s",
+  "fails": [],
+  "secs": 30
+ },
+ "tests/terminal/test_dsv41_vision_reserve.py": {
+  "rc": 0,
+  "summary": "3 passed in 3.96s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_dsv41_mac_unsloth.py": {
+  "rc": 0,
+  "summary": "25 passed in 54.60s",
+  "fails": [],
+  "secs": 57
+ },
+ "tests/terminal/test_engine_deps.py": {
+  "rc": 0,
+  "summary": "8 passed, 1 skipped in 1.16s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_dsv41_upgrade.py": {
+  "rc": 0,
+  "summary": "17 passed in 30.93s",
+  "fails": [],
+  "secs": 34
+ },
+ "tests/terminal/test_engine_selection_0213.py": {
+  "rc": 0,
+  "summary": "15 passed, 5 subtests passed in 5.72s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/terminal/test_engine_component.py": {
+  "rc": 0,
+  "summary": "39 passed, 2 skipped, 4 subtests passed in 11.90s",
+  "fails": [],
+  "secs": 16
+ },
+ "tests/terminal/test_engine_manifest.py": {
+  "rc": 0,
+  "summary": "26 passed, 1 skipped, 6 subtests passed in 8.51s",
+  "fails": [],
+  "secs": 12
+ },
+ "tests/terminal/test_engine_smoke.py": {
+  "rc": 0,
+  "summary": "4 passed in 3.33s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_feed_aarch64.py": {
+  "rc": 0,
+  "summary": "14 passed in 3.23s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_feed_skips_unknown.py": {
+  "rc": 0,
+  "summary": "10 passed in 2.84s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_file_in_use.py": {
+  "rc": 0,
+  "summary": "3 passed in 0.86s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_folders_home.py": {
+  "rc": 0,
+  "summary": "2 passed in 0.69s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_gfx_selection.py": {
+  "rc": 0,
+  "summary": "14 passed in 7.28s",
+  "fails": [],
+  "secs": 11
+ },
+ "tests/terminal/test_gpu_fit.py": {
+  "rc": 0,
+  "summary": "18 passed in 11.12s",
+  "fails": [],
+  "secs": 15
+ },
+ "tests/terminal/test_gpu_roles.py": {
+  "rc": 0,
+  "summary": "14 passed, 50 subtests passed in 1.15s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_handover.py": {
+  "rc": 0,
+  "summary": "10 passed, 2 skipped in 4.90s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_fix3_0212.py": {
+  "rc": 1,
+  "summary": "3 failed, 39 passed in 44.93s",
+  "fails": [
+   "FAILED tests/terminal/test_fix3_0212.py::PlanOnBusyCards::test_a_running_server_of_this_launch_is_not_busy_memory",
+   "FAILED tests/terminal/test_fix3_0212.py::PlanOnBusyCards::test_free_cards_still_resolve_to_the_split_with_the_mtp",
+   "FAILED tests/terminal/test_fix3_0212.py::AppPlanWhileItsEngineRuns::test_busy_cards_say_dflash2_unless_the_running_engine_is_about_to_be_unloaded"
+  ],
+  "secs": 49
+ },
+ "tests/terminal/test_home_hermetic.py": {
+  "rc": 0,
+  "summary": "2 passed in 5.85s",
+  "fails": [],
+  "secs": 11
+ },
+ "tests/terminal/test_hipblaslt_tuning.py": {
+  "rc": 0,
+  "summary": "29 passed in 10.01s",
+  "fails": [],
+  "secs": 14
+ },
+ "tests/terminal/test_import_projector.py": {
+  "rc": 0,
+  "summary": "7 passed in 7.43s",
+  "fails": [],
+  "secs": 11
+ },
+ "tests/terminal/test_install_engine_file.py": {
+  "rc": 0,
+  "summary": "7 passed in 10.28s",
+  "fails": [],
+  "secs": 13
+ },
+ "tests/terminal/test_install_scripts_env.py": {
+  "rc": 1,
+  "summary": "1 failed, 4 passed, 5 skipped in 4.48s",
+  "fails": [
+   "FAILED tests/terminal/test_install_scripts_env.py::Text::test_the_readme_one_liner_cannot_succeed_on_a_failed_download"
+  ],
+  "secs": 8
+ },
+ "tests/terminal/test_intel_cards_029.py": {
+  "rc": 0,
+  "summary": "7 passed in 5.86s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/terminal/test_flow2_022.py": {
+  "rc": 0,
+  "summary": "30 passed in 79.79s (0:01:19)",
+  "fails": [],
+  "secs": 83
+ },
+ "tests/terminal/test_intel_prepare.py": {
+  "rc": 0,
+  "summary": "1 passed in 4.66s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_issues_022.py": {
+  "rc": 0,
+  "summary": "32 passed in 6.86s",
+  "fails": [],
+  "secs": 10
+ },
+ "tests/terminal/test_engine_library.py": {
+  "rc": 1,
+  "summary": "12 failed, 2 passed, 7 skipped in 108.93s (0:01:48)",
+  "fails": [
+   "FAILED tests/terminal/test_engine_library.py::Library::test_a_package_this_computer_cannot_run_is_listed_with_its_reason_and_cannot_be_switched_to",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_a_running_model_stops_a_switch_with_one_plain_answer_and_changes_nothing",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_a_switch_marks_tuning_presets_for_the_short_recheck_and_deletes_nothing_of_the_person",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_a_version_or_newest_names_an_engine_for_the_terminal",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_an_engine_a_running_program_uses_cannot_be_deleted",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_an_update_after_a_switch_makes_the_new_engine_the_one_in_use_and_clears_the_pin",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_deleting_a_pinned_older_version_after_switching_away_clears_the_old_marks",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_rollback_and_use_share_one_truth",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_switch_to_an_older_engine_and_back_to_the_newest_survives_a_restart",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_the_engine_in_use_cannot_be_deleted_and_an_older_one_can",
+   "FAILED tests/terminal/test_engine_library.py::Library::test_the_list_shows_every_installed_engine_with_size_and_the_one_in_use",
+   "FAILED tests/terminal/test_engine_library.py::Cli::test_engines_use_remove_from_the_terminal"
+  ],
+  "secs": 113
+ },
+ "tests/terminal/test_launch_engine_first.py": {
+  "rc": 0,
+  "summary": "19 passed in 20.63s",
+  "fails": [],
+  "secs": 24
+ },
+ "tests/terminal/test_launch_identity.py": {
+  "rc": 0,
+  "summary": "3 passed, 2 subtests passed in 8.00s",
+  "fails": [],
+  "secs": 15
+ },
+ "tests/terminal/test_launch_dsv41_parallel.py": {
+  "rc": 0,
+  "summary": "28 passed in 75.95s (0:01:15)",
+  "fails": [],
+  "secs": 80
+ },
+ "tests/terminal/test_launch_leftover_4824.py": {
+  "rc": 0,
+  "summary": "7 passed in 14.93s",
+  "fails": [],
+  "secs": 19
+ },
+ "tests/terminal/test_launch_log_hint_028.py": {
+  "rc": 0,
+  "summary": "6 passed in 2.38s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_launch_dsv41.py": {
+  "rc": 1,
+  "summary": "3 failed, 20 passed in 109.39s (0:01:49)",
+  "fails": [
+   "FAILED tests/terminal/test_launch_dsv41.py::LaunchDeepSeek::test_the_human_plan_shows_the_placement",
+   "FAILED tests/terminal/test_launch_dsv41.py::LaunchDeepSeek::test_the_model_is_in_the_list",
+   "FAILED tests/terminal/test_launch_dsv41.py::LaunchDeepSeek::test_the_plan_places_the_model_on_the_four_cards"
+  ],
+  "secs": 114
+ },
+ "tests/terminal/test_launch_monitor.py": {
+  "rc": 2,
+  "summary": "1 error in 1.65s",
+  "fails": [
+   "ERROR tests/terminal/test_launch_monitor.py"
+  ],
+  "secs": 4
+ },
+ "tests/terminal/test_launch_own_log.py": {
+  "rc": 0,
+  "summary": "2 passed in 1.21s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_launch_old_gpus.py": {
+  "rc": 0,
+  "summary": "5 passed in 4.59s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_launch_show_key_setup.py": {
+  "rc": 0,
+  "summary": "5 passed in 3.31s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_launch_precedence_0213.py": {
+  "rc": 0,
+  "summary": "13 passed, 2 subtests passed in 8.86s",
+  "fails": [],
+  "secs": 12
+ },
+ "tests/terminal/test_launch_speed.py": {
+  "rc": 2,
+  "summary": "1 error in 1.48s",
+  "fails": [
+   "ERROR tests/terminal/test_launch_speed.py"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_launch_tui.py": {
+  "rc": 2,
+  "summary": "1 error in 1.63s",
+  "fails": [
+   "ERROR tests/terminal/test_launch_tui.py"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_launch_stop_exit_0213.py": {
+  "rc": 0,
+  "summary": "4 passed, 2 subtests passed in 3.48s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_launch_tui_walk.py": {
+  "rc": 2,
+  "summary": "1 error in 1.41s",
+  "fails": [
+   "ERROR tests/terminal/test_launch_tui_walk.py"
+  ],
+  "secs": 4
+ },
+ "tests/terminal/test_launch_unreadable_state_0213_qatui.py": {
+  "rc": 0,
+  "summary": "8 passed, 2 skipped in 22.01s",
+  "fails": [],
+  "secs": 25
+ },
+ "tests/terminal/test_launch_install.py": {
+  "rc": 1,
+  "summary": "1 failed, 2 passed, 2 skipped in 114.44s (0:01:54)",
+  "fails": [
+   "FAILED tests/terminal/test_launch_install.py::Scripts::test_install_sh_syntax_and_guard"
+  ],
+  "secs": 120
+ },
+ "tests/terminal/test_linux_aarch64.py": {
+  "rc": 0,
+  "summary": "15 passed in 3.88s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_loader_diag.py": {
+  "rc": 0,
+  "summary": "6 passed in 6.35s",
+  "fails": [],
+  "secs": 11
+ },
+ "tests/terminal/test_logs.py": {
+  "rc": 0,
+  "summary": "6 passed, 5 subtests passed in 8.34s",
+  "fails": [],
+  "secs": 13
+ },
+ "tests/terminal/test_longpath.py": {
+  "rc": 0,
+  "summary": "15 passed in 3.17s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_loopback.py": {
+  "rc": 0,
+  "summary": "3 passed in 1.71s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_make_guard.py": {
+  "rc": 0,
+  "summary": "17 passed in 3.61s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_mixed_vendors.py": {
+  "rc": 2,
+  "summary": "1 error in 2.50s",
+  "fails": [
+   "ERROR tests/terminal/test_mixed_vendors.py"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_model_folder_case.py": {
+  "rc": 0,
+  "summary": "5 passed in 0.87s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_model_id_dot.py": {
+  "rc": 0,
+  "summary": "2 passed in 1.01s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_migration.py": {
+  "rc": 0,
+  "summary": "7 passed in 20.23s",
+  "fails": [],
+  "secs": 24
+ },
+ "tests/terminal/test_lifecycle_matrix.py": {
+  "rc": 1,
+  "summary": "10 failed, 2 skipped in 67.44s (0:01:07)",
+  "fails": [
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_monitor_killed",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_monitor_quit",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_runtime_die_with",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_runtime_owner_killed",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_runtime_server_killed",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_runtime_stop",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_runtime_survives_terminal",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_serve_busy_stop",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_serve_ctrl_break",
+   "FAILED tests/terminal/test_lifecycle_matrix.py::LifecycleMatrix::test_serve_kill_parent"
+  ],
+  "secs": 71
+ },
+ "tests/terminal/test_models.py": {
+  "rc": 0,
+  "summary": "14 passed in 11.37s",
+  "fails": [],
+  "secs": 14
+ },
+ "tests/terminal/test_monitor_classic.py": {
+  "rc": 2,
+  "summary": "1 error in 1.18s",
+  "fails": [
+   "ERROR tests/terminal/test_monitor_classic.py"
+  ],
+  "secs": 4
+ },
+ "tests/terminal/test_models_move.py": {
+  "rc": 0,
+  "summary": "26 passed, 1 skipped in 11.81s",
+  "fails": [],
+  "secs": 15
+ },
+ "tests/terminal/test_monitor_help_0213_qafix.py": {
+  "rc": 2,
+  "summary": "1 error in 1.33s",
+  "fails": [
+   "ERROR tests/terminal/test_monitor_help_0213_qafix.py"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_move_dir.py": {
+  "rc": 0,
+  "summary": "5 passed in 2.76s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_multispill_launch.py": {
+  "rc": 0,
+  "summary": "6 passed in 1.14s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_launch.py": {
+  "rc": 1,
+  "summary": "1 failed, 119 passed, 1 skipped in 232.99s (0:03:52)",
+  "fails": [
+   "FAILED tests/terminal/test_launch.py::FlagsCommand::test_the_access_help_names_the_flags_for_showing_and_setting_a_key"
+  ],
+  "secs": 237
+ },
+ "tests/terminal/test_overview.py": {
+  "rc": 2,
+  "summary": "1 error in 1.41s",
+  "fails": [
+   "ERROR tests/terminal/test_overview.py"
+  ],
+  "secs": 4
+ },
+ "tests/terminal/test_no_debugger_children.py": {
+  "rc": 0,
+  "summary": "17 passed, 9 subtests passed in 14.29s",
+  "fails": [],
+  "secs": 17
+ },
+ "tests/terminal/test_monitor_bundle.py": {
+  "rc": 1,
+  "summary": "1 failed, 10 passed in 34.79s",
+  "fails": [
+   "FAILED tests/terminal/test_monitor_bundle.py::MonitorBundleTests::test_plain_monitor_runs_when_the_launch_package_is_not_bundled"
+  ],
+  "secs": 38
+ },
+ "tests/terminal/test_owner_transport.py": {
+  "rc": 0,
+  "summary": "9 passed, 7 skipped in 1.39s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_pack_gguf_engram.py": {
+  "rc": 0,
+  "summary": "13 passed in 1.17s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_packaging_pins.py": {
+  "rc": 0,
+  "summary": "9 passed, 16 subtests passed in 0.97s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_picture_reader_package.py": {
+  "rc": 0,
+  "summary": "9 passed in 1.22s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_packaged_setup_028.py": {
+  "rc": 0,
+  "summary": "6 passed in 5.65s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_own_files.py": {
+  "rc": 0,
+  "summary": "29 passed in 24.50s",
+  "fails": [],
+  "secs": 27
+ },
+ "tests/terminal/test_posix_owner.py": {
+  "rc": 0,
+  "summary": "1 passed, 7 skipped in 0.72s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_no_acquisition.py": {
+  "rc": 1,
+  "summary": "1 failed, 12 passed, 9 subtests passed in 32.17s",
+  "fails": [
+   "FAILED tests/terminal/test_no_acquisition.py::ImportGraphTests::test_start_and_serve_modules_do_not_load_installer_code"
+  ],
+  "secs": 35
+ },
+ "tests/terminal/test_private_files.py": {
+  "rc": 0,
+  "summary": "13 passed, 1 skipped, 2 warnings in 2.09s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_pictures.py": {
+  "rc": 1,
+  "summary": "1 failed, 22 passed in 8.25s",
+  "fails": [
+   "FAILED tests/terminal/test_pictures.py::FetchInOwnFolder::test_the_file_goes_to_the_data_folder_of_the_run_config_and_nothing_else_changes"
+  ],
+  "secs": 11
+ },
+ "tests/terminal/test_profile_identity_0213.py": {
+  "rc": 0,
+  "summary": "7 passed, 6 subtests passed in 1.75s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_qwen_v31_names.py": {
+  "rc": 0,
+  "summary": "4 passed, 8 subtests passed in 6.24s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/terminal/test_procs.py": {
+  "rc": 1,
+  "summary": "1 failed, 10 passed in 16.56s",
+  "fails": [
+   "FAILED tests/terminal/test_procs.py::Procs::test_an_engine_orphan_of_this_executable_is_found_and_a_live_one_is_not"
+  ],
+  "secs": 20
+ },
+ "tests/terminal/test_read_small_retry.py": {
+  "rc": 0,
+  "summary": "4 passed in 2.19s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_ready.py": {
+  "rc": 0,
+  "summary": "1 passed, 1 skipped in 0.60s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_progress_words.py": {
+  "rc": 0,
+  "summary": "18 passed in 17.62s",
+  "fails": [],
+  "secs": 20
+ },
+ "tests/terminal/test_release_config.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.68s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_release_keys.py": {
+  "rc": 0,
+  "summary": "3 passed in 2.47s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_profiles.py": {
+  "rc": 0,
+  "summary": "20 passed, 1 skipped, 3 subtests passed in 24.22s",
+  "fails": [],
+  "secs": 27
+ },
+ "tests/terminal/test_release_matrix.py": {
+  "rc": 0,
+  "summary": "14 passed in 2.96s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_replica_profile.py": {
+  "rc": 0,
+  "summary": "14 passed in 0.72s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_recipes.py": {
+  "rc": 0,
+  "summary": "15 passed in 15.87s",
+  "fails": [],
+  "secs": 19
+ },
+ "tests/terminal/test_setup_arm64.py": {
+  "rc": 0,
+  "summary": "10 passed in 4.45s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/terminal/test_setup_failure_words.py": {
+  "rc": 0,
+  "summary": "9 passed in 2.81s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_sh_stream_windows.py": {
+  "rc": 0,
+  "summary": "7 passed, 5 subtests passed in 5.10s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_size_label.py": {
+  "rc": 0,
+  "summary": "2 passed in 2.87s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_smi_cache_0213_qatui.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.63s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_speed_switches.py": {
+  "rc": 0,
+  "summary": "18 passed in 1.65s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_split_engine_flag.py": {
+  "rc": 0,
+  "summary": "2 passed in 2.05s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_round8_fixes.py": {
+  "rc": 0,
+  "summary": "26 passed in 43.22s",
+  "fails": [],
+  "secs": 47
+ },
+ "tests/terminal/test_state_paths.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.96s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_strix_q4_note.py": {
+  "rc": 0,
+  "summary": "2 passed in 8.37s",
+  "fails": [],
+  "secs": 12
+ },
+ "tests/terminal/test_sycl_build_script.py": {
+  "rc": 1,
+  "summary": "2 failed in 2.02s",
+  "fails": [
+   "FAILED tests/terminal/test_sycl_build_script.py::BuildScriptStatus::test_a_failed_compile_exits_nonzero_with_the_builds_status",
+   "FAILED tests/terminal/test_sycl_build_script.py::BuildScriptStatus::test_a_good_build_exits_zero"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_sycl_package.py": {
+  "rc": 0,
+  "summary": "9 passed in 3.52s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_shared_models_folder.py": {
+  "rc": 0,
+  "summary": "51 passed in 63.36s (0:01:03)",
+  "fails": [],
+  "secs": 66
+ },
+ "tests/terminal/test_sysinfo.py": {
+  "rc": 0,
+  "summary": "10 passed in 1.56s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_terminal_commit.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.97s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_terminal_polish.py": {
+  "rc": 0,
+  "summary": "5 passed in 2.41s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_terminal.py": {
+  "rc": 1,
+  "summary": "5 failed, 20 passed, 28 skipped, 9 subtests passed in 9.57s",
+  "fails": [
+   "FAILED tests/terminal/test_terminal.py::ContractTests::test_parallel_prompt_progress_and_frozen_queue_age",
+   "FAILED tests/terminal/test_terminal.py::ContractTests::test_pipeline_stage_in_flight_sample_is_bounded_and_labelled_host_time",
+   "FAILED tests/terminal/test_terminal.py::ContractTests::test_replica_slots_and_requests_keep_identity_without_aggregate_batch_claim",
+   "FAILED tests/terminal/test_terminal.py::ContractTests::test_small_layout_and_untrusted_text"
+  ],
+  "secs": 13
+ },
+ "tests/terminal/test_tls_trust.py": {
+  "rc": 0,
+  "summary": "9 passed in 4.62s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_troubleshooting_page.py": {
+  "rc": 0,
+  "summary": "4 passed in 3.27s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_split_parallel.py": {
+  "rc": 1,
+  "summary": "12 failed, 39 passed, 21 subtests passed in 61.15s (0:01:01)",
+  "fails": [
+   "FAILED tests/terminal/test_split_parallel.py::AutoFetchesTheDraftLayer::test_amd_four_gfx1201_is_the_mtp_two_are_not",
+   "FAILED tests/terminal/test_split_parallel.py::AutoFetchesTheDraftLayer::test_dflash2_by_name_with_the_split_engine_on_fetches_the_dflash2_drafter_not_the_layer",
+   "FAILED tests/terminal/test_split_parallel.py::AutoFetchesTheDraftLayer::test_the_apps_drafting_plan_follows_the_same_rule",
+   "FAILED tests/terminal/test_split_parallel.py::AutoFetchesTheDraftLayer::test_the_inputs_of_the_fetch_are_the_mtp_so_the_dflash2_drafter_is_not_fetched",
+   "FAILED tests/terminal/test_split_parallel.py::AutoFetchesTheDraftLayer::test_the_size_in_the_plan_is_the_size_setup_fetches",
+   "FAILED tests/terminal/test_split_parallel.py::AutoFetchesTheDraftLayer::test_two_cards_on_auto_resolve_to_the_mtp_and_the_plan_says_why",
+   "FAILED tests/terminal/test_split_parallel.py::PlanTellsTheApp::test_two_cards_on_auto_say_split_and_the_mtp",
+   "FAILED tests/terminal/test_split_parallel.py::AppPlanEqualsTerminalPlan::test_a_saved_dflash2_is_overridden_by_the_auto_the_screen_carries",
+   "FAILED tests/terminal/test_split_parallel.py::AppPlanEqualsTerminalPlan::test_an_explicit_mtp_is_the_split_too_as_in_the_terminal",
+   "FAILED tests/terminal/test_split_parallel.py::AppPlanEqualsTerminalPlan::test_four_r9700_in_the_app_are_the_split_and_the_mtp_too",
+   "FAILED tests/terminal/test_split_parallel.py::AppPlanEqualsTerminalPlan::test_the_apps_plan_on_two_cards_is_the_terminals_split_and_the_mtp",
+   "FAILED tests/terminal/test_split_parallel.py::AppPlanEqualsTerminalPlan::test_without_the_mtp_layer_the_plan_asks_for_it"
+  ],
+  "secs": 65
+ },
+ "tests/terminal/test_tui2_023_install.py": {
+  "rc": 1,
+  "summary": "2 failed, 1 passed in 13.92s",
+  "fails": [
+   "FAILED tests/terminal/test_tui2_023_install.py::WindowsInstaller::test_a_folder_with_accented_letters_is_unpacked",
+   "FAILED tests/terminal/test_tui2_023_install.py::WindowsInstaller::test_the_whole_cause_is_printed_not_the_first_six_lines"
+  ],
+  "secs": 17
+ },
+ "tests/terminal/test_tui2_023_old_launcher.py": {
+  "rc": 0,
+  "summary": "3 passed in 12.06s",
+  "fails": [],
+  "secs": 15
+ },
+ "tests/terminal/test_tui2_023_messages.py": {
+  "rc": 1,
+  "summary": "2 failed, 4 passed in 21.96s",
+  "fails": [
+   "FAILED tests/terminal/test_tui2_023_messages.py::RollbackText::test_a_second_rollback_says_there_is_nothing_older_instead_of_the_same_version_twice",
+   "FAILED tests/terminal/test_tui2_023_messages.py::RollbackText::test_from_names_the_version_that_is_left"
+  ],
+  "secs": 25
+ },
+ "tests/terminal/test_tui2_023_shards.py": {
+  "rc": 0,
+  "summary": "4 passed in 9.04s",
+  "fails": [],
+  "secs": 13
+ },
+ "tests/terminal/test_tui2_023_versions.py": {
+  "rc": 1,
+  "summary": "1 failed, 5 passed in 7.75s",
+  "fails": [
+   "FAILED tests/terminal/test_tui2_023_versions.py::VersionBump::test_the_documents_that_state_the_current_version_agree"
+  ],
+  "secs": 11
+ },
+ "tests/terminal/test_tui_stress.py": {
+  "rc": 0,
+  "summary": "11 passed in 12.97s",
+  "fails": [],
+  "secs": 16
+ },
+ "tests/terminal/test_tui2_023_plan.py": {
+  "rc": 0,
+  "summary": "9 passed in 36.61s",
+  "fails": [],
+  "secs": 41
+ },
+ "tests/terminal/test_tui3.py": {
+  "rc": 1,
+  "summary": "1 failed, 16 passed, 3 subtests passed in 28.81s",
+  "fails": [
+   "FAILED tests/terminal/test_tui3.py::SaveWaitsForRestartAnswer::test_the_save_screen_no_longer_writes_the_preset_itself"
+  ],
+  "secs": 32
+ },
+ "tests/terminal/test_tui_stress_screens.py": {
+  "rc": 2,
+  "summary": "1 error in 6.31s",
+  "fails": [
+   "ERROR tests/terminal/test_tui_stress_screens.py"
+  ],
+  "secs": 10
+ },
+ "tests/terminal/test_tui_stress_launch.py": {
+  "rc": 0,
+  "summary": "17 passed in 22.57s",
+  "fails": [],
+  "secs": 26
+ },
+ "tests/terminal/test_tuiqa_launch.py": {
+  "rc": 2,
+  "summary": "1 error in 1.09s",
+  "fails": [
+   "ERROR tests/terminal/test_tuiqa_launch.py"
+  ],
+  "secs": 3
+ },
+ "tests/terminal/test_tuiqa_monitor.py": {
+  "rc": 2,
+  "summary": "1 error in 1.51s",
+  "fails": [
+   "ERROR tests/terminal/test_tuiqa_monitor.py"
+  ],
+  "secs": 4
+ },
+ "tests/terminal/test_tuiqa_connect_cli.py": {
+  "rc": 0,
+  "summary": "6 passed in 18.86s",
+  "fails": [],
+  "secs": 23
+ },
+ "tests/terminal/test_tuiqa_version.py": {
+  "rc": 0,
+  "summary": "6 passed in 2.82s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_tuiqa_wizard.py": {
+  "rc": 2,
+  "summary": "1 error in 1.21s",
+  "fails": [
+   "ERROR tests/terminal/test_tuiqa_wizard.py"
+  ],
+  "secs": 5
+ },
+ "tests/terminal/test_update_control_source_0213_qatui.py": {
+  "rc": 0,
+  "summary": "7 passed in 2.80s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/terminal/test_update_feed_memory.py": {
+  "rc": 0,
+  "summary": "5 passed in 2.02s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_update_feed.py": {
+  "rc": 0,
+  "summary": "44 passed, 25 subtests passed in 5.36s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_tuiqa_browser.py": {
+  "rc": 1,
+  "summary": "1 failed, 5 passed in 39.06s",
+  "fails": [
+   "FAILED tests/terminal/test_tuiqa_browser.py::NoBrowserByItself::test_the_screens_open_a_browser_only_for_open"
+  ],
+  "secs": 43
+ },
+ "tests/terminal/test_update_notice.py": {
+  "rc": 2,
+  "summary": "1 error in 1.27s",
+  "fails": [
+   "ERROR tests/terminal/test_update_notice.py"
+  ],
+  "secs": 3
+ },
+ "tests/terminal/test_update_probe_hint.py": {
+  "rc": 0,
+  "summary": "1 passed in 1.65s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/terminal/test_update_source_install.py": {
+  "rc": 0,
+  "summary": "7 passed in 4.75s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_update_launch_rules.py": {
+  "rc": 0,
+  "summary": "18 passed in 15.24s",
+  "fails": [],
+  "secs": 17
+ },
+ "tests/terminal/test_update_test_start_model.py": {
+  "rc": 0,
+  "summary": "4 passed in 2.21s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_update_rules_022.py": {
+  "rc": 1,
+  "summary": "2 failed, 10 passed in 19.79s",
+  "fails": [
+   "FAILED tests/terminal/test_update_rules_022.py::BusyCardTest::test_a_busy_card_is_not_held_against_the_engine",
+   "FAILED tests/terminal/test_update_rules_022.py::BusyCardTest::test_a_real_failure_is_remembered_for_a_day_and_then_tried_again"
+  ],
+  "secs": 22
+ },
+ "tests/terminal/test_update_with_model_ds.py": {
+  "rc": 0,
+  "summary": "9 passed, 1 skipped in 15.26s",
+  "fails": [],
+  "secs": 18
+ },
+ "tests/terminal/test_vision_gguf_meta.py": {
+  "rc": 0,
+  "summary": "1 passed, 1 skipped in 3.91s",
+  "fails": [],
+  "secs": 7
+ },
+ "tests/terminal/test_visual_detail.py": {
+  "rc": 0,
+  "summary": "3 skipped in 0.68s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_vram_fit.py": {
+  "rc": 0,
+  "summary": "50 passed in 4.54s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/terminal/test_wsl_amd_note.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.14s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/time_skip/test_apply_attempt.py": {
+  "rc": 0,
+  "summary": "3 passed in 0.98s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/time_skip/test_atomic.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.27s",
+  "fails": [],
+  "secs": 3
+ },
+ "tests/terminal/test_runtime.py": {
+  "rc": 1,
+  "summary": "34 failed, 25 passed, 2 skipped, 9 subtests passed in 266.41s (0:04:26)",
+  "fails": [
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_a_host_lost_before_it_launched_anything_is_recovered",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_a_marker_left_by_a_killed_app_is_cleaned_up_when_its_number_belongs_to_a_later_program",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_a_reused_pid_with_another_creation_time_is_not_the_recorded_child",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_a_second_client_attaches_from_another_process_and_shares_the_owner",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_a_start_keeps_asking_a_busy_owner_until_its_wait_is_over",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_a_wrong_or_stale_token_cannot_stop_the_owner",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_authenticated_generation_probe_keeps_credential_out_of_status",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_changed_source_is_rejected_before_stopping_old_instance",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_cli_stop_plan_pins_the_reviewed_owner_and_instance",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_editable_recipe_previews_and_reruns_owned_instance",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_edited_source_migration_is_previewed_digest_pinned_and_verified",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_explicit_source_switch_previews_and_restarts_new_config",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_explicit_verify_reports_later_engine_failure_without_stopping_instance",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_failed_edited_source_migration_uses_private_snapshot_for_rollback",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_failed_generation_after_profile_edit_rolls_back_prior_launch",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_failed_generation_probe_does_not_report_ready",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_failed_new_port_rolls_back_previous_owned_launch",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_failed_source_switch_restores_prior_owned_launch",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_hard_killed_host_child_exits_and_next_start_recovers_private_state",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_lazy_model_is_verified_as_unloaded_without_generation",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_local_management_bridge_and_cli_share_owner_and_journal",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_managed_benchmark_binds_to_owned_launch",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_owned_runtime_and_calibration_exclude_each_other_even_on_port_zero",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_owner_host_refuses_source_changed_after_start_review",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_profile_change_bridge_reviews_revision_source_and_typed_overrides",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_restart_plan_compares_revision_without_stopping_instance",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_server_reading_changed_config_fails_launch_attestation",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_server_started_through_a_launcher_process_becomes_ready",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_source_switch_needs_unchanged_distinct_regular_rollback_file",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_stale_profile_revision_does_not_drain_owned_instance",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_start_profile_revision_restart_and_stop",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_the_host_leaves_when_its_server_ends_on_its_own",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_the_owner_answers_status_while_it_is_still_planning",
+   "FAILED tests/terminal/test_runtime.py::RuntimeTests::test_zero_token_completion_does_not_count_as_generation_ready"
+  ],
+  "secs": 270
+ },
+ "tests/tuning/test_autotune.py": {
+  "rc": 0,
+  "summary": "43 passed in 1.25s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/tuning/test_components.py": {
+  "rc": 0,
+  "summary": "47 passed in 5.08s",
+  "fails": [],
+  "secs": 9
+ },
+ "tests/tuning/test_offline.py": {
+  "rc": 0,
+  "summary": "26 passed in 0.40s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/time_skip/test_time_skip.py": {
+  "rc": 0,
+  "summary": "28 passed in 22.07s",
+  "fails": [],
+  "secs": 25
+ },
+ "tests/tuning/test_presets.py": {
+  "rc": 0,
+  "summary": "17 passed in 2.61s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/tuning/test_session.py": {
+  "rc": 0,
+  "summary": "8 passed in 3.39s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/tuning/test_preset_persistence.py": {
+  "rc": 1,
+  "summary": "4 failed, 2 passed in 20.30s",
+  "fails": [
+   "FAILED tests/tuning/test_preset_persistence.py::PersistenceTest::test_a_tune_worker_measures_the_configuration_as_given",
+   "FAILED tests/tuning/test_preset_persistence.py::PersistenceTest::test_applied_after_restart_and_after_unload_and_load",
+   "FAILED tests/tuning/test_preset_persistence.py::PersistenceTest::test_expert_mode_can_read_what_will_run",
+   "FAILED tests/tuning/test_preset_persistence.py::PersistenceTest::test_which_tuning_is_in_use_and_switching_it_off_and_on"
+  ],
+  "secs": 24
+ },
+ "tests/tuning/test_tune_api.py": {
+  "rc": 0,
+  "summary": "12 passed in 5.39s",
+  "fails": [],
+  "secs": 8
+ },
+ "tests/tuning/test_tune_apply.py": {
+  "rc": 0,
+  "summary": "31 passed in 1.30s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/tuning/test_tune_history.py": {
+  "rc": 0,
+  "summary": "21 passed in 1.04s",
+  "fails": [],
+  "secs": 4
+ },
+ "tests/tuning/test_tune_engine.py": {
+  "rc": 0,
+  "summary": "28 passed in 3.47s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/tuning/test_tuning.py": {
+  "rc": 0,
+  "summary": "37 passed in 2.21s",
+  "fails": [],
+  "secs": 6
+ },
+ "tests/tuning/test_tuning_availability_0213.py": {
+  "rc": 0,
+  "summary": "14 passed, 3 subtests passed in 4.13s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/batch_interleave_test.py": {
+  "rc": 5,
+  "summary": "no tests ran in 0.59s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/batch_groups_cache_test.py": {
+  "rc": 2,
+  "summary": "1 error in 6.20s",
+  "fails": [
+   "ERROR tools/batch_groups_cache_test.py - json.decoder.JSONDecodeError: Expect..."
+  ],
+  "secs": 10
+ },
+ "tools/batch_test.py": {
+  "rc": 5,
+  "summary": "no tests ran in 0.60s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/dflash2/serve_test.py": {
+  "rc": 5,
+  "summary": "no tests ran in 0.48s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/dflash2/test_port.py": {
+  "rc": 2,
+  "summary": "1 error in 1.03s",
+  "fails": [
+   "ERROR tools/dflash2/test_port.py"
+  ],
+  "secs": 4
+ },
+ "tools/cancel_park_test.py": {
+  "rc": 2,
+  "summary": "1 error in 5.46s",
+  "fails": [
+   "ERROR tools/cancel_park_test.py - json.decoder.JSONDecodeError: Expecting val..."
+  ],
+  "secs": 8
+ },
+ "tools/dsv41/slot_keep_test.py": {
+  "rc": 5,
+  "summary": "no tests ran in 0.57s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/dsv41/test_prompt_skip.py": {
+  "rc": 0,
+  "summary": "1 passed, 1 skipped in 0.48s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/early_close_test.py": {
+  "rc": 2,
+  "summary": "1 error in 1.27s",
+  "fails": [
+   "ERROR tools/early_close_test.py - ValueError: unknown url type: 'tools/early_..."
+  ],
+  "secs": 4
+ },
+ "tools/pancake/a41/test_read_before_edit.py": {
+  "rc": 0,
+  "summary": "9 passed in 3.77s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_ablate_expdec.py": {
+  "rc": 0,
+  "summary": "2 passed in 1.07s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_abtest_cases.py": {
+  "rc": 0,
+  "summary": "6 passed in 1.52s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_ablate_greedy.py": {
+  "rc": 1,
+  "summary": "1 failed, 15 passed, 3 skipped in 2.51s",
+  "fails": [
+   "FAILED tools/pancake/test_ablate_greedy.py::test_dry_run_prints_plan_names_spec_and_order_and_starts_nothing"
+  ],
+  "secs": 6
+ },
+ "tools/pancake/test_abtest_e2e.py": {
+  "rc": 0,
+  "summary": "23 skipped, 1 xfailed in 2.46s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_abtest_render.py": {
+  "rc": 0,
+  "summary": "2 passed, 1 skipped in 0.99s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_abtest_core.py": {
+  "rc": 0,
+  "summary": "77 passed, 3 skipped in 8.46s",
+  "fails": [],
+  "secs": 11
+ },
+ "tools/pancake/test_apply_triage.py": {
+  "rc": 0,
+  "summary": "10 passed in 2.18s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_bfla_recall.py": {
+  "rc": 0,
+  "summary": "6 passed in 2.19s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_block_reading_sim.py": {
+  "rc": 0,
+  "summary": "3 passed in 2.28s",
+  "fails": [],
+  "secs": 5
+ },
+ "tests/terminal/test_updater.py": {
+  "rc": 1,
+  "summary": "13 failed, 36 passed, 2 skipped, 2 subtests passed in 145.62s (0:02:25)",
+  "fails": [
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_a_broken_installed_engine_is_replaced_by_a_good_one",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_a_failing_test_start_keeps_the_old_engine",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_a_model_that_starts_during_the_download_stops_the_update_and_the_archive_is_kept",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_a_replayed_older_feed_is_refused",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_an_interrupted_download_resumes",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_manual_rollback_returns_to_the_previous_engine_and_is_not_undone_by_the_next_update",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_nothing_is_replaced_while_an_engine_serves",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_update_downloads_verifies_test_starts_then_switches",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_updates_keep_every_older_engine_until_the_person_deletes_one",
+   "FAILED tests/terminal/test_updater.py::EngineUpdate::test_waiting_for_the_engine_to_stop",
+   "FAILED tests/terminal/test_updater.py::Cli::test_a_first_install_does_not_claim_a_previous_engine_is_kept",
+   "FAILED tests/terminal/test_updater.py::Cli::test_check_update_and_rollback_from_the_terminal",
+   "FAILED tests/terminal/test_updater.py::Cli::test_jsonl_streams_progress_and_ends_with_the_result"
+  ],
+  "secs": 149
+ },
+ "tools/pancake/test_box_chains.py": {
+  "rc": 0,
+  "summary": "197 skipped in 5.25s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_box_hours.py": {
+  "rc": 0,
+  "summary": "9 passed in 1.59s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_build_task_set.py": {
+  "rc": 0,
+  "summary": "7 passed, 5 skipped in 1.65s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_chunk_plan.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.90s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_conv_cache_sim.py": {
+  "rc": 0,
+  "summary": "12 passed in 1.80s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_cache_learn.py": {
+  "rc": 0,
+  "summary": "9 passed in 4.52s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/pancake/test_decode_context.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.82s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_direct_read_probe.py": {
+  "rc": 5,
+  "summary": "1 skipped in 0.95s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_disco_parity.py": {
+  "rc": 0,
+  "summary": "1 skipped in 2.20s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_conv_validate_e2e.py": {
+  "rc": 0,
+  "summary": "3 passed in 9.75s",
+  "fails": [],
+  "secs": 13
+ },
+ "tests/terminal/test_update_with_model.py": {
+  "rc": 1,
+  "summary": "34 failed, 6 passed, 34 errors in 178.99s (0:02:58)",
+  "fails": [
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_download_that_fails_never_stops_the_model",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_failed_update_and_no_to_start_again_leaves_the_model_stopped_with_the_old_engine",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_feed_that_never_answers_gives_up_and_leaves_the_model_alone",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_model_that_does_not_start_again_is_said_plainly_and_the_exit_code_is_8",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_new_engine_that_will_not_start_leaves_the_old_one_in_use_and_the_model_can_be_started_again",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_script_is_never_asked_and_nothing_is_downloaded_or_changed",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_a_server_that_strata_did_not_start_is_never_stopped_even_with_stop_model",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_an_unreachable_feed_is_said_before_anything_is_stopped",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_no_changes_nothing_downloads_nothing_and_the_model_keeps_serving",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_nothing_to_update_asks_nothing_and_leaves_the_model_alone",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_start_again_after_a_failed_update_puts_the_model_back_on_the_old_engine",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_stop_model_and_start_again_in_a_script_do_it_all_without_a_question",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_stop_model_stops_updates_and_leaves_it_stopped_when_start_again_is_not_given",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_the_old_engine_stays_installed_and_the_restart_uses_the_saved_settings_untouched",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_yes_and_no_to_start_again_leaves_it_stopped_and_says_how_to_start_it",
+   "FAILED tests/terminal/test_update_with_model.py::WithAModel::test_yes_and_start_again_stops_after_the_download_updates_and_starts_the_same_model_on_the_new_engine",
+   "FAILED tests/terminal/test_update_with_model.py::StartedDuringTheUpdate::test_at_the_keyboard_no_to_the_new_model_changes_nothing_more",
+   "FAILED tests/terminal/test_update_with_model.py::StartedDuringTheUpdate::test_at_the_keyboard_the_person_is_asked_again_and_both_come_back",
+   "FAILED tests/terminal/test_update_with_model.py::StartedDuringTheUpdate::test_in_a_script_the_new_model_is_refused_and_nothing_more_is_changed",
+   "FAILED tests/terminal/test_update_with_model.py::TwoTerminals::test_a_second_update_while_the_first_runs_is_refused_and_stops_nothing",
+   "FAILED tests/terminal/test_update_with_model.py::TwoTerminals::test_two_updates_at_once_stop_the_model_once_and_start_it_once",
+   "FAILED tests/terminal/test_update_with_model.py::WithoutAGate::test_engine_and_control_are_both_left_alone_and_nothing_is_downloaded",
+   "FAILED tests/terminal/test_update_with_model.py::WithoutAGate::test_nothing_to_install_is_not_a_busy_error",
+   "FAILED tests/terminal/test_update_with_model.py::WithoutAGate::test_wait_lets_the_model_finish_first",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_check_names_the_model_and_the_one_next_step",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_jsonl_carries_the_model_events_for_the_app",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_machine_output_has_the_models_and_never_a_question",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_machine_output_with_a_model_and_no_flag_is_error_7_as_json",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_no_in_a_terminal_exits_0_and_says_nothing_was_changed",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_stop_model_alone_leaves_it_stopped_and_prints_the_start_line",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_stop_model_and_start_again",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_the_exit_code_when_a_model_does_not_start_again_is_8",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_the_questions_in_a_terminal",
+   "FAILED tests/terminal/test_update_with_model.py::TheCommand::test_yes_alone_never_stops_a_model",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_download_that_fails_never_stops_the_model",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_failed_update_and_no_to_start_again_leaves_the_model_stopped_with_the_old_engine",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_feed_that_never_answers_gives_up_and_leaves_the_model_alone",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_model_that_does_not_start_again_is_said_plainly_and_the_exit_code_is_8",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_new_engine_that_will_not_start_leaves_the_old_one_in_use_and_the_model_can_be_started_again",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_script_is_never_asked_and_nothing_is_downloaded_or_changed",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_a_server_that_strata_did_not_start_is_never_stopped_even_with_stop_model",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_an_unreachable_feed_is_said_before_anything_is_stopped",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_no_changes_nothing_downloads_nothing_and_the_model_keeps_serving",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_nothing_to_update_asks_nothing_and_leaves_the_model_alone",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_start_again_after_a_failed_update_puts_the_model_back_on_the_old_engine",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_stop_model_and_start_again_in_a_script_do_it_all_without_a_question",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_stop_model_stops_updates_and_leaves_it_stopped_when_start_again_is_not_given",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_the_old_engine_stays_installed_and_the_restart_uses_the_saved_settings_untouched",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_yes_and_no_to_start_again_leaves_it_stopped_and_says_how_to_start_it",
+   "ERROR tests/terminal/test_update_with_model.py::WithAModel::test_yes_and_start_again_stops_after_the_download_updates_and_starts_the_same_model_on_the_new_engine",
+   "ERROR tests/terminal/test_update_with_model.py::StartedDuringTheUpdate::test_at_the_keyboard_no_to_the_new_model_changes_nothing_more",
+   "ERROR tests/terminal/test_update_with_model.py::StartedDuringTheUpdate::test_at_the_keyboard_the_person_is_asked_again_and_both_come_back",
+   "ERROR tests/terminal/test_update_with_model.py::StartedDuringTheUpdate::test_in_a_script_the_new_model_is_refused_and_nothing_more_is_changed",
+   "ERROR tests/terminal/test_update_with_model.py::TwoTerminals::test_a_second_update_while_the_first_runs_is_refused_and_stops_nothing",
+   "ERROR tests/terminal/test_update_with_model.py::TwoTerminals::test_two_updates_at_once_stop_the_model_once_and_start_it_once",
+   "ERROR tests/terminal/test_update_with_model.py::WithoutAGate::test_engine_and_control_are_both_left_alone_and_nothing_is_downloaded",
+   "ERROR tests/terminal/test_update_with_model.py::WithoutAGate::test_nothing_to_install_is_not_a_busy_error",
+   "ERROR tests/terminal/test_update_with_model.py::WithoutAGate::test_wait_lets_the_model_finish_first",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_check_names_the_model_and_the_one_next_step",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_jsonl_carries_the_model_events_for_the_app",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_machine_output_has_the_models_and_never_a_question",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_machine_output_with_a_model_and_no_flag_is_error_7_as_json",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_no_in_a_terminal_exits_0_and_says_nothing_was_changed",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_stop_model_alone_leaves_it_stopped_and_prints_the_start_line",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_stop_model_and_start_again",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_the_exit_code_when_a_model_does_not_start_again_is_8",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_the_questions_in_a_terminal",
+   "ERROR tests/terminal/test_update_with_model.py::TheCommand::test_yes_alone_never_stops_a_model"
+  ],
+  "secs": 183
+ },
+ "tools/pancake/test_disk_env_table.py": {
+  "rc": 0,
+  "summary": "3 passed in 3.44s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_dispatch_report.py": {
+  "rc": 0,
+  "summary": "21 passed in 4.42s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/pancake/test_doc_check.py": {
+  "rc": 1,
+  "summary": "1 failed, 9 passed in 1.51s",
+  "fails": [
+   "FAILED tools/pancake/test_doc_check.py::test_baseline_is_empty_and_hook_exists"
+  ],
+  "secs": 5
+ },
+ "tools/pancake/test_draft_report.py": {
+  "rc": 0,
+  "summary": "3 passed in 1.96s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_drop_cache.py": {
+  "rc": 0,
+  "summary": "3 passed, 7 skipped in 0.94s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_expert_entropy.py": {
+  "rc": 0,
+  "summary": "6 passed in 2.89s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_disco_fit.py": {
+  "rc": 0,
+  "summary": "6 passed in 22.70s",
+  "fails": [],
+  "secs": 25
+ },
+ "tools/pancake/test_exl3_kld_check.py": {
+  "rc": 0,
+  "summary": "4 passed in 7.88s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/pancake/test_f16_ablate.py": {
+  "rc": 0,
+  "summary": "14 passed in 5.76s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_fake_engine.py": {
+  "rc": 0,
+  "summary": "6 passed, 2 skipped in 1.59s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_f64_audit.py": {
+  "rc": 0,
+  "summary": "6 passed in 4.59s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/pancake/test_final_round.py": {
+  "rc": 1,
+  "summary": "1 failed, 16 passed, 1 skipped in 3.18s",
+  "fails": [
+   "FAILED tools/pancake/test_final_round.py::test_the_shell_wires_the_soft_stop_the_continuation_and_the_limits"
+  ],
+  "secs": 6
+ },
+ "tools/pancake/test_fit_lookahead.py": {
+  "rc": 0,
+  "summary": "8 passed in 2.37s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_force_ear.py": {
+  "rc": 0,
+  "summary": "8 passed in 1.10s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_gate_importance.py": {
+  "rc": 0,
+  "summary": "9 passed in 3.91s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_gate_importance_weighted.py": {
+  "rc": 0,
+  "summary": "6 passed in 2.68s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_gdn_chunk64_rule.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.89s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_gdn_chunk_model.py": {
+  "rc": 0,
+  "summary": "3 passed in 2.42s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_finemoe_replay.py": {
+  "rc": 0,
+  "summary": "13 passed in 23.50s",
+  "fails": [],
+  "secs": 26
+ },
+ "tools/pancake/test_gpu_snapshot.py": {
+  "rc": 0,
+  "summary": "7 passed in 1.88s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_head_bound.py": {
+  "rc": 0,
+  "summary": "9 passed in 2.09s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_head_cluster.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.98s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_hipblaslt_extend.py": {
+  "rc": 0,
+  "summary": "6 passed in 1.09s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_hipc_check.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.98s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_gate_power.py": {
+  "rc": 0,
+  "summary": "6 passed in 24.12s",
+  "fails": [],
+  "secs": 27
+ },
+ "tools/pancake/test_hipflags.py": {
+  "rc": 0,
+  "summary": "9 passed, 3 skipped in 3.78s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_hit_critical.py": {
+  "rc": 0,
+  "summary": "3 passed in 0.95s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_kernel_axis.py": {
+  "rc": 0,
+  "summary": "7 passed in 1.34s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_ecospec_sim.py": {
+  "rc": 0,
+  "summary": "5 passed in 59.12s",
+  "fails": [],
+  "secs": 62
+ },
+ "tools/pancake/test_kernel_resources.py": {
+  "rc": 0,
+  "summary": "16 passed in 1.36s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_kernel_resources_obj.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.28s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_kfd_evict.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.95s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_lds_lut_conflicts.py": {
+  "rc": 0,
+  "summary": "5 passed in 2.02s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_load_time.py": {
+  "rc": 0,
+  "summary": "8 passed in 0.99s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_host_tune.py": {
+  "rc": 1,
+  "summary": "18 failed, 2 passed in 17.59s",
+  "fails": [
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_already_at_target_makes_no_state_file",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_apply_all_runtime_then_revert_restores_exactly",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_check_writes_nothing",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_cstate_latency_threshold",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_dry_run_writes_nothing",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_gpu_option_and_nvme_option",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_list_and_help - Assert...",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_mlock_fails_with_low_limit",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_mlock_limit_not_the_cause",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_mlock_no_engine_reports_limit_only",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_mlock_ok - AssertionEr...",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_n_a_steps_do_nothing",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_persist_writes_pancake_files_and_revert_removes_them",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_probe_exit_codes - Ass...",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_refusals - AssertionEr...",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_revert_restores_the_saved_value_not_a_default",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_second_apply_refused_so_original_is_kept",
+   "FAILED tools/pancake/test_host_tune.py::HostTune::test_syntax - AssertionErro..."
+  ],
+  "secs": 20
+ },
+ "tools/pancake/test_lookahead_ctrl.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.02s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_mcp_bench_server.py": {
+  "rc": 0,
+  "summary": "3 passed in 1.68s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_night_queue.py": {
+  "rc": 0,
+  "summary": "9 passed, 14 skipped in 1.87s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_mid_edit_bench.py": {
+  "rc": 0,
+  "summary": "6 passed in 3.68s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/pancake/test_park_sim.py": {
+  "rc": 0,
+  "summary": "5 passed, 1 skipped in 1.45s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_pcie_link.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.52s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_percache_sim.py": {
+  "rc": 0,
+  "summary": "8 passed in 0.94s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_plan_auto.py": {
+  "rc": 1,
+  "summary": "1 failed, 15 passed in 1.49s",
+  "fails": [
+   "FAILED tools/pancake/test_plan_auto.py::test_box_reproduces_daily_preset_except_pool_affinity"
+  ],
+  "secs": 4
+ },
+ "tools/pancake/test_prefill_typing_bench.py": {
+  "rc": 0,
+  "summary": "3 passed in 7.00s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/pancake/test_power_sim.py": {
+  "rc": 0,
+  "summary": "19 passed in 10.20s",
+  "fails": [],
+  "secs": 13
+ },
+ "tools/pancake/test_prof_chains.py": {
+  "rc": 0,
+  "summary": "9 skipped in 0.93s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_prefix_check.py": {
+  "rc": 0,
+  "summary": "19 passed in 1.52s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_prof_report.py": {
+  "rc": 0,
+  "summary": "7 passed in 1.28s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_predict_experts.py": {
+  "rc": 0,
+  "summary": "5 passed in 17.07s",
+  "fails": [],
+  "secs": 20
+ },
+ "tools/pancake/test_promote_confirm.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.85s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_prose_gap.py": {
+  "rc": 0,
+  "summary": "5 passed, 6 skipped in 1.33s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_kernel_gate.py": {
+  "rc": 0,
+  "summary": "24 passed in 49.17s",
+  "fails": [],
+  "secs": 52
+ },
+ "tools/pancake/test_promote.py": {
+  "rc": 0,
+  "summary": "46 passed in 11.25s",
+  "fails": [],
+  "secs": 14
+ },
+ "tools/pancake/test_quality_gate.py": {
+  "rc": 0,
+  "summary": "11 passed, 1 skipped in 5.08s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_reap_saliency.py": {
+  "rc": 0,
+  "summary": "5 passed in 4.01s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/pancake/test_queuediag_hwq.py": {
+  "rc": 0,
+  "summary": "13 passed in 4.27s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_receipt.py": {
+  "rc": 0,
+  "summary": "8 passed in 4.88s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_regression_watch.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.48s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_reduce_f32_model.py": {
+  "rc": 0,
+  "summary": "17 passed, 1 skipped, 21 warnings in 2.46s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_replay_spec_copy.py": {
+  "rc": 0,
+  "summary": "6 passed in 2.41s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_replay_fill_transition.py": {
+  "rc": 0,
+  "summary": "25 passed in 3.04s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_replay_turns.py": {
+  "rc": 0,
+  "summary": "6 passed in 5.34s",
+  "fails": [],
+  "secs": 9
+ },
+ "tools/pancake/test_rigor.py": {
+  "rc": 0,
+  "summary": "19 passed, 2 skipped in 1.85s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_rocm102_install.py": {
+  "rc": 0,
+  "summary": "12 skipped in 1.13s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_restore_check.py": {
+  "rc": 0,
+  "summary": "54 passed, 1 skipped in 7.88s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/pancake/test_rotation_probe.py": {
+  "rc": 0,
+  "summary": "11 passed in 5.53s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_screen_drift.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.43s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_spec_lint.py": {
+  "rc": 0,
+  "summary": "13 passed in 2.74s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_stack_select.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.27s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_selftune.py": {
+  "rc": 0,
+  "summary": "12 passed in 12.24s",
+  "fails": [],
+  "secs": 15
+ },
+ "tools/pancake/test_state_cost.py": {
+  "rc": 0,
+  "summary": "8 passed in 1.15s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_record_session.py": {
+  "rc": 0,
+  "summary": "26 passed, 3 skipped in 41.19s",
+  "fails": [],
+  "secs": 45
+ },
+ "tools/pancake/test_suffix_sim.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.26s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_syntax_check.py": {
+  "rc": 0,
+  "summary": "2 passed, 3 skipped in 1.25s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_switch_report.py": {
+  "rc": 0,
+  "summary": "25 passed in 4.56s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/pancake/test_task_gate_effort.py": {
+  "rc": 0,
+  "summary": "5 passed, 1 skipped in 1.19s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_task_gate.py": {
+  "rc": 0,
+  "summary": "14 passed, 2 skipped in 4.83s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/pancake/test_thinking_caps.py": {
+  "rc": 0,
+  "summary": "7 passed in 1.11s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_tier_evolve.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.90s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_thinking_probe.py": {
+  "rc": 0,
+  "summary": "10 passed in 3.79s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/pancake/test_tier_laws.py": {
+  "rc": 0,
+  "summary": "18 passed in 2.39s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_ttft_audit.py": {
+  "rc": 0,
+  "summary": "6 passed in 1.13s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_time_model_bootstrap.py": {
+  "rc": 0,
+  "summary": "2 passed in 11.60s",
+  "fails": [],
+  "secs": 14
+ },
+ "tools/pancake/test_turn_budget.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.02s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_turn_pipeline.py": {
+  "rc": 0,
+  "summary": "5 passed in 0.97s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_valu_rate_report.py": {
+  "rc": 0,
+  "summary": "8 passed in 1.17s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_sweep.py": {
+  "rc": 0,
+  "summary": "9 passed in 48.99s",
+  "fails": [],
+  "secs": 52
+ },
+ "tools/pancake/test_window_policy.py": {
+  "rc": 0,
+  "summary": "7 passed in 1.73s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/pancake/test_win_cuda_queue.py": {
+  "rc": 0,
+  "summary": "7 passed in 8.64s",
+  "fails": [],
+  "secs": 11
+ },
+ "tools/parking_test.py": {
+  "rc": 5,
+  "summary": "no tests ran in 0.52s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/pancake/test_ttft_bench.py": {
+  "rc": 0,
+  "summary": "38 passed in 29.99s",
+  "fails": [],
+  "secs": 33
+ },
+ "tools/stop_resend_test.py": {
+  "rc": 2,
+  "summary": "1 error in 1.31s",
+  "fails": [
+   "ERROR tools/stop_resend_test.py - ValueError: invalid literal for int() with ..."
+  ],
+  "secs": 4
+ },
+ "tools/test_appimage_elf.py": {
+  "rc": 0,
+  "summary": "12 passed, 4 skipped in 1.48s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/session_pressure_test.py": {
+  "rc": 2,
+  "summary": "1 error in 5.92s",
+  "fails": [
+   "ERROR tools/session_pressure_test.py - json.decoder.JSONDecodeError: Expectin..."
+  ],
+  "secs": 8
+ },
+ "tools/test_bench_eviction.py": {
+  "rc": 0,
+  "summary": "14 passed in 0.65s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_bench_host.py": {
+  "rc": 0,
+  "summary": "5 passed in 1.00s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/pancake/test_sampler_f32_model.py": {
+  "rc": 0,
+  "summary": "29 passed, 2 skipped in 92.72s (0:01:32)",
+  "fails": [],
+  "secs": 96
+ },
+ "tools/test_check_cuda_spills.py": {
+  "rc": 1,
+  "summary": "6 failed, 4 passed in 2.32s",
+  "fails": [
+   "FAILED tools/test_check_cuda_spills.py::Demangling::test_a_demangler_that_exits_nonzero_is_not_a_pass",
+   "FAILED tools/test_check_cuda_spills.py::Demangling::test_a_demangler_that_hands_a_mangled_name_back_is_not_a_pass",
+   "FAILED tools/test_check_cuda_spills.py::Demangling::test_a_demangler_that_prints_a_blank_name_is_not_a_pass",
+   "FAILED tools/test_check_cuda_spills.py::Demangling::test_a_demangler_that_prints_the_wrong_number_of_lines_is_not_a_pass",
+   "FAILED tools/test_check_cuda_spills.py::Demangling::test_a_working_demangler_reaches_the_verdict",
+   "FAILED tools/test_check_cuda_spills.py::Demangling::test_an_unmangled_name_may_come_back_unchanged"
+  ],
+  "secs": 6
+ },
+ "tools/test_check_isa_guard.py": {
+  "rc": 0,
+  "summary": "10 passed in 0.46s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_check_lookup_window_serve.py": {
+  "rc": 0,
+  "summary": "2 passed in 2.85s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_conversation_cache_http_smoke.py": {
+  "rc": 0,
+  "summary": "4 passed in 1.49s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_conversation_cache_disabled.py": {
+  "rc": 1,
+  "summary": "2 failed, 4 passed, 22 subtests passed in 11.97s",
+  "fails": [
+   "FAILED tools/test_conversation_cache_disabled.py::DisabledCacheGateTest::test_dry_run_does_not_load_or_create_output",
+   "FAILED tools/test_conversation_cache_disabled.py::DisabledCacheGateTest::test_optimized_python_still_rejects"
+  ],
+  "secs": 15
+ },
+ "tools/test_conversation_cache_growth.py": {
+  "rc": 1,
+  "summary": "2 failed, 2 passed, 16 subtests passed in 12.68s",
+  "fails": [
+   "FAILED tools/test_conversation_cache_growth.py::GrowthGate::test_dry_run_leaves_server_and_output_alone",
+   "FAILED tools/test_conversation_cache_growth.py::GrowthGate::test_optimized_python_rejects_missing_reuse"
+  ],
+  "secs": 16
+ },
+ "tools/test_calibrate.py": {
+  "rc": 0,
+  "summary": "33 passed in 22.18s",
+  "fails": [],
+  "secs": 27
+ },
+ "tools/test_conversation_cache_isolation.py": {
+  "rc": 1,
+  "summary": "1 failed, 3 passed, 14 subtests passed in 9.89s",
+  "fails": [
+   "FAILED tools/test_conversation_cache_isolation.py::IsolationGate::test_dry_run_does_not_read_missing_config"
+  ],
+  "secs": 12
+ },
+ "tools/test_conversation_restore_speed.py": {
+  "rc": 0,
+  "summary": "2 passed in 0.48s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_conversation_cache_parity.py": {
+  "rc": 1,
+  "summary": "1 failed, 11 passed, 21 subtests passed in 8.29s",
+  "fails": [
+   "FAILED tools/test_conversation_cache_parity.py::ParityGate::test_dry_run_does_not_read_config_or_start_engine"
+  ],
+  "secs": 11
+ },
+ "tools/test_conversation_cache_soak.py": {
+  "rc": 1,
+  "summary": "1 failed, 3 passed, 16 subtests passed in 8.25s",
+  "fails": [
+   "FAILED tools/test_conversation_cache_soak.py::SoakGate::test_dry_run_never_reads_config_or_starts_model"
+  ],
+  "secs": 11
+ },
+ "tools/test_dflash2_pack.py": {
+  "rc": 0,
+  "summary": "4 passed, 1 skipped in 1.84s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_cyrillic_paths.py": {
+  "rc": 0,
+  "summary": "3 passed in 4.89s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_docker_entrypoint.py": {
+  "rc": 0,
+  "summary": "17 skipped in 0.53s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_draft_vocab.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.63s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_dll_closure.py": {
+  "rc": 0,
+  "summary": "6 passed, 1 skipped in 3.98s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_dflash2_vocab.py": {
+  "rc": 0,
+  "summary": "9 passed, 12 subtests passed in 6.10s",
+  "fails": [],
+  "secs": 9
+ },
+ "tools/test_fattn_sync.py": {
+  "rc": 0,
+  "summary": "2 skipped in 0.45s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_gfx906_build_files.py": {
+  "rc": 0,
+  "summary": "4 passed in 0.48s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_effort_end_args.py": {
+  "rc": 0,
+  "summary": "6 passed in 4.55s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_gguf_paths.py": {
+  "rc": 0,
+  "summary": "2 passed in 0.59s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_func_attr_scope.py": {
+  "rc": 0,
+  "summary": "3 passed in 4.16s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_gguf_tqp.py": {
+  "rc": 0,
+  "summary": "3 passed in 0.61s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_iq_pack.py": {
+  "rc": 0,
+  "summary": "6 passed, 30 skipped, 13 subtests passed in 2.88s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_gguf_reader_malformed.py": {
+  "rc": 0,
+  "summary": "15 passed, 7 subtests passed in 4.64s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_make_profile.py": {
+  "rc": 0,
+  "summary": "7 passed in 0.60s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_kfd_gpus.py": {
+  "rc": 0,
+  "summary": "3 passed in 1.18s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_make_profile_mix.py": {
+  "rc": 0,
+  "summary": "2 passed in 1.97s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_nvfp4_local_pack.py": {
+  "rc": 0,
+  "summary": "11 passed, 2 skipped in 2.96s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_par_load.py": {
+  "rc": 0,
+  "summary": "3 passed in 4.70s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_mtp_fetch.py": {
+  "rc": 0,
+  "summary": "19 passed, 12 subtests passed in 9.04s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/test_pool_plan.py": {
+  "rc": 0,
+  "summary": "9 passed in 4.16s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_quant_formats_hf.py": {
+  "rc": 0,
+  "summary": "3 passed in 0.65s",
+  "fails": [],
+  "secs": 3
+ },
+ "tools/test_qimage.py": {
+  "rc": 0,
+  "summary": "14 passed in 4.69s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_replay_classlru.py": {
+  "rc": 0,
+  "summary": "8 passed in 1.01s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_picture_defaults.py": {
+  "rc": 0,
+  "summary": "8 passed in 15.54s",
+  "fails": [],
+  "secs": 18
+ },
+ "tools/test_research_run.py": {
+  "rc": 0,
+  "summary": "3 passed in 6.93s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/test_setup_amd_cards.py": {
+  "rc": 0,
+  "summary": "55 passed in 8.43s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/test_setup_bench_tips.py": {
+  "rc": 0,
+  "summary": "11 passed in 4.29s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_setup_build_archs.py": {
+  "rc": 0,
+  "summary": "4 passed in 3.88s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_setup_build_dir.py": {
+  "rc": 0,
+  "summary": "4 passed in 4.00s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_setup_amd.py": {
+  "rc": 0,
+  "summary": "53 passed, 2 subtests passed in 15.83s",
+  "fails": [],
+  "secs": 20
+ },
+ "tools/test_setup_cards_029.py": {
+  "rc": 0,
+  "summary": "4 passed in 9.77s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/test_setup_component_start.py": {
+  "rc": 0,
+  "summary": "8 passed in 4.57s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_setup_compute_mode.py": {
+  "rc": 0,
+  "summary": "3 passed in 3.19s",
+  "fails": [],
+  "secs": 9
+ },
+ "tools/test_setup_configs.py": {
+  "rc": 0,
+  "summary": "3 passed in 3.57s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_setup_cuda_repo.py": {
+  "rc": 0,
+  "summary": "6 passed, 7 subtests passed in 2.76s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_disk_room.py": {
+  "rc": 0,
+  "summary": "4 passed in 3.16s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_config.py": {
+  "rc": 0,
+  "summary": "16 passed in 23.04s",
+  "fails": [],
+  "secs": 29
+ },
+ "tools/test_setup_dl_fix.py": {
+  "rc": 0,
+  "summary": "11 passed in 6.27s",
+  "fails": [],
+  "secs": 8
+ },
+ "tools/test_setup_choices.py": {
+  "rc": 0,
+  "summary": "62 passed, 4 subtests passed in 50.85s",
+  "fails": [],
+  "secs": 54
+ },
+ "tools/test_setup_draft_vocab.py": {
+  "rc": 0,
+  "summary": "10 passed in 4.00s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_setup_download_length.py": {
+  "rc": 0,
+  "summary": "8 passed in 22.90s",
+  "fails": [],
+  "secs": 29
+ },
+ "tools/test_setup_engine_hash.py": {
+  "rc": 0,
+  "summary": "30 passed in 6.81s",
+  "fails": [],
+  "secs": 14
+ },
+ "tools/test_setup_engine_keep.py": {
+  "rc": 0,
+  "summary": "5 passed in 7.99s",
+  "fails": [],
+  "secs": 11
+ },
+ "tools/test_setup_feed_engine.py": {
+  "rc": 0,
+  "summary": "4 passed in 4.19s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_setup_find_tool.py": {
+  "rc": 0,
+  "summary": "5 passed in 3.26s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_gbk_adapters.py": {
+  "rc": 0,
+  "summary": "4 passed in 3.06s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_download.py": {
+  "rc": 0,
+  "summary": "39 passed in 127.57s (0:02:07)",
+  "fails": [],
+  "secs": 130
+ },
+ "tools/test_setup_golden.py": {
+  "rc": 0,
+  "summary": "4 passed, 48 subtests passed in 111.81s (0:01:51)",
+  "fails": [],
+  "secs": 114
+ },
+ "tools/test_setup_gyro.py": {
+  "rc": 0,
+  "summary": "12 passed in 6.22s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/test_setup_gpu_fit.py": {
+  "rc": 0,
+  "summary": "6 passed in 73.68s (0:01:13)",
+  "fails": [],
+  "secs": 80
+ },
+ "tools/test_setup_hotfix_tag.py": {
+  "rc": 0,
+  "summary": "3 passed in 9.57s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/test_setup_llama_archive.py": {
+  "rc": 0,
+  "summary": "10 passed, 10 subtests passed in 9.86s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/test_setup_lowram.py": {
+  "rc": 0,
+  "summary": "7 passed, 4 subtests passed in 2.61s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_setup_hybrid.py": {
+  "rc": 0,
+  "summary": "9 passed in 18.87s",
+  "fails": [],
+  "secs": 21
+ },
+ "tools/test_setup_menu.py": {
+  "rc": 1,
+  "summary": "1 failed, 25 passed in 3.76s",
+  "fails": [
+   "FAILED tools/test_setup_menu.py::UnslothDefaultEnv::test_tail_skip_stays_on_for_linux_gfx12"
+  ],
+  "secs": 6
+ },
+ "tools/test_setup_model_pins.py": {
+  "rc": 0,
+  "summary": "16 passed, 143 subtests passed in 13.86s",
+  "fails": [],
+  "secs": 21
+ },
+ "tools/test_setup_modelscope.py": {
+  "rc": 0,
+  "summary": "10 passed in 16.58s",
+  "fails": [],
+  "secs": 19
+ },
+ "tools/test_setup_nvfp4.py": {
+  "rc": 0,
+  "summary": "21 passed in 20.45s",
+  "fails": [],
+  "secs": 22
+ },
+ "tools/test_setup_oldcpu.py": {
+  "rc": 0,
+  "summary": "7 passed in 4.01s",
+  "fails": [],
+  "secs": 13
+ },
+ "tools/test_setup_older_gpus.py": {
+  "rc": 0,
+  "summary": "23 passed, 5 subtests passed in 14.66s",
+  "fails": [],
+  "secs": 25
+ },
+ "tools/test_setup_mac.py": {
+  "rc": 1,
+  "summary": "1 failed, 39 passed, 2 skipped, 7 subtests passed in 189.00s (0:03:08)",
+  "fails": [
+   "FAILED tools/test_setup_mac.py::MacAppUnsloth::test_an_already_repacked_set_is_not_repacked_again"
+  ],
+  "secs": 191
+ },
+ "tools/test_setup_page_file.py": {
+  "rc": 0,
+  "summary": "10 passed, 8 subtests passed in 5.46s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_setup_parallel.py": {
+  "rc": 0,
+  "summary": "3 passed in 2.54s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_setup_pcie.py": {
+  "rc": 0,
+  "summary": "4 passed in 2.35s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_setup_ownfiles.py": {
+  "rc": 0,
+  "summary": "7 passed in 99.73s (0:01:39)",
+  "fails": [],
+  "secs": 101
+ },
+ "tools/test_setup_pins.py": {
+  "rc": 0,
+  "summary": "23 passed, 36 subtests passed in 6.27s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/test_setup_prompts.py": {
+  "rc": 0,
+  "summary": "7 passed, 8 subtests passed in 3.73s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_setup_qwen36.py": {
+  "rc": 0,
+  "summary": "22 passed in 5.11s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_setup_remote_opt.py": {
+  "rc": 0,
+  "summary": "8 passed in 4.71s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_setup_rerun_size.py": {
+  "rc": 0,
+  "summary": "8 passed in 17.16s",
+  "fails": [],
+  "secs": 19
+ },
+ "tools/test_setup_rocm_pins.py": {
+  "rc": 0,
+  "summary": "17 passed, 9 subtests passed in 2.86s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_setup_rope.py": {
+  "rc": 0,
+  "summary": "21 passed, 90 subtests passed in 3.11s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_shard_check.py": {
+  "rc": 0,
+  "summary": "4 passed in 2.68s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_small_card.py": {
+  "rc": 0,
+  "summary": "16 passed in 9.26s",
+  "fails": [],
+  "secs": 11
+ },
+ "tools/test_setup_stale_stamp.py": {
+  "rc": 0,
+  "summary": "8 passed in 4.03s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_setup_stall_note.py": {
+  "rc": 0,
+  "summary": "2 passed in 2.75s",
+  "fails": [],
+  "secs": 5
+ },
+ "tools/test_setup_start_gpus_amd.py": {
+  "rc": 0,
+  "summary": "4 passed in 2.69s",
+  "fails": [],
+  "secs": 4
+ },
+ "tools/test_setup_strix_halo.py": {
+  "rc": 0,
+  "summary": "41 passed in 7.86s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/test_setup_sycl.py": {
+  "rc": 0,
+  "summary": "25 passed, 2 subtests passed in 15.48s",
+  "fails": [],
+  "secs": 18
+ },
+ "tools/test_setup_udlow.py": {
+  "rc": 0,
+  "summary": "9 passed in 4.84s",
+  "fails": [],
+  "secs": 13
+ },
+ "tools/test_setup_dsv41.py": {
+  "rc": 1,
+  "summary": "6 failed, 132 passed, 1 skipped in 539.05s (0:08:59)",
+  "fails": [
+   "FAILED tools/test_setup_dsv41.py::Install::test_no_engine_stops_before_the_download",
+   "FAILED tools/test_setup_dsv41.py::NoNetwork::test_no_engine_stops_before_the_download",
+   "FAILED tools/test_setup_dsv41.py::InstallOfficial::test_no_engine_stops_before_the_download",
+   "FAILED tools/test_setup_dsv41.py::InstallSmallest::test_no_engine_stops_before_the_download",
+   "FAILED tools/test_setup_dsv41.py::PicturesByDefault::test_no_engine_stops_before_the_download",
+   "FAILED tools/test_setup_dsv41.py::CardsAndLayout::test_the_pci_ids_name_the_card_when_kfd_and_rocminfo_say_nothing"
+  ],
+  "secs": 541
+ },
+ "tools/test_setup_uma_pool.py": {
+  "rc": 0,
+  "summary": "8 passed in 4.61s",
+  "fails": [],
+  "secs": 7
+ },
+ "tools/test_setup_unsloth_v31.py": {
+  "rc": 0,
+  "summary": "37 passed, 97 subtests passed in 25.55s",
+  "fails": [],
+  "secs": 30
+ },
+ "tools/test_setup_risk.py": {
+  "rc": 0,
+  "summary": "47 passed, 6 subtests passed in 134.00s (0:02:13)",
+  "fails": [],
+  "secs": 136
+ },
+ "tools/test_setup_update_gpu.py": {
+  "rc": 0,
+  "summary": "5 passed in 8.42s",
+  "fails": [],
+  "secs": 10
+ },
+ "tools/test_setup_update.py": {
+  "rc": 0,
+  "summary": "9 passed in 10.58s",
+  "fails": [],
+  "secs": 12
+ },
+ "tools/test_shards.py": {
+  "rc": 0,
+  "summary": "13 passed, 5 subtests passed in 3.69s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_setup_unsloth.py": {
+  "rc": 0,
+  "summary": "65 passed, 19 subtests passed in 94.24s (0:01:34)",
+  "fails": [],
+  "secs": 96
+ },
+ "tools/test_strata_inspect.py": {
+  "rc": 0,
+  "summary": "6 passed in 0.46s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_strata_bench.py": {
+  "rc": 0,
+  "summary": "22 passed, 14 subtests passed in 245.58s (0:04:05)",
+  "fails": [],
+  "secs": 250
+ },
+ "tools/test_strata_tokenizer.py": {
+  "rc": 0,
+  "summary": "10 passed, 8 skipped, 4 subtests passed in 11.78s",
+  "fails": [],
+  "secs": 14
+ },
+ "tools/test_sycl_build_guard.py": {
+  "rc": 1,
+  "summary": "2 failed, 1 passed in 1.89s",
+  "fails": [
+   "FAILED tools/test_sycl_build_guard.py::BuildGuard::test_known_bad_ocloc_stops_a_battlemage_aot_build",
+   "FAILED tools/test_sycl_build_guard.py::BuildGuard::test_other_versions_other_devices_and_the_switches_go_on"
+  ],
+  "secs": 4
+ },
+ "tools/test_tokenizer_plain_spans.py": {
+  "rc": 0,
+  "summary": "5 passed in 0.75s",
+  "fails": [],
+  "secs": 11
+ },
+ "tools/test_user_args.py": {
+  "rc": 0,
+  "summary": "15 passed in 30.83s",
+  "fails": [],
+  "secs": 36
+ },
+ "tools/test_vision_reader.py": {
+  "rc": 0,
+  "summary": "25 passed in 4.09s",
+  "fails": [],
+  "secs": 6
+ },
+ "tools/test_strata_mcp.py": {
+  "rc": 1,
+  "summary": "1 failed, 55 passed in 273.86s (0:04:33)",
+  "fails": [
+   "FAILED tools/test_strata_mcp.py::StartStop::test_start_status_bench_stop - As..."
+  ],
+  "secs": 282
+ },
+ "tools/test_windows_amd_gpu.py": {
+  "rc": 0,
+  "summary": "5 passed in 0.72s",
+  "fails": [],
+  "secs": 2
+ },
+ "tools/trellis/test_tqenc_py.py": {
+  "rc": 2,
+  "summary": "1 error in 7.16s",
+  "fails": [
+   "ERROR tools/trellis/test_tqenc_py.py - RuntimeError: libtqenc.so not found (s..."
+  ],
+  "secs": 16
+ },
+ "tools/trellis/test_blockldl.py": {
+  "rc": 3,
+  "summary": "mainloop: caught unexpected SystemExit!",
+  "fails": [],
+  "secs": 17
+ },
+ "tools/test_source_nul_bytes.py": {
+  "rc": 0,
+  "summary": "2 passed in 663.16s (0:11:03)",
+  "fails": [],
+  "secs": 665
+ },
+ "tools/test_setup_coder.py": {
+  "rc": 4294967295,
+  "summary": "..............",
+  "fails": [],
+  "secs": 1804
+ }
+}

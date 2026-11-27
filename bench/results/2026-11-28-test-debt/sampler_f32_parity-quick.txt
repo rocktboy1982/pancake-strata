@@ -1,0 +1,57 @@
+RESULT device=NVIDIA GeForce GTX 1660 Ti vocab=248320 rows_per_set=4096
+RESULT check default_launches_no_clone PASS
+RESULT check switch_on_launches_clone PASS
+RESULT check greedy_never_launches_clone PASS
+RESULT sampler set=k20_p0.95_t0.7 rows=4096 mismatch=0 rate=0
+RESULT sampler set=k20_p0.95_t0.7 allowed=1
+RESULT check k20_p0.95_t0.7 PASS
+RESULT sampler set=k40_p0.9_minp0.05_t1.3 rows=4096 mismatch=0 rate=0
+RESULT sampler set=k40_p0.9_minp0.05_t1.3 allowed=1
+RESULT check k40_p0.9_minp0.05_t1.3 PASS
+RESULT sampler set=k64_p1_t1 rows=4096 mismatch=0 rate=0
+RESULT sampler set=k64_p1_t1 allowed=1
+RESULT check k64_p1_t1 PASS
+RESULT sampler set=k20_p0.95_t0.7_quant_ties rows=4096 mismatch=0 rate=0
+RESULT sampler set=k20_p0.95_t0.7_quant_ties allowed=4
+RESULT check k20_p0.95_t0.7_quant_ties PASS
+RESULT sampler set=k64_p1_t1_quant_ties rows=4096 mismatch=0 rate=0
+RESULT sampler set=k64_p1_t1_quant_ties allowed=4
+RESULT check k64_p1_t1_quant_ties PASS
+RESULT sampler set=k20_p0.95_t0.7_gumbel rows=4096 mismatch=0 rate=0
+RESULT sampler set=k20_p0.95_t0.7_gumbel allowed=1
+RESULT check k20_p0.95_t0.7_gumbel PASS
+RESULT sampler set=k20_greedy_t0 rows=4096 mismatch=0 rate=0
+RESULT check greedy_all_rows_equal PASS
+RESULT sampler set=k1_t1 rows=4096 mismatch=0 rate=0
+RESULT sampler set=k1_t1 allowed=1
+RESULT check k1_t1 PASS
+RESULT check sampler_mismatch_rate_below_1e-4 PASS
+RESULT law draws=96000 chi2_f64=2.671 chi2_f32=2.671 df=4 crit=24.155 tv_f32_vs_f64=0
+RESULT check law_f64_chi2 PASS
+RESULT check law_f32_chi2 PASS
+RESULT check law_tv_f32_vs_f64 PASS
+RESULT check router_default_no_clone PASS
+RESULT check router_f32_variants_launch PASS
+RESULT router variant=portable_f32 quant=0 rows=4096 set_mismatch=0 order_mismatch=0 rows_bit_equal_weights=4 max_rel_weight_err=4.08e-07 max_abs_sum_minus_1=2.31e-07
+RESULT check router_portable_f32_id_set_equal PASS
+RESULT check router_portable_f32_id_order_equal PASS
+RESULT check router_portable_f32_weight_rel_err_below_5e-7 PASS
+RESULT check router_weights_sum_to_1 PASS
+RESULT router variant=fast_f32 quant=0 rows=4096 set_mismatch=0 order_mismatch=0 rows_bit_equal_weights=9 max_rel_weight_err=3.42e-07 max_abs_sum_minus_1=2.01e-07
+RESULT check router_fast_f32_id_set_equal PASS
+RESULT check router_fast_f32_id_order_equal PASS
+RESULT check router_fast_f32_weight_rel_err_below_5e-7 PASS
+RESULT check router_weights_sum_to_1 PASS
+RESULT check router_default_no_clone PASS
+RESULT check router_f32_variants_launch PASS
+RESULT router variant=portable_f32 quant=1 rows=4096 set_mismatch=0 order_mismatch=0 rows_bit_equal_weights=51 max_rel_weight_err=4.05e-07 max_abs_sum_minus_1=2.83e-07
+RESULT check router_portable_f32_id_set_equal PASS
+RESULT check router_portable_f32_id_order_equal PASS
+RESULT check router_portable_f32_weight_rel_err_below_5e-7 PASS
+RESULT check router_weights_sum_to_1 PASS
+RESULT router variant=fast_f32 quant=1 rows=4096 set_mismatch=0 order_mismatch=0 rows_bit_equal_weights=67 max_rel_weight_err=3.54e-07 max_abs_sum_minus_1=2.68e-07
+RESULT check router_fast_f32_id_set_equal PASS
+RESULT check router_fast_f32_id_order_equal PASS
+RESULT check router_fast_f32_weight_rel_err_below_5e-7 PASS
+RESULT check router_weights_sum_to_1 PASS
+RESULT overall PASS
