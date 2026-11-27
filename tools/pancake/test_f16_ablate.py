@@ -157,6 +157,10 @@ def _strip(text: str) -> str:
         if all((not a) or e for a, e in stack):
             out.append(line)
     res = "\n".join(out)
+    # U3 (default-off served-path census): its include and standalone `strata::dispatch::served("...");` statements are counters,
+    # not kernel code; both lead branches edit these sources, so the merged text carries them next to the U5 macros.
+    res = re.sub(r'^#include "strata/core/dispatch_stats\.hpp"\n', "", res, flags=re.M)
+    res = re.sub(r'^[ \t]*strata::dispatch::served\("[^"\n]*"\);[ \t]*\n', "", res, flags=re.M)
     return res.replace('\n#include "moe_f16_ablate.cuh"   // bench-only ablation macros (LEADS.md Part U U5); nothing unless -DSTRATA_BENCH_ABLATION and a STRATA_ABL_* macro\n', "")
 
 
