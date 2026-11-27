@@ -231,3 +231,22 @@ def test_near_tie_column_is_a_pure_report():
     r = G.near_tie_columns({"d": [(False, 0.0, nan)]}, {"d": [(True, 0.1, 0.0)], "zz": [(True, 0.1, 0.0)]})
     assert (r["tokens"], r["near_ties"], r["not_near_ties"]) == (1, 0, 1)
     assert G.near_tie_columns({}, {"x": [(False, 0.0, 0.0)]})["gate"] == "FAIL"
+
+
+def _rows(n, diffs, near):
+    """n positions; the first `diffs` are differences, the first `near` of those have a reference top-2 margin 0.5 (near-tie), the rest 2.0."""
+    return [(i < diffs, 0.0, 0.5 if i < near else 2.0) for i in range(n)]
+
+
+def test_near_tie_line_is_advisory_with_the_stock_vs_stock_reference():
+    # real numbers (T-1180): 9410 tokens; stock b against stock a 133 differences, 117 near-ties; the candidate 424 differences
+    ref = {"r": _rows(9410, 0, 0)}
+    ss = G.near_tie_columns({"r": _rows(9410, 133, 117)}, {"r": _rows(9410, 133, 117)})
+    assert (ss["top1_agreement_pct"], ss["differences"], ss["near_ties"], ss["gate"], ss["advisory"]) == (98.587, 133, 117, "FAIL", True)
+    nt = G.near_tie_columns({"r": _rows(9410, 424, 300)}, {"r": _rows(9410, 424, 300)})
+    assert nt["top1_agreement_pct"] == 95.494 and nt["advisory"] is True and nt["gate"] == "FAIL"   # field kept
+    line = G.near_tie_line(nt, ss)
+    assert line.startswith("near-tie: top-1 agreement 95.494%, stock-vs-stock 98.587%: ADVISORY (not a verdict; AGENTS.md rule: PASS = rate rule and event rule)")
+    assert "FAIL" in line.split("ADVISORY")[1] and "gate field" in line   # the raw field is named as a field, never as a verdict
+    assert "stock-vs-stock" not in G.near_tie_line(nt, None) and "ADVISORY" in G.near_tie_line(nt, None)
+    assert ref  # fixture sanity
