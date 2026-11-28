@@ -6,6 +6,7 @@ import ast
 import json
 import socket
 import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -46,7 +47,9 @@ def probe(source):
             return real_thread(*args, **kw)
 
         env = dict(threading=types.SimpleNamespace(Event=threading.Event, Lock=threading.Lock, Thread=thread),
-                   socket=socket, json=json, svc=svc,
+                   socket=socket, json=json, svc=svc, time=time,
+                   # B88: Handler._json reads turn_timing.enabled() (STRATA_TURN_TIMING, default off); the real module, no stub
+                   turn_timing=__import__("serve.turn_timing", fromlist=["enabled"]),
                    select=types.SimpleNamespace(select=lambda *a, closed=closed: ([1] if closed.is_set() else [], [], [])))
         cls = ast.ClassDef(name="Handler", bases=[], keywords=[], body=_methods(source), decorator_list=[],
                            type_params=[])
