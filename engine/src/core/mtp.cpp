@@ -1,4 +1,5 @@
 // src/core/mtp.cpp - see include/strata/core/mtp.hpp.
+#include "strata/core/draft_ahead.hpp"
 #include "strata/core/mtp.hpp"
 #include "strata/core/mtp_head_host.hpp"   // STRATA_MTP_HEAD_HOST (LEADS.md Part S row S13)
 #include "strata/core/mtp_head_rule.hpp"
@@ -2033,6 +2034,28 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t* 
             }
             strata_load_fence();
         };
+        // STRATA_DRAFT_AHEAD=1 (LEADS.md Part X X11, QuinnData 80aa020223 / 2bc041cacd, MIT; off by default, draft_ahead.hpp): step j+1
+        // is queued before the host waits for step j, so the GPU does not idle for the host's decision between two steps.  Each step
+        // reads the previous step's pick on the device, so the picks are the same; a chain that ends early leaves one speculative step
+        // behind (its K/V cell lies past the chain's end and is written again before any round reads it, as the min_p = 0 path above
+        // does for all).
+        static const bool ahead_env = [] { const char* v = std::getenv("STRATA_DRAFT_AHEAD"); return v != nullptr && v[0] == '1'; }();
+        strata::core::DraftAhead sched;
+        sched.on = ahead_env;
+        sched.max_steps = max_steps;
+        auto launch_step = [&](int j) -> bool {
+            if (dt) cudaEventRecord(g_dt.eb[j], cs_);
+            const Clock::time_point tq = Clock::now();
+            if (cudaGraphLaunch(cp ? step_exec_c_[j] : step_exec_[j], cs_) != cudaSuccess) {
+                err = std::string("mtp draft step: ") + cudaGetErrorString(cudaGetLastError());
+                return false;
+            }
+            if (dt) g_dt.launch_ms += hms(tq);
+            if (dt) cudaEventRecord(g_dt.ea[j], cs_);
+            (void) cudaStreamQuery(cs_);
+            return true;
+        };
+        if (!sched.before_wait(0, launch_step)) return false;
         tl = Clock::now();
         wait_step(0);
         if (dt) g_dt.wait0_ms += hms(tl);
@@ -2041,15 +2064,7 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t* 
         if (probs) probs[0] = pj;
         n = 1;
         for (int j = 1; j < max_steps && (chain_rule_ ? chain_rule_(j - 1, pj) : pj >= min_p); ++j) {
-            if (dt) cudaEventRecord(g_dt.eb[j], cs_);
-            tl = Clock::now();
-            if (cudaGraphLaunch(cp ? step_exec_c_[j] : step_exec_[j], cs_) != cudaSuccess) {
-                err = std::string("mtp draft step: ") + cudaGetErrorString(cudaGetLastError());
-                return false;
-            }
-            if (dt) g_dt.launch_ms += hms(tl);
-            if (dt) cudaEventRecord(g_dt.ea[j], cs_);
-            (void) cudaStreamQuery(cs_);
+            if (!sched.before_wait(j, launch_step)) return false;
             prefetch_ple(drafts[j - 1]);
             tl = Clock::now();
             wait_step(j);
