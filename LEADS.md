@@ -1871,7 +1871,7 @@ Metric: D = decode tok/s, P = prompt tok/s. "x" = share, probability.
 
 Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most), U7 (under 0.5% end to end) and U8 (at most 0.3%) already fall under the cut in Part V and Part S / U text; the Part V shortlist itself was not re-priced here.
 
-G1 port (2026-11-28, branch `port/v0223-leads-g1`, ledger T-1400..T-1409): U2, U3, U7, U8, U9, Q1, Q4, S8, T2, T3, T4 are coded on v0.2.23 as default-off switches (not run on the box); S10 is coded as a host rule only. They stay listed here until a screen moves them to MOD_PLAN.md.
+G1 port (2026-11-28, branch `port/v0223-leads-g1`, ledger T-1507..T-1516): U2, U3, U7, U8, U9, Q1, Q4, S8, T2, T3, T4 are coded on v0.2.23 as default-off switches (not run on the box); S10 is coded as a host rule only. They stay listed here until a screen moves them to MOD_PLAN.md.
 
 ### W.5 Notes and corrections
 
