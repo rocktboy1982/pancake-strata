@@ -6,6 +6,42 @@ What is ranked and scheduled lives in MOD_PLAN.md (sections 5 and 6). This file 
 
 Tags: author numbers are on the author's hardware, not ours; "exact" = bit-identical output intended, "lossy" = needs token forcing + the task gate. Two-GPU and RTX 3060 / sm_86 items are parked (single RX 7900 XT box since 2026-11-08).
 
+## Status of the leads on the v0.2.23 line (2026-11-29; read from the branches, the ledger and the leads branch's MOD_PLAN inventory)
+
+Owner cut for ports: a lead whose estimated gain is below 0.2% is not ported now (the cut was 0.5% until 2026-11-28; Part W below was priced with 0.5%, so its NOT WORTH rows with an estimate of 0.2% or more are back in scope: B12 0.3, B140 0.2, H dardeaw / L8 0.4, XL7 0.3, Q4 0.2, S3 0.4, S8 0.2, T8 0.4, T17 0.2, U2 0.4; plus S10 0.4, U7 under 0.5 and U8 up to 0.3 from Parts S, U and V). Still below the cut: B45 0.1, B100 0.1, F keep-alive 0.02, F `hipStreamWaitValue32` 0.1, I3 0.0, L9 0.13, L11 0.15, N2 0.1, O10 -0.3, Q11 0.1. Nothing ported has a measured gain yet: every row below is coded and unit-tested only, its speed screen is queued (specs 350-353, 260 / 261 / 276, see MOD_PLAN.md PRIORITY 1).
+
+Where the work is: `origin/port/v0223-leads` (head 1611f9b1a, forked from the box session's `port/v0223` db5306ed8; adds files and default-off hooks only, unset = plain v0.2.23). Its ledger rows T-1215..T-1224 collide with the box session's T-1215..T-1222 on `port/rdna3-decode` and are renumbered at the merge into the port (TEST_LEDGER.md T-1490).
+
+| lead | status on the v0.2.23 line | switch / file |
+|---|---|---|
+| B88 per-turn host timing + parse cache | PORTED on `port/v0223-leads` (T-1216 there); also claimed by the port session's dev agents (T-1218, local `dev/merge`): two ports of one lead, one is dropped at the merge | STRATA_TURN_TIMING, STRATA_PARSE_CACHE, spec 350 |
+| B99 PLE admit gather | PORTED on `port/v0223-leads` (T-1217 there); also in T-1218 (see B88) | STRATA_PLE_ADMIT_GATHER, spec 350 |
+| L3 + O8 verify shared scan | PORTED, bitwise parity on sm_75 (T-1218 there) | STRATA_VERIFY_SHARED_SCAN, spec 351 |
+| U2b f32 clones of sampler and router (lossy) | PORTED (T-1219 there); a quality gate against plain v0.2.23 is needed for any gain | STRATA_SAMPLER_F32, STRATA_ROUTER_F32, spec 352 |
+| Q5 MTP draft layer K/V in FP16 | PORTED (T-1223 there); never run with a model | STRATA_MTP_KV_FP16, spec 353 |
+| U5 F16 prompt-expert ablation ladder | PORTED, bench only (T-1222 there); also in T-1218 | build macros STRATA_ABL_*, spec 276 |
+| S4 / T8 / U6 HIP compiler options | PORTED as cmake options, default off (T-1221 there) | STRATA_HIP_VOPD, STRATA_HIP_EXTRA_FLAGS, specs 260 / 261 |
+| tools: T9-T13, T15, U1 census, U6 repeat, kres-compat, U4 valu_rate, XL1/XL2 prep, W-unknowns (turn_multistate, host_mem_probe), hipc_check, harness fixes | PORTED (T-1215, T-1220 there) | tools/pancake |
+| Q1 read-while-typing, Q2 PROMPT_TAIL, S9 tail merge | NOT on `port/v0223-leads` (base absent there); coded by the port session's dev agents on its local `dev/merge` (T-1218, specs 311-314 there), not pushed | |
+| O9 | NOT PORTABLE now: needs the split-grid kernel that v0.2.23's qsa_decode_attn.cu lacks | |
+| U7, U8 | NOT PORTABLE: kernel base differs (rdna_mmvq.cu absent), 5 to 7 rejects; estimates under 0.5% / 0.3% (now at or above the 0.2% cut) | |
+| Q7, S7 PCOPY_REST_USAGE | NOT PORTABLE on that branch: swap_budget, router look-ahead copy and ExpertSeeder are not in v0.2.23 (S7 is being redone, see in progress) | |
+| S12 block verify, S6 / S9 / S12 follow-ups | NOT PORTABLE on that branch: 9 rejects in generate.cpp, S6 lossy with no gate path, S12 needs spec_block.hpp and the MTP accept rule (in progress, see below) | |
+| S13 / Q3 MTP_HEAD_HOST, MTP_SLOTS; S11 DECODE_ORDER_SMALL | not ported, not tried (mtp.cpp / verify.cpp; likely noise on an arena-in-RAM box) | |
+| T2 / T3 / T4 hipBLASLt policy | NOT PORTABLE yet: gemm.cu restructured, descriptor cache already upstream, 5 rejects; needs a ROCm compile loop | |
+| T7 DECODE_COPY_BATCH | not ported: prompt-side STRATA_PF_COPY_BATCH is already upstream, the decode hook is in generate.cpp | |
+| S5 GDN WMMA prefill | NOT PORTABLE: STRATA_GDN_CHUNKED dropped (T-1027), upstream has the chunked scan; S3 probe not in this tree | |
+| U3 served-path census | NOT PORTABLE: 13 conflicts across the kernel files | |
+| U9 WINDOW_CANARY | NOT PORTABLE: 3 rejects, debug only | |
+| S1 GPU_MAX_HW_QUEUES | CLOSED on the box (T-1028: no difference on short and edit); its arm is in spec 308 | |
+| S2 KFD queue diagnostic | not ported (needs startdiag_report.py) | |
+| STRATA_POOL_FUSE_PHASES | not a lead: gated, lossy-until-fixed (MOD_PLAN.md PRIORITY 1, T-1212..T-1214); spec 359 has its retest slot on the leads branch, spec 310 the Q2_0 arm | |
+| T14 power profile | NO CODE: owner root commands only | |
+| B90 DDR4 speed / FCLK + STREAM | CLOSED 2026-11-28 (owner): the box DIMMs already run at their rated 3200 MT/s, 4 x 16 GB DDR4, so there is no memory-speed lever; follow-up of T-1140. The host_mem_probe tool stays for a bandwidth number | |
+| XL1 / XL2 EXL3 check | ARMED, running through its waiter on the box (exl3_kld_check.py is a tool of `lead/XL1-XL2-prep` and `port/v0223-leads`; everything under `/home/dan/clone-of-d/pancake-box/exl3/` on D); the result goes to TEST_LEDGER.md and bench/results/2026-11-28-exl3-kld/ | MOD_PLAN.md PRIORITY 1 (e) |
+
+IN PROGRESS, three groups of the PC session, branches `port/v0223-leads-g1`, `-g2`, `-g3` (local worktrees, all still at 1611f9b1a, no commit yet; ledger blocks T-1400..T-1489 reserved for them, renumbered at the merge). The repo does not record which lead belongs to which group; the uncommitted files of their checkouts show: g1 = f32 device code (reduce_f32.hpp, f64_audit.py, spec 277: U2 STRATA_REDUCE_F32 and the U1 f64 census, edits in the CUDA kernel files); g2 = spec_block.hpp, gdn_state_f16.hpp and tail-chunk edits in prefill_plan / generate / verify (S12 block verify and neighbours; some patch rejects `.rej` not yet resolved); g3 = pcopy_rest.hpp (S7). Treat these three lines as the observed state, not as an assignment.
+
 ## 0. Leads added on 2026-11-15 (from the Speedy audit, the side docs and the forgotten-findings pass)
 
 | lead | number + hw | exact/lossy | in our src |
@@ -360,7 +396,7 @@ Dropped as irrelevant (2-GPU / multi-user / non-HIP hardware): Strata-DualGPU + 
 | B87 | Profile on edit window + after long prompt (item 1 extension) | - | diag | - |
 | B88 | Fixed per-turn overhead ~0.5-0.9 s breakdown (`t_parse/t_render/t_encode`) | Python est. 60-300 ms | diag | - |
 | B89 | Hugepages 16,920 x 2 MiB (owner) | unmeasured | exact | src/core/pinned.cu:110 (THP) |
-| B90 | DDR4-3600 / FCLK 1800 + STREAM read test | up to 1.1-1.19x CPU part (est.) | exact | - |
+| B90 | DDR4-3600 / FCLK 1800 + STREAM read test | up to 1.1-1.19x CPU part (est.) | exact | CLOSED 2026-11-28 (owner): box DIMMs already at the rated 3200 MT/s, 4 x 16 GB DDR4 |
 | B91 | Deterministic test mode (fixed profile, adapt off) + load-gated A/B distributions | ~20% run-to-run variance | method | tools/pancake/abtest.py |
 | B92 | `strata-coder` sub-agent model/context mismatch (163,840 vs 131,072) | - | config | - |
 
@@ -1838,7 +1874,7 @@ Ordering note: 1 and 2 need no engine code at all; 3 starts with a read-only lin
 | B36 multi-state prefix store (radix / TTL) | single-slot serving; value depends on how often a turn returns to an earlier conversation | offline: for every cold turn in the turn log, does its prefix match an earlier conversation of the last N turns (no box) |
 | B70 per-request TUNE + conversation-cache routing by traffic shape (#5516) | no number in the sources | read the upstream PR text, then decide |
 | B75 Trellis "S" 2-bit quant (#3384) | quality per byte unknown; format change | engine-free KLD against IQ2_XS, the same first step as XL1 |
-| B90 DDR4-3600 / FCLK 1800 + STREAM | the 5950X box's memory speed is not in the ledger (5700G number 33 GB/s no longer applies); up to 1.1x on the CPU part (5.2 of 24.8 ms short, 17.4 of 37.4 ms edit) would be 0 to about 2% decode | read-only `dmidecode -t memory` and a STREAM read run on the box (owner or a box job; no ssh from this session) |
+| B90 DDR4-3600 / FCLK 1800 + STREAM (CLOSED 2026-11-28: the DIMMs already run at the rated 3200 MT/s, 4 x 16 GB DDR4; see the status table at the top) | the 5950X box's memory speed is not in the ledger (5700G number 33 GB/s no longer applies); up to 1.1x on the CPU part (5.2 of 24.8 ms short, 17.4 of 37.4 ms edit) would be 0 to about 2% decode | read-only `dmidecode -t memory` and a STREAM read run on the box (owner or a box job; no ssh from this session) |
 | H: serboox HEAD_BOUND_PRUNE (two-stage verify head with a norm bound) | the lm_head kernel share of the 24.8 ms window is not in T-017 / T-020; the author never ran it | rocprof share of the head kernel, then offline how often the bound holds |
 | T1, T2, T3, T7 ROCm 10.2 bundle (side-by-side install, table 100500, hipBLASLt heuristic arm, copy batching) | nothing about 10.2 has been measured on this box; T-096 shows the size of a wrong table (1,345 against 1,850 to 1,920 tok/s, -28%) so the downside and upside of a table are not small | T1 build-vs-build screen of the SAME source on 10.0 and 10.2 (the T-815 design), long64k prompt and short decode, then T2 / T3 / T7 as arms; needs the owner's root install |
 

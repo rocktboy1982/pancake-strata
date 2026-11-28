@@ -41,7 +41,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
    for the night queue, and record the result. Never drop a lead because reasoning says it will not help here ("our preset
    does not use that path", "attention is < 1%", "pcie-frac is 0", "large port"): test, never judge by reading. Only
    hardware this box does not have (two GPUs, CUDA sm_86) is parked, and it stays in LEADS.md.
-   Owner cut, 2026-11-27 (T-1140): a lead whose estimated gain is below 0.5% is not worth trying now. It stays in
+   Owner cut, 2026-11-27 (T-1140): a lead whose estimated gain is below 0.5% is not worth trying now; lowered to 0.2% by the owner on 2026-11-28 (ports now skip only leads below 0.2%). It stays in
    LEADS.md Part W with its estimate (a skip by estimate, never a silent one); the owner may revisit it.
 
 ## Where the truth lives
