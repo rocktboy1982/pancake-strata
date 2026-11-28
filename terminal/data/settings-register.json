@@ -39935,6 +39935,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PLE_ADMIT_GATHER",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 304,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless =1: gather the PLE rows of the whole prompt on one thread from the top of the run, chunks copy their rows (LEADS.md Part W B99). Same bytes by test (ple_admit_test); no speed result yet. [engine/src/prefill/prefill.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PLE_ADMIT_GATHER_MAX_MB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4379,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "cap of STRATA_PLE_ADMIT_GATHER's whole-prompt buffer in MiB (1024); over it the prompt is gathered per chunk and a line says so. [engine/src/prefill/prefill.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_PLE_AUTO_MMAP",
    "backends": [
     "cuda-hip",
@@ -47722,6 +47780,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ROUTER_F32",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/router_top10.cu",
+     "line": 372,
+     "backend": "cuda-hip",
+     "fn": "env_on"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "kernels/cuda",
+   "note": "off unless =1, LOSSY: new f32 router kernels next to the f64 ones (LEADS.md Part U U2b); needs a quality_gate.py PASS before any default. sampler_f32_parity bounds on sm_75. No speed result yet. [engine/src/kernels/cuda/router_top10.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ROUTE_DUMP",
    "backends": [
     "cuda-hip"
@@ -48413,6 +48500,35 @@
    "note": "[auto] on unless set to 0 (src/kernels/cuda/s2_expert_grouped.cu:595); rollback wording at code; name first appears in v0.1.40.1",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SAMPLER_F32",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/sampler.cu",
+     "line": 1183,
+     "backend": "cuda-hip",
+     "fn": "env_on"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "kernels/cuda",
+   "note": "off unless =1, LOSSY: f32 clones of the f64 sampled tail (LEADS.md Part U U2b); needs a quality_gate.py PASS before any default. sampler_f32_parity bounds on sm_75. No speed result yet. [engine/src/kernels/cuda/sampler.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_SAMPLER_ONE_BLOCK",
@@ -57689,6 +57805,41 @@
    "note": "[reviewed] Opt-in decode variant tried at -0.3%; no not-shipped verdict, undocumented. [notes-143-intel.md:66]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_VERIFY_SHARED_SCAN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/qsa_shared_scan_parity.cpp",
+     "line": 331,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 591,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless =1: the verify rows' attention scans the union of their chunk lists once (attn_chunk_shared_kernel; LEADS.md Part V row 6). Bitwise equal to the default by qsa_shared_scan_parity on sm_75; no speed result yet. [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_VERIFY_SPLIT",

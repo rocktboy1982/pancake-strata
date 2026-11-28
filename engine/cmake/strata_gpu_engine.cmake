@@ -887,6 +887,18 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME qsa_shared_scan_parity_on COMMAND qsa_shared_scan_parity)
     set_tests_properties(qsa_shared_scan_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     set_tests_properties(qsa_shared_scan_parity_on PROPERTIES ENVIRONMENT "STRATA_VERIFY_SHARED_SCAN=1" SKIP_RETURN_CODE 77 TIMEOUT 600)
+    # U2b (STRATA_SAMPLER_F32, STRATA_ROUTER_F32): the f32 clones of the sampler tail and the router against the f64 originals through the public entry points, fixed seeds, --quick = 4096 rows per set. Asserts the old line's T-1111 / T-1113 bounds (see TEST_LEDGER.md): default path launches no clone, greedy 0 mismatches, sampled tail <= 8 per 1e6 rows, router ids 0 mismatches, weights within 5e-7 relative. 77 = no device.
+    add_executable(sampler_f32_parity ../tools/pancake/probes/sampler_f32_parity.cu)
+    if(STRATA_ENABLE_HIP)
+      set_source_files_properties(../tools/pancake/probes/sampler_f32_parity.cu PROPERTIES LANGUAGE HIP)
+    endif()
+    target_include_directories(sampler_f32_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(sampler_f32_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    target_include_directories(sampler_f32_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME sampler_f32_parity COMMAND sampler_f32_parity --quick)
+    set_tests_properties(sampler_f32_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=0")
+    add_test(NAME sampler_f32_parity_one_block COMMAND sampler_f32_parity --quick)
+    set_tests_properties(sampler_f32_parity_one_block PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=1")
   endif()
   # programmatic dependent launch (pdl.hpp) in a captured verify-shaped chain: bitwise vs ordinary launches over
   # replays with poisoned buffers, and only kernel-to-kernel programmatic edges (GPU, synthetic, no model; the edges
