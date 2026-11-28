@@ -31510,6 +31510,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MTP_KV_FP16",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/mtp_kv_policy.hpp",
+     "line": 24,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/mtp",
+   "note": "off unless =1: the MTP draft layer keeps its K/V in FP16 beside an INT8 / K8V4 main cache (LEADS.md Part Q5). The format rule is tested (mtp_kv_policy_test); mtp.cpp compiles with nvcc; no run with a model, no speed result yet. [engine/src/core/mtp.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_MTP_MULTI_COPY",
    "backends": [
     "cuda-hip"
