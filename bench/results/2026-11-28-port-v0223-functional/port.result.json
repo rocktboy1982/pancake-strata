@@ -1,0 +1,72 @@
+[
+ {
+  "check": "engine starts and reports healthy",
+  "ok": true,
+  "detail": "72s, exit code None"
+ },
+ {
+  "check": "chat web page loads",
+  "ok": true,
+  "detail": "26468 bytes of HTML  [0.0s]"
+ },
+ {
+  "check": "status page loads",
+  "ok": true,
+  "detail": "18190 bytes  [0.0s]"
+ },
+ {
+  "check": "model list",
+  "ok": true,
+  "detail": "model listed  [0.0s]"
+ },
+ {
+  "check": "simple answer",
+  "ok": true,
+  "detail": "answer='391' finish=stop  [4.6s]"
+ },
+ {
+  "check": "streaming answer",
+  "ok": true,
+  "detail": "31 chunks, text='Paris'  [1.9s]"
+ },
+ {
+  "check": "second turn remembers the first",
+  "ok": true,
+  "detail": "answer='BLUEHERON'  [3.2s]"
+ },
+ {
+  "check": "tool call and tool result",
+  "ok": true,
+  "detail": "args={'path': '/etc/hostname', 'max_lines': 20} then answer='The file `/etc/hostname` contains a single line:\\n\\n```\\npancake-box-7\\n```'  [3.8s]"
+ },
+ {
+  "check": "code answer parses",
+  "ok": true,
+  "detail": "15 lines, parses (not executed)  [4.3s]"
+ },
+ {
+  "check": "long prompt, finds a detail",
+  "ok": true,
+  "detail": "prompt_tokens=20728 answer='74913'  [7.6s]"
+ },
+ {
+  "check": "Anthropic-style API (Claude Code uses it)",
+  "ok": true,
+  "detail": "text='17'  [1.1s]"
+ },
+ {
+  "check": "works after a cancelled reply",
+  "ok": true,
+  "detail": "next answer='11'  [1.6s]"
+ },
+ {
+  "check": "10 requests in a row",
+  "ok": true,
+  "detail": "10/10 correct  [7.0s]"
+ },
+ {
+  "check": "engine still alive at the end",
+  "ok": true,
+  "detail": "exit code None"
+ }
+]

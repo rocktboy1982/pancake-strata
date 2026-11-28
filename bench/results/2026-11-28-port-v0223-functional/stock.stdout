@@ -1,0 +1,15 @@
+PASS engine starts and reports healthy: 60s, exit code None
+PASS chat web page loads: 26468 bytes of HTML  [0.0s]
+PASS status page loads: 15964 bytes  [0.0s]
+PASS model list: model listed  [0.0s]
+PASS simple answer: answer='391' finish=stop  [2.4s]
+PASS streaming answer: 32 chunks, text='Paris'  [1.7s]
+PASS second turn remembers the first: answer='BLUEHERON'  [1.7s]
+PASS tool call and tool result: args={'path': '/etc/hostname', 'max_lines': 20} then answer='The contents of `/etc/hostname` (first 20 lines) are:\n\n```\npancake-box-7\n```'  [3.5s]
+PASS code answer parses: 15 lines, parses (not executed)  [2.8s]
+PASS long prompt, finds a detail: prompt_tokens=20728 answer='74913'  [8.9s]
+PASS Anthropic-style API (Claude Code uses it): text='17'  [0.8s]
+PASS works after a cancelled reply: next answer='11'  [1.4s]
+PASS 10 requests in a row: 10/10 correct  [29.5s]
+PASS engine still alive at the end: exit code None
+SUMMARY stock: 14/14 passed
