@@ -1,0 +1,18 @@
+{
+ "base": "/home/dan/clone-of-d/src/port-v0223/wt/integ/configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "prefill": false,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 5,
+ "arms": {
+  "base": {
+   "exe": "/mnt/pancake/port0223/build-plain/strata"
+  },
+  "port-unset": {
+   "exe": "/mnt/pancake/port0223/build-integ/strata"
+  }
+ }
+}

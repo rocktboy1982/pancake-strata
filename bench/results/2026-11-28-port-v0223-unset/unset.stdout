@@ -1,0 +1,57 @@
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 1238% [('strata-host', 1220), ('ptyxis', 4), ('claude', 3)], reclaim 0.0%
+  waiting for a quiet machine: load 0.00, foreign CPU 1237% [('strata-host', 1217), ('ptyxis', 4), ('claude', 3)], reclaim 3.0%
+  waiting for a quiet machine: load 0.00, foreign CPU 213% [('strata-host', 201), ('ptyxis', 2), ('claude', 2)], reclaim 0.0%
+  waiting for a quiet machine: load 0.00, foreign CPU 214% [('strata-host', 205), ('systemd', 2), ('claude', 1)], reclaim 0.0%
+  waiting for a quiet machine: load 0.00, foreign CPU 217% [('strata-host', 209), ('systemd', 2), ('dbus-daemon', 1)], reclaim 0.0%
+  waiting for a quiet machine: load 0.00, foreign CPU 208% [('strata-host', 200), ('systemd', 2), ('claude', 1)], reclaim 0.0%
+  waiting for a quiet machine: load 0.00, foreign CPU 209% [('strata-host', 200), ('kcompactd0', 2), ('systemd', 1)], reclaim 1.8%
+  machine never got quiet: running anyway (the run will likely be marked noisy)
+STARTDIAG 2026-11-28T03:56:17 prev_run_s=NA gap_s=NA rd_sect=2194733964 wr_sect=33871272 io_ticks_ms=2471671 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=23416960 mlocked_kb=64 memavail_kb=22872540 nvme_temp_c=63 compact_stall_d=NA
+PREFETCH: no engine process found under the server: nothing prefetched
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T03:57:49 loaded 33.02 GiB at 1.09 GiB/s rate=1.09
+rep 0 base                 short 112.1 edit 98.8 short 107.8 edit 97.5 short 94.7 edit 103.4  foreign CPU 12% [('claude', 12), ('kcompactd0', 6), ('kworker/24:0-mm_percpu_wq', 2)]  gpu 2797/1249 MHz 78C 225W gtt 302M cpu 3399MHz 64C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 147 s run
+STARTDIAG 2026-11-28T04:00:49 prev_run_s=147 gap_s=272 rd_sect=2273664180 wr_sect=34408304 io_ticks_ms=2499313 d_rd_sect=78930216 d_wr_sect=537032 d_io_ticks_ms=27642 cached_kb=17074348 mlocked_kb=64 memavail_kb=60562180 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T04:02:03 loaded 33.02 GiB at 0.66 GiB/s rate=0.66
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 56.6 s (0.64 GiB/s; stopped; waited 13.8 s for the arena)
+rep 0 port-unset           short 107.2 edit 94.5 short 97.3 edit 103.9 short 20.5 edit 103.0  foreign CPU 9% [('systemd', 2), ('gnome-shell', 2), ('claude', 2)]  gpu 2845/1096 MHz 69C 201W gtt 302M cpu 3234MHz 59C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 149 s run
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T04:05:23 prev_run_s=149 gap_s=274 rd_sect=2356181340 wr_sect=34945328 io_ticks_ms=2565295 d_rd_sect=82517160 d_wr_sect=537024 d_io_ticks_ms=65982 cached_kb=18646064 mlocked_kb=64 memavail_kb=60532516 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-11-28T04:06:19 loaded 33.02 GiB at 0.98 GiB/s rate=0.98
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.3 s (0.97 GiB/s; stopped; waited 13.6 s for the arena)
+rep 1 port-unset           short 113.3 edit 103.7 short 106.3 edit 105.2 short 103.2 edit 110.1  foreign CPU 12% [('kworker/0:1-events_freezable', 7), ('kcompactd0', 4), ('systemd', 3)]  gpu 2680/1249 MHz 69C 226W gtt 302M cpu 3451MHz 58C igpu 0%/vcn 0% fclk 0
+rep 0 port-unset: slow start (more than 8.75% below the arm's other starts): run again
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T04:07:17 prev_run_s=109 gap_s=114 rd_sect=2438618772 wr_sect=35482176 io_ticks_ms=2592549 d_rd_sect=82437432 d_wr_sect=536848 d_io_ticks_ms=27254 cached_kb=18640352 mlocked_kb=64 memavail_kb=60502148 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-11-28T04:08:12 loaded 33.02 GiB at 0.98 GiB/s rate=0.98
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 37.4 s (0.97 GiB/s; stopped; waited 13.8 s for the arena)
+rep 0 port-unset           short 109.0 edit 98.1 short 88.5 edit 96.4 short 106.1 edit 101.1  foreign CPU 13% [('kworker/19:2-memcg', 13), ('kcompactd0', 3), ('kworker/19:1-events_freezable', 3)]  gpu 2859/1249 MHz 68C 229W gtt 302M cpu 3229MHz 60C igpu 0%/vcn 0% fclk 0
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T04:09:14 prev_run_s=111 gap_s=116 rd_sect=2521077620 wr_sect=36019160 io_ticks_ms=2620012 d_rd_sect=82458848 d_wr_sect=536984 d_io_ticks_ms=27463 cached_kb=18649120 mlocked_kb=64 memavail_kb=60520100 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-11-28T04:10:05 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 37.3 s (0.98 GiB/s; stopped; waited 9.9 s for the arena)
+rep 1 base                 short 112.8 edit 99.4 short 103.6 edit 104.3 short 94.9 edit 101.1  foreign CPU 12% [('kcompactd0', 8), ('systemd', 2), ('dbus-daemon', 2)]  gpu 2767/1249 MHz 71C 230W gtt 302M cpu 3482MHz 59C igpu 0%/vcn 0% fclk 0
+
+outlier rule robust: 1 slow starts left out (more than 8.75% below the arm's reference start on a case; a robust run repeats them), 1 passes dropped (|x - median| > 3.5 x max(1.4826 MAD, 2.5% of the median) within arm, case and request slot, >= 3 values; the pass goes whole)
+  port-unset           rep 0 attempt 0 slow start (means): short 75.0, edit 100.5
+  port-unset           rep 0 attempt 1 pass 2: short 88.5 outside [91.2, 121.2], edit 96.4
+
+block of 3 passes per start: intervals widened by sqrt(design effect 1.90) (1 + (passes - 1) x 0.45, the start-shared share of the noise)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                    104.3 +-  11.7  (n=6)
+                              drafts accepted 0.84
+  short  port-unset              107.6 +-   6.5  (n=5)   vs base:  +3.8% +-  9.6%  -> no difference
+                              drafts accepted 0.85
+  edit   base                    100.8 +-   3.9  (n=6)
+                              drafts accepted 0.92
+  edit   port-unset              103.6 +-   7.7  (n=5)   vs base:  +2.2% +-  7.7%  -> no difference
+                              drafts accepted 0.92
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  port-unset           DIFFERENT text -> lossy or placement-dependent: quality gate
+AB_DONE rc=0
