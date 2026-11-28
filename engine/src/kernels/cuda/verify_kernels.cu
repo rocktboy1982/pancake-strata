@@ -182,6 +182,69 @@ __global__ void __launch_bounds__(64) gdn_ab_multi_kernel(const float* __restric
     gdn_ab_body<MAX_T, EXACT_T>(blockIdx.x, x, wa, wb, dt, ssm_a, gate, beta, n, h_v, T, fast);
 }
 
+#if defined(__HIPCC__)
+// X6 STRATA_GDN_AB_LDS=1|3..6 (opt-in, HIP only: 6 tokens of LDS are 60 KB, over CUDA's 48 KB static limit; tka3220 5fe026bf88, MIT):
+// gdn_ab_body for n = 2560 and up to 6 tokens with 8 rows per 256-thread block, the window's activations staged once in LDS
+// (the 64-thread kernel's two half-waves each re-read them from L2) and each lane's ten weight loads issued before the
+// FMAs.  Each lane's FMA chain (pass ascending, token inside) and the xor tree are gdn_ab_body's: bitwise the same gate and beta.
+template <int MAX_T>
+__global__ void __launch_bounds__(256) gdn_ab_lds_kernel(const float* __restrict__ x, const uint16_t* __restrict__ wa,
+                                                         const uint16_t* __restrict__ wb, const float* __restrict__ dt,
+                                                         const float* __restrict__ ssm_a, float* __restrict__ gate,
+                                                         float* __restrict__ beta, int h_v) {
+    constexpr int n = 2560;
+    __shared__ float4 xs[MAX_T * n / 4];
+    for (int i = threadIdx.x; i < MAX_T * n / 4; i += blockDim.x) xs[i] = __ldg(reinterpret_cast<const float4*>(x) + i);
+    const int row = blockIdx.x * 8 + (threadIdx.x >> 5), lane = threadIdx.x & 31;
+    const bool live = row < 2 * h_v;
+    const bool is_beta = row >= h_v;
+    const int r = is_beta ? row - h_v : row;
+    uint4 wv[10];
+    if (live) {
+        const uint4* w4 = reinterpret_cast<const uint4*>((is_beta ? wb : wa) + (size_t) r * n);
+#pragma unroll
+        for (int jj = 0; jj < 10; ++jj) wv[jj] = __ldg(w4 + lane + 32 * jj);
+    }
+    __syncthreads();
+    if (!live) return;
+    float acc[MAX_T];
+#pragma unroll
+    for (int t = 0; t < MAX_T; ++t) acc[t] = 0.0f;
+#pragma unroll
+    for (int jj = 0; jj < 10; ++jj) {
+        const int j = lane + 32 * jj;
+        const float w0 = __uint_as_float(wv[jj].x << 16), w1 = __uint_as_float(wv[jj].x & 0xffff0000u);
+        const float w2 = __uint_as_float(wv[jj].y << 16), w3 = __uint_as_float(wv[jj].y & 0xffff0000u);
+        const float w4f = __uint_as_float(wv[jj].z << 16), w5 = __uint_as_float(wv[jj].z & 0xffff0000u);
+        const float w6 = __uint_as_float(wv[jj].w << 16), w7 = __uint_as_float(wv[jj].w & 0xffff0000u);
+#pragma unroll
+        for (int t = 0; t < MAX_T; ++t) {
+            const float4 xa = xs[(t * n + j * 8) / 4], xb = xs[(t * n + j * 8) / 4 + 1];
+            float a = acc[t];
+            a = fmaf(w0, xa.x, a); a = fmaf(w1, xa.y, a);
+            a = fmaf(w2, xa.z, a); a = fmaf(w3, xa.w, a);
+            a = fmaf(w4f, xb.x, a); a = fmaf(w5, xb.y, a);
+            a = fmaf(w6, xb.z, a); a = fmaf(w7, xb.w, a);
+            acc[t] = a;
+        }
+    }
+#pragma unroll
+    for (int t = 0; t < MAX_T; ++t) {
+        float a = acc[t];
+#pragma unroll
+        for (int o = 16; o > 0; o >>= 1) a += __shfl_xor_sync(0xffffffffu, a, o);
+        if (lane != 0) continue;
+        if (is_beta) {
+            beta[(size_t) t * h_v + r] = 1.0f / (1.0f + __expf(-a));
+        } else {
+            const float v = a + dt[r];
+            const float sp = v > 20.0f ? v : log1pf(__expf(v));
+            gate[(size_t) t * h_v + r] = sp * ssm_a[r];
+        }
+    }
+}
+#endif
+
 // 143-amdk (STRATA_FUSE_CONVAB): the conv + L2 norm and the a/b projections in ONE launch.  They read different inputs (the qkv
 // projection and the layer input) and write different outputs, so they only share a node: blocks [0, conv) run the conv body,
 // the following blocks (token row 0 only) the a/b body, each exactly as its own kernel.
@@ -702,6 +765,68 @@ __global__ void map_ids_kernel(int32_t* ids, const int32_t* __restrict__ table, 
     if (i < n) ids[i] = table[ids[i]];
 }
 
+// X4 STRATA_DRAFT_PICK=1 / STRATA_VERIFY_PICK=1 (opt-in; tka3220 5fe026bf88, MIT): the argmax and the top token's probability in
+// one launch over many blocks a row.  Each block keeps its slice's max (the lowest index on a tie, as sampler_greedy_kernel),
+// that index and sum exp(l - slice max); the last block of the row merges them (sum_b s_b exp(m_b - M)), so prob = 1 / total.
+// The pick is bitwise the one-block argmax's; the probability's sum runs in another order.  No warp shuffles (wave64 safe).
+constexpr int kPickBlocks = 128, kPickThreads = 256;
+struct PickRow { float m[kPickBlocks]; float s[kPickBlocks]; int i[kPickBlocks]; unsigned int cnt; };
+__global__ void __launch_bounds__(kPickThreads) pick_rows_kernel(const float* __restrict__ logits, int n, PickRow* __restrict__ rows,
+                                                                 int32_t* __restrict__ ids, float* __restrict__ probs) {
+    const int row = (int) blockIdx.y, b = (int) blockIdx.x, tid = (int) threadIdx.x;
+    const float* l = logits + (size_t) row * n;
+    const int per = (n + kPickBlocks - 1) / kPickBlocks, lo = b * per, hi = min(n, lo + per);
+    __shared__ float sm[kPickThreads];
+    __shared__ float ss[kPickThreads];
+    __shared__ int si[kPickThreads];
+    __shared__ bool last;
+    float m = __int_as_float(0xff800000), s = 0.0f;
+    int bi = n;
+    for (int v = lo + tid; v < hi; v += kPickThreads) {
+        const float x = l[v];
+        if (x > m) { s = s * __expf(m - x) + 1.0f; m = x; bi = v; }
+        else if (x > __int_as_float(0xff800000)) s += __expf(x - m);   // NaN and -inf add nothing
+    }
+    auto reduce = [&]() {   // sm/ss/si over the block: the larger max (the lower index on a tie), sums rescaled to it
+        __syncthreads();
+        for (int o = kPickThreads / 2; o > 0; o >>= 1) {
+            if (tid < o) {
+                const float m1 = sm[tid], m2 = sm[tid + o];
+                const int i1 = si[tid], i2 = si[tid + o];
+                const bool take2 = m2 > m1 || (m2 == m1 && i2 < i1);
+                const float M = take2 ? m2 : m1;
+                const float s1 = ss[tid], s2 = ss[tid + o];
+                ss[tid] = (s1 > 0.0f ? s1 * __expf(m1 - M) : 0.0f) + (s2 > 0.0f ? s2 * __expf(m2 - M) : 0.0f);
+                sm[tid] = M; si[tid] = take2 ? i2 : i1;
+            }
+            __syncthreads();
+        }
+    };
+    sm[tid] = m; ss[tid] = s; si[tid] = bi;
+    reduce();
+    if (tid == 0) {
+        rows[row].m[b] = sm[0]; rows[row].s[b] = ss[0]; rows[row].i[b] = si[0];
+        __threadfence();
+        last = atomicAdd(&rows[row].cnt, 1u) == (unsigned) (kPickBlocks - 1);
+    }
+    __syncthreads();
+    if (!last) return;
+    __threadfence();
+    {
+        const volatile PickRow& r = rows[row];
+        const bool have = tid < kPickBlocks;
+        sm[tid] = have ? r.m[tid] : __int_as_float(0xff800000);
+        ss[tid] = have ? r.s[tid] : 0.0f;
+        si[tid] = have ? r.i[tid] : n;
+    }
+    reduce();
+    if (tid == 0) {
+        ids[row] = si[0] < n ? si[0] : 0;
+        if (probs != nullptr) probs[row] = 1.0f / ss[0];
+        rows[row].cnt = 0u;   // ready for the next launch (graph replays)
+    }
+}
+
 __global__ void row_top_prob_kernel(const float* __restrict__ logits, int n_vocab, const int32_t* __restrict__ ids,
                                     float* __restrict__ probs) {
     __shared__ float part[32];
@@ -816,7 +941,10 @@ void copy_row_to_first(const int32_t* row_dev, float* a, int64_t a_n, float* b, 
 
 void mtp_select(const float* R_src, int64_t R_stride, const int32_t* ids, const int32_t* row_dev, float* R_dst,
                 int32_t* tok_dst, int32_t* out, int j, void* stream, const float* probs, float* out_p) {
-    mtp_select_kernel<<<1, 256, 0, (cudaStream_t) stream>>>(R_src, R_stride, ids, row_dev, R_dst, tok_dst, out, j,
+    // X4 STRATA_DRAFT_PICK=1: the row copy (HC x n_embd floats) over many blocks; block 0 still publishes the token after its
+    // share, and what reads R_dst runs after the launch
+    const unsigned nb = draft_pick_on() ? (unsigned) std::max<int64_t>(1, std::min<int64_t>(64, (R_stride + 255) / 256)) : 1u;
+    mtp_select_kernel<<<nb, 256, 0, (cudaStream_t) stream>>>(R_src, R_stride, ids, row_dev, R_dst, tok_dst, out, j,
                                                             probs, out_p);
     check("mtp_select");
 }
@@ -1077,6 +1205,18 @@ void or_u32_rows(uint32_t* dst, const uint32_t* src, int n, void* stream) {
     check("or_u32_rows");
 }
 
+uint64_t pick_rows_scratch_bytes(int n_rows) { return (uint64_t) n_rows * sizeof(PickRow); }
+void pick_rows(const float* logits, int n_rows, int n, int32_t* ids, float* probs, void* scratch, void* stream) {
+    if (n_rows <= 0) return;
+    pick_rows_kernel<<<dim3(kPickBlocks, (unsigned) n_rows), kPickThreads, 0, (cudaStream_t) stream>>>(
+        logits, n, (PickRow*) scratch, ids, probs);
+    check("pick_rows");
+}
+bool draft_pick_on() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_DRAFT_PICK"); return v != nullptr && std::atoi(v) == 1; }();
+    return on;
+}
+
 bool multi_block_head_ops() {
 #if defined(STRATA_HIP_GFX906)
     return false;
@@ -1280,6 +1420,30 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
     }
     const unsigned blocks = (unsigned) ((2 * h_v + 1) / 2);
     cudaStream_t st = (cudaStream_t) stream;
+#if defined(__HIPCC__)
+    // X6.  gfx1100 wave32 has 256 VGPRs a lane: the kernel holds 10 weight uint4 and a float per token, so it spills from 4 tokens on (ROCm 10.2:
+    // 1-2 tokens 58 / 184 VGPRs no scratch, 3 tokens 36 B, 4 tokens 372 B, 6 tokens 1000 B).  STRATA_GDN_AB_LDS=1: windows of 1-2 tokens;
+    // =N (3..6): up to N tokens (the fork's MI100 range is 6).
+    static const int ab_lds_max_t = [] {
+        const char* v = std::getenv("STRATA_GDN_AB_LDS");
+        if (v == nullptr) return 0;
+        const int n = std::atoi(v);
+        return n <= 0 ? 0 : (n == 1 ? 2 : (n > 6 ? 6 : n));
+    }();
+    if (ab_lds_max_t > 0 && n_embd == 2560 && n_tok <= ab_lds_max_t) {
+        const unsigned b8 = (unsigned) ((2 * h_v + 7) / 8);
+        switch (n_tok) {
+            case 1: gdn_ab_lds_kernel<1><<<b8, 256, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v); break;
+            case 2: gdn_ab_lds_kernel<2><<<b8, 256, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v); break;
+            case 3: gdn_ab_lds_kernel<3><<<b8, 256, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v); break;
+            case 4: gdn_ab_lds_kernel<4><<<b8, 256, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v); break;
+            case 5: gdn_ab_lds_kernel<5><<<b8, 256, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v); break;
+            default: gdn_ab_lds_kernel<6><<<b8, 256, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v); break;
+        }
+        check("gdn_ab_lds");
+        return;
+    }
+#endif
     switch (n_tok) {
         case 1: gdn_ab_multi_kernel<1, true><<<blocks, 64, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok, gdn_ab_fast()); break;
         case 2: gdn_ab_multi_kernel<2, true><<<blocks, 64, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok, gdn_ab_fast()); break;

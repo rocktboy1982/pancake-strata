@@ -629,7 +629,8 @@ bool MtpDrafter::load(const std::string& rt_dir, const ModelGeometry& g, Session
         out_ids_ = b.take<int32_t>(T + 4);
         probs_ = b.take<float>(T + 4);
         arg_scratch_ = b.take<uint8_t>(strata::kernels::argmax_rows_scratch_bytes((int) T));
-        top_scratch_ = b.take<uint8_t>(strata::kernels::row_top_prob_scratch_bytes((int) T));
+        top_scratch_ = b.take<uint8_t>(std::max(strata::kernels::row_top_prob_scratch_bytes((int) T),
+                                                strata::kernels::pick_rows_scratch_bytes((int) T)));   // X4 STRATA_DRAFT_PICK
         dummy_inj_ = b.take<float>(HC);
     };
     Bump count;
@@ -1568,7 +1569,9 @@ bool MtpDrafter::record_rest(int step_row, cudaStream_t cs, std::string& err) {
                                      cparams_, cring_, kCoupledHistCap, coupled_j_, step, cscratch_, out_ids_, probs_, cs);
             return true;
         }
-        if (argmax_rows_wanted()) {
+        if (draft_pick_on()) {   // X4 STRATA_DRAFT_PICK=1: the argmax and the top probability in one launch
+            pick_rows(head_logits_, T, (int) nv, out_ids_, probs_, top_scratch_, cs);
+        } else if (argmax_rows_wanted()) {
             argmax_rows(head_logits_, T, (int) nv, arg_scratch_, out_ids_, cs);
         } else {
             SamplerParams sp;
@@ -1576,7 +1579,8 @@ bool MtpDrafter::record_rest(int step_row, cudaStream_t cs, std::string& err) {
             sp.temperature = 0.0f;
             sample_tokens(head_logits_, T, (int) nv, nullptr, 0, sp, out_ids_, cs);
         }
-        if (multi_block_head_ops()) row_top_prob_split(head_logits_, T, (int) nv, out_ids_, probs_, top_scratch_, cs);
+        if (draft_pick_on()) {
+        } else if (multi_block_head_ops()) row_top_prob_split(head_logits_, T, (int) nv, out_ids_, probs_, top_scratch_, cs);
         else row_top_prob(head_logits_, T, (int) nv, out_ids_, probs_, cs);
         if (sub) map_ids(out_ids_, dvocab_, T, cs);
         g_mp.stamp(15, cs);
