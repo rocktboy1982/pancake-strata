@@ -26,6 +26,7 @@
 #include "strata/core/exchange_storage.hpp"
 #include "strata/core/hit_hook.hpp"
 #include "strata/kernels/cpu/pool.hpp"
+#include "strata/program/pcopy_rest.hpp"      // STRATA_PCOPY_REST_USAGE (LEADS.md Part S row S7)
 
 #include <algorithm>
 #include <array>
@@ -367,6 +368,12 @@ public:
     void stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num = 0);
     int64_t predicted() const { return predicted_.load(std::memory_order_relaxed); }
     int64_t skipped() const { return skipped_.load(std::memory_order_relaxed); }
+    /// STRATA_PCOPY_REST_USAGE=1 (LEADS.md Part S row S7, include/strata/program/pcopy_rest.hpp; default off, never called
+    /// without the switch): the predictive copy rests when under 30% of the last 2,048 predicted experts were routed.  The
+    /// predictor thread keeps each layer's predicted set; the dispatch thread scores it (rest_score) and `submit` asks the rule.
+    void enable_rest(int64_t n_layers);
+    bool rest_on() const { return rest_.on(); }
+    void rest_score(int64_t layer, const int32_t* ids, int64_t n);
     double busy_ms() const { return (double) busy_us_.load(std::memory_order_relaxed) / 1000.0; }
 
 private:
@@ -395,6 +402,13 @@ private:
     std::vector<int32_t> work_gids_;       ///< worker's copy while busy_ == true (as work_x_)
     std::atomic<int64_t> predicted_{0}, skipped_{0};
     std::atomic<uint64_t> busy_us_{0};
+    // STRATA_PCOPY_REST_USAGE (S7): the rule lives on the dispatch thread (submit, rest_score); rmask_ / rstamp_ cross to the predictor thread
+    strata::program::PcopyRest rest_;                  // default-constructed = off
+    int64_t rest_words_ = 0;
+    std::unique_ptr<std::atomic<uint64_t>[]> rmask_;   // [layer][words]: the experts the last prediction of that layer warmed
+    std::unique_ptr<std::atomic<uint64_t>[]> rstamp_;  // [layer]: the submit number of that prediction (0 = none)
+    std::vector<uint64_t> rsub_;                       // [layer] (dispatch thread): the submit number made for that layer this window, 0 = none
+    uint64_t rseq_ = 0, sub_rseq_ = 0;                 // submit counter (dispatch thread); the number handed to the predictor (under mu_)
     // STRATA_LOOKAHEAD_STATS
     bool stats_on_ = false;
     int64_t words_ = 0;

@@ -990,6 +990,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_SWAPS_AUTO",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget.hpp",
+     "line": 25,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless =1 (LEADS.md Part Q7, base of STRATA_TUNE_PAIRED): the adaptive tier's swaps per round chosen online by a hill climb on the decode window time, in [8, 192], from --adapt-swaps; the exchange buffers are reserved for 192 swaps when it is set. Placement only. swap_budget_paired_test covers the controller; ported from the old line (measured there: async -9.6 % T-221, 0 of 3 clean T-248); no run on v0.2.23. [engine/include/strata/program/swap_budget.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ADMIT_MERGE_FIRST",
    "backends": [
     "cuda-hip"
@@ -35111,6 +35140,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PCOPY_REST_USAGE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 10363,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/expert_source",
+   "note": "off unless =1 (LEADS.md Part S row S7): the router look-ahead's predictive copy rests for 8,192 passes when under 30 % of the last 2,048 predicted experts were routed. Prefetch only. The rule is tested (pcopy_rest_test); the wiring compiles (syntax-only, MSVC); the look-ahead thread runs only with a warming source, STRATA_FS_SLOTS or STRATA_LOOKAHEAD_STATS; no run. [engine/src/core/expert_source.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_PEER_DIRECT",
    "backends": [
     "cuda-hip"
@@ -44201,6 +44259,151 @@
    "note": "[auto] not documented for users; code default not readable from the call",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PROMPT_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/prompt_tail.hpp",
+     "line": 37,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless nonzero (LEADS.md Part Q2): the last prompt chunk's routing (ranks 0-1) is added to the adaptive tier's usage and one blocking tier round runs before the first window. Placement only. Skipped with --adapt-async 1, a remote expert cache, or when the routing ids stay on the GPU. prompt_tail_test covers the counts and the seed; no run. [engine/include/strata/program/prompt_tail.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PROMPT_TAIL_MAX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/prompt_tail.hpp",
+     "line": 42,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "STRATA_PROMPT_TAIL: the swap cap of the prompt-tail round (default no cap). [engine/include/strata/program/prompt_tail.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PROMPT_TAIL_MIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/prompt_tail.hpp",
+     "line": 41,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "STRATA_PROMPT_TAIL: prompts that read fewer tokens are left alone (default 256). [engine/include/strata/program/prompt_tail.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PROMPT_TAIL_RANKS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/prompt_tail.hpp",
+     "line": 39,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "STRATA_PROMPT_TAIL: router ranks counted per token (default 2). [engine/include/strata/program/prompt_tail.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PROMPT_TAIL_W",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/prompt_tail.hpp",
+     "line": 40,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "STRATA_PROMPT_TAIL: tokens' worth added to the tier's usage (default 16). [engine/include/strata/program/prompt_tail.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PROMPT_V6",
@@ -56314,6 +56517,93 @@
    "note": "[auto] on by default for some GPU architectures only (gfx12 src/core/arch_defaults.cpp:53=1; gfx1151 src/core/arch_defaults.cpp:83=1); opt-in elsewhere; the variable overrides it",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_TUNE_MIN_EFFECT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget.hpp",
+     "line": 36,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "STRATA_TUNE_PAIRED: the smallest gain the paired test moves for, as a fraction (default 0.03). [engine/include/strata/program/swap_budget.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_TUNE_PAIRED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget.hpp",
+     "line": 32,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless =1, and only with STRATA_ADAPT_SWAPS_AUTO=1 (LEADS.md Part Q7): the swaps climb decides on paired periods (base, candidate, base, ...) and moves only after >= 12 pairs with mean - 2 se > ln(1 + STRATA_TUNE_MIN_EFFECT); default keep. swap_budget_paired_test; no run. [engine/include/strata/program/swap_budget.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_TUNE_PAIRED_PERIOD",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget.hpp",
+     "line": 34,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "STRATA_TUNE_PAIRED: adaptive rounds per period (default 8). [engine/include/strata/program/swap_budget.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_UMA",
