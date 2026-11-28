@@ -22,6 +22,8 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <utility>
+#include <vector>
 #include <string>
 
 namespace strata::core { class PeerExperts; }
@@ -99,6 +101,8 @@ public:
     /// The share of the streamed experts' bytes DMA-able straight from pinned RAM (1 = all).  Sizes the streamed
     /// ring (a big one only pays when the copy engine, not the host copies, is the limit); set before bytes_needed.
     static void set_pinned_share(double share);
+    /// STRATA_PF_PREFETCH: the --expert-profile ranking ((layer, expert) pairs, most used first) the staged walk prefetches by.
+    static void set_expert_rank(const std::vector<std::pair<int32_t, int32_t>>& ranked, int64_t n_layers, int64_t n_expert);
     static double pinned_share();
     /// The chunk size from which a chunk streams every expert the GPU does not hold, routed or not; a smaller one
     /// stages only the experts it routes to.  1024, or STRATA_PREFILL_STREAM_MIN, or the CPU share's limit once that

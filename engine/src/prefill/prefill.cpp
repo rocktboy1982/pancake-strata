@@ -758,6 +758,26 @@ std::atomic<bool> g_cpu_pool_busy{false};
 // STRATA_PREFILL_CPU_SHARE_BATCH: a slot is decoding beside this read (Prefill::set_share_blocked): the pool is its windows'
 std::atomic<bool> g_share_blocked{false};
 double g_pinned_share = 1.0;
+// STRATA_PF_PREFETCH=N (opt-in, 0 = off): a chunk below stream_all_min() (the staged walk) copies up to N of each layer's
+// non-resident experts, most-used first by the --expert-profile ranking, into N slots of their own at the layer's start, so
+// the copies run under the layer's attention half instead of after its routing.  A prefetched expert the routing picks is
+// read from its slot; one it does not pick is only a wasted copy.  The same blobs reach the same kernels: exact.
+std::vector<std::vector<int32_t>> g_pf_rank;   // per layer: the experts in profile order
+inline int pf_prefetch_slots() {
+    static const int v = [] {
+        const char* e = std::getenv("STRATA_PF_PREFETCH");
+        return e != nullptr ? std::clamp(std::atoi(e), 0, 448) : 0;
+    }();
+    return v;
+}
+// ...for a chunk of T tokens: fewer routed experts per layer at a short chunk, so fewer prefetched (one per
+// STRATA_PF_PREFETCH_DIV tokens, default 32, at least 16, at most STRATA_PF_PREFETCH).  Measured on one MI100,
+// Qwen3.8-Flash-Next IQ3_XXS: a fixed 128 cost 1.1K prompts 10% and gave 4K +14%.
+inline int pf_prefetch_slots(size_t T) {
+    static const int div = [] { const char* e = std::getenv("STRATA_PF_PREFETCH_DIV"); return e != nullptr && std::atoi(e) > 0 ? std::atoi(e) : 32; }();
+    const int n = pf_prefetch_slots();
+    return n > 0 ? std::min(n, std::max(16, (int) (T / (size_t) div))) : 0;
+}
 // The streamed ring: 384 slots when (nearly) every streamed expert is DMA'd from pinned RAM - measured on Q2_0,
 // 8192-token chunks: 96 slots 1153 tok/s, 384 1294 (the next layer's experts arrive during its attention half) -
 // and 96 when a large share goes through host copies (IQ3_S on 64 GB, a third unpinned: 96 slots 1216, 256 1070 -
@@ -889,7 +909,10 @@ inline int ring_slots(size_t T) {
 }
 // The staging buffers a layout holds: the ring, and at least STAGE_GRP for the staged walk's grouped gather.  Counted
 // and taken through this one place, so the bytes the prompt path borrows cover every buffer it writes.
-inline int stage_slots(size_t T) { return std::max(ring_slots(T), STAGE_GRP); }
+inline int stage_slots(size_t T) {
+    const int r = ring_slots(T);
+    return std::max(r, STAGE_GRP) + (r == STAGE ? pf_prefetch_slots(T) : 0);   // STRATA_PF_PREFETCH's slots follow the staged ring
+}
 constexpr int DQ = 2;              // dequantized-expert ring (FP16 gate/up + down)
 // The BF16-weight projections (hyper-connection, SSM alpha/beta, indexer, router, shared gate, PLE key/value) take
 // BF16 activations here and FP32 ones in decode. STRATA_PREFILL_BF16X2=1 adds each activation's BF16 remainder as a
@@ -1690,6 +1713,10 @@ struct Prefill::Impl {
     // the event that releases each ring slot: its own `used`, or - when an MMQ group is gathered in one launch - the
     // `used` of the last slot gathered with it, recorded once for all of them (a later record only waits longer)
     int used_of[RING_MAX] = {};
+    // STRATA_PF_PREFETCH: the order each slot's copy was issued in (the grouped flush waits on its group's latest copy)
+    uint64_t copy_seq[RING_MAX] = {};
+    uint64_t copy_seq_n = 0;
+    int n_stage = 0;   // the staging buffers this layout holds (stage_slots of its chunk)
     // PLE
     float* ple_emb = nullptr;
     std::vector<float> ple_pageable[2];      // the fallback when no more RAM can be pinned
@@ -2874,6 +2901,7 @@ bool Prefill::carve(size_t T, void* alloc) {
     }
     m.ring = ring_slots(T);
     const int nstage = stage_slots(T);   // the staged walk may use STAGE_GRP of them
+    m.n_stage = nstage;
     m.ring_rule = m.ring;    // the rule's ring: inside the region, because the loan was sized for it
     m.ring_room = 0;         // THE PROMPT ROOM's slots on top of it (set_ring_room), the lender's own bytes
     m.ring_room_at = nstage; // the room starts past the layout's staging buffers (stage_slots(T) of them)
@@ -3563,6 +3591,18 @@ bool Prefill::set_peer(core::PeerExperts* peer, int64_t cap_rows, std::string& e
 }
 
 void Prefill::set_pinned_share(double share) { g_pinned_share = share; }
+void Prefill::set_expert_rank(const std::vector<std::pair<int32_t, int32_t>>& ranked, int64_t n_layers, int64_t n_expert) {
+    g_pf_rank.assign((size_t) std::max<int64_t>(n_layers, 0), {});
+    std::vector<char> seen((size_t) std::max<int64_t>(n_layers * n_expert, 0), 0);
+    for (const auto& [l, e] : ranked) {
+        if (l < 0 || l >= n_layers || e < 0 || e >= n_expert || seen[(size_t) (l * n_expert + e)]) continue;
+        seen[(size_t) (l * n_expert + e)] = 1;
+        g_pf_rank[(size_t) l].push_back(e);
+    }
+    for (int64_t l = 0; l < n_layers; ++l)   // unranked pairs last, in id order
+        for (int64_t e = 0; e < n_expert; ++e)
+            if (!seen[(size_t) (l * n_expert + e)]) g_pf_rank[(size_t) l].push_back((int32_t) e);
+}
 void Prefill::set_ring_override(int slots) { g_ring_override = slots > 0 ? slots : 0; }
 void Prefill::set_ring_budget(int slots, int64_t small_max) {
     g_ring_budget = slots > 0 ? slots : 0;
@@ -5076,7 +5116,29 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
             const char* v = std::getenv("STRATA_STOP_LAYERS");
             return v == nullptr || std::atoi(v) != 0;
         }();
+        // STRATA_PF_PREFETCH: this layer's prefetched experts (slot per expert id, -1: none), issued at the layer's start
+        const int pf_n = !stream_all && m.src != nullptr && m.host_res != nullptr && m.cache != nullptr && !g_pf_rank.empty()
+                             ? std::min(pf_prefetch_slots((size_t) T), std::max(0, std::min(m.n_stage, ring_cap()) - STAGE_GRP)) : 0;
+        std::vector<int> pf_slot(pf_n > 0 ? (size_t) g.n_expert : 0, -1);
         for (int64_t l = LB; l < LE; ++l) {
+            if (pf_n > 0 && (size_t) l < g_pf_rank.size()) {
+                std::fill(pf_slot.begin(), pf_slot.end(), -1);
+                const strata::kernels::cpu::ExpertLayout& lay_pf = strata::kernels::cpu::expert_layout();
+                int k = 0;
+                for (const int32_t e : g_pf_rank[(size_t) l]) {
+                    if (k >= pf_n) break;
+                    if (m.host_res[(size_t) l * g.n_expert + e] >= 0 || !m.src->pinned(l, e)) continue;
+                    const uint8_t* b = m.src->blob_stable(l, e);
+                    if (b == nullptr) continue;
+                    const int sl = STAGE_GRP + k++;
+                    if (m.stage_live[sl]) cudaStreamWaitEvent(m.copy, m.used[m.used_of[sl]], 0);
+                    cudaMemcpyAsync(m.stage_dev[sl], b, (size_t) lay_pf.blob_bytes(l), cudaMemcpyHostToDevice, m.copy);
+                    cudaEventRecord(m.copied[sl], m.copy);
+                    m.stage_live[sl] = true;
+                    m.copy_seq[sl] = ++m.copy_seq_n;
+                    pf_slot[(size_t) e] = sl;
+                }
+            }
             if (l > LB && stop_in_chunk && should_stop && should_stop()) {
                 a_stop.store(true, std::memory_order_release);
                 if (issuer.joinable()) issuer.join();
@@ -7123,6 +7185,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                         // Stage ahead: the copy stream moves blobs host -> device while the compute stream works.
                         int stage_next = 0;
                         std::vector<int> stage_of(order.size(), -1);
+                        std::vector<char> pf_hit(order.size(), 0);   // STRATA_PF_PREFETCH: the entry reads a prefetched slot
                         // the unpinned ones are copied to pinned buffers by the stager's threads, in this order
                         std::vector<int> job_of(order.size(), -1);
                         if (!stream_all) {
@@ -7164,6 +7227,13 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             const int32_t e = order[j];
                             const bool resident = m.host_res && m.cache && m.host_res[(size_t) l * m.g->n_expert + e] >= 0;
                             if (resident) return true;
+                            if (!pf_slot.empty() && pf_slot[(size_t) e] >= 0) {   // STRATA_PF_PREFETCH: already copied at the layer's start
+                                stage_of[j] = pf_slot[(size_t) e];
+                                pf_hit[j] = 1;
+                                ++stats_.experts_dma;
+                                ++stats_.experts_streamed;
+                                return true;
+                            }
                             const int sl = stage_next;
                             stage_next = (stage_next + 1) % stage_n;
                             const auto th = Clock::now();
@@ -7184,6 +7254,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             }
                             cudaEventRecord(m.copied[sl], m.copy);
                             m.stage_live[sl] = true;
+                            m.copy_seq[sl] = ++m.copy_seq_n;
                             stage_of[j] = sl;
                             stats_.ms_experts_host += ms_since(th);
                             ++stats_.experts_streamed;
@@ -7223,12 +7294,21 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                         int ns = 0;
                         // `zero`: the MMQ tail zeroed after the gathered experts (the group's last flush); a direct
                         // group's tail is zeroed by prep_group
+                        // the group entry whose copy was issued last (the copy stream is in order, so it covers the others): the
+                        // last one appended, unless STRATA_PF_PREFETCH's slots (copied at the layer's start, in rank order) are in it
+                        auto gg_wait_at = [&]() -> int {
+                            int w = gg_nslots - 1;
+                            if (!pf_slot.empty())
+                                for (int i = 0; i < gg_nslots; ++i)
+                                    if (m.copy_seq[gg_slots[i]] > m.copy_seq[gg_slots[w]]) w = i;
+                            return w;
+                        };
                         auto flush = [&](size_t zero) {
                             if (i8_l ? !g8.open() : gg.n <= gg.first) return;
                             const auto& f = lay.fmt[(size_t) l];
                             if (gg_nslots > 0) {   // the copies land in order: the last one covers the others
                                 pt.mark(kPfWaitCopy, cs);
-                                wait_copied(gg_ents[gg_nslots - 1], (size_t) gg_slots[gg_nslots - 1]);
+                                { const int w = gg_wait_at(); wait_copied(gg_ents[w], (size_t) gg_slots[w]); }
                                 pt.mark(kPfDequant, cs);
                             }
                             if (i8_l) {
@@ -7314,7 +7394,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                 if (j + 1 - fz_j0 < (size_t) fused::kMaxBatch && gg_nslots < MMQ_GROUP && j + 1 < order.size()) return true;
                                 if (gg_nslots > 0) {   // the copies land in order: the last one covers the others
                                     pt.mark(kPfWaitCopy, cs);
-                                    wait_copied(gg_ents[gg_nslots - 1], (size_t) gg_slots[gg_nslots - 1]);
+                                    { const int w = gg_wait_at(); wait_copied(gg_ents[w], (size_t) gg_slots[w]); }
                                 }
                                 fz_b.e0 = (int) fz_j0;
                                 fz_b.e1 = (int) (j + 1);
@@ -7623,7 +7703,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                        (stream_ahead ? pending < max_pending : staged <= j + lookahead) &&
                                        (staged < j1 || job_of[staged] < 0)) {
                                     if (!stage_one(staged)) return false;
-                                    if (stage_of[staged] >= 0) ++pending;
+                                    if (stage_of[staged] >= 0 && !pf_hit[staged]) ++pending;
                                     ++staged;
                                 }
                                 const int32_t e = order[j];
@@ -7637,7 +7717,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                         cudaStreamWaitEvent(m.cs, m.copied[stage_of[j]], 0);
                                     }
                                     if (!compute(j, m.stage_dev[stage_of[j]], stage_of[j], -1)) return false;
-                                    --pending;   // compute recorded the slot's release event before any reuse
+                                    if (!pf_hit[j]) --pending;   // compute recorded the slot's release event before any reuse
                                 }
                             }
                         } else {
