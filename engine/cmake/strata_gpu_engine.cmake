@@ -1306,6 +1306,13 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(qsa_topk_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(qsa_topk_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME qsa_topk_parity COMMAND qsa_topk_parity --selftest)
+  # LEADS.md Part S S10 (STRATA_QSA_SKIP_SHORT): the top-k returns the identity selection for every n_kv within the bound, so the
+  # skip variant's identity table is what the attention would have read (synthetic, no model)
+  add_executable(qsa_skip_identity_parity src/kernels/qsa_skip_identity_parity.cpp)
+  target_include_directories(qsa_skip_identity_parity PRIVATE ${_strata_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_link_libraries(qsa_skip_identity_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  add_test(NAME qsa_skip_identity_parity COMMAND qsa_skip_identity_parity --selftest)
+  set_tests_properties(qsa_skip_identity_parity PROPERTIES SKIP_RETURN_CODE 77)
   # the register kernel from the smallest prompt batch (the line gfx1151 moves to 4096 blocks): same ids at every case
   add_test(NAME qsa_topk_parity_reg_always COMMAND qsa_topk_parity --selftest)
   set_tests_properties(qsa_topk_parity_reg_always PROPERTIES ENVIRONMENT "STRATA_TOPK_REG_MIN_BLOCKS=0")
