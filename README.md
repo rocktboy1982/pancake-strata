@@ -245,6 +245,8 @@ Licence: MIT, like upstream (`LICENSE`: Copyright (c) 2026 Niko1221 and the Stra
 - **nicejunjie** (Junjie Li) and the Strata-rdna3 contributors: the RDNA3 wave32 kernels (`RDNA_Q6K`, `GR_RDNA*`, `RDNA_MMVQ_WAVE`,
   `COMBINE_CPU`, `WAIT_FUSE`, `ROUTE_PUBLISH`); commits are listed in README-PANCAKE.md section 5.
 - **jmnargi** (Strata-V100, MIT; upstream PR 3545): the verify-window expert cap that `STRATA_VERIFY_ECAP` adapts.
+- **sangharshadhyeta** (Strata-HotRod, MIT; commits `8423fd685`, `5e13e762c`, `cb59a8130`): the idea of `STRATA_MTP_SLOTS` (a few of the drafter's experts in VRAM, the rest read exactly from pinned host memory); written fresh on v0.2.23, no code copied.
+- **hcharbonnier** (radiance-rdna3, Apache-2.0; PR 496 and commit `4d68a01a0`): the ideas of `STRATA_QSA_SKIP_SHORT` (skip the QSA indexer launches below the exactness bound) and the FP16 GDN snapshot state behind `STRATA_SNAP_STATE_F16` / `STRATA_SNAP_STATE_F16_DISK`; written fresh, no code copied.
 - **miskahm** (upstream commit `7984688e3`): the gfx1100 hipBLASLt 100401 table.
 - **bramvanoploo** (strata-performance-setup, MIT): the list of host settings behind `host_tune.sh` (no code copied).
 - **jesdga95** (basalt, MIT), **merbanan** (upstream PRs 4040, 4039) and Niko1221's commits `9d3c8c366`, `03627326d`: the grammar path,

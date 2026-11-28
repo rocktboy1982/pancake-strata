@@ -138,7 +138,8 @@ INVENTORY (every lead branch of the old line; "KEPT" = what is in `port/v0223-le
 | U8 STRATA_ATTN_KV_PREFETCH | NOT PORTED: 5 rejects, below the cut | estimate <= 0.3% (Part V); same kernel base as O9 |
 | U7 STRATA_VERIFY_GEMV_CHAINS | NOT PORTED: below the cut, kernel base differs | estimate < 0.5%; rdna_mmvq.cu is not in v0.2.23 (7 rejects) |
 | U2 STRATA_REDUCE_F32 | NOT PORTED: below the cut (0.4%) | applies with 0 rejects (lead/U5-U2 e19720bfd): mechanical if the owner wants it |
-| S10 STRATA_QSA_SKIP_SHORT, S8, Q4 | NOT PORTED: below the cut | 0.4%, 0.2%, 0.2% (Part W); S8 / Q4 also need the swap budget (absent) |
+| S10 STRATA_QSA_SKIP_SHORT | PORTED (G5, default off, exact): third captured verify-graph variant, identity ids table; kernel proof qsa_skip_identity_parity | T-1530, spec 400; box screen open (expected under +0.5%) |
+| S8, Q4 | see the G1 block (ported as STRATA_SWAP_BUDGET_RESIDENCY / STRATA_SWAP_GRACE / STRATA_COUNT_KEPT) | T-1507..T-1516 |
 | Q7 STRATA_TUNE_PAIRED, S7 PCOPY_REST_USAGE, Q2 PROMPT_TAIL | PORTED on `port/v0223-leads-g3` (see the G3 block below) | the 'base absent' note above was wrong for S7 (RouterLookahead exists) and Q2 (only on_routes + adapt() needed); Q7 needed its base swap_budget.hpp |
 | S12 block verify, S6 / S9 / S12 follow-ups | NOT PORTED: generate.cpp / verify.cpp conflicts | 9 rejects in generate.cpp; S6 is lossy with no gate path; S12 needs spec_block.hpp + the MTP accept rule: do it after the MTP choice is decided |
 | S13 / Q3 MTP_HEAD_HOST, MTP_SLOTS | NOT PORTED, not tried | mtp.cpp is touched by Q5 here; both are likely noise on an arena-in-RAM box (Part V row 12) |
@@ -188,13 +189,13 @@ BRANCH: `port/v0223-leads-g2`, forked from `port/v0223-leads` 1611f9b1a and reba
 | lead | state on v0.2.23 | evidence (ledger) |
 |---|---|---|
 | S9 STRATA_PREFILL_NO_TAIL_CHUNK | PORTED, default off; geometry changes rounding | T-1495: prefill_plan_test 5.8 million cases; spec 372 |
-| S6 STRATA_SNAP_STATE_F16 (lossy) | PARTLY PORTED: restore through FP16 rounding only; the compact stored blob is not (32 rejects, v0.2.23's conversation_file.cpp differs) | T-1496: gdn_state_f16_test; spec 373 + replay + quality gate |
+| S6 STRATA_SNAP_STATE_F16 (lossy), STRATA_SNAP_STATE_F16_DISK (lossy) | PARTLY PORTED: restore through FP16 rounding (T-1496) and the compact DISK blob (G5, T-1532); the RAM half (halved c.gdn, smaller D2H) is planned in T-1538, not ported | T-1496, T-1532: gdn_state_f16_test, snap_disk_f16_test; specs 373 and 402 + replay with the disk tier + quality gate |
 | S12 STRATA_MTP_BLOCK_VERIFY | PORTED incl. the device kernels; kernels never run against the host form on a GPU | T-1497: spec_block_test, spec_block_dev_test; gfx1100 compile OK; spec 373 |
 | T7 STRATA_DECODE_COPY_BATCH | PORTED; the old compile guard constant was wrong (70170000, fixed to 71700000: HIP_VERSION is major * 10^7 + minor * 10^5 + patch); the ROCm 10.2 SDK header has the prototype | T-1498: copy_batch_test; gfx1100 syntax check OK; spec 371 (needs a 10.2 build) |
 | S11 STRATA_DECODE_ORDER_SMALL | PORTED | T-1499: decode_order_test; spec 371 |
 | S13 STRATA_MTP_HEAD_HOST | PORTED (Q3's MTP_SLOTS is the other half of the old S13 / Q3 pair: not ported) | T-1500: mtp_head_host_test; spec 371 (own drafting control arm) |
 | O9 STRATA_QSA_SPLIT_GRID (base) + STRATA_ATTN_SPLIT_OCC | PORTED, bitwise: the base split kernel was a bounded change | T-1501 / T-1502: 1168 / 1168 cases bit-identical on the GTX 1660 Ti in four env modes; gfx1100 compile OK; spec 370 |
-| Q3 STRATA_MTP_SLOTS | NOT PORTABLE now: v0.2.23's MtpDrafter has no draft_finish / draft_resume / in_verify and a different round structure; needs a redesign that cannot be tested without an MTP head and a GPU | T-1503 |
+| Q3 STRATA_MTP_SLOTS (+ _RANK, STRATA_MTP_ZC_INSTALLS) | PORTED (G5, default off, exact): slot service at the end of draft() and in chain_poll; the T-1503 assessment (no hook point) was wrong | T-1534: mtp_slots_test, s2_expert_grouped_parity incl. the 160-round graph replay; spec 401; box screen open |
 | S5 GDN WMMA prefill, S3 chained launches | skipped: S5 dropped on measurement (T-1027) and upstream has the chunked scan; S3's probe base is missing | T-1503 |
 
 BOX TESTS NEEDED (nothing run on the box): ctest on a box build: `qsa_split_test`, `qsa_merge_daily_parity_split_grid`, `qsa_merge_daily_parity_split_occ`, `copy_batch_test`, `decode_order_test`, `mtp_head_host_test`, `spec_block_test`, `spec_block_dev_test`, `gdn_state_f16_test`, `prefill_plan_test` (the first three need the device and print exit 77 without one; they must PASS on gfx1100). Then by the flag testing protocol: specs 370 and 371 (exact), 372 (exact rounding aside), 363 (lossy: a HIGH arm needs quality_gate.py PASS against plain v0.2.23). Before spec 373's block-verify arm, write the GPU check of `spec_block_verify_kernel` against `spec_block_dev::run_serial`.

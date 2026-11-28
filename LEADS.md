@@ -1873,6 +1873,7 @@ Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most),
 
 G1 port (2026-11-28, branch `port/v0223-leads-g1`, ledger T-1507..T-1516): U2, U3, U7, U8, U9, Q1, Q4, S8, T2, T3, T4 are coded on v0.2.23 as default-off switches (not run on the box); S10 is coded as a host rule only. They stay listed here until a screen moves them to MOD_PLAN.md.
 G4 port (2026-11-29, branch `port/v0223-leads-g4`, ledger T-1518..T-1522): T17 (STRATA_AUX_CU_RESERVE / STRATA_AUX_CU_MASK), B12 via A7 (STRATA_PROMO_CHUNK), P L1 (STRATA_LOOKUP_COPYLANE) and P L2 (STRATA_PROMPT_NL_NORMALIZE, lossy) are coded on v0.2.23 as default-off switches (not run on the box); B140 is already absent from the native window path; H / L8, XL7, S3, Q3, L4 need a redesign or a kernel project; T14 is an owner action.
+G5 port (2026-11-28, branch `port/v0223-leads-g5`, ledger T-1530..T-1538): S10 STRATA_QSA_SKIP_SHORT is now wired (third verify-graph variant, identity ids, kernel proof); S6 has the compact DISK blob STRATA_SNAP_STATE_F16_DISK (lossy; RAM half planned in T-1538); Q3 STRATA_MTP_SLOTS is ported to v0.2.23's drafter (exact); T7 prompt side has the read-only tool tools/pancake/prompt_rows.py; B75 is not codable here (plan in T-1537). All default off, none run on the box, specs 400-402.
 
 ### W.5 Notes and corrections
 

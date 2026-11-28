@@ -1,4 +1,5 @@
 #include "strata/core/conversation_file.hpp"
+#include "strata/core/gdn_state_f16.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -678,11 +679,31 @@ void put_kv_header(Out& o, int format, int64_t cells, int64_t heads, int64_t hea
     for (int64_t v : {int64_t(format), cells, heads, head_dim, page_size, pooled_rows, idx_dim}) o.i64(v);
 }
 
+// STRATA_SNAP_STATE_F16_DISK=1 (opt-in, LOSSY, LEADS.md S6): a checkpoint's running GDN state is written to the disk image as the
+// compact FP16 blob (gdn_state_f16.hpp: "GF16" header + FP16 values, about half the bytes), and read back widened to FP32 bytes
+// (the same numbers STRATA_SNAP_STATE_F16's restore rounding gives).  The reader always accepts a blob (recognised by its magic and
+// its exact size, which a raw FP32 array of the same count never has); with the switch unset the writer is byte-identical.
+bool snap_disk_f16() {
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_SNAP_STATE_F16_DISK");
+        const bool b = gdn_f16::snap_f16_on_from(v);
+        if (b) std::fprintf(stderr, "strata: STRATA_SNAP_STATE_F16_DISK=1: conversation disk images store the GDN state as FP16 (lossy; LEADS.md S6)\n");
+        return b;
+    }();
+    return on;
+}
+
+void put_gdn(Out& o, const std::vector<uint8_t>& gdn) {
+    std::vector<uint8_t> blob;
+    if (snap_disk_f16() && !gdn.empty() && gdn_f16::encode(gdn.data(), gdn.size(), blob)) o.vec(blob);
+    else o.vec(gdn);
+}
+
 void put_checkpoint(Out& o, const ConversationCheckpoint& c) {
     o.vec(c.ids);
     o.u64(c.imgs.size());
     for (const auto& k : c.imgs) { o.i64(k.start); o.u64(k.hash); }
-    o.vec(c.gdn); o.vec(c.ple); o.vec(c.tails); o.vec(c.dead); o.vec(c.block_pos);
+    put_gdn(o, c.gdn); o.vec(c.ple); o.vec(c.tails); o.vec(c.dead); o.vec(c.block_pos);
     o.u64(c.used);
 }
 
@@ -758,7 +779,12 @@ bool get_checkpoint(In& in, ConversationCheckpoint& c) {
     c.imgs.resize((size_t) n);
     for (auto& k : c.imgs) if (!in.i64(k.start) || !in.u64(k.hash)) return false;
     const auto& m = in.limits.max_state_bytes;   // byte arrays: element and byte counts are the same
-    return in.vec(c.gdn, m[0]) && in.vec(c.ple, m[1]) && in.vec(c.tails, m[2]) && in.vec(c.dead, m[3]) &&
+    if (!in.vec(c.gdn, m[0])) return false;
+    {   // a compact FP16 blob (STRATA_SNAP_STATE_F16_DISK writer): widened back to the FP32 bytes the rest of the engine holds
+        std::vector<uint8_t> wide;
+        if (c.gdn.size() >= gdn_f16::kBlobHeader && gdn_f16::decode(c.gdn.data(), c.gdn.size(), wide) && wide.size() <= m[0]) c.gdn = std::move(wide);
+    }
+    return in.vec(c.ple, m[1]) && in.vec(c.tails, m[2]) && in.vec(c.dead, m[3]) &&
            in.vec(c.block_pos, m[4]) && in.u64(c.used);
 }
 

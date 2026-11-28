@@ -32397,6 +32397,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MTP_SLOTS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 478,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "unset = the whole drafter block in VRAM as before; a slot count 32..511 (LEADS.md Part Q3, exact): only n of the drafter layer's 512 experts live in VRAM, the rest are read exactly from a pinned host copy by address, rank 0-1 misses are promoted into slots after each finished round (CLOCK). Refused with a log line for --batch, a shared drafter, STRATA_MTP_HEAD_HOST=1, the prompt room (STRATA_MTP_ROOM_MIN). Host test mtp_slots_test, kernel parity s2_expert_grouped_parity; not run end to end (needs an MTP pack). [engine/src/core/mtp.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_MTP_SLOTS_RANK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 871,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "file of 512 little-endian u16 expert ids, most useful first: the first n distinct ones start in the STRATA_MTP_SLOTS slots (default: experts 0..n-1). [engine/src/core/mtp.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_MTP_STAGE0",
    "backends": [
     "cuda-hip"
@@ -32478,6 +32536,35 @@
    "note": "[reviewed] Runner-up hit counter for MTP statistics; diagnostic. [gh-sweep-1028/SWEEP.md:295]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_MTP_ZC_INSTALLS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 857,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "STRATA_MTP_SLOTS: most rank 0-1 misses installed into slots per round, 1..16 (default 4). [engine/src/core/mtp.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_MULTI_BLOCK_ARGMAX",
@@ -47235,7 +47322,7 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "core",
-   "note": "threshold in cells, 1..2051 (default 2051), clamps to the exactness bound; parsed only, see STRATA_QSA_SKIP_SHORT. [engine/include/strata/core/qsa_skip_short.hpp]",
+   "note": "threshold in cells, 1..2051 (default 2051), clamped to the exactness bound and to the model's selection width; read by STRATA_QSA_SKIP_SHORT. [engine/include/strata/core/qsa_skip_short.hpp]",
    "retire_after": "",
    "retired_in": "",
    "since": null
@@ -47264,7 +47351,7 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "core",
-   "note": "off unless =1 (LEADS.md Part S S10): PARSED ONLY, NOT WIRED into the engine in this port (the skip needs a third captured verify-graph variant and an identity-ids proof); host rule + test qsa_skip_short_test only. [engine/include/strata/core/qsa_skip_short.hpp]",
+   "note": "off unless =1 (LEADS.md Part S S10, exact): a solo verify window whose every row is within the exactness bound (n_kv <= 2051, STRATA_QSA_SKIP_BELOW) takes a THIRD captured graph variant (verify.cpp, exec_[2][T]) with no indexer query / norm / rope, block scores or top-k; the attention reads the identity table ident_ids_ (cell i = i) that the top-k returns there (test qsa_skip_identity_parity, qsa_skip_short_test). Batch windows and STRATA_QSA_SLOTS paths never take it. Not run end to end on a model. [engine/include/strata/core/qsa_skip_short.hpp]",
    "retire_after": "",
    "retired_in": "",
    "since": null
@@ -51642,6 +51729,35 @@
    "status": "opt-in",
    "owner": "core/conversation",
    "note": "off unless =1 (LEADS.md S6, LOSSY): a restored checkpoint's GDN state is read back through FP16 rounding (relative error <= 2^-11 per value, gdn_state_f16_test). v0.2.23 port restores through the rounding only: the stored size is not halved (the compact RAM / disk blob of the old line is not ported, conversation_file.cpp differs). The VRAM-slot restore is skipped while it is on. Quality gate needed. [engine/src/core/conversation_state.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_SNAP_STATE_F16_DISK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_file.cpp",
+     "line": 688,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless =1 (LEADS.md S6, LOSSY): conversation disk images store a checkpoint's GDN state as the compact FP16 blob (gdn_state_f16.hpp, about half the bytes) and read it back widened to FP32 (the numbers STRATA_SNAP_STATE_F16 gives, relative error <= 2^-11 per value). The reader always accepts a blob; unset writes the raw FP32 image byte for byte as before (conversation_file_test golden). RAM copies are not halved. Test snap_disk_f16_test on / off; quality gate needed. [engine/src/core/conversation_file.cpp]",
    "retire_after": "",
    "retired_in": "",
    "since": null
