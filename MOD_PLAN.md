@@ -77,6 +77,8 @@ UPDATE 2026-11-28 03:10 (T-1192): engine start smoke PASS (plain and port with o
 
 UPDATE 2026-11-28 04:15 (T-1193): all agent work is merged into local `port/v0223` (db2d046ba): server grammar (fake-engine tests only; no tool grammar for JSON-form templates, unlisted-but-called tools, Anthropic deferred tools or open-object arguments, and a forced tool call's first call is not constrained), stock and port presets, specs 300-306, tuned-flags machinery (no profile ships), run-pancake-v0223.sh. Unset = plain v0.2.23 holds (short +3.8% +-9.6, edit +2.2% +-7.7). Stock picks DFlash2; the old daily used MTP. NEXT: screen specs 300-305 (stock base, one added flag per arm), rescreen the HIGH arms, then stack, gate and run the four-build comparison.
 
+UPDATE 2026-11-28 05:20 (T-1199): DQ_FAST: parity PASS, A/B INCONCLUSIVE (long1k +6.5% +-7.5, long3k +6.7% +-46, base n=2); 5-rep rerun queued behind the screens of specs 300-304 (running; /home/dan/auto-runs/port0223/chain.log).
+
 | wave | owner of files | content |
 |---|---|---|
 | 1 decode path | verify.cpp/.hpp, expert_source.cpp/.hpp, generate.cpp, native_bf16 / native_moe / native_router / verify_kernels | ECAP (lossy), ROUTE_PUBLISH, COMBINE_CPU, WAIT_FUSE, router 7/8-column instances (T-557) |
