@@ -216,7 +216,49 @@ struct Harness {
     }
 
     // true when the two merges' outputs are bit-identical (and the original's has no NaN)
+    // X15 (STRATA_ATTN_CHUNK_WIDTH=128 is lossy): QSA_PARITY_DUMP=<file> writes the production entries' outputs (batch, and step at n_q 1) of every
+    // case; QSA_PARITY_CMP=<file> runs the same cases and requires every output within QSA_PARITY_TOL (default 2e-5) of the largest |value| of
+    // that output's dump.  Both skip the arms that name their kernels (they do not follow the width).  Run the dump with the width unset, the
+    // comparison with it set (cmake: qsa_merge_daily_parity_chunk128_ref, qsa_merge_daily_parity_chunk128).
+    bool check_entries_file(const Case& c, long long& nonzero, const char* dump, const char* cmp) {
+        static FILE* f = nullptr;
+        static bool opened = false;
+        if (!opened) {
+            opened = true;
+            f = std::fopen(dump != nullptr ? dump : cmp, dump != nullptr ? "wb" : "rb");
+            if (f == nullptr) { std::printf("FAIL cannot open %s\n", dump != nullptr ? dump : cmp); return false; }
+        }
+        if (f == nullptr) return false;
+        static const double tol = [] { const char* v = std::getenv("QSA_PARITY_TOL"); return v != nullptr ? std::atof(v) : 2e-5; }();
+        const size_t n = (size_t) (c.n_q * s.n_head * s.head_dim);
+        std::vector<float> got(n), ref(n);
+        bool ok = true;
+        for (int entry = 0; entry < (c.n_q == 1 ? 2 : 1); ++entry) {
+            ck(cudaMemset(attn_new, 0x7F, n * 4), "attn_new refill (entries)");
+            if (entry == 0) k::qsa_decode_attn_batch(q, pools.view(c.fmt, table), ids, steps, c.cap, s, scratch, attn_new, c.n_q, nullptr);
+            else k::qsa_decode_attn_step(q, pools.view(c.fmt, table), ids, steps, c.cap, s, scratch, attn_new, nullptr);
+            ck(cudaDeviceSynchronize(), "entries sync");
+            ck(cudaMemcpy(got.data(), attn_new, n * 4, cudaMemcpyDeviceToHost), "entries output");
+            if (dump != nullptr) {
+                std::fwrite(got.data(), 4, n, f);
+            } else {
+                if (std::fread(ref.data(), 4, n, f) != n) { std::puts("FAIL the dump ends early (different cases?)"); return false; }
+                double mx = 0.0;
+                for (float r : ref) if (std::isfinite(r)) mx = std::max(mx, (double) std::fabs(r));
+                for (size_t i = 0; i < n && ok; ++i) {
+                    if (std::isnan(ref[i]) || std::isnan(got[i])) { ok = std::isnan(ref[i]) == std::isnan(got[i]); continue; }
+                    ok = std::fabs((double) ref[i] - (double) got[i]) <= tol * std::max(mx, 1e-30);
+                }
+                if (!ok) std::printf("FAIL %s cap %lld n_q %d %s outside %g of the largest output\n", fmt_name(c.fmt), (long long) c.cap, c.n_q, entry == 0 ? "batch" : "step", tol);
+            }
+            for (size_t i = 0; i < n; ++i) if (got[i] != 0.0f) ++nonzero;
+        }
+        return ok;
+    }
+
     bool check(const Case& c, long long& nonzero) {
+        if (const char* dump = std::getenv("QSA_PARITY_DUMP")) return check_entries_file(c, nonzero, dump, nullptr);
+        if (const char* cmp = std::getenv("QSA_PARITY_CMP")) return check_entries_file(c, nonzero, nullptr, cmp);
         const int64_t D = s.head_dim, NH = s.n_head;
         k::qsa_decode_attn_merge_only(steps, c.cap, s, scratch, attn_old, c.n_q, 0, nullptr);
         k::qsa_decode_attn_merge_only(steps, c.cap, s, scratch, attn_new, c.n_q, 1, nullptr);

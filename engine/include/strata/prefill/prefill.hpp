@@ -103,6 +103,8 @@ public:
     static void set_pinned_share(double share);
     /// STRATA_PF_PREFETCH: the --expert-profile ranking ((layer, expert) pairs, most used first) the staged walk prefetches by.
     static void set_expert_rank(const std::vector<std::pair<int32_t, int32_t>>& ranked, int64_t n_layers, int64_t n_expert);
+    /// The experts of `layer` in the order set_expert_rank left them (profile order, then the unranked in id order); empty when unset or out of range.
+    static const std::vector<int32_t>& expert_rank(int64_t layer);
     static double pinned_share();
     /// The chunk size from which a chunk streams every expert the GPU does not hold, routed or not; a smaller one
     /// stages only the experts it routes to.  1024, or STRATA_PREFILL_STREAM_MIN, or the CPU share's limit once that

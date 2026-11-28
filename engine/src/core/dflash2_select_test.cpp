@@ -145,7 +145,7 @@ int main() {
     const bool viterbi = ev != nullptr && ev[0] == '1';
     std::mt19937 rng(20261129);
     std::normal_distribution<float> nd(0.0f, 1.0f);
-    int bad = 0, tie = 0, n = 0;
+    int bad = 0, tie = 0, n = 0, differs_from_greedy = 0;
     for (int q4 = 0; q4 < 2; ++q4)
         for (int rows = 1; rows <= 8; ++rows)
             for (int seed = 0; seed < 6; ++seed) {
@@ -205,8 +205,12 @@ int main() {
                 if (ok) {
                     double best = 0.0;
                     std::vector<int> ref;
-                    if (viterbi) ref = viterbi_cpu(c, &best);
-                    else { ref = greedy_cpu(c); best = path_score(c, ref); }
+                    if (viterbi) {
+                        ref = viterbi_cpu(c, &best);
+                        const std::vector<int> g = greedy_cpu(c);   // does the trellis pick anything the greedy walk would not? (the test must be able to tell)
+                        for (int i = 0; i < rows; ++i)
+                            if (c.tok[(size_t) i * K + g[i]] != c.tok[(size_t) i * K + ref[i]]) { ++differs_from_greedy; break; }
+                    } else { ref = greedy_cpu(c); best = path_score(c, ref); }
                     bool same = true;
                     for (int i = 0; i < rows; ++i) same = same && c.tok[(size_t) i * K + ref[i]] == out[i];
                     if (!same) {
@@ -223,7 +227,9 @@ int main() {
                 cudaFree(d_hp); cudaFree(d_un); cudaFree(d_tok); cudaFree(d_pred); cudaFree(d_succ);
                 cudaFree(d_anchor); cudaFree(d_out); cudaFree(d_prob);
             }
-    std::printf("dflash2_select_test (%s): %d cases, %d mismatches, %d near-ties accepted\n",
-                viterbi ? "STRATA_DF2_VITERBI=1, trellis" : "greedy", n, bad, tie);
+    std::printf("dflash2_select_test (%s): %d cases, %d mismatches, %d near-ties accepted%s",
+                viterbi ? "STRATA_DF2_VITERBI=1, trellis" : "greedy", n, bad, tie, "");
+    if (viterbi) std::printf(", the best path differs from the greedy walk in %d cases", differs_from_greedy);
+    std::printf("\n");
     return bad == 0 ? 0 : 1;
 }

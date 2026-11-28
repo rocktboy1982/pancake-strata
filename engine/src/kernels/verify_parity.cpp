@@ -92,7 +92,11 @@ int test_argmax(std::mt19937& rng, cudaStream_t s) {
                 const std::vector<float> p1 = down(d_p1, rows), pp = down(d_pp, rows);
                 for (int r = 0; r < rows; ++r) {
                     const bool no_value = r == 2;   // a row with no value above -inf: id 0, no probability to compare
-                    const bool pbad = rep != 1 && !no_value && !(std::fabs(pp[r] - p1[r]) <= 1e-5f * std::fabs(p1[r]));
+                    // row_top_prob gives NaN for a row that holds a NaN (every row here does); pick_rows skips NaN, so its probability is the finite sum
+                    // of the other values: compared where the stock one is finite, required finite and in (0, 1] where it is NaN
+                    const bool pbad = rep != 1 && !no_value &&
+                                      (std::isfinite(p1[r]) ? !(std::fabs(pp[r] - p1[r]) <= 1e-5f * std::fabs(p1[r]))
+                                                            : !(std::isfinite(pp[r]) && pp[r] > 0.0f && pp[r] <= 1.0f));
                     if (ref[r] != pk[r] || pbad) {
                         if (bad_pick < 5)
                             std::printf("  pick_rows n %d rows %d row %d: %d / %d, p %.9g / %.9g\n", n, rows, r, ref[r], pk[r], p1[r], pp[r]);

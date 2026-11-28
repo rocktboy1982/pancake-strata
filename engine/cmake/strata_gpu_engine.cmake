@@ -225,6 +225,24 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME qsa_merge_daily_parity_split_grid COMMAND qsa_merge_daily_parity)
     set_tests_properties(qsa_merge_daily_parity_split_grid PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_QSA_SPLIT_GRID=24"
                          SKIP_RETURN_CODE 77)
+    # X15 STRATA_ATTN_MERGE_U=4 / 8 (bitwise): the v2 merge's staging width, the production entries against upstream's pair
+    add_test(NAME qsa_merge_daily_parity_merge_u4 COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_merge_u4 PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_MERGE_V2=1;STRATA_ATTN_MERGE_U=4"
+                         SKIP_RETURN_CODE 77)
+    add_test(NAME qsa_merge_daily_parity_merge_u8 COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_merge_u8 PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_MERGE_V2=1;STRATA_ATTN_MERGE_U=8"
+                         SKIP_RETURN_CODE 77)
+    # X15 STRATA_ATTN_CHUNK_WIDTH=128 (LOSSY: 128-cell partial softmax groups; STRATA_ATTN_V3=0 so the Turing v3 kernel does not take the
+    # call): the production entries (batch, and step at n_q 1) of every case of the sweep, all four KV formats, written with the width unset
+    # (_ref) and compared with it set to 128 within 2e-5 of the largest output
+    add_test(NAME qsa_merge_daily_parity_chunk128_ref COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_chunk128_ref PROPERTIES
+                         ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_V3=0;QSA_PARITY_DUMP=${CMAKE_BINARY_DIR}/qsa_chunk128_ref.bin"
+                         SKIP_RETURN_CODE 77 FIXTURES_SETUP qsa_chunk128_ref)
+    add_test(NAME qsa_merge_daily_parity_chunk128 COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_chunk128 PROPERTIES
+                         ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_V3=0;STRATA_ATTN_CHUNK_WIDTH=128;QSA_PARITY_CMP=${CMAKE_BINARY_DIR}/qsa_chunk128_ref.bin"
+                         SKIP_RETURN_CODE 77 FIXTURES_REQUIRED qsa_chunk128_ref)
     add_test(NAME qsa_merge_daily_parity_split_occ COMMAND qsa_merge_daily_parity)
     set_tests_properties(qsa_merge_daily_parity_split_occ PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_SPLIT_OCC=1"
                          SKIP_RETURN_CODE 77)
@@ -541,6 +559,11 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(kv_host_dma_parity PRIVATE strata_prefill strata_kernels ${_strata_gpu_runtime_target})
     add_test(NAME kv_host_dma_parity COMMAND kv_host_dma_parity)
     set_tests_properties(kv_host_dma_parity PROPERTIES SKIP_RETURN_CODE 77)
+    # X1 STRATA_PF_PREFETCH: the per-layer expert order the prefetch walks (Prefill::set_expert_rank), host only, no GPU
+    add_executable(prefill_expert_rank_test src/prefill/prefill_expert_rank_test.cpp)
+    target_include_directories(prefill_expert_rank_test PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(prefill_expert_rank_test PRIVATE strata_prefill strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME prefill_expert_rank_test COMMAND prefill_expert_rank_test)
   endif()
 
   # DFlash2 drafter tools (not built by default: cmake --build <dir> --target dflash2_parity dflash2_gemm_bench dflash2_attn_bench): the drafter against
@@ -566,6 +589,16 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   add_executable(dflash2_small_bench EXCLUDE_FROM_ALL src/core/dflash2_small_bench.cpp)
   target_include_directories(dflash2_small_bench PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(dflash2_small_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  # X20 STRATA_DF2_VITERBI: df2_select (greedy, then the trellis) against a CPU reference on synthetic data (GPU, no model; skips with 77)
+  if(STRATA_BUILD_TESTS)
+    add_executable(dflash2_select_test src/core/dflash2_select_test.cpp)
+    target_include_directories(dflash2_select_test PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(dflash2_select_test PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME dflash2_select_test COMMAND dflash2_select_test)
+    add_test(NAME dflash2_select_viterbi COMMAND dflash2_select_test)
+    set_tests_properties(dflash2_select_test dflash2_select_viterbi PROPERTIES SKIP_RETURN_CODE 77)
+    set_tests_properties(dflash2_select_viterbi PROPERTIES ENVIRONMENT "STRATA_DF2_VITERBI=1")
+  endif()
   add_executable(dflash2_attn_bench EXCLUDE_FROM_ALL src/core/dflash2_attn_bench.cpp)
   target_include_directories(dflash2_attn_bench PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(dflash2_attn_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
@@ -1136,6 +1169,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(gr_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(gr_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME gr_parity COMMAND gr_parity --selftest)
+  # X19 STRATA_GR_DOWN_PF: the staged down projection with 2 / 3 tiles of weights in flight (the launches of 1..6 tokens),
+  # against the single-token reads bit for bit
+  add_test(NAME gr_parity_down_pf2 COMMAND gr_parity --selftest)
+  set_tests_properties(gr_parity_down_pf2 PROPERTIES ENVIRONMENT "STRATA_HC_SPLIT=2;STRATA_GR_DOWN_PF=2")
+  add_test(NAME gr_parity_down_pf3 COMMAND gr_parity --selftest)
+  set_tests_properties(gr_parity_down_pf3 PROPERTIES ENVIRONMENT "STRATA_HC_SPLIT=2;STRATA_GR_DOWN_PF=3")
 
   add_executable(gdn_parity src/kernels/gdn_parity.cpp)
   target_include_directories(gdn_parity PRIVATE ${_strata_gpu_include_directories})
@@ -1144,6 +1183,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   # #3948: the same checks through the 4-blocks-a-head GDN step (the default on gfx1151), whose output-norm kernel writes the
   # STRATA_QFUSE q8_1 image on its own
   add_test(NAME gdn_parity_split COMMAND gdn_parity --selftest)
+  # X6 STRATA_GDN_AB_LDS=1 (HIP only; on CUDA the switch is ignored and this repeats gdn_parity): gdn_ab_multi's LDS kernel
+  # against fused_gdn_ab bit for bit
+  add_test(NAME gdn_parity_ab_lds COMMAND gdn_parity --selftest)
+  set_tests_properties(gdn_parity_ab_lds PROPERTIES ENVIRONMENT "STRATA_GDN_AB_LDS=1")
   set_tests_properties(gdn_parity_split PROPERTIES ENVIRONMENT "STRATA_GDN_SPLIT=1")
 
   # v100/gdn-chunk: the chunked GDN prompt recurrence vs the token recurrence and a host reference (GPU,
@@ -1320,6 +1363,13 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(qsa_topk_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(qsa_topk_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME qsa_topk_parity COMMAND qsa_topk_parity --selftest)
+  # X7 STRATA_TOPK_WIDE_SCAN=1 / 2: the wide kernel's suffix-scan digit (2: with the first 16 keys a thread in registers)
+  # against the original kernel, the selected cells identical.  STRATA_TOPK_SPLIT=0 and STRATA_TOPK_SAMPLE=0 so a Turing card (split kernels and
+  # the sampled pick by default) runs block_topk_wide_kernel<false> itself (checked with ncu: <0, 1, 0> and <0, 1, 16> launch)
+  add_test(NAME qsa_topk_parity_wide_scan1 COMMAND qsa_topk_parity --selftest)
+  set_tests_properties(qsa_topk_parity_wide_scan1 PROPERTIES ENVIRONMENT "STRATA_TOPK_SPLIT=0;STRATA_TOPK_SAMPLE=0;STRATA_TOPK_WIDE_SCAN=1")
+  add_test(NAME qsa_topk_parity_wide_scan2 COMMAND qsa_topk_parity --selftest)
+  set_tests_properties(qsa_topk_parity_wide_scan2 PROPERTIES ENVIRONMENT "STRATA_TOPK_SPLIT=0;STRATA_TOPK_SAMPLE=0;STRATA_TOPK_WIDE_SCAN=2")
   # the register kernel from the smallest prompt batch (the line gfx1151 moves to 4096 blocks): same ids at every case
   add_test(NAME qsa_topk_parity_reg_always COMMAND qsa_topk_parity --selftest)
   set_tests_properties(qsa_topk_parity_reg_always PROPERTIES ENVIRONMENT "STRATA_TOPK_REG_MIN_BLOCKS=0")
@@ -1387,6 +1437,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(batch_rows_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(batch_rows_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME batch_rows_parity COMMAND batch_rows_parity)
+  # X15 STRATA_ATTN_LANECELL_BATCH=1: with the lane-cell scoring on, the one-launch rows kernel against the per-row calls, bitwise
+  add_test(NAME batch_rows_parity_lanecell_batch COMMAND batch_rows_parity)
+  set_tests_properties(batch_rows_parity_lanecell_batch PROPERTIES ENVIRONMENT "STRATA_ATTN_LANECELL=1;STRATA_ATTN_LANECELL_BATCH=1")
   add_executable(cvec_parity src/kernels/cvec_parity.cpp)
   target_include_directories(cvec_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(cvec_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})

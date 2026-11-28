@@ -3603,6 +3603,10 @@ void Prefill::set_expert_rank(const std::vector<std::pair<int32_t, int32_t>>& ra
         for (int64_t e = 0; e < n_expert; ++e)
             if (!seen[(size_t) (l * n_expert + e)]) g_pf_rank[(size_t) l].push_back((int32_t) e);
 }
+const std::vector<int32_t>& Prefill::expert_rank(int64_t layer) {
+    static const std::vector<int32_t> none;
+    return layer >= 0 && (size_t) layer < g_pf_rank.size() ? g_pf_rank[(size_t) layer] : none;
+}
 void Prefill::set_ring_override(int slots) { g_ring_override = slots > 0 ? slots : 0; }
 void Prefill::set_ring_budget(int slots, int64_t small_max) {
     g_ring_budget = slots > 0 ? slots : 0;
