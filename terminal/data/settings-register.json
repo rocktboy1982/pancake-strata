@@ -47189,6 +47189,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_REDUCE_F32",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/kernels/reduce_f32.hpp",
+     "line": 27,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels",
+   "note": "off unless =1 (LEADS.md Part U U2, lossy): f32 forms of the f64 silu / GDN norms / PLE / QSA indexer-key kernels of the legacy (non-native) path; the false template instantiation is the old kernel. Last-bit differences, needs the quality gate; may be bypassed under --native until the served-path census (STRATA_SERVED_CENSUS) says the kernels launch. [engine/include/strata/kernels/reduce_f32.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_REFILL_BLOCKING",
    "backends": [
     "cuda-hip",
