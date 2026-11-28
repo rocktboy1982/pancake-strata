@@ -102,6 +102,13 @@ class ReadBeforeEdit(HookCase):
         self.assertEqual(rc, 2)
 
 
+def px(path):
+    """The path as a POSIX-style string.  Bash commands in the synthetic transcripts go through shlex in POSIX mode, which reads a
+    backslash as an escape, so a Windows path with backslashes would be mangled; the hook runs on Linux, where paths already look
+    like this.  The hook's norm() takes forward slashes on Windows too, so the checks mean the same thing on both."""
+    return path.replace(os.sep, "/")
+
+
 def bash_line(command, cwd=None):
     d = {"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": "Bash", "input": {"command": command}}]}}
@@ -153,8 +160,9 @@ class SubagentAndBash(HookCase):
         self.assertEqual(rc, 0, err)
 
     def test_bash_cat_sed_head_count_as_reads(self):
-        for cmd in (f"cat {self.target}", f"sed -n '1,40p' {self.target}", f"head -n 20 {self.target} | grep x",
-                    f"cd {self.dir} && cat target.py", f"grep -n x {self.target}", f"less {self.target}"):
+        t, d = px(self.target), px(self.dir)
+        for cmd in (f"cat {t}", f"sed -n '1,40p' {t}", f"head -n 20 {t} | grep x",
+                    f"cd {d} && cat target.py", f"grep -n x {t}", f"less {t}"):
             self.write_transcript([bash_line(cmd)])
             rc, _, err = self.run_hook(self.target, mode="hold")
             self.assertEqual(rc, 0, cmd + " " + err)
@@ -170,12 +178,12 @@ class SubagentAndBash(HookCase):
         self.write_transcript([tool_line("Write", self.target)])
         rc, _, err = self.run_hook(self.target, mode="hold")
         self.assertEqual(rc, 0, err)
-        self.write_transcript([bash_line(f"cat > {self.target} <<'EOF'\nx = 2\nEOF"), ])
+        self.write_transcript([bash_line(f"cat > {px(self.target)} <<'EOF'\nx = 2\nEOF"), ])
         rc, _, err = self.run_hook(self.target, mode="hold")
         self.assertEqual(rc, 0, err)
 
     def test_quoted_pipe_in_a_grep_pattern_does_not_hide_the_path(self):
-        self.write_transcript([bash_line(f"grep -n 'foo\|bar' -A3 {self.target} | head -20")])
+        self.write_transcript([bash_line(f"grep -n 'foo\|bar' -A3 {px(self.target)} | head -20")])
         rc, _, err = self.run_hook(self.target, mode="hold")
         self.assertEqual(rc, 0, err)
 
