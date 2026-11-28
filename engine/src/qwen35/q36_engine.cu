@@ -4309,7 +4309,9 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
     E.main_hybrid = !mtp_only;
     if (E.main_hybrid) E.use_graph = false;   // the host takes part in every layer
     E.mtp_graph = false;                      // the MTP block's layer is hybrid either way
-    E.hybrid_t = std::max(1, std::min(hybrid_t, E.use_mmq ? E.tmax : E.tmax));
+    // at least kGemmT: a hybrid layer's batch of hybrid_t < T <= 8 was neither a hybrid-rows batch nor an MMQ one and reached
+    // k_group over the slot-sized blob array with expert ids up to n_expert (LEADS.md Part X, DamirLukina88 d5ba8b3333, MIT)
+    E.hybrid_t = strata::qwen35::clamp_hybrid_t(hybrid_t, E.tmax, Engine::kGemmT);
     if (!E.use_pf) E.hybrid_t = E.tmax;   // no streamed prompt path: every batch on slots + the pool
     // the slot count and the VRAM need (hybrid_fit.hpp); when the staging pair of the streamed prompt path does not fit the card, the plan without it (#5533)
     strata::qwen35::HybridIn hin;

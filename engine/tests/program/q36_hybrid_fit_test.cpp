@@ -7,6 +7,7 @@
 using strata::qwen35::HybridIn;
 using strata::qwen35::HybridPlan;
 using strata::qwen35::hybrid_plan;
+using strata::qwen35::clamp_hybrid_t;
 
 static int failed = 0;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); ++failed; } } while (0)
@@ -71,6 +72,15 @@ int main() {
         in.slots_forced = 2;
         const HybridPlan q = hybrid_plan(in);
         CHECK(q.fits && q.dropped_staging && q.S == 2);
+    }
+    // --hybrid-rows 1..7 must not leave a hybrid layer's 2-8 row batch without a path (LEADS.md Part X, DamirLukina88 d5ba8b3333)
+    {
+        CHECK(clamp_hybrid_t(1, 512, 8) == 8);
+        CHECK(clamp_hybrid_t(7, 512, 8) == 8);
+        CHECK(clamp_hybrid_t(8, 512, 8) == 8);
+        CHECK(clamp_hybrid_t(32, 512, 8) == 32);
+        CHECK(clamp_hybrid_t(1000, 512, 8) == 512);   // still bounded by tmax
+        CHECK(clamp_hybrid_t(0, 512, 8) == 8);
     }
     if (failed) { std::fprintf(stderr, "q36_hybrid_fit_test: %d failed\n", failed); return 1; }
     std::printf("q36_hybrid_fit_test: ok\n");
