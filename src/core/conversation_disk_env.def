@@ -844,7 +844,7 @@ STRATA_ENV("STRATA_PLE_COPY_STREAM", Speed, "bitwise: documented (docs/README/co
 STRATA_ENV("STRATA_PLE_PIPE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
 STRATA_ENV("STRATA_POOL_CORES", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_FUSE_MIN", Speed, "cache/threads/park policy")
-STRATA_ENV("STRATA_POOL_FUSE_PHASES", Speed, "cache/threads/park policy")
+STRATA_ENV("STRATA_POOL_FUSE_PHASES", Speed, "GATED: lossy-until-fixed (quality gate REJECT T-1195, +2.19 pt alone); default off, in no shipped preset; the exact-parity ctest still passes")
 STRATA_ENV("STRATA_POOL_LAZY_PARK", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_MWAITX", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_PREREAD", Speed, "cache/threads/park policy")

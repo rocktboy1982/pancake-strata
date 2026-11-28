@@ -1827,7 +1827,7 @@ void ExpertPool::quant_down_act(int e) {
 }
 
 bool ExpertPool::fuse_phases(int nb) const {
-    // STRATA_POOL_FUSE_PHASES=1 (opt-in): not with the NUMA split (its slices plan each phase on their own).
+    // STRATA_POOL_FUSE_PHASES=1 (opt-in; GATED: lossy-until-fixed, quality gate REJECT T-1195, in no shipped preset): not with the NUMA split (its slices plan each phase on their own).
     // STRATA_POOL_FUSE_MIN=N (default 0 = every layer): only layers with at least N CPU experts.  Test phase 03b (after
     // the mtasks_ fix): no threshold +2.5% on code edits, short chat neutral, token forcing PASS; thresholds 8 / 12 did
     // not help (the first run's +23% / -8% were the stale-mtasks_ bug)

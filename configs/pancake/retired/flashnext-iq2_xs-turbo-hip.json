@@ -103,7 +103,6 @@
   "STRATA_ENGINE_NICE": "0",
   "STRATA_ROUTE_PRIOR": "0.5",
   "STRATA_VERIFY_DEFER_CPU": "1",
-  "STRATA_POOL_FUSE_PHASES": "1",
   "STRATA_EXPDEC_DOWN": "1"
  },
  "drafting": "mtp",

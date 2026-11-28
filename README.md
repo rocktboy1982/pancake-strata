@@ -57,7 +57,7 @@ What moved pancake from Strata-rdna3's level to today's preset (each measured on
 | Learned expert profile (`data/expert-profile-pancake.bin`) | +6.7% decode, mostly cold start | T-194 |
 | hipBLASLt table matched to the runtime (100401) | prompt reading 1,345 -> 1,850-1,920 tok/s | T-096 |
 | `--lookup-max-t 12` (suffix-draft window; optional, out of the preset since 2026-11-21) | edit +8.8% +-6.8, quality PASS | T-126, T-127, T-1020 |
-| `STRATA_POOL_FUSE_PHASES` (one CPU pool phase per layer) | edit +2.5% +-1.7 | T-224 |
+| `STRATA_POOL_FUSE_PHASES` (one CPU pool phase per layer) | edit +2.5% +-1.7 | T-224; GATED: lossy-until-fixed, gate REJECT T-1195, out of every preset |
 | `STRATA_EXPDEC_DOWN` (Q2_0 down rows on the EXPDEC kernel) | short +1.7% +-0.5 | T-037, T-040 |
 
 Adopted on 2026-11-15: `STRATA_VERIFY_ECAP=1` (edit **+33.5% +-14.3**, token forcing PASS; T-270, T-310; with it the
@@ -559,7 +559,7 @@ Added 2026-11-17: one row for each of the 133 switches coded 2026-11-16/17 (rows
 | `STRATA_DEVICE_SPIN=1` | `generate.cpp` main (item 76, dan-9f) | off | exact | sets spin + maphost scheduling on the primary device before its context; logs "set" or "refused" | arm in bench/specs/04 (void if "refused") |
 | `STRATA_UNBUFFERED_LOAD` | `expert_source.cpp`, `pinned.cu`, `direct_io.hpp` (item 38, dan-9f) | **on** on Linux (=0: buffered) | exact | the GGUF expert arena loads with O_DIRECT (16 readers) when the page cache cannot keep it; log "expert arena load: mode ..., GiB/s" | start 28-65 s -> ~10-14 s est.; test plan 2.10 |
 | `STRATA_POOL_LAZY_PARK` | `pool.cpp` | off | exact | wait_parked at every phase/batch start, park only after idle | 0-1% |
-| `STRATA_POOL_FUSE_PHASES` | `pool.cpp`, `pool.hpp` (item 29) | off | exact | mode 7: gate/up + down in one phase per layer | overlap model: +3% |
+| `STRATA_POOL_FUSE_PHASES` | `pool.cpp`, `pool.hpp` (item 29) | off (GATED: lossy-until-fixed, gate REJECT T-1195) | exact by its comments, NOT by the gate | mode 7: gate/up + down in one phase per layer | overlap model: +3% |
 | `STRATA_POOL_PREREAD` | `pool.hpp`, `expert_source.hpp` (from tandem.cpp) | off | exact | idle workers pre-read the lookahead's next-layer CPU experts | loses even on a noisy machine; stays off |
 | `STRATA_Q2_PREFETCH=<bytes>` | `q2_avx2.cpp` (item 40) | off | exact | prefetch Q2_0 row bytes ahead of the dot | 0-5% of CPU-expert time |
 | `STRATA_Q2_FAST=1` | `q2_avx2.cpp`, `q2_avx2_rows.inl` (imanu86 `c3fc8f34d3`, MOD_PLAN F7) | opt-in, default off (becomes the default once `q2_fast_parity_test` passes) | exact (bitwise the legacy kernel) | AVX-2 Q2_0 rows: 8-op code unpack instead of ~14-17, d broadcast once per block, 4 rows at a time on short (down) rows; AVX-VNNI copy too; `STRATA_Q2_BITPLANE=1` still wins | fork's claim (desktop CPU, model not named): 1.11-1.45x on one thread, all-Q2_0 -17% per layer in a 7-worker pool; not measured yet here |

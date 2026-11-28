@@ -219,15 +219,15 @@ def rule_pcie_frac(hw, plan):
 
 
 def rule_adapt(hw, plan):
-    """R3: how the VRAM tier follows the conversation. --adapt-every 1 (one adaptation per window) is CARRIED (T-199).
+    """R3: how the VRAM tier follows the conversation. --adapt-every stays at the engine default (the shipped default config dropped it, T-1020).
     --adapt-swaps scales the preset's 32 by how fast a promotion repays: break-even reuse = copy / (cpu - gpu read)
     (calibrate_ratio.hpp). A faster-repaying promotion (smaller break-even) earns more swaps. ANCHORED to the box; off the box it is a
     hypothesis, which is why it is a trial knob (spec 117 already holds 64 and 96)."""
     cpu, copy, gpu = hw["cpu_expert_us"], hw["copy_us"], hw["gpu_read_us"]
     be = copy / max(cpu - gpu, 1e-6)
     swaps = int(min(96, max(16, round(ANCHOR_SWAPS * ANCHOR_BREAK_EVEN / be))))
-    plan.add(Knob("--adapt-every", "arg", "1", "100", "R3a carried", "CARRIED", True,
-                  "adapt every window (the tier follows the conversation at the same rate the windows run)", "T-199"))
+    plan.add(Knob("--adapt-every", "arg", None, "100", "R3a engine default", "CARRIED", True,
+                  "left at the engine default: --adapt-every 1 was taken out of the shipped default config (owner order 2026-11-21)", "T-1020"))
     plan.add(Knob(
         "--adapt-swaps", "arg", str(swaps), "0", "R3b break-even scaled swaps", "ANCHORED", True,
         (f"a promotion repays after {be:.2f} reuses here (copy {copy} us / (CPU {cpu} - GPU read {gpu} us)); the anchor is 32 swaps at "
@@ -344,8 +344,8 @@ def rule_spec(model, plan):
                       "the model's official MTP depth (depth 2 lost 5%, 5/6 flat)", "T-118, T-149"))
     plan.add(Knob("--spec-min-p", "arg", "0.5", "0", "R8b carried", "CARRIED", True,
                   "live per-request key (strata_tune spec_min_p): the one decode knob a trial can switch without a restart", "T-389 (0.7 dropped), T-153/T-154 (0 measured on prose)", trial=("0.3", "0.7")))
-    plan.add(Knob("--lookup-max-t", "arg", "12", "0", "R8c carried", "CARRIED", True,
-                  "lookup window rows; edit +8.8% +-6.8, quality PASS", "T-126, T-127"))
+    plan.add(Knob("--lookup-max-t", "arg", None, "0", "R8c engine default", "CARRIED", True,
+                  "left at the engine default: --lookup-max-t 12 was taken out of the shipped default config (owner order 2026-11-21)", "T-1020"))
 
 
 def plan_auto(hw, model, allow_lossy=True):
