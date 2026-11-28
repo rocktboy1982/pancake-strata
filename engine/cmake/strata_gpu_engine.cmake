@@ -136,6 +136,20 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME qsa_scores_gfx1100_parity COMMAND qsa_scores_gfx1100_parity --full)
     set_tests_properties(qsa_scores_gfx1100_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180
       ENVIRONMENT "STRATA_SCORES_THREAD=1;STRATA_SCORES_THREAD_TRACE=1")
+    # X3 (unimatrix099, STRATA_SELECT_LONG on HIP): the decode scorer and the split pick (--dec), then the fused four-launch
+    # select (STRATA_PARITY_FUSE=1), both against the multi kernel's scores and the original radix pick's ids (STRATA_TOPK_REF=1).
+    # X2 (destroyor, STRATA_TOPK_SPLIT=1): qsa_block_topk's own split route (STRATA_PARITY_PLAINTOPK=1).
+    add_test(NAME qsa_scores_gfx1100_dec COMMAND qsa_scores_gfx1100_parity --dec)
+    add_test(NAME qsa_scores_gfx1100_dec_fuse COMMAND qsa_scores_gfx1100_parity --dec)
+    add_test(NAME qsa_scores_gfx1100_topk_split COMMAND qsa_scores_gfx1100_parity --dec)
+    set_tests_properties(qsa_scores_gfx1100_dec qsa_scores_gfx1100_dec_fuse qsa_scores_gfx1100_topk_split PROPERTIES
+      SKIP_RETURN_CODE 77 TIMEOUT 300)
+    set_tests_properties(qsa_scores_gfx1100_dec PROPERTIES
+      ENVIRONMENT "STRATA_SCORES_THREAD=1;STRATA_TOPK_REF=1")
+    set_tests_properties(qsa_scores_gfx1100_dec_fuse PROPERTIES
+      ENVIRONMENT "STRATA_SCORES_THREAD=1;STRATA_TOPK_REF=1;STRATA_PARITY_FUSE=1")
+    set_tests_properties(qsa_scores_gfx1100_topk_split PROPERTIES
+      ENVIRONMENT "STRATA_SCORES_THREAD=1;STRATA_TOPK_REF=1;STRATA_TOPK_SPLIT=1;STRATA_PARITY_PLAINTOPK=1")
   endif()
   # perf-review D-1: the tensor-core prompt attention vs the FP32 kernel and FP64 (GPU, synthetic, no model); with
   # the tests, or alone with -DSTRATA_PARITY_PROMPT_ATTN=ON.  CUDA only: HIP compiles the tensor-core kernel out.

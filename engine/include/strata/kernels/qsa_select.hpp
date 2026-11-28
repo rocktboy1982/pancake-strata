@@ -106,6 +106,12 @@ void qsa_block_topk_long(const float* scores, const int32_t* steps, int64_t nq, 
                          const QsaShapes& s, int32_t* ids, void* stream, int64_t active_blocks, int32_t* multi_scratch);
 void qsa_block_scores_long(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
                            int64_t max_blocks, const QsaShapes& s, float* scores, void* stream, int64_t active_blocks);
+/// Both calls as one (gfx11 HIP: four launches instead of eight, the same scores and ids; STRATA_SELECT_FUSE=0 off).  The
+/// scratch is qsa_topk_multi_scratch_ints' and must be zero before its first call; one call at a time per scratch.
+/// False: nothing was launched, make the two calls.
+bool qsa_block_select_long(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
+                           int64_t max_blocks, int64_t cap, const QsaShapes& s, float* scores, int32_t* ids, void* stream,
+                           int32_t* multi_scratch);
 /// Device ints a qsa_block_topk_long call of `nq` queries may use as multi_scratch (0 on a build without the multi-CTA
 /// path: pass null).
 int64_t qsa_topk_multi_scratch_ints(int64_t nq);
