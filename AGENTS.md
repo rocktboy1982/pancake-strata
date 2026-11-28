@@ -43,6 +43,16 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
    for the night queue, and record the result. Never drop a lead because reasoning says it will not help here ("our preset
    does not use that path", "attention is < 1%", "pcie-frac is 0", "large port"): test, never judge by reading. Only
    hardware this box does not have (two GPUs, CUDA sm_86) is parked, and it stays in LEADS.md.
+9. **Keep the box working (owner, 2026-11-29).** (a) The orchestrator and every agent that queues box work checks progress
+   actively at short intervals (tail the stage log, uptime, state dir) and fixes a stall at once; an idle box with queued
+   work is a defect, never wait passively for a notification. (b) Stage waiters wait only for foreign work (another
+   session's chains), never for their own agents. (c) Never leave a process on the box whose command line holds a gate word
+   (strata, ctest, ninja, cmake, clang, cc1plus, abtest, bench-, force_check, quality_gate, server.py): such a polling shell
+   makes the waiter see "busy", kill its own stage and idle the box; poll with single short ssh calls free of those words,
+   no long-lived loops on the box. (d) Files written for the box are LF, never CRLF (CRLF in stages.txt broke a stage).
+   (e) A failed stage must not let later stages run against a broken build: pause and report. (f) After any fix to a failing
+   stage: ship, reset the dependent stage markers and restart, in the same step. (g) Record progress in MOD_PLAN / TEST_LEDGER /
+   LEADS as results land, not at the end.
 
 ## Where the truth lives
 
