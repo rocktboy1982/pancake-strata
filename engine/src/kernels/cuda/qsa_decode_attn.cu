@@ -1,5 +1,6 @@
 // src/kernels/cuda/qsa_decode_attn.cu - see include/strata/kernels/qsa_decode_attn.hpp.
 #include "strata/kernels/qsa_decode_attn.hpp"
+#include "strata/kernels/qsa_split.hpp"
 #include "strata/core/sm75_series.hpp"
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/geometry.hpp"
@@ -169,7 +170,9 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
                                                 int n_kv_heads, int page_size, float scale,
                                                 float* __restrict__ part_acc, float* __restrict__ part_m,
                                                 float* __restrict__ part_l, int n_chunks, int cap,
-                                                long long scratch_stride) {
+                                                long long scratch_stride, int chunk_ov = -1) {
+    // chunk_ov >= 0 (STRATA_QSA_SPLIT_GRID, attn_chunk_split_kernel): the chunk this call computes, instead of the block's own; -1 (every other
+    // caller) is the block's chunk, a compile-time constant there, so those kernels' code is what it was
     // batched form: query blockIdx.z, with its own q row, selection, step and scratch
     q += (size_t) blockIdx.z * (size_t) (n_kv_heads * G) * HD;
     ids += (size_t) blockIdx.z * (size_t) cap;
@@ -181,7 +184,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     __shared__ float sp[G][CHUNK];                // scores, then probabilities
     __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
     const int n_ids = __ldg(step + kStepWidth);
-    const int chunk = blockIdx.x, kvh = blockIdx.y;
+    const int chunk = chunk_ov >= 0 ? chunk_ov : (int) blockIdx.x, kvh = blockIdx.y;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
     const int c0 = chunk * CHUNK;
     const int n_here = min(CHUNK, n_ids - c0);
@@ -338,6 +341,25 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_kernel(const float* __rest
     attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12>(q, p, ids, step, n_kv_heads, page_size, scale,
                                                                  part_acc, part_m, part_l, n_chunks, cap,
                                                                  scratch_stride);
+}
+
+// LEADS.md Part O O9 (STRATA_QSA_SPLIT_GRID=N, opt-in, bitwise): attn_chunk_kernel with FEWER blocks than chunks.  The grid is (blocks, n_kv_heads, n_q)
+// with blocks = qsa_split_blocks(N, ...) < n_chunks; block b runs chunks b, b + blocks, ... one after the other through the unchanged attn_chunk_body
+// (every chunk writes its own partial slot, so the partials, the merge and the output are bit for bit the default's; only the schedule moves).  The
+// body reads the chunk's cells into shared memory at its start and its early return (a chunk past the selection) is block-uniform, so the barrier at
+// the end of an iteration is reached by every thread and orders the next chunk's shared writes after this chunk's last reads.
+template <int KV_MODE, bool LANE_CELL = false>
+__global__ void __launch_bounds__(THREADS) attn_chunk_split_kernel(const float* __restrict__ q, QsaAttnPools p,
+                                                                   const int32_t* __restrict__ ids,
+                                                                   const int32_t* __restrict__ step, int n_kv_heads,
+                                                                   int page_size, float scale, float* __restrict__ part_acc,
+                                                                   float* __restrict__ part_m, float* __restrict__ part_l,
+                                                                   int n_chunks, int cap = 0, long long scratch_stride = 0) {
+    for (int c = (int) blockIdx.x; c < n_chunks; c += (int) gridDim.x) {
+        attn_chunk_body<KV_MODE, LANE_CELL, false, false>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m, part_l, n_chunks, cap,
+                                                          scratch_stride, c);
+        __syncthreads();
+    }
 }
 
 // The same blocks for queries of different slots: query blockIdx.z reads its own slot's pools, everything else is
@@ -1264,6 +1286,31 @@ void launch_merge(int v2, const float* part_acc, const float* part_m, const floa
         attn_merge_kernel<<<dim3(n_head, n_q), HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, attn, stride);
 }
 
+// LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID=N - the chunk pass with about N workgroups in all (qsa_split.hpp); unset / 0 the default grid
+int64_t qsa_split_grid_target() {
+    static const int64_t v = qsa_split_target(std::getenv("STRATA_QSA_SPLIT_GRID"));
+    return v;
+}
+// the split kernels' launch for kv_mode `m`, `blocks` blocks per (kv head, query)
+void launch_chunk_split(int m, int blocks, int64_t n_q, int n_chunks, const float* q, const QsaAttnPools& pools, const int32_t* ids,
+                        const int32_t* steps, const QsaShapes& s, float scale, float* part_acc, float* part_m, float* part_l, int64_t cap,
+                        long long stride, bool lane_cell, cudaStream_t st) {
+    const dim3 g((unsigned) blocks, (unsigned) s.n_head_kv, (unsigned) n_q);
+#define STRATA_ATTN_SPLIT(M, LC) attn_chunk_split_kernel<M, LC><<<g, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+    if (lane_cell) {
+        if (m == 3) STRATA_ATTN_SPLIT(3, true);
+        else if (m == 2) STRATA_ATTN_SPLIT(2, true);
+        else if (m == 1) STRATA_ATTN_SPLIT(1, true);
+        else STRATA_ATTN_SPLIT(0, true);
+    } else {
+        if (m == 3) STRATA_ATTN_SPLIT(3, false);
+        else if (m == 2) STRATA_ATTN_SPLIT(2, false);
+        else if (m == 1) STRATA_ATTN_SPLIT(1, false);
+        else STRATA_ATTN_SPLIT(0, false);
+    }
+#undef STRATA_ATTN_SPLIT
+}
+
 // qsa_decode_attn_batch's chunk pass: `n_q` queries' partials into `scratch` (one stride each).  `kernel` < 0 is the
 // environment's choice (lane cell, gfx906 swizzle, STRATA_ATTN_DAILY / PR #540); 0 is attn_chunk_kernel and 1 PR #540's
 // kernel where it is built (the parity harness: never the environment).
@@ -1319,6 +1366,25 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
             const bool ran = kv_mode == 3 ? STRATA_ATTN_SS(3) : kv_mode == 2 ? STRATA_ATTN_SS(2) : kv_mode == 1 ? STRATA_ATTN_SS(1) : STRATA_ATTN_SS(0);
 #undef STRATA_ATTN_SS
             if (ran) return;
+        }
+    }
+    {
+        // LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID=N (opt-in, bitwise); kernel 4 = the parity harness's name for it (3 blocks per (kv head, query), so the loop
+        // runs several chunks).  It stands aside where VWIN / QMAJOR ran above, and where another chunk kernel is chosen below (PR #540's, the Turing v3,
+        // the gfx906 swizzle).
+        int split_blocks = kernel == 4 ? (n_chunks > 3 ? 3 : 0) : kernel < 0 ? qsa_split_blocks(qsa_split_grid_target(), s.n_head_kv, n_q, n_chunks) : 0;
+#if defined(STRATA_ATTN_PRE75_BUILT)
+        if (pre) split_blocks = 0;
+#endif
+#if defined(STRATA_HIP_GFX906)
+        if (use_query_swizzle) split_blocks = 0;
+#endif
+#if !defined(__HIPCC__)
+        if (kernel < 0 && kv_mode == 1 && attn_v3_on()) split_blocks = 0;
+#endif
+        if (split_blocks > 0) {
+            launch_chunk_split(kv_mode, split_blocks, n_q, n_chunks, q, pools, ids, steps, s, scale, part_acc, part_m, part_l, cap, stride, lane_cell, st);
+            return;
         }
     }
 #define STRATA_ATTN_LC(M) attn_chunk_kernel<M, true><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
@@ -1595,6 +1661,17 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     const float scale = 1.0f / sqrtf((float) HD);
     const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv);
     cudaStream_t st = (cudaStream_t) stream;
+    // LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID=N for the single query too (bitwise; not where PR #540's or the Turing v3 kernel runs)
+    int split_blocks1 = qsa_split_blocks(qsa_split_grid_target(), s.n_head_kv, 1, n_chunks);
+#if defined(STRATA_ATTN_PRE75_BUILT)
+    if (pre75_attn()) split_blocks1 = 0;
+#endif
+#if !defined(__HIPCC__)
+    if (kv_mode == 1 && attn_v3_on()) split_blocks1 = 0;
+#endif
+    if (split_blocks1 > 0)
+        launch_chunk_split(kv_mode, split_blocks1, 1, n_chunks, q, pools, ids, step, s, scale, part_acc, part_m, part_l, 0, 0, false, st);
+    else
 #if !defined(__HIPCC__)
     if (kv_mode == 1 && attn_v3_on())
         attn_chunk_q8_v3_kernel<<<grid, THREADS, 0, st>>>(q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size,
@@ -1628,7 +1705,7 @@ void qsa_decode_attn_chunks_only(const float* q, const QsaAttnPools& pools, cons
                                  int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, int daily_chunk,
                                  void* stream) {
     if (n_q <= 0 || n_q > 65535 || s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch ||
-        !q || !ids || !steps || !pools.page_table || (daily_chunk != 0 && daily_chunk != 1 && daily_chunk != 6)) {   // 6: STRATA_VERIFY_SHARED_SCAN (the parity harness)
+        !q || !ids || !steps || !pools.page_table || (daily_chunk != 0 && daily_chunk != 1 && daily_chunk != 4 && daily_chunk != 6)) {   // 4: STRATA_QSA_SPLIT_GRID, 6: STRATA_VERIFY_SHARED_SCAN (the parity harness)
         std::fprintf(stderr, "qsa_decode_attn_chunks_only: unsupported geometry or missing buffers\n");
         std::exit(1);
     }
