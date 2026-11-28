@@ -53,6 +53,11 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
    (e) A failed stage must not let later stages run against a broken build: pause and report. (f) After any fix to a failing
    stage: ship, reset the dependent stage markers and restart, in the same step. (g) Record progress in MOD_PLAN / TEST_LEDGER /
    LEADS as results land, not at the end.
+10. **Two-run stop (owner, 2026-11-29).** A flag whose gain is below 0.2% in two runs (screen + rescreen, per-flag arm
+   against the stock v0.2.23 base, all cases) is finished: record the numbers in the ledger as two-run verdict "below the
+   0.2% cut" and move straight on to the next item; no third run, no extra tuning. A flag at or above 0.2% in either run
+   stays in the protocol (screen HIGH rule: >= 2% on any case gets the rescreen). Applies to individual arms only, never to
+   a bundle result. Lossy flags still need the quality gate before any keep.
 
 ## Where the truth lives
 
