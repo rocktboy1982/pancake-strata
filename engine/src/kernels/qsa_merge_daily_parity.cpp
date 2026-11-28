@@ -281,7 +281,20 @@ struct Harness {
                 daily_same = false;
             }
         }
-        return same && nan == 0 && entry_same && daily_same;
+        // LEADS.md Part O O9 (STRATA_QSA_SPLIT_GRID): fewer blocks than chunks, each block running chunks b, b + blocks, ... (chunk kernel 4: 3 blocks per
+        // (kv head, query), whenever the case has more than 3 chunks), merged by the upstream merger: bit for bit the reference.
+        bool split_same = true;
+        ck(cudaMemset(scratch, 0xFF, scratch_bytes), "scratch NaN refill (split)");
+        k::qsa_decode_attn_chunks_only(q, pools.view(c.fmt, table), ids, steps, c.cap, s, scratch, c.n_q, 4, nullptr);
+        ck(cudaMemset(attn_new, 0x7F, n * 4), "attn_new refill (split)");
+        k::qsa_decode_attn_merge_only(steps, c.cap, s, scratch, attn_new, c.n_q, 0, nullptr);
+        ck(cudaDeviceSynchronize(), "split chunk sync");
+        ck(cudaMemcpy(b.data(), attn_new, n * 4, cudaMemcpyDeviceToHost), "split chunk output");
+        if (std::memcmp(a.data(), b.data(), n * 4) != 0) {
+            std::puts("FAIL split-grid chunk kernel (STRATA_QSA_SPLIT_GRID) differs from upstream reference");
+            split_same = false;
+        }
+        return same && nan == 0 && entry_same && daily_same && split_same;
     }
 };
 

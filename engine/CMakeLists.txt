@@ -557,6 +557,10 @@ if(STRATA_BUILD_TESTS)
   add_test(NAME oldarm_restore_test COMMAND oldarm_restore_test)
 
 
+  # LEADS.md Part O O9: STRATA_QSA_SPLIT_GRID blocks-per-head rule and chunk visit order (CPU)
+  add_executable(qsa_split_test src/kernels/qsa_split_test.cpp)
+  target_include_directories(qsa_split_test PRIVATE include)
+  add_test(NAME qsa_split_test COMMAND qsa_split_test)
   # the prompt planner's host-memory model (#2824): header-only, no GPU
   add_executable(prefill_plan_test tests/program/prefill_plan_test.cpp)
   target_include_directories(prefill_plan_test PRIVATE include)
