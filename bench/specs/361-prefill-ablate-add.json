@@ -1,0 +1,176 @@
+{
+ "drift_check": false,
+ "base": "configs/pancake/flashnext-iq2_xs-plain-upstream.json",
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "long1k",
+  "long3k",
+  "long64k"
+ ],
+ "reps": 3,
+ "arms": {
+  "bare": {
+   "exe": "/mnt/pancake/benchus/build-us/strata"
+  },
+  "stock": {
+   "exe": "/mnt/pancake/benchus/build-up/strata"
+  },
+  "stock-table": {
+   "exe": "/mnt/pancake/benchus/build-up/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/mnt/pancake/benchus/src-us/terminal/tools/hip/gfx1100-hipblaslt-100401.txt"
+   }
+  },
+  "plus-table": {
+   "exe": "/mnt/pancake/benchus/build-us/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/mnt/pancake/benchus/src-us/terminal/tools/hip/gfx1100-hipblaslt-100401.txt"
+   }
+  },
+  "plus-rdna-kernels": {
+   "exe": "/mnt/pancake/benchus/build-us/strata",
+   "env": {
+    "STRATA_GR_RDNA": "1",
+    "STRATA_GR_RDNA_Q8": "1",
+    "STRATA_GR_RDNA_A8": "1",
+    "STRATA_GR_INJ_UP": "1",
+    "STRATA_GR_FUSED": "1",
+    "STRATA_RDNA_Q6K": "1",
+    "STRATA_RDNA_MMVQ_WAVE": "3"
+   }
+  },
+  "plus-pf-kernels": {
+   "exe": "/mnt/pancake/benchus/build-us/strata",
+   "env": {
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_PAD": "1",
+    "STRATA_HIP_WMMA": "1",
+    "STRATA_SELECT_WMMA": "1",
+    "STRATA_PF_FUSED": "1",
+    "STRATA_PF_F16": "1",
+    "STRATA_QFUSE": "1",
+    "STRATA_PF_BK64": "0",
+    "STRATA_HC_UPMIX": "1",
+    "STRATA_PF_HCDOWN": "1",
+    "STRATA_PF_HC_REGION": "1",
+    "STRATA_HC_Q8": "0",
+    "STRATA_PROMPT_ATTN_IMMA": "1",
+    "STRATA_PA_FAST": "1",
+    "STRATA_QSA_ROWS": "1",
+    "STRATA_ATTN_MERGE_V2": "1",
+    "STRATA_ATTN_V3": "0",
+    "STRATA_ATTN_DAILY": "1",
+    "STRATA_NORM_ROPE": "0"
+   }
+  },
+  "plus-gdn": {
+   "exe": "/mnt/pancake/benchus/build-us/strata",
+   "env": {
+    "STRATA_GDN_HEAD": "1",
+    "STRATA_GDN_CHUNKED": "1",
+    "STRATA_GDN_PP": "1",
+    "STRATA_GDN_CONVL2": "1",
+    "STRATA_GDN_NOY": "1",
+    "STRATA_FUSE_CONVAB": "1"
+   }
+  },
+  "plus-cpu-share": {
+   "exe": "/mnt/pancake/benchus/build-us/strata",
+   "env": {
+    "STRATA_PREFILL_CPU_SHARE": "0.6",
+    "STRATA_PREFILL_CPU_SHARE_MAX": "4096",
+    "STRATA_PREFILL_AUTO_MAX": "32768"
+   }
+  },
+  "plus-all-prefill": {
+   "exe": "/mnt/pancake/benchus/build-us/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/mnt/pancake/benchus/src-us/terminal/tools/hip/gfx1100-hipblaslt-100401.txt",
+    "STRATA_GR_RDNA": "1",
+    "STRATA_GR_RDNA_Q8": "1",
+    "STRATA_GR_RDNA_A8": "1",
+    "STRATA_GR_INJ_UP": "1",
+    "STRATA_GR_FUSED": "1",
+    "STRATA_RDNA_Q6K": "1",
+    "STRATA_RDNA_MMVQ_WAVE": "3",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_PAD": "1",
+    "STRATA_HIP_WMMA": "1",
+    "STRATA_SELECT_WMMA": "1",
+    "STRATA_PF_FUSED": "1",
+    "STRATA_PF_F16": "1",
+    "STRATA_QFUSE": "1",
+    "STRATA_PF_BK64": "0",
+    "STRATA_HC_UPMIX": "1",
+    "STRATA_PF_HCDOWN": "1",
+    "STRATA_PF_HC_REGION": "1",
+    "STRATA_HC_Q8": "0",
+    "STRATA_PROMPT_ATTN_IMMA": "1",
+    "STRATA_PA_FAST": "1",
+    "STRATA_QSA_ROWS": "1",
+    "STRATA_ATTN_MERGE_V2": "1",
+    "STRATA_ATTN_V3": "0",
+    "STRATA_ATTN_DAILY": "1",
+    "STRATA_NORM_ROPE": "0",
+    "STRATA_GDN_HEAD": "1",
+    "STRATA_GDN_CHUNKED": "1",
+    "STRATA_GDN_PP": "1",
+    "STRATA_GDN_CONVL2": "1",
+    "STRATA_GDN_NOY": "1",
+    "STRATA_FUSE_CONVAB": "1",
+    "STRATA_PF_GROUP_SCRATCH": "1",
+    "STRATA_PREFILL_RING": "192",
+    "STRATA_STAGER_RING": "64",
+    "STRATA_PREFILL_HELP": "1",
+    "STRATA_SH_STREAM": "0",
+    "STRATA_SH_FORK_LATE": "0",
+    "STRATA_STAGE_TRIM": "0",
+    "STRATA_PREFILL_CPU_SHARE": "0.6",
+    "STRATA_PREFILL_CPU_SHARE_MAX": "4096",
+    "STRATA_PREFILL_AUTO_MAX": "32768",
+    "STRATA_ADAPT_OVERLAP": "1",
+    "STRATA_KV_PREFETCH": "1",
+    "STRATA_KV_HOST_DMA": "1",
+    "STRATA_EMB_REUSE_ACCOUNT": "1",
+    "GPU_MAX_HW_QUEUES": "6",
+    "STRATA_ENGINE_NICE": "0"
+   },
+   "args": {
+    "--expert-profile": "/mnt/pancake/benchus/src-us/data/expert-profile-pancake.bin",
+    "--adapt-swaps": "32",
+    "--pool-affinity": "measure",
+    "--pcie-frac": "0",
+    "--conversation-cache-mib": "2048",
+    "--conversation-cache-min-tokens": "8192"
+   }
+  },
+  "bare-m3": {
+   "exe": "/mnt/pancake/benchus/build-us/strata"
+  },
+  "bare-late": {
+   "exe": "/mnt/pancake/benchus/build-us/strata"
+  }
+ },
+ "ablate_blocks": [
+  [
+   "bare",
+   "stock",
+   "stock-table",
+   "bare-m3",
+   "plus-table",
+   "plus-rdna-kernels",
+   "bare-late"
+  ],
+  [
+   "bare",
+   "plus-pf-kernels",
+   "plus-gdn",
+   "bare-m3",
+   "plus-cpu-share",
+   "plus-all-prefill",
+   "bare-late"
+  ]
+ ],
+ "note": "T-1221 stage B, PREPARED NOT RUN: add-one from stock. `bare` = the build-us binary (updated-strata, v0.2.16 + our ported code) with the plain-upstream config and no env or args of ours (the source-level difference alone); `stock` = build-up (upstream v0.2.16); `stock-table` = stock + the gfx1100 hipBLASLt table (a stock binary can only take that one of our flags); plus-<group> = bare + only that group's keys from the race arm; plus-all-prefill = every group but `rest`. Effect = arm / bare - 1. Stock arms inside an ablation are an owner order of 2026-11-29 (AGENTS.md rule 8 keeps them out of flag screens)."
+}
