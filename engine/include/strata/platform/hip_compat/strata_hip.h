@@ -80,6 +80,10 @@
 #define cudaGetErrorString hipGetErrorString
 #define cudaGetErrorName hipGetErrorName
 #define cudaGetLastError hipGetLastError
+#define cudaPointerAttributes hipPointerAttribute_t
+#define cudaPointerGetAttributes hipPointerGetAttributes
+#define cudaMemoryTypeDevice hipMemoryTypeDevice
+#define cudaMemoryTypeUnregistered hipMemoryTypeUnregistered
 #define cudaPeekAtLastError hipPeekAtLastError
 #define cudaGetDevice hipGetDevice
 #define cudaSetDevice hipSetDevice

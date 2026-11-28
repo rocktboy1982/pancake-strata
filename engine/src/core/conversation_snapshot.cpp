@@ -262,6 +262,9 @@ bool park_trace_on() {
     return on;
 }
 
+// The memory kind of a pointer query: `type` (CUDA 10+, ROCm 6+) or `memoryType` (older HIP's hipPointerAttribute_t).
+template <class A> auto pointer_kind(const A& a, int) -> decltype((int) a.type) { return (int) a.type; }
+template <class A> auto pointer_kind(const A& a, long) -> decltype((int) a.memoryType) { return (int) a.memoryType; }
 // STRATA_PARK_BOUNCE=1 (LEADS.md Part X X12, QuinnData 80aa020223, MIT; opt-in, same bytes): a device -> pageable-host copy goes through two
 // pinned 4 MiB buffers (park_bounce.hpp) instead of the driver's pageable path with a sync per segment.  false: failed (`error` says
 // why); `taken` false: not taken (use the plain copy).
@@ -274,7 +277,7 @@ bool transfer_bounce(void* dst, const void* src, size_t n, std::string& error, b
         (void) cudaGetLastError();
         return true;
     }
-    if (as.type != cudaMemoryTypeDevice || ad.type != cudaMemoryTypeUnregistered) return true;
+    if (pointer_kind(as, 0) != (int) cudaMemoryTypeDevice || pointer_kind(ad, 0) != (int) cudaMemoryTypeUnregistered) return true;
     static std::mutex mu;
     static uint8_t* buf = nullptr;
     std::lock_guard<std::mutex> lk(mu);
