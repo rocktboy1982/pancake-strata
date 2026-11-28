@@ -1,4 +1,4 @@
-// reduce_f32_parity.hip.cpp - probe (LEADS.md Part U, lead U2, spec 277): the device run of tools/pancake/reduce_f32_model.py, with the DEVICE expf / sqrt / divide.
+// reduce_f32_parity.hip.cpp - probe (LEADS.md Part U, lead U2, spec 368): the device run of tools/pancake/reduce_f32_model.py, with the DEVICE expf / sqrt / divide.
 //
 // QUESTION   STRATA_REDUCE_F32=1 (include/strata/kernels/reduce_f32.hpp) replaces the f64 form of silu and of the sums of squares by f32.  The host model
 //            (numpy) cannot know the device expf.  This probe runs the same comparison on the card: rf32::silu against the engine's f64 original
