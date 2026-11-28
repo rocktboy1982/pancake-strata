@@ -1775,6 +1775,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_KV_PREFETCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 441,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels",
+   "note": "off unless =1 in a build made with -DSTRATA_ATTN_KV_PREFETCH=ON (LEADS.md Part U U8): the decode attention chunk kernel loads the next K cell and the next 4 V cells before the current arithmetic. Same values and order: bitwise by test (qsa_kv_prefetch_parity, 288 of 288 on sm_75); gfx1100 compile only, no speed result. [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ATTN_LANECELL",
    "backends": [
     "cuda-hip",
@@ -4274,6 +4303,35 @@
    "note": "[reviewed] Review states the dma copy priority switch stays opt-in. [phaseA-tests/review-144.md:350]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_COUNT_KEPT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/kept_count.hpp",
+     "line": 22,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set and not 0 (LEADS.md Part Q4): the adaptive tier counts only the rows a verify window kept (the rejected draft rows are taken back out of the usage counts); serial window loop only. Placement only; host test kept_count_test; no speed result. [engine/include/strata/core/kept_count.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_CPUEXP_ACT",
@@ -7476,6 +7534,35 @@
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_DISPATCH_SERVED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/dispatch_stats.hpp",
+     "line": 15,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless =1 (LEADS.md Part U U3): the served-path census, hits and declines per kernel path (served() / served_if() counters), printed with STRATA_DISPATCH_REPORT=<path> (which also turns it on). Default output is byte for byte the old one. [engine/include/strata/core/dispatch_stats.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_DISPATCH_STATS",
@@ -14735,6 +14822,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_HEURISTIC",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/hipblaslt_policy.hpp",
+     "line": 60,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 (LEADS.md Part T T3): prompt GEMM calls the table does not cover (or whose table solution the library refuses) take hipblasLtMatmulAlgoGetHeuristic instead of plain hipBLASEx; results may differ in the last bits. [engine/src/prefill/hipblaslt_policy.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_HIPBLASLT_HEURISTIC_COUNT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/hipblaslt_policy.hpp",
+     "line": 10,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "1..32 (default 1): how many heuristic candidates STRATA_HIPBLASLT_HEURISTIC=1 asks for (the first usable one runs). [engine/src/prefill/hipblaslt_policy.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_HIPBLASLT_MIN_M",
    "backends": [
     "hip"
@@ -14839,6 +14984,64 @@
    "note": "the engine finds tuning/<arch>-hipblaslt-<version>.txt beside its executable by itself on gfx1151 (owner 2026-10-19); on another card only with =on; =off never uses it; STRATA_HIPBLASLT_TUNING=<file> names a table and always wins",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_TABLE_NEAREST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/hipblaslt_policy.hpp",
+     "line": 7,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 (LEADS.md Part T T2): with no table of this exact hipBLASLt version take the nearest OLDER table of the same card, with a risk warning (solution ids may name other kernels). [engine/src/prefill/hipblaslt_policy.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_HIPBLASLT_TABLE_STRICT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/hipblaslt_policy.hpp",
+     "line": 7,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 (LEADS.md Part T T2): refuse to start when the hipBLASLt tuning table of this card and version is missing or does not load (the key looked for and the keys found are printed either way). [engine/src/prefill/hipblaslt_policy.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_HIPBLASLT_TUNING",
@@ -14977,6 +15180,64 @@
    "note": "[auto] documented for users (docs/AMD_HIP.md:625)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_WARMUP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/hipblaslt_policy.hpp",
+     "line": 61,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 (LEADS.md Part T T4): run each shape of the hipBLASLt table once at engine start so the solution catalog unpack happens before ready; logs the time. [engine/src/prefill/hipblaslt_policy.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_HIPBLASLT_WARMUP_MAX_MIB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/hipblaslt_policy.hpp",
+     "line": 51,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "MiB (default 768): device memory the STRATA_HIPBLASLT_WARMUP buffer may take; shapes over it are skipped. [engine/src/prefill/hipblaslt_policy.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_HIP_ADAPT_KERNEL_COPY",
@@ -46835,6 +47096,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_QSA_SKIP_BELOW",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/qsa_skip_short.hpp",
+     "line": 45,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "threshold in cells, 1..2051 (default 2051), clamps to the exactness bound; parsed only, see STRATA_QSA_SKIP_SHORT. [engine/include/strata/core/qsa_skip_short.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_QSA_SKIP_SHORT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/qsa_skip_short.hpp",
+     "line": 41,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless =1 (LEADS.md Part S S10): PARSED ONLY, NOT WIRED into the engine in this port (the skip needs a third captured verify-graph variant and an identity-ids proof); host rule + test qsa_skip_short_test only. [engine/include/strata/core/qsa_skip_short.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_QSA_SLOTS",
    "backends": [
     "cuda-hip"
@@ -47593,6 +47912,35 @@
    "note": "[reviewed] READ_AHEAD=0 turns read-ahead off; on by default. [split145/v1/docs/TROUBLESHOOTING.md:65]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_REDUCE_F32",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/kernels/reduce_f32.hpp",
+     "line": 27,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels",
+   "note": "off unless =1 (LEADS.md Part U U2, lossy): f32 forms of the f64 silu / GDN norms / PLE / QSA indexer-key kernels of the legacy (non-native) path; the false template instantiation is the old kernel. Last-bit differences, needs the quality gate; may be bypassed under --native until the served-path census (STRATA_DISPATCH_SERVED) says the kernels launch. [engine/include/strata/kernels/reduce_f32.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_REFILL_BLOCKING",
@@ -53799,6 +54147,93 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SWAP_BUDGET_RESIDENCY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget_residency.hpp",
+     "line": 90,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless =1 (LEADS.md Part S S8): the adaptive tier swaps 64 experts a round until the experts of 60% of the routing mass are resident and 4096 selections ran, then 16 for 512 steps (renewed while the share holds). Placement only; host test swap_budget_residency_test; no speed result. [engine/include/strata/program/swap_budget_residency.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_SWAP_BUDGET_RESIDENCY_GATE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget_residency.hpp",
+     "line": 93,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "number in (0, 1], default 0.60: the resident share of the routing mass that opens the 16-swap hold of STRATA_SWAP_BUDGET_RESIDENCY. [engine/include/strata/program/swap_budget_residency.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_SWAP_GRACE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_grace.hpp",
+     "line": 29,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "N rounds, off unless > 0 (LEADS.md Part Q4): an expert the adaptive tier swapped in is no victim for the next N rounds. Placement only; host test swap_grace_test; no speed result. [engine/include/strata/program/swap_grace.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_SWITCH_POINT",
    "backends": [
     "cuda-hip"
@@ -57949,6 +58384,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_VERIFY_GEMV_CHAINS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 409,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels",
+   "note": "off unless =2 or =4 (LEADS.md Part U U7): the RDNA verify-window GEMVs (Q4_K, Q5_K, Q6_K, IQ4_XS, single-weight launches) split the lane dot into independent sudot4 chains joined by an i32 add. Exact integer re-association (host test rdna_chain_split_test; GPU parity rdna_chains_parity on gfx11 only); gfx1100 compile only, no speed result. [engine/src/kernels/cuda/rdna_mmvq.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_VERIFY_HOST_UNCACHED",
    "backends": [
     "sycl"
@@ -58953,6 +59417,35 @@
    "note": "Windows WDDM discrete GPUs: enforces tiered free-VRAM safety floor (1280/960/640/448 MiB) after all late allocations so driver 595+/621.01 never pages VRAM to host RAM (#6128/#5915). Set =0 to disable.",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_WINDOW_CANARY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/window_canary.hpp",
+     "line": 23,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set and not 0 (LEADS.md Part U U9, debug): pattern guard on the unused rows of the verify window output staging, logged when a window writes past its live extent; never changes a result. [engine/include/strata/core/window_canary.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_WINDOW_SYNC",

@@ -128,6 +128,8 @@
 #include "strata/program/adapt_decay.hpp"
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO / STRATA_TUNE_PAIRED (LEADS.md Part Q7)
+#include "strata/program/swap_grace.hpp"   // STRATA_SWAP_GRACE (LEADS.md Part Q4)
+#include "strata/program/swap_budget_residency.hpp"   // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off)
 #include "strata/program/batch_read.hpp"
 #include "strata/program/logits_selection.hpp"
 #include "strata/program/conv_cache.hpp"
@@ -15380,6 +15382,19 @@ int main(int argc, char** argv) {
         // STRATA_ADAPT_CHECKRES=1 reads the tables back at each launch and compares them with the host's.
         const bool piped_groups = o.batch > 0 && o.batch_groups > 1 && !stages.empty();
         const bool serial_windows = !pipe && !piped_groups;
+        // LEADS.md Part Q4, STRATA_COUNT_KEPT=1 (opt-in, kept_count.hpp): the usage counts keep only the rows a verify window kept.  Only the
+        // serial window loop consumes the records (one window at a time, no --adapt-async, no --batch); elsewhere the pointer stays null.
+        strata::core::KeptCount kcount;
+        if (strata::core::KeptCount::on_env()) {
+            if (serial_windows && o.batch == 0 && !o.adapt_async) {
+                kcount = strata::core::KeptCount(g.n_layers, g.n_expert);
+                drive.d.kept = &kcount;
+                std::fprintf(stderr, "strata generate: STRATA_COUNT_KEPT=1: the adaptive tier counts only the rows a verify window kept\n");
+            } else {
+                std::fprintf(stderr, "strata generate: STRATA_COUNT_KEPT=1 is off (%s)\n",
+                             !serial_windows ? "pipelined / grouped windows" : o.batch != 0 ? "--batch" : "--adapt-async");
+            }
+        }
         const bool tier_lags = !drive.d.usage.empty() && (adapt_nowait() || adapt_lag() > 1);
         drive.d.evict_sync = serial_windows && tier_lags && (adapt_evict_sync() || drive.d.fetch_admit > 0);
         if (piped_groups && tier_lags && adapt_evict_sync()) {
@@ -15485,9 +15500,19 @@ int main(int argc, char** argv) {
             return tail_cap > 0 ? std::min(c, tail_cap) : c;
         };
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
+        // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off): 64 swaps a round until most of the routing mass is resident, then 16
+        strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
+        // LEADS.md Part Q4, STRATA_SWAP_GRACE=N (opt-in, swap_grace.hpp): an expert this tier swapped in is no victim for N rounds.
+        // Placement only.  Only this adapt() honours it (the other Swap loop is untouched).
+        strata::program::SwapGrace sgrace = strata::program::SwapGrace::from_env(g.n_layers, g.n_expert);
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
             sbud.round(o.adapt_every);
+            if (sgrace.on()) sgrace.round();   // STRATA_SWAP_GRACE: one more decode round
+            if (rbud.on()) {
+                rbud.observe_residency(usage_snap.data(), host_res.data(), std::min<size_t>(usage_snap.size(), host_res.size()));
+                rbud.round(o.adapt_every);
+            }
             if (remote_opt && !remote_opt->adapt(usage_snap, host_res, pending, o.adapt_swaps, *srcp)) return false;
             struct Swap { float gain; int32_t layer, in, out; };
             std::vector<Swap> swaps;
@@ -15503,7 +15528,7 @@ int main(int argc, char** argv) {
                 const int32_t* r = host_res.data() + l * g.n_expert;
                 for (int32_t e = 0; e < (int32_t) g.n_expert; ++e) {
                     if (r[e] < 0) { if (u[e] >= 2.0f && !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) && !(fetched && srcp->pinned(l, e))) cand.emplace_back(u[e], e); }
-                    else if (pinned_pair.empty() || pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) e] == 0) vict.emplace_back(u[e], e);
+                    else if ((pinned_pair.empty() || pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) e] == 0) && !sgrace.held(l, e)) vict.emplace_back(u[e], e);   // (STRATA_SWAP_GRACE)
                 }
                 if (cand.empty() || vict.empty()) continue;
                 std::sort(cand.begin(), cand.end(), [](auto& a, auto& b) { return a.first > b.first; });
@@ -15516,7 +15541,8 @@ int main(int argc, char** argv) {
                 }
             }
             std::sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.gain > b.gain; });
-            if ((int) swaps.size() > swap_cap()) swaps.resize((size_t) swap_cap());
+            { const int cap_n = rbud.swaps(swap_cap()); if ((int) swaps.size() > cap_n) swaps.resize((size_t) cap_n); }
+            if (sgrace.on()) for (const Swap& s : swaps) sgrace.note_in(s.layer, s.in);   // STRATA_SWAP_GRACE
             if (aov) {   // 0.1.43: the copies go in layer order and each layer's landing is told to the verify window
                 std::stable_sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.layer < b.layer; });
                 agate.landed.store(-1, std::memory_order_release);
@@ -23328,6 +23354,8 @@ int main(int argc, char** argv) {
                     if (adapt_thr.joinable()) adapt_thr.join();
                 };
                 bool adapt_ok = true;
+                // LEADS.md Part Q4, STRATA_COUNT_KEPT: the rejected draft rows' share of the counts comes out before the tier reads them
+                if (drive.d.kept != nullptr && !ajob && T > 1) kcount.drop_rejected(drive.d.usage, T, a + 1);
                 // (--adapt-async 1: the asynchronous tier above instead, ticked before the window)
                 if (!drive.d.usage.empty() && !ajob && pending.empty() && ((rounds + 1) % o.adapt_iv(rounds)) == 0) {
                     auto usnap = snapshot_usage();
@@ -25003,6 +25031,7 @@ int main(int argc, char** argv) {
         // Plan v0.3 P6: the VRAM tier follows the conversation.  Candidates are missing experts routed at least
         // twice (decayed); each is paired with its layer's least-routed resident expert and swapped when it was
         // routed clearly more often.  Copies run between rounds, when the GPU is idle.
+        strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);   // S8 (default off)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             const Clock::time_point ta = Clock::now();
             ++adapt_rounds;
@@ -25015,6 +25044,10 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "strata: ADAPT round=%lld SKIPPED, %zu swaps still in flight\n",
                                  (long long) adapt_rounds, pending.size());
                 return true;   // the previous swaps are still in flight
+            }
+            if (rbud.on()) {   // STRATA_SWAP_BUDGET_RESIDENCY: the resident share of the routing mass, then the round
+                rbud.observe_residency(usage_snap.data(), host_res.data(), std::min<size_t>(usage_snap.size(), host_res.size()));
+                rbud.round(o.adapt_every);
             }
             if (trace_adapt) std::fprintf(stderr, "strata: ADAPT round=%lld considering\n", (long long) adapt_rounds);
             struct Swap { float gain; int32_t layer, in, out; };
@@ -25044,7 +25077,7 @@ int main(int argc, char** argv) {
                 }
             }
             std::sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.gain > b.gain; });
-            if ((int) swaps.size() > o.adapt_swaps) swaps.resize((size_t) o.adapt_swaps);
+            if ((int) swaps.size() > rbud.swaps(o.adapt_swaps)) swaps.resize((size_t) rbud.swaps(o.adapt_swaps));
             // this (non-serve) path refills CUDA0's cache only, so its copies back read CUDA0's cache too
             if (!resident_stage_swaps(src, host_res, g.n_expert, swaps,
                                       [&](int64_t) -> SwapHome { return {&xcache, adapt_stream, -1}; })) {

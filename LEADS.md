@@ -1871,6 +1871,8 @@ Metric: D = decode tok/s, P = prompt tok/s. "x" = share, probability.
 
 Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most), U7 (under 0.5% end to end) and U8 (at most 0.3%) already fall under the cut in Part V and Part S / U text; the Part V shortlist itself was not re-priced here.
 
+G1 port (2026-11-28, branch `port/v0223-leads-g1`, ledger T-1400..T-1409): U2, U3, U7, U8, U9, Q1, Q4, S8, T2, T3, T4 are coded on v0.2.23 as default-off switches (not run on the box); S10 is coded as a host rule only. They stay listed here until a screen moves them to MOD_PLAN.md.
+
 ### W.5 Notes and corrections
 
 - Hand corrections in Parts A to K (the automatic reading of the "in our src" column was overridden): A (`gdn_gate_kernel` first-token bug, temperature / NaN greedy, PleReader::close) = non-speed; B42, B113, B114, B65 and the other B rows that the Closed-questions list or a T-id closes = closed; B15, B30, B60, B62, B76, B77, B112, B121, B124, B125, B132 = ours in kind (named cross-references: A9, GDN_SPECLA, `STRATA_PREFILL_LAYER_MAJOR`, Part 0 rows, ECAP v2, the loan, `STRATA_SHADOW_MISS`); F rows 1046 to 1051 = evidence / non-speed notes; G rows = closed in kind (T-669, T-671); H rows 1095, 1096, 1097, 1099, 1101, 1104 = closed.

@@ -44,9 +44,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include "strata/core/dispatch_stats.hpp"
 
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
 #include "hipblaslt_tuning.hpp"
+#include "hipblaslt_policy.hpp"   // T2 / T3 / T4 (LEADS.md Part T): loud table miss, heuristic arm, warm-up; all default off
+#include <chrono>
+#include <vector>
 #include <filesystem>
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -258,6 +262,7 @@ struct HipLtState {
     void* workspace = nullptr;
     size_t workspace_bytes = 0;
     strata::prefill::hipblaslt::TuningTable table;
+    strata::prefill::hipblaslt::Switches sw;   // T2 / T3 / T4 switches (hipblaslt_policy.hpp), read once at creation
     std::map<HipLtCallKey, HipLtCachedAlgo> cache;
     uint64_t lt_launches = 0;
     uint64_t fallbacks = 0;
@@ -374,12 +379,24 @@ std::string own_tuning_dir() {
 }
 
 std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t workspace_bytes) {
+    namespace hl = strata::prefill::hipblaslt;
+    // (the six names are read with literal getenv calls so the settings register scan sees them)
+    const hl::Switches sw = hl::Switches::from_env([](const char* n) -> const char* {
+        if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_STRICT") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_STRICT");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_NEAREST") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_NEAREST");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_HEURISTIC") == 0) return std::getenv("STRATA_HIPBLASLT_HEURISTIC");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_HEURISTIC_COUNT") == 0) return std::getenv("STRATA_HIPBLASLT_HEURISTIC_COUNT");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_WARMUP") == 0) return std::getenv("STRATA_HIPBLASLT_WARMUP");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_WARMUP_MAX_MIB") == 0) return std::getenv("STRATA_HIPBLASLT_WARMUP_MAX_MIB");
+        return nullptr;
+    });
+    if (!sw.note.empty()) std::fprintf(stderr, "prefill gemm: %s\n", sw.note.c_str());
     std::string path_own;
     const char* path = std::getenv("STRATA_HIPBLASLT_TUNING");
-    bool from_package = false, table_forced = false;
+    bool from_package = false, table_forced = false, table_off = false;
     if (!path || !*path) {
-        const char* sw = std::getenv("STRATA_HIPBLASLT_TABLE");     // the launcher's switch (strata_control/hipblaslt_tuning.py): off / on / auto
-        std::string low = sw != nullptr ? sw : "";                   // trimmed and lower case, as the launcher reads it
+        const char* tsw = std::getenv("STRATA_HIPBLASLT_TABLE");     // the launcher's switch (strata_control/hipblaslt_tuning.py): off / on / auto
+        std::string low = tsw != nullptr ? tsw : "";                   // trimmed and lower case, as the launcher reads it
         while (!low.empty() && std::isspace((unsigned char) low.back())) low.pop_back();
         while (!low.empty() && std::isspace((unsigned char) low.front())) low.erase(low.begin());
         for (char& ch : low) ch = (char) std::tolower((unsigned char) ch);
@@ -387,12 +404,18 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
             for (const char* w : ws) if (low == w) return true;
             return false;
         };
-        if (word({"off", "0", "no", "false", "none", "disable", "disabled"})) return nullptr;   // never the packaged table
-        table_forced = word({"on", "1", "yes", "true", "force", "enable", "enabled"});          // any card that has a table beside the engine
-        from_package = true;                                          // the file is found below, once the card and the version are known
+        if (word({"off", "0", "no", "false", "none", "disable", "disabled"})) {   // never the packaged table
+            // T3: with STRATA_HIPBLASLT_HEURISTIC=1 the state still exists (no table, the library's own choice); without it, as before
+            if (!sw.heuristic) return nullptr;
+            table_off = true;
+        } else {
+            table_forced = word({"on", "1", "yes", "true", "force", "enable", "enabled"});      // any card that has a table beside the engine
+            from_package = true;                                      // the file is found below, once the card and the version are known
+        }
     }
 
     auto state = std::make_unique<HipLtState>();
+    state->sw = sw;
     state->workspace = workspace;
     // ROCm 10.2.0 Known Issue: hipBLASLt 1.5.0 workspace sizes > UINT32_MAX trigger 32-bit internal overflow / UB.
     state->workspace_bytes = std::min<size_t>(workspace_bytes, static_cast<size_t>(UINT32_MAX));
@@ -415,6 +438,21 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     std::string arch(properties.gcnArchName);
     const auto suffix = arch.find(':');
     if (suffix != std::string::npos) arch.resize(suffix);
+
+    // T2: every way of ending up without a table is said, with the key looked for and the keys found; STRICT refuses to start.
+    const std::string key = hl::table_key(arch, version);
+    const auto no_table = [&](const std::string& message, const char* status) -> bool {
+        std::fprintf(stderr, "prefill gemm: %s\n", message.c_str());
+        std::fprintf(stderr, "prefill gemm: hipBLASLt table status=%s key=%s heuristic=%d strict=%d\n", status, key.c_str(),
+                     sw.heuristic ? 1 : 0, sw.strict ? 1 : 0);
+        if (sw.strict) std::exit(1);
+        return sw.heuristic;   // true: carry on with an empty table and the heuristic arm; false: plain hipBLASEx
+    };
+    int load_version = version;
+    bool have_file = !table_off;
+    if (table_off)
+        std::fprintf(stderr, "prefill gemm: hipBLASLt table status=off key=%s heuristic=1 (STRATA_HIPBLASLT_TABLE=off + "
+                             "STRATA_HIPBLASLT_HEURISTIC=1: no table, hipBLASLt's own choice per call)\n", key.c_str());
 
     bool cwsr_safe = true;
 #if defined(__linux__)
@@ -473,26 +511,118 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
                     }
                 }
             }
-            if (path_own.empty()) return nullptr;
+            if (path_own.empty()) {
+                // T2: no file of this card and version (and no V2 table): the older table when STRATA_HIPBLASLT_TABLE_NEAREST=1, else loud
+                const auto plan = hl::plan_table(hl::list_table_names(dir), arch, version, sw);
+                if (plan.match == hl::TableMatch::Nearest) {
+                    std::fprintf(stderr, "prefill gemm: %s\n", plan.message.c_str());
+                    path_own = dir + plan.file;
+                    load_version = plan.version;
+                } else {
+                    if (!no_table(plan.message, "missing")) return nullptr;
+                    have_file = false;
+                }
+            }
         }
-        path = path_own.c_str();
+        if (have_file) path = path_own.c_str();
     }
     if (!cwsr_safe) {
         std::fprintf(stderr, "prefill gemm: WARNING: loading hipBLASLt tuning table on gfx1103 while amdgpu.cwsr_enable is not 0 "
                              "(#6132/#6574); if warm-up resets the GPU, add amdgpu.cwsr_enable=0 to kernel cmdline\n");
     }
-    std::string error;
-    if (!state->table.load(path, arch, version, error)) {
-        std::fprintf(stderr, "prefill gemm: %s; using hipBLASEx\n", error.c_str());
-        return nullptr;
+    if (have_file) {
+        std::string error;
+        if (!state->table.load(path, arch, load_version, error)) {
+            std::string folder(path);
+            const size_t slash = folder.find_last_of("\\/");
+            folder = slash == std::string::npos ? std::string(".") : folder.substr(0, slash);
+            const auto found = hl::plan_table(hl::list_table_names(folder), arch, version, hl::Switches{}).found_keys;
+            if (!no_table(hl::no_table_message(arch, version, found, sw, error + ", file " + path, true), "failed")) {
+                std::fprintf(stderr, "prefill gemm: %s; using hipBLASEx\n", error.c_str());
+                return nullptr;
+            }
+            state->table = hl::TuningTable();   // a half-read table must not be used
+            have_file = false;
+        }
     }
+    if (have_file)
+        std::fprintf(stderr, "prefill gemm: hipBLASLt table status=%s key=%s\n", load_version == version ? "exact" : "nearest", key.c_str());
     std::fprintf(stderr, "prefill gemm: hipBLASLt tuning enabled (%zu rows, %s, version %d)\n",
                  state->table.rows().size(), arch.c_str(), version);
     state->desc_cap = hipblaslt_desc_cache_cap();   // pancake STRATA_HIPBLASLT_DESC_CACHE (unset: 0, off)
     if (state->desc_cap > 0)
         std::fprintf(stderr, "prefill gemm: hipBLASLt descriptor cache on, at most %zu shapes (STRATA_HIPBLASLT_DESC_CACHE)\n",
                      state->desc_cap);
+    if (sw.heuristic)
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_HEURISTIC=1: calls the table does not cover take hipBLASLt's heuristic "
+                             "(top %d); results may differ in the last bits from hipBLASEx and from a table\n", sw.heuristic_count);
     return state;
+}
+
+// T3: the hipBLASLt heuristic behind hl::HeuristicBackend.  The algorithms are kept by index until the pick.
+struct LtHeuristicBackend final : strata::prefill::hipblaslt::HeuristicBackend {
+    HipLtState& state;
+    HipLtDescriptors& desc;
+    std::vector<hipblasLtMatmulHeuristicResult_t> results;
+    LtHeuristicBackend(HipLtState& s, HipLtDescriptors& d) : state(s), desc(d) {}
+    bool query(const strata::prefill::hipblaslt::HeuristicShape&, int requested,
+               std::vector<strata::prefill::hipblaslt::HeuristicCandidate>& out, std::string& err) override {
+        hipblasLtMatmulPreference_t pref = nullptr;
+        if (hipblasLtMatmulPreferenceCreate(&pref) != HIPBLAS_STATUS_SUCCESS) {
+            err = "hipblasLtMatmulPreferenceCreate";
+            return false;
+        }
+        const uint64_t limit = state.workspace_bytes;
+        hipblasStatus_t st = hipblasLtMatmulPreferenceSetAttribute(pref, HIPBLASLT_MATMUL_PREF_MAX_WORKSPACE_BYTES, &limit, sizeof(limit));
+        int count = 0;
+        results.assign((size_t) requested, hipblasLtMatmulHeuristicResult_t{});
+        if (st == HIPBLAS_STATUS_SUCCESS)
+            st = hipblasLtMatmulAlgoGetHeuristic(state.handle, desc.op, desc.a, desc.b, desc.c, desc.c, pref, requested,
+                                                 results.data(), &count);
+        hipblasLtMatmulPreferenceDestroy(pref);
+        if (st != HIPBLAS_STATUS_SUCCESS) {
+            err = "hipblasLtMatmulAlgoGetHeuristic status " + std::to_string((int) st);
+            return false;
+        }
+        for (int i = 0; i < count; ++i) {
+            auto algo = results[(size_t) i].algo;
+            out.push_back({results[(size_t) i].state == HIPBLAS_STATUS_SUCCESS, hipblaslt_ext::getIndexFromAlgo(algo),
+                           (uint64_t) results[(size_t) i].workspaceSize});
+        }
+        return true;
+    }
+};
+
+// A call the table does not cover (or whose table solution the library refuses), under STRATA_HIPBLASLT_HEURISTIC=1.  Called with
+// no lock (the algorithm cache of v0.2.23 has none; from resolve_hipblaslt_algo); not supported = the caller's plain hipBLASEx.
+HipLtCachedAlgo heuristic_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t, int n, int k, int ldy,
+                               float beta, bool verbose) {
+    HipLtCachedAlgo resolved;
+    HipLtDescriptors desc;
+    const hipDataType input_type = type == strata::prefill::hipblaslt::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+    if (!desc.init(input_type, t, n, k, ldy)) return resolved;
+    LtHeuristicBackend backend(state, desc);
+    strata::prefill::hipblaslt::HeuristicShape shape;
+    shape.type = type;
+    shape.t = t;
+    shape.n = n;
+    shape.k = k;
+    shape.ldy = ldy;
+    shape.beta = beta;
+    const auto pick = strata::prefill::hipblaslt::pick_heuristic(backend, shape, state.sw.heuristic_count, state.workspace_bytes);
+    if (pick.index < 0) {
+        if (verbose)
+            std::fprintf(stderr, "prefill gemm: Lt heuristic fallback; %s for T=%d N=%d K=%d ldy=%d\n", pick.why.c_str(), t, n, k, ldy);
+        return resolved;
+    }
+    resolved.supported = true;
+    resolved.algo = backend.results[(size_t) pick.index].algo;
+    resolved.workspace_bytes = (size_t) pick.candidate.workspace_bytes;
+    if (verbose)
+        std::fprintf(stderr, "prefill gemm: Lt heuristic solution=%d (%d of %d) dtype=%s T=%d N=%d K=%d ldy=%d workspace=%zu\n",
+                     pick.candidate.solution_id, pick.index + 1, pick.returned,
+                     type == strata::prefill::hipblaslt::InputType::bf16 ? "bf16" : "f16", t, n, k, ldy, resolved.workspace_bytes);
+    return resolved;
 }
 
 HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
@@ -506,13 +636,18 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
 
     HipLtCachedAlgo resolved;
     const bool verbose = std::getenv("STRATA_HIPBLASLT_VERBOSE") != nullptr;
+    // T3 (STRATA_HIPBLASLT_HEURISTIC=1, default off): where the table gives nothing usable, ask the library; otherwise plain hipBLASEx
+    const auto no_table_algo = [&]() -> HipLtCachedAlgo {
+        if (state.sw.heuristic) resolved = heuristic_algo(state, type, t, n, k, ldy, beta, verbose);
+        return state.cache.emplace(key, resolved).first->second;
+    };
     const auto* row = state.table.closest(type, n, k, ldy, t);
     if (!row) {
         if (verbose) {
             std::fprintf(stderr, "prefill gemm: Lt fallback; no calibration for dtype=%s T=%d N=%d K=%d ldy=%d\n",
                          type == strata::prefill::hipblaslt::InputType::bf16 ? "bf16" : "f16", t, n, k, ldy);
         }
-        return state.cache.emplace(key, resolved).first->second;
+        return no_table_algo();
     }
 
     HipLtDescriptors desc;
@@ -555,7 +690,7 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
             std::fprintf(stderr, "prefill gemm: Lt fallback; solution %d rejects actual T=%d N=%d K=%d ldy=%d beta=%.9g\n",
                          row->solution_id, t, n, k, ldy, beta);
         }
-        return state.cache.emplace(key, resolved).first->second;
+        return no_table_algo();
     }
 
     resolved.supported = true;
@@ -642,6 +777,70 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     ++mutable_state->fallbacks;
     mutable_state->fallback_shapes.emplace(type, (int) t, (int) n, (int) k, (int) ldy);
     return false;
+}
+
+// T4: STRATA_HIPBLASLT_WARMUP=1 (default off).  hipBLASLt 1.5.0 keeps its solution catalogs compressed on disk and unpacks one on first
+// use, which lands on the first request's prompt.  Run each shape of the table once at engine start (zero inputs, beta 0, results
+// discarded) so the unpack happens before "ready".  The shapes come from the table (hipblaslt_policy.hpp warm_plan); the call goes
+// through try_hipblaslt, the path a real prompt takes, so descriptors and the algorithm cache are warm as well.
+struct LtWarmBackend final : strata::prefill::hipblaslt::WarmBackend {
+    HipLtState* state;
+    void* stream;
+    const uint16_t* w;
+    const uint16_t* x;
+    float* y;
+    LtWarmBackend(HipLtState* s, void* st, const uint16_t* w_, const uint16_t* x_, float* y_) : state(s), stream(st), w(w_), x(x_), y(y_) {}
+    bool run(const strata::prefill::hipblaslt::WarmShape& shape) override {
+        if (!try_hipblaslt(state, shape.type, x, w, y, shape.t, shape.n, shape.k, shape.ldy, 0.0f, stream)) return false;
+        return hipStreamSynchronize((hipStream_t) stream) == hipSuccess;
+    }
+};
+
+void hipblaslt_warm_at_init(void* opaque_state, void* stream) {
+    namespace hl = strata::prefill::hipblaslt;
+    auto* state = static_cast<HipLtState*>(opaque_state);
+    if (!state || !state->sw.warmup) return;
+    const hl::WarmPlan plan = hl::warm_plan(state->table.rows(), state->sw.warmup_max_bytes);
+    if (plan.shapes.empty()) {
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARMUP: nothing to warm (%zu table rows, %zu over the %llu MiB cap)\n",
+                     state->table.rows().size(), plan.skipped.size(), (unsigned long long) (state->sw.warmup_max_bytes >> 20));
+        return;
+    }
+    void* buf = nullptr;
+    if (hipMalloc(&buf, (size_t) plan.buffer_bytes) != hipSuccess) {
+        (void) hipGetLastError();
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARMUP: cannot allocate %llu MiB; not warming\n",
+                     (unsigned long long) (plan.buffer_bytes >> 20));
+        return;
+    }
+    (void) hipMemset(buf, 0, (size_t) plan.buffer_bytes);   // zeros: no NaN work, and the results are thrown away
+    // one buffer serves every shape: W[n,k] and X[t,k] (16 bit) first, Y (f32) after them; each shape uses a prefix that fits its bytes() (WarmShape offsets)
+    const auto launches = state->lt_launches;
+    const auto fallbacks = state->fallbacks;
+    LtWarmBackend backend(state, stream, (const uint16_t*) buf, (const uint16_t*) buf, (float*) buf);
+    struct Placed final : hl::WarmBackend {
+        LtWarmBackend& inner;
+        char* base;
+        explicit Placed(LtWarmBackend& i, void* b) : inner(i), base((char*) b) {}
+        bool run(const hl::WarmShape& s) override {
+            inner.w = (const uint16_t*) base;
+            inner.x = (const uint16_t*) (base + s.x_offset());
+            inner.y = (float*) (base + s.y_offset());
+            return inner.run(s);
+        }
+    } placed(backend, buf);
+    const auto t0 = std::chrono::steady_clock::now();
+    const hl::WarmSummary sum = hl::run_warmup(plan, placed, [t0] {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    });
+    (void) hipStreamSynchronize((hipStream_t) stream);
+    (void) hipFree(buf);
+    state->lt_launches = launches;     // the warm-up is not prompt traffic: keep the VERBOSE summary honest
+    state->fallbacks = fallbacks;
+    state->fallback_shapes.clear();
+    std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARMUP: %d shapes ran, %d failed, %d over the cap, %.2f s (slowest %.2f s: %s N=%d K=%d T=%d)\n",
+                 sum.ran, sum.failed, sum.skipped, sum.seconds, sum.slowest_seconds,
+                 sum.slowest.type == hl::InputType::bf16 ? "bf16" : "f16", sum.slowest.n, sum.slowest.k, sum.slowest.t);
 }
 #endif
 
@@ -898,6 +1097,7 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
     scratch_elems_ = scratch_elems;
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws_bytes).release();
+    hipblaslt_warm_at_init(hipblaslt_state_, stream);
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
@@ -978,6 +1178,7 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
     note(cublasSetMathMode(h, CUBLAS_DEFAULT_MATH), "cublasSetMathMode");
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws).release();
+    hipblaslt_warm_at_init(hipblaslt_state_, stream);
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
@@ -1148,7 +1349,7 @@ bool Gemm::bf16_hcd_exact(const uint16_t* X, int64_t ldx, const uint16_t* W, flo
                          id, (long long) T);
         return false;
     }
-    return strata_pf_hcdown_exact_bf16(X, ldx, W, Y, T, N, K, stream_);
+    return strata::dispatch::served_if("pf.hcdown.exact", strata_pf_hcdown_exact_bf16(X, ldx, W, Y, T, N, K, stream_));
 #else
     (void) X; (void) ldx; (void) W; (void) Y; (void) T; (void) N; (void) K;
     return false;
@@ -1268,12 +1469,13 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     static const bool wmma_on = [] { const char* v = std::getenv("STRATA_WMMA_GEMM"); return v && v[0] != 0 && v[0] != '0'; }();
     static const bool bf16_on = [] { const char* v = std::getenv("STRATA_WMMA_BF16"); return !v || (v[0] != 0 && v[0] != '0'); }();
     if (wmma_on && bf16_on && ldx == 0 && T >= 16 && (beta == 0.0f || beta == 1.0f) &&
-        strata_wmma_gemm_bf16(X, W, Y, T, N, K, ldy, beta, stream_)) {
+        strata::dispatch::served_if("pf.gemm.bf16.wmma", strata_wmma_gemm_bf16(X, W, Y, T, N, K, ldy, beta, stream_))) {
         return;
     }
 #endif
 #if defined(__HIPCC__)
     if (f16_io_) {   // X is the FP16 image (set_act_f16); W goes through the dequantization scratch as FP16
+        strata::dispatch::served("pf.gemm.bf16.f16_io");
         // the only accumulating BF16 product is the BF16X2 low part, which bf16x2_mode() turns off with this path
         if (beta != 0.0f) { std::fprintf(stderr, "prefill gemm: an accumulating BF16 GEMM on the FP16 prompt path\n"); std::exit(1); }
         const int64_t rows = std::min<int64_t>(N, scratch_elems_ / K);
@@ -1288,15 +1490,15 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
 #endif
     const float alpha = 1.0f;
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
-    if (try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::bf16, X, W, Y, T, N, K, ldy,
-                      beta, stream_, ldx)) {
+    if (strata::dispatch::served_if("pf.gemm.bf16.hipblaslt", try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::bf16, X, W, Y, T, N, K, ldy,
+                      beta, stream_, ldx))) {
         STRATA_ABSORB_HIPBLAS_STICKY("hipBLASLt bf16");
         return;
     }
 #endif
 #if defined(__HIPCC__)
     // a padded X (STRATA_PF_PAD, ldx > K) keeps the native call: the widening copies contiguous rows
-    if (ldx == 0 && rdna2_sgemm(X, W, Y, T, N, K, ldy, beta, true)) return;
+    if (ldx == 0 && strata::dispatch::served_if("pf.gemm.bf16.rdna2_sgemm", rdna2_sgemm(X, W, Y, T, N, K, ldy, beta, true))) return;
 #endif
 #if !defined(__HIPCC__)
 #if defined(STRATA_EXPERIMENTAL_SM60)
@@ -1403,6 +1605,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
                     CUDA_R_16BF, (int) K, X, CUDA_R_16BF, (int) (ldx ? ldx : K), &beta, Y, CUDA_R_32F, (int) ldy,
                     CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
        "cublasGemmEx");
+    strata::dispatch::served("pf.gemm.bf16.cublas");
     STRATA_ABSORB_HIPBLAS_STICKY("cublasGemmEx");
 }
 
@@ -1415,19 +1618,19 @@ void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_
     static const bool wmma_on = [] { const char* v = std::getenv("STRATA_WMMA_GEMM"); return v && v[0] != 0 && v[0] != '0'; }();
     static const bool pf_on = [] { const char* v = std::getenv("STRATA_PF_GEMM"); return v && v[0] == '1'; }();
     static const int64_t pf_min_t = [] { const char* v = std::getenv("STRATA_PF_SWITCH_MIN_T"); return v ? (int64_t) std::atoll(v) : (int64_t) 0; }();
-    if (pf_on && T >= pf_min_t && strata_pf_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_)) return;   // S23: opt-in
+    if (pf_on && T >= pf_min_t && strata::dispatch::served_if("pf.gemm.f16.pf_gemm", strata_pf_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_))) return;   // S23: opt-in
     if (wmma_on && T >= 16 && (beta == 0.0f || beta == 1.0f) &&
-        strata_wmma_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_)) {
+        strata::dispatch::served_if("pf.gemm.f16.wmma", strata_wmma_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_))) {
         return;
     }
 #endif
 #if defined(__HIPCC__)
-    if (f16_io_ && beta == 0.0f) { f16_inplace(X, W, Y, T, N, K, ldy); return; }
+    if (f16_io_ && beta == 0.0f) { strata::dispatch::served("pf.gemm.f16.inplace"); f16_inplace(X, W, Y, T, N, K, ldy); return; }
 #endif
     const float alpha = 1.0f;
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
-    if (try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::f16, X, W, Y, T, N, K, ldy,
-                      beta, stream_)) {
+    if (strata::dispatch::served_if("pf.gemm.f16.hipblaslt", try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::f16, X, W, Y, T, N, K, ldy,
+                      beta, stream_))) {
         STRATA_ABSORB_HIPBLAS_STICKY("hipBLASLt f16");
         return;
     }
@@ -1462,7 +1665,7 @@ void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_
     }
 #endif
 #if defined(__HIPCC__)
-    if (rdna2_sgemm(X, W, Y, T, N, K, ldy, beta, false)) return;
+    if (strata::dispatch::served_if("pf.gemm.f16.rdna2_sgemm", rdna2_sgemm(X, W, Y, T, N, K, ldy, beta, false))) return;
 #endif
 #if !defined(__HIPCC__)
     const auto f16_gemm = [&](cublasGemmAlgo_t algo) {
@@ -1490,6 +1693,7 @@ void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_
                     CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
        "cublasGemmEx f16");
 #endif
+    strata::dispatch::served("pf.gemm.f16.cublas");
     STRATA_ABSORB_HIPBLAS_STICKY("cublasGemmEx f16");
 }
 
@@ -1594,6 +1798,7 @@ void Gemm::f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
 
 void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float* Y, int64_t T, int64_t N, int64_t K,
                   int64_t ldy, float beta, int64_t ldx) {
+    strata::dispatch::served("pf.gemm.native");
 #ifdef STRATA_USE_HIP
     // S23 (opt-in STRATA_PF_PAD=1, with STRATA_PF_GEMM=1 on chunks of STRATA_PF_SWITCH_MIN_T+ tokens): the weight
     // dequantized into the scratch with row stride K + 64 halves, so no 4 KB-multiple stride camps on the memory
@@ -1640,7 +1845,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         std::exit(1);
     }
 #if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
-    if (beta == 0.0f && (ldx == 0 || ldx == K) && native_mmq(X, ggml_type, W_blocks, Y, T, N, K, ldy)) return;
+    if (beta == 0.0f && (ldx == 0 || ldx == K) && strata::dispatch::served_if("pf.gemm.native.mmq", native_mmq(X, ggml_type, W_blocks, Y, T, N, K, ldy))) return;
 #endif
 #if !defined(__HIPCC__)
     if (ggml_type == 40 && (ldx == 0 || ldx == K) &&

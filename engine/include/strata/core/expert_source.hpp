@@ -25,6 +25,7 @@
 #include "strata/core/pinned.hpp"
 #include "strata/core/exchange_storage.hpp"
 #include "strata/core/hit_hook.hpp"
+#include "strata/core/kept_count.hpp"   // STRATA_COUNT_KEPT (LEADS.md Part Q4)
 #include "strata/kernels/cpu/pool.hpp"
 #include "strata/program/pcopy_rest.hpp"      // STRATA_PCOPY_REST_USAGE (LEADS.md Part S row S7)
 
@@ -709,6 +710,9 @@ struct ExpertDispatch {
     /// Plan v0.3 P6: decayed routing counts per (layer, expert) during decode (sized by the caller; empty = off),
     /// which the driver uses to swap the most-routed missing experts into the VRAM tier between rounds.
     std::vector<float> usage;
+    /// STRATA_COUNT_KEPT (LEADS.md Part Q4): when set, each multi-row window records its routing per layer here so the serial decode loop can
+    /// take the rejected rows' share out of `usage` (null: nothing is recorded, as before).
+    KeptCount* kept = nullptr;
     /// The adaptive tier's evictions reach the device's table before the next window, not when the round's copies
     /// land: until then doorbell_publish_res can skip a layer's activation while the pool computes an evicted expert
     /// from the one published before.  The driver sets it where the tier does not wait for its copies
