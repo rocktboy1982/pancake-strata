@@ -610,6 +610,39 @@ void set_held_address_space(std::vector<uint64_t> bases) {
     g_held = std::move(bases);
 }
 
+ThpRequest thp_request_for(uint64_t bytes, std::string& note) {
+    const char* sw = std::getenv("STRATA_RESIDENT_THP");
+    if (sw == nullptr || sw[0] != '1') return ThpRequest::Skip;   // off: nothing read, nothing said
+#ifdef _WIN32
+    (void) bytes;
+    note = "no transparent huge pages on Windows";
+    return ThpRequest::Skip;
+#else
+    std::string mode;
+    if (std::FILE* f = std::fopen("/sys/kernel/mm/transparent_hugepage/enabled", "r")) {
+        char line[128] = {0};
+        if (std::fgets(line, sizeof line, f) != nullptr) {
+            const char* open = std::strchr(line, '[');
+            const char* close = open ? std::strchr(open, ']') : nullptr;
+            if (open && close) mode.assign(open + 1, close);
+        }
+        std::fclose(f);
+    }
+    const uint64_t free_huge = free_huge_bytes();
+    const ThpRequest r = resident_thp_request(sw, std::getenv("STRATA_NO_ARENA_THP"), mode.c_str(),
+                                              arena_no_thp_flag().load(std::memory_order_relaxed),
+                                              std::getenv("STRATA_ARENA_THP") != nullptr, free_huge, bytes);
+    if (r == ThpRequest::Skip)
+        note = "transparent huge pages not requested for the resident copy (THP " + (mode.empty() ? std::string("?") : mode) +
+               ", " + std::to_string(free_huge >> 30) + " GiB of free 2 MiB blocks for " + std::to_string(bytes >> 30) +
+               " GiB; STRATA_NO_ARENA_THP / the integrated-GPU rule / #2126's free-block check)";
+    else
+        note = r == ThpRequest::Always ? "transparent huge pages are on for every mapping (THP always)"
+                                       : "transparent huge pages requested (MADV_HUGEPAGE)";
+    return r;
+#endif
+}
+
 bool arena_no_register() {
 #if defined(STRATA_USE_HIP) && defined(__linux__)   // kfd_quiet NOREG scope: Linux HIP only, every other build keeps its old text
     // an explicit setting wins over the engine's flag (kfd_quiet.hpp arena_unregistered: the same rule as before, testable)
