@@ -1,0 +1,19 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-fast-hip.json",
+ "arms": {
+  "base": {},
+  "fuse-q2": {
+   "env": {
+    "STRATA_POOL_FUSE_PHASES": "1",
+    "STRATA_POOL_FUSE_Q2": "1"
+   }
+  },
+  "base-again": {}
+ },
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 3,
+ "lossy": true
+}

@@ -2950,6 +2950,14 @@ if(STRATA_NATIVE_EXPERTS)
     # in the down phase, bitwise against the serial reference
     add_test(NAME pool_tasks_test_defer_actq COMMAND ${CMAKE_COMMAND} -E env STRATA_POOL_DEFER_ACTQ=1 $<TARGET_FILE:pool_tasks_test>)
     set_tests_properties(pool_tasks_test_defer_actq PROPERTIES TIMEOUT 180)
+    # STRATA_POOL_FUSE_PHASES stress: distinct experts and activations per job, many back-to-back layers, bitwise against a serial
+    # reference (pool_tasks_test uses one blob for every expert, so a cross-expert or cross-layer stale read cannot show there)
+    add_executable(pool_fuse_race_test src/kernels/cpu/pool_fuse_race_test.cpp)
+    target_link_libraries(pool_fuse_race_test PRIVATE strata_kernels_cpu)
+    add_test(NAME pool_fuse_race_test COMMAND pool_fuse_race_test 40)
+    add_test(NAME pool_fuse_race_test_fused COMMAND ${CMAKE_COMMAND} -E env STRATA_POOL_FUSE_PHASES=1 $<TARGET_FILE:pool_fuse_race_test> 40)
+    add_test(NAME pool_fuse_race_test_fused_q2 COMMAND ${CMAKE_COMMAND} -E env STRATA_POOL_FUSE_PHASES=1 STRATA_POOL_FUSE_Q2=1 $<TARGET_FILE:pool_fuse_race_test> 40)
+    set_tests_properties(pool_fuse_race_test pool_fuse_race_test_fused pool_fuse_race_test_fused_q2 PROPERTIES TIMEOUT 600)
     add_test(NAME router_dot_parity COMMAND router_dot_parity)
     add_test(NAME router_dot_parity_avx COMMAND ${CMAKE_COMMAND} -E env STRATA_FORCE_ISA=avx $<TARGET_FILE:router_dot_parity>)
   endif()
@@ -4142,7 +4150,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
     bf16_bits_test batch_rows_test batch_groups_test dequant_q5_1_test native_arithmetic_parity
     native_arithmetic_parity_avx native_arithmetic_parity_kq256 native_arithmetic_parity_mt1
     native_arithmetic_parity_no512 native_arithmetic_parity_ggml native_arithmetic_parity_nvfp4_avx2
-    native_arithmetic_parity_nvfp4_ggml pool_tasks_test pool_tasks_test_row_split pool_tasks_test_fuse_row_split pool_tasks_test_defer_actq router_dot_parity router_dot_parity_avx
+    native_arithmetic_parity_nvfp4_ggml pool_tasks_test pool_tasks_test_row_split pool_tasks_test_fuse_row_split pool_tasks_test_defer_actq pool_fuse_race_test pool_fuse_race_test_fused pool_fuse_race_test_fused_q2 router_dot_parity router_dot_parity_avx
     iq512_gather_parity_scalar iq512_gather_parity_gather iq_avx2_parity iq_avx2_parity_iq3s_mt1 iq_r4_parity iq_avx1_parity
     q8k_quant_parity q8k_quant_parity_avx ggml_tq_overlay nvfp4_cpu_parity pool_affinity_test expert_multi_test
     q2_bitplane_parity q2_fast_parity_test pool_micro_parity_test iq_own1_parity_test q2_skip_parity q2_hi_parity iq_sign_fast_test int4_rot_test int4_iq2_test causal_order_test fold_merge_test raw_buffer_test kv_ring_live_test native_hadamard_test shadow_pack_test tq_cpu_parity tq_cpu_parity_avx2

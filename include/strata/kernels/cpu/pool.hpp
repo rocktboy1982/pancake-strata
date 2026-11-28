@@ -409,7 +409,7 @@ private:
     std::array<int, 96> cperm_{};
     std::array<int64_t, 97> cpre_{};
     void quant_down_act(int e);
-    bool fuse_phases(int nb) const;
+    bool fuse_phases(const NativeFmt& f, int nb) const;
     struct SplitBufMulti {
         alignas(64) float ff[MAXT][FF];
         ActQ a2[MAXT];

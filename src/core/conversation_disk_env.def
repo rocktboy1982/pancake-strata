@@ -845,6 +845,7 @@ STRATA_ENV("STRATA_PLE_PIPE", Speed, "bitwise: documented (docs/README/code comm
 STRATA_ENV("STRATA_POOL_CORES", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_FUSE_MIN", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_FUSE_PHASES", Speed, "GATED: lossy-until-fixed (quality gate REJECT T-1195, +2.19 pt alone); default off, in no shipped preset; the exact-parity ctest still passes")
+STRATA_ENV("STRATA_POOL_FUSE_Q2", Speed, "GATED with STRATA_POOL_FUSE_PHASES: also fuse the Q2_0 layers (default: two-phase batch for them, as upstream POOL_DEP)")
 STRATA_ENV("STRATA_POOL_LAZY_PARK", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_MWAITX", Speed, "cache/threads/park policy")
 STRATA_ENV("STRATA_POOL_PREREAD", Speed, "cache/threads/park policy")

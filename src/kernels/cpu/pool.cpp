@@ -1826,13 +1826,18 @@ void ExpertPool::quant_down_act(int e) {
         else native_quant_h(*nfmt_, sb.ff[t], sb.hq[t]);
 }
 
-bool ExpertPool::fuse_phases(int nb) const {
+bool ExpertPool::fuse_phases(const NativeFmt& f, int nb) const {
     // STRATA_POOL_FUSE_PHASES=1 (opt-in; GATED: lossy-until-fixed, quality gate REJECT T-1195, in no shipped preset): not with the NUMA split (its slices plan each phase on their own).
     // STRATA_POOL_FUSE_MIN=N (default 0 = every layer): only layers with at least N CPU experts.  Test phase 03b (after
     // the mtasks_ fix): no threshold +2.5% on code edits, short chat neutral, token forcing PASS; thresholds 8 / 12 did
     // not help (the first run's +23% / -8% were the stale-mtasks_ bug)
     static const bool on = [] { const char* e = std::getenv("STRATA_POOL_FUSE_PHASES"); return e && std::atoi(e) != 0; }();
     static const int min_nb = [] { const char* e = std::getenv("STRATA_POOL_FUSE_MIN"); return e ? (std::max)(0, std::atoi(e)) : 0; }();
+    // Q2_0 layers (gate/up or down on the Q2_0 kernels) stay on the two-phase batch unless STRATA_POOL_FUSE_Q2=1, as upstream
+    // v0.2.23 STRATA_POOL_DEP does ("not for Q2_0 down rows"): the gate (T-1195, +2.19 pt alone) names the flag but the fused
+    // Q2_0 path has no bit-exact test on AVX-512 yet, so the box arms split the flag into non-Q2_0 layers and Q2_0 layers.
+    static const bool q2 = [] { const char* e = std::getenv("STRATA_POOL_FUSE_Q2"); return e && std::atoi(e) != 0; }();
+    if (!q2 && (q2_native_kernels(f.gu_type) || q2_native_kernels(f.d_type))) return false;
     return (on || pool_dag2()) && numa_n_ == 0 && nb >= min_nb;   // STRATA_POOL_DAG=2 runs on mode 7
 }
 
@@ -1871,8 +1876,9 @@ void ExpertPool::run_split_multi_native(const NativeFmt& f, ExpertJobMulti* jobs
             for (int k = 0; k < nb; ++k)
                 cpre_[(size_t) k + 1] = cpre_[(size_t) k] + (std::max)(1, mjobs_[cperm_[(size_t) k]].nt);
         }
-        if (fuse_phases(nb)) {
+        if (fuse_phases(f, nb)) {
             // item 29: gate/up and down in one phase (same row ranges and kernels as the two phases: output identical)
+            wait_parked("before a fused phase");   // the per-expert counters below are plain resets: nothing may still read them
             fgu_rows_ = (int64_t) nb * f.n_ff;
             fdn_rows_ = (int64_t) nb * f.n_embd;
             fgu_tasks_ = native_tasks(fgu_rows_);
