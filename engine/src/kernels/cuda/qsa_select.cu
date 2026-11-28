@@ -857,7 +857,10 @@ __global__ void __launch_bounds__(TK_T) block_topk_reg_kernel(const float* __res
 // reach > fit, i.e. the deep contexts where the ref radix was the only option on AMD).
 constexpr int TS_MAXQ = 4096;
 __device__ int g_tk_fail[TS_MAXQ];   // block_topk_sample_kernel: 1 = the query is block_topk_wide_kernel<true>'s
-template <bool ONLY_FAILED = false>
+// X7 SCAN (STRATA_TOPK_WIDE_SCAN=1, tka3220 5fe026bf88, MIT): the digit by block_topk_reg_kernel's parallel suffix scan instead of
+// thread 0 walking the 256 bins (four dependent 255-step LDS walks per call); the same digit and count above, so the same ids.
+// KR > 0 (STRATA_TOPK_WIDE_SCAN=2): blocks t, t + TK_T, ... t + (KR - 1) * TK_T keep their keys in registers over the four passes.
+template <bool ONLY_FAILED = false, bool SCAN = false, int KR = 0>
 __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __restrict__ scores,
                                                                const int32_t* __restrict__ steps, int64_t max_blocks,
                                                                int64_t cap, int32_t* __restrict__ ids) {
@@ -865,6 +868,7 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
     __shared__ int hist[TK_T / 32][256];
     __shared__ int s_gt[TK_T / 32], s_eq[TK_T / 32];
     __shared__ int s_digit, s_above;
+    __shared__ int s_warp[33];
     const int64_t qi = blockIdx.x;
     const int32_t* st = steps + qi * kStepCount;
     const int64_t n_kv = st[kStepNKv], n_bid = st[kStepNBid], width = st[kStepWidth];
@@ -880,11 +884,27 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
     auto weight = [&](int64_t b) -> int { return b < n_bid ? R : (int) (n_kv - n_bid * R); };
     uint32_t prefix = 0;
     int above = 0;
+    // KR > 0: blocks t, t + TK_T, ... t + (KR - 1) * TK_T keep their keys in registers over the four passes
+    uint32_t kc[KR > 0 ? KR : 1];
+#pragma unroll
+    for (int j = 0; j < KR; ++j) {
+        const int64_t b = t + (int64_t) j * TK_T;
+        kc[j] = b < nb ? order_key(sc[b]) : 0u;
+    }
     for (int shift = 24; shift >= 0; shift -= 8) {
         for (int i = lane; i < 256; i += 32) hist[warp][i] = 0;
         __syncwarp();
         const uint32_t hi_mask = shift == 24 ? 0u : (0xffffffffu << (shift + 8));
-        for (int64_t b = t; b < nb; b += TK_T) {
+#pragma unroll
+        for (int j = 0; j < KR; ++j) {
+            const int64_t b = t + (int64_t) j * TK_T;
+            if (b >= nb) break;
+            const int w = weight(b);
+            if (w == 0) continue;
+            const uint32_t k = kc[j];
+            if ((k & hi_mask) == (prefix & hi_mask)) atomicAdd(&hist[warp][(k >> shift) & 255], w);
+        }
+        for (int64_t b = t + (int64_t) KR * TK_T; b < nb; b += TK_T) {
             const int w = weight(b);
             if (w == 0) continue;
             const uint32_t k = order_key(sc[b]);
@@ -897,7 +917,29 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
             hist[0][t] = sum;
         }
         __syncthreads();
-        if (t == 0) {
+        if (SCAN) {
+            int v = 0, x = 0;
+            if (t < 256) {
+                v = hist[0][255 - t];
+                x = v;
+#pragma unroll
+                for (int o = 1; o < 32; o <<= 1) {
+                    const int y = __shfl_up_sync(0xffffffffu, x, o);
+                    if (lane >= o) x += y;
+                }
+                if (lane == 31) s_warp[warp] = x;
+            }
+            __syncthreads();
+            if (t < 256) {
+                int inc = x;
+                for (int w2 = 0; w2 < warp; ++w2) inc += s_warp[w2];
+                const int before = above + inc - v;
+                if (before < width && (above + inc >= width || t == 255)) {
+                    s_digit = 255 - t;
+                    s_above = before;
+                }
+            }
+        } else if (t == 0) {
             int cum = above, d = 255;
             for (; d > 0; --d) {
                 if (cum + hist[0][d] >= width) break;
@@ -3401,7 +3443,15 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
             block_topk_wide_kernel<true><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
         } else
 #endif
-        block_topk_wide_kernel<false><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        {
+            static const int wide_scan = [] { const char* v = std::getenv("STRATA_TOPK_WIDE_SCAN"); return v != nullptr ? std::atoi(v) : 0; }();   // X7
+            if (wide_scan == 2)
+                block_topk_wide_kernel<false, true, 16><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+            else if (wide_scan == 1)
+                block_topk_wide_kernel<false, true><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+            else
+                block_topk_wide_kernel<false><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        }
     } else
     if (reach <= (int64_t) TK_T * TK_PER)
         block_topk_reg_kernel<TK_PER><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
