@@ -2025,6 +2025,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_SPLIT_OCC",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1303,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless =1 (LEADS.md Part V #13): the split target of STRATA_QSA_SPLIT_GRID = multiprocessors x workgroups resident at once of the split kernel, asked of the runtime; STRATA_QSA_SPLIT_GRID=N wins. Bitwise (qsa_merge_daily_parity_split_occ). [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ATTN_V3",
    "backends": [
     "cuda-hip"
@@ -5283,6 +5312,64 @@
    "note": "[reviewed] a test of the backstop: a loan is reused by chunk alone, so a later short segment overruns the lent tail and Prefill::run_impl's chunk check ends the request with its error.",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_DECODE_COPY_BATCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/dma_batch.hpp",
+     "line": 52,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/dma_batch",
+   "note": "off unless =1 (LEADS.md Part T row T7): the decode-side expert copies as hipMemcpyBatchAsync groups of 2..128 on a HIP 7.17+ build (ROCm 10.2), same bytes (copy_batch_test with a fake backend); any other build or a runtime without the symbol says so once and stays off. STRATA_DMA_BATCH set wins. [engine/include/strata/core/dma_batch.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_DECODE_ORDER_SMALL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/decode_order.hpp",
+     "line": 83,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless =1 (LEADS.md Part S row S11): the QSA layer's indexer key projection is launched right before the indexer append instead of first (independent ops: same result by construction, decode_order_test checks the dependency list; not run). [engine/include/strata/core/decode_order.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_DECODE_TIMING",
@@ -31344,6 +31431,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MTP_BLOCK_VERIFY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/spec_block.hpp",
+     "line": 42,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless =1 (LEADS.md S12): block verification of the MTP drafts on a sampled window with the drafter's q lists (needs STRATA_SPEC_PROB=1). Same output law as token-wise verification (spec_block_test exact enumeration + chi-square, spec_block_dev_test kernel flow); the device kernels compile for sm_75 and gfx1100 but were not run against the host form on a GPU. [engine/include/strata/core/spec_block.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_MTP_CATCHUP_ALL",
    "backends": [
     "cuda-hip",
@@ -31434,6 +31550,35 @@
    "note": "[auto] off unless set, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_MTP_HEAD_HOST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 481,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/mtp",
+   "note": "off unless =1 (LEADS.md Part S row S13): the MTP head's 512 experts stay in mapped pinned host memory (zero copy) instead of VRAM; not lendable to the prompt room; falls back to VRAM without pinned room (mtp_head_host_test; mtp.cpp compiles with nvcc, no run with a model). [engine/src/core/mtp.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_MTP_HIP_PRIO",
@@ -42182,6 +42327,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PREFILL_NO_TAIL_CHUNK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 11226,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "off unless =1 (LEADS.md S9): a prompt segment whose last chunk is 1024 tokens or fewer is read in one chunk fewer, each a little larger, never above the buffers' chunk (prefill_plan_test over 5.8 million cases). Changes the chunk geometry, so rounding (text) can differ; hooked into both equal_chunk / planned_chunk forms of v0.2.23. [engine/src/program/generate.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_PREFILL_NVFP4",
    "backends": [
     "cuda-hip",
@@ -46567,6 +46741,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_QSA_SPLIT_GRID",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1296,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless a positive integer (LEADS.md Part O O9): the decode attention chunk pass runs with about N workgroups, each block visiting chunks b, b + blocks, ... through the unchanged chunk body: bitwise (qsa_merge_daily_parity chunk kernel 4, qsa_split_test). [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_QSA_STAT",
    "backends": [
     "hip"
@@ -50746,6 +50949,35 @@
    "note": "[auto] off unless set, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SNAP_STATE_F16",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_state.cpp",
+     "line": 24,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/conversation",
+   "note": "off unless =1 (LEADS.md S6, LOSSY): a restored checkpoint's GDN state is read back through FP16 rounding (relative error <= 2^-11 per value, gdn_state_f16_test). v0.2.23 port restores through the rounding only: the stored size is not halved (the compact RAM / disk blob of the old line is not ported, conversation_file.cpp differs). The VRAM-slot restore is skipped while it is on. Quality gate needed. [engine/src/core/conversation_state.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_SPEC_ADAPT_EVERY",
