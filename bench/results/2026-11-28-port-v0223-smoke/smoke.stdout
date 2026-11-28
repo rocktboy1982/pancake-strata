@@ -1,0 +1,21 @@
+STARTDIAG 2026-11-28T03:00:21 prev_run_s=NA gap_s=NA rd_sect=1679067148 wr_sect=33771136 io_ticks_ms=1953316 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=1389868 mlocked_kb=64 memavail_kb=60183084 nvme_temp_c=62 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T03:01:50 loaded 33.02 GiB at 0.49 GiB/s rate=0.49
+rep 0 plain                short 90.5 edit 69.0  foreign CPU 22% [('ptyxis', 11), ('claude', 7), ('systemd', 3)]  gpu 2803/1018 MHz 70C 229W gtt 308M cpu 3661MHz 63C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-11-28T03:02:24 prev_run_s=117 gap_s=123 rd_sect=1757796644 wr_sect=33771976 io_ticks_ms=2023493 d_rd_sect=78729496 d_wr_sect=840 d_io_ticks_ms=70177 cached_kb=16617736 mlocked_kb=64 memavail_kb=60285368 nvme_temp_c=65 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T03:03:42 loaded 33.02 GiB at 0.60 GiB/s rate=0.60
+rep 0 port-unset           short 111.2 edit 87.1  foreign CPU 21% [('claude', 12), ('ptyxis', 9), ('gnome-shell', 2)]  gpu 2790/1249 MHz 66C 227W gtt 308M cpu 3742MHz 64C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  plain                    90.5 +-   nan  (n=1)
+                              drafts accepted 0.72
+  short  port-unset              111.2 +-   nan  (n=1)   vs plain: +22.9% +-  nan%  -> no difference
+                              drafts accepted 0.69
+  edit   plain                    69.0 +-   nan  (n=1)
+                              drafts accepted 0.96
+  edit   port-unset               87.1 +-   nan  (n=1)   vs plain: +26.2% +-  nan%  -> no difference
+                              drafts accepted 0.95
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  port-unset           DIFFERENT text -> lossy or placement-dependent: quality gate

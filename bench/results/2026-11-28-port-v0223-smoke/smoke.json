@@ -1,0 +1,16 @@
+{
+ "base": "/mnt/pancake/port0223/smoke-base.json",
+ "arms": {
+  "plain": {},
+  "port-unset": {
+   "exe": "/mnt/pancake/port0223/build-integ/strata"
+  }
+ },
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "lossy": true,
+ "prefill": false
+}
