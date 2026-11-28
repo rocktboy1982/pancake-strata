@@ -2221,6 +2221,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_AUX_CU_MASK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/cu_mask.hpp",
+     "line": 71,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set to a non-zero hex mask (LEADS.md Part T T17, HIP only): the copy and shared-expert streams are confined to these CUs (bit 0 = CU 0); exact (placement only). [engine/include/strata/core/cu_mask.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_AUX_CU_RESERVE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/cu_mask.hpp",
+     "line": 62,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless n > 0 (LEADS.md Part T T17, HIP only): the window stream is created without the lowest n CUs (hipExtStreamCreateWithCUMask) so n CUs stay free of window work for the aux streams; exact (placement only), costs n/total ALU time; a graph replay may not keep the mask (box screen decides). [engine/include/strata/core/cu_mask.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_AUX_STAGER",
    "backends": [
     "cuda-hip"
@@ -27482,6 +27540,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_LOOKUP_COPYLANE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16756,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1 (LEADS.md Part P L1, hipfire copy lane, Apache-2.0): verbatim-copy draft source for --lookup-chain (keys 32/16/8/5 tokens); needs --lookup-chain N; exact (the window checks every draft), drafting only. [engine/include/strata/spec/copy_lane.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_LOOKUP_MAX_T",
    "backends": [
     "cuda-hip"
@@ -44229,6 +44316,35 @@
    "note": "[reviewed] Default prior set to 800k; variable tunes it. [phaseA-tests/notes-144-intel.md:38]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PROMO_CHUNK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/promo_chunk.hpp",
+     "line": 52,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless a byte count (rounded down to 4 KiB, at least 64 KiB; LEADS.md Part B B12 / A7, ProMoE): the async adaptive tier copies promotions in chunks, one per swap per window, and cancels a swap whose incoming expert was not routed while the evicted one was; needs --adapt-async 1 and the arena; exact (same bytes land). [engine/include/strata/program/promo_chunk.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PROMPT_ATTN_ESIMD",

@@ -249,6 +249,7 @@ Licence: MIT, like upstream (`LICENSE`: Copyright (c) 2026 Niko1221 and the Stra
 - **bramvanoploo** (strata-performance-setup, MIT): the list of host settings behind `host_tune.sh` (no code copied).
 - **jesdga95** (basalt, MIT), **merbanan** (upstream PRs 4040, 4039) and Niko1221's commits `9d3c8c366`, `03627326d`: the grammar path,
   the 16-row windows and `--lookup-max-t`, ported onto `updated-strata-rdna3`.
+- **warpfront** (hipfire, Apache-2.0, `notices/HIPFIRE-APACHE-2.0.txt`): the n-gram copy lane behind `STRATA_LOOKUP_COPYLANE` (`engine/include/strata/spec/copy_lane.hpp` and its test, ported from the pancake work line; LEADS.md Part P L1) and the prompt-shape idea behind `STRATA_PROMPT_NL_NORMALIZE` (idea only).
 - **pancake-strata** (rocktboy1982): the pool phase fusion, the per-row ECAP form and its window gate, the learned profile, the tuned
   flags, flag_diag, the status page, the host scripts, the build script and the measurements.
 

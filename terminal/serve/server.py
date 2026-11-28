@@ -321,6 +321,7 @@ from serve.server_parts.openai_api import (  # noqa: F401  (moved unchanged, fil
     logprob_span,
     openai_collect,
 )
+from serve.prompt_normalize import normalize_prompt_newlines, prompt_nl_normalize_enabled  # noqa: E402
 from serve.frontend import (CALL_END, CALL_START, EFFORT, FUNC_END, FUNC_START, THINK_END, ChatTemplate, Event, OutputParser,  # noqa: E402
                             parser_for_template, anthropic_to_messages, anthropic_tools,
                             forced_call, images_of, literal_tags, mark_think_literals, openai_to_messages, require_messages,
@@ -5734,6 +5735,12 @@ class Service(LoopGuardService):
                         "total_gib": scaled(hw.get("ram_total"), 2 ** 30, 1)} if hw.get("ram_total") else None}}
 
     def render_prompt(self, messages, tools, kwargs) -> str:
+        """The template rendered; with STRATA_PROMPT_NL_NORMALIZE=1 (opt-in, LEADS.md Part P L2, hipfire prompt_normalize)
+        every run of 3 or more newlines is rendered as 2 (serve/prompt_normalize.py).  Unset: `_render_prompt_raw`."""
+        text = self._render_prompt_raw(messages, tools, kwargs)
+        return normalize_prompt_newlines(text) if prompt_nl_normalize_enabled() else text
+
+    def _render_prompt_raw(self, messages, tools, kwargs) -> str:
         """The template rendered.  #458: with `effort_end`, a request with a non-default effort (low, medium or no
         thinking) is rendered as a default one up to the answer - the same prompt start, so the conversation cache
         keeps it - and its effort follows in a short system turn right before the answer (thinking off: the template's
