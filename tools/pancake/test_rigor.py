@@ -14,7 +14,14 @@ CHAINS = HERE / "box_chains"
 os.environ.setdefault("SWEEP_CASES", "short,edit,longdec64k")
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(CHAINS))
-import sweep as S  # noqa: E402
+import importlib.util  # noqa: E402
+
+# box_chains/sweep.py and tools/pancake/sweep.py are two different modules that are both called `sweep`; load this
+# one by path under its own name so it never takes the `sweep` slot in sys.modules (test_kernel_axis, test_sweep).
+_spec = importlib.util.spec_from_file_location("box_chains_sweep", CHAINS / "sweep.py")
+S = importlib.util.module_from_spec(_spec)
+sys.modules["box_chains_sweep"] = S
+_spec.loader.exec_module(S)
 try:
     import abtest  # noqa: E402   (Linux only: it reads /proc at import)
 except (AttributeError, ImportError):
