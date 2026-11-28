@@ -1106,10 +1106,9 @@ void test_foresight_take_block() {
         for (int e : {0, 1, 2}) {
             fs.note_miss(&src, 0, e);
             // wait for the fill thread to issue the copy (the slot is `loading` and `issued`), then take at once
-            for (int i = 0; i < 2000 && !served; ++i) {
+            for (int i = 0; i < 4000000 && !served; ++i) {   // block mode: spin, so a take lands between the copy's issue and its end where it can
                 served = fs.take(0, e, ptr);
                 if (served || mode == 0) break;
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
             if (!served && mode == 0)   // polling mode: keep asking until it lands, as the engine's next round would
                 for (int i = 0; i < 5000 && !served; ++i) { served = fs.take(0, e, ptr); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }

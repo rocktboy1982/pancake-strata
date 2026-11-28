@@ -3460,6 +3460,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_CACHE_DIVERGE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 19548,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless N > 0 (LEADS.md Part X X12, QuinnData 80aa020223, MIT): a prompt read checkpoints where the prompt leaves the longest conversation the engine still knows (live session, an idle slot, a parked one) when that is at least N tokens past where the read starts; exact (cache placement only). [engine/src/program/generate.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_CACHE_MESSAGE_BOUNDARY",
    "backends": [
     "cuda-hip",
@@ -3915,6 +3944,40 @@
    "note": "[auto] documented for users (docs/DETAILS.md:1605)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_CLASS_POLICY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/conversation_cache.hpp",
+     "line": 479,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [
+    {
+     "file": "engine/src/core/conversation_cache_test.cpp",
+     "line": 384
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1 or 2 (LEADS.md Part X X14, TwoAnts ab6e6edfe8, MIT): serve groups finished requests into prompt-head families with an EWMA of prompt reuse (terminal/serve/class_profile.py); 1: every GEN line carries cls= and the engine refuses to park classes that never return; 2: also evict_oldest sacrifices dead-class entries first; GET /metrics gets a classes section; STRATA_CLASS_PROFILE_MAX / _PATH size and persist the table (serve only); exact. [engine/include/strata/core/conversation_cache.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_COLD_OVERLAP",
@@ -5689,6 +5752,35 @@
    "note": "[auto] off unless set, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_DENSE_ARENA",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/native_dense.cpp",
+     "line": 40,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X18, Altena-Works 8e8c162d01, MIT): NativeDense::load puts the native projection matrices in one VRAM allocation (256 B aligned offsets) instead of one cudaMalloc each (2 MiB granule rounding: 186 MiB on IQ3_XXS by their arithmetic); matrices repacked in place keep their own allocation; exact (bit-identical). [engine/include/strata/core/dense_arena.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_DENSE_F32",
@@ -7853,6 +7945,35 @@
    "note": "off unless STRATA_DQ_FAST=1: Q6_K / IQ4_XS prompt dequant to FP16 / BF16 with 16-byte stores (from android-imdad caa9b00115). Same bytes by source; GPU check: dequant_wide_parity --fast. Under retest on this tree, no speed result here yet. [engine/src/kernels/cuda/dequant_bf16.cu]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_DRAFT_AHEAD",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 2042,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X11, QuinnData 80aa020223, MIT): the solo MTP drafter queues draft step j+1 before the host waits for step j; exact (the picks are the same: each step reads the previous pick on the device); one speculative step may be left behind at the end of a chain. [engine/include/strata/core/draft_ahead.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_DRAFT_COSTS_LEARN",
@@ -10177,6 +10298,35 @@
    "note": "[reviewed] Foresight swap space, off by default, documented; measured no gain on one box but kept as option. [phaseA-tests/round0211/RESULTS-HYBRID.md:148]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_FS_TAKE_BLOCK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 7540,
+     "backend": "cuda-hip",
+     "fn": "env_int"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X21, Andgihat e6fb5aa770, MIT): ForesightSwap::take waits (cudaEventSynchronize) for a copy that is in flight instead of answering \"not there\" so the CPU computes the expert; exact; may be slower (the host waits for PCIe). Needs the foresight swap (STRATA_FS_SLOTS). [engine/src/core/expert_source.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_FS_VERIFY",
@@ -31601,6 +31751,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MSG_CKPT_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 604,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless N > 0 (LEADS.md Part X X8, Xananthium f86b18302c, MIT): a prompt read also checkpoints in front of its last message (the <|im_start|> before the turn boundary) when that message is at most N tokens and the prefix at least 8192, on every layout (a layer split too), as an ordinary checkpoint; unset = STRATA_CACHE_MESSAGE_BOUNDARY exactly as before; exact (cache placement only). [engine/include/strata/program/message_boundary.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_MTP_BATCH",
    "backends": [
     "cuda-hip",
@@ -33449,6 +33628,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_NO_PCIE_PASS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 593,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1 (LEADS.md Part X X5, tka3220 5fe026bf88, MIT): --pcie-frac 0 and STRATA_PCIE_OFF=1 together, so a preset with no --pcie-frac gets a PCIe share of 0 and verify windows without the PCIe pass (the refusals of STRATA_PCIE_OFF still apply); LOSSY-small (the CPU computes every miss), quality_gate.py before any use. [engine/include/strata/program/pcie_pass.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_NO_Q50_512",
    "backends": [
     "cpu"
@@ -34629,6 +34837,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PARK_BOUNCE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_snapshot.cpp",
+     "line": 270,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/conversation_snapshot.cpp",
+     "line": 554,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X12, QuinnData 80aa020223, MIT): a park's device -> pageable-host K/V copy goes through two pinned 4 MiB buffers (DMA of one chunk beside the host memcpy of the one before) and the park buffer's zero fill is skipped; exact (same bytes). [engine/include/strata/core/park_bounce.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_PARK_COPY_THREADS",
    "backends": [
     "cuda-hip"
@@ -34693,6 +34936,35 @@
    "note": "PR #6546: parallel host memcpy for conversation park/restore",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_NOFILL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_snapshot.cpp",
+     "line": 553,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X13, tka3220 5fe026bf88, MIT): the park's K/V buffers are resized without the zero fill (the copy writes every byte from `keep` on; a failed copy discards the image); exact (same bytes). [engine/src/core/conversation_snapshot.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PARK_SEGPOOL_MIB",
@@ -48307,6 +48579,35 @@
    "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.40.1",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_THP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/pinned.cu",
+     "line": 614,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X10, ElXreno 2ec8d23b87, MIT, Linux): the resident RAM copy of the experts is a 2 MiB aligned posix_memalign block asked for transparent huge pages (the expert arena's own rule: STRATA_NO_ARENA_THP, THP always / madvise, free-block check, STRATA_ARENA_THP forces) and registered, instead of a cudaHostAlloc block; exact (the same bytes, fewer TLB misses). [engine/include/strata/core/resident_thp.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_RING_BYTES",
