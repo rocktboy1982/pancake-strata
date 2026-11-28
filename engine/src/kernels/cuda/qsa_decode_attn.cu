@@ -243,7 +243,9 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     __shared__ __align__(16) float sq[G][HD];     // 12 KB: this KV head's query heads
     __shared__ float sp[G][CHUNK_];               // scores, then probabilities
     __shared__ long long srow[CHUNK_];            // pool row of each cell (page, kv head, slot)
-    const int n_ids = __ldg(step + kStepWidth);
+    int n_ids = __ldg(step + kStepWidth);
+    // X15: a 128-cell grid can reach past the selection's capacity (cap 2112 = 33 x 64 is not a multiple of 128): never read ids beyond the row
+    if constexpr (CHUNK_ != CHUNK) { if (cap > 0 && n_ids > cap) n_ids = cap; }
     const int chunk = chunk_ov >= 0 ? chunk_ov : (int) blockIdx.x, kvh = blockIdx.y;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
     const int c0 = chunk * CHUNK_;
@@ -1939,7 +1941,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     if (kv_mode == 1 && attn_v3_on()) split_blocks1 = 0;
 #endif
     if (cw == 128) {   // X15
-#define STRATA_ATTN_W128(M) attn_chunk_kernel<M, false, false, false, 128><<<grid, THREADS, 0, st>>>(q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0)
+#define STRATA_ATTN_W128(M) attn_chunk_kernel<M, false, false, false, 128><<<grid, THREADS, 0, st>>>(q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, 0)
         if (kv_mode == 3) STRATA_ATTN_W128(3);
         else if (kv_mode == 2) STRATA_ATTN_W128(2);
         else if (kv_mode == 1) STRATA_ATTN_W128(1);
