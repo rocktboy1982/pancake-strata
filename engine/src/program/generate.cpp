@@ -11234,8 +11234,7 @@ int main(int argc, char** argv) {
         const bool on = strata::program::prefill_plan::no_tail_on_from(std::getenv("STRATA_PREFILL_NO_TAIL_CHUNK"));
         if (on)
             std::fprintf(stderr, "strata: STRATA_PREFILL_NO_TAIL_CHUNK=1: a prompt segment whose last chunk is %lld tokens or "
-                                 "fewer reads in one chunk fewer, no chunk above the buffers' chunk (LEADS.md S9)
-",
+                                 "fewer reads in one chunk fewer, no chunk above the buffers' chunk (LEADS.md S9)\n",
                          (long long) strata::program::prefill_plan::kNoTailMax);
         return on;
     }();
@@ -11247,8 +11246,7 @@ int main(int argc, char** argv) {
         if (tokens != seen_tokens || chunk != seen_chunk) {
             seen_tokens = tokens;
             seen_chunk = chunk;
-            std::fprintf(stderr, "strata: prefill no tail chunk: %lld tokens (cap %lld): %lld-token chunks -> %lld
-",
+            std::fprintf(stderr, "strata: prefill no tail chunk: %lld tokens (cap %lld): %lld-token chunks -> %lld\n",
                          (long long) tokens, (long long) cap, (long long) chunk, (long long) c);
         }
         return c;
