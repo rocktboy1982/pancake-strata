@@ -1,0 +1,137 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 2 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T06:45:29 prev_run_s=NA gap_s=NA rd_sect=5323749228 wr_sect=67391080 io_ticks_ms=4392406 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=18352628 mlocked_kb=64 memavail_kb=60536184 nvme_temp_c=53 compact_stall_d=NA
+STARTLOAD 2026-11-28T06:46:23 loaded 33.02 GiB at 1.01 GiB/s rate=1.01
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 36.5 s (1.00 GiB/s; stopped; waited 13.7 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 112.1 short 108.8 edit 82.2 edit 136.1 long64k 48.6/2521p 65198t longdec64k 68.3/3032p 65198t  foreign CPU 9% [('systemd', 4), ('dbus-daemon', 2), ('systemd-journal', 2)]  gpu 2555/1249 MHz 72C 242W gtt 306M cpu 2918MHz 78C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 139 s run
+  WARNING: only 4 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T06:49:53 prev_run_s=139 gap_s=264 rd_sect=5409352412 wr_sect=67391376 io_ticks_ms=4427119 d_rd_sect=85603184 d_wr_sect=296 d_io_ticks_ms=34713 cached_kb=18365612 mlocked_kb=64 memavail_kb=60516204 nvme_temp_c=51 compact_stall_d=0
+STARTLOAD 2026-11-28T06:50:48 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.25 37.5 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 109.9 short 114.6 edit 79.1 edit 142.7 long64k 47.6/2528p 65198t longdec64k 72.2/3018p 65198t  foreign CPU 10% [('kworker/1:2-events', 10), ('kworker/1:0-memcg', 7), ('kcompactd0', 6)]  gpu 2571/1249 MHz 72C 244W gtt 306M cpu 2896MHz 77C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 120 after a 140 s run
+  WARNING: only 4 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T06:54:18 prev_run_s=140 gap_s=265 rd_sect=5494906436 wr_sect=67391616 io_ticks_ms=4463779 d_rd_sect=85554024 d_wr_sect=240 d_io_ticks_ms=36660 cached_kb=18467720 mlocked_kb=64 memavail_kb=60491776 nvme_temp_c=50 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T06:55:42 loaded 33.02 GiB at 0.53 GiB/s rate=0.53
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.31 66.5 s (0.55 GiB/s; stopped; waited 13.7 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 109.6 short 88.4 edit 77.2 edit 97.1 long64k 50.9/1852p 65198t longdec64k 66.0/3042p 65198t  foreign CPU 8% [('dbus-daemon', 3), ('systemd', 3), ('systemd-logind', 2)]  gpu 2535/1249 MHz 71C 243W gtt 306M cpu 2765MHz 76C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 182 s run
+  WARNING: only 2 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T06:59:26 prev_run_s=182 gap_s=307 rd_sect=5580468484 wr_sect=67391856 io_ticks_ms=4554881 d_rd_sect=85562048 d_wr_sect=240 d_io_ticks_ms=91102 cached_kb=18378592 mlocked_kb=64 memavail_kb=60498784 nvme_temp_c=52 compact_stall_d=0
+STARTLOAD 2026-11-28T07:00:21 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.31 37.5 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-hipblaslt-desc-cache short 111.2 short 109.6 edit 80.7 edit 137.1 long64k 46.4/2563p 65198t longdec64k 68.5/3040p 65198t  foreign CPU 10% [('kworker/1:2-events', 10), ('kcompactd0', 8), ('kworker/23:1-events', 6)]  gpu 2567/1249 MHz 71C 240W gtt 306M cpu 2859MHz 77C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 140 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T07:03:51 prev_run_s=140 gap_s=265 rd_sect=5666026420 wr_sect=67392096 io_ticks_ms=4591347 d_rd_sect=85557936 d_wr_sect=240 d_io_ticks_ms=36466 cached_kb=18300616 mlocked_kb=64 memavail_kb=60504888 nvme_temp_c=51 compact_stall_d=0
+STARTLOAD 2026-11-28T07:04:47 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.27 38.4 s (0.95 GiB/s; stopped; waited 13.8 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-expert-profile  short 113.3 short 110.8 edit 78.1 edit 145.8 long64k 50.4/2546p 65198t longdec64k 72.6/3042p 65199t  foreign CPU 8% [('kcompactd0', 10), ('systemd', 1), ('kworker/0:0-events', 1)]  gpu 2586/1249 MHz 74C 246W gtt 306M cpu 2804MHz 77C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 141 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T07:08:17 prev_run_s=141 gap_s=266 rd_sect=5751580636 wr_sect=67392376 io_ticks_ms=4627676 d_rd_sect=85554216 d_wr_sect=280 d_io_ticks_ms=36329 cached_kb=18330144 mlocked_kb=64 memavail_kb=60487348 nvme_temp_c=47 compact_stall_d=0
+STARTLOAD 2026-11-28T07:09:13 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.23 38.4 s (0.94 GiB/s; stopped; waited 13.8 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-m1              short 109.0 short 117.3 edit 76.6 edit 136.8 long64k 51.7/2418p 65199t longdec64k 54.0/3031p 65199t  foreign CPU 10% [('kworker/7:2-events', 13), ('kworker/2:0-events', 13), ('kworker/17:1-events', 10)]  gpu 2586/1249 MHz 71C 242W gtt 306M cpu 3028MHz 77C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 144 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T07:12:46 prev_run_s=144 gap_s=269 rd_sect=5837168812 wr_sect=67392616 io_ticks_ms=4665472 d_rd_sect=85588176 d_wr_sect=240 d_io_ticks_ms=37796 cached_kb=18408184 mlocked_kb=64 memavail_kb=60510140 nvme_temp_c=48 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T07:14:15 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 4.81 43.1 s (0.11 GiB/s; stopped; waited 40.0 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-mmap            short 54.9 short 83.6 edit 33.4 edit 82.4 long64k 12.8/1242p 65199t longdec64k 43.4/2330p 65199t  foreign CPU 7% [('systemd', 4), ('dbus-daemon', 3), ('systemd-logind', 2)]  gpu 2261/1249 MHz 72C 175W gtt 302M cpu 2941MHz 61C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 275 s run
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T07:19:26 prev_run_s=275 gap_s=400 rd_sect=5918530116 wr_sect=67392936 io_ticks_ms=4835501 d_rd_sect=81361304 d_wr_sect=320 d_io_ticks_ms=170029 cached_kb=40998704 mlocked_kb=64 memavail_kb=60494304 nvme_temp_c=54 compact_stall_d=0
+STARTLOAD 2026-11-28T07:19:57 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-mmap-lookahead-gpu short 82.6 short 71.8 edit 46.6 edit 109.5 long64k 30.4/1932p 65199t longdec64k 53.7/2257p 65199t  foreign CPU 8% [('claude', 3), ('systemd', 2), ('dbus-daemon', 2)]  gpu 2353/1249 MHz 70C 198W gtt 302M cpu 2813MHz 63C igpu 0%/vcn 0% fclk 0
+SETTLE 120 after a 166 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T07:24:17 prev_run_s=166 gap_s=291 rd_sect=5999493180 wr_sect=67393208 io_ticks_ms=4889548 d_rd_sect=80963064 d_wr_sect=272 d_io_ticks_ms=54047 cached_kb=40780028 mlocked_kb=64 memavail_kb=60494612 nvme_temp_c=51 compact_stall_d=0
+STARTLOAD 2026-11-28T07:25:15 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 38.7 s (0.94 GiB/s; stopped; waited 13.8 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 109.8 short 114.7 edit 77.6 edit 144.4 long64k 51.0/2513p 65199t longdec64k 71.0/3032p 65199t  foreign CPU 8% [('kworker/20:2-events_freezable', 8), ('kcompactd0', 3), ('systemd', 1)]  gpu 2542/1249 MHz 71C 240W gtt 306M cpu 3005MHz 77C igpu 0%/vcn 0% fclk 0
+
+WARNING: the attempts used mix memory tiers (arena: 6 attempts (base, base-late, base-m1, plus-expert-profile, plus-hipblaslt-desc-cache, warmup); mmap: 2 attempts (plus-mmap, plus-mmap-lookahead-gpu)): compare same-tier runs only (promote.py rejects mixed-tier pairs)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                     99.0 +- 134.7  (n=2)
+                              drafts accepted 0.82
+  short  plus-hipblaslt-desc-cache    110.4 +-  10.2  (n=2)   vs base: +11.5% +- 125.8%  -> no difference
+                              drafts accepted 0.82
+  short  plus-expert-profile     112.0 +-  15.9  (n=2)   vs base: +13.2% +- 120.0%  -> no difference
+                              drafts accepted 0.84
+  short  base-m1                 113.2 +-  52.7  (n=2)   vs base: +14.3% +- 189.4%  -> no difference
+                              drafts accepted 0.83
+  short  plus-mmap                69.2 +- 182.4  (n=2)   vs base: -30.1% +- 320.3%  -> no difference
+                              drafts accepted 0.84
+  short  plus-mmap-lookahead-gpu     77.2 +-  68.6  (n=2)   vs base: -22.0% +- 66.8%  -> no difference
+                              drafts accepted 0.86
+  short  base-late               112.2 +-  31.1  (n=2)   vs base: +13.4% +- 167.5%  -> no difference
+                              drafts accepted 0.81
+  edit   base                     87.2 +- 126.5  (n=2)
+                              drafts accepted 0.94
+  edit   plus-hipblaslt-desc-cache    108.9 +- 358.4  (n=2)   vs base: +25.0% +- 266.2%  -> no difference
+                              drafts accepted 0.95
+  edit   plus-expert-profile     112.0 +- 430.2  (n=2)   vs base: +28.5% +- 348.6%  -> no difference
+                              drafts accepted 0.95
+  edit   base-m1                 106.7 +- 382.6  (n=2)   vs base: +22.4% +- 293.9%  -> no difference
+                              drafts accepted 0.95
+  edit   plus-mmap                57.9 +- 311.4  (n=2)   vs base: -33.6% +- 212.2%  -> no difference
+                              drafts accepted 0.95
+  edit   plus-mmap-lookahead-gpu     78.0 +- 399.7  (n=2)   vs base: -10.4% +- 313.6%  -> no difference
+                              drafts accepted 0.95
+  edit   base-late               111.0 +- 424.5  (n=2)   vs base: +27.4% +- 342.0%  -> no difference
+                              drafts accepted 0.95
+  long64k base                   1852.0 +-   nan  (n=1)
+  long64k plus-hipblaslt-desc-cache   2562.7 +-   nan  (n=1)   vs base: +38.4% +-  nan%  -> no difference
+  long64k plus-expert-profile    2546.1 +-   nan  (n=1)   vs base: +37.5% +-  nan%  -> no difference
+  long64k base-m1                2417.6 +-   nan  (n=1)   vs base: +30.5% +-  nan%  -> no difference
+  long64k plus-mmap              1241.5 +-   nan  (n=1)   vs base: -33.0% +-  nan%  -> no difference
+  long64k plus-mmap-lookahead-gpu   1932.2 +-   nan  (n=1)   vs base:  +4.3% +-  nan%  -> no difference
+  long64k base-late              2513.4 +-   nan  (n=1)   vs base: +35.7% +-  nan%  -> no difference
+  longdec64k base                     66.0 +-   nan  (n=1)
+  longdec64k plus-hipblaslt-desc-cache     68.5 +-   nan  (n=1)   vs base:  +3.8% +-  nan%  -> no difference
+  longdec64k plus-expert-profile      72.6 +-   nan  (n=1)   vs base: +10.0% +-  nan%  -> no difference
+  longdec64k base-m1                  54.0 +-   nan  (n=1)   vs base: -18.2% +-  nan%  -> no difference
+  longdec64k plus-mmap                43.4 +-   nan  (n=1)   vs base: -34.2% +-  nan%  -> no difference
+  longdec64k plus-mmap-lookahead-gpu     53.7 +-   nan  (n=1)   vs base: -18.6% +-  nan%  -> no difference
+  longdec64k base-late                71.0 +-   nan  (n=1)   vs base:  +7.6% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  plus-hipblaslt-desc-cache DIFFERENT text -> lossy or placement-dependent: quality gate
+  plus-expert-profile  DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-m1              DIFFERENT text -> lossy or placement-dependent: quality gate
+  plus-mmap            DIFFERENT text -> lossy or placement-dependent: quality gate
+  plus-mmap-lookahead-gpu DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +13.4%  edit +27.4%  long64k +35.7%  longdec64k +7.6%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  plus-hipblaslt-desc-cache short +4.5%  edit +9.9%  long64k +17.4%  longdec64k +0.0%  -> PROMOTE to confirm
+  plus-expert-profile  short +6.1%  edit +13.0%  long64k +16.6%  longdec64k +6.0%  -> PROMOTE to confirm
+  base-m1              short +7.1%  edit +7.7%  long64k +10.8%  longdec64k -21.2%  -> drop
+  plus-mmap            short -34.4%  edit -41.6%  long64k -43.1%  longdec64k -36.6%  -> drop
+  plus-mmap-lookahead-gpu short -26.9%  edit -21.2%  long64k -11.5%  longdec64k -21.6%  -> drop
