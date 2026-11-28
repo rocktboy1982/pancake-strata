@@ -195,6 +195,31 @@ BRANCH: `port/v0223-leads-g2`, forked from `port/v0223-leads` 1611f9b1a and reba
 
 BOX TESTS NEEDED (nothing run on the box): ctest on a box build: `qsa_split_test`, `qsa_merge_daily_parity_split_grid`, `qsa_merge_daily_parity_split_occ`, `copy_batch_test`, `decode_order_test`, `mtp_head_host_test`, `spec_block_test`, `spec_block_dev_test`, `gdn_state_f16_test`, `prefill_plan_test` (the first three need the device and print exit 77 without one; they must PASS on gfx1100). Then by the flag testing protocol: specs 370 and 371 (exact), 372 (exact rounding aside), 363 (lossy: a HIGH arm needs quality_gate.py PASS against plain v0.2.23). Before spec 373's block-verify arm, write the GPU check of `spec_block_verify_kernel` against `spec_block_dev::run_serial`.
 
+### PC lead port G6 onto v0.2.23 (branch `port/v0223-leads-g6`, forked from `port/v0223-leads` 9539ac380, 2026-11-28; owner order: code the Part X leads, then screen them per flag on the box)
+
+The ten Part X leads of LEADS.md (fork scan run 8 of 2026-11-28) assigned to this group, each checked against v0.2.23's code first. All coded as default-off switches (unset = plain v0.2.23; the register entries are spliced by hand into `terminal/data/settings-register.json`); every fork author's repository is MIT like ours, credited in README section "pancake-strata credits" (tka3220, destroyor, unimatrix099, bsorensen110, havok2-htwo, Andgihat). Ledger rows T-1590..T-1602. Specs 420-428: stock v0.2.23 base, one arm per flag, a base start every 2 arms, at most 8 arms, cases short / edit / long64k / longdec64k as spec 350; 427 is the only lossy one.
+
+| lead | switch (values) | exact / lossy | state and evidence | spec |
+|---|---|---|---|---|
+| X1 tka3220 prefill expert copy-ahead | `STRATA_PF_PREFETCH=N`, `STRATA_PF_PREFETCH_DIV=D` | exact | PORTED (T-1591); host test of the expert order, build and gfx1100 syntax only; needs a model for any run | 420 |
+| X9 bsorensen110 HIP dequant side stream | `STRATA_PF_DEQSIDE=1` | exact in design | PORTED (T-1590); 3-line gate of the CUDA route; never run on HIP by anyone | 420 |
+| X2 destroyor top-k split on HIP | `STRATA_TOPK_SPLIT=1` | exact | PORTED (T-1592); kernels shared with X3; CUDA form passes qsa_topk_parity on sm_75; HIP parity ctest not run | 421 |
+| X7 tka3220 wide top-k suffix scan | `STRATA_TOPK_WIDE_SCAN=1` or `=2` | exact | PORTED (T-1596); qsa_topk_parity on sm_75 with the wide kernel forced, ids identical | 421 |
+| X3 unimatrix099 HIP select long | `STRATA_SELECT_LONG=1` (+ `STRATA_SELECT_FUSE=0`, `STRATA_SCORES_DEC=0`, `STRATA_SP_CH`, `STRATA_SL_GRID`) | exact in design | PORTED (T-1593); gfx1100 compile shows 256 VGPR + 92 / 124 B scratch in the two scorer kernels (the first thing the screen prices); parity ctests not run | 422 |
+| X4 tka3220 pick_rows | `STRATA_VERIFY_PICK=1`, `STRATA_DRAFT_PICK=1` | exact ids | PORTED (T-1594); NOT closed: `argmax_rows_wanted()` is false on gfx1100 (gfx12 only), so the stock pick is the one-block kernel; verify_parity PASS on sm_75 | 423, 424 |
+| X6 tka3220 GDN a/b in LDS | `STRATA_GDN_AB_LDS=1` (1-2 tokens) or `=3..6` | bitwise | PORTED (T-1595), HIP only; spills from 4 tokens on gfx1100 (372 B at 4, 1000 B at 6 tokens) | 423 |
+| X15 bsorensen110 merge unroll | `STRATA_ATTN_MERGE_U=4` or `=8` (with `STRATA_ATTN_MERGE_V2=1`) | bitwise | PORTED (T-1597); 1168 cases bit-identical on sm_75 | 425 |
+| X15 bsorensen110 lane-cell batch | `STRATA_ATTN_LANECELL_BATCH=1` (with `STRATA_ATTN_LANECELL=1`) | bitwise | PORTED (T-1598); batch windows only, expect INERT | 426 |
+| X15 bsorensen110 128-cell chunks | `STRATA_ATTN_CHUNK_WIDTH=128` (renamed from `STRATA_ATTN_CHUNK`) | LOSSY | PORTED on the plain chunk kernel only (T-1599); within 2e-6 of the 64-cell output on 1168 cases; quality gate first | 427 |
+| X19 havok2-htwo GR down prefetch | `STRATA_GR_DOWN_PF=2` or `=3` | bitwise | PORTED (T-1600); 137 to 213 VGPR, no scratch | 426 |
+| X20 Andgihat Viterbi selector | `STRATA_DF2_VITERBI=1` (the fork has it on) | exact output | PARTLY PORTED (T-1601); the tree-attention verification and `--caddtree` NOT ported (about 1,900 diff lines, needs DFlash2 weights and a GPU, different record_window) | 428 |
+
+Not coded: the tree verification of X20 (above). Not assigned to this group: X5, X8, X10-X14, X16-X18, X21-X23 of LEADS.md Part X.
+
+RENAMES / ADAPTATIONS: `STRATA_ATTN_CHUNK` -> `STRATA_ATTN_CHUNK_WIDTH` (v0.2.23 uses the first as a macro name); `STRATA_GDN_AB_LDS` takes the widest window (1 = two tokens) because the kernel spills on gfx1100; `STRATA_DF2_VITERBI` is off (the fork turned it on); the Viterbi kernel uses df2_wave_sum; `STRATA_TOPK_SPLIT` on HIP is opt-in (=1) while the CUDA default for Turing is unchanged; the fork's `STRATA_PF_PREFETCH` gfx906 warm-up hunk and every docs / bench-results file of the fork commits were not carried.
+
+BOX TESTS NEEDED (nothing run on the box): ctest `qsa_scores_gfx1100_dec`, `qsa_scores_gfx1100_dec_fuse`, `qsa_scores_gfx1100_topk_split` (HIP only, bitwise), `gdn_parity_ab_lds`, `gr_parity_down_pf2`, `gr_parity_down_pf3`, `verify_parity`, `qsa_topk_parity_wide_scan1`, `qsa_topk_parity_wide_scan2`, `qsa_merge_daily_parity_merge_u4`, `_merge_u8`, `_chunk128_ref` then `_chunk128` (the two need `STRATA_ATTN_V3` unset on gfx1100), `batch_rows_parity_lanecell_batch`, `dflash2_select_test`, `dflash2_select_viterbi`, `prefill_expert_rank_test`, `gemm_dequant_side_parity` (with `STRATA_PF_DEQSIDE=1`), then specs 420 to 428 by the flag testing protocol (screen run 1, HIGH >= 2% any case, rescreen run 2, two-run verdict). 427 needs `quality_gate.py` for a HIGH arm. 424 needs the MTP head. Run the census (`ABTEST_DISPATCH_REPORT=1`) beside 426 to mark the lane-cell batch arm INERT.
+
 ## 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):

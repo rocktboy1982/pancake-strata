@@ -1721,6 +1721,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_CHUNK_WIDTH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1501,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 128 (LEADS.md Part X X15, bsorensen110 6b15173569, MIT; renamed from STRATA_ATTN_CHUNK): decode attention with 128-cell chunks where the plain chunk kernel runs; LOSSY (the partial softmax groups 128 cells; quality_gate.py first). [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ATTN_DAILY",
    "backends": [
     "cuda-hip"
@@ -1884,6 +1913,64 @@
    "note": "[auto] on by default for some GPU architectures only (gfx12 src/core/arch_defaults.cpp:51=1; gfx1151 src/core/arch_defaults.cpp:81=1); opt-in elsewhere; the variable overrides it",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_LANECELL_BATCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1828,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X15, bsorensen110 5a215b678d, MIT): with STRATA_ATTN_LANECELL=1 a batch window's rows run one launch of the lane-cell rows kernel instead of one launch a row; bitwise. [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_ATTN_MERGE_U",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1418,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 4 or 8 (LEADS.md Part X X15, bsorensen110 29a79c756f, MIT): the staging width of attn_merge_v2_kernel (default 16); only with STRATA_ATTN_MERGE_V2=1; bitwise. [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_ATTN_MERGE_V2",
@@ -7196,6 +7283,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DF2_VITERBI",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/dflash2.cu",
+     "line": 2100,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X20, Andgihat 2f7fc48aa4, MIT; the fork has it on by default): DFlash2's candidate selector takes the globally best path through the 16 candidates of each step (Viterbi) instead of the best one at each step; only the drafts change (the verify checks them); the tree-attention verification of the same fork is not ported. [engine/src/kernels/cuda/dflash2.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_DF2_WAITCOMMIT",
    "backends": [
     "cuda-hip"
@@ -7958,6 +8074,35 @@
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_DRAFT_PICK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/verify_kernels.cu",
+     "line": 1216,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X4, tka3220 5fe026bf88, MIT): the MTP draft step's argmax and top-token probability in one launch of 128 blocks a row (pick_rows), and its row copy over many blocks; the pick is bitwise the one-block argmax's, the probability sums in another order. Existing multi-block forms: STRATA_ARGMAX_ROWS=1 with STRATA_MULTI_BLOCK_ARGMAX=1. [engine/src/kernels/cuda/verify_kernels.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_DRAFT_TIMING",
@@ -10478,6 +10623,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_GDN_AB_LDS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/verify_kernels.cu",
+     "line": 1428,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set (LEADS.md Part X X6, tka3220 5fe026bf88, MIT; HIP only): the GDN a/b projection with the window's activations staged in LDS, 8 rows per 256-thread block (n_embd 2560); 1 = windows of 1-2 tokens (gfx1100 spills from 4 tokens on, ROCm 10.2), N = 3..6 up to N tokens; bitwise the same gate and beta. [engine/src/kernels/cuda/verify_kernels.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_GDN_CHUNK",
    "backends": [
     "cuda",
@@ -12682,6 +12856,35 @@
    "note": "[reviewed] Code says opt-in, bitwise; only a combined-flags slowdown, no explicit not-shipped verdict. [src/kernels/cuda/fused_gr.cu:1641]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_GR_DOWN_PF",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/fused_gr.cu",
+     "line": 1484,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 2 or 3 (LEADS.md Part X X19, Xananthium 88f62d4cf5 via havok2-htwo, MIT): the staged hyper-connection down projection keeps 2 or 3 weight tiles in flight (1..6-token launches without token groups); bitwise. [engine/src/kernels/cuda/fused_gr.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_GR_DOWN_SLICED",
@@ -34572,6 +34775,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PARITY_FUSE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/qsa_scores_gfx1100_parity.cpp",
+     "line": 225,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "kernels/cuda",
+   "note": "test only (qsa_scores_gfx1100_parity --dec, LEADS.md Part X X3): the candidate is qsa_block_select_long, the fused scorer + pick. [engine/src/kernels/qsa_scores_gfx1100_parity.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PARITY_PLAINTOPK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/qsa_scores_gfx1100_parity.cpp",
+     "line": 135,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "kernels/cuda",
+   "note": "test only (qsa_scores_gfx1100_parity --dec, LEADS.md Part X X2): the candidate pick is qsa_block_topk itself (STRATA_TOPK_SPLIT=1 routes it through the split kernels). [engine/src/kernels/qsa_scores_gfx1100_parity.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_PARK_ASYNC",
    "backends": [
     "cuda",
@@ -35959,6 +36220,35 @@
    "note": "code_default=0 in engine/src/prefill/dense_fp4_tc.cu:392; opt-in Blackwell FP4 dense prefill tensor-core path",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_DEQSIDE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 1044,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X9, bsorensen110 f259e0a6f3, MIT): HIP prefill opts into the dequant-on-a-side-stream double-buffer route (CUDA has it as STRATA_DEQUANT_SIDE); exact in design (same dequant and GEMM kernels, ordered by events), never run on HIP by the author. [engine/src/prefill/gemm.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PF_DM16",
@@ -38427,6 +38717,64 @@
    "note": "In a build without llama.cpp's MMQ that loads the plain Q2_0 pack (not a native pack) on a discrete CUDA card, prompt chunks of 1,536 tokens or more are read by the streamed walk on the fused kernels, with or without the CPU prefill share. Before, the share's limit (3,072 tokens) was the floor although the share takes no experts of that pack, and below it each routed expert ran on the dequantize + FP16 path (a 1,567-token tail chunk of a 20,000-token prompt: about 0.95 s). The plain pack's own floor of 64 tokens was measured on an integrated GPU; on a discrete card it streams every expert for every chunk (256 tokens: 2.07 times slower). Measured on one RTX 5070 on PCIe 4.0 x16 only. =0 is the old rule on every class. Integrated cards, HIP builds, a build with MMQ and the native packs are unchanged. src/prefill/prefill.cpp plain_discrete_floor_now, include/strata/prefill/plain_floor_rule.hpp.",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_PREFETCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 768,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless N > 0 (LEADS.md Part X X1, tka3220 5fe026bf88, MIT): a prefill chunk below the stream-all size (the staged walk) copies up to N (clamped 0..448) of each layer's non-resident experts, most used first by the --expert-profile ranking, into slots of their own at the layer's start, so the copies run under the layer's attention half; a prefetched expert the routing picks is read from its slot; exact (the same blobs reach the same kernels); needs --expert-profile and pinned expert blobs. [engine/src/prefill/prefill.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PF_PREFETCH_DIV",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 777,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "with STRATA_PF_PREFETCH: one prefetched expert per DIV chunk tokens (default 32, at least 16, at most STRATA_PF_PREFETCH); ignored without it. [engine/src/prefill/prefill.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PF_Q8D_F16",
@@ -49354,6 +49702,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SCORES_DEC",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 1417,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "rollback",
+   "owner": "core",
+   "note": "rollback inside STRATA_SELECT_LONG=1 on HIP (LEADS.md Part X X3, unimatrix099 a96600d40f): 0 keeps qsa_block_scores's kernels for the long-context decode select instead of the thread-per-key-block scorer (the same score bits). [engine/src/kernels/cuda/qsa_select.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_SCORES_DX",
    "backends": [
     "cuda",
@@ -49661,6 +50038,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SELECT_FUSE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 3623,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "rollback",
+   "owner": "core",
+   "note": "rollback inside STRATA_SELECT_LONG=1 on HIP (LEADS.md Part X X3, unimatrix099 cfcab9f32e): 0 makes the scorer and the split pick two calls (eight launches) instead of four fused launches; the same scores and ids. [engine/src/kernels/cuda/qsa_select.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_SELECT_GEMM",
    "backends": [
     "sycl"
@@ -49767,7 +50173,7 @@
    "last_date": "2026-11-22",
    "status": "opt-in",
    "owner": "core",
-   "note": "[auto] documented for users (docs/OLDER_GPUS.md:183), 1 more",
+   "note": "[auto] documented for users (docs/OLDER_GPUS.md:183), 1 more; HIP (gfx11): the long-context decode scorer, split pick and fused select kernels (LEADS.md Part X X3, unimatrix099 a96600d40f / cfcab9f32e, MIT) run under it",
    "retire_after": "",
    "retired_in": ""
   },
@@ -50960,6 +51366,35 @@
    "note": "[reviewed] #5866, opt-in (off by default): =1 with STRATA_SLOT_READ=1: a slot that is the only one of its group that runs reads its turn in windows of 8 rows instead of its draft rows. Measured on 2x RTX A4000, IQ3_XXS, two 60K-token conversations taking turns, 4 interleaved rounds: first token of a later turn 12.13 -> 10.45 s (-13.9%, 4 of 4 rounds), read 42.0 -> 48.6 tokens/s, same tokens. A turn read through the main sessions took 2.29 s there, so the slot read itself stays opt-in.",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SL_GRID",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 1411,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "core",
+   "note": "tuning inside STRATA_SELECT_LONG=1 on HIP (LEADS.md Part X X3): the most CTAs of the decode scorer, default 48 (0: one CTA per 256 key blocks). [engine/src/kernels/cuda/qsa_select.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_SM120_PERF",
@@ -53373,6 +53808,35 @@
    "note": "[auto] documented for users (docs/MULTI_GPU.md:171)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SP_CH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 2913,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "core",
+   "note": "tuning inside STRATA_SELECT_LONG=1 on HIP (LEADS.md Part X X3): key blocks per CTA of the split pick, a multiple of 256, default 1024. [engine/src/kernels/cuda/qsa_select.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_SSD_GBPS",
@@ -56482,6 +56946,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_TOPK_REF",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/qsa_scores_gfx1100_parity.cpp",
+     "line": 132,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "research",
+   "owner": "kernels/cuda",
+   "note": "test only (qsa_scores_gfx1100_parity, LEADS.md Part X X3): the reference ids come from the original radix kernel (qsa_block_topk_ref) instead of qsa_block_topk. [engine/src/kernels/qsa_scores_gfx1100_parity.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_TOPK_REG_MIN_BLOCKS",
    "backends": [
     "hip"
@@ -56598,7 +57091,7 @@
    "last_date": "2026-11-17",
    "status": "rollback",
    "owner": "kernels/cuda",
-   "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.45",
+   "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.45; HIP (gfx11): opt-in, =1 runs the split top-k kernels in qsa_block_topk (LEADS.md Part X X2, destroyor 2ddb4a58d3, MIT; unset or 0: the plain kernels)",
    "retire_after": "",
    "retired_in": ""
   },
@@ -56645,6 +57138,35 @@
    "note": "[auto] on unless set to 0 (src/kernels/cuda/qsa_select.cu:2979); rollback wording at docs/TROUBLESHOOTING.md:253; name first appears in v0.1.40.1",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_TOPK_WIDE_SCAN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 3447,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 or 2 (LEADS.md Part X X7, tka3220 5fe026bf88, MIT): the wide top-k kernel takes each radix digit by a parallel suffix scan instead of thread 0 walking 256 bins; 2 also keeps the first 16 keys of each thread in registers; the same ids. [engine/src/kernels/cuda/qsa_select.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_TQP_AVX2_FAST",
@@ -58656,6 +59178,35 @@
    "note": "[reviewed] SYCL setting with several release-note fixes; user-visible. [release-v0.1.43.1.md:28]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_VERIFY_PICK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 3289,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X4, tka3220 5fe026bf88, MIT): the verify window's greedy pick through pick_rows (many blocks a row; bitwise the argmax). [engine/src/core/verify.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_VERIFY_PIPE",

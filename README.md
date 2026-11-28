@@ -246,6 +246,18 @@ Licence: MIT, like upstream (`LICENSE`: Copyright (c) 2026 Niko1221 and the Stra
   `COMBINE_CPU`, `WAIT_FUSE`, `ROUTE_PUBLISH`); commits are listed in README-PANCAKE.md section 5.
 - **jmnargi** (Strata-V100, MIT; upstream PR 3545): the verify-window expert cap that `STRATA_VERIFY_ECAP` adapts.
 - **miskahm** (upstream commit `7984688e3`): the gfx1100 hipBLASLt 100401 table.
+- **tka3220** (Strata-MI100, MIT, commit `5fe026bf88`): the prefill expert copy-ahead behind `STRATA_PF_PREFETCH`, the many-block
+  argmax + top-probability pick behind `STRATA_DRAFT_PICK` / `STRATA_VERIFY_PICK`, the LDS GDN a/b projection behind
+  `STRATA_GDN_AB_LDS` and the suffix-scan top-k digit behind `STRATA_TOPK_WIDE_SCAN` (code ported by hand onto v0.2.23; LEADS.md Part X X1, X4, X6, X7).
+- **destroyor** (Strata, MIT, commit `2ddb4a58d3`): `STRATA_TOPK_SPLIT` on HIP (the split top-k compiled for gfx11; LEADS.md Part X X2).
+- **unimatrix099** (Strata, MIT, commits `a96600d40f`, `cfcab9f32e`): the HIP kernels of `STRATA_SELECT_LONG` (decode scorer, split pick,
+  fused select; LEADS.md Part X X3).
+- **bsorensen110** (Strata, MIT, commits `f259e0a6f3`, `29a79c756f`, `5a215b678d`, `6b15173569`): `STRATA_PF_DEQSIDE` (the HIP gate),
+  `STRATA_ATTN_MERGE_U` and `STRATA_ATTN_LANECELL_BATCH` (code), and the 128-cell decode chunk behind `STRATA_ATTN_CHUNK_WIDTH` (the idea,
+  rewritten onto v0.2.23's attention kernels; LEADS.md Part X X9, X15).
+- **havok2-htwo** (Xananthium/Strata-Concurrent, MIT, commit `88f62d4cf5`): `STRATA_GR_DOWN_PF` (LEADS.md Part X X19).
+- **Andgihat** (Strata-Extended, MIT, commit `2f7fc48aa4`): the Viterbi candidate selector behind `STRATA_DF2_VITERBI` (LEADS.md Part X X20; the
+  tree-attention verification of the same fork is not ported).
 - **bramvanoploo** (strata-performance-setup, MIT): the list of host settings behind `host_tune.sh` (no code copied).
 - **jesdga95** (basalt, MIT), **merbanan** (upstream PRs 4040, 4039) and Niko1221's commits `9d3c8c366`, `03627326d`: the grammar path,
   the 16-row windows and `--lookup-max-t`, ported onto `updated-strata-rdna3`.
