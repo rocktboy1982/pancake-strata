@@ -1,4 +1,5 @@
 #include "strata/core/logit_bias.hpp"
+#include "strata/program/pcie_pass.hpp"
 #include "strata/program/batch_window_rows.hpp"
 #include "strata/program/grammar/guard.hpp"   // pancake --grammar on (TEST_LEDGER.md T-315)
 // src/program/generate.cpp - P2.S6: `strata generate`.
@@ -585,6 +586,11 @@ bool slot_copy_batchsync_env() {
         const char* v = std::getenv("STRATA_SLOT_COPY_BATCHSYNC");
         return v && v[0] != '0';
     }();
+    return on;
+}
+// STRATA_NO_PCIE_PASS=1 (read once; off by default, lossy-small): --pcie-frac 0 and STRATA_PCIE_OFF=1 together, see main()
+bool no_pcie_pass_env() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_NO_PCIE_PASS"); return v != nullptr && std::atoi(v) == 1; }();
     return on;
 }
 // STRATA_MSG_CKPT_TAIL=N (read once; off by default): a prompt read also checkpoints in front of its last message (the
@@ -4811,6 +4817,13 @@ int main(int argc, char** argv) {
     // prompt path (each stage's prompt path has its own buffers).
     // --pcie-frac given: that one share is every stage's (the stages' own link probes are skipped), so a split over
     // a fast and a slow link cannot set the two apart from the command line (#485)
+    // STRATA_NO_PCIE_PASS=1 (LEADS.md Part X X5, tka3220 5fe026bf88, MIT; opt-in, LOSSY-small: the CPU computes every miss, as with a PCIe share
+    // of 0): v0.2.23 already drops the PCIe pass from the verify windows with an explicit --pcie-frac 0 and STRATA_PCIE_OFF=1; this switch
+    // is those two together (pcie_pass.hpp), so a preset that does not give --pcie-frac gets them too (quality_gate.py before any use).  The
+    // refusals of STRATA_PCIE_OFF below (layer split, helper GPUs, --batch, PcieAuto ...) still apply and say why.
+    const strata::program::PciePassRequest pcie_pass =
+        strata::program::pcie_pass_request(no_pcie_pass_env(), std::getenv("STRATA_PCIE_OFF"), o.pcie_frac);
+    o.pcie_frac = pcie_pass.pcie_frac;
     const bool pcie_given = o.pcie_frac >= 0.0;
     std::vector<int64_t> split_at;
     std::vector<int> split_devs;
@@ -15210,7 +15223,7 @@ int main(int argc, char** argv) {
         // no layer split, peer or helper GPUs, --spec-split, --adapt-async, --pipeline-windows, --batch, ADAPT_OVERLAP);
         // and the plan sink makes the pool refuse any PCIe group (GpuPlanSink::no_pcie) whatever happens later.
         // Refused otherwise, with the reason.  Before the first window: the graphs are captured with it.
-        if (const char* po = std::getenv("STRATA_PCIE_OFF"); po != nullptr && std::atoi(po) != 0) {
+        if (pcie_pass.pcie_off) {
             const char* why = !pcie_given || o.pcie_frac != 0.0 ? "it needs an explicit --pcie-frac 0"
                             : o.pcie_frac_auto || pcie_auto.on ? "PcieAuto refines the share"
                             : ver.pcie_balance_on() ? "STRATA_PCIE_BALANCE is on"
@@ -24965,7 +24978,7 @@ int main(int argc, char** argv) {
         // pancake STRATA_PCIE_OFF=1 (opt-in, exact; the serve loop's rule above): an explicit --pcie-frac 0 on one GPU, no PCIe
         // balance, the plain windows upstream's device-hit rule asks for (fetch_off); pcie_num stays 0 in this loop, and the plan
         // sink refuses any PCIe group (GpuPlanSink::no_pcie).  Before the first window.
-        if (const char* po = std::getenv("STRATA_PCIE_OFF"); po != nullptr && std::atoi(po) != 0) {
+        if (pcie_pass.pcie_off) {
             const char* why = !pcie_given || o.pcie_frac != 0.0 ? "it needs an explicit --pcie-frac 0"
                             : o.pcie_frac_auto ? "PcieAuto refines the share"
                             : ver.pcie_balance_on() ? "STRATA_PCIE_BALANCE is on"

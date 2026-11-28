@@ -63,6 +63,10 @@ struct ForesightSwap {
     // counters (dispatch thread)
     uint64_t hits = 0, copies = 0, busy = 0, over_budget = 0, pending = 0, predicted = 0;   // (under smu_)
     bool verify = false;                     ///< STRATA_FS_VERIFY=1: read every landed slot back and compare (slow, tests)
+    /// STRATA_FS_TAKE_BLOCK=1 (LEADS.md Part X X21, Andgihat e6fb5aa770, MIT; off by default): take() waits for a copy that is in flight
+    /// (cudaEventSynchronize) instead of answering "not there" so the CPU computes the expert.  May be slower: the host waits for PCIe.
+    bool block_take = false;
+    uint64_t blocked = 0;                    ///< takes that waited for a copy in flight (under smu_)
     uint64_t verify_ok = 0, verify_bad = 0;
     uint64_t dropped = 0;                    ///< slots dropped because an exchange moved their expert's bytes (under smu_)
     static constexpr int16_t kHeld = -2;     ///< `where`: an exchange is moving this expert's bytes, no copy now (#2134)

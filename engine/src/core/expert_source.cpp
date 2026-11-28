@@ -7389,7 +7389,11 @@ bool ForesightSwap::take(int64_t layer, int32_t expert, unsigned long long& ptr)
     Slot& sl = slot[(size_t) (layer * slots + s)];
     if (!sl.ready) {
         if (!sl.loading || !sl.issued.load(std::memory_order_acquire)) { ++pending; return false; }
-        const cudaError_t q = cudaEventQuery((cudaEvent_t) sl.ev);
+        cudaError_t q = cudaEventQuery((cudaEvent_t) sl.ev);
+        if (q == cudaErrorNotReady && block_take) {   // STRATA_FS_TAKE_BLOCK: the copy is in flight; wait for it instead of the CPU fallback
+            q = cudaEventSynchronize((cudaEvent_t) sl.ev);
+            if (q == cudaSuccess) ++blocked;
+        }
         if (q != cudaSuccess) {
             if (q != cudaErrorNotReady) cudaGetLastError();
             ++pending;
@@ -7533,6 +7537,7 @@ ForesightSwap* foresight_swap_from_env(int64_t layers, int64_t experts, const st
     f->admit = env_int("STRATA_FS_ADMIT", 1, 1);
     f->depth = env_int("STRATA_FS_DEPTH", 4, 2);
     f->verify = env_int("STRATA_FS_VERIFY", 0, 0) != 0;
+    f->block_take = env_int("STRATA_FS_TAKE_BLOCK", 0, 0) == 1;
     std::string err;
     if (!f->init(std::min(slots, 64), layers, experts, card_of_layer, devices, err)) {
         std::fprintf(stderr, "strata serve: foresight swap: %s - swap space off\n", err.c_str());

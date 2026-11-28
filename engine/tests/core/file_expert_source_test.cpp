@@ -1065,6 +1065,69 @@ void test_foresight_exchange(bool two_phase) {
     src.close();
 }
 
+// STRATA_FS_TAKE_BLOCK (LEADS.md Part X X21): with block_take a take() of a slot whose copy is in flight waits for it and serves the
+// bytes; the polling take() (the default) may answer "not there" for the same slot and counts it as pending, never a wrong byte.
+void test_foresight_take_block() {
+    using namespace strata::core;
+    using namespace strata::kernels::cpu;
+    TempDirectory dir;
+    std::string err;
+    require(expert_layout_load(dir.path.string(), 1, 4, err), err);
+    const size_t bytes = (size_t) BLOB;
+    std::vector<std::vector<uint8_t>> truth(4, std::vector<uint8_t>(bytes));
+    {
+        std::ofstream out(dir.path / "experts.bin", std::ios::binary);
+        for (size_t e = 0; e < truth.size(); ++e) {
+            for (size_t i = 0; i < bytes; ++i) truth[e][i] = (uint8_t) ((i * 97u + e * 53u) ^ (i >> 7));
+            out.write((const char*) truth[e].data(), (std::streamsize) bytes);
+        }
+        require((bool) out, "fixture write failed");
+    }
+    FileExpertSource src;
+    ExpertCache cache;
+    require(src.open(dir.path.string(), 1, 4, err), err);
+    require(cache.open(1, 1, 4, BLOB, err), err);
+    {
+        const int slot = cache.admit(0, 3);
+        require(slot >= 0 && cache.fill_slot_blocking(slot, truth[3].data(), err), err);
+    }
+    const std::vector<std::pair<int32_t, int32_t>> rank{{0,0},{0,1},{0,2},{0,3}};
+    require(src.pin_cache_complement(cache, err, true, {}, -1, 0, 3 * bytes, &rank), err);
+    require(src.pinned(0, 0), "expert 0 is not in the pinned RAM copy");
+    int dev = 0;
+    cudaGetDevice(&dev);
+    for (int mode = 0; mode < 2; ++mode) {
+        ForesightSwap fs;
+        require(fs.init(2, 1, 4, {0}, {dev}, err), err);
+        fs.block_take = mode == 1;
+        src.set_foresight_swap(&fs);
+        unsigned long long ptr = 0;
+        bool served = false;
+        for (int e : {0, 1, 2}) {
+            fs.note_miss(&src, 0, e);
+            // wait for the fill thread to issue the copy (the slot is `loading` and `issued`), then take at once
+            for (int i = 0; i < 2000 && !served; ++i) {
+                served = fs.take(0, e, ptr);
+                if (served || mode == 0) break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            if (!served && mode == 0)   // polling mode: keep asking until it lands, as the engine's next round would
+                for (int i = 0; i < 5000 && !served; ++i) { served = fs.take(0, e, ptr); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+            require(served, "the copy never landed");
+            std::vector<uint8_t> back(bytes);
+            require(cudaMemcpy(back.data(), (const void*) ptr, bytes, cudaMemcpyDeviceToHost) == cudaSuccess && back == truth[e],
+                    "a taken slot does not hold the expert's bytes");
+            served = false;
+            fs.completed.fetch_add(8);   // the slot may be reused by the next expert
+        }
+        require(mode == 1 || fs.blocked == 0, "the polling take() never blocks");
+        std::cout << "foresight take (" << (mode ? "block" : "poll") << "): pending " << fs.pending << " blocked " << fs.blocked
+                  << ": PASS\n";
+        src.set_foresight_swap(nullptr);
+    }
+    src.close();
+}
+
 // STRATA_RAM_ADAPT: an expert read from the file takes the RAM place of another of its layer.
 void test_replace_resident(bool pin) {
     using namespace strata::core;
@@ -1191,6 +1254,7 @@ int main(int argc, char** argv) {
             test_rotating_source(true, false);
             test_foresight_exchange(false);
             test_foresight_exchange(true);
+            test_foresight_take_block();
             test_replace_resident(true);
             test_replace_resident(false);
         }
