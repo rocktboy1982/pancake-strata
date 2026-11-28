@@ -233,6 +233,10 @@ RENAMES / ADAPTATIONS: `STRATA_ATTN_CHUNK` -> `STRATA_ATTN_CHUNK_WIDTH` (v0.2.23
 
 BOX TESTS NEEDED (nothing run on the box): ctest `qsa_scores_gfx1100_dec`, `qsa_scores_gfx1100_dec_fuse`, `qsa_scores_gfx1100_topk_split` (HIP only, bitwise), `gdn_parity_ab_lds`, `gr_parity_down_pf2`, `gr_parity_down_pf3`, `verify_parity`, `qsa_topk_parity_wide_scan1`, `qsa_topk_parity_wide_scan2`, `qsa_merge_daily_parity_merge_u4`, `_merge_u8`, `_chunk128_ref` then `_chunk128` (the two need `STRATA_ATTN_V3` unset on gfx1100), `batch_rows_parity_lanecell_batch`, `dflash2_select_test`, `dflash2_select_viterbi`, `prefill_expert_rank_test`, `gemm_dequant_side_parity` (with `STRATA_PF_DEQSIDE=1`), then specs 420 to 428 by the flag testing protocol (screen run 1, HIGH >= 2% any case, rescreen run 2, two-run verdict). 427 needs `quality_gate.py` for a HIGH arm. 424 needs the MTP head. Run the census (`ABTEST_DISPATCH_REPORT=1`) beside 426 to mark the lane-cell batch arm INERT.
 
+### Fork scan run 9 (2026-11-29, T-1661): LEADS.md Part Y
+
+Incremental update after run 8: 24 new commits in 8 forks, 5 leads (Y1-Y5), none coded. Check first, no box needed: Y2 (does our decode timer include the conversation park; a cache-on decode number may under-report) and Y1 (are the snapshot restore buffers pageable). Then Y3 (log only) and Y4 (one prefill-chunk / ctx sweep on the box). Y5 closed. The Part X leads X5, X8, X10-X14, X16-X18, X21-X23 are still not assigned.
+
 ## 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):
