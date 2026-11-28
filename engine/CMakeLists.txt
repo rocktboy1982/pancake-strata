@@ -476,6 +476,10 @@ if(STRATA_BUILD_TESTS)
   add_executable(split_walk_test tests/program/split_walk_test.cpp)
   target_include_directories(split_walk_test PRIVATE include)
   add_test(NAME split_walk_test COMMAND split_walk_test)
+  # LEADS.md Part W B99: STRATA_PLE_ADMIT_GATHER whole-prompt gather (header-only, no GPU)
+  add_executable(ple_admit_test tests/program/ple_admit_test.cpp)
+  target_include_directories(ple_admit_test PRIVATE include)
+  add_test(NAME ple_admit_test COMMAND ple_admit_test)
 
   # the prompt planner's host-memory model (#2824): header-only, no GPU
   add_executable(prefill_plan_test tests/program/prefill_plan_test.cpp)

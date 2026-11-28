@@ -51,6 +51,7 @@
 #include "strata/kernels/cpu/pool.hpp"
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/ngram.hpp"
+#include "strata/program/ple_admit.hpp"
 #include "strata/kernels/ple.hpp"
 #include "strata/kernels/native_ple_postops.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -293,6 +294,14 @@ namespace {
 // held in memory); the same floats as the host dequant, 7x fewer bytes over PCIe
 bool ple_compact_on() {
     static const bool on = [] { const char* v = std::getenv("STRATA_PLE_COMPACT"); return v != nullptr && v[0] == '1'; }();
+    return on;
+}
+// LEADS.md Part W row B99 (opt-in, the same bytes): STRATA_PLE_ADMIT_GATHER=1 gathers the PLE rows of the WHOLE prompt on one thread
+// from the top of the run on (block by block, in the chunk size: the per-chunk gather's own calls) into a prompt-sized host buffer, and a
+// chunk's gather only copies its rows out of it.  Bound: STRATA_PLE_ADMIT_GATHER_MAX_MB (1024); over it the prompt reads per chunk as
+// before and a line says so.  include/strata/program/ple_admit.hpp (rule and walk, tested by ple_admit_test).
+bool ple_admit_on() {
+    static const bool on = strata::program::ple_admit::env_on(std::getenv("STRATA_PLE_ADMIT_GATHER"));
     return on;
 }
 // STRATA_PLE_COPY_STREAM=1 (opt-in, with PLE_COMPACT): the raw rows go up on a stream of their own instead of the compute
@@ -4209,6 +4218,26 @@ struct KvaTap {
         return true;
     }
 };
+// STRATA_PLE_ADMIT_GATHER: the whole prompt's rows (token-major, `bytes_per_token` each), and how far the thread has got
+struct PleAdmit {
+    bool active = false;
+    bool compact = false;                                // the rows are raw IQ4_NL (set by the first block, before it is published)
+    size_t bytes_per_token = 0;
+    std::unique_ptr<uint8_t[]> buf;                      // not zero-filled: every byte is written by a block before it is published
+    std::vector<uint32_t> rows;
+    struct Progress {                                    // tokens [0, done) are complete in buf
+        std::mutex mu;
+        std::condition_variable cv;
+        int64_t done = 0;
+        bool fin = false;
+        void publish(int64_t end) { { std::lock_guard<std::mutex> lk(mu); done = end; } cv.notify_all(); }
+        void finish() { { std::lock_guard<std::mutex> lk(mu); fin = true; } cv.notify_all(); }
+        int64_t wait(int64_t need) { std::unique_lock<std::mutex> lk(mu); cv.wait(lk, [&] { return done >= need || fin; }); return done; }
+    } prog;
+    std::atomic<bool> stop{false};
+    std::string err;                                     // the thread's error (read after prog.wait returned short)
+    double ms = 0;
+};
 }  // namespace
 
 bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
@@ -4332,8 +4361,50 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                            (ss.ple.w.key_bf16 != nullptr || ss.ple.w.key_native_data != nullptr) &&
                            m.region_bytes / ((uint64_t) (3 * strata::kernels::NG_HC_DIM + N + 4) * 4 + (uint64_t) N * 2 + 4096) >= 64;
     const int32_t prev0[2] = {prev[0], prev[1]};
-    auto ple_gather = [&m, &ss, tokens, n, prev0, C](int64_t c0, int buf, std::string& e) -> bool {
+    // LEADS.md Part W row B99, STRATA_PLE_ADMIT_GATHER (default off: `admit.active` stays false and nothing below runs).  Declared before
+    // ple_next, which reads it: an early return waits for ple_next first, then stops and joins the admission thread.
+    PleAdmit admit;
+    std::future<bool> admit_fut;
+    struct AdmitJoin {
+        PleAdmit& a;
+        std::future<bool>& f;
+        ~AdmitJoin() { a.stop.store(true); if (f.valid()) f.wait(); }
+    } admit_join{admit, admit_fut};
+    if (ple_on && ple_admit_on() && n > 0) {
+        namespace pa = strata::program::ple_admit;
+        const bool pg0 = m.ple_pageable[0].empty(), pg1 = m.ple_pageable[1].empty();
+        // v0.2.23's table: a raw-capable IQ4_NL table answers an empty gather with true (no rows touched)
+        const bool raw_ok = ple_compact_on() && pg0 && pg1 && m.ple_raw_dev != nullptr && ss.ple.table->gather_raw_iq4nl(nullptr, 0, nullptr);
+        const uint64_t bpt = raw_ok ? (uint64_t) strata::kernels::PLE_N_HEADS * strata::kernels::PLE_ROW_BYTES : (uint64_t) N * 4;
+        const pa::Plan ap = pa::plan(true, n, bpt, pa::cap_bytes_from(std::getenv("STRATA_PLE_ADMIT_GATHER_MAX_MB")),
+                                     !ple_compact_on() || pg0 == pg1);
+        if (ap.use) {
+            try {
+                admit.buf.reset(new uint8_t[(size_t) ap.bytes]);
+                admit.active = true;
+                admit.compact = raw_ok;
+                admit.bytes_per_token = (size_t) bpt;
+            } catch (const std::bad_alloc&) {
+                std::fprintf(stderr, "strata ple admit: no host memory for the %llu MiB whole-prompt buffer: gathered per chunk\n",
+                             (unsigned long long) (ap.bytes >> 20));
+            }
+        } else {
+            std::fprintf(stderr, "strata ple admit: %s\n", ap.why.c_str());
+        }
+        if (admit.active) std::fprintf(stderr, "strata ple admit: %s\n", ap.why.c_str());
+    }
+    auto ple_gather = [&m, &ss, tokens, n, prev0, C, &admit](int64_t c0, int buf, std::string& e) -> bool {
         const int64_t T = std::min(C, n - c0);
+        if (admit.active) {
+            // STRATA_PLE_ADMIT_GATHER: this chunk's rows are in the whole-prompt buffer (or on their way): copy them into the chunk's pinned buffer
+            if (admit.prog.wait(c0 + T) < c0 + T) {
+                e = admit.err.empty() ? std::string("the PLE admission gather ended early") : admit.err;
+                return false;
+            }
+            m.ple_compact[buf] = admit.compact;
+            strata::program::ple_admit::copy_chunk(admit.buf.get(), c0, 0, T, admit.bytes_per_token, (uint8_t*) m.ple_emb_host[buf]);
+            return true;
+        }
         auto at = [&](int64_t i) { return i < 2 ? prev0[i] : (int32_t) tokens[i - 2]; };   // prev0, then the tokens
         int32_t pv[2] = {at(c0), at(c0 + 1)};
         for (int64_t t = 0; t < T; ++t) {
@@ -4356,6 +4427,36 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
     std::string ple_next_err;
     std::future<bool> ple_next;             // declared after everything it reads: an early return waits for it
     int ple_buf = 0;
+    // STRATA_PLE_ADMIT_GATHER: the whole-prompt gather starts here, ahead of everything the first chunk does
+    if (admit.active) {
+        admit_fut = std::async(std::launch::async, [&m, &ss, tokens, n, prev0, C, &admit] {
+            strata::aux_cpus::pin_current_thread();
+            namespace pa = strata::program::ple_admit;
+            struct Finish { PleAdmit::Progress& p; ~Finish() { p.finish(); } } finish{admit.prog};   // on every return
+            const auto t0 = Clock::now();
+            const size_t bpt = admit.bytes_per_token;
+            uint8_t* const base = admit.buf.get();
+            // the per-chunk gather's calls, for one block (tokens [c0, c0 + T) at dst)
+            auto block = [&](const uint32_t* rows, int64_t T, uint8_t* dst, std::string& e) -> bool {
+                if (admit.compact) {
+                    if (ss.ple.table->gather_raw_iq4nl(rows, (size_t) T, dst)) return true;
+                    e = "the PLE admission gather: the raw IQ4_NL read failed after the table answered it could";
+                    return false;
+                }
+                return ss.ple.table->gather_batch(rows, (size_t) T, (float*) dst, e);
+            };
+            auto rows_fn = [&ss](const int32_t* tok, const int32_t* pv, uint32_t* out) {
+                strata::kernels::ngram_rows(tok, pv, 1, ss.ple.consts, out);
+            };
+            const bool ok = pa::gather_prompt(tokens, n, prev0, C, (int) strata::kernels::PLE_N_HEADS, bpt, base, admit.rows, rows_fn, block,
+                                              [&admit](int64_t end) { admit.prog.publish(end); }, admit.err, &admit.stop);
+            admit.ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+            std::fprintf(stderr, "strata ple admit: %s the whole prompt's PLE rows (%lld tokens, %.0f MiB, %s) in %.1f ms\n",
+                         ok ? "gathered" : "stopped after", (long long) n, (double) ((uint64_t) n * bpt) / 1048576.0,
+                         admit.compact ? "raw IQ4_NL" : "FP32", admit.ms);
+            return ok;
+        });
+    }
 
     if (hand_in_ == nullptr) stopped_at_ = -1;
 #if defined(STRATA_HAVE_DFLASH2)
