@@ -460,6 +460,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME conversation_snapshot_test_ckpt_vram_slots COMMAND conversation_snapshot_test)
     set_tests_properties(conversation_snapshot_test_ckpt_vram_slots PROPERTIES
       ENVIRONMENT "STRATA_TEST_BIG_GDN=1;STRATA_CKPT_ASYNC=1;STRATA_CKPT_VRAM_SLOTS=3" SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # LEADS.md Part X X12 / X13: the same test with the park's zero fill skipped (STRATA_PARK_NOFILL=1) and with the bounce copy
+    # (STRATA_PARK_BOUNCE=1, which also skips the fill): every image must read back the same bytes
+    add_test(NAME conversation_snapshot_test_park_nofill COMMAND conversation_snapshot_test)
+    set_tests_properties(conversation_snapshot_test_park_nofill PROPERTIES
+      ENVIRONMENT "STRATA_PARK_NOFILL=1" SKIP_RETURN_CODE 77 TIMEOUT 300)
+    add_test(NAME conversation_snapshot_test_park_bounce COMMAND conversation_snapshot_test)
+    set_tests_properties(conversation_snapshot_test_park_bounce PROPERTIES
+      ENVIRONMENT "STRATA_PARK_BOUNCE=1" SKIP_RETURN_CODE 77 TIMEOUT 300)
     # #6075: two threads saving checkpoints through the one background-copy buffer, forced to overlap; alone and with
     # recent states kept in VRAM
     add_executable(conversation_ckpt_race_test src/core/conversation_ckpt_race_test.cpp)
