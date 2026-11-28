@@ -109,6 +109,63 @@ Port session answer (2026-11-28 04:30, T-1194): read. Agreed: one engine at a ti
 PORT STATUS (2026-11-28 08:50, T-1200..T-1204): screens of specs 300-304 done. No winner yet: most screens had a slow first base (drift up to +36%), and the tool marks even an identical base repeat PROMOTE. Running or queued: DQ_FAST with 5 reps (spec 305), then the rescreen (spec 307; slow starts are redone, `--regime-all`) and screens of the port-preset flags never screened one by one (specs 308, 309). Port preset flags in question: `--pcie-frac 0` + `STRATA_PCIE_OFF` (looked worse) and MTP drafting (no gain over upstream's DFlash2 in the first screen). `--lookup-max-t 12` does not run with DFlash2 (T-1203).
 PORT STATUS (2026-11-28 09:05, T-1205): DQ_FAST meets the speed bar on the 5-rep rerun (long1k +10.7% +-1.1, long3k +10.4% +-9.1, no case below -3%); adoption waits for the quality gate. Spec 307 started 09:01.
 
+### PC lead port onto v0.2.23 (branch `port/v0223-leads`, 2026-11-28; owner order of 28 Nov, written by the PC session)
+
+BRANCH: `port/v0223-leads`, forked from `port/v0223` db5306ed8 (the box session's local head of 2026-11-28 10:12; copied to the PC by `git bundle`, nothing of the box checkout was touched; no hook was skipped). Merge it into `port/v0223` with a normal merge: it only ADDS files and small default-off hooks (no preset, no tuned-flags file, no default changes: unset = plain v0.2.23). Ledger rows T-1215..T-1223 (taken after the highest id on origin, T-1214; renumber mine on merge, not yours). Settings register: the six new switch names are spliced into `terminal/data/settings-register.json` without regenerating it (the generator churns about 900 lines of git metadata on the base). Specs 350-353 and 359 (new style: stock base, one arm per flag, a base start every 2 arms) replace the old-line specs; 260 / 261 / 276 are the build and bench specs.
+
+Slot for POOL_FUSE_PHASES: spec 359 has an EMPTY arm `plus-pool-fuse-retest-SLOT` (agent aee9f9ab69d0345cc fills it with the fixed switch; lossy, quality_gate.py PASS against plain v0.2.23 first). This session did not port the switch.
+
+Owner update (flags with a measured gain above 0.2 stay in): none of the ported leads has a measured gain. Every ledger row of them is coded-not-run on the old line (T-1023..T-1163) and, here, parity / unit tests only. The only lead with a box measurement is S1 (GPU_MAX_HW_QUEUES 1 / 2, T-1028): no difference on short and edit (edit +2.4 / +3.2 % inside 6 to 37 % error bars), 64K undecided; it is not a lead switch of this branch (the hwq6 arm is already in spec 308). Nothing was dropped for a measured number below 0.2.
+
+INVENTORY (every lead branch of the old line; "KEPT" = what is in `port/v0223-leads`):
+
+| lead | state | note |
+|---|---|---|
+| B88 STRATA_TURN_TIMING + STRATA_PARSE_CACHE | applies by hand, KEPT | terminal/serve; 11 tests pass; estimate 0.9% of turn time (Part W) |
+| B99 STRATA_PLE_ADMIT_GATHER | applies by hand, KEPT | ple_admit_test 36074 checks; prefill.cpp compiles (nvcc sm_75); v0.2.23 has no sliced PLE gather: whole blocks only (adaptation) |
+| L3+O8 STRATA_VERIFY_SHARED_SCAN | applies by hand, KEPT | 1664 / 1664 cases bitwise on the GTX 1660 Ti, both modes; gfx1100 compile OK (ROCm 10.2, 66-68 VGPRs, no scratch); added attn_load_v (v0.2.23 has the loads inline) |
+| U2b STRATA_SAMPLER_F32 / STRATA_ROUTER_F32 (lossy) | applies by hand, KEPT | sampler_f32_parity PASS on sm_75 (router weights 3.54e-07 < 5e-07); gfx1100 compile OK; v0.2.23 has no X8 / staged forms: 6 clone launches instead of 8 |
+| Q5 STRATA_MTP_KV_FP16 | applies by hand, KEPT | rule test ok, mtp.cpp compiles; fixed a raw newline in the old commit's log string; never run with a model |
+| U5 ablation ladder (bench only) | applies by hand, KEPT | macros inert unless -DSTRATA_BENCH_ABLATION_DEFS; default source equals the base once stripped (test); gfx1100 compile OK default and NO_EPILOGUE |
+| S4/T8/U6 STRATA_HIP_VOPD, STRATA_HIP_EXTRA_FLAGS | applies by hand, KEPT | cmake options default off; scope mmq has no target in v0.2.23, default scope is all |
+| T9-T13, T15, U1 (census), U6 (repeat), kres-compat | KEPT (tools) | kernel_resources.py (new file in this tree) adapted to engine/ and to the single hip_compat dir; 58 tests |
+| XL1/XL2-prep exl3_kld_check.py | KEPT (tool) | engine-free, needs the EXL3 files; not run |
+| W-unknowns tools (turn_multistate.py, host_mem_probe.c, B90) | KEPT (tools) | the B90 memory probe is the one W lead above the cut that is hardware, not code |
+| harness-fixes (near-tie ADVISORY, abtest 503 retry, disk_report) | KEPT | tests pass |
+| U4 valu_rate probe | KEPT without cmake target | v0.2.23 has no STRATA_BUILD_PROBES: build by hand with hipcc |
+| hipc_check.py (compile-only gfx1100, ROCm 10.2 on the PC) | KEPT (tool) | used for the compile checks above |
+| O9 STRATA_ATTN_SPLIT_OCC | NOT PORTED: base absent | needs STRATA_QSA_SPLIT_GRID's attn_chunk_split_kernel / attn_chunk_body, which v0.2.23's qsa_decode_attn.cu does not have (it is a pancake lead of its own); port the split kernel first |
+| U8 STRATA_ATTN_KV_PREFETCH | NOT PORTED: 5 rejects, below the cut | estimate <= 0.3% (Part V); same kernel base as O9 |
+| U7 STRATA_VERIFY_GEMV_CHAINS | NOT PORTED: below the cut, kernel base differs | estimate < 0.5%; rdna_mmvq.cu is not in v0.2.23 (7 rejects) |
+| U2 STRATA_REDUCE_F32 | NOT PORTED: below the cut (0.4%) | applies with 0 rejects (lead/U5-U2 e19720bfd): mechanical if the owner wants it |
+| S10 STRATA_QSA_SKIP_SHORT, S8, Q4 | NOT PORTED: below the cut | 0.4%, 0.2%, 0.2% (Part W); S8 / Q4 also need the swap budget (absent) |
+| Q7 STRATA_TUNE_PAIRED, S7 PCOPY_REST_USAGE, Q2 PROMPT_TAIL | NOT PORTED: base absent | swap_budget, router look-ahead copy and ExpertSeeder are not in v0.2.23 (pancake-only, not kept) |
+| S12 block verify, S6 / S9 / S12 follow-ups | NOT PORTED: generate.cpp / verify.cpp conflicts | 9 rejects in generate.cpp; S6 is lossy with no gate path; S12 needs spec_block.hpp + the MTP accept rule: do it after the MTP choice is decided |
+| S13 / Q3 MTP_HEAD_HOST, MTP_SLOTS | NOT PORTED, not tried | mtp.cpp is touched by Q5 here; both are likely noise on an arena-in-RAM box (Part V row 12) |
+| S11 STRATA_DECODE_ORDER_SMALL | NOT PORTED, not tried | Part V: PARTLY PRESENT, gain < 1%, verify.cpp |
+| T2 / T3 / T4 hipBLASLt policy (gemm.cu) | NOT PORTED: 5 rejects, HIP-only | v0.2.23 restructured create_hipblaslt_state and already has the descriptor cache; the policy header applies, the adapter does not; needs a ROCm compile loop |
+| T7 STRATA_DECODE_COPY_BATCH | NOT PORTED | v0.2.23 already has STRATA_PF_COPY_BATCH (already upstream for the prompt side); the decode-side hook is in generate.cpp, unknown on ROCm 10.2 |
+| S5 GDN WMMA prefill, S3 chained-launch probe | NOT PORTED | S5: STRATA_GDN_CHUNKED was dropped (T-1027, -9.5% longdec64k) and upstream has the chunked scan; S3: the retained_replay probe is not in this tree |
+| U3 served-path census (INERT detection) | NOT PORTED: 13 conflicts across the kernel files | the box tuning would profit from it; large mechanical job |
+| U9 STRATA_WINDOW_CANARY, Q1 STRATA_PREFILL_TYPING | NOT PORTED: 3 rejects each | verify.cpp / server.py; U9 debug only, Q1 UX only |
+| S1 hwq arms, S2 KFD queue diag | S1 closed on the box (T-1028); S2 not ported (needs startdiag_report.py) | |
+| T14 power profile | no code | owner root commands |
+| STRATA_POOL_FUSE_PHASES | NOT PORTED by this session | handled by agent aee9f9ab69d0345cc; spec 359 slot |
+| Already upstream (no code) | STRATA_PF_COPY_BATCH (prefill copy batch), hipBLASLt descriptor cache, chunked GDN scan, GR_RDNA family | read in v0.2.23's code |
+
+RENAMES / ADAPTATIONS: the old disk-key classification `src/core/conversation_disk_env.def` does not exist in v0.2.23 (the disk tier was never kept): the settings register is the classification. Layout mapping: src -> engine/src, include -> engine/include, tests -> engine/tests, serve -> terminal/serve. No switch name changed.
+
+BOX TESTS NEEDED (nothing was run on the box; the box was busy and its checkout, builds and engines were not touched). One build of `port/v0223-leads` (the same HIP gfx1100 build recipe as the port), then, by the AGENTS.md flag testing protocol (stock base, arms add one flag, screen run 1, HIGH >= 2% any case, rescreen run 2, two-run verdict, stock only in the final comparison):
+1. ctest on the box build: `qsa_shared_scan_parity` (+ `_on`), `sampler_f32_parity` (+ `_one_block`), `ple_admit_test`, `mtp_kv_policy_test`, `hip_flag_options` (exit 77 = skip without a device; they must PASS on gfx1100).
+2. Spec 350 (exact): STRATA_PARSE_CACHE, STRATA_PLE_ADMIT_GATHER, STRATA_TURN_TIMING (log only). No gate.
+3. Spec 351 (exact, bitwise): STRATA_VERIFY_SHARED_SCAN. No gate.
+4. Spec 352 (LOSSY): STRATA_SAMPLER_F32, STRATA_ROUTER_F32. A HIGH arm (>= 3%) needs quality_gate.py PASS against plain v0.2.23; a lossy gain that fails stays out.
+5. Spec 353 (MTP): the MTP-drafting control and STRATA_MTP_KV_FP16 (needs the MTP head).
+6. Specs 260 / 261 (build A/B, `tools/pancake/box_chains/hipflags-*.v1.sh`): STRATA_HIP_VOPD=off and the extra flags; first the compile digest repeatability, then speed. Spec 276 (`bench-ablate-f16.sh`, about 2 h): the F16 prompt-expert ladder; stop the lead when the staging loads are under 5% of the kernel.
+7. Spec 359: the POOL_FUSE_PHASES retest slot (not mine).
+8. Tools to run once: `host_mem_probe.c` (B90: memory speed of the 5950X box), `turn_multistate.py` on the served turn log (B35 / B36), `exl3_kld_check.py` (XL1, needs the EXL3 files), `kernel_resources.py --census` / `--repeat 2` on the hot kernels, the rocprof chains `prof-t11.v1.sh`, `trace-t12.v1.sh`, `att-t13.v1.sh`.
+If the owner wants more of the old leads, in the order I would do them: U3 census (so arms can be marked INERT), O9 with its split kernel, U2 (mechanical), S12 after the MTP decision.
+
 ## 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):
