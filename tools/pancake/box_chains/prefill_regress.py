@@ -19,7 +19,7 @@ import statistics
 import sys
 
 CASES = ("long10k", "long32k", "long64k")
-ORDER = ["old-default", "new-default", "new-plain", "new-updated", "stock-0216"]
+ORDER = ["old-default", "stock-0212", "stock-0212-notable", "new-default", "new-plain", "new-updated", "stock-0216", "stock-0216-table"]
 
 
 def tuned_flags(us_src):
@@ -47,6 +47,13 @@ def cmd_spec(a):
     }
     if a.up and a.up != "-":
         arms["stock-0216"] = {"exe": a.up}
+    if a.st12 and a.st12 != "-":   # v2 chain: stock upstream v0.2.12 (engine 0.1.58), the source the fork's old main contains
+        arms["stock-0212"] = {"exe": a.st12}
+    if a.table and a.table != "-":   # S1 isolation arms (T-1170): the table switched off on 0212, and switched on by path on 0216
+        if a.st12 and a.st12 != "-":
+            arms["stock-0212-notable"] = {"exe": a.st12, "env": {"STRATA_HIPBLASLT_TABLE": "off"}}
+        if a.up and a.up != "-":
+            arms["stock-0216-table"] = {"exe": a.up, "env": {"STRATA_HIPBLASLT_TUNING": a.table}}
     cases, reps = (["long32k"], 1) if a.timing else (list(CASES), 3)
     if a.timing:
         for arm in arms.values():
@@ -127,6 +134,10 @@ def cmd_table(a):
             for r in rs:
                 if r is not None and (worst is None or r < worst):
                     worst = r
+    fs = [(mean.get(("stock-0212", c)), mean.get(("old-default", c))) for c in CASES]
+    if any(x and y for x, y in fs):   # v2: is the fork's old main (default flags) the same engine as stock v0.2.12 for prompt reading?
+        print("fork-0158 (old-default) against stock-0212: " + ", ".join(
+            "%s %.3f" % (c, y / x) if x and y else "%s -" % c for c, (x, y) in zip(CASES, fs)) + "  (1.000 = identical; |diff| < 0.03 = same engine for prefill)")
     grown = []
     if a.timing_dir and os.path.isdir(a.timing_dir):
         t = load_timing(a.timing_dir)
@@ -164,6 +175,8 @@ def main():
     s = sub.add_parser("spec")
     for k in ("old", "new", "up", "us-src", "spec220", "base", "out"):
         s.add_argument("--" + k, required=True)
+    s.add_argument("--st12", default="-", help="stock v0.2.12 binary (bench-prefill-regress.v2.sh); '-' = none")
+    s.add_argument("--table", default="-", help="gfx1100 hipBLASLt table path: adds stock-0212-notable and stock-0216-table; '-' = none")
     s.add_argument("--timing", action="store_true")
     t = sub.add_parser("table")
     t.add_argument("--jsonl", required=True)
