@@ -1,0 +1,117 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 2 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:01:06 prev_run_s=NA gap_s=NA rd_sect=8193840988 wr_sect=87587456 io_ticks_ms=6042348 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=18607292 mlocked_kb=64 memavail_kb=60510696 nvme_temp_c=47 compact_stall_d=NA
+STARTLOAD 2026-11-28T09:02:00 loaded 33.02 GiB at 0.99 GiB/s rate=0.99
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 35.9 s (1.01 GiB/s; stopped; waited 14.3 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 107.1 short 115.2 edit 66.3 edit 113.5 long3k 18.9/1046p 2894t long64k 57.9/2003p 65199t longdec64k 67.2/3019p 65199t  foreign CPU 14% [('claude', 12), ('ptyxis', 11), ('gnome-shell', 2)]  gpu 2525/1160 MHz 72C 240W gtt 306M cpu 2948MHz 77C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE warmup: SLOW box state (cold 64K prefill 1046, pack load 0.99 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 154 s run
+  WARNING: only 3 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:06:45 prev_run_s=154 gap_s=339 rd_sect=8279465324 wr_sect=87599992 io_ticks_ms=6100425 d_rd_sect=85624336 d_wr_sect=12536 d_io_ticks_ms=58077 cached_kb=17913312 mlocked_kb=64 memavail_kb=60497468 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-11-28T09:07:40 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.25 37.2 s (0.98 GiB/s; stopped; waited 14.0 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 119.4 short 103.8 edit 77.8 edit 138.9 long3k 49.3/1052p 2894t long64k 50.2/2614p 65199t longdec64k 74.9/3019p 65199t  foreign CPU 9% [('kcompactd0', 4), ('systemd', 2), ('kswapd0', 2)]  gpu 2575/1249 MHz 71C 237W gtt 306M cpu 2848MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE warmup: SLOW box state (cold 64K prefill 1052, pack load 0.96 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 143 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:12:13 prev_run_s=143 gap_s=328 rd_sect=8365123484 wr_sect=87600232 io_ticks_ms=6137048 d_rd_sect=85658160 d_wr_sect=240 d_io_ticks_ms=36623 cached_kb=18095368 mlocked_kb=64 memavail_kb=60462728 nvme_temp_c=50 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T09:13:14 loaded 33.02 GiB at 0.84 GiB/s rate=0.84
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 43.4 s (0.84 GiB/s; stopped; waited 13.8 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 90.0 short 112.0 edit 72.0 edit 99.6 long3k 46.9/737p 2894t long64k 56.7/1943p 65199t longdec64k 54.7/2928p 65199t  foreign CPU 10% [('kcompactd0', 12), ('kworker/30:0-memcg', 8), ('kworker/28:0-cgroup_free', 6)]  gpu 2503/1249 MHz 71C 231W gtt 306M cpu 3076MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-STILL-SLOW warmup: first start prefill 1046 / load 0.99 GiB/s (paused 09:03:40), second start prefill 737 / load 0.84 GiB/s
+SETTLE 120 after a 165 s run
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:17:03 prev_run_s=165 gap_s=290 rd_sect=8450769012 wr_sect=87600496 io_ticks_ms=6200991 d_rd_sect=85645528 d_wr_sect=264 d_io_ticks_ms=63943 cached_kb=18083444 mlocked_kb=64 memavail_kb=60497208 nvme_temp_c=50 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T09:18:14 loaded 33.02 GiB at 0.65 GiB/s rate=0.65
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 53.5 s (0.68 GiB/s; stopped; waited 13.7 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 104.8 short 70.1 edit 57.1 edit 122.8 long3k 37.7/768p 2895t long64k 58.1/2077p 65200t longdec64k 68.0/3017p 65200t  foreign CPU 10% [('kcompactd0', 11), ('kworker/6:0-events', 10), ('kworker/20:0-events_freezable', 6)]  gpu 2584/1249 MHz 71C 230W gtt 306M cpu 2988MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE base: SLOW box state (cold 64K prefill 768, pack load 0.65 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 177 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:23:05 prev_run_s=177 gap_s=362 rd_sect=8536439332 wr_sect=87600776 io_ticks_ms=6278753 d_rd_sect=85670320 d_wr_sect=280 d_io_ticks_ms=77762 cached_kb=18069544 mlocked_kb=64 memavail_kb=60496712 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-11-28T09:24:00 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.5 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 104.5 short 104.1 edit 76.9 edit 138.8 long3k 48.6/1042p 2895t long64k 53.9/2607p 65200t longdec64k 74.5/3018p 65200t  foreign CPU 10% [('kcompactd0', 15), ('kworker/17:0-events_freezable', 9), ('kworker/16:0-events', 6)]  gpu 2534/1249 MHz 71C 239W gtt 306M cpu 2990MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE base: SLOW box state (cold 64K prefill 1042, pack load 0.97 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 143 s run
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 8% [('systemd', 1), ('kcompactd0', 1), ('dbus-daemon', 1)], reclaim 1.0%
+  quiet after 10 s
+STARTDIAG 2026-11-28T09:28:39 prev_run_s=143 gap_s=333 rd_sect=8622112332 wr_sect=87601024 io_ticks_ms=6315385 d_rd_sect=85673000 d_wr_sect=248 d_io_ticks_ms=36632 cached_kb=18093832 mlocked_kb=64 memavail_kb=60505588 nvme_temp_c=46 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-11-28T09:29:55 loaded 33.02 GiB at 0.61 GiB/s rate=0.61
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 58.4 s (0.62 GiB/s; stopped; waited 13.8 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 105.2 short 107.5 edit 58.5 edit 133.6 long3k 41.7/970p 2895t long64k 53.5/2242p 65200t longdec64k 69.2/3015p 65200t  foreign CPU 10% [('kworker/1:0-events', 14), ('kworker/1:1-events', 10), ('kcompactd0', 9)]  gpu 2567/1249 MHz 71C 238W gtt 306M cpu 2960MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-STILL-SLOW base: first start prefill 768 / load 0.65 GiB/s (paused 09:20:00), second start prefill 970 / load 0.61 GiB/s
+SETTLE 120 after a 171 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:33:35 prev_run_s=171 gap_s=296 rd_sect=8707666172 wr_sect=87601264 io_ticks_ms=6391363 d_rd_sect=85553840 d_wr_sect=240 d_io_ticks_ms=75978 cached_kb=18116852 mlocked_kb=64 memavail_kb=60487232 nvme_temp_c=50 compact_stall_d=1
+STARTLOAD 2026-11-28T09:34:30 loaded 33.02 GiB at 0.98 GiB/s rate=0.98
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.31 37.4 s (0.97 GiB/s; stopped; waited 13.8 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-route-publish   short 118.2 short 127.6 edit 75.3 edit 128.0 long3k 46.1/1042p 2895t long64k 51.0/2621p 65200t longdec64k 73.0/2987p 65200t  foreign CPU 9% [('systemd', 3), ('kworker/u133:3-KFD IH', 3), ('claude', 2)]  gpu 2518/1249 MHz 71C 241W gtt 306M cpu 2951MHz 76C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE plus-route-publish: SLOW box state (cold 64K prefill 1042, pack load 0.98 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 143 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:39:03 prev_run_s=143 gap_s=328 rd_sect=8793263668 wr_sect=87601504 io_ticks_ms=6427371 d_rd_sect=85597496 d_wr_sect=240 d_io_ticks_ms=36008 cached_kb=18071612 mlocked_kb=64 memavail_kb=60486444 nvme_temp_c=46 compact_stall_d=1
+STARTLOAD 2026-11-28T09:39:58 loaded 33.02 GiB at 0.98 GiB/s rate=0.98
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.6 s (0.97 GiB/s; stopped; waited 13.8 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-route-publish   short 106.6 short 106.8 edit 66.8 edit 131.7 long3k 49.6/1054p 2895t long64k 54.0/2553p 65200t longdec64k 74.7/3028p 65200t  foreign CPU 11% [('kcompactd0', 11), ('kworker/17:0-events', 7), ('kworker/22:2-memcg', 4)]  gpu 2514/1249 MHz 71C 236W gtt 306M cpu 2953MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE plus-route-publish: SLOW box state (cold 64K prefill 1054, pack load 0.98 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 143 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:44:32 prev_run_s=143 gap_s=328 rd_sect=8878928996 wr_sect=87601744 io_ticks_ms=6463377 d_rd_sect=85665328 d_wr_sect=240 d_io_ticks_ms=36006 cached_kb=17999668 mlocked_kb=64 memavail_kb=60486932 nvme_temp_c=49 compact_stall_d=1
+STARTLOAD 2026-11-28T09:45:27 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.5 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-route-publish   short 109.9 short 114.4 edit 75.6 edit 137.5 long3k 45.3/1038p 2895t long64k 49.3/2619p 65200t longdec64k 75.1/3019p 65200t  foreign CPU 9% [('gnome-shell', 5), ('systemd', 3), ('dbus-daemon', 2)]  gpu 2554/1249 MHz 71C 245W gtt 306M cpu 2958MHz 75C igpu 0%/vcn 0% fclk 0
+REGIME-STILL-SLOW plus-route-publish: first start prefill 1042 / load 0.98 GiB/s (paused 09:35:58), second start prefill 1038 / load 0.97 GiB/s
+SETTLE 120 after a 143 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:49:00 prev_run_s=143 gap_s=268 rd_sect=8964556676 wr_sect=87601992 io_ticks_ms=6499740 d_rd_sect=85627680 d_wr_sect=248 d_io_ticks_ms=36363 cached_kb=18107312 mlocked_kb=64 memavail_kb=60481572 nvme_temp_c=47 compact_stall_d=0
+STARTLOAD 2026-11-28T09:49:55 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.23 37.5 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-combine-cpu     short 102.7 short 120.8 edit 77.1 edit 135.4 long3k 55.1/1042p 2895t long64k 58.4/2581p 65200t longdec64k 76.2/3030p 65200t  foreign CPU 14% [('kcompactd0', 9), ('kworker/18:0-events', 7), ('kworker/18:1-events_freezable', 4)]  gpu 2586/1249 MHz 73C 242W gtt 285M cpu 2988MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE plus-combine-cpu: SLOW box state (cold 64K prefill 1042, pack load 0.96 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
+SETTLE 120 after a 143 s run
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T09:54:28 prev_run_s=143 gap_s=328 rd_sect=9050260468 wr_sect=87613264 io_ticks_ms=6536427 d_rd_sect=85703792 d_wr_sect=11272 d_io_ticks_ms=36687 cached_kb=18091672 mlocked_kb=64 memavail_kb=60370244 nvme_temp_c=49 compact_stall_d=0
+STARTLOAD 2026-11-28T09:55:23 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 37.5 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  long3k: 2909 prompt tokens by count_tokens (target 3000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 plus-combine-cpu     short 124.0 short 107.8 edit 81.5 edit 138.3 long3k 52.2/1006p 2895t long64k 54.7/2626p 65200t longdec64k 80.3/3030p 65200t  foreign CPU 15% [('kcompactd0', 8), ('kworker/2:1-memcg', 7), ('kworker/17:1-events_freezable', 6)]  gpu 2548/1201 MHz 71C 242W gtt 286M cpu 3096MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE plus-combine-cpu: SLOW box state (cold 64K prefill 1006, pack load 0.96 GiB/s; limits 1800 tok/s / 0.8 GiB/s): idle 60 s with the pack read into the page cache, then this base runs again
