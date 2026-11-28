@@ -4485,6 +4485,8 @@ class Service(LoopGuardService):
         # only start it again when this much VRAM is free, and run this command first (e.g. to unload another
         # server's model); the next request after an unload starts the engine again
         self.idle_unload_s = 0
+        self.idle_thread = None                          # start_idle_unload()'s, once one is running
+        self.idle_stop = threading.Event()               # ... and what ends it (the server's shutdown; LEADS.md Part X, chynggi b72271d574, MIT)
         self.min_free_vram_mib = 0
         self.before_load = None
         self.before_load_timeout_s = 120.0               # #1997: how long the before_load command may run
@@ -5375,12 +5377,14 @@ class Service(LoopGuardService):
 
         def loop():
             while True:
-                time.sleep(max(1.0, min(30.0, self.idle_unload_s / 4)))
+                if self.idle_stop.wait(max(1.0, min(30.0, self.idle_unload_s / 4))):
+                    return                              # the server is shutting down: no unload of an engine that is being closed
                 try:
                     self.unload(idle_for=self.idle_unload_s)
                 except EngineStuck as e:                # tried again at the next turn; the thread keeps running
                     print(f"[strata] idle unload: {e}", flush=True)
-        threading.Thread(target=loop, daemon=True).start()
+        self.idle_thread = threading.Thread(target=loop, daemon=True)
+        self.idle_thread.start()
 
     def set_shared(self, defaults) -> dict:
         """The Chat settings every client gets for what it leaves out; {} / None = clients use their own again."""
@@ -10659,6 +10663,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             # #6055: without --shutdown-timeout there is no wait, but a request that arrives while the engine closes is
             # still refused (503 server_draining, retry elsewhere) instead of being accepted and cut off with 0 tokens
             svc.begin_drain()
+        svc.idle_stop.set()                             # the idle unload loop ends: it must not unload an engine that is closing
         closers =[httpd.shutdown, getattr(engine, "close", None), vision.shutdown if vision else None,
                    hub.close if hub is not None else None]
         try:
