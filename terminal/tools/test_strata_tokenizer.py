@@ -321,6 +321,22 @@ def toy() -> ST.Tokenizer:
     return ST.Tokenizer(tokens, merges)
 
 
+class MergeKeys(unittest.TestCase):
+    def test_pairs_share_the_vocabulary_strings(self):
+        # LEADS.md Part X (chynggi 44e9c53f97): equal keys, no second copy of a token string
+        tok = toy()
+        ids = tok.ids
+        for (l, r), rank in tok.ranks.items():
+            self.assertIs(l, tok.tokens[ids[l]])
+            self.assertIs(r, tok.tokens[ids[r]])
+        self.assertEqual(len(tok.ranks), 10)
+
+    def test_a_merge_outside_the_vocabulary_is_refused(self):
+        base = [ST.BYTE_TO_UNICODE[b] for b in range(256)]
+        with self.assertRaises(ValueError):
+            ST.Tokenizer(base, ["t zzz"])
+
+
 class PieceCache(unittest.TestCase):
     def test_same_ids_cold_warm_and_off(self):
         rng = random.Random(7)

@@ -28,6 +28,20 @@ int main() {
     have[1] = true;
     check(pick_window_victim(have, 8, 7, 0) == 1, "size 1 can be freed");
     check(pick_window_victim(have, 8, 1, 0) == 0, "size 1 kept");
+    // LEADS.md Part X (ElXreno 20e3ea4b79): the table must reach kVerifyLongT, not kWindowMaxT (graphs of --lookup-max-t sizes above the window)
+    {
+        using namespace strata::kernels;
+        check(strata::core::window_graph_top(kVerifyLongT) == kVerifyLongT, "the eviction top is kVerifyLongT");
+        check(strata::core::window_graph_top(2) == 2, "the eviction top follows a smaller max_t");
+        check(strata::core::window_graph_top(kVerifyLongT + 5) == kVerifyLongT, "the eviction top never passes the table");
+        bool big[kVerifyLongT + 1] = {};
+        big[kVerifyLongT] = true;
+        big[1] = true;
+        const int top = strata::core::window_graph_top(kVerifyLongT);
+        check(pick_window_victim(big, top, 2, 0) == kVerifyLongT, "the largest long-window size is the first victim");
+        check(kVerifyLongT > kWindowMaxT ? pick_window_victim(big, kWindowMaxT, 2, 0) == 1 : true,
+              "(old behaviour) a kWindowMaxT top could never free it");
+    }
     std::printf("window_evict_test: %d checks passed\n", checks);
     return 0;
 }

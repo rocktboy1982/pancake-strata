@@ -16,6 +16,7 @@
 #include <future>
 #include <limits>
 #include <memory>
+#include "strata/core/park_bounce.hpp"
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -261,9 +262,51 @@ bool park_trace_on() {
     return on;
 }
 
+// STRATA_PARK_BOUNCE=1 (LEADS.md Part X X12, QuinnData 80aa020223, MIT; opt-in, same bytes): a device -> pageable-host copy goes through two
+// pinned 4 MiB buffers (park_bounce.hpp) instead of the driver's pageable path with a sync per segment.  false: failed (`error` says
+// why); `taken` false: not taken (use the plain copy).
+bool transfer_bounce(void* dst, const void* src, size_t n, std::string& error, bool& taken) {
+    taken = false;
+    static const bool on = [] { const char* v = std::getenv("STRATA_PARK_BOUNCE"); return v != nullptr && v[0] == '1'; }();
+    if (!on || n < strata::core::kParkBounceMin) return true;
+    cudaPointerAttributes as{}, ad{};
+    if (cudaPointerGetAttributes(&as, src) != cudaSuccess || cudaPointerGetAttributes(&ad, dst) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return true;
+    }
+    if (as.type != cudaMemoryTypeDevice || ad.type != cudaMemoryTypeUnregistered) return true;
+    static std::mutex mu;
+    static uint8_t* buf = nullptr;
+    std::lock_guard<std::mutex> lk(mu);
+    if (buf == nullptr && cudaHostAlloc((void**) &buf, 2 * strata::core::kParkBounceChunk, cudaHostAllocPortable) != cudaSuccess) {
+        (void) cudaGetLastError();
+        buf = nullptr;
+        return true;
+    }
+    cudaStream_t s = nullptr;
+    if (conversation_detail::private_stream(s) != cudaSuccess) { (void) cudaGetLastError(); return true; }
+    cudaEvent_t ev[2] = {nullptr, nullptr};
+    if (cudaEventCreateWithFlags(&ev[0], cudaEventDisableTiming) != cudaSuccess ||
+        cudaEventCreateWithFlags(&ev[1], cudaEventDisableTiming) != cudaSuccess) {
+        if (ev[0]) cudaEventDestroy(ev[0]);
+        (void) cudaGetLastError();
+        return true;
+    }
+    taken = true;
+    const cudaError_t e = strata::core::park_bounce_copy(dst, src, n, buf, s, ev[0], ev[1], [] { core::progress_beat(); });
+    cudaEventDestroy(ev[0]);
+    cudaEventDestroy(ev[1]);
+    if (e == cudaSuccess) return true;
+    error = std::string("conversation snapshot bounce copy: ") + cudaGetErrorString(e);
+    return false;
+}
+
 bool transfer(void* dst, const void* src, size_t n, std::string& error) {
     if (!n) return true;
     if (!src || !dst) { error = "conversation snapshot: missing state buffer"; return false; }
+    bool taken = false;
+    if (!transfer_bounce(dst, src, n, error, taken)) return false;
+    if (taken) return true;
     // Default handles both device allocations and device-mapped host pool aliases.
     const cudaError_t e = conversation_detail::copy_nonblocking(dst, src, n);
     if (e == cudaSuccess) return true;
@@ -503,7 +546,15 @@ bool conversation_kv_save(ConversationKv& image, const QsaState& st, const Model
                             (st.kv_mode == 0 || on_device(src[i]));
         const auto t1 = tick();
         const long rf0 = trace ? conversation_trace::thread_minflt() : 0;
-        if (staged) dst[i]->resize_for_overwrite(sizes[i]);
+        // STRATA_PARK_NOFILL=1 (LEADS.md Part X X13, tka3220 5fe026bf88, MIT; also on with STRATA_PARK_BOUNCE=1, QuinnData 80aa020223):
+        // the copy below writes every byte from `keep` on, and every byte resize adds is past `keep` (keep <= the old size), so the zero
+        // fill is only written over; a failed copy discards the image.  A source-less buffer keeps the zero fill.
+        static const bool nofill = [] {
+            const char* a = std::getenv("STRATA_PARK_NOFILL");
+            const char* b = std::getenv("STRATA_PARK_BOUNCE");
+            return (a != nullptr && a[0] == '1') || (b != nullptr && b[0] == '1');
+        }();
+        if (staged || (nofill && src[i] != nullptr)) dst[i]->resize_for_overwrite(sizes[i]);
         else dst[i]->resize(sizes[i]);
         const auto t2 = tick();
         if (trace) kv_save_trace().resize_faults += conversation_trace::thread_minflt() - rf0;

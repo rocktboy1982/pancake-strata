@@ -439,6 +439,13 @@ def combined_embeddings_path(vision_dir: Path, nbytes: int) -> Path:
 QUEUE_BEAT_S = 10.0         # a request waiting for the single turn sends a keep-alive this often (#1619)
 
 
+# the traffic-class table (serve/class_profile.py): one knob, STRATA_CLASS_POLICY - 0 off (nothing is
+# built, the request path pays nothing), 1 watch + the engine skips parking dead classes, 2 the engine
+# also orders cache sacrifice by class (include 1).  Any nonzero level records the table and reports it
+# in GET /metrics' classes section.  Module level because the engine client tags GEN lines with it too,
+# and there is exactly one per process anyway.  Read once at import: a restart switch.
+CLASS_PROFILE = None
+CLASS_POLICY = max(0, min(2, int(os.environ.get("STRATA_CLASS_POLICY", "0") or 0)))
 # #4271: a streaming client that stops reading (a hung process, a network that dropped) leaves the thread that writes to
 # it blocked once the socket buffers are full - and that thread holds the engine's turn.  A write that makes no progress
 # for this long ends the request as a disconnect (the engine is stopped, the turn given back).  0: no limit, as before.
@@ -1441,6 +1448,15 @@ class StrataEngine:
             return ""
         return f" pen_from={orig_len - 1}"
 
+    def cls_suffix(self, prompt) -> str:
+        """STRATA_CLASS_POLICY>=1: tag the request with its traffic family's class (cls=0 established
+        one-shot / 1 unknown or growing / 2 proven reuse) so the engine parks by class.  No table or
+        policy 0: no key, the request is exactly as before.  Engines before the cls key skip unknown keys,
+        so a new serve against an old engine is equally as before."""
+        if CLASS_PROFILE is None or CLASS_POLICY < 1:
+            return ""
+        return f" cls={CLASS_PROFILE.priority(prompt)}"
+
     @staticmethod
     def sampling_keys(sampling: dict, *, hy4: bool = False, inkling: bool = False) -> str:
         keys = ""
@@ -2245,7 +2261,7 @@ class StrataEngine:
                             self.slot_prompt[0] = list(prompt)   # (a later pass, ckpt=0, keeps the first pass's checkpoint: so does this record, #7226)
                         solo_leg = (list(prompt), len(out), self.gen)
                     pf = self.pen_from_key(orig_len, len(prompt))
-                    head = f"GENI {left}{leg_keys()}{pf} {embeddings}" if embeddings else f"GEN {left}{leg_keys()}{pf}"
+                    head = f"GENI {left}{leg_keys()}{pf} {embeddings}" if embeddings else f"GEN {left}{leg_keys()}{pf}{self.cls_suffix(prompt)}"
                     self._last_done = None                  # (#879: this request's DONE decides below)
                     deadline = getattr(cancel, "_strata_queue_deadline", None)
                     if deadline is not None and time.monotonic() >= deadline:
@@ -2791,7 +2807,7 @@ class StrataEngine:
         pen = self.pen_from_key(rf, len(ids)) \
             if isinstance(rf, int) and not isinstance(rf, bool) and 0 < rf < len(ids) else ""   # from the reply's start
         head = f"GENI {int(max_new)}{self.sampling_keys(sampling or {}, hy4=getattr(self, 'hy4_engine', False), inkling=getattr(self, 'inkling_engine', False))}{pen} {embeddings}" if embeddings else \
-            f"GEN {int(max_new)}{self.sampling_keys(sampling or {}, hy4=getattr(self, 'hy4_engine', False), inkling=getattr(self, 'inkling_engine', False))}{pen}"
+            f"GEN {int(max_new)}{self.sampling_keys(sampling or {}, hy4=getattr(self, 'hy4_engine', False), inkling=getattr(self, 'inkling_engine', False))}{pen}{self.cls_suffix(ids)}"
         if prefill_only:                                 # split serving (serve/split.py): read the prompt, make no token
             if embeddings or int(max_new) != 0:
                 raise ValueError("prefill_only is a text prompt and max_new 0")
@@ -4464,6 +4480,17 @@ class Service(LoopGuardService):
         self.agent_loop = agent_loop.Settings()          # A38 (STRATA_AGENT_COUNTERS=1): counters in the turn log
         self.agent_loop_counts = {"counted": 0}
         self.history = collections.deque(maxlen=500)    # the last finished requests, newest last (GET /metrics)
+        # the traffic-class profile (serve/class_profile.py; LEADS.md Part X X14, TwoAnts ab6e6edfe8, MIT): STRATA_CLASS_POLICY 1/2 - every GEN
+        # line carries the family's class, the engine refuses to park dead classes (and at 2 also sacrifices them first); the classes
+        # section of GET /metrics watches the table live.  0 (default): nothing is built, the path pays nothing.
+        self.class_profile = None
+        if CLASS_POLICY >= 1:
+            from serve.class_profile import ClassProfile
+            self.class_profile = ClassProfile(decode=lambda ids: self.tok.decode(ids),
+                                              cap=int(os.environ.get("STRATA_CLASS_PROFILE_MAX", "128")),
+                                              path=os.environ.get("STRATA_CLASS_PROFILE_PATH", ""))
+            global CLASS_PROFILE
+            CLASS_PROFILE = self.class_profile
         # since the server started (the Monitor's totals, issue #35)
         self.totals = {"since": time.time(), "requests": 0, "prompt_tokens": 0, "reused": 0, "output_tokens": 0,
                        "prompt_ms": 0.0, "decode_ms": 0.0,
@@ -4486,6 +4513,8 @@ class Service(LoopGuardService):
         # only start it again when this much VRAM is free, and run this command first (e.g. to unload another
         # server's model); the next request after an unload starts the engine again
         self.idle_unload_s = 0
+        self.idle_thread = None                          # start_idle_unload()'s, once one is running
+        self.idle_stop = threading.Event()               # ... and what ends it (the server's shutdown; LEADS.md Part X, chynggi b72271d574, MIT)
         self.min_free_vram_mib = 0
         self.before_load = None
         self.before_load_timeout_s = 120.0               # #1997: how long the before_load command may run
@@ -5376,12 +5405,14 @@ class Service(LoopGuardService):
 
         def loop():
             while True:
-                time.sleep(max(1.0, min(30.0, self.idle_unload_s / 4)))
+                if self.idle_stop.wait(max(1.0, min(30.0, self.idle_unload_s / 4))):
+                    return                              # the server is shutting down: no unload of an engine that is being closed
                 try:
                     self.unload(idle_for=self.idle_unload_s)
                 except EngineStuck as e:                # tried again at the next turn; the thread keeps running
                     print(f"[strata] idle unload: {e}", flush=True)
-        threading.Thread(target=loop, daemon=True).start()
+        self.idle_thread = threading.Thread(target=loop, daemon=True)
+        self.idle_thread.start()
 
     def set_shared(self, defaults) -> dict:
         """The Chat settings every client gets for what it leaves out; {} / None = clients use their own again."""
@@ -5621,7 +5652,9 @@ class Service(LoopGuardService):
         with self.status_lock:
             guard = self.loop_guard_view()               # (what the loop guard did since start)
             agent_view = dict(self.agent_loop_counts, **self.agent_loop._asdict()) if self.agent_loop.active else None
-        out = {"engine": engine, "live": live, "requests": hist[::-1][:None if all_requests else 12],
+        out = {"engine": engine, "live": live, "classes": self.class_profile.snapshot()
+               if self.class_profile is not None else None,
+               "requests": hist[::-1][:None if all_requests else 12],
                "conversation_cache": conversation_cache_view(engine, hist, totals, parked), "loop_guard": guard,
                "requests_kept": len(hist), "totals": totals, "hardware": tel["now"],
                "hardware_static":
@@ -7182,6 +7215,8 @@ class Service(LoopGuardService):
                                 t["prompt_tokens"] += seen
                                 t["reused"] += last.get("reused") or 0
                                 t["output_tokens"] += n
+                                if self.class_profile is not None:
+                                    self.class_profile.record(ids, last.get("reused"), len(ids))
                                 t["prompt_ms"] += last.get("prompt_ms") or 0.0
                                 t["decode_ms"] += last.get("decode_ms") or 0.0
                                 t["drafts_offered"] += last.get("drafts_offered") or 0
@@ -10325,6 +10360,16 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             delay_s=getattr(a, "script_delay", 0.0) or 0.0), None, {}
     # the model's own chat template (exported with its tokenizer), else the original model's
     tpl = tpath / "chat_template.jinja"
+    # the run config's env block feeds the ENGINE's environment; the traffic-class switches (serve/class_profile.py)
+    # must be visible to serve itself too, and the unit should not carry a knob that lives in the run config:
+    # mirror it into our own environment and re-read CLASS_POLICY (import-time, before the config was in hand)
+    for _k in ("STRATA_CLASS_POLICY", "STRATA_CLASS_PROFILE_MAX", "STRATA_CLASS_PROFILE_PATH"):
+        _v = (cfg.get("env") or {}).get(_k)
+        if _v is not None:
+            os.environ[_k] = str(_v)
+    global CLASS_POLICY
+    CLASS_POLICY = max(0, min(2, int(os.environ.get("STRATA_CLASS_POLICY", "0") or 0)))
+
     svc = Service(engine, tok, ChatTemplate(tpl if tpl.exists() else ROOT / "serve/chat_template.jinja"),
                   model_name=default_model_name(cfg), vision=vision,
                   sampling_defaults=sampling_defaults,
@@ -10666,6 +10711,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             # #6055: without --shutdown-timeout there is no wait, but a request that arrives while the engine closes is
             # still refused (503 server_draining, retry elsewhere) instead of being accepted and cut off with 0 tokens
             svc.begin_drain()
+        svc.idle_stop.set()                             # the idle unload loop ends: it must not unload an engine that is closing
         closers =[httpd.shutdown, getattr(engine, "close", None), vision.shutdown if vision else None,
                    hub.close if hub is not None else None]
         try:

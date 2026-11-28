@@ -4504,6 +4504,16 @@ class SharingTheGpu(unittest.TestCase):
         self.assertFalse(self.engine.alive())
         self.assertEqual(self.chat()[0], 200)
 
+    def test_idle_unload_thread_ends_on_stop(self):
+        # LEADS.md Part X (chynggi b72271d574): the loop never returned, after shutdown it went on unloading a closing engine
+        self.svc.idle_unload_s = 4
+        self.svc.start_idle_unload()
+        th = self.svc.idle_thread
+        self.assertTrue(th.is_alive())
+        self.svc.idle_stop.set()
+        th.join(5)
+        self.assertFalse(th.is_alive())
+
     def test_min_free_vram_refuses_to_load(self):
         self.svc.min_free_vram_mib = 8000
         self.svc.free_vram_mib = lambda: 2000

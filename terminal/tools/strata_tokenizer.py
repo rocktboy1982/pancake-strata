@@ -177,9 +177,12 @@ class Tokenizer:
             parts = m.split(" ")
             if len(parts) != 2:
                 raise ValueError("merge %d is not a pair: %r" % (i, m))
-            if parts[0] not in self.ids or parts[1] not in self.ids:
+            a, b = self.ids.get(parts[0]), self.ids.get(parts[1])
+            if a is None or b is None:
                 raise ValueError("merge %d names a token outside the vocabulary: %r" % (i, m))
-            self.ranks[(parts[0], parts[1])] = i
+            # the pair holds the vocabulary's own strings, not the split's copies of them (LEADS.md Part X, chynggi
+            # 44e9c53f97, MIT: two strings per merge were most of the tokenizer's memory beside the vocabulary)
+            self.ranks[(tokens[a], tokens[b])] = i
         if pre_tokenizer_kind(pre) == "deepseek3":
             seq = [regex.compile(x) for x in DEEPSEEK3_PATTERNS]
             self._split = lambda text: _sequence_findall(seq, text)

@@ -1,4 +1,6 @@
 #include "strata/core/logit_bias.hpp"
+#include "strata/program/pcie_pass.hpp"
+#include "strata/program/batch_window_rows.hpp"
 #include "strata/program/grammar/guard.hpp"   // pancake --grammar on (TEST_LEDGER.md T-315)
 // src/program/generate.cpp - P2.S6: `strata generate`.
 //
@@ -587,6 +589,22 @@ bool slot_copy_batchsync_env() {
         return v && v[0] != '0';
     }();
     return on;
+}
+// STRATA_NO_PCIE_PASS=1 (read once; off by default, lossy-small): --pcie-frac 0 and STRATA_PCIE_OFF=1 together, see main()
+bool no_pcie_pass_env() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_NO_PCIE_PASS"); return v != nullptr && std::atoi(v) == 1; }();
+    return on;
+}
+// STRATA_MSG_CKPT_TAIL=N (read once; off by default): a prompt read also checkpoints in front of its last message (the
+// <|im_start|> before the turn boundary) when that message is at most N tokens and the prefix at least 8192, on every
+// layout (a layer split too) and as an ordinary checkpoint, not the evict-first tail kind of
+// STRATA_CACHE_MESSAGE_BOUNDARY.  An agent that appends a transient user message each turn (a reminder, its environment)
+// and drops it from the next request parts from the last request right there, before its turn checkpoint; the next
+// turn resumes from this one instead of the last periodic checkpoint.  Text and image requests alike: the checkpoint is
+// the main session's, with the pictures below it (message_boundary.hpp message_cut)
+int64_t msg_ckpt_tail_env() {
+    static const int64_t n = strata::program::msg_ckpt_tail_parse(std::getenv("STRATA_MSG_CKPT_TAIL"));
+    return n;
 }
 
 // perf-review D-4: the lent slots are refilled with queued copies and one wait; STRATA_REFILL_BLOCKING=1 waits on each
@@ -4801,6 +4819,13 @@ int main(int argc, char** argv) {
     // prompt path (each stage's prompt path has its own buffers).
     // --pcie-frac given: that one share is every stage's (the stages' own link probes are skipped), so a split over
     // a fast and a slow link cannot set the two apart from the command line (#485)
+    // STRATA_NO_PCIE_PASS=1 (LEADS.md Part X X5, tka3220 5fe026bf88, MIT; opt-in, LOSSY-small: the CPU computes every miss, as with a PCIe share
+    // of 0): v0.2.23 already drops the PCIe pass from the verify windows with an explicit --pcie-frac 0 and STRATA_PCIE_OFF=1; this switch
+    // is those two together (pcie_pass.hpp), so a preset that does not give --pcie-frac gets them too (quality_gate.py before any use).  The
+    // refusals of STRATA_PCIE_OFF below (layer split, helper GPUs, --batch, PcieAuto ...) still apply and say why.
+    const strata::program::PciePassRequest pcie_pass =
+        strata::program::pcie_pass_request(no_pcie_pass_env(), std::getenv("STRATA_PCIE_OFF"), o.pcie_frac);
+    o.pcie_frac = pcie_pass.pcie_frac;
     const bool pcie_given = o.pcie_frac >= 0.0;
     std::vector<int64_t> split_at;
     std::vector<int> split_devs;
@@ -7958,7 +7983,7 @@ int main(int argc, char** argv) {
     auto batch_max_t = [&]() -> int {
         // (--batch-mtp and STRATA_PIPED_MTP draft with the draft layer's kernels, built for the narrow window: their windows
         // stay at most kVerifyNarrowT rows; only the plain batch windows are wide)
-        if (batch_mtp && !piped_mtp) return (int) strata::kernels::kVerifyNarrowT;
+        if (batch_mtp && !piped_mtp) return strata::program::batch_mtp_verify_rows(o.spec, (int) strata::kernels::kVerifyNarrowT);
         const int plain = std::max(o.spec, std::min(o.batch, (int) strata::kernels::kVerifyMaxT));
         const int group_rows = (piped_mtp && o.batch_groups > 1 && o.batch > 0)
             ? std::min<int>(strata::kernels::kVerifyNarrowT, pm_group_rows()) : 0;
@@ -8391,7 +8416,9 @@ int main(int argc, char** argv) {
                 if (piped_mtp) d->set_force_capture(true);
                 // (mtp_first: the solo drafter is on the first stage's card, so slot b's is carved from its first-stage session)
                 strata::core::SessionState& slot_s = mtp_first ? *bslot_ss[0][(size_t) b] : *bslot_ss.back()[(size_t) b];
-                if (!d->load(o.mtp, draft_geometry, slot_s, pm_drafter_rows(), err, o.mtp_window, &mtp)) {
+                const int drafter_rows = strata::program::batch_mtp_drafter_rows(
+                    piped_mtp, piped_mtp ? pm_drafter_rows() : 0, o.spec, (int) strata::kernels::kVerifyNarrowT);
+                if (!d->load(o.mtp, draft_geometry, slot_s, drafter_rows, err, o.mtp_window, &mtp)) {
                     std::fprintf(stderr, "strata generate: batch MTP slot %d: %s%s\n", b, err.c_str(),
                                  vram_free_note().c_str());
                     return 1;
@@ -14299,6 +14326,12 @@ int main(int argc, char** argv) {
         };
         // What a park captures: the main session's conversation (park_current) or an idle batch slot's (park_slot:
         // the reply it decoded, before an admission overwrites it).  One budget / admission / snapshot path for both.
+        // STRATA_CLASS_POLICY (serve/class_profile.py): the traffic class serve tags requests with
+        // (cls=0 known one-shot / 1 unknown or growing / 2 proven reuse).  park_cls is the class of the
+        // conversation THIS session currently runs - the one a park is about to save - and it rotates
+        // once the new request's keys are read, so a parked image never carries the class of the
+        // request that merely triggered the park.  Main-session parks only: batch-slot requests share it.
+        int park_cls = 1, next_park_cls = 1;
         struct ParkSource {
             const std::vector<int32_t>& ids;
             const std::vector<ImgKey>& imgs;
@@ -14384,6 +14417,14 @@ int main(int argc, char** argv) {
             // With a park pool, no pool memory is given back (shrink, eviction) while device work could still be pending: the GPU is
             // idle at a park, so this costs nothing
             if (segpool != nullptr || ckpt_pool.on()) (void) cudaDeviceSynchronize();
+            // STRATA_CLASS_POLICY=1: serve's table has seen this family five or more times and it has never
+            // reused its prompt - parking those chains spends budget and slots the proven-reuse chains need.
+            if (conversations.class_policy() >= 1 && park_cls == 0) {
+                std::fprintf(stderr, "strata serve: conversation cache: skip parking (%zu tokens, a class serve "
+                                     "saw repeatedly and never reused; parked=%zu)\n",
+                             src.ids.size(), conversations.size());
+                return true;
+            }
             // #342: before make_room evicts oldest-first, the copies of this conversation a turn back go (they hold
             // nothing the outgoing chain does not, apart from the tail this conversation rewrote)
             {
@@ -14555,6 +14596,7 @@ int main(int argc, char** argv) {
                                  evicted, evicted == 1 ? "" : "s", additional >> 20,
                                  (long long) o.conversation_cache_min_free_mib);
                 strata::core::SavedConversation image;
+                image.cls = park_cls;   // sacrifice order follows the class (STRATA_CLASS_POLICY=2)
                 size_t reused_bytes = 0;
                 // STRATA_CKPT_POOL: the running state and the checkpoint copies go into dropped checkpoints' vectors
                 // (the ones this request drops refill the pool right after); what is left goes back
@@ -15185,7 +15227,7 @@ int main(int argc, char** argv) {
         // no layer split, peer or helper GPUs, --spec-split, --adapt-async, --pipeline-windows, --batch, ADAPT_OVERLAP);
         // and the plan sink makes the pool refuse any PCIe group (GpuPlanSink::no_pcie) whatever happens later.
         // Refused otherwise, with the reason.  Before the first window: the graphs are captured with it.
-        if (const char* po = std::getenv("STRATA_PCIE_OFF"); po != nullptr && std::atoi(po) != 0) {
+        if (pcie_pass.pcie_off) {
             const char* why = !pcie_given || o.pcie_frac != 0.0 ? "it needs an explicit --pcie-frac 0"
                             : o.pcie_frac_auto || pcie_auto.on ? "PcieAuto refines the share"
                             : ver.pcie_balance_on() ? "STRATA_PCIE_BALANCE is on"
@@ -15202,6 +15244,11 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "strata serve: STRATA_PCIE_OFF=1 is not taken (%s): the PCIe share's path stays\n", why);
             }
         }
+        if (msg_ckpt_tail_env() > 0)
+            std::fprintf(stderr, "strata serve: STRATA_MSG_CKPT_TAIL=%lld: a prompt read also checkpoints in front of a "
+                                 "last message of up to %lld tokens (a prefix of 8192 or more)%s\n",
+                         (long long) msg_ckpt_tail_env(), (long long) msg_ckpt_tail_env(),
+                         o.prompt_cache > 0 ? "" : "; off: --prompt-cache 0");
         if (adapt_fetch() > 0) {   // STRATA_ADAPT_FETCH (opt-in; the default on a 12.x card of 16 GiB or less)
             const char* off = drive.d.usage.empty() ? "the adaptive tier is off" : fetch_off != nullptr ? fetch_off
                             : o.pcie_mode == "dma" || o.pcie_mode == "direct" ? "--pcie-mode dma / direct"
@@ -16708,7 +16755,7 @@ int main(int argc, char** argv) {
                 for (int t = 1; t <= o.spec && wok; ++t) {
                     if (!((lookup_size_mask(o) >> t) & 1u)) continue;
                     bool no_vram = false;
-                    if (!ver.prepare(t, no_vram, werr)) { if (no_vram) continue; wok = false; break; }   // CUDA / HIP: the graph now (a size that finds no VRAM is left to the runtime rule); Metal: nothing to do
+                    if (!ver.prepare(t, 0, no_vram, werr)) { if (no_vram) continue; wok = false; break; }   // CUDA / HIP: the graph now (a size that finds no VRAM is left to the runtime rule); Metal: nothing to do
                     const Clock::time_point t0 = Clock::now();
                     drive.d.layers = 0;
                     drive.d.experts = 0;
@@ -16871,10 +16918,10 @@ int main(int argc, char** argv) {
         // --lookup-max-t: a lookup window's graph is captured before its round; a size whose graph finds no VRAM is
         // dropped for good (the policy never picks it again) and the round takes the next smaller allowed size.
         // -1: a capture failed for another reason (err says why).
-        auto graph_fits = [&](int t) -> int {
+        auto graph_fits = [&](int t, int64_t pos0) -> int {
             while (t > 1) {
                 bool no_vram = false;
-                if (ver.prepare(t, no_vram, err)) return t;
+                if (ver.prepare(t, pos0, no_vram, err)) return t;
                 if (!no_vram) return -1;
                 policy.disable(t);
                 std::fprintf(stderr, "strata serve: no VRAM for the %d-token window graph: that size is dropped, "
@@ -19219,6 +19266,8 @@ int main(int argc, char** argv) {
             std::string req_draft;   // draft=mtp|dflash2 (--draft auto): which drafter this request uses
             bool req_min_p_set = false;
             double req_pipe = -1.0;   // --prefill-pipe for this request (setup's calibration of a layer split)
+            park_cls = next_park_cls;   // the class of the conversation being left (see park_source)
+            int req_cls = 1;   // cls=0|1|2: this conversation's traffic class as scored by serve
             int req_aux_cpus = -1;   // aux_cpus=0|1: --aux-cpus for this request (-1 = the start-up value)
             // #2228: img_keys=<hex>,<hex>,... (GENI): each picture's key from the server (its normalized bytes' hash),
             // in prompt order.  With them the conversation cache matches a picture by its key and grid, not by its
@@ -19283,6 +19332,7 @@ int main(int argc, char** argv) {
                     else if (key == "pipe") req_pipe = std::max(0.0, (double) fv);
                     else if (key == "aux_cpus") req_aux_cpus = std::atoi(tok.c_str() + eq + 1) != 0 ? 1 : 0;
                     else if (key == "slot_read") req_slot_read = std::atoi(tok.c_str() + eq + 1) != 0;
+                    else if (key == "cls") req_cls = std::clamp(std::atoi(tok.c_str() + eq + 1), 0, 2);
                     else if (key == "img_keys") {
                         req_img_keys.clear();
                         const char* q = tok.c_str() + eq + 1;
@@ -19299,6 +19349,7 @@ int main(int argc, char** argv) {
                 }
             }
             strata::prefill::Prefill::set_pipe_request(req_pipe);   // every request sets it: none carries over
+            next_park_cls = req_cls;   // the class the next park carries
             bool req_df2 = use_df2;   // --draft auto: this request's drafter, decided once the prompt is parsed (below)
             std::vector<float> req_bias;
             std::string bias_error;
@@ -19656,6 +19707,27 @@ int main(int argc, char** argv) {
             }
             int64_t resume = 0;
             bool from_live = false;
+            // STRATA_CACHE_DIVERGE=N (opt-in, tuning): where this prompt leaves the longest conversation the engine
+            // still knows (the live session, an idle slot's, a parked one).  A read past it gets a checkpoint there
+            // (below, with the cuts), so the next request on the same document - another question after the shared
+            // part - resumes at the document's end instead of at the last periodic mark.  N: the least gain in tokens.
+            static const int64_t diverge_min = [] {
+                const char* v = std::getenv("STRATA_CACHE_DIVERGE");
+                return v != nullptr ? (int64_t) std::max(0, std::atoi(v)) : (int64_t) 0;
+            }();
+            int64_t diverge_shared = 0;
+            if (diverge_min > 0 && o.prompt_cache > 0 && want_cvec == cvec_cached) {
+                auto lcp = [&](const std::vector<int32_t>& v) {
+                    const int64_t m = std::min<int64_t>((int64_t) v.size(), (int64_t) ids.size());
+                    int64_t k = 0;
+                    while (k < m && (int64_t) v[(size_t) k] == ids[(size_t) k]) ++k;
+                    return k;
+                };
+                if (live_ok) diverge_shared = lcp(live);
+                for (const BSlot& sl : bs)
+                    if (sl.cached && sl.cvec == want_cvec) diverge_shared = std::max(diverge_shared, lcp(sl.ids));
+                diverge_shared = std::max(diverge_shared, conversations.longest_shared(ids, want_cvec));
+            }
             if (o.prompt_cache > 0 && want_cvec == cvec_cached) {
                 if (live_ok && starts_with(live, live_imgs)) { resume = (int64_t) live.size(); from_live = true; }
                 for (const ConvCheckpoint& c : checks)
@@ -20808,7 +20880,7 @@ int main(int argc, char** argv) {
                     // --lookup-max-t: the prompt's windows take the allowed sizes too (each size is a graph of its own);
                     // one whose graph finds no VRAM is dropped as in decode
                     if (o.lookup_max_t > 0) {
-                        T = graph_fits(policy.fit(T));
+                        T = graph_fits(policy.fit(T), q);
                         if (T < 0) { e = err; return false; }
                     }
                     for (int t = 0; t < T; ++t) {
@@ -21881,8 +21953,11 @@ int main(int argc, char** argv) {
             }();
             // Only add a snapshot; the existing token and image checks still decide reuse.
             // #6533: allow final turns up to 16384 tokens so branching follow-ups still find the message boundary.
-            const int64_t message_at = message_checkpoint && !multi_gpu && o.prompt_cache > 0
-                ? strata::program::message_checkpoint_boundary(ids, resume, turn_at, o.turn_token, 8192, 16384) : -1;
+            // STRATA_MSG_CKPT_TAIL (LEADS.md Part X X8, Xananthium f86b18302c, MIT): on a layer split too, as an ordinary
+            // checkpoint (message_cut); unset, message_cut is the expression that was here
+            const strata::program::MessageCut msg_cut = strata::program::message_cut(
+                ids, resume, turn_at, o.turn_token, o.prompt_cache > 0, message_checkpoint, multi_gpu, msg_ckpt_tail_env());
+            const int64_t message_at = msg_cut.at;
             // pin=N (opt-in): one more place the prompt is read to and checkpointed.  One pinned prefix at a time: a
             // new pin replaces the old; it needs room for the root, the pin and a rotating checkpoint
             int64_t pin_at = -1;
@@ -21906,9 +21981,20 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "strata serve: pin=%lld: the cache has no checkpoint there to pin (it resumed from "
                                  "%lld)\n", (long long) req_pin, (long long) read_from);
             }
+            // STRATA_CACHE_DIVERGE: the point where this prompt left a known conversation (computed at the match above),
+            // when it is far enough past where the read starts and before the last turn's start / the prompt's end
+            int64_t div_at = -1;
+            if (diverge_min > 0 && req_ckpt && !multi_gpu && reread_to < 0 && diverge_shared >= read_from + diverge_min &&
+                diverge_shared < (turn_at > 0 ? turn_at : n - 1) - 16 && diverge_shared != root_at &&
+                diverge_shared != message_at && diverge_shared != pin_at)
+                div_at = diverge_shared;
+            if (div_at >= 0)
+                std::fprintf(stderr, "strata serve: divergence checkpoint at %lld (read from %lld, prompt %lld)\n",
+                             (long long) div_at, (long long) read_from, (long long) n);
             std::vector<int64_t> cuts = {reread_to, root_at, message_at, turn_at, n - 1};
-            if (pin_at >= 0) {
-                cuts.push_back(pin_at);
+            if (pin_at >= 0 || div_at >= 0) {
+                if (pin_at >= 0) cuts.push_back(pin_at);
+                if (div_at >= 0) cuts.push_back(div_at);
                 std::sort(cuts.begin(), cuts.end());   // the skipped -1s first, n - 1 still last
             }
             int64_t at = read_from;
@@ -21921,7 +22007,7 @@ int main(int argc, char** argv) {
             auto merge_from = [&](int64_t a0, int64_t to) -> int64_t {
                 if (!admit_merge_first_env() || admit_slot < 0 || max_new != 1 || batch_mtp || pipe) return -1;
                 if (hist_n > 0 && !pen_prompt) return -1;   // #4590: the merged window's prompt rows would join the reply-only penalty window
-                if (to != n - 1 || to == turn_at || to == root_at || to == message_at || to == pin_at) return -1;
+                if (to != n - 1 || to == turn_at || to == root_at || to == message_at || to == pin_at || to == div_at) return -1;
                 if (!req_imgs.empty() || kvg.on || peer.valid() || remote_caches || remote_opt || fs_swap) return -1;
                 if (std::getenv("STRATA_LOGPOS") != nullptr) return -1;
                 if (host_res.empty() || !pending.empty() ||
@@ -21994,8 +22080,9 @@ int main(int argc, char** argv) {
                     break;
                 }
                 at = to;
-                if ((to == turn_at || to == root_at || to == message_at || to == pin_at) &&
-                    !checkpoint_at(to, nullptr, to == message_at && to != turn_at && to != root_at && to != pin_at)) {   // the tail kind leaves first
+                if ((to == turn_at || to == root_at || to == message_at || to == pin_at || to == div_at) &&
+                    !checkpoint_at(to, nullptr, msg_cut.as_tail && to == message_at && to != turn_at && to != root_at &&
+                                                    to != pin_at)) {   // the tail kind leaves first
                     if (!ckpt_why.empty() || !checkpoint_failure_is_survivable()) {   // #3350: only an unwell GPU ends the request
                         std::printf("ERR saving a conversation checkpoint failed%s\n", ckpt_why.c_str());
                         return 1;
@@ -23156,7 +23243,7 @@ int main(int argc, char** argv) {
                                 }
                             }
                             if (pk.lookup && !trace_nopick && o.lookup_max_t > 0) {   // --lookup-max-t: a size whose window graph fits
-                                const int t = graph_fits(T);
+                                const int t = graph_fits(T, p);
                                 if (t < 0) { std::printf("ERR %s\n", err.c_str()); return 1; }
                                 T = t;
                             }
@@ -23168,7 +23255,7 @@ int main(int argc, char** argv) {
                                 T = s; from_sfx = true; sfx_pad = s - 1; sfx_match = 0;
                                 for (int i = 0; i < s - 1; ++i) sbuf[(size_t) i] = drafts[0];
                                 if (o.lookup_max_t > 0) {   // --lookup-max-t: a size whose window graph fits
-                                    const int t = graph_fits(T);
+                                    const int t = graph_fits(T, p);
                                     if (t < 0) { std::printf("ERR %s\n", err.c_str()); return 1; }
                                     T = t;
                                 }
@@ -23180,7 +23267,7 @@ int main(int argc, char** argv) {
                     sfx.propose(S_look - 1, sbuf.data());
                     T = dfr_T; from_sfx = true; sfx_match = dfr_match;
                     if (o.lookup_max_t > 0) {
-                        const int t = graph_fits(T);
+                        const int t = graph_fits(T, p);
                         if (t < 0) { std::printf("ERR %s\n", err.c_str()); return 1; }
                         T = t;
                     }
@@ -23202,7 +23289,7 @@ int main(int argc, char** argv) {
                         chain_n = policy.chain(T, p_mtp, chain_n, cm);
                     }
                     if (chain_n > 0 && o.lookup_max_t > 0) {
-                        const int t = graph_fits(T + chain_n);
+                        const int t = graph_fits(T + chain_n, p);
                         if (t < 0) { std::printf("ERR %s\n", err.c_str()); return 1; }
                         chain_n = std::max(0, t - T);
                     }
@@ -25063,7 +25150,7 @@ int main(int argc, char** argv) {
         // pancake STRATA_PCIE_OFF=1 (opt-in, exact; the serve loop's rule above): an explicit --pcie-frac 0 on one GPU, no PCIe
         // balance, the plain windows upstream's device-hit rule asks for (fetch_off); pcie_num stays 0 in this loop, and the plan
         // sink refuses any PCIe group (GpuPlanSink::no_pcie).  Before the first window.
-        if (const char* po = std::getenv("STRATA_PCIE_OFF"); po != nullptr && std::atoi(po) != 0) {
+        if (pcie_pass.pcie_off) {
             const char* why = !pcie_given || o.pcie_frac != 0.0 ? "it needs an explicit --pcie-frac 0"
                             : o.pcie_frac_auto ? "PcieAuto refines the share"
                             : ver.pcie_balance_on() ? "STRATA_PCIE_BALANCE is on"

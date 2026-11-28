@@ -17,6 +17,11 @@
 
 namespace strata::qwen35 {
 
+/// The hybrid-rows batch size (--hybrid-rows) the engine runs with: the request clamped to 1..tmax, and never below `gemm_t` (the engine's
+/// kGemmT, 8).  A hybrid layer's batch of hybrid_t < T <= gemm_t rows was neither a hybrid-rows batch nor an MMQ one and reached k_group over the
+/// slot-sized blob array with expert ids up to n_expert (out of bounds; LEADS.md Part X, DamirLukina88 d5ba8b3333, MIT).
+inline int clamp_hybrid_t(int requested, int tmax, int gemm_t) { return std::max(gemm_t, std::min(requested, std::max(1, tmax))); }
+
 struct HybridIn {
     size_t fr = 0;           // free VRAM now
     size_t budget2 = 0;      // the experts' VRAM budget (free less the reserve, or --expert-vram)
