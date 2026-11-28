@@ -126,6 +126,8 @@
 #endif
 #include "strata/core/native_dense.hpp"
 #include "strata/program/adapt_decay.hpp"
+#include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
+#include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO / STRATA_TUNE_PAIRED (LEADS.md Part Q7)
 #include "strata/program/swap_grace.hpp"   // STRATA_SWAP_GRACE (LEADS.md Part Q4)
 #include "strata/program/swap_budget_residency.hpp"   // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off)
 #include "strata/program/batch_read.hpp"
@@ -5092,6 +5094,14 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "strata generate: STRATA_GDN_SPLIT=1 holds %d rows per window: --lookup-max-t %d is clamped to %d (unset STRATA_GDN_SPLIT for the wide window)\n",
                          (int) strata::kernels::kVerifyMaxT, o.lookup_max_t, fix.lookup_max_t);
             o.lookup_max_t = fix.lookup_max_t;
+        }
+    }
+    {
+        const int capped = strata::core::dflash2_lookup_cap(o.draft == "dflash2", o.lookup_max_t, strata::core::Dflash2Drafter::kRows);
+        if (capped != o.lookup_max_t) {
+            std::fprintf(stderr, "strata generate: DFlash2 takes %d rows per round: --lookup-max-t %d is clamped to %d\n",
+                         strata::core::Dflash2Drafter::kRows, o.lookup_max_t, capped);
+            o.lookup_max_t = capped;
         }
     }
     if (o.lookup_max_t > 0 && o.suffix_draft > 0 && o.spec >= 2) {
@@ -10360,6 +10370,7 @@ int main(int argc, char** argv) {
         if (ok && lookahead.start(std::move(routers), g.n_embd, g.n_expert, kv ? std::atoi(kv) : 10, srcp, err, fs_ahead || la_stats)) {
             drive.d.lookahead = &lookahead;
             if (la_stats) lookahead.enable_stats(g.n_layers);
+            if (strata::program::pcopy_rest_parse(std::getenv("STRATA_PCOPY_REST_USAGE"))) lookahead.enable_rest(g.n_layers);   // LEADS.md Part S row S7 (default off)
             if (const char* dv = std::getenv("STRATA_IO_PREFETCH_DEPTH"); dv != nullptr && std::atoi(dv) > 0)
                 lookahead.set_depth(std::atoi(dv));
             else if (srcp == &src && (src.io_prefetch() || o.ssd_experts))
@@ -11220,6 +11231,31 @@ int main(int argc, char** argv) {
         return loan_by_walk ? strata::prefill::loan_rules::walk_chunk(tokens, chunk, strata::prefill::Prefill::stream_all_min_tokens())
                             : chunk;
     };
+    // STRATA_PREFILL_NO_TAIL_CHUNK=1 (opt-in, LEADS.md S9, radiance's tail-anchor off): a segment whose last chunk is a stub
+    // (kNoTailMax tokens or fewer) reads in one chunk fewer, each a little larger, while none passes the buffers' chunk
+    // (prefill_plan::no_tail_chunk).  Applied to the chunk the plan chose; unset: the chunk is returned as it was.  Changes the
+    // chunk geometry (rounding), so it is off by default.
+    static const bool no_tail_chunks = [] {
+        const bool on = strata::program::prefill_plan::no_tail_on_from(std::getenv("STRATA_PREFILL_NO_TAIL_CHUNK"));
+        if (on)
+            std::fprintf(stderr, "strata: STRATA_PREFILL_NO_TAIL_CHUNK=1: a prompt segment whose last chunk is %lld tokens or "
+                                 "fewer reads in one chunk fewer, no chunk above the buffers' chunk (LEADS.md S9)\n",
+                         (long long) strata::program::prefill_plan::kNoTailMax);
+        return on;
+    }();
+    auto no_tail = [&](int64_t tokens, int64_t chunk, int64_t cap) -> int64_t {
+        if (!no_tail_chunks) return chunk;
+        const int64_t c = strata::program::prefill_plan::no_tail_chunk(tokens, chunk, cap);
+        if (c <= 0) return chunk;
+        thread_local int64_t seen_tokens = -1, seen_chunk = -1;
+        if (tokens != seen_tokens || chunk != seen_chunk) {
+            seen_tokens = tokens;
+            seen_chunk = chunk;
+            std::fprintf(stderr, "strata: prefill no tail chunk: %lld tokens (cap %lld): %lld-token chunks -> %lld\n",
+                         (long long) tokens, (long long) cap, (long long) chunk, (long long) c);
+        }
+        return c;
+    };
 #if defined(STRATA_PREFILL_FUSED) && !defined(STRATA_PREFILL_MMQ)
     // A build without MMQ (prefill.cpp STRATA_PF_OWN_ONLY): ONE GPU reads a segment longer than its chunk in n = ceil(tokens /
     // max_chunk) chunks of EQUAL size by default, also when today's last chunk would be under the stream floor (a sub-floor
@@ -11230,13 +11266,13 @@ int main(int argc, char** argv) {
     static const strata::prefill::equal_cut::Cut equal_cut_one = strata::prefill::equal_cut::pick(std::getenv("STRATA_PREFILL_EQUAL"), true);
     static const strata::prefill::equal_cut::Cut equal_cut_split = strata::prefill::equal_cut::pick(std::getenv("STRATA_PREFILL_EQUAL"), false);
     auto equal_chunk = [&](int64_t tokens, int64_t max_chunk, bool one_gpu) -> int64_t {
-        return strata::prefill::equal_cut::chunk(one_gpu ? equal_cut_one : equal_cut_split, tokens, max_chunk,
-                                                 strata::prefill::Prefill::stream_all_min_tokens());
+        return no_tail(tokens, strata::prefill::equal_cut::chunk(one_gpu ? equal_cut_one : equal_cut_split, tokens, max_chunk,
+                                                                 strata::prefill::Prefill::stream_all_min_tokens()), max_chunk);
     };
     // #2824: as below; a prompt with no host plan takes the cut above
     auto planned_chunk = [&](int64_t tokens, int64_t cap, int64_t plan, bool one_gpu) -> int64_t {
         if (plan <= 0 || plan >= cap || tokens <= 0) return equal_chunk(tokens, cap, one_gpu);
-        return strata::program::prefill_plan::balanced_chunk(tokens, cap, plan);
+        return no_tail(tokens, strata::program::prefill_plan::balanced_chunk(tokens, cap, plan), cap);
     };
 #else
     // STRATA_PREFILL_EQUAL=1 (opt-in, PR #693): a segment of `tokens` reads in n = ceil(tokens / max_chunk) chunks of EQUAL
@@ -11247,7 +11283,7 @@ int main(int argc, char** argv) {
     // segment's chunk is chosen (the serve lend, generate's prompt); `request_chunk` is unchanged because
     // STRATA_SPLIT_SMALL_OWN uses it too.  The chunk geometry changes the rounding, so it is off by default.
     static const bool equal_chunks = [] { const char* e = std::getenv("STRATA_PREFILL_EQUAL"); return e != nullptr && e[0] == '1'; }();
-    auto equal_chunk = [&](int64_t tokens, int64_t max_chunk) -> int64_t {
+    auto equal_chunk0 = [&](int64_t tokens, int64_t max_chunk) -> int64_t {
         const int64_t plain = request_chunk(tokens, max_chunk);
         if (!equal_chunks || tokens <= 0 || max_chunk <= 0) return plain;
         const int64_t n = tokens / max_chunk + (tokens % max_chunk != 0);
@@ -11257,13 +11293,16 @@ int main(int argc, char** argv) {
         const int64_t rounded = per > std::numeric_limits<int64_t>::max() - 255 ? per : ((per + 255) / 256) * 256;
         return std::min(max_chunk, rounded);
     };
+    auto equal_chunk = [&](int64_t tokens, int64_t max_chunk) -> int64_t {
+        return no_tail(tokens, equal_chunk0(tokens, max_chunk), max_chunk);
+    };
     // #2824: the chunk a request of `tokens` reads in when the host-aware plan chose `plan` (< cap, the buffers' chunk = what the VRAM
     // scan picked).  A prompt that fits one chunk of `cap` keeps ONE chunk, as before (a single pass reads each expert once, so the
     // page cache cannot thrash, and splitting it would only add a pass); a longer one reads in n = ceil(tokens / plan) chunks of
     // EQUAL size (no tiny tail), at most `cap`.
     auto planned_chunk = [&](int64_t tokens, int64_t cap, int64_t plan) -> int64_t {
         if (plan <= 0 || plan >= cap || tokens <= 0) return equal_chunk(tokens, cap);
-        return strata::program::prefill_plan::balanced_chunk(tokens, cap, plan);
+        return no_tail(tokens, strata::program::prefill_plan::balanced_chunk(tokens, cap, plan), cap);
     };
 #endif
     // The prompt path's chunk and the slots it borrows for its buffers: the requested chunk halved until it fits,
@@ -12206,7 +12245,8 @@ int main(int argc, char** argv) {
         if (resident_ok) {
             // --adapt-async: twice the exchange buffers - the second half bounces the copies in whose source is not
             // page-locked (an asynchronous copy instead of the driver's staged, synchronous one)
-            const int64_t ex_want = std::min<int64_t>(o.adapt_swaps, 192);
+            // STRATA_ADAPT_SWAPS_AUTO=1 (LEADS.md Part Q7, default off): the online budget may grow to 192 swaps a round
+            const int64_t ex_want = std::min<int64_t>(std::getenv("STRATA_ADAPT_SWAPS_AUTO") != nullptr ? 192 : o.adapt_swaps, 192);
             if (o.adapt_async && !src.reserve_exchanges(2 * ex_want, err, ex_want)) {
                 if (ex_want > 96 && src.reserve_exchanges(2 * 96, err, 96)) {
                     if (!o.adapt_swaps_given) o.adapt_swaps = 96;
@@ -12219,7 +12259,7 @@ int main(int argc, char** argv) {
             if (o.adapt_async && !src.exchange_pinned())
                 adapt_async_off("the exchange buffers could not be page-locked");
             if (o.adapt_every > 0 && o.adapt_swaps > 0 &&
-                !src.reserve_exchanges(std::min<int64_t>(o.adapt_swaps, 192), err)) {
+                !src.reserve_exchanges(std::min<int64_t>(std::getenv("STRATA_ADAPT_SWAPS_AUTO") != nullptr ? 192 : o.adapt_swaps, 192), err)) {
                 if (o.adapt_swaps > 96 && src.reserve_exchanges(96, err)) {
                     if (!o.adapt_swaps_given) o.adapt_swaps = 96;
                 } else {
@@ -15452,6 +15492,13 @@ int main(int argc, char** argv) {
             for (float& v : drive.d.usage) v *= o.adapt_decay;
             return snap;
         };
+        // LEADS.md Part Q7 (STRATA_ADAPT_SWAPS_AUTO, STRATA_TUNE_PAIRED; default off): the swaps per round chosen online
+        strata::program::SwapBudget sbud = strata::program::SwapBudget::from_env(o.adapt_swaps, 192);
+        int tail_cap = 0;   // LEADS.md Part Q2: the swap cap of the one STRATA_PROMPT_TAIL round (0 = none)
+        auto swap_cap = [&]() -> int {
+            const int c = sbud.on() ? sbud.swaps() : o.adapt_swaps;
+            return tail_cap > 0 ? std::min(c, tail_cap) : c;
+        };
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off): 64 swaps a round until most of the routing mass is resident, then 16
         strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
@@ -15460,6 +15507,7 @@ int main(int argc, char** argv) {
         strata::program::SwapGrace sgrace = strata::program::SwapGrace::from_env(g.n_layers, g.n_expert);
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
+            sbud.round(o.adapt_every);
             if (sgrace.on()) sgrace.round();   // STRATA_SWAP_GRACE: one more decode round
             if (rbud.on()) {
                 rbud.observe_residency(usage_snap.data(), host_res.data(), std::min<size_t>(usage_snap.size(), host_res.size()));
@@ -15493,7 +15541,7 @@ int main(int argc, char** argv) {
                 }
             }
             std::sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.gain > b.gain; });
-            if ((int) swaps.size() > rbud.swaps(o.adapt_swaps)) swaps.resize((size_t) rbud.swaps(o.adapt_swaps));
+            { const int cap_n = rbud.swaps(swap_cap()); if ((int) swaps.size() > cap_n) swaps.resize((size_t) cap_n); }
             if (sgrace.on()) for (const Swap& s : swaps) sgrace.note_in(s.layer, s.in);   // STRATA_SWAP_GRACE
             if (aov) {   // 0.1.43: the copies go in layer order and each layer's landing is told to the verify window
                 std::stable_sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.layer < b.layer; });
@@ -15703,7 +15751,8 @@ int main(int argc, char** argv) {
         // exchange buffers, no RAM moves (see a_arena below)
         const bool a_arena = srcp == &arena_src;
         // as the blocking tier's exchange buffers; the arena has none, so its rounds are as large as the blocking tier's
-        const int64_t a_cap = a_arena ? o.adapt_swaps : std::min<int64_t>(o.adapt_swaps, 192);
+        const int64_t a_top = sbud.on() ? std::max<int64_t>(o.adapt_swaps, 192) : o.adapt_swaps;   // Q7: room to grow
+        const int64_t a_cap = a_arena ? a_top : std::min<int64_t>(a_top, 192);
         const auto a_env = [](const char* name, int def) {
             const char* v = std::getenv(name);
             return v != nullptr && *v != 0 ? std::atoi(v) : def;
@@ -15773,7 +15822,7 @@ int main(int argc, char** argv) {
             std::sort(all.begin(), all.end(), [](const C& a, const C& b) { return a.gain > b.gain; });
             aswaps.clear();
             for (const C& c : all) {
-                if ((int64_t) aswaps.size() >= a_cap) break;
+                if ((int64_t) aswaps.size() >= std::min<int64_t>(a_cap, swap_cap())) break;
                 const int32_t slot = a_res[(size_t) c.layer * g.n_expert + c.out];
                 if (slot < 0) continue;
                 // an exchange (as resident_stage_swaps): `in` from the RAM copy, `out` held by its slot alone takes its
@@ -15919,6 +15968,7 @@ int main(int argc, char** argv) {
                     a_last = a_win;
                     ++a_rounds;
                     a_t0 = Clock::now();
+                    sbud.round(o.adapt_every);
                     a_usage = drive.d.usage;
                     a_res = host_res;
                     // #477: the routing counted, as adapt() counts it (--expert-profile-save; else `heat` is empty)
@@ -16183,6 +16233,26 @@ int main(int argc, char** argv) {
                 for (int64_t i = 0; i < n; ++i)
                     if (ids[i] >= 0 && ids[i] < g.n_expert) sd[ids[i]] += per;
             };
+        }
+        // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1, opt-in; include/strata/program/prompt_tail.hpp): the experts the LAST prompt
+        // chunk routes to (ranks 0-1) seed the decode tier's usage after the prompt, then one blocking tier round lands them
+        // before the first window.  Null when off: none of this code runs, the default path is unchanged.
+        std::unique_ptr<strata::program::PromptTail> prompt_tail;
+        {
+            const auto ptc = strata::program::PromptTail::from_env();
+            if (ptc.on && !drive.d.usage.empty()) {
+                prompt_tail = std::make_unique<strata::program::PromptTail>(g.n_layers, g.n_expert, g.n_expert_used, ptc);
+                auto prev_routes = sp.on_routes;   // chained after the RAM policy's hook above
+                sp.on_routes = [&, prev_routes](int64_t l, const int32_t* ids, int64_t n) {
+                    if (prev_routes) prev_routes(l, ids, n);
+                    prompt_tail->record(l, ids, n);
+                };
+                std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1: the last prompt chunk's routing (ranks 0-%d, weight %.3g "
+                                     "tokens) seeds the decode tier after a prompt of %lld tokens or more, one blocking round (cap %d)\n",
+                             ptc.ranks - 1, (double) ptc.w, (long long) ptc.min_tokens, ptc.cap);
+            } else if (ptc.on) {
+                std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1 has no effect: the adaptive tier is off\n");
+            }
         }
         // STRATA_TRACE=1: one stderr line per step of a request (the log shows where a request stops)
         const bool trace = std::getenv("STRATA_TRACE") != nullptr;
@@ -21605,6 +21675,7 @@ int main(int argc, char** argv) {
             ver.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             if (pipe) ver_b.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             bool cancelled = false;
+            if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
             tr("prompt start", n - 1);
             // The prompt is read in two parts when it has a turn boundary past `resume`: up to the last <|im_start|>
             // (the conversation so far), a checkpoint there, then the new turn's header.  The next request of the same
@@ -21778,6 +21849,39 @@ int main(int argc, char** argv) {
             if (mtp_room_open && room_close("prompt done") != 0) return 1;
             if (head_restore() != 0) return 1;
             tr("prompt done (slots refilled)");
+            // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1): the last chunk's routing into the tier's usage, then one blocking round
+            // (its own swap cap), on this thread with nothing in flight
+            if (prompt_tail && !cancelled && n - resume >= prompt_tail->config().min_tokens) {
+                const char* skip = drive.d.usage.empty() ? "the adaptive tier is off"
+                                 : ajob ? "--adapt-async 1"
+                                 : remote_opt ? "a remote expert cache"
+                                 : !pending.empty() ? "a tier round is in flight"
+                                 : prompt_tail->layers_seen() == 0 ? "no layer's routing reached the host (layer-major or GPU-side grouping)"
+                                 : nullptr;
+                if (skip != nullptr) {
+                    static int said = 0;
+                    if (said++ < 2) std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1: skipped (%s)\n", skip);
+                } else {
+                    const auto ptw0 = Clock::now();
+                    const double mass = prompt_tail->apply(drive.d.usage);
+                    const std::vector<float> ptsnap = drive.d.usage;   // no decay, no heat: the round only reads it
+                    const int64_t nsw0 = adapt_nswaps;
+                    tail_cap = prompt_tail->config().cap;
+                    const bool pt_ok = adapt(ptsnap);
+                    tail_cap = 0;
+                    const int64_t nsw = adapt_nswaps - nsw0;
+                    adapt_nswaps = nsw0;   // the decode timing line's swaps/window counts the decode rounds only
+                    if (!pt_ok) {
+                        std::printf("ERR the prompt-tail tier round after the prompt failed\n");
+                        return 1;
+                    }
+                    apply_pending(true);   // the copies land and the tables follow (the first window plans from them)
+                    std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL: %lld-token prompt, %lld layers, %.1f usage added, %lld "
+                                         "swaps into the decode tier in %.1f ms\n", (long long) (n - resume),
+                                 (long long) prompt_tail->layers_seen(), mass, (long long) nsw,
+                                 std::chrono::duration<double, std::milli>(Clock::now() - ptw0).count());
+                }
+            }
             if (il_parts > 0)
                 std::fprintf(stderr, "strata batch: the prompt was read in %lld parts, the slots decoding %.0f ms between "
                                      "them\n", (long long) il_parts + 1, il_ms);

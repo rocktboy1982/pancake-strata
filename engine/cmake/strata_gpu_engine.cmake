@@ -206,6 +206,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                          SKIP_RETURN_CODE 77)
     set_tests_properties(qsa_merge_daily_parity_daily PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=1"
                          SKIP_RETURN_CODE 77)
+    # LEADS.md Part O O9 / Part V #13: the same sweep with the split grid (STRATA_QSA_SPLIT_GRID=24) and with the occupancy target
+    # (STRATA_ATTN_SPLIT_OCC=1): the split kernel serves the production entries, bitwise against the reference
+    add_test(NAME qsa_merge_daily_parity_split_grid COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_split_grid PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_QSA_SPLIT_GRID=24"
+                         SKIP_RETURN_CODE 77)
+    add_test(NAME qsa_merge_daily_parity_split_occ COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_split_occ PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0;STRATA_ATTN_SPLIT_OCC=1"
+                         SKIP_RETURN_CODE 77)
     # the prompt path's block scores on the thread-per-head kernel (Turing) against the warp kernel, bitwise
     add_executable(qsa_scores_parity src/kernels/qsa_scores_parity.cpp)
     target_include_directories(qsa_scores_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})

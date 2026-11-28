@@ -23,6 +23,7 @@
 // (a chunk past the width, say) would differ from the other one or produce a NaN.  ~260 MB of VRAM.
 //
 //   qsa_merge_daily_parity [--device N]           the sweep; exit 0 when every case is bit-identical (77: no GPU)
+//   qsa_merge_daily_parity [--device N] --bench-split   plus the chunk pass: default grid against the environment's split choice (LEADS.md Part V #13)
 //   qsa_merge_daily_parity [--device N] --bench   plus each merge's time per call at target/drafter caps2051/32768
 #include "strata/kernels/kv_q4.hpp"
 #include "strata/kernels/kv_q8.hpp"
@@ -281,7 +282,20 @@ struct Harness {
                 daily_same = false;
             }
         }
-        return same && nan == 0 && entry_same && daily_same;
+        // LEADS.md Part O O9 (STRATA_QSA_SPLIT_GRID): fewer blocks than chunks, each block running chunks b, b + blocks, ... (chunk kernel 4: 3 blocks per
+        // (kv head, query), whenever the case has more than 3 chunks), merged by the upstream merger: bit for bit the reference.
+        bool split_same = true;
+        ck(cudaMemset(scratch, 0xFF, scratch_bytes), "scratch NaN refill (split)");
+        k::qsa_decode_attn_chunks_only(q, pools.view(c.fmt, table), ids, steps, c.cap, s, scratch, c.n_q, 4, nullptr);
+        ck(cudaMemset(attn_new, 0x7F, n * 4), "attn_new refill (split)");
+        k::qsa_decode_attn_merge_only(steps, c.cap, s, scratch, attn_new, c.n_q, 0, nullptr);
+        ck(cudaDeviceSynchronize(), "split chunk sync");
+        ck(cudaMemcpy(b.data(), attn_new, n * 4, cudaMemcpyDeviceToHost), "split chunk output");
+        if (std::memcmp(a.data(), b.data(), n * 4) != 0) {
+            std::puts("FAIL split-grid chunk kernel (STRATA_QSA_SPLIT_GRID) differs from upstream reference");
+            split_same = false;
+        }
+        return same && nan == 0 && entry_same && daily_same && split_same;
     }
 };
 
@@ -351,16 +365,62 @@ void bench(Harness& hx, std::mt19937& rng) {
     ck(cudaEventDestroy(e0), "destroy event");
     ck(cudaEventDestroy(e1), "destroy event");
 }
+// --bench-split (LEADS.md Part V #13): the CHUNK PASS alone, default grid (kernel 0: one block per chunk) against the environment's choice (kernel -1: what
+// STRATA_ATTN_SPLIT_OCC=1 or STRATA_QSA_SPLIT_GRID=N picks; with neither set the two arms are the same kernel, so the BAB ratio is the noise floor).  Run it three
+// times: plain, STRATA_ATTN_SPLIT_OCC=1, STRATA_QSA_SPLIT_GRID=<N>; the first stderr line of the OCC run names multiprocessors x workgroups.
+void bench_split(Harness& hx, std::mt19937& rng) {
+    const char* occ = std::getenv("STRATA_ATTN_SPLIT_OCC");
+    const char* grid = std::getenv("STRATA_QSA_SPLIT_GRID");
+    std::printf("\n--bench-split: chunk pass, BAB: B1(env) -> A(default grid) -> B2(env), CUDA events over 200 calls per arm; STRATA_ATTN_SPLIT_OCC=%s STRATA_QSA_SPLIT_GRID=%s\n",
+                occ ? occ : "(unset)", grid ? grid : "(unset)");
+    std::printf("%-6s %6s %4s | %9s %9s %9s %9s\n", "fmt", "cap", "n_q", "envB1 us", "defA us", "envB2 us", "meanB/A");
+    cudaEvent_t e0, e1;
+    ck(cudaEventCreate(&e0), "event");
+    ck(cudaEventCreate(&e1), "event");
+    const int iters = 200;
+    for (int64_t cap : {(int64_t) 2051, (int64_t) 8192, (int64_t) 32768})
+    for (int fmt : {kFmtQ4, kFmtInt8, kFmtF16}) {
+        for (int n_q : {1, 4}) {
+            Case c;
+            c.fmt = fmt;
+            c.cap = cap;
+            c.n_q = n_q;
+            c.widths.assign((size_t) n_q, (int) cap);
+            hx.prepare(c, rng);
+            ck(cudaDeviceSynchronize(), "bench prepare");
+            double us[3] = {};
+            for (int arm = 0; arm < 3; ++arm) {
+                const int kernel = arm == 1 ? 0 : -1;
+                auto chunks = [&] {
+                    k::qsa_decode_attn_chunks_only(hx.q, hx.pools.view(fmt, hx.table), hx.ids, hx.steps, c.cap, hx.s, hx.scratch, n_q, kernel, nullptr);
+                };
+                for (int i = 0; i < iters; ++i) chunks();
+                ck(cudaDeviceSynchronize(), "chunk warm");
+                ck(cudaEventRecord(e0, nullptr), "record");
+                for (int i = 0; i < iters; ++i) chunks();
+                ck(cudaEventRecord(e1, nullptr), "record");
+                ck(cudaEventSynchronize(e1), "sync");
+                float ms = 0.0f;
+                ck(cudaEventElapsedTime(&ms, e0, e1), "elapsed");
+                us[arm] = 1000.0 * ms / iters;
+            }
+            std::printf("%-6s %6lld %4d | %9.2f %9.2f %9.2f %9.4f\n", fmt_name(fmt), (long long) cap, n_q, us[0], us[1], us[2], us[1] > 0.0 ? (us[0] + us[2]) / (2.0 * us[1]) : std::nan(""));
+        }
+    }
+    ck(cudaEventDestroy(e0), "destroy event");
+    ck(cudaEventDestroy(e1), "destroy event");
+}
 }  // namespace
 
 int main(int argc, char** argv) {
     int device = 0;
-    bool do_bench = false;
+    bool do_bench = false, do_bench_split = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--bench") == 0) do_bench = true;
+        else if (std::strcmp(argv[i], "--bench-split") == 0) do_bench_split = true;
         else if (std::strcmp(argv[i], "--device") == 0 && i + 1 < argc) device = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: qsa_merge_daily_parity [--device N] [--bench]\n");
+            std::fprintf(stderr, "usage: qsa_merge_daily_parity [--device N] [--bench] [--bench-split]\n");
             return 2;
         }
     }
@@ -414,5 +474,6 @@ int main(int argc, char** argv) {
     std::printf("qsa_merge_daily_parity: %lld cases, %lld differ, %lld nonzero output values in all -> %s\n", cases, failed,
                 nonzero_total, failed == 0 && nonzero_total > 0 ? "PASS" : "FAIL");
     if (do_bench) bench(hx, rng);
+    if (do_bench_split) bench_split(hx, rng);
     return failed == 0 && nonzero_total > 0 ? 0 : 1;
 }

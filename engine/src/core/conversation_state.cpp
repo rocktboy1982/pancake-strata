@@ -1,4 +1,5 @@
 #include "strata/core/conversation_snapshot.hpp"
+#include "strata/core/gdn_state_f16.hpp"
 #include "conversation_checked.hpp"
 #include "conversation_copy.hpp"
 #include "conversation_trace.hpp"
@@ -16,6 +17,18 @@
 
 namespace strata::core {
 namespace {
+// STRATA_SNAP_STATE_F16=1 (opt-in, LEADS.md S6): a checkpoint's running GDN state is read back through FP16 rounding, the numbers a
+// snapshot stored as FP16 would give (gdn_state_f16.hpp).  The stored size is not halved yet.  Unset: nothing below changes.
+bool snap_state_f16() {
+    static const bool on = [] {
+        const bool v = gdn_f16::snap_f16_on_from(std::getenv("STRATA_SNAP_STATE_F16"));
+        if (v)
+            std::fprintf(stderr, "strata: STRATA_SNAP_STATE_F16=1: a restored checkpoint's recurrent state is read through FP16 "
+                                 "rounding (VRAM-slot restores take the host copy; stored size unchanged; lossy; LEADS.md S6)\n");
+        return v;
+    }();
+    return on;
+}
 using conversation_detail::add;
 using conversation_detail::product;
 
@@ -429,7 +442,7 @@ bool conversation_checkpoint_restore(const ConversationCheckpoint& c, SessionSta
     if (!conversation_session_sizes(g, ss, z, error)) return false;
     if (!sync(error)) return false;   // the copies below no longer ride the legacy stream's implicit ordering
     bool from_slot = false;
-    if (c.dev_tag != 0) {
+    if (c.dev_tag != 0 && !snap_state_f16()) {   // (STRATA_SNAP_STATE_F16: the exact device copy is not the FP16 state: host bytes)
         // STRATA_CKPT_VRAM_SLOTS (#6075): looked up and read under the lock a save holds while it takes or refills a slot
         CkptAsync& a = ckpt_async();
         std::lock_guard<std::mutex> lk(a.mu);
@@ -445,7 +458,8 @@ bool conversation_checkpoint_restore(const ConversationCheckpoint& c, SessionSta
     }
     if (!from_slot) {
         conversation_checkpoint_join(c.gdn.data());
-        if (!copy(ss.gdn_state, c.gdn.data(), c.gdn.size(), error)) return false;
+        std::vector<uint8_t> f16_scratch;   // (STRATA_SNAP_STATE_F16 only)
+        if (!copy(ss.gdn_state, gdn_f16::restore_source(snap_state_f16(), c.gdn.data(), c.gdn.size(), f16_scratch), c.gdn.size(), error)) return false;
     }
     if (!copy(ss.ple_hist, c.ple.data(), c.ple.size(), error)) return false;
     for (size_t j = 0; j < owned_qsa(ss); ++j) {
