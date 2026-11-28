@@ -221,13 +221,16 @@ __device__ __forceinline__ void pf_values(const QsaAttnPools& p, const long long
 // the default kernel's signature, or the function-pointer types the pre-sm_75 / HIP selections build, changing)
 // PF (U8, attn_chunk_pf_kernel only): the K row of the next cell a warp scores and the V rows of the next STRATA_ATTN_KV_PREFETCH_DEPTH cells are
 // loaded into registers BEFORE the current cells' arithmetic; the cells, the values loaded, the order of every product and sum are the default's.
-template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12, bool PF = false>
+template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12, bool PF = false, int CHUNK_ = CHUNK>
 __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, QsaAttnPools p,
                                                 const int32_t* __restrict__ ids, const int32_t* __restrict__ step,
                                                 int n_kv_heads, int page_size, float scale,
                                                 float* __restrict__ part_acc, float* __restrict__ part_m,
                                                 float* __restrict__ part_l, int n_chunks, int cap,
                                                 long long scratch_stride, int chunk_ov = -1) {
+    // X15 (STRATA_ATTN_CHUNK_WIDTH=128, bsorensen110 6b15173569): CHUNK_ cells a block; 64 is the default and compiles to what it was
+    static_assert(CHUNK_ == 64 || CHUNK_ == 128, "decode chunk width 64 or 128");
+    static_assert(CHUNK_ == CHUNK || (!LANE_CELL && !PF && !QUERY_SWIZZLE && !REDUCE12), "the 128-cell chunk is the plain scoring only");
     // chunk_ov >= 0 (STRATA_QSA_SPLIT_GRID, attn_chunk_split_kernel): the chunk this call computes, instead of the block's own; -1 (every other
     // caller) is the block's chunk, a compile-time constant there, so those kernels' code is what it was
     // batched form: query blockIdx.z, with its own q row, selection, step and scratch
@@ -238,13 +241,13 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     part_m += (size_t) blockIdx.z * (size_t) scratch_stride;
     part_l += (size_t) blockIdx.z * (size_t) scratch_stride;
     __shared__ __align__(16) float sq[G][HD];     // 12 KB: this KV head's query heads
-    __shared__ float sp[G][CHUNK];                // scores, then probabilities
-    __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
+    __shared__ float sp[G][CHUNK_];               // scores, then probabilities
+    __shared__ long long srow[CHUNK_];            // pool row of each cell (page, kv head, slot)
     const int n_ids = __ldg(step + kStepWidth);
     const int chunk = chunk_ov >= 0 ? chunk_ov : (int) blockIdx.x, kvh = blockIdx.y;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
-    const int c0 = chunk * CHUNK;
-    const int n_here = min(CHUNK, n_ids - c0);
+    const int c0 = chunk * CHUNK_;
+    const int n_here = min(CHUNK_, n_ids - c0);
     const int slot = kvh * n_chunks + chunk;
     if (n_here <= 0) {
         if (t < G) { part_m[slot * G + t] = -FLT_MAX; part_l[slot * G + t] = 0.0f; }
@@ -259,7 +262,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
         const int sd = QUERY_SWIZZLE ? (d ^ ((d >> 3) & 4)) : d;
         sq[i / HD][sd] = q[(size_t) (kvh * G) * HD + i];
     }
-    if (t < CHUNK) {
+    if (t < CHUNK_) {
         long long r = -1;
         if (t < n_here) {
             const int cell = ids[c0 + t];
@@ -309,7 +312,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
         // U8: the warp-scoring loop below with the next cell's K row (c + WARPS) already in flight when this cell is scored
         float kn[8];
         if (warp < n_here && srow[warp] >= 0) load8<KV_MODE>(p, false, srow[warp], lane * 8, kn);
-        for (int c = warp; c < CHUNK; c += WARPS) {
+        for (int c = warp; c < CHUNK_; c += WARPS) {
             float k8[8];
 #pragma unroll
             for (int i = 0; i < 8; ++i) k8[i] = kn[i];
@@ -332,7 +335,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
         }
     } else
     // scores: each warp takes cells warp, warp+8, ...; each lane holds 8 of the 256 dimensions.
-    for (int c = warp; c < CHUNK; c += WARPS) {
+    for (int c = warp; c < CHUNK_; c += WARPS) {
         if (c >= n_here || srow[c] < 0) {
             if (lane < G) sp[lane][c] = -FLT_MAX;
             continue;
@@ -373,6 +376,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     __syncthreads();
     // per-head chunk max and exp-sum: warp w handles heads w and w+8.
     for (int h = warp; h < G; h += WARPS) {
+        if constexpr (CHUNK_ == 64) {
         const float a = sp[h][lane], b = sp[h][lane + 32];
         const float m = warp_max(fmaxf(a, b));
         const float ea = (lane < n_here && srow[lane] >= 0) ? __expf(a - m) : 0.0f;
@@ -381,6 +385,20 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
         sp[h][lane + 32] = eb;
         const float l = warp_sum(ea + eb);
         if (lane == 0) { part_m[slot * G + h] = m; part_l[slot * G + h] = l; }
+        } else {   // X15: four cells a lane (lane, +32, +64, +96); the sum is ((ea + eb) + ec) + ed
+        const float a = sp[h][lane], b = sp[h][lane + 32], c = sp[h][lane + 64], d = sp[h][lane + 96];
+        const float m = warp_max(fmaxf(fmaxf(a, b), fmaxf(c, d)));
+        const float ea = (lane < n_here && srow[lane] >= 0) ? __expf(a - m) : 0.0f;
+        const float eb = (lane + 32 < n_here && srow[lane + 32] >= 0) ? __expf(b - m) : 0.0f;
+        const float ec = (lane + 64 < n_here && srow[lane + 64] >= 0) ? __expf(c - m) : 0.0f;
+        const float ed = (lane + 96 < n_here && srow[lane + 96] >= 0) ? __expf(d - m) : 0.0f;
+        sp[h][lane] = ea;
+        sp[h][lane + 32] = eb;
+        sp[h][lane + 64] = ec;
+        sp[h][lane + 96] = ed;
+        const float l = warp_sum(((ea + eb) + ec) + ed);
+        if (lane == 0) { part_m[slot * G + h] = m; part_l[slot * G + h] = l; }
+        }
     }
     __syncthreads();
     // values: thread t owns dimension t for all 12 heads.
@@ -417,16 +435,16 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     for (int h = 0; h < G; ++h) part_acc[((size_t) slot * G + h) * HD + t] = acc[h];
 }
 
-template <int KV_MODE, bool LANE_CELL = false, bool QUERY_SWIZZLE = false, bool REDUCE12 = false>
+template <int KV_MODE, bool LANE_CELL = false, bool QUERY_SWIZZLE = false, bool REDUCE12 = false, int CHUNK_ = CHUNK>
 __global__ void __launch_bounds__(THREADS) attn_chunk_kernel(const float* __restrict__ q, QsaAttnPools p,
                                                              const int32_t* __restrict__ ids,
                                                              const int32_t* __restrict__ step, int n_kv_heads,
                                                              int page_size, float scale, float* __restrict__ part_acc,
                                                              float* __restrict__ part_m, float* __restrict__ part_l,
                                                              int n_chunks, int cap = 0, long long scratch_stride = 0) {
-    attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12>(q, p, ids, step, n_kv_heads, page_size, scale,
-                                                                 part_acc, part_m, part_l, n_chunks, cap,
-                                                                 scratch_stride);
+    attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12, false, CHUNK_>(q, p, ids, step, n_kv_heads, page_size, scale,
+                                                                                part_acc, part_m, part_l, n_chunks, cap,
+                                                                                scratch_stride);
 }
 
 #if defined(STRATA_ATTN_KV_PREFETCH)
@@ -486,7 +504,8 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_slots_kernel(const float* 
 }
 
 // Batch windows: query blockIdx.z attends over its own slot's pools (rows.p[z]); the default kernel otherwise.
-template <int KV_MODE>
+// (X15, STRATA_ATTN_LANECELL_BATCH: LANE_CELL = the lane-cell scoring of attn_chunk_body, bsorensen110 5a215b678d)
+template <int KV_MODE, bool LANE_CELL = false>
 __global__ void __launch_bounds__(THREADS) attn_chunk_rows_kernel(const float* __restrict__ q, QsaAttnPoolsRows rows,
                                                                   const int32_t* __restrict__ ids,
                                                                   const int32_t* __restrict__ step, int n_kv_heads,
@@ -495,8 +514,8 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_rows_kernel(const float* _
                                                                   float* __restrict__ part_m,
                                                                   float* __restrict__ part_l, int n_chunks, int cap,
                                                                   long long scratch_stride) {
-    attn_chunk_body<KV_MODE, false, false, false>(q, rows.p[blockIdx.z], ids, step, n_kv_heads, page_size, scale,
-                                                  part_acc, part_m, part_l, n_chunks, cap, scratch_stride);
+    attn_chunk_body<KV_MODE, LANE_CELL, false, false>(q, rows.p[blockIdx.z], ids, step, n_kv_heads, page_size, scale,
+                                                      part_acc, part_m, part_l, n_chunks, cap, scratch_stride);
 }
 
 // One value of a cell's V row (dimension t) as attn_chunk_kernel's value loop reads it, per KV_MODE (the same expressions; the shared-scan kernel's
@@ -1214,7 +1233,7 @@ __device__ __forceinline__ void merge_sum_block(const float* __restrict__ pm, co
     }
 }
 
-template <int U>
+template <int U, int CHUNK_ = CHUNK>
 __global__ void __launch_bounds__(HD) attn_merge_v2_kernel(const float* __restrict__ part_acc,
                                                            const float* __restrict__ part_m,
                                                            const float* __restrict__ part_l, int n_chunks,
@@ -1226,7 +1245,7 @@ __global__ void __launch_bounds__(HD) attn_merge_v2_kernel(const float* __restri
     attn += (size_t) blockIdx.y * (size_t) gridDim.x * HD;
     // the step record the chunk kernel read for this query (attn_chunk_kernel: step + blockIdx.z * kStepCount)
     const int width = __ldg(steps + (size_t) blockIdx.y * kStepCount + kStepWidth);
-    const int n_act = width > 0 ? min(n_chunks, (width - 1) / CHUNK + 1) : 0;
+    const int n_act = width > 0 ? min(n_chunks, (width - 1) / CHUNK_ + 1) : 0;
     const int h = blockIdx.x;                 // global query head
     const int kvh = h / G, hl = h % G;
     const int d = threadIdx.x;
@@ -1390,14 +1409,44 @@ int attn_merge_v2() {
     return env >= 0 ? env : (daily_attn() ? 1 : 0);
 }
 
+// X15 STRATA_ATTN_MERGE_U (bsorensen110 29a79c756f, MIT) selects v2's staging width (4, 8, 16); unset or unknown uses 16 = kMergeU, v2's
+// original sequence.
+int attn_merge_unroll() {
+    static const int unroll = [] {
+        const char* v = std::getenv("STRATA_ATTN_MERGE_U");
+        if (v != nullptr && std::strcmp(v, "4") == 0) return 4;
+        if (v != nullptr && std::strcmp(v, "8") == 0) return 8;
+        return 16;
+    }();
+    return unroll;
+}
+
 // the merge of `n_q` queries' partials: v2 = 0 attn_merge_kernel, 1 attn_merge_v2_kernel (bitwise the same output)
 void launch_merge(int v2, const float* part_acc, const float* part_m, const float* part_l, int n_chunks,
-                  const int32_t* steps, float* attn, long long stride, unsigned n_head, unsigned n_q, cudaStream_t st) {
+                  const int32_t* steps, float* attn, long long stride, unsigned n_head, unsigned n_q, cudaStream_t st,
+                  int cw = CHUNK) {
     strata::dispatch::served(v2 ? "attn.decode.merge_v2" : "attn.decode.merge");   // (LEADS.md Part U U3)
-    if (v2)
-        attn_merge_v2_kernel<kMergeU><<<dim3(n_head, n_q), HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps,
-                                                                         attn, stride);
-    else
+    if (v2 && cw == 128) {   // X15: the 128-cell chunks' merge (n_act from the width / 128)
+        const dim3 grid(n_head, n_q);
+        switch (attn_merge_unroll()) {
+            case 4: attn_merge_v2_kernel<4, 128><<<grid, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps, attn, stride); break;
+            case 8: attn_merge_v2_kernel<8, 128><<<grid, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps, attn, stride); break;
+            default: attn_merge_v2_kernel<kMergeU, 128><<<grid, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps, attn, stride); break;
+        }
+    } else if (v2) {
+        const dim3 grid(n_head, n_q);
+        switch (attn_merge_unroll()) {
+            case 4:
+                attn_merge_v2_kernel<4><<<grid, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps, attn, stride);
+                break;
+            case 8:
+                attn_merge_v2_kernel<8><<<grid, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps, attn, stride);
+                break;
+            default:
+                attn_merge_v2_kernel<kMergeU><<<grid, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, steps, attn, stride);
+                break;
+        }
+    } else
         attn_merge_kernel<<<dim3(n_head, n_q), HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, attn, stride);
 }
 
@@ -1442,6 +1491,29 @@ int64_t qsa_split_launch_target(int kv_mode, bool lane_cell) {
     if (grid > 0 || !qsa_split_occ_on()) return grid;
     return qsa_split_effective_target(grid, true, split_resident(kv_mode, lane_cell));
 }
+// X15 STRATA_ATTN_CHUNK_WIDTH=128 (opt-in, LOSSY: the partial softmax groups 128 cells, not 64; renamed from the fork's STRATA_ATTN_CHUNK,
+// which v0.2.23 uses as a macro name): decode attention with 128-cell chunks.  Only where the default plain chunk kernel runs (no lane-cell,
+// shared-scan, split-grid, pre-sm_75, Turing v3, prefetch or gfx906 variant, and never a harness-named kernel); there the chunk
+// kernel, the merge and the partial layout agree on the width.  The scratch is still sized by CHUNK = 64 (enough).
+inline int decode_chunk_w(int kernel = -1) {
+    static const bool want = [] { const char* v = std::getenv("STRATA_ATTN_CHUNK_WIDTH"); return v != nullptr && std::strcmp(v, "128") == 0; }();
+    if (!want || kernel >= 0) return CHUNK;
+    if (lane_cell_attn() || attn_shared_scan_on() || qsa_split_grid_target() > 0 || qsa_split_occ_on()) return CHUNK;
+#if defined(STRATA_ATTN_PRE75_BUILT)
+    if (pre75_attn()) return CHUNK;
+#endif
+#if !defined(__HIPCC__)
+    if (attn_v3_on()) return CHUNK;
+#endif
+#if defined(STRATA_ATTN_KV_PREFETCH)
+    if (kv_prefetch_on()) return CHUNK;
+#endif
+#if defined(STRATA_HIP_GFX906)
+    return CHUNK;
+#endif
+    return 128;
+}
+
 // the split kernels' launch for kv_mode `m`, `blocks` blocks per (kv head, query)
 void launch_chunk_split(int m, int blocks, int64_t n_q, int n_chunks, const float* q, const QsaAttnPools& pools, const int32_t* ids,
                         const int32_t* steps, const QsaShapes& s, float scale, float* part_acc, float* part_m, float* part_l, int64_t cap,
@@ -1469,7 +1541,8 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
                          int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, cudaStream_t st, int kernel) {
     const int kv_mode = pools.k_q4 != nullptr ? 2 : (pools.k_q != nullptr && pools.v_q4 != nullptr ? 3
                         : (pools.k_q != nullptr ? 1 : 0));
-    const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
+    const int cw = decode_chunk_w(kernel);   // X15: 64, or 128 under STRATA_ATTN_CHUNK_WIDTH=128 where the plain kernel runs
+    const int n_chunks = (int) ((cap + cw - 1) / cw);
     // per query: [acc: n_chunks*n_head*HD][m: n_chunks*n_head][l: n_chunks*n_head], all offsets from one stride
     const long long stride = (long long) qsa_decode_attn_scratch_floats(cap, s);
     float* part_acc = scratch;
@@ -1538,6 +1611,15 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
             launch_chunk_split(kv_mode, split_blocks, n_q, n_chunks, q, pools, ids, steps, s, scale, part_acc, part_m, part_l, cap, stride, lane_cell, st);
             return;
         }
+    }
+    if (cw == 128) {   // X15: the plain kernel with 128-cell chunks (decode_chunk_w left every variant out)
+#define STRATA_ATTN_W128(M) attn_chunk_kernel<M, false, false, false, 128><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+        if (kv_mode == 3) STRATA_ATTN_W128(3);
+        else if (kv_mode == 2) STRATA_ATTN_W128(2);
+        else if (kv_mode == 1) STRATA_ATTN_W128(1);
+        else STRATA_ATTN_W128(0);
+#undef STRATA_ATTN_W128
+        return;
     }
 #define STRATA_ATTN_LC(M) attn_chunk_kernel<M, true><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
     if (lane_cell) {
@@ -1612,12 +1694,13 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
 // qsa_decode_attn_batch's merge pass over the partials launch_chunks_batch wrote; `v2` names the merge kernel
 void launch_merge_batch(const int32_t* steps, int64_t cap, const QsaShapes& s, const float* scratch, float* attn,
                         int64_t n_q, int v2, cudaStream_t st) {
-    const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
+    const int cw = decode_chunk_w();   // X15
+    const int n_chunks = (int) ((cap + cw - 1) / cw);
     const long long stride = (long long) qsa_decode_attn_scratch_floats(cap, s);
     const float* part_acc = scratch;
     const float* part_m = scratch + (size_t) n_chunks * s.n_head * HD;
     const float* part_l = part_m + (size_t) n_chunks * s.n_head;
-    launch_merge(v2, part_acc, part_m, part_l, n_chunks, steps, attn, stride, (unsigned) s.n_head, (unsigned) n_q, st);
+    launch_merge(v2, part_acc, part_m, part_l, n_chunks, steps, attn, stride, (unsigned) s.n_head, (unsigned) n_q, st, cw);
 }
 
 }  // namespace
@@ -1738,13 +1821,17 @@ void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, co
     // The plain kernel is what qsa_decode_attn_batch runs unless one of its variants is on (lane-cell scoring, the
     // pre-sm_75 / gfx103x kernel, the gfx906 swizzle): there each row goes through that call, one launch per row.
     static const bool lane_cell_rows = [] { const char* v = std::getenv("STRATA_ATTN_LANECELL"); return v && v[0] == '1'; }();
-    bool per_row = lane_cell_rows;
+    // X15 STRATA_ATTN_LANECELL_BATCH=1 (bsorensen110 5a215b678d): with lane-cell scoring on, a batch of rows runs one rows launch with the
+    // lane-cell kernels instead of one launch a row (off: lane-cell keeps its per-row default)
+    static const bool lane_cell_batch = [] { const char* v = std::getenv("STRATA_ATTN_LANECELL_BATCH"); return v && v[0] == '1'; }();
+    const bool lc_batch = lane_cell_rows && lane_cell_batch && n_q > 1;
+    bool per_row = lane_cell_rows && !lc_batch;
     for (int64_t r = 0; !per_row && r < n_q; ++r) {
         if (!rows.p[r].page_table || attn_kv_mode(rows.p[r]) != kv_mode) per_row = true;
     }
 #if defined(STRATA_ATTN_PRE75_BUILT)
     bool use_pre75 = false;
-    if (!per_row && pre75_attn()) {
+    if (!per_row && !lc_batch && pre75_attn()) {
         if (pre75_slots_on()) use_pre75 = true;
         else per_row = true;
     }
@@ -1779,6 +1866,15 @@ void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, co
     {
 #define STRATA_ATTN_ROWS(M) attn_chunk_rows_kernel<M><<<grid, THREADS, 0, st>>>(q, rows, ids, steps, (int) s.n_head_kv, \
         (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+        if (lc_batch) {
+#define STRATA_ATTN_ROWS_LC(M) attn_chunk_rows_kernel<M, true><<<grid, THREADS, 0, st>>>(q, rows, ids, steps, (int) s.n_head_kv, \
+        (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+            if (kv_mode == 3) STRATA_ATTN_ROWS_LC(3);
+            else if (kv_mode == 2) STRATA_ATTN_ROWS_LC(2);
+            else if (kv_mode == 1) STRATA_ATTN_ROWS_LC(1);
+            else STRATA_ATTN_ROWS_LC(0);
+#undef STRATA_ATTN_ROWS_LC
+        } else
         if (kv_mode == 3) STRATA_ATTN_ROWS(3);
         else if (kv_mode == 2) STRATA_ATTN_ROWS(2);
         else if (kv_mode == 1) STRATA_ATTN_ROWS(1);
@@ -1825,7 +1921,8 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
         std::fprintf(stderr, "qsa_decode_attn: incomplete KV pools\n");
         std::exit(1);
     }
-    const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
+    const int cw = decode_chunk_w();   // X15
+    const int n_chunks = (int) ((cap + cw - 1) / cw);
     float* part_acc = scratch;
     float* part_m = scratch + (size_t) n_chunks * s.n_head * HD;
     float* part_l = part_m + (size_t) n_chunks * s.n_head;
@@ -1841,6 +1938,14 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
 #if !defined(__HIPCC__)
     if (kv_mode == 1 && attn_v3_on()) split_blocks1 = 0;
 #endif
+    if (cw == 128) {   // X15
+#define STRATA_ATTN_W128(M) attn_chunk_kernel<M, false, false, false, 128><<<grid, THREADS, 0, st>>>(q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0)
+        if (kv_mode == 3) STRATA_ATTN_W128(3);
+        else if (kv_mode == 2) STRATA_ATTN_W128(2);
+        else if (kv_mode == 1) STRATA_ATTN_W128(1);
+        else STRATA_ATTN_W128(0);
+#undef STRATA_ATTN_W128
+    } else
     if (split_blocks1 > 0)
         launch_chunk_split(kv_mode, split_blocks1, 1, n_chunks, q, pools, ids, step, s, scale, part_acc, part_m, part_l, 0, 0, false, st);
     else
@@ -1870,7 +1975,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     else
         STRATA_ATTN_CHUNK(0)<<<grid, THREADS, 0, st>>>(q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size,
                                                         scale, part_acc, part_m, part_l, n_chunks, 0, 0);
-    launch_merge(attn_merge_v2(), part_acc, part_m, part_l, n_chunks, step, attn, 0, (unsigned) s.n_head, 1u, st);
+    launch_merge(attn_merge_v2(), part_acc, part_m, part_l, n_chunks, step, attn, 0, (unsigned) s.n_head, 1u, st, cw);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
         std::fprintf(stderr, "qsa_decode_attn: %s\n", cudaGetErrorString(e));
