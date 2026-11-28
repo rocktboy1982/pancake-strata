@@ -1,0 +1,31 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "SHORT first screen (owner 2026-11-28 \"make the initials screening short\"): spec 314 with cases long1k, long3k, long32k; a HIGH arm is rescreened with the full cases. LEADS.md S9 (radiance-rdna3 tail-anchor off), port of the S9 part of lead/S6-S9-S12 5cb07ae66 onto v0.2.23, NOT RUN. STRATA_PREFILL_NO_TAIL_CHUNK=1 (engine/include/strata/program/prefill_plan.hpp no_tail_chunk): a prompt segment whose last chunk is 1024 tokens or fewer reads in one chunk fewer, each a little larger, while no chunk passes the buffers' chunk. On this HIP build v0.2.23's equal cut (equal_cut_rule.hpp) already evens out the chunks on one GPU, so the rule acts only where the cut ends in a stub below the cap (a host plan chunk below the buffers' chunk, a layer split, STRATA_PREFILL_EQUAL=0); most cases may show no change: STRATA_TRACE=1 prints 'prefill no tail chunk:' lines for the segments that changed, compare only those. Metric: prompt tok/s (cold prompt). Chunk geometry changes the rounding (text may differ; exactness by the parity ctests). Screen (AGENTS.md flag testing protocol). Run: ABTEST_PREREAD=2 python tools/pancake/abtest.py <this spec> --tier screen --regime-all. Stop pancake.service first. Base changed to the stock preset (AGENTS.md flag testing protocol: arms start from stock).",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long1k",
+  "long3k",
+  "long32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_TRACE": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_TRACE": "1"
+   }
+  },
+  "plus-no-tail": {
+   "env": {
+    "STRATA_PREFILL_NO_TAIL_CHUNK": "1",
+    "STRATA_TRACE": "1"
+   }
+  }
+ }
+}

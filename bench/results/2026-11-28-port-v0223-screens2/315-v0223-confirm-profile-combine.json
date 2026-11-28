@@ -1,0 +1,26 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Confirm of the two candidates of the s307b rescreen (T-1216). Run: ABTEST_PREREAD=2 python tools/pancake/abtest.py <this spec> --tier confirm --block 3 --warmup 1 --outlier robust --reclaim-max 3 --reps 5 --no-early-stop --out bench/results/<day>-<name>.jsonl",
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "long64k"
+ ],
+ "reps": 5,
+ "arms": {
+  "base": {},
+  "plus-expert-profile": {
+   "args": {
+    "--expert-profile": "<REPO>/terminal/data/expert-profile-pancake.bin"
+   }
+  },
+  "plus-combine-cpu": {
+   "env": {
+    "STRATA_COMBINE_CPU": "1"
+   }
+  }
+ }
+}

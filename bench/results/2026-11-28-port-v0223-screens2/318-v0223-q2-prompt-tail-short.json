@@ -1,0 +1,34 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "SHORT first screen (owner 2026-11-28 \"make the initials screening short\"): spec 313 with cases short, edit, longdec32k; a HIGH arm is rescreened with the full cases. LEADS.md Part Q2 (Strata-HotRod fd41f7174, MIT idea), port of lead/Q1-Q2-Q5 b079846be onto v0.2.23, NOT RUN. STRATA_PROMPT_TAIL=1 counts, per layer, the experts the LAST prompt chunk routes to (router ranks 0-1, the host ids of the batched prompt path, Prefill::on_routes), adds them to the adaptive tier's usage as STRATA_PROMPT_TAIL_W tokens' worth (default 16) after the prompt and runs one blocking round of the adaptive tier (adapt(), swap cap STRATA_PROMPT_TAIL_MAX, default none) before the first decode window. Placement only (which experts the GPU computes), so the text may differ only by the placement rounding every adaptive-tier arm shows; exactness is judged by the parity ctests. Where it can pay: decode right after a long prompt (longdec64k); short and edit read fewer than STRATA_PROMPT_TAIL_MIN=256 new tokens and must be flat. Proof lines in the engine log: 'STRATA_PROMPT_TAIL=1: the last prompt chunk's routing ...' at start and 'STRATA_PROMPT_TAIL: N-token prompt, L layers, X usage added, S swaps into the decode tier in T ms' after each long prompt; 'skipped (...)' or 'has no effect' means the round did not run. Screen (AGENTS.md flag testing protocol), one arm per variant. Run: ABTEST_PREREAD=2 python tools/pancake/abtest.py <this spec> --tier screen --regime-all. Stop pancake.service first. Base changed to the stock preset (AGENTS.md flag testing protocol: arms start from stock).",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {},
+  "base": {},
+  "plus-prompt-tail": {
+   "env": {
+    "STRATA_PROMPT_TAIL": "1"
+   }
+  },
+  "plus-prompt-tail-w48": {
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "48"
+   }
+  },
+  "plus-prompt-tail-r4": {
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_RANKS": "4"
+   }
+  }
+ }
+}

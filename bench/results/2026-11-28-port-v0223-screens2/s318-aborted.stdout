@@ -1,0 +1,6 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-11-28T17:58:09 prev_run_s=NA gap_s=NA rd_sect=16372067404 wr_sect=582834632 io_ticks_ms=11613144 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=15393304 mlocked_kb=64 memavail_kb=59039760 nvme_temp_c=47 compact_stall_d=NA
+STARTLOAD 2026-11-28T17:59:02 loaded 33.02 GiB at 1.02 GiB/s rate=1.02
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 35.9 s (1.01 GiB/s; stopped; waited 13.5 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)

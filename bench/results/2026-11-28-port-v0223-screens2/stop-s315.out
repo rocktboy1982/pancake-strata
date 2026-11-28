@@ -1,0 +1,3 @@
+stopped after 2 reps per arm 15:53:29
+engine processes left: none seen (the next queued test may start one after 60 s)
+{'base': [0, 1], 'plus-expert-profile': [0, 1], 'plus-combine-cpu': [0, 1]}
