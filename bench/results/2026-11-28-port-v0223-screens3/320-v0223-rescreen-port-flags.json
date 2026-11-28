@@ -1,0 +1,95 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "RESCREEN (run 2) of T-1508 / T-1509: the HIGH arms and the 4 inconclusive ones, full cases, stock base, a base start after every 2 arms, one rep (run 1 + run 2 = 2 runs, owner 2026-11-28; AGENTS flag testing protocol). Run: abtest.py <spec> --tier screen --regime-all --regime-prefill-min 0 --regime-pause 60 --out <file>.jsonl",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "long64k",
+  "longdec64k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {},
+  "base": {},
+  "plus-qsa-rows": {
+   "env": {
+    "STRATA_QSA_ROWS": "1"
+   }
+  },
+  "plus-hwq6": {
+   "env": {
+    "GPU_MAX_HW_QUEUES": "6"
+   }
+  },
+  "base-m1": {},
+  "plus-fuse-convab": {
+   "env": {
+    "STRATA_FUSE_CONVAB": "1"
+   }
+  },
+  "plus-adapt-swaps32": {
+   "args": {
+    "--adapt-swaps": "32"
+   }
+  },
+  "base-m2": {},
+  "plus-verify-qdedup": {
+   "env": {
+    "STRATA_VERIFY_QDEDUP": "1"
+   }
+  },
+  "plus-prefill-ring192": {
+   "env": {
+    "STRATA_PREFILL_RING": "192"
+   }
+  },
+  "base-m3": {},
+  "plus-grammar-on": {
+   "args": {
+    "--grammar": "on"
+   }
+  },
+  "plus-exchange-rotate": {
+   "env": {
+    "STRATA_EXCHANGE_ROTATE": "1"
+   }
+  },
+  "base-m4": {},
+  "plus-gr-fused": {
+   "env": {
+    "STRATA_GR_FUSED": "1"
+   }
+  },
+  "plus-pf-hc-region": {
+   "env": {
+    "STRATA_PF_HC_REGION": "1"
+   }
+  },
+  "base-m5": {},
+  "plus-pool-affinity": {
+   "args": {
+    "--pool-affinity": "measure"
+   }
+  },
+  "plus-pf-group-scratch": {
+   "env": {
+    "STRATA_PF_GROUP_SCRATCH": "1"
+   }
+  },
+  "base-m6": {},
+  "plus-expdec-down": {
+   "env": {
+    "STRATA_EXPDEC_DOWN": "1"
+   }
+  },
+  "plus-pf-hcdown": {
+   "env": {
+    "STRATA_PF_HCDOWN": "1"
+   }
+  }
+ }
+}
