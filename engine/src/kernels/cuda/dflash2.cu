@@ -1637,6 +1637,117 @@ __global__ void select_kernel(const float* __restrict__ hp, const float* __restr
     }
 }
 
+// ---- X20 (Andgihat 2f7fc48aa4, MIT): the Trellis Viterbi candidate selector, STRATA_DF2_VITERBI=1 (opt-in), one block of 256 threads.
+// Dynamic programming over the 16 candidates of each of the `rows` draft steps (the globally best sequence through the
+// selector's lattice, where select_kernel above follows the best candidate of each step greedily).  out_tok is the best
+// path's token a row; out_prob[k] is the softmax over row k's cumulative path scores at the chosen candidate.  The
+// fork's second branch (out_tok[32..], its tree-attention verifier) is not ported: only the picks the linear verify reads.
+template <bool Q4>
+__global__ void select_viterbi_kernel(const float* __restrict__ hp, const float* __restrict__ unary, const int32_t* __restrict__ tok,
+                                      const uint16_t* __restrict__ pred_cb, const uint16_t* __restrict__ succ_cb, int rank, int rows,
+                                      const int32_t* __restrict__ anchor_tok, int32_t* __restrict__ out_tok, float* __restrict__ out_prob) {
+    __shared__ float vp[256];
+    __shared__ float v_score[8][kDf2TopK];   // cumulative Viterbi scores
+    __shared__ int8_t bp[8][kDf2TopK];       // backpointers: the predecessor candidate (0..15)
+    __shared__ int anchor_s;
+    __shared__ int prev_tok_s;
+    const int tid = threadIdx.x, w = tid >> 5, lane = tid & 31;
+    if (rows <= 0 || rows > 8) return;
+    if (tid == 0) anchor_s = *anchor_tok;
+    __syncthreads();
+    const int anchor = anchor_s;
+    // row 0: the transitions from the anchor token to the 16 candidates
+    if (Q4) vp[tid] = q4row_at(reinterpret_cast<const uint8_t*>(pred_cb) + (size_t) anchor * (rank / 32 * 18), tid) * hp[tid];
+    else vp[tid] = bf16f(pred_cb[(size_t) anchor * rank + tid]) * hp[tid];
+    __syncthreads();
+    for (int j = w * 2; j < w * 2 + 2; ++j) {
+        const int t = tok[j];
+        float acc = 0.0f;
+        if (Q4) {
+            const uint8_t* row_cb = reinterpret_cast<const uint8_t*>(succ_cb) + (size_t) t * (rank / 32 * 18);
+#pragma unroll
+            for (int e = 0; e < 8; ++e) acc = fmaf(q4row_at(row_cb, lane * 8 + e), vp[lane * 8 + e], acc);
+        } else {
+            const uint4 raw = *reinterpret_cast<const uint4*>(succ_cb + (size_t) t * rank + lane * 8);
+            const uint32_t u[4] = {raw.x, raw.y, raw.z, raw.w};
+#pragma unroll
+            for (int e = 0; e < 4; ++e) {
+                acc = fmaf(__uint_as_float(u[e] << 16), vp[lane * 8 + e * 2], acc);
+                acc = fmaf(__uint_as_float(u[e] & 0xffff0000u), vp[lane * 8 + e * 2 + 1], acc);
+            }
+        }
+        acc = df2_wave_sum(acc);
+        if (lane == 0) {
+            v_score[0][j] = unary[j] + acc;
+            bp[0][j] = 0;
+        }
+    }
+    __syncthreads();
+    // rows 1 .. rows - 1: the full trellis
+    for (int i = 1; i < rows; ++i) {
+        if (tid < kDf2TopK) {
+            v_score[i][tid] = -1e30f;
+            bp[i][tid] = 0;
+        }
+        __syncthreads();
+        for (int p = 0; p < kDf2TopK; ++p) {
+            if (tid == 0) prev_tok_s = tok[(i - 1) * kDf2TopK + p];
+            __syncthreads();
+            const int prev_tok = prev_tok_s;
+            if (Q4) vp[tid] = q4row_at(reinterpret_cast<const uint8_t*>(pred_cb) + (size_t) prev_tok * (rank / 32 * 18), tid) * hp[(size_t) i * rank + tid];
+            else vp[tid] = bf16f(pred_cb[(size_t) prev_tok * rank + tid]) * hp[(size_t) i * rank + tid];
+            __syncthreads();
+            const float prev_v = v_score[i - 1][p];
+            for (int j = w * 2; j < w * 2 + 2; ++j) {
+                const int t = tok[i * kDf2TopK + j];
+                float acc = 0.0f;
+                if (Q4) {
+                    const uint8_t* row_cb = reinterpret_cast<const uint8_t*>(succ_cb) + (size_t) t * (rank / 32 * 18);
+#pragma unroll
+                    for (int e = 0; e < 8; ++e) acc = fmaf(q4row_at(row_cb, lane * 8 + e), vp[lane * 8 + e], acc);
+                } else {
+                    const uint4 raw = *reinterpret_cast<const uint4*>(succ_cb + (size_t) t * rank + lane * 8);
+                    const uint32_t u[4] = {raw.x, raw.y, raw.z, raw.w};
+#pragma unroll
+                    for (int e = 0; e < 4; ++e) {
+                        acc = fmaf(__uint_as_float(u[e] << 16), vp[lane * 8 + e * 2], acc);
+                        acc = fmaf(__uint_as_float(u[e] & 0xffff0000u), vp[lane * 8 + e * 2 + 1], acc);
+                    }
+                }
+                acc = df2_wave_sum(acc);
+                if (lane == 0) {
+                    const float cand_path = prev_v + (unary[i * kDf2TopK + j] + acc);
+                    if (cand_path > v_score[i][j]) {
+                        v_score[i][j] = cand_path;
+                        bp[i][j] = (int8_t) p;
+                    }
+                }
+            }
+            __syncthreads();
+        }
+    }
+    // backtracking: the best end candidate and its path
+    if (tid == 0) {
+        int best_end = 0;
+        float best_val = v_score[rows - 1][0];
+        for (int j = 1; j < kDf2TopK; ++j)
+            if (v_score[rows - 1][j] > best_val) { best_val = v_score[rows - 1][j]; best_end = j; }
+        int8_t path[8];
+        path[rows - 1] = (int8_t) best_end;
+        for (int k = rows - 1; k >= 1; --k) path[k - 1] = bp[k][path[k]];
+        for (int k = 0; k < rows; ++k) {
+            const int chosen = path[k];
+            out_tok[k] = tok[k * kDf2TopK + chosen];
+            float max_s = v_score[k][0];
+            for (int j = 1; j < kDf2TopK; ++j)
+                if (v_score[k][j] > max_s) max_s = v_score[k][j];
+            float sum_z = 0.0f;
+            for (int j = 0; j < kDf2TopK; ++j) sum_z += __expf(v_score[k][j] - max_s);
+            out_prob[k] = sum_z > 0.0f ? (__expf(v_score[k][chosen] - max_s) / sum_z) : 0.0f;
+        }
+    }
+}
+
 __global__ void tap_rows_kernel(const float* __restrict__ R, float* __restrict__ out, int64_t out_stride, int64_t n, int hc) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     const int r = blockIdx.y;
@@ -1986,7 +2097,11 @@ void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint
 void df2_select(const float* hp, const float* unary, const int32_t* tok, const uint16_t* pred_cb, const uint16_t* succ_cb, int rank, int rows,
                 const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4) {
     if (rank != 256) throw std::invalid_argument("df2_select: the selector rank must be 256");
-    if (cb_q4) select_kernel<true><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
+    static const bool viterbi_on = [] { const char* e = std::getenv("STRATA_DF2_VITERBI"); return e != nullptr && e[0] == '1'; }();   // X20, opt-in
+    if (viterbi_on && rows <= 8) {
+        if (cb_q4) select_viterbi_kernel<true><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
+        else select_viterbi_kernel<false><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
+    } else if (cb_q4) select_kernel<true><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
     else select_kernel<false><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
     check("select");
 }
