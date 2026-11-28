@@ -187,6 +187,12 @@ NONCE = f"{os.getpid():x}{time.time_ns() // 1000:x}"
 _SEQ = [0]
 
 
+def kind_of(P, c, k, what=""):
+    """Names one request for a failure reason: 'measured, case long64k, pass 0, ~64000 prompt tokens'."""
+    n = LONG_TARGET.get(c) or int(len(P.get(c, "")) / LONG_CPT)
+    return f"{what + ', ' if what else ''}case {c}, pass {k}, ~{n} prompt tokens"
+
+
 def case_text(P, c, k=0):
     """The prompt text of one request of case c in pass k of a start.  A long* case gets a unique first line, so its prompt
     is always read cold (never from a prompt cache): the id is never reused within a batch, across arms, reps or servers.
@@ -514,46 +520,116 @@ ENGINE_DIED = re.compile(r"stopped unexpectedly|restarts it|EngineDied|engine di
 
 
 def http_error_note(e):
-    """The error message of an HTTPError's JSON body ("" when there is none)."""
+    """The body of an HTTPError, first 300 chars ("" when there is none): the JSON error message when the body is JSON, else the raw text.
+    Read once and cached on the exception (e.abtest_body): request() reads it first, and a second e.read() in main() found the body
+    consumed, so START-FAILED said 'HTTP Error 503' with no body (T-1030 updated-turbo)."""
+    cached = getattr(e, "abtest_body", None)
+    if cached is not None:
+        return cached
+    note = ""
     try:
-        body = json.loads(e.read().decode("utf-8", "replace"))
-        err = body.get("error", body) if isinstance(body, dict) else body
-        return str(err.get("message", err) if isinstance(err, dict) else err)[:300]
+        raw = e.read().decode("utf-8", "replace")
+        try:
+            body = json.loads(raw)
+            err = body.get("error", body) if isinstance(body, dict) else body
+            note = str(err.get("message", err) if isinstance(err, dict) else err)
+        except ValueError:
+            note = raw
     except (OSError, ValueError, AttributeError, TypeError):
-        return ""
+        note = ""
+    note = note.strip()[:300]
+    try:
+        e.abtest_body = note
+    except AttributeError:
+        pass
+    return note
+
+
+def failure_reason(e):
+    """One line for a failed request: exception type and text, the response body (first 300 chars), the elapsed time and the request
+    kind that request() attached (e.abtest_info), so a START-FAILED / 'start crashed' reason is never a bare 'HTTP Error 503'."""
+    parts = [f"{type(e).__name__}: {e}"]
+    if isinstance(e, urllib.error.HTTPError):
+        parts.append(f"body: {http_error_note(e)!r}")
+    info = getattr(e, "abtest_info", None)
+    if info:
+        parts.append(info)
+    return ", ".join(parts)
+
+
+def midrun_503_retries(env=None):
+    """ABTEST_MIDRUN_503_RETRIES (default 6): how often a request of the MEASURED part of a start that gets HTTP 503 with a body that is not an
+    engine-death text is retried; 0 restores the old behaviour (503 waited for as 'engine still loading' up to ABTEST_READY_MAX_S)."""
+    try:
+        return max(0, int((env if env is not None else os.environ).get("ABTEST_MIDRUN_503_RETRIES", "6")))
+    except ValueError:
+        return 6
+
+
+MIDRUN_503_WAITS = (5.0, 10.0, 20.0, 40.0, 60.0, 60.0)   # seconds before retry n (the last one repeats); Retry-After wins when it is longer
+MIDRUN_503_MAX_WAIT = 300.0
+MIDRUN_503_COUNT = [0]   # retried 503s of the current start (run_arm puts it into the result)
 
 
 def engine_up():
     return any(p.poll() is None for p in OWN)
 
 
-def request(url, text, max_tokens=512, clock=time.time, sleep=time.sleep, up=None, say=None, poll_s=5.0):
+def request(url, text, max_tokens=512, clock=time.time, sleep=time.sleep, up=None, say=None, poll_s=5.0, kind="", midrun=False):
     """Returns the generated text.  T-1022 (2026-11-21, block us-p1-usS1-5of5x-b01 crashed on 'HTTP Error 503' while the engine was still loading at 0.2 GiB/s):
     HTTP 503 or a refused / reset connection while our engine process is alive means 'still loading': wait (poll_s), logging
     'SLOWLOAD waiting for the engine: HTTP 503, elapsed N s' every 30 s, until ABTEST_READY_MAX_S, then SlowLoad.  Engine gone (T-630: the 503 came
-    after it exited): the error goes on as before."""
+    after it exited): the error goes on as before.
+    midrun=True (a request of the measured part, not the start-up): a 503 whose body is not an engine-death text (ENGINE_DIED) is retried up to
+    ABTEST_MIDRUN_503_RETRIES times (default 6, 0 = off) after 5, 10, 20, 40, 60, 60 s (Retry-After honoured, max 300 s), logging
+    'MIDRUN-503 retry n/N: <body>'.  The failed attempt has no engine line, so it counts no timing (rows come from the engine log); an engine-death
+    text, a gone engine process or the last retry failing raises with the full reason (body, elapsed, kind).  `kind` names the request for the reason."""
     body = {"model": "x", "messages": [{"role": "user", "content": text}], "max_tokens": max_tokens, **SAMPLING,
             "chat_template_kwargs": {"enable_thinking": False}}
-    t0, last = clock(), None
+    t0, last, n503 = clock(), None, 0
+    retries = midrun_503_retries() if midrun else 0
+    say = say or (lambda m: print(m, flush=True))
+
+    def annotate(e):
+        try:
+            e.abtest_info = f"after {clock() - t0:.0f} s, request: {kind or 'unnamed'}" + (f", {n503} MIDRUN-503 retries" if n503 else "")
+        except AttributeError:
+            pass
+        return e
     while True:
         req = urllib.request.Request(url + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
             r = json.load(urllib.request.urlopen(req, timeout=1800))
             break
         except urllib.error.HTTPError as e:
-            if e.code != 503 or ENGINE_DIED.search(http_error_note(e)):   # a 503 that says the engine died is a failed arm, not a load to wait for
-                raise
+            note = http_error_note(e) if e.code == 503 else ""
+            if e.code != 503 or ENGINE_DIED.search(note):   # a 503 that says the engine died is a failed arm, not a load to wait for
+                raise annotate(e)
+            if retries > 0:
+                if n503 >= retries or not (up or engine_up)():
+                    raise annotate(e)
+                n503 += 1
+                MIDRUN_503_COUNT[0] += 1
+                say(f"MIDRUN-503 retry {n503}/{retries}: {note or '(empty body)'}")
+                wait = MIDRUN_503_WAITS[min(n503 - 1, len(MIDRUN_503_WAITS) - 1)]
+                try:
+                    wait = max(wait, min(float(e.headers.get("Retry-After")), MIDRUN_503_MAX_WAIT))
+                except (AttributeError, TypeError, ValueError):
+                    pass
+                sleep(wait)
+                continue
             why, err = "HTTP 503", e
         except (urllib.error.URLError, ConnectionError) as e:
             why, err = f"{type(getattr(e, 'reason', e)).__name__}", e
         if not (up or engine_up)():
-            raise err
+            raise annotate(err)
         el = clock() - t0
         if el >= ready_max_s():
-            raise SlowLoad(f"{why} after {el:.0f} s")
+            raise SlowLoad(f"{why} after {el:.0f} s, request: {kind or 'unnamed'}"
+                           + (f", body: {http_error_note(err)!r}" if isinstance(err, urllib.error.HTTPError) else ""))
         if last is None or el - last >= 30:
             last = el
-            (say or (lambda m: print(m, flush=True)))(f"SLOWLOAD waiting for the engine: {why}, elapsed {el:.0f} s")
+            say(f"SLOWLOAD waiting for the engine: {why}, elapsed {el:.0f} s")
         sleep(poll_s)
     try:
         return r["choices"][0]["message"]["content"] or ""
@@ -1159,6 +1235,7 @@ def run_arm(name, cfg_path, cfg, cases, P, log_out, port, *args, **kw):
     """_run_arm; when it raises (a request fails with HTTP 503 after the engine exited, T-630) the attempt's engine log is
     still copied to <arm>-r<rep>-a<attempt>.engine.log before the error goes on: it used to be lost with the crash."""
     log = cfg.get("log")
+    MIDRUN_503_COUNT[0] = 0
     s0 = len(log_lines(log))   # as _run_arm: this start's lines come after s0
     try:
         return _run_arm(name, cfg_path, cfg, cases, P, log_out, port, *args, **kw)
@@ -1191,7 +1268,7 @@ def _run_arm(name, cfg_path, cfg, cases, P, log_out, port, per_run=1, passes=1, 
         return None, err
     url = f"http://127.0.0.1:{port}"
     if not warmup:
-        request(url, P["short"])                          # warm-up, not counted
+        request(url, P["short"], kind="start-up warm-up, case short")   # warm-up, not counted
     token_check(url, P, cases)
     lines = log_lines(log)
     n0 = len(lines)
@@ -1199,12 +1276,12 @@ def _run_arm(name, cfg_path, cfg, cases, P, log_out, port, per_run=1, passes=1, 
     plan = [(k, c) for k in range(warmup + passes) for c in cases for _ in range(n_requests(c, per_run))]
     nwarm = sum(1 for k, _ in plan if k < warmup)
     for k, c in plan[:nwarm]:
-        request(url, case_text(P, c, k), MAXTOK.get(c, 512))
+        request(url, case_text(P, c, k), MAXTOK.get(c, 512), kind=kind_of(P, c, k, "warm-up"), midrun=True)
     mon = NoiseMonitor([srv.pid])
     mon.start()
     texts = {}
     for k, c in plan[nwarm:]:
-        t = request(url, case_text(P, c, k), MAXTOK.get(c, 512))
+        t = request(url, case_text(P, c, k), MAXTOK.get(c, 512), kind=kind_of(P, c, k, "measured"), midrun=True)
         if not is_long(c):   # a long* prompt has a unique first line: its text is not comparable between arms
             texts[c] = hashlib.sha1(t.encode()).hexdigest()[:16]
     noise, top = mon.result()
@@ -1234,6 +1311,8 @@ def _run_arm(name, cfg_path, cfg, cases, P, log_out, port, per_run=1, passes=1, 
            "gpu": mon.gpu_summary(), "big_free_gib": round(big_free_gib(), 1)}
     if warmup:
         res["warmup_rows"] = rows[:nwarm]
+    if MIDRUN_503_COUNT[0]:
+        res["midrun_503"] = MIDRUN_503_COUNT[0]   # retried 503s: no timing of a failed attempt is in the rows (they come from the engine log)
     start_text += "\n" + Path(log_out).read_text(errors="replace")
     keep = keep_gib(start_text, cfg.get("env") or {})
     tier, source = tier_of(start_text, keep, big0)
@@ -1753,8 +1832,7 @@ def main():
             except SlowLoad as e:
                 res, err = None, f"slow load: {e}"
             except Exception as e:   # noqa: BLE001  T-1022: a traceback never kills the block (it must end with its summary): this start is invalid, the next arm goes on
-                note = http_error_note(e) if isinstance(e, urllib.error.HTTPError) else ""
-                res, err = None, f"start crashed ({type(e).__name__}: {e}{': ' + note if note else ''})"
+                res, err = None, f"start crashed ({failure_reason(e)})"   # body, elapsed and request kind included (T-1030: a bare 'HTTP Error 503' hid them)
             if err:
                 print(f"rep {r} {arm}: FAILED ({err})", flush=True)
                 if err.startswith(("slow load", "start crashed")):
