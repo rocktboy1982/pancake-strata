@@ -1883,3 +1883,21 @@ G5 port (2026-11-28, branch `port/v0223-leads-g5`, ledger T-1530..T-1538): S10 S
 - Order of work if the owner wants to spend anything: T14 (no code), B88 (log-only first), B99 step 0 (read one timing line), then the unknowns A (read the commit), B36 (offline log count), B90 (read-only memory facts); U5 only if the box has an idle hour.
 
 G7 port (2026-11-29, branch `port/v0223-leads-g7`, ledger T-1560..T-1581): of the fork-scan leads of Part X (on `port/rdna3-decode`), X5, X8, X10, X11, X12 (CACHE_DIVERGE, PARK_BOUNCE), X13, X14, X17, X18 and X21 are coded on v0.2.23 as default-off switches or a data file (not run on the box); X12 PARK_RECYCLE is already upstream (STRATA_PARK_SEGPOOL_MIB); X16 is not ported (kernel + verify-graph project). The bug fixes of Part X are in as separate commits (see MOD_PLAN.md, group G7).
+## Part X (fork scan run 8 of 2026-11-28): the G6 port on v0.2.23
+
+Status of the ten Part X leads of group G6 (`port/v0223-leads-g6`, ledger rows T-1590 and up, specs 420-428); every switch is default off and the rows themselves (fork commit, author numbers, estimate) are in Part X on `port/rdna3-decode`. Labels: `[code]` the fork diff was read through the GitHub API; the numbers are the AUTHORS' on THEIR hardware, none was measured here.
+
+| lead | switch | state on v0.2.23 | spec |
+|---|---|---|---|
+| X1 tka3220 `5fe026bf88` | `STRATA_PF_PREFETCH=N`, `STRATA_PF_PREFETCH_DIV` | PORTED, exact | 420 |
+| X9 bsorensen110 `f259e0a6f3` | `STRATA_PF_DEQSIDE=1` | PORTED (HIP gate of the existing CUDA route), exact in design | 420 |
+| X2 destroyor `2ddb4a58d3` | `STRATA_TOPK_SPLIT=1` on HIP | PORTED, exact | 421 |
+| X7 tka3220 `5fe026bf88` | `STRATA_TOPK_WIDE_SCAN=1` or `=2` | PORTED, exact | 421 |
+| X3 unimatrix099 `a96600d40f`, `cfcab9f32e` | HIP kernels under `STRATA_SELECT_LONG=1` (`STRATA_SELECT_FUSE`, `STRATA_SCORES_DEC`, `STRATA_SP_CH`, `STRATA_SL_GRID`) | PORTED, exact | 422 |
+| X4 tka3220 `5fe026bf88` | `STRATA_VERIFY_PICK=1`, `STRATA_DRAFT_PICK=1` | PORTED, exact; NOT closed: `argmax_rows_wanted()` is false on gfx1100 (gfx12 only), the stock pick is the one-block kernel | 423, 424 |
+| X6 tka3220 `5fe026bf88` | `STRATA_GDN_AB_LDS=1` or `=3..6` | PORTED, exact; spills on gfx1100 from 4 tokens (T-ledger row) | 423 |
+| X15 bsorensen110 `29a79c756f`, `5a215b678d`, `6b15173569` | `STRATA_ATTN_MERGE_U`, `STRATA_ATTN_LANECELL_BATCH`, `STRATA_ATTN_CHUNK_WIDTH=128` (renamed from the fork's `STRATA_ATTN_CHUNK`) | PORTED; the 128-cell chunk is lossy and only on the plain chunk kernel | 425, 426, 427 |
+| X19 Xananthium / havok2-htwo `88f62d4cf5` | `STRATA_GR_DOWN_PF=2` or `=3` | PORTED, exact | 426 |
+| X20 Andgihat `2f7fc48aa4` `88c915a8b2` `aee4eadebe` `57da8482dd` | `STRATA_DF2_VITERBI=1` | PARTLY PORTED: the Viterbi selector only; the tree-attention verification and `--caddtree` are NOT ported (about 1,900 lines in `record_window` and the two decode loops of generate.cpp, untestable without DFlash2 weights and a GPU) | 428 |
+
+They stay listed here until a screen moves them to MOD_PLAN.md.

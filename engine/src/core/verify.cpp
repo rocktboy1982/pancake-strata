@@ -209,7 +209,7 @@ inline bool select_long_on() {
         const char* v = std::getenv("STRATA_SELECT_LONG");
         if (v == nullptr || v[0] != '1') return false;
         if (strata::kernels::qsa_topk_multi_scratch_ints(1) <= 0) {   // a build without the multi-CTA kernels: no second graphs
-            std::fprintf(stderr, "strata verify: STRATA_SELECT_LONG=1 needs the CUDA build with STRATA_EXPERIMENTAL_SM60; "
+            std::fprintf(stderr, "strata verify: STRATA_SELECT_LONG=1 needs the CUDA build with STRATA_EXPERIMENTAL_SM60 or the HIP build; "
                                  "ignored\n");
             return false;
         }
@@ -1260,7 +1260,8 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         sh_bf16_ = b.take<uint16_t>(T * N); sh_gate_ = b.take<float>(T * (uint64_t) g.n_ff);
         sh_up_ = b.take<float>(T * (uint64_t) g.n_ff); sh_g_ = b.take<float>(T + 4);
         head_logits_ = b.take<float>(T * (uint64_t) n_vocab_);
-        arg_scratch_ = b.take<uint8_t>(strata::kernels::argmax_rows_scratch_bytes((int) T));
+        arg_scratch_ = b.take<uint8_t>(std::max(strata::kernels::argmax_rows_scratch_bytes((int) T),
+                                                strata::kernels::pick_rows_scratch_bytes((int) T)));   // X4 STRATA_VERIFY_PICK
         one_ = b.take<int32_t>(4);
         hist_snap_ = b.take<float>(T * HS);
         ple_key_ = b.take<float>(T * (uint64_t) strata::kernels::NG_HC_DIM); ple_val_ = b.take<float>(T * N);
@@ -2394,6 +2395,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                         return;
                     }
                     if (sel_long_ == 1) {   // STRATA_SELECT_LONG: the long-context window graphs (the same ids)
+                        if (strata::kernels::qsa_block_select_long(st.idx_pooled, st.idx_dead, qidx_ + tb * IQ * ID, step_ + tb * kStepCount,
+                                                                   n, max_blocks_, cap_, s, scores_ + (size_t) tb * max_blocks_,
+                                                                   sel_ + (size_t) tb * cap_, ns, topk_scratch_))
+                            return;   // gfx11 HIP (X3, unimatrix099): the scorer and the pick fused
                         qsa_block_scores_long(st.idx_pooled, st.idx_dead, qidx_ + tb * IQ * ID, step_ + tb * kStepCount, n,
                                               max_blocks_, s, scores_ + (size_t) tb * max_blocks_, ns, -1);
                         qsa_block_topk_long(scores_ + (size_t) tb * max_blocks_, step_ + tb * kStepCount, n, max_blocks_,
@@ -3338,7 +3343,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         // samples or penalizes is sampled again host-side after the replay (run()) with its own parameters and a
         // fresh draw counter: a captured sampler would bake them in and replay the same draws forever.
         if (!head_bitplane_used_ && !(head_ != nullptr && head_->loaded() && head_->is_split() && T <= head_->max_split_t())) {
-            if (argmax_rows_wanted()) {   // sm_80 to sm_89 (sm_7x opt-in): the pick over many blocks a row (bitwise the one-block kernel's)
+            static const bool verify_pick = [] { const char* v = std::getenv("STRATA_VERIFY_PICK"); return v != nullptr && std::atoi(v) == 1; }();
+            if (verify_pick) {   // X4 STRATA_VERIFY_PICK=1 (opt-in): pick_rows, many blocks a row, wave64 safe (bitwise the argmax)
+                pick_rows(head_logits_, T, (int) n_vocab_, m_out_, nullptr, arg_scratch_, cs);
+            } else if (argmax_rows_wanted()) {   // sm_80 to sm_89 (sm_7x opt-in): the pick over many blocks a row (bitwise the one-block kernel's)
                 argmax_rows(head_logits_, T, (int) n_vocab_, arg_scratch_, m_out_, cs);
             } else {
                 SamplerParams sp;

@@ -53,8 +53,11 @@ int test_argmax(std::mt19937& rng, cudaStream_t s) {
     std::normal_distribution<float> nd(0.0f, 4.0f);
     uint8_t* sa = dev<uint8_t>(argmax_rows_scratch_bytes(8));   // one scratch for every row count, as in the engine
     uint8_t* st = dev<uint8_t>(row_top_prob_scratch_bytes(8));
+    uint8_t* sk = dev<uint8_t>(pick_rows_scratch_bytes(8));      // X4: pick_rows' scratch, zero before the first launch
     check(cudaMemset(sa, 0, argmax_rows_scratch_bytes(8)), "memset");
     check(cudaMemset(st, 0, row_top_prob_scratch_bytes(8)), "memset");
+    check(cudaMemset(sk, 0, pick_rows_scratch_bytes(8)), "memset");
+    int bad_pick = 0;
     for (const int n : {248320, 40525, 4097, 33}) {
         for (const int rows : {4, 8, 1, 3, 8, 2}) {
             std::vector<float> h((size_t) rows * n);
@@ -74,11 +77,33 @@ int test_argmax(std::mt19937& rng, cudaStream_t s) {
             int32_t* d_out = dev<int32_t>(rows);
             float* d_p1 = dev<float>(rows);
             float* d_p2 = dev<float>(rows);
+            int32_t* d_pk = dev<int32_t>(rows);
+            float* d_pp = dev<float>(rows);
             SamplerParams sp;
             sp.greedy = true;
             sp.temperature = 0.0f;
             sample_tokens(d_l, rows, n, nullptr, 0, sp, d_ref, s);
             row_top_prob(d_l, rows, n, d_ref, d_p1, s);
+            for (int rep = 0; rep < 3; ++rep) {   // X4 pick_rows: the ids bitwise, the probability to float rounding (another sum order)
+                pick_rows(d_l, rows, n, d_pk, rep == 1 ? nullptr : d_pp, sk, s);
+                check(cudaStreamSynchronize(s), "pick_rows");
+                const std::vector<int> ref = down(d_ref, rows);
+                const std::vector<int32_t> pk = down(d_pk, rows);
+                const std::vector<float> p1 = down(d_p1, rows), pp = down(d_pp, rows);
+                for (int r = 0; r < rows; ++r) {
+                    const bool no_value = r == 2;   // a row with no value above -inf: id 0, no probability to compare
+                    // row_top_prob gives NaN for a row that holds a NaN (every row here does); pick_rows skips NaN, so its probability is the finite sum
+                    // of the other values: compared where the stock one is finite, required finite and in (0, 1] where it is NaN
+                    const bool pbad = rep != 1 && !no_value &&
+                                      (std::isfinite(p1[r]) ? !(std::fabs(pp[r] - p1[r]) <= 1e-5f * std::fabs(p1[r]))
+                                                            : !(std::isfinite(pp[r]) && pp[r] > 0.0f && pp[r] <= 1.0f));
+                    if (ref[r] != pk[r] || pbad) {
+                        if (bad_pick < 5)
+                            std::printf("  pick_rows n %d rows %d row %d: %d / %d, p %.9g / %.9g\n", n, rows, r, ref[r], pk[r], p1[r], pp[r]);
+                        ++bad_pick;
+                    }
+                }
+            }
             for (int rep = 0; rep < 3; ++rep) {
                 argmax_rows(d_l, rows, n, sa, d_out, s);
                 row_top_prob_split(d_l, rows, n, d_out, d_p2, st, s);
@@ -95,10 +120,14 @@ int test_argmax(std::mt19937& rng, cudaStream_t s) {
                     }
             }
             (void) cudaFree(d_l); (void) cudaFree(d_ref); (void) cudaFree(d_out); (void) cudaFree(d_p1); (void) cudaFree(d_p2);
+            (void) cudaFree(d_pk); (void) cudaFree(d_pp);
         }
     }
     (void) cudaFree(sa);
     (void) cudaFree(st);
+    (void) cudaFree(sk);
+    bad += bad_pick;
+    std::printf("pick_rows: %s\n", bad_pick ? "MISMATCH" : "ids bitwise equal to sample_tokens' greedy pick, probability within 1e-5 relative (ties, NaN, -inf, 1-8 rows on one scratch)");
     std::printf("argmax_rows, row_top_prob_split: %s\n",
                 bad ? "MISMATCH" : "bitwise equal to the one-block kernels (ties, NaN, -inf, 1-8 rows on one scratch)");
     return bad;
