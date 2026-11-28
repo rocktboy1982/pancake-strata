@@ -6,6 +6,7 @@
 #endif
 #include "strata/core/batch_rows.hpp"
 #include "strata/core/window_canary.hpp"
+#include "strata/core/cu_mask.hpp"
 #include "strata/core/per_device_flag.hpp"
 #include "strata/core/sm75_series.hpp"
 #include "strata/core/sm120_series.hpp"
@@ -1379,13 +1380,50 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         (void) cudaGetLastError();
     }
 #endif
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+    // LEADS.md Part T T17, STRATA_AUX_CU_RESERVE=<n> / STRATA_AUX_CU_MASK=<hex> (opt-in, HIP): CU masks (cu_mask.hpp).  Unset: nothing here runs.
+    // A masked stream is created with hipExtStreamCreateWithCUMask (its own hardware queues); a failed call leaves the stream to the plain path.
+    const std::vector<uint32_t> cum_aux = strata::core::cu_mask::aux_mask_env();
+    std::vector<uint32_t> cum_main;
+    if (const int rsv = strata::core::cu_mask::reserve_env(); rsv > 0) {
+        int ncu = 0;
+        if (hipDeviceGetAttribute(&ncu, hipDeviceAttributeMultiprocessorCount, device_) == hipSuccess)
+            cum_main = strata::core::cu_mask::main_mask(ncu, rsv);
+        (void) hipGetLastError();
+        if (!cum_main.empty())
+            std::fprintf(stderr, "strata verify: STRATA_AUX_CU_RESERVE=%d: the window stream runs on %d of %d CUs\n", rsv,
+                         strata::core::cu_mask::popcount(cum_main), ncu);
+    }
+    if (!cum_aux.empty())
+        std::fprintf(stderr, "strata verify: STRATA_AUX_CU_MASK: the copy and shared-expert streams run on %d CUs\n",
+                     strata::core::cu_mask::popcount(cum_aux));
+    auto make_cu_stream = [&](cudaStream_t* s, const std::vector<uint32_t>& m) -> bool {
+        if (m.empty()) return false;
+        const bool ok = hipExtStreamCreateWithCUMask(s, (uint32_t) m.size(), m.data()) == hipSuccess;
+        (void) hipGetLastError();
+        return ok;
+    };
+    if (!copy_made) copy_made = make_cu_stream(&copy_, cum_aux);
+#endif
     if (!copy_made && make_stream(&copy_) != cudaSuccess) {
         err = "verify: copy stream create failed";
         return false;
     }
     if (ext_stream_ != nullptr) cs_ = ext_stream_;   // set_stream (pipelined windows): the stage's shared stream
-    else if (make_stream(&cs_, gp_mid) != cudaSuccess) cs_ = nullptr;
-    if (cs_ == nullptr || make_stream(&sh_cs_, gp_lo) != cudaSuccess) {
+    else if (
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+        !make_cu_stream(&cs_, cum_main) &&   // (T17: STRATA_AUX_CU_RESERVE; empty mask: the plain stream below)
+#endif
+        make_stream(&cs_, gp_mid) != cudaSuccess) cs_ = nullptr;
+    if (cs_ == nullptr ||
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+        (!make_cu_stream(&sh_cs_, cum_aux) &&
+#endif
+         make_stream(&sh_cs_, gp_lo) != cudaSuccess)
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+        )
+#endif
+    {
         err = "verify: stream create failed";
         return false;
     }
