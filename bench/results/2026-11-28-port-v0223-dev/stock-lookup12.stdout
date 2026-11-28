@@ -1,0 +1,16 @@
+PASS engine starts and reports healthy: 51s, exit code None
+PASS chat web page loads: 26468 bytes of HTML  [0.0s]
+PASS status page loads: 16034 bytes  [0.0s]
+PASS model list: model listed  [0.0s]
+PASS simple answer: answer='391' finish=stop  [2.7s]
+PASS streaming answer: 37 chunks, text='Paris'  [0.9s]
+PASS second turn remembers the first: answer='BLUEHERON'  [1.5s]
+PASS tool call and tool result: args={'path': '/etc/hostname', 'max_lines': 20} then answer='Here are the contents of `/etc/hostname` (first 20 lines — the file contains only a single line):\n\n```\npancake-box-7\n```\n\nThe hostname of this machine is **pancake-box-7**.'  [4.7s]
+PASS code answer parses: 13 lines, parses (not executed)  [4.1s]
+PASS long prompt, finds a detail: prompt_tokens=20728 answer='74913'  [14.9s]
+PASS Anthropic-style API (Claude Code uses it): text='17'  [0.9s]
+PASS works after a cancelled reply: next answer='11'  [1.3s]
+PASS 10 requests in a row: 10/10 correct  [7.1s]
+PASS lookup clamp message: 1 log lines, last: '--lookup-max-t 12 is clamped to 8'  [0.0s]
+PASS engine still alive at the end: exit code None
+SUMMARY stock-lookup12: 15/15 passed

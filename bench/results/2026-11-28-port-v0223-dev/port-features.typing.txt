@@ -1,0 +1,11 @@
+   4K run 1 (discarded): cold TTFT 2.233 s, warm TTFT 0.578 s (reused 2951 of 3290), warm post 1.628 s status 200
+   4K run 2: cold TTFT 1.711 s, warm TTFT 1.455 s (reused 3635 of 4057), warm post 1.771 s status 200
+   4K run 3: cold TTFT 1.7 s, warm TTFT 0.583 s (reused 3642 of 4060), warm post 1.622 s status 200
+   4K run 4: cold TTFT 1.704 s, warm TTFT 0.59 s (reused 3628 of 4052), warm post 1.626 s status 200
+   8K run 1 (discarded): cold TTFT 3.19 s, warm TTFT 0.763 s (reused 7131 of 7942), warm post 2.531 s status 200
+   8K run 2: cold TTFT 2.897 s, warm TTFT 0.743 s (reused 7345 of 8185), warm post 2.625 s status 200
+   8K run 3: cold TTFT 2.932 s, warm TTFT 0.763 s (reused 7348 of 8187), warm post 2.77 s status 200
+   8K run 4: cold TTFT 4.745 s, warm TTFT 2.317 s (reused 7329 of 8184), warm post 12.043 s status 200
+size   n  cold TTFT s  warm TTFT s  saved s  reused/prompt tokens  warm post s
+   4K  3       1.704        0.59    1.114  3635/4057  1.626
+   8K  3       2.932       0.763    2.169  7345/8185  2.77

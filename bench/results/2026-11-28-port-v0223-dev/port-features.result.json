@@ -1,0 +1,127 @@
+[
+ {
+  "check": "engine starts and reports healthy",
+  "ok": true,
+  "detail": "90s, exit code None"
+ },
+ {
+  "check": "chat web page loads",
+  "ok": true,
+  "detail": "26468 bytes of HTML  [0.0s]"
+ },
+ {
+  "check": "status page loads",
+  "ok": true,
+  "detail": "20783 bytes  [0.0s]"
+ },
+ {
+  "check": "model list",
+  "ok": true,
+  "detail": "model listed  [0.0s]"
+ },
+ {
+  "check": "simple answer",
+  "ok": true,
+  "detail": "answer='391' finish=stop  [4.8s]"
+ },
+ {
+  "check": "streaming answer",
+  "ok": true,
+  "detail": "31 chunks, text='Paris'  [3.1s]"
+ },
+ {
+  "check": "second turn remembers the first",
+  "ok": true,
+  "detail": "answer='BLUEHERON'  [3.7s]"
+ },
+ {
+  "check": "tool call and tool result",
+  "ok": true,
+  "detail": "args={'path': '/etc/hostname', 'max_lines': 20} then answer='The file `/etc/hostname` contains a single line:\\n\\n```\\npancake-box-7\\n```'  [2.6s]"
+ },
+ {
+  "check": "code answer parses",
+  "ok": true,
+  "detail": "15 lines, parses (not executed)  [3.3s]"
+ },
+ {
+  "check": "long prompt, finds a detail",
+  "ok": true,
+  "detail": "prompt_tokens=20728 answer='74913'  [7.7s]"
+ },
+ {
+  "check": "Anthropic-style API (Claude Code uses it)",
+  "ok": true,
+  "detail": "text='17'  [0.9s]"
+ },
+ {
+  "check": "works after a cancelled reply",
+  "ok": true,
+  "detail": "next answer='11'  [1.4s]"
+ },
+ {
+  "check": "10 requests in a row",
+  "ok": true,
+  "detail": "10/10 correct  [7.3s]"
+ },
+ {
+  "check": "turn timing is logged",
+  "ok": true,
+  "detail": "21 log lines, last: 'turn timing: id=77c9186f58c6 parse_ms=0.016 render_ms=0.13 encode_ms=0.07 response_ms=0.028'  [0.0s]"
+ },
+ {
+  "check": "parse cache hits on an identical request",
+  "ok": true,
+  "detail": "1 log lines, last: 'turn timing: id=34d1ef9e5422 parse_ms=0.016 render_ms=0.0 encode_ms=0.0 response_ms=0.018'  [3.7s]"
+ },
+ {
+  "check": "grammar: forced tool call stays in the schema",
+  "ok": true,
+  "detail": "calls=[{'path': 'a.txt', 'mode': 'r'}, {'path': 'a.txt', 'mode': 'r'}, {'path': 'a.txt', 'mode': 'r'}, {'path': 'a.txt', 'mode': 'r'}]  [48.4s]"
+ },
+ {
+  "check": "grammar: a tool seen only in history can be called",
+  "ok": false,
+  "detail": "calls=[] content=\"I don't have access to a tool called `old_tool`. The only tool available to me i\"  [1.9s]"
+ },
+ {
+  "check": "grammar: free-form tool arguments",
+  "ok": true,
+  "detail": "args={'key': 'a', 'value': 'b'}  [1.5s]"
+ },
+ {
+  "check": "grammar is active in the engine",
+  "ok": true,
+  "detail": "14 log lines, last: 'strata grammar: 29 windows checked, 0 masked resamples, 0.142 ms in grammar code (4.91 us/window)'  [0.0s]"
+ },
+ {
+  "check": "engine accepted every grammar",
+  "ok": true,
+  "detail": "0 refusals []  [0.0s]"
+ },
+ {
+  "check": "read-while-typing benchmark runs",
+  "ok": true,
+  "detail": " cold TTFT 2.932 s, warm TTFT 0.763 s (reused 7348 of 8187), warm post 2.77 s status 200\n   8K run 4: cold TTFT 4.745 s, warm TTFT 2.317 s (reused 7329 of 8184), warm post 12.043 s status 200\nsize   n  cold TTFT s  warm TTFT s  saved s  reused/prompt tokens  warm post s\n   4K  3       1.704        0.59    1.114  3635/4057  1.626\n   8K  3       2.932       0.763    2.169  7345/8185  2.77\n  [60.3s]"
+ },
+ {
+  "check": "the engine pinned the warmed prefix",
+  "ok": false,
+  "detail": "0 log lines, last: None  [0.0s]"
+ },
+ {
+  "check": "PLE gather at admission ran",
+  "ok": true,
+  "detail": "29 log lines, last: \"ple admit: the whole prompt's rows (80 MiB) are gathered at admission\"  [0.0s]"
+ },
+ {
+  "check": "prompt tail reseed ran",
+  "ok": true,
+  "detail": "29 log lines, last: 'STRATA_PROMPT_TAIL: 8185-token prompt, 3 layers, 96.0 usage added, 0 swaps into the decode tier in 0.1 ms'  [0.0s]"
+ },
+ {
+  "check": "engine still alive at the end",
+  "ok": true,
+  "detail": "exit code None"
+ }
+]
