@@ -878,6 +878,16 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME dequant_fast_parity COMMAND dequant_wide_parity --fast)
     set_tests_properties(dequant_wide_parity dequant_fast_parity PROPERTIES TIMEOUT 900)
   endif()
+  if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+    # LEADS.md Part V row 6 (L3 + O8): the verify-window attention that scans the union of its rows' selections once (STRATA_VERIFY_SHARED_SCAN=1) against the default chunk kernel, bitwise; qsa_shared_scan_parity --bench is the kernel microbench
+    add_executable(qsa_shared_scan_parity src/kernels/qsa_shared_scan_parity.cpp)
+    target_include_directories(qsa_shared_scan_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(qsa_shared_scan_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME qsa_shared_scan_parity COMMAND qsa_shared_scan_parity)
+    add_test(NAME qsa_shared_scan_parity_on COMMAND qsa_shared_scan_parity)
+    set_tests_properties(qsa_shared_scan_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    set_tests_properties(qsa_shared_scan_parity_on PROPERTIES ENVIRONMENT "STRATA_VERIFY_SHARED_SCAN=1" SKIP_RETURN_CODE 77 TIMEOUT 600)
+  endif()
   # programmatic dependent launch (pdl.hpp) in a captured verify-shaped chain: bitwise vs ordinary launches over
   # replays with poisoned buffers, and only kernel-to-kernel programmatic edges (GPU, synthetic, no model; the edges
   # are only made on sm_90+, elsewhere it checks that there are none).  NVIDIA only: PDL is a CUDA feature.
