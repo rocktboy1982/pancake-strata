@@ -1,0 +1,9 @@
+spec	arm	case_deltas_vs_adjacent_final_base_rows	class	reason
+350	plus-parse-cache	short+4.9% edit-1.3% long3k+8.0% long32k-28.3% long64k-3.4%	MUDDY	late vs early base drift +11.5% on long3k; drift short+0.5% edit+0.5% long3k+11.5% long32k+5.3% long64k-18.1%
+350	plus-ple-admit-gather	short+4.0% edit+1.7% long3k+6.5% long32k+11.7% long64k-9.7%	MUDDY	base neighbours disagree 5.4% on long32k; late vs early base drift +5.3% on long32k; regime pause redone (second start used); drift short+0.5% edit+0.5% long3k+11.5% long32k+5.3% long64k-18.1%
+350	plus-turn-timing	short+6.6% edit-5.4% long3k-8.2% long32k-5.6% long64k-0.3%	MUDDY	regime slow state not recovered; base neighbours disagree 8.2% on short; drift short+0.5% edit+0.5% long3k+11.5% long32k+5.3% long64k-18.1%
+351	plus-verify-shared-scan	short+15.2% edit-1.4% long64k-6.1% longdec64k+5.0%	MUDDY	base neighbours disagree 9.8% on short; late vs early base drift -8.9% on short; drift short-8.9% edit-2.2% long64k+3.6% longdec64k-7.7%
+351b	plus-verify-shared-scan	short-5.5% edit-7.6% long64k-0.5% longdec64k-0.6%	MUDDY	base neighbours disagree 26.5% on long64k; late vs early base drift -15.0% on long64k; drift short-2.0% edit-12.4% long64k-15.0% longdec64k+2.7%
+354	plus-swaps-auto	short+9.2% edit-3.4% longdec32k+3.4% longdec64k+5.0%	POSITIVE	short +9.2% vs base neighbours (spread 1.6%) HIGH(>=2%); drift short+1.7% edit-6.6% longdec32k+6.7% longdec64k-2.3%
+354	plus-swaps-auto-paired	short-3.0% edit-7.2% longdec32k-22.7% longdec64k+0.0%	MUDDY	no gain but base neighbours disagree > 5%; drift short+1.7% edit-6.6% longdec32k+6.7% longdec64k-2.3%
+354	plus-swaps-auto-paired-p2	short-0.5% edit-0.9% longdec32k-2.9% longdec64k-0.9%	MUDDY	no gain but base neighbours disagree > 5%; regime pause redone (second start used); drift short+1.7% edit-6.6% longdec32k+6.7% longdec64k-2.3%
