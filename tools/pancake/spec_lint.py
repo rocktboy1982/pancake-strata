@@ -24,6 +24,8 @@ Pre-registered predictions and stop rules (LEADS.md Part O O13; the idea of writ
 afterwards without rescoring; tool only, no document).  A spec may carry two OPTIONAL top-level keys (abtest.py ignores them):
   "predict": [{"arm": "x", "case": "short" (optional), "metric": "pct" (optional, default "pct"), "lo": 1.0, "hi": 4.0, "why": "..." (optional)}, ...]
   "stop":    ["text of a stop rule", ...]      (or [{"if": "...", "then": "..."}])
+A spec may also carry "proof": {"<arm>": ["<regex of an engine log line that shows the arm's switch ran>", ...]} (replay specs: under "replay";
+replay_turns.py prints the counts itself, proof_check.py does it for an abtest log): an arm whose count is 0 did not run its switch.  Shape checked here.
 The lint checks their shape (arm and case names exist, lo <= hi, numbers) and, with --require-predict-from N, demands both keys on every spec numbered N or
 more (a new spec after N must say what it expects and when to stop).  --score reads an OBSERVED json ({"<arm>/<case>": value} or {"<arm>": value} per
 metric key "pct"; {"<metric>": {"<arm>/<case>": value}} for another) and prints hit / MISS per prediction; the table is the record, nothing is rescored.
@@ -180,6 +182,23 @@ def predict_problems(spec: dict) -> list:
                     bad.append(f"predict[{i}] needs numeric lo and hi")
                 elif lo > hi:
                     bad.append(f"predict[{i}] lo {lo} is above hi {hi}")
+    for where, pf in (("proof", spec.get("proof")), ("replay.proof", (spec.get("replay") or {}).get("proof"))):
+        if pf is None:
+            continue
+        if not isinstance(pf, dict) or not pf:
+            bad.append(f'"{where}" must be a non-empty object {{arm: [regex, ...]}}')
+            continue
+        for arm, pats in pf.items():
+            if arm not in arms:
+                bad.append(f"{where}: {arm!r} is not an arm of the spec")
+            if not isinstance(pats, list) or not pats or not all(isinstance(p, str) and p for p in pats):
+                bad.append(f"{where}[{arm}] must be a non-empty list of regex texts")
+                continue
+            for p in pats:
+                try:
+                    re.compile(p)
+                except re.error as ex:
+                    bad.append(f"{where}[{arm}] regex {p!r}: {ex}")
     st = spec.get("stop")
     if st is not None:
         if not isinstance(st, list) or not st:
