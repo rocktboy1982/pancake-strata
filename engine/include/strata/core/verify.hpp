@@ -810,6 +810,14 @@ private:
     std::function<bool(cudaStream_t, std::string&)> pre_launch_;   // set_pre_launch
     int groups_[strata::kernels::kVerifyLongT + 1] = {};
     float* h_ymiss_ = nullptr;   float* m_ymiss_ = nullptr;     // T * k * n_embd
+    // STRATA_CPU_REDUCE_MISS (LEADS.md Part X X16; off by default: nothing below is allocated or used without it): the host's weighted sum of a token's
+    // CPU rows (T * n_embd), the word the host raises when a group's sums are in it, and a counter the combine kernel raises when that word did not
+    // arrive in time (it then combined from the raw rows, same values).  xr_[T * 2 + group]: the window graph of T tokens takes the summed combine in that group.
+    float* h_ysum_ = nullptr;    float* m_ysum_ = nullptr;
+    uint32_t* h_xflag_ = nullptr; uint32_t* m_xflag_ = nullptr;
+    uint32_t* h_xfell_ = nullptr; uint32_t* m_xfell_ = nullptr;
+    uint8_t xr_[(strata::kernels::kVerifyLongT + 1) * 2] = {};
+    void xr_reduce(int T, int grp, int tb, int n, uint32_t want);   // the host side, after the pool's rows are in h_ymiss_
 
     // device
     void* arena_ = nullptr;
