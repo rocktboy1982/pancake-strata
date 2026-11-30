@@ -296,6 +296,10 @@ bool transfer_bounce(void* dst, const void* src, size_t n, std::string& error, b
         return true;
     }
     taken = true;
+    {   // proof line of STRATA_PARK_BOUNCE (replay specs 440b), once
+        static std::once_flag once;
+        std::call_once(once, [n] { std::fprintf(stderr, "strata: STRATA_PARK_BOUNCE=1: a park copy went through the bounce buffers (first one %zu bytes)\n", n); });
+    }
     const cudaError_t e = strata::core::park_bounce_copy(dst, src, n, buf, s, ev[0], ev[1], [] { core::progress_beat(); });
     cudaEventDestroy(ev[0]);
     cudaEventDestroy(ev[1]);
@@ -555,7 +559,10 @@ bool conversation_kv_save(ConversationKv& image, const QsaState& st, const Model
         static const bool nofill = [] {
             const char* a = std::getenv("STRATA_PARK_NOFILL");
             const char* b = std::getenv("STRATA_PARK_BOUNCE");
-            return (a != nullptr && a[0] == '1') || (b != nullptr && b[0] == '1');
+            const bool on = (a != nullptr && a[0] == '1') || (b != nullptr && b[0] == '1');
+            if (on)   // proof line of STRATA_PARK_NOFILL (replay specs 440b), once, at the first park
+                std::fprintf(stderr, "strata: STRATA_PARK_NOFILL: a park's host buffers are not zero-filled\n");
+            return on;
         }();
         if (staged || (nofill && src[i] != nullptr)) dst[i]->resize_for_overwrite(sizes[i]);
         else dst[i]->resize(sizes[i]);
