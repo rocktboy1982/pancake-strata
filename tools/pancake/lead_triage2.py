@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lead_triage2.py SPEC_ID STDOUT: like lead_triage.py but recomputed from the 'rep' rows of the abtest stdout, using for every arm
 name the LAST row (a REGIME-PAUSE redo replaces the slow first start; the harness table still lists the slow first row).
-Case metric (--prompt: the prompt tok/s of the long cases instead): decode tok/s of the last request of the case ('short a b' -> b; 'long64k 50.5/2669p 65198t' -> 50.5).
+Case metric ('short' = the mean of its two requests) (--prompt: the prompt tok/s of the long cases instead): decode tok/s of the last request of the case ('short a b' -> b; 'long64k 50.5/2669p 65198t' -> 50.5).
 Delta of an arm = its metric over the mean of the nearest base rows before and after it, minus 1.  Classes as in lead_triage.py."""
 import re, sys
 PROMPT = '--prompt' in sys.argv
@@ -23,8 +23,12 @@ for m in re.finditer(r'^rep \d+ (\S+)\s+(.*?)(?:\s+foreign CPU|$)', txt, re.M):
         if '/' in v:
             d[c] = float(v.split('/')[1].rstrip('p')) if PROMPT else float(v.split('/')[0]); i += 3 if i + 2 < len(toks) and toks[i+2].endswith('t') else 2
         else:
-            try: d[c] = float(v)
-            except ValueError: break
+            try:
+                x = float(v)
+            except ValueError:
+                break
+            # the two 'short' requests swap places with the slot in a spec (first low / second high early, the reverse later): use their mean
+            d[c] = (d[c] + x) / 2 if c == 'short' and c in d else x
             i += 2
     rows.append((name, d))
 # collapse to last row per consecutive arm name (redo after a regime pause)
