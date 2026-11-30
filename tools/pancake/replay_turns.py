@@ -439,7 +439,17 @@ class Conversations:
                 return msgs, self.C.prompt(msgs, think) + self.offset[think]
             sys_text = self.shared_for(target)
             if e.get("family"):      # a request family with its own system prompt (the dead class of plan_multiturn)
-                sys_text = f"You write a short title for the text you are given ({e['family']}). Answer with the title only."
+                # the traffic-class table (serve/class_profile.py) names a family by the first 64 token ids of the prompt head and needs
+                # 85 % of the shorter head to match: a system prompt shorter than 64 tokens leaves the unique user text in the head, so every
+                # request became its own family and no family ever reached the five samples of a dead class (T-1729: STRATA_CLASS_POLICY
+                # INERT).  A fixed system prompt of well over 64 tokens keeps the whole head shared, as an agent's long system prompt does.
+                sys_text = (f"You write a short title for the text you are given ({e['family']}). Answer with the title only. "
+                            "Rules: the title has at most eight words; it names the subject of the text, not its form; it never starts with "
+                            "the words 'Title', 'Summary' or 'About'; it uses no quotation marks and no trailing punctuation; it keeps "
+                            "identifiers, file names and numbers exactly as they are written in the text; when the text is code, the title "
+                            "names the function or the class that the text defines; when the text is a log, the title names the failing step; "
+                            "when the text is a conversation, the title names the question that was asked first. Answer with the title only, "
+                            "on a single line, and never explain it.")
             lead = [{"role": "system", "content": sys_text}] if sys_text else []
             msgs, n = self.fit(lead, lambda t: {"role": "user", "content": f"{k}: {t}"}, target, think, k)
             self.msgs[k] = msgs
