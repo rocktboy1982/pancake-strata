@@ -106,3 +106,4 @@ spec	arm	case_deltas_vs_adjacent_final_base_rows	class	reason
 373	plus-mtp-spec-prob	short-0.4% edit-19.4% long3k-7.8%	snap-f16 BAD; spec-prob arms MUDDY (drafter confound, greedy requests)	T-1706: no gain but base neighbours disagree > 5%; drift short-4.1% edit-1.9% long3k-15.4%
 373	plus-mtp-spec-prob-block-verify	short-6.7% edit-22.8% long3k-39.6%	snap-f16 BAD; spec-prob arms MUDDY (drafter confound, greedy requests)	T-1706: no gain but base neighbours disagree > 5%; drift short-4.1% edit-1.9% long3k-15.4%
 368	reduce-f32	short-0.1% long3k+6.5% long-4.0%	BAD (no gate needed)	T-1707: long3k +6.5% vs base neighbours (spread 3.9%) HIGH(>=2%); drift short+0.0% long3k+0.0% long+4.6%
+383	plus-prompt-nl-normalize	short+0.3% edit-5.5% long3k+4.3%	BAD (flat, mostly inert on the built-in prompts)	T-1708: base neighbours disagree 5.8% on long3k; late vs early base drift +6.1% on long3k; drift short+0.2% edit-5.0% long3k+6.1%
