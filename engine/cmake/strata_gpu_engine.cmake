@@ -1078,6 +1078,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   endif()
   # X22 (LEADS.md): the dense IQ3_S / IQ2_XS decode GEMVs per shape and in-tree variant, GB/s against the card's peak, bitwise against default (a candidate plugs in with -DSTRATA_X22_CANDIDATE)
   if(STRATA_ENABLE_CUDA)
+    add_executable(gemv_variant_bench src/kernels/gemv_variant_bench.cpp)
+    target_include_directories(gemv_variant_bench PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(gemv_variant_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+
   endif()
   add_executable(gr_parity src/kernels/gr_parity.cpp)
   target_include_directories(gr_parity PRIVATE ${_strata_gpu_include_directories})
@@ -1209,6 +1213,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_link_libraries(native_moe_cpu_sum_test PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME native_moe_cpu_sum_test COMMAND native_moe_cpu_sum_test)
   set_tests_properties(native_moe_cpu_sum_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 
   add_executable(router_top10_parity src/kernels/router_top10_parity.cpp)
   target_include_directories(router_top10_parity PRIVATE ${_strata_gpu_include_directories})
