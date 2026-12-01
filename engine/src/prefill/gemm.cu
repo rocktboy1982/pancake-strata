@@ -310,6 +310,15 @@ static void hipblaslt_note_fallback(HipLtState& st, strata::prefill::hipblaslt::
                      type == strata::prefill::hipblaslt::InputType::bf16 ? "bf16" : "f16", t, n, k, ldy, st.fallback_shapes.size());
 }
 
+// LEADS.md Part T T3 (opt-in, default off, LOSSY-POSSIBLE): STRATA_HIPBLASLT_HEURISTIC=1.  Where no tuning table row serves a prompt GEMM (no table
+// loaded for this hipBLASLt version, or the shape is not in it) the call asks hipBLASLt's own heuristic (ROCm 10.2: the Origami retune of the gfx1100
+// fp16 / bf16 NN GEMMs) for its first algorithm instead of falling back to hipBLASEx.  Rows the table has keep their solution.  A heuristic
+// algorithm can differ from hipBLASEx and from the table's solution in the last bit: the quality gate decides, exactness is NOT assumed.
+static bool hipblaslt_heuristic_on() {
+    static const bool v = [] { const char* e = std::getenv("STRATA_HIPBLASLT_HEURISTIC"); return e != nullptr && e[0] != '\0' && e[0] != '0'; }();
+    return v;
+}
+
 struct HipLtDescriptors {
     hipblasLtMatmulDesc_t op = nullptr;
     hipblasLtMatrixLayout_t a = nullptr;
@@ -396,6 +405,48 @@ std::string own_tuning_dir() {
 HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
                                        int n, int k, int ldy, float beta);
 
+// No usable table: without STRATA_HIPBLASLT_HEURISTIC the prompt GEMMs run on hipBLASEx (nullptr, as always); with it the state is kept and
+// every shape asks the heuristic (resolve_hipblaslt_algo).
+static std::unique_ptr<HipLtState> hipblaslt_no_table(std::unique_ptr<HipLtState> st, const std::string& why) {
+    hipblaslt_warn_missing(why);
+    if (!hipblaslt_heuristic_on()) return nullptr;
+    std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_HEURISTIC: no tuning table (%s): every prompt GEMM asks the hipBLASLt heuristic for its "
+                         "algorithm (the last bit may differ from hipBLASEx; the quality gate decides)\n", why.c_str());
+    st->desc_cap = hipblaslt_desc_cache_cap();
+    return st;
+}
+
+static HipLtCachedAlgo hipblaslt_heuristic_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t, int n, int k, int ldy,
+                                                float beta) {
+    HipLtCachedAlgo r;
+    HipLtDescriptors desc;
+    const hipDataType input_type = type == strata::prefill::hipblaslt::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+    if (!desc.init(input_type, t, n, k, ldy)) return r;
+    hipblasLtMatmulPreference_t pref = nullptr;
+    if (hipblasLtMatmulPreferenceCreate(&pref) != HIPBLAS_STATUS_SUCCESS) return r;
+    const uint64_t max_ws = state.workspace_bytes;
+    (void) hipblasLtMatmulPreferenceSetAttribute(pref, HIPBLASLT_MATMUL_PREF_MAX_WORKSPACE_BYTES, &max_ws, sizeof(max_ws));
+    hipblasLtMatmulHeuristicResult_t res[1];
+    int found = 0;
+    const hipblasStatus_t st = hipblasLtMatmulAlgoGetHeuristic(state.handle, desc.op, desc.a, desc.b, desc.c, desc.c, pref, 1, res, &found);
+    (void) hipblasLtMatmulPreferenceDestroy(pref);
+    if (st != HIPBLAS_STATUS_SUCCESS || found < 1 || res[0].state != HIPBLAS_STATUS_SUCCESS) return r;
+    const float alpha = 1.0f;
+    size_t required_workspace = res[0].workspaceSize;
+    if (hipblaslt_ext::matmulIsAlgoSupported(state.handle, desc.op, &alpha, desc.a, desc.b, &beta, desc.c, desc.c, res[0].algo,
+                                             required_workspace) != HIPBLAS_STATUS_SUCCESS)
+        return r;
+    r.supported = true;
+    r.algo = res[0].algo;
+    r.workspace_bytes = required_workspace;
+    static std::atomic<int> logged{0};
+    if (logged.fetch_add(1) < 8)
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=%s T=%d N=%d K=%d ldy=%d -> solution %d, workspace %zu\n",
+                     type == strata::prefill::hipblaslt::InputType::bf16 ? "bf16" : "f16", t, n, k, ldy,
+                     hipblaslt_ext::getIndexFromAlgo(res[0].algo), required_workspace);
+    return r;
+}
+
 std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t workspace_bytes) {
     std::string path_own;
     const char* path = std::getenv("STRATA_HIPBLASLT_TUNING");
@@ -466,8 +517,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         const char* off11 = std::getenv("STRATA_GFX11_DEFAULTS");
         const bool g11_auto = !(off11 != nullptr && off11[0] == '0') && strata::kernels::gfx_arch_is_gfx11_wmma(arch.c_str());
         if (!table_forced && arch != "gfx1151" && !g11_auto) {
-            hipblaslt_warn_missing(arch + " takes no packaged table by default (STRATA_HIPBLASLT_TABLE=on forces one)");
-            return nullptr;
+            return hipblaslt_no_table(std::move(state), arch + " takes no packaged table by default (STRATA_HIPBLASLT_TABLE=on forces one)");
         }
         if (!table_forced && !cwsr_safe) {
             std::fprintf(stderr, "prefill gemm: gfx1103 hipBLASLt tuning table skipped because amdgpu.cwsr_enable is not 0 "
@@ -477,8 +527,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         }
         const std::string dir = own_tuning_dir();
         if (dir.empty()) {
-            hipblaslt_warn_missing("the engine's own tuning folder cannot be found");
-            return nullptr;
+            return hipblaslt_no_table(std::move(state), "the engine's own tuning folder cannot be found");
         }
         path_own = dir + arch + "-hipblaslt-" + std::to_string(version) + ".txt";
         std::FILE* f = std::fopen(path_own.c_str(), "rb");
@@ -506,9 +555,8 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
                 }
             }
             if (path_own.empty()) {
-                hipblaslt_warn_missing("no file " + dir + arch + "-hipblaslt-" + std::to_string(version) + ".txt for this hipBLASLt version " +
-                                       std::to_string(version) + " (set STRATA_HIPBLASLT_TUNING to a table tuned on it)");
-                return nullptr;
+                return hipblaslt_no_table(std::move(state), "no file " + dir + arch + "-hipblaslt-" + std::to_string(version) + ".txt for this hipBLASLt version " +
+                                                                std::to_string(version) + " (set STRATA_HIPBLASLT_TUNING to a table tuned on it)");
             }
         }
         path = path_own.c_str();
@@ -520,7 +568,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     std::string error;
     if (!state->table.load(path, arch, version, error)) {
         std::fprintf(stderr, "prefill gemm: %s; using hipBLASEx\n", error.c_str());
-        return nullptr;
+        return hipblaslt_no_table(std::move(state), error);
     }
     std::fprintf(stderr, "prefill gemm: hipBLASLt tuning enabled (%zu rows, %s, version %d)\n",
                  state->table.rows().size(), arch.c_str(), version);
@@ -556,6 +604,10 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
     HipLtCachedAlgo resolved;
     const bool verbose = std::getenv("STRATA_HIPBLASLT_VERBOSE") != nullptr;
     const auto* row = state.table.closest(type, n, k, ldy, t);
+    if (!row && hipblaslt_heuristic_on()) {
+        resolved = hipblaslt_heuristic_algo(state, type, t, n, k, ldy, beta);
+        return state.cache.emplace(key, resolved).first->second;
+    }
     if (!row) {
         if (verbose) {
             std::fprintf(stderr, "prefill gemm: Lt fallback; no calibration for dtype=%s T=%d N=%d K=%d ldy=%d\n",

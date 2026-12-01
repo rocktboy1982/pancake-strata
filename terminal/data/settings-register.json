@@ -14878,6 +14878,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_HEURISTIC",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 318,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless nonzero (LEADS.md Part T T3), LAST-BIT DIFFERENCES POSSIBLE (the quality gate decides): where no tuning table row serves a prompt GEMM the call asks the hipBLASLt heuristic for its algorithm instead of falling back to hipBLASEx. [engine/src/prefill/gemm.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIPBLASLT_MIN_M",
    "backends": [
     "hip"
