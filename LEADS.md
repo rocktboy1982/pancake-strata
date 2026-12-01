@@ -1954,3 +1954,42 @@ Already so (no change needed): the first token of a window is written and flushe
 2. Spec 750 arm `plus-req-timeline` first, alone, 1 rep: keep the server and engine logs, run `python tools/pancake/req_timeline.py <log> --replay <arm dir>/replay.jsonl --only-reusing`.  It gives the missing columns (pickup, parse, adapt drain, park, restore, first chunk, prompt tail, first window, `outside_engine`, `done_to_last_write`, `idle_wait`) and decides items 2, 4 and 6.
 3. Then the whole of spec 750 (3 reps): judge each arm by `ttft_s` of conv S turns 1 and later and by total prompt time (flag protocol: drift under 5 percent, per-arm effect).
 4. If the timeline's `idle_wait` median is under 100 ms, item 2 cannot help and stays closed.
+
+### AA.5 The fixed cost of a short follow-up turn (coordinator question 2026-12-01; read-only from code and the r502 rows; T-1834)
+
+Measured in `r502/replay.jsonl` (145 requests, 3 arms of the multiturn plan, RX 7900 XT; `prompt_ms` is engine r0 to the end of the prompt pass, park and restore included), median per band of READ tokens:
+
+| read tokens | prompt_ms | per read token | ttft minus prompt_ms |
+|---|---|---|---|
+| 16 (n=20) | 221 ms | 13.8 ms | 20 ms |
+| 1,496 (n=10) | 1,786 ms | 1.19 ms | 26 ms |
+| 2,624 (n=40) | 2,533 ms | 0.97 ms | 22 ms |
+| 3,495 (n=20) | 2,995 ms | 0.86 ms | 22 ms |
+| 4,357 (n=20) | 3,034 ms | 0.70 ms | 23 ms |
+| 6,150 (n=10) | 3,315 ms | 0.54 ms | 29 ms |
+| 8,650 (n=20) | 4,155 ms | 0.48 ms | 28 ms |
+
+Reading: the cost does not start at zero and then grow with tokens.  A request that reads 16 tokens takes 0.22 s; one that reads 1,496 takes 1.79 s (+1.57 s for 1,480 more tokens, 1.06 ms each); from 2.6K to 8.6K tokens it adds only 0.27 ms per token (+1.6 s for 6,000 tokens).  Cold reads above 1,000 tokens fit `prompt_ms = 2153 + 0.336 * read` (n=75), reusing turns `2652 + 0.266 * read` (n=50; the park of the previous conversation is inside most of them).  The slope matches the prefill agent's 0.363 ms per token; the fixed part appears once a request reads more than about a hundred tokens and is about 1.4 to 1.6 s on this box, so a follow-up that reads 1.5K tokens pays it all.  It is NOT the reused part: a reusing turn (S, 1,488 read, 8,820 reused) took 2,026 ms and the cold read of a similar size without reuse fits 1.9 to 2.0 s; a continuing turn without a park (T, 1,523 read, 9,428 reused) took 1,647 ms.  ttft minus `prompt_ms` is 20 to 29 ms in every band, and a decode window is 18.5 to 24.6 ms (s520-timing.txt), so Python and the socket add 0 to 7 ms.
+
+Per-request fixed steps of the engine, ranked by size (MEASURED = a number in the ledger or a raw row; INFERRED = from code or from the shape above):
+
+| rank | step | size | status |
+|---|---|---|---|
+| 1 | the prompt pass's per-pass cost that a short read does not amortize (the experts of every layer: a 1.5K-token chunk routes to nearly all experts of each layer, so each layer waits for its non-resident experts to be copied and grouped; a 16-token read touches about half) | about 1.4 to 1.6 s of the 1.79 s at 1.5K tokens | shape MEASURED (T-1834); cause INFERRED: `STRATA_PREFILL_TIMING` lines `wait copy`, `host grouping`, `gather` say it (spec 751) |
+| 2 | the PLE rows of the read tokens: `ple_gather` runs over the chunk's own token range (code: `prefill.cpp` ple_gather, c0 to c0 + T), so it scales with the READ tokens, not with the reused part; the first chunk's gather runs beside layer 0 only, later chunks are read ahead during the previous chunk, so on a one-chunk follow-up the first gather is exposed | 0.34 ms per token at 2K (0.7 s), 0.17 at 31K (5.4 s) in the log the coordinator quoted, about 0.5 s of a 1.5K-token single chunk | per-token figures from that log; exposure INFERRED from code; `STRATA_PREFILL_TIMING` host line `PLE` and `chunk setup (PLE rows, ...)` measure it (spec 751) |
+| 3 | switch overhead beyond the logged park and restore: S turn 2,026 ms against T turn 1,647 ms at about the same read (379 ms) while the logs say park 42 ms + restore 36 ms | about 300 ms | MEASURED difference (one pair, T-1834), cause INFERRED: the DFlash2 ring rebuild of a returning parked conversation (up to 2,047 rows, its own log line `DFlash2: a parked conversation came back: N rows ... in X ms`), K/V page-in, checkpoint mount; the new timeline stamps `r0_to_resume` and `df2_rebuild` separate them |
+| 4 | park of the previous conversation, at the start of the next request | 41.8 ms mean, 80 ms with MSG_CKPT_TAIL, max 257 ms | MEASURED (T-1734, T-1747) |
+| 5 | restore of a parked snapshot | 36 ms (10 GB/s) | MEASURED (T-1734) |
+| 6 | the first decode window | 18.5 to 24.6 ms GPU wait; +20 percent on the first request after start | MEASURED (s520-timing.txt, T-1761) |
+| 7 | the adaptive round in flight at request start | 4 to 16 ms (48 to 192 swaps) | INFERRED; logged as "the request first waited N ms" when at least 1 ms |
+| 8 | prompt-tail blocking round | 0: STRATA_PROMPT_TAIL is off in the base | n/a |
+| 9 | graph capture, hipBLASLt first call per shape | first request after start only (cold first long64k -15 percent, T-1761); not per request once warm | INFERRED |
+| 10 | the checkpoint writes during the read | inside the pass; MSG_CKPT_TAIL adds one and cuts reads by 36 percent (T-1747) | MEASURED net |
+
+Proposed reorders of these steps (none is cheap to verify on the PC, so none is coded; the timeline from spec 751 decides which is worth building):
+
+1. PLE gather of the read tokens started when the request line is parsed, before the park, the restore and the adaptive drain (about 100 to 400 ms of host and PCIe work that does not touch the host buffers): the rows depend only on the token ids and the two before them, so the data is the same bytes, only earlier; the gain is the part of the gather the first chunk now waits for (at most about 0.5 s on a 1.5K-token read).  Needs `prefill.cpp` to expose "start the gather of chunk 0" outside the pass (the buffers `m.ple_rows` and `m.ple_emb_host` are made with the layout) and a join before layer 1.
+2. The DFlash2 ring rebuild of a returning conversation overlapped with the first prompt chunk: it writes ring rows below `resume`, the prompt's taps land at rows from `resume`, so the slots are disjoint (window 2,047 of 2,064); it needs `begin_request`'s lineage swap done first and an event wait before the first draft.
+3. Already coded: `--conversation-cache-swap-block-mib` (park and restore exchanged, never tested), STRATA_IDLE_ADAPT_DRAIN (step 7).  The idle capture of the park (AA.2 item 2) remains open.
+
+The engine's timeline line now also stamps `resume` (end of park, restore and set-up), the DFlash2 rebuild's own time and the first decode window's start, so steps 3, 4, 5, 6 and 7 are printed separately: `r0_to_resume`, `df2_rebuild`, `resume_to_prompt0`, `adapt_drain`, `pdone_to_win0`, `win0_to_first_t`.  Steps 1 and 2 are inside `prompt0_to_pdone`; spec 751 adds `STRATA_PREFILL_TIMING` to split them.

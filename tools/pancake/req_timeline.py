@@ -71,7 +71,8 @@ def row(s: dict, e: dict | None, client: dict | None = None) -> dict:
         r["reused"], r["read"] = int(e.get("reused", -1)), int(e.get("read", -1))
         r["pipe"] = round(e["arrive"] - s["gen_written"], 1) if "arrive" in e and "gen_written" in s else None
         for k in ("idle_wait", "arrive_to_line", "line_to_r0", "r0_to_prompt0", "adapt_drain", "park", "restore", "prompt0_to_pp1",
-                  "prompt0_to_pdone", "prompt_tail", "pdone_to_first_t", "first_t_to_dec_end", "dec_end_to_done", "r0_to_first_t", "line_to_done"):
+                  "prompt0_to_pdone", "prompt_tail", "pdone_to_first_t", "first_t_to_dec_end", "r0_to_resume", "df2_rebuild",
+                  "resume_to_prompt0", "pdone_to_win0", "win0_to_first_t", "dec_end_to_done", "r0_to_first_t", "line_to_done"):
             r["e_" + k] = e.get(k)
         if r.get("recv_to_t1_socket", -1) >= 0 and e.get("line_to_done") is not None and e.get("r0_to_first_t", -1) >= 0:
             r["outside_engine"] = round(r["recv_to_t1_socket"] - (e["line_to_r0"] + e["r0_to_first_t"]), 1)   # DERIVED
@@ -89,8 +90,8 @@ COLUMNS = [
     ("req", "req", 4), ("ids", "ids", 6), ("reused", "reused", 6), ("recv_to_prepare", "parse", 6), ("render", "render", 6), ("encode", "encode", 6),
     ("encoded_to_gen", "->gen", 6), ("gen_join", "join", 5), ("gen_write", "write", 5), ("pipe", "pipe", 5), ("e_arrive_to_line", "pickup", 6),
     ("e_line_to_r0", "parse", 5), ("e_adapt_drain", "adapt", 5), ("e_park", "park", 6), ("e_restore", "restr", 6),
-    ("e_r0_to_prompt0", "r0>p0", 6), ("e_prompt0_to_pp1", "p0>pp1", 7), ("e_prompt0_to_pdone", "prompt", 7), ("e_prompt_tail", "ptail", 6),
-    ("e_pdone_to_first_t", "1stwin", 7), ("t1_read_to_socket", "t1>sock", 7), ("e_first_t_to_dec_end", "decode", 7),
+    ("e_r0_to_resume", "r0>rsm", 6), ("e_df2_rebuild", "df2", 5), ("e_resume_to_prompt0", "rsm>p0", 6), ("e_prompt0_to_pp1", "p0>pp1", 7), ("e_prompt0_to_pdone", "prompt", 7), ("e_prompt_tail", "ptail", 6),
+    ("e_pdone_to_win0", "p>win0", 6), ("e_win0_to_first_t", "1stwin", 7), ("t1_read_to_socket", "t1>sock", 7), ("e_first_t_to_dec_end", "decode", 7),
     ("e_dec_end_to_done", "end>dn", 6), ("done_to_last_write", "dn>wr", 6), ("recv_to_t1_socket", "ttft_srv", 8), ("outside_engine", "outside", 7),
     ("client_ttft_ms", "ttft_cli", 8),
 ]

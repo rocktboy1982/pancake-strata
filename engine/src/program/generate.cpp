@@ -20425,7 +20425,9 @@ int main(int argc, char** argv) {
             if (use_df2) {   // the drafter's ring goes on from the live conversation, or starts over (a parked or edited one)
                 std::vector<int32_t> idv(ids.begin(), ids.end());
                 bool cold = false;
+                const double df2_t0 = rtl::on() ? rtl::mono_ms() : -1.0;   // STRATA_REQ_TIMELINE: the drafter's ring rebuild
                 df2.begin_request(idv.data(), (int64_t) idv.size(), reread_to > 0 ? 0 : resume, &cold);
+                if (df2_t0 >= 0.0) rtl::state().q.df2_ms = rtl::mono_ms() - df2_t0;
                 if (df2.last_rebuilt > 0)
                     std::fprintf(stderr, "strata serve: DFlash2: %s%lld context rows of the window rebuilt from the drafter's log in %.1f ms%s\n",
                                  df2.last_swapped ? "a parked conversation came back: " : "", (long long) df2.last_rebuilt, df2.last_ms,
@@ -20471,6 +20473,7 @@ int main(int argc, char** argv) {
                 part_at.clear();
                 std::fill(part_next.begin(), part_next.end(), pp_next_check);
             }
+            if (rtl::on()) rtl::state().q.resume = rtl::mono_ms();   // STRATA_REQ_TIMELINE: the park, the restore and the set-up are over
             std::printf("RESUME %lld\n", (long long) resume);   // before reading: this many prompt tokens are reused
             strata::core::progress_at("reading the prompt, from token", read_from);
             std::fflush(stdout);
@@ -22101,6 +22104,7 @@ int main(int argc, char** argv) {
             bool hold_on = req_hold_n > 0 && req_hold_id >= 0;
             auto cap_now = [&]() -> int64_t { return hold_on ? std::min<int64_t>(max_new, req_hold_n) : (int64_t) max_new; };
             const Clock::time_point d0 = Clock::now();
+            if (rtl::on()) rtl::state().q.win0 = rtl::mono_ms();   // STRATA_REQ_TIMELINE: the first decode window is about to start
             // STRATA_DECODE_TIMING=1: where a request's decode time goes (one line per request)
             static const bool dec_timing = std::getenv("STRATA_DECODE_TIMING") != nullptr;
             struct DecSnap {

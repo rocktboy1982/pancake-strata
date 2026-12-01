@@ -9,10 +9,12 @@
 //   line       the serve loop took the line (arrive..line is the loop being busy elsewhere: pool upkeep, a drain)
 //   r0         the request line is parsed and validated (line..r0 = the id parse and the checks)
 //   adapt      the wait for the adaptive tier's round in flight (duration), park (sum of parks, duration), restore (duration)
-//   prompt0    the prompt pass is about to start (r0..prompt0 = adapt drain + park + restore + K/V and checkpoint set-up)
+//   resume     the park, the restore and the set-up are over, RESUME is about to be written (r0..resume; df2 = the DFlash2 ring rebuild inside it)
+//   prompt0    the prompt pass is about to start (resume..prompt0 = the adaptive drain and the sampler / layout set-up)
 //   pp1        the first prompt chunk is reported (its PP line)
 //   ptail      the STRATA_PROMPT_TAIL blocking round (duration)
 //   pdone      the prompt pass is over (REUSED written)
+//   win0       the first decode window is about to start (pdone..win0 = the drafter hand-off after the prompt; win0..first_t = the window)
 //   first_t    the first token is written and flushed
 //   dec_end    the decode loop ended
 //   done       DONE is written and flushed
@@ -50,7 +52,7 @@ inline double wall_of(double mono) {
 }
 
 struct Req {
-    double idle0 = -1, arrive = -1, line = -1, r0 = -1, prompt0 = -1, pp1 = -1, pdone = -1, first_t = -1, dec_end = -1, done = -1;
+    double idle0 = -1, arrive = -1, line = -1, r0 = -1, resume = -1, win0 = -1, df2_ms = -1, prompt0 = -1, pp1 = -1, pdone = -1, first_t = -1, dec_end = -1, done = -1;
     double adapt_ms = -1, park_ms = -1, restore_ms = -1, ptail_ms = -1;
     int parks = 0;
     bool swapped = false;
@@ -80,19 +82,21 @@ inline double gap(double a, double b) { return a >= 0.0 && b >= 0.0 && b >= a ? 
 
 /// The one line.  Intervals are -1.0 when a boundary is missing.  `n` the prompt's tokens, `resume` the reused ones, `produced` the tokens made.
 inline std::string format(const Req& q, double prev_done, long long seq, long long n, long long resume, long long produced) {
-    char buf[1100];
+    char buf[1700];
     std::snprintf(
         buf, sizeof buf,
         "strata timeline: engine req=%lld prompt=%lld reused=%lld read=%lld generated=%lld"
         " | prev_done_to_idle=%.1f idle_wait=%.1f arrive_to_line=%.1f line_to_r0=%.1f"
-        " | r0_to_prompt0=%.1f (adapt_drain=%.1f park=%.1f x%d%s restore=%.1f)"
-        " | prompt0_to_pp1=%.1f prompt0_to_pdone=%.1f (prompt_tail=%.1f) | pdone_to_first_t=%.1f first_t_to_dec_end=%.1f dec_end_to_done=%.1f"
+        " | r0_to_prompt0=%.1f (adapt_drain=%.1f park=%.1f x%d%s restore=%.1f) r0_to_resume=%.1f (df2_rebuild=%.1f) resume_to_prompt0=%.1f"
+        " | prompt0_to_pp1=%.1f prompt0_to_pdone=%.1f (prompt_tail=%.1f) | pdone_to_first_t=%.1f (pdone_to_win0=%.1f win0_to_first_t=%.1f)"
+        " first_t_to_dec_end=%.1f dec_end_to_done=%.1f"
         " | r0_to_first_t=%.1f line_to_done=%.1f | wall_ms arrive=%.0f first_t=%.0f done=%.0f",
         seq, n, resume, n - resume, produced,
         gap(prev_done, q.idle0), gap(q.idle0, q.line), gap(q.arrive, q.line), gap(q.line, q.r0),
         gap(q.r0, q.prompt0), q.adapt_ms, q.park_ms, q.parks, q.swapped ? " swap" : "", q.restore_ms,
+        gap(q.r0, q.resume), q.df2_ms, gap(q.resume, q.prompt0),
         gap(q.prompt0, q.pp1), gap(q.prompt0, q.pdone), q.ptail_ms,
-        gap(q.pdone, q.first_t), gap(q.first_t, q.dec_end), gap(q.dec_end, q.done),
+        gap(q.pdone, q.first_t), gap(q.pdone, q.win0), gap(q.win0, q.first_t), gap(q.first_t, q.dec_end), gap(q.dec_end, q.done),
         gap(q.r0, q.first_t), gap(q.line, q.done), wall_of(q.arrive), wall_of(q.first_t), wall_of(q.done));
     return buf;
 }
