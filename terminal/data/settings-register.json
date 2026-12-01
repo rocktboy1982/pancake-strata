@@ -3977,6 +3977,46 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_CLASS_POLICY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/conversation_cache.hpp",
+     "line": 479,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [
+    {
+     "file": "engine/src/core/conversation_cache_test.cpp",
+     "line": 385
+    },
+    {
+     "file": "engine/src/core/conversation_cache_test.cpp",
+     "line": 387
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "README.md:267"
+   ],
+   "status": "opt-in",
+   "owner": "core/conversation_cache",
+   "note": "off unless 1 or 2 (LEADS.md Part X X14, TwoAnts ab6e6edfe8, MIT; untested, T-1916 PENDING): the engine half of the traffic-class policy. serve/class_profile.py tags each GEN line with cls=0|1|2 (needs STRATA_CLASS_POLICY in serve too); 1 = the park path skips a conversation of a class seen 5+ times and never reused; 2 = evict_oldest also sacrifices dead-class images first (conversation_cache_test checks the order). Sub-knobs read by serve: STRATA_CLASS_PROFILE_MAX (table size, default 128), STRATA_CLASS_PROFILE_PATH (table kept across restarts). Needs a multi-family traffic replay to show a reuse change.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_COLD_OVERLAP",
    "backends": [
     "cuda-hip"
@@ -7761,6 +7801,35 @@
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_DISPATCH_SERVED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/dispatch_stats.hpp",
+     "line": 156,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/dispatch_stats",
+   "note": "off unless set to 1 (LEADS.md Part U U3; untested, T-1917 PENDING): a diagnostic served-path census. served(name) / served_if(name, ok) in dispatch_stats.hpp count a prompt-GEMM path launch (hits, declines) in a separate map printed as \"served\" in the dispatch report; on only with STRATA_DISPATCH_REPORT=<path> or this switch. Not a speed switch; wired only in src/prefill/gemm.cu here (dispatch_served_test).",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_DISPATCH_STATS",
@@ -15077,6 +15146,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_HEURISTIC_COUNT",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 470,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "number 1..32, default 1 (LEADS.md Part T T3; untested, T-1918 PENDING): with STRATA_HIPBLASLT_HEURISTIC=1 ask hipBLASLt for the top N heuristic algorithms and take the first the library accepts, instead of only the first answer.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_HIPBLASLT_MIN_M",
    "backends": [
     "hip"
@@ -15181,6 +15279,64 @@
    "note": "the engine finds tuning/<arch>-hipblaslt-<version>.txt beside its executable by itself on gfx1151 (owner 2026-10-19); on another card only with =on; =off never uses it; STRATA_HIPBLASLT_TUNING=<file> names a table and always wins",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_TABLE_NEAREST",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 468,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "off unless =1 (LEADS.md Part T T2; untested, T-1918 PENDING): when no tuning table exists for this card and hipBLASLt version, load the table of the nearest older version of the same card and say so (hipblaslt_policy_test covers the choice; no GPU run yet).",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_HIPBLASLT_TABLE_STRICT",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 467,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "off unless =1 (LEADS.md Part T T2; untested, T-1918 PENDING): refuse to start (exit 1) when the card has no usable hipBLASLt tuning table, after printing the key looked for and the keys found; without it a missing table is a loud line and the old fall back.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_HIPBLASLT_TUNING",
@@ -15347,6 +15503,64 @@
    "note": "off unless nonzero (LEADS.md Part T T4): resolve every hipBLASLt tuning-table row once at start so the catalog unpack of ROCm 10.2 is not paid by the first prompt; logs the time. [engine/src/prefill/gemm.cu]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_WARMUP",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 471,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "off unless =1 (LEADS.md Part T T4; untested, T-1918 PENDING): run each shape of the tuning table once at engine start (zero inputs, results discarded) so hipBLASLt unpacks its solution catalogs before \"ready\" and the first prompt does not pay. Different from dev STRATA_HIPBLASLT_WARM, which only resolves the table rows without launching a kernel.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_HIPBLASLT_WARMUP_MAX_MIB",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 472,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "number of MiB (LEADS.md Part T T4; untested, T-1918 PENDING): cap on the zero buffer STRATA_HIPBLASLT_WARMUP allocates; table shapes that need more are skipped and counted.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_HIPBLASLT_WARN_MISSING",
@@ -34929,6 +35143,43 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PARK_BOUNCE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_snapshot.cpp",
+     "line": 333,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/conversation_snapshot.cpp",
+     "line": 617,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "README.md:267"
+   ],
+   "status": "opt-in",
+   "owner": "core/conversation_snapshot",
+   "note": "off unless =1 (LEADS.md Part X X12, QuinnData 80aa020223, MIT; untested, T-1919 PENDING; screened flat in T-1729 with no speed claim): a park device to pageable host copy goes through two pinned 4 MiB buffers (park_bounce.hpp) so the DMA of one chunk overlaps the CPU copy of the previous; same bytes (conversation_snapshot_test_park_bounce on a GPU). Also skips the zero fill like STRATA_PARK_NOFILL.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_PARK_COPY_THREADS",
    "backends": [
     "cuda-hip"
@@ -34993,6 +35244,37 @@
    "note": "PR #6546: parallel host memcpy for conversation park/restore",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_NOFILL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_snapshot.cpp",
+     "line": 616,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "README.md:267"
+   ],
+   "status": "opt-in",
+   "owner": "core/conversation_snapshot",
+   "note": "off unless =1 (LEADS.md Part X X13, tka3220 5fe026bf88, MIT; untested, T-1919 PENDING): the park does not zero the host buffer before the copy overwrites it (resize_for_overwrite); same bytes (conversation_snapshot_test_park_nofill on a GPU).",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PARK_SEGPOOL_MIB",
@@ -36197,6 +36479,35 @@
    "note": "[auto] on unless set to 0 (src/prefill/wmma_gemm.cu:696)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_COPY_BATCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/prefill/pf_copy_batch_rule.hpp",
+     "line": 23,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/pf_copy_batch_rule",
+   "note": "off unless N >= 2 (LEADS.md B141, MOD_PLAN.md item 48; old-line commit 484fcdb77; untested, T-1924 PENDING TEST once unblocked; BLOCKED: needs the STRATA_PF_AHEAD pool stager that this tree lacks, so only the host run rule and its test are here, nothing reads the switch in the engine): picks of a prefill expert stager at a constant host stride go out as one 2D copy, at most N (cap 64) experts a copy; same bytes, fewer copy calls.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PF_DENSE_FP4",
@@ -51810,6 +52121,42 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SNAP_STATE_F16_DISK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_file.cpp",
+     "line": 688,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/core/snap_disk_f16_test.cpp",
+     "line": 62
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "README.md:249"
+   ],
+   "status": "opt-in",
+   "owner": "core/conversation_file",
+   "note": "off unless =1 (LEADS.md S6; untested, T-1921 PENDING: T-1709 / T-1731 were inert, harness flaw): LOSSY. A checkpoint's running GDN state is written to the conversation disk image as the compact FP16 blob (about half the bytes) and read back widened to FP32; the reader always accepts a blob; unset the writer is byte-identical (snap_disk_f16_test on / off). Needs a forced disk save and restore arm and the quality gate.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_SPEC_ADAPT",
    "backends": [
     "cuda-hip"
@@ -54538,6 +54885,90 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SWAP_BUDGET_RESIDENCY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget_residency.hpp",
+     "line": 90,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/program/swap_budget_residency_test.cpp",
+     "line": 92
+    },
+    {
+     "file": "engine/src/program/swap_budget_residency_test.cpp",
+     "line": 105
+    },
+    {
+     "file": "engine/src/program/swap_budget_residency_test.cpp",
+     "line": 139
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/swap_budget_residency",
+   "note": "off unless =1 (LEADS.md Part S row S8; untested, T-1922 PENDING): the swaps per tier round follow how much of the routing mass is already resident: 64 swaps a round until most of it is resident, then 16 (swap_budget_residency_test: the schedule and the object). Placement only.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_SWAP_BUDGET_RESIDENCY_GATE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget_residency.hpp",
+     "line": 93,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/program/swap_budget_residency_test.cpp",
+     "line": 93
+    },
+    {
+     "file": "engine/src/program/swap_budget_residency_test.cpp",
+     "line": 126
+    },
+    {
+     "file": "engine/src/program/swap_budget_residency_test.cpp",
+     "line": 140
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/swap_budget_residency",
+   "note": "number in (0, 1], default 0.60 (LEADS.md Part S row S8; untested, T-1922 PENDING): the resident share of the routing mass at which STRATA_SWAP_BUDGET_RESIDENCY drops from the high to the low swap count.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_SWITCH_POINT",
    "backends": [
     "cuda-hip"
@@ -56509,6 +56940,93 @@
    "note": "[auto] tunable with a built-in default 2000 (src/core/session.cpp:935)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_TIER_REWARM",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16352,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "off unless non-zero (LEADS.md B118, MOD_PLAN.md item 8; code from the old line ef8d9a4f6; untested, T-1923 PENDING; the old spec 86 / 103 screens were inside noise): after a prompt of STRATA_TIER_REWARM_MIN tokens or more, one blocking adaptive-tier round runs before the first decode window with the swap cap lifted, so the decode tier is re-warmed after a long prompt. Placement only. Skipped (logged) with --adapt-async, --batch, STRATA_ADAPT_KMISS, a remote expert cache or no adaptive tier. No host test (needs a GPU run: after-long-prompt decode tok/s).",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_TIER_REWARM_MAX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16354,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "number (STRATA_TIER_REWARM; T-1923 PENDING): the lifted swap cap of the re-warm round, at most 192 and at most --adapt-swaps; unset: --adapt-swaps.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_TIER_REWARM_MIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16353,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "number of tokens, default 2048 (STRATA_TIER_REWARM; T-1923 PENDING): the shortest prompt that gets a re-warm round.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_TINY_CACHE",
