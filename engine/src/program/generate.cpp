@@ -130,6 +130,7 @@
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/req_timeline.hpp"   // STRATA_REQ_TIMELINE (request-path timeline, log only)
 #include "strata/program/idle_drain.hpp"   // STRATA_IDLE_ADAPT_DRAIN (the adaptive round in flight lands while idle)
+#include "strata/program/ple_early.hpp"   // STRATA_PLE_EARLY (the read tokens' PLE rows warm the reader's cache beside the park and the restore)
 #include "strata/program/batch_read.hpp"
 #include "strata/program/logits_selection.hpp"
 #include "strata/program/conv_cache.hpp"
@@ -19951,6 +19952,37 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "strata serve: conversation cache: the reply this request replaces is not parked (%lld "
                                      "tokens past the turn checkpoint at %lld)\n", (long long) ((int64_t) live.size() - resume),
                              (long long) resume);
+            // STRATA_PLE_EARLY=1: the PLE rows of the tokens this request will read go into the PLE reader's row cache on a thread of their own
+            // while the park, the restore and the drafter's rebuild run; the prompt pass then finds them there (same bytes, the SSD wait moved earlier).
+            // The start is the deepest reused point the lookup found; a wrong guess only warms rows nobody asks for.
+            std::future<void> ple_early;
+            double ple_early_t0 = -1.0;
+            int64_t ple_early_tokens = 0;
+            if (strata::program::ple_early_parse(std::getenv("STRATA_PLE_EARLY")) && ss.ple.ready() && ss.ple.table != nullptr && req_imgs.empty()) {
+                const strata::program::PleEarlyPlan pe = strata::program::ple_early_plan(std::max({resume, slot_tokens, (int64_t) parked.tokens}), n);
+                if (pe.upto > pe.from) {
+                    ple_early_tokens = pe.upto - pe.from;
+                    ple_early_t0 = rtl::mono_ms();
+                    ple_early = std::async(std::launch::async, [&ids, &ss, pe] {
+                        strata::aux_cpus::pin_current_thread();
+                        constexpr int64_t S = strata::program::kPleEarlySlice;
+                        std::vector<uint32_t> rows((size_t) S * strata::kernels::PLE_N_HEADS);
+                        std::vector<float> sink((size_t) S * strata::kernels::PLE_N_HEADS * strata::kernels::PLE_HEAD_DIM);
+                        int32_t pv[2] = {pe.from >= 2 ? (int32_t) ids[(size_t) pe.from - 2] : 0, pe.from >= 1 ? (int32_t) ids[(size_t) pe.from - 1] : 0};
+                        std::string werr;
+                        for (int64_t c0 = pe.from; c0 < pe.upto; c0 += S) {
+                            const int64_t T = std::min<int64_t>(S, pe.upto - c0);
+                            for (int64_t t = 0; t < T; ++t) {
+                                const int32_t tok = (int32_t) ids[(size_t) (c0 + t)];
+                                strata::kernels::ngram_rows(&tok, pv, 1, ss.ple.consts, rows.data() + (size_t) t * strata::kernels::PLE_N_HEADS);
+                                pv[0] = pv[1];
+                                pv[1] = tok;
+                            }
+                            if (!ss.ple.table->gather_batch(rows.data(), (size_t) T, sink.data(), werr)) break;   // a warm-up: an error is the pass's to meet
+                        }
+                    });
+                }
+            }
             // --conversation-cache-park-gain N: a park now would supersede the entry parked_prefix_tokens() reports (the copy
             // this conversation wrote last), so a conversation that advanced fewer than N tokens since then keeps it:
             // it still holds this conversation's prefix, and re-parking writes the whole snapshot only for the next
@@ -20472,6 +20504,14 @@ int main(int argc, char** argv) {
                 std::lock_guard<std::mutex> lk(part_mu);
                 part_at.clear();
                 std::fill(part_next.begin(), part_next.end(), pp_next_check);
+            }
+            if (ple_early.valid()) {   // STRATA_PLE_EARLY: the warm-up ends before the pass asks for its first rows
+                const double w0 = rtl::mono_ms();
+                ple_early.get();
+                const double w1 = rtl::mono_ms();
+                std::fprintf(stderr, "strata serve: STRATA_PLE_EARLY: the PLE rows of %lld read tokens were read into the row cache beside the park and restore "
+                                     "(%.1f ms from the start of that work to its end, the pass waited %.1f ms for it)\n",
+                             (long long) ple_early_tokens, w1 - ple_early_t0, w1 - w0);
             }
             if (rtl::on()) rtl::state().q.resume = rtl::mono_ms();   // STRATA_REQ_TIMELINE: the park, the restore and the set-up are over
             std::printf("RESUME %lld\n", (long long) resume);   // before reading: this many prompt tokens are reused

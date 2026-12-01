@@ -1008,7 +1008,9 @@ def main():
         plan = PLANS[a.synthetic](gap_s=min(1.0, a.max_gap))
         label = {"4.0.1": "synthetic (4.0.1 shape: 40K -> 62K with interleaved side requests)",
                  "multiturn": "synthetic multiturn (S: 10 turns 9K -> 20K with transient last messages, side requests that park "
-                              "it, dead-family one-shots, twin T)"}[a.synthetic]
+                              "it, dead-family one-shots, twin T)",
+                 "followups": "synthetic followups (one conversation, follow-up turns reading 64 ... 3000 tokens, nothing between them)"
+                 }.get(a.synthetic, "synthetic " + str(a.synthetic))
     else:
         tpath = a.turns or rp.get("turns") or str(ROOT / "pancake-turns.jsonl")
         tpath = tpath if os.path.isabs(tpath) else str(ROOT / tpath)

@@ -40437,6 +40437,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PLE_EARLY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 19961,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (request-path pipeline branch): the PLE rows of the tokens a request will read (at most the first 4,096) are read into the PLE reader's row cache on a thread of its own while the park, the restore and the drafter rebuild run, instead of when the first prompt chunk asks; same bytes, the SSD wait moves earlier. Log line 'STRATA_PLE_EARLY: the PLE rows of N read tokens were read into the row cache ...'. [engine/include/strata/program/ple_early.hpp, engine/src/program/generate.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PLE_GGUF",
    "backends": [
     "cuda-hip",
