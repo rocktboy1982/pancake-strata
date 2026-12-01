@@ -77,6 +77,40 @@ def cmd_init(a) -> int:
     return 0
 
 
+def prune_missing_sources() -> None:
+    """A commit that carries several leads can register tests whose sources were left out (--drop): remove the add_executable group of every
+    target whose source file does not exist (its target_*, add_test and set_tests_properties lines and the comment lines right above it)."""
+    for f in [x for x in git("diff", "--cached", "--name-only").split("\n") if x]:
+        low = f.lower()
+        if not (low.endswith("cmakelists.txt") or low.endswith(".cmake")):
+            continue
+        path = ROOT / f
+        text = path.read_bytes().decode("utf-8", "replace")
+        crlf = "\r\n" in text
+        lines = text.replace("\r\n", "\n").split("\n")
+        base = ROOT / "engine"
+        dead = set()
+        for ln in lines:
+            m = re.match(r"\s*add_executable\((\w+)\s+(?:EXCLUDE_FROM_ALL\s+)?([^\s)]+\.(?:cpp|cu|cc))", ln)
+            if m and not (base / m.group(2)).exists() and not (path.parent / m.group(2)).exists():
+                dead.add(m.group(1))
+        if not dead:
+            continue
+        out = []
+        for ln in lines:
+            if any(re.search(rf"\b{n}\b", ln) for n in dead):
+                while out and out[-1].lstrip().startswith("#"):
+                    out.pop()
+                continue
+            out.append(ln)
+        body = "\n".join(out)
+        if crlf:
+            body = body.replace("\n", "\r\n")
+        path.write_bytes(body.encode("utf-8"))
+        git("add", f)
+        print(f"removed targets without a source from {f}: {sorted(dead)}")
+
+
 def to_head(f: str) -> None:
     """A conflicted (unmerged) or modified path back to the branch's own text."""
     git("reset", "-q", "HEAD", "--", f, check=False)
@@ -188,6 +222,7 @@ def cmd_pick(a) -> int:
             fp = ROOT / d
             if fp.exists():
                 fp.unlink()
+    prune_missing_sources()
     # documentation paths: the branch's own union text
     for d in DOC_PATHS:
         if (ROOT / d).exists():
