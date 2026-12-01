@@ -122,7 +122,7 @@ Coded but without a box verdict (live on `dev`, not on `positives`): PLE_EARLY (
 | hipc_check / kernel_resources | T-1738 | gfx1100 compile-only tools | 2 | YES (all) | port/v0223-leads |
 | abtest shared start + spec trace tool | T-1860 T-1759 | harness tools | 2 | YES (all) | port/v0223-harness 69d3cba1c, port/v0223-speed a864cd99e |
 | util_sample + comm kit tools | T-1820 T-1850 | pure tools | 2 | YES (all) | port/v0223-parallel 34d566b74, port/v0223-product-audit 3e99e87a0 |
-Branch heads: 4876 STRATA_* names added by 30 branch heads: 3410 in `positives`, 127 in `dev` (pending a box verdict), 684 explained by a ledger verdict, 644 explained by the review table, 11 macro fragments, 0 UNEXPLAINED (positives c6b40fc3c, dev 1d046c9ba; rerun `python tools/pancake/positives_check.py --md`).
+Branch heads: 4876 STRATA_* names added by 30 branch heads: 3410 in `positives`, 127 in `dev` (pending a box verdict), 684 explained by a ledger verdict, 644 explained by the review table, 11 macro fragments, 0 UNEXPLAINED (positives c6b40fc3c, dev e1ef1728a; rerun `python tools/pancake/positives_check.py --md`).
 
 Companion files:
 - [TEST_LEDGER.md](TEST_LEDGER.md): every test ever run (ids `T-001` .. `T-967` at 2026-11-19, `T-nnn`), with numbers, spec, tier, verdict and
