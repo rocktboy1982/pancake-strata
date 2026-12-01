@@ -15477,6 +15477,10 @@ int main(int argc, char** argv) {
         // MOD_PLAN item 53 (STRATA_ADAPT_SWAPS_AUTO; default off): the swaps per round chosen online
         strata::program::SwapBudget sbud = strata::program::SwapBudget::from_env(o.adapt_swaps, 192);
         int tail_cap = 0;   // LEADS.md Part Q2: the swap cap of the one STRATA_PROMPT_TAIL round (0 = none)
+        // STRATA_SWAP_BUDGET_CLOCK=1 (default off; LEADS.md Part Z2): see SwapBudget::clock_fix_from_env
+        static const bool sbud_clock_fix = strata::program::SwapBudget::clock_fix_from_env() && sbud.on();
+        if (sbud_clock_fix)
+            std::fprintf(stderr, "strata serve: STRATA_SWAP_BUDGET_CLOCK=1: the swap budget's window clock restarts at every request and the prompt-tail round is not a sample\n");
         auto swap_cap = [&]() -> int {
             const int c = sbud.on() ? sbud.swaps() : o.adapt_swaps;
             return tail_cap > 0 ? std::min(c, tail_cap) : c;
@@ -15491,7 +15495,7 @@ int main(int argc, char** argv) {
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
-            sbud.round(o.adapt_every);
+            if (!(sbud_clock_fix && tail_cap > 0)) sbud.round(o.adapt_every);   // (the prompt-tail round is not a decode window sample with the clock fix)
             if (kmiss.on()) kmiss.observe(usage_snap, host_res.data());   // the counts grown since the last round's end
             if (remote_opt && !remote_opt->adapt(usage_snap, host_res, pending, o.adapt_swaps, *srcp)) return false;
             struct Swap { float gain; int32_t layer, in, out; };
@@ -21681,6 +21685,7 @@ int main(int argc, char** argv) {
             if (pipe) ver_b.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             bool cancelled = false;
             if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
+            if (sbud_clock_fix) sbud.pause();        // STRATA_SWAP_BUDGET_CLOCK: the idle time and this prompt's read are not decode windows
             tr("prompt start", n - 1);
             // The prompt is read in two parts when it has a turn boundary past `resume`: up to the last <|im_start|>
             // (the conversation so far), a checkpoint there, then the new turn's header.  The next request of the same
