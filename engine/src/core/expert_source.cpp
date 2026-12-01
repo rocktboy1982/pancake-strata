@@ -2,6 +2,7 @@
 #include "strata/core/expert_source.hpp"
 #include "strata/core/verify_ecap.hpp"
 #include "strata/core/defer_rank.hpp"   // pancake STRATA_VERIFY_DEFER_CPU_BELOW
+#include "strata/core/actq_skip.hpp"
 #include "strata/core/expert_nibble.hpp"
 #include "strata/core/tail_skip_default.hpp"
 #include "strata/core/conversation_memory.hpp"
@@ -5876,8 +5877,17 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
     if (any_cpu) {
         // #578 --remote-expert-opt: a token whose experts all run on a GPU (CUDA0 or a helper) needs no CPU activation
         const bool ep = d.remote_count > 0 && d.remote[0]->optimized_decode();
+        // STRATA_SKIP_UNUSED_ACTQ=1 (opt-in; LEADS.md Part Z Z6, actq_skip.hpp): on one GPU a token whose experts are all on the card or skipped has no CPU job, so its row is not quantized
+        static const bool skip_unused_actq = strata::core::actq_skip_parse(std::getenv("STRATA_SKIP_UNUSED_ACTQ"));
+        const bool single_gpu_skip = skip_unused_actq && d.remote_count == 0 && d.peer == nullptr;
         for (int64_t t = 0; t < n_tok; ++t) {
             if (ep && std::all_of(kind + t * k, kind + (t + 1) * k, [](int32_t v) { return v >= 0; })) continue;
+            if (strata::core::actq_token_unused(single_gpu_skip, kind + t * k, (int) k)) {
+                static std::atomic<bool> said{false};
+                if (!said.exchange(true))   // proof line of STRATA_SKIP_UNUSED_ACTQ, once
+                    std::fprintf(stderr, "strata: STRATA_SKIP_UNUSED_ACTQ=1: a token whose experts are all on the card gets no CPU activation quantization (first: layer %d)\n", (int) d.layers);
+                continue;
+            }
             if (native && strata::kernels::cpu::q2_native_kernels(lay.fmt[(size_t) d.layers].gu_type))   // a native Q2_0 pack: the Q2_0 kernels' activations
                 act_quant_any(x_f + (size_t) t * H, H, d.act_multi[(size_t) t]);
             else if (native)
