@@ -364,6 +364,7 @@ from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
 from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, loop_guard_setting  # noqa: E402,F401
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
 from serve import lifeline  # noqa: E402
+from serve import prefill_warm  # noqa: E402  (STRATA_PREFILL_TYPING, opt-in; LEADS.md Part Q1)
 from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
 from serve import responses as responses_api  # noqa: E402
 from serve.responses import ResponsesError, error_body as responses_error_body  # noqa: E402
@@ -439,6 +440,13 @@ def combined_embeddings_path(vision_dir: Path, nbytes: int) -> Path:
 QUEUE_BEAT_S = 10.0         # a request waiting for the single turn sends a keep-alive this often (#1619)
 
 
+# the traffic-class table (serve/class_profile.py): one knob, STRATA_CLASS_POLICY - 0 off (nothing is
+# built, the request path pays nothing), 1 watch + the engine skips parking dead classes, 2 the engine
+# also orders cache sacrifice by class (include 1).  Any nonzero level records the table and reports it
+# in GET /metrics' classes section.  Module level because the engine client tags GEN lines with it too,
+# and there is exactly one per process anyway.  Read once at import: a restart switch.
+CLASS_PROFILE = None
+CLASS_POLICY = max(0, min(2, int(os.environ.get("STRATA_CLASS_POLICY", "0") or 0)))
 # #4271: a streaming client that stops reading (a hung process, a network that dropped) leaves the thread that writes to
 # it blocked once the socket buffers are full - and that thread holds the engine's turn.  A write that makes no progress
 # for this long ends the request as a disconnect (the engine is stopped, the turn given back).  0: no limit, as before.
@@ -1458,6 +1466,15 @@ class StrataEngine:
             return ""
         return f" pen_from={orig_len - 1}"
 
+    def cls_suffix(self, prompt) -> str:
+        """STRATA_CLASS_POLICY>=1: tag the request with its traffic family's class (cls=0 established
+        one-shot / 1 unknown or growing / 2 proven reuse) so the engine parks by class.  No table or
+        policy 0: no key, the request is exactly as before.  Engines before the cls key skip unknown keys,
+        so a new serve against an old engine is equally as before."""
+        if CLASS_PROFILE is None or CLASS_POLICY < 1:
+            return ""
+        return f" cls={CLASS_PROFILE.priority(prompt)}"
+
     @staticmethod
     def sampling_keys(sampling: dict, *, hy4: bool = False, inkling: bool = False) -> str:
         keys = ""
@@ -2266,7 +2283,7 @@ class StrataEngine:
                             self.slot_prompt[0] = list(prompt)   # (a later pass, ckpt=0, keeps the first pass's checkpoint: so does this record, #7226)
                         solo_leg = (list(prompt), len(out), self.gen)
                     pf = self.pen_from_key(orig_len, len(prompt))
-                    head = f"GENI {left}{leg_keys()}{pf} {embeddings}" if embeddings else f"GEN {left}{leg_keys()}{pf}"
+                    head = f"GENI {left}{leg_keys()}{pf} {embeddings}" if embeddings else f"GEN {left}{leg_keys()}{pf}{self.cls_suffix(prompt)}"
                     self._last_done = None                  # (#879: this request's DONE decides below)
                     deadline = getattr(cancel, "_strata_queue_deadline", None)
                     if deadline is not None and time.monotonic() >= deadline:
@@ -2814,7 +2831,7 @@ class StrataEngine:
         pen = self.pen_from_key(rf, len(ids)) \
             if isinstance(rf, int) and not isinstance(rf, bool) and 0 < rf < len(ids) else ""   # from the reply's start
         head = f"GENI {int(max_new)}{self.sampling_keys(sampling or {}, hy4=getattr(self, 'hy4_engine', False), inkling=getattr(self, 'inkling_engine', False))}{pen} {embeddings}" if embeddings else \
-            f"GEN {int(max_new)}{self.sampling_keys(sampling or {}, hy4=getattr(self, 'hy4_engine', False), inkling=getattr(self, 'inkling_engine', False))}{pen}"
+            f"GEN {int(max_new)}{self.sampling_keys(sampling or {}, hy4=getattr(self, 'hy4_engine', False), inkling=getattr(self, 'inkling_engine', False))}{pen}{self.cls_suffix(ids)}"
         if prefill_only:                                 # split serving (serve/split.py): read the prompt, make no token
             if embeddings or int(max_new) != 0:
                 raise ValueError("prefill_only is a text prompt and max_new 0")
@@ -4500,6 +4517,17 @@ class Service(LoopGuardService):
         self.agent_loop = agent_loop.Settings()          # A38 (STRATA_AGENT_COUNTERS=1): counters in the turn log
         self.agent_loop_counts = {"counted": 0}
         self.history = collections.deque(maxlen=500)    # the last finished requests, newest last (GET /metrics)
+        # the traffic-class profile (serve/class_profile.py; LEADS.md Part X X14, TwoAnts ab6e6edfe8, MIT): STRATA_CLASS_POLICY 1/2 - every GEN
+        # line carries the family's class, the engine refuses to park dead classes (and at 2 also sacrifices them first); the classes
+        # section of GET /metrics watches the table live.  0 (default): nothing is built, the path pays nothing.
+        self.class_profile = None
+        if CLASS_POLICY >= 1:
+            from serve.class_profile import ClassProfile
+            self.class_profile = ClassProfile(decode=lambda ids: self.tok.decode(ids),
+                                              cap=int(os.environ.get("STRATA_CLASS_PROFILE_MAX", "128")),
+                                              path=os.environ.get("STRATA_CLASS_PROFILE_PATH", ""))
+            global CLASS_PROFILE
+            CLASS_PROFILE = self.class_profile
         # since the server started (the Monitor's totals, issue #35)
         self.totals = {"since": time.time(), "requests": 0, "prompt_tokens": 0, "reused": 0, "output_tokens": 0,
                        "prompt_ms": 0.0, "decode_ms": 0.0,
@@ -5656,7 +5684,9 @@ class Service(LoopGuardService):
         with self.status_lock:
             guard = self.loop_guard_view()               # (what the loop guard did since start)
             agent_view = dict(self.agent_loop_counts, **self.agent_loop._asdict()) if self.agent_loop.active else None
-        out = {"engine": engine, "live": live, "requests": hist[::-1][:None if all_requests else 12],
+        out = {"engine": engine, "live": live, "classes": self.class_profile.snapshot()
+               if self.class_profile is not None else None,
+               "requests": hist[::-1][:None if all_requests else 12],
                "conversation_cache": conversation_cache_view(engine, hist, totals, parked), "loop_guard": guard,
                "requests_kept": len(hist), "totals": totals, "hardware": tel["now"],
                "hardware_static":
@@ -7183,6 +7213,8 @@ class Service(LoopGuardService):
                                 t["prompt_tokens"] += seen
                                 t["reused"] += last.get("reused") or 0
                                 t["output_tokens"] += n
+                                if self.class_profile is not None:
+                                    self.class_profile.record(ids, last.get("reused"), len(ids))
                                 t["prompt_ms"] += last.get("prompt_ms") or 0.0
                                 t["decode_ms"] += last.get("decode_ms") or 0.0
                                 t["drafts_offered"] += last.get("drafts_offered") or 0
@@ -8354,7 +8386,8 @@ def make_handler(svc: Service):
                                  "family": svc.family,
                                  "images": svc.has_vision(), "api_key": bool(svc.api_key),
                                  "image_generation": svc.images is not None,
-                                 "loaded": svc.loaded(), "service": "strata"})
+                                 "loaded": svc.loaded(), "service": "strata",
+                                 **({"prefill_typing": True} if prefill_warm.enabled() else {})})
             elif path.startswith("/v1/images/files/"):
                 # response_format url: the name (32 random hex digits) is the access, as an OpenAI image URL is
                 f = svc.images.file(path[len("/v1/images/files/"):]) if svc.images is not None else None
@@ -8493,6 +8526,9 @@ def make_handler(svc: Service):
             path = V1_V1_ALIASES.get(path, path)         # an Anthropic client given ".../v1" as its base posts /v1/v1/messages
             if path.startswith("/v1/") and self._foreign_page():
                 return
+            warm_path = False
+            if path == "/v1/prefill" and prefill_warm.enabled():     # STRATA_PREFILL_TYPING (opt-in): else a 404 as before
+                path, warm_path = "/v1/chat/completions", True
             if path == "/settings":
                 self._settings()
                 return
@@ -8551,6 +8587,8 @@ def make_handler(svc: Service):
                 req = json.loads(self._body() or b"{}")
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
+                if warm_path:
+                    req["strata_prefill"] = True
                 if path.startswith("/v1/responses/"):        # retrieve/delete/cancel/compact: nothing is stored
                     self._json(404, responses_error_body("this server keeps no responses (stateless); send the "
                                                          "whole conversation to POST /v1/responses", code="not_found"))
@@ -8943,6 +8981,11 @@ def make_handler(svc: Service):
                 items.close()
 
         def _openai(self, req):
+            warm_req = False
+            if prefill_warm.enabled():                   # STRATA_PREFILL_TYPING (opt-in): none of this runs without it
+                warm_req = prefill_warm.is_warm(req, self.headers)
+                if not warm_req:
+                    prefill_warm.GATE.note_real()        # a real request: the warms still queued give their place up
             req = svc.with_shared(req, "openai")
             bias_api.normalize(req.get("logit_bias"), len(getattr(svc.tok, "tokens", ())) or None)
             messages, tools, kw = openai_to_messages(req)
@@ -8955,6 +8998,13 @@ def make_handler(svc: Service):
             if validator is not None and req.get("strata_mcp"):
                 raise ValueError("structured response_format with MCP is not supported")
             svc.load()
+            warm = None
+            if warm_req:                                 # STRATA_PREFILL_TYPING: read the draft's stable prefix, answer nothing
+                warm = prefill_warm.plan(messages, tools, kw, lambda m, t, k: svc.encode_prompt(m, t, k, store=False),
+                                         already_pinned=req.get("strata_prefix") is not None)
+                if warm.skip:
+                    return self._json(200, warm.body())
+                prefill_warm.apply(req, warm)
             limit_new = token_limit(req.get("max_completion_tokens"), "max_completion_tokens")
             limit_old = token_limit(req.get("max_tokens"), "max_tokens")      # (both checked, whichever is used)
             max_req = max_new = limit_new or limit_old or 0                   # 0/-1: the rest
@@ -8996,11 +9046,22 @@ def make_handler(svc: Service):
             svc.grammar_for(req, tools, req.get("response_format"))   # pancake --grammar on (the MCP tools too); else no key
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
+            if warm is not None:                             # STRATA_PREFILL_TYPING: a newer warm cancels the queued older ones
+                prefill_warm.GATE.probe = lambda c: (getattr(c, "_strata_request_id", None) is None or
+                                                     (svc.terminal_requests.get(c._strata_request_id) or {}).get("state") == "queued")
+                prefill_warm.GATE.begin(cancel)
             ids, thinking, max_new = svc.prepare(messages, tools, kw, max_new, force=force, req=req, cancel=cancel)
             _debug_req("openai", req, messages, tools, max_new, thinking, len(ids))
             run = run_with_mcp(svc, svc.mcp, messages, tools, kw, ids, thinking, max_new, max_req, req, cancel,
                                {t["name"] for t in extra}) if use_mcp else None
             chunks = openai_chunks(svc, req, ids, thinking, tools, max_new, cancel, run=run, force=force)
+            if warm is not None:                             # (never streamed: apply() turned it off)
+                try:
+                    out = openai_collect(self._capture(chunks, "openai"))
+                finally:
+                    prefill_warm.GATE.end(cancel)
+                out["strata_prefill"] = {"warmed": True, "stable_tokens": warm.tokens, "prompt_tokens": warm.prompt_tokens}
+                return self._json(200, out)
             if validator is not None:
                 chunks = structured_chunks(chunks, validator)
             chunks = self._capture(chunks, "openai")
@@ -10278,6 +10339,16 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             delay_s=getattr(a, "script_delay", 0.0) or 0.0), None, {}
     # the model's own chat template (exported with its tokenizer), else the original model's
     tpl = tpath / "chat_template.jinja"
+    # the run config's env block feeds the ENGINE's environment; the traffic-class switches (serve/class_profile.py)
+    # must be visible to serve itself too, and the unit should not carry a knob that lives in the run config:
+    # mirror it into our own environment and re-read CLASS_POLICY (import-time, before the config was in hand)
+    for _k in ("STRATA_CLASS_POLICY", "STRATA_CLASS_PROFILE_MAX", "STRATA_CLASS_PROFILE_PATH"):
+        _v = (cfg.get("env") or {}).get(_k)
+        if _v is not None:
+            os.environ[_k] = str(_v)
+    global CLASS_POLICY
+    CLASS_POLICY = max(0, min(2, int(os.environ.get("STRATA_CLASS_POLICY", "0") or 0)))
+
     svc = Service(engine, tok, ChatTemplate(tpl if tpl.exists() else ROOT / "serve/chat_template.jinja"),
                   model_name=default_model_name(cfg), vision=vision,
                   sampling_defaults=sampling_defaults,

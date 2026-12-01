@@ -126,6 +126,7 @@
 #endif
 #include "strata/core/native_dense.hpp"
 #include "strata/program/adapt_decay.hpp"
+#include "strata/program/swap_budget_residency.hpp"   // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off)
 #include "strata/program/kmiss_tier.hpp"   // STRATA_ADAPT_KMISS (LEADS.md Z14, MOD_PLAN item 14)
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
@@ -14320,6 +14321,12 @@ int main(int argc, char** argv) {
         };
         // What a park captures: the main session's conversation (park_current) or an idle batch slot's (park_slot:
         // the reply it decoded, before an admission overwrites it).  One budget / admission / snapshot path for both.
+        // STRATA_CLASS_POLICY (serve/class_profile.py): the traffic class serve tags requests with
+        // (cls=0 known one-shot / 1 unknown or growing / 2 proven reuse).  park_cls is the class of the
+        // conversation THIS session currently runs - the one a park is about to save - and it rotates
+        // once the new request's keys are read, so a parked image never carries the class of the
+        // request that merely triggered the park.  Main-session parks only: batch-slot requests share it.
+        int park_cls = 1, next_park_cls = 1;
         struct ParkSource {
             const std::vector<int32_t>& ids;
             const std::vector<ImgKey>& imgs;
@@ -14414,6 +14421,14 @@ int main(int argc, char** argv) {
             // With a park pool, no pool memory is given back (shrink, eviction) while device work could still be pending: the GPU is
             // idle at a park, so this costs nothing
             if (segpool != nullptr || ckpt_pool.on()) (void) cudaDeviceSynchronize();
+            // STRATA_CLASS_POLICY=1: serve's table has seen this family five or more times and it has never
+            // reused its prompt - parking those chains spends budget and slots the proven-reuse chains need.
+            if (conversations.class_policy() >= 1 && park_cls == 0) {
+                std::fprintf(stderr, "strata serve: conversation cache: skip parking (%zu tokens, a class serve "
+                                     "saw repeatedly and never reused; parked=%zu)\n",
+                             src.ids.size(), conversations.size());
+                return true;
+            }
             // #342: before make_room evicts oldest-first, the copies of this conversation a turn back go (they hold
             // nothing the outgoing chain does not, apart from the tail this conversation rewrote)
             {
@@ -14585,6 +14600,7 @@ int main(int argc, char** argv) {
                                  evicted, evicted == 1 ? "" : "s", additional >> 20,
                                  (long long) o.conversation_cache_min_free_mib);
                 strata::core::SavedConversation image;
+                image.cls = park_cls;   // sacrifice order follows the class (STRATA_CLASS_POLICY=2)
                 size_t reused_bytes = 0;
                 // STRATA_CKPT_POOL: the running state and the checkpoint copies go into dropped checkpoints' vectors
                 // (the ones this request drops refill the pool right after); what is left goes back
@@ -15532,12 +15548,19 @@ int main(int argc, char** argv) {
                              spec_adapt.cutoff());
         }
         int tail_cap = 0;   // LEADS.md Part Q2: the swap cap of the one STRATA_PROMPT_TAIL round (0 = none)
+        // MOD_PLAN.md section 6 item 8, LEADS.md B118 (STRATA_TIER_REWARM=1, opt-in): the one re-warm round after a long prompt; rewarm_now is
+        // set around that one adapt() call (main thread, nothing in flight) and then swap_cap() is rewarm_cap, not the decode round's
+        bool rewarm_now = false;
+        int rewarm_cap = 0;
         // STRATA_SWAP_BUDGET_CLOCK=1 (default off; LEADS.md Part Z2): see SwapBudget::clock_fix_from_env
         static const bool sbud_clock_fix = strata::program::SwapBudget::clock_fix_from_env() && sbud.on();
         if (sbud_clock_fix)
             std::fprintf(stderr, "strata serve: STRATA_SWAP_BUDGET_CLOCK=1: the swap budget's window clock restarts at every request and the prompt-tail round is not a sample\n");
+        // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off): 64 swaps a round until most of the routing mass is resident, then 16
+        strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
         auto swap_cap = [&]() -> int {
-            const int c = sbud.on() ? sbud.swaps() : o.adapt_swaps;
+            if (rewarm_now) return rewarm_cap;   // STRATA_TIER_REWARM's round (LEADS.md B118)
+            const int c = rbud.swaps(sbud.on() ? sbud.swaps() : o.adapt_swaps);
             return tail_cap > 0 ? std::min(c, tail_cap) : c;
         };
         // MOD_PLAN item 14, STRATA_ADAPT_KMISS=k,W (opt-in, placement only: outputs unchanged): admission by recent misses
@@ -15550,8 +15573,12 @@ int main(int argc, char** argv) {
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
-            if (!(sbud_clock_fix && tail_cap > 0)) sbud.round(o.adapt_every);   // (the prompt-tail round is not a decode window sample with the clock fix)
+            if (!rewarm_now && !(sbud_clock_fix && tail_cap > 0)) sbud.round(o.adapt_every);   // (the prompt-tail round is not a decode window sample with the clock fix)
             if (kmiss.on()) kmiss.observe(usage_snap, host_res.data());   // the counts grown since the last round's end
+            if (rbud.on()) {   // STRATA_SWAP_BUDGET_RESIDENCY: the resident share of the routing mass, then the round
+                rbud.observe_residency(usage_snap.data(), host_res.data(), std::min<size_t>(usage_snap.size(), host_res.size()));
+                rbud.round(o.adapt_every);
+            }
             if (remote_opt && !remote_opt->adapt(usage_snap, host_res, pending, o.adapt_swaps, *srcp)) return false;
             struct Swap { float gain; int32_t layer, in, out; };
             std::vector<Swap> swaps;
@@ -16318,6 +16345,16 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1 has no effect: the adaptive tier is off\n");
             }
         }
+        // LEADS.md B118 (STRATA_TIER_REWARM=1, opt-in; code from the old line ef8d9a4f6, MOD_PLAN.md section 6 item 8): after a prompt of at least
+        // STRATA_TIER_REWARM_MIN tokens (default 2048) one blocking tier round runs before the first decode window with the swap cap lifted to
+        // STRATA_TIER_REWARM_MAX (default: the configured --adapt-swaps, at most 192, the exchange buffers' reservation), over the decode counts
+        // (plus the prompt tail's seed when STRATA_PROMPT_TAIL is on; the old line's STRATA_ADAPT_PROMPT fold is not in this tree).  Placement only.
+        const bool tier_rewarm_on = [] { const char* v = std::getenv("STRATA_TIER_REWARM"); return v != nullptr && std::atoi(v) != 0; }();
+        const int64_t tier_rewarm_min = [] { const char* v = std::getenv("STRATA_TIER_REWARM_MIN"); return v != nullptr ? std::max<int64_t>(1, std::atoll(v)) : (int64_t) 2048; }();
+        const int tier_rewarm_max = [] { const char* v = std::getenv("STRATA_TIER_REWARM_MAX"); const int c = v != nullptr ? std::atoi(v) : 0; return c > 0 ? c : (std::numeric_limits<int>::max)(); }();
+        if (tier_rewarm_on)
+            std::fprintf(stderr, "strata serve: STRATA_TIER_REWARM=1: one blocking tier round after a prompt of %lld tokens or more (cap %s)\n",
+                         (long long) tier_rewarm_min, tier_rewarm_max == (std::numeric_limits<int>::max)() ? "--adapt-swaps" : "STRATA_TIER_REWARM_MAX");
         // STRATA_TRACE=1: one stderr line per step of a request (the log shows where a request stops)
         const bool trace = std::getenv("STRATA_TRACE") != nullptr;
         auto tr = [&](const char* what, long long a = -1, long long b = -1) {
@@ -19136,6 +19173,8 @@ int main(int argc, char** argv) {
             std::string req_draft;   // draft=mtp|dflash2 (--draft auto): which drafter this request uses
             bool req_min_p_set = false;
             double req_pipe = -1.0;   // --prefill-pipe for this request (setup's calibration of a layer split)
+            park_cls = next_park_cls;   // the class of the conversation being left (see park_source)
+            int req_cls = 1;   // cls=0|1|2: this conversation's traffic class as scored by serve
             int req_aux_cpus = -1;   // aux_cpus=0|1: --aux-cpus for this request (-1 = the start-up value)
             // #2228: img_keys=<hex>,<hex>,... (GENI): each picture's key from the server (its normalized bytes' hash),
             // in prompt order.  With them the conversation cache matches a picture by its key and grid, not by its
@@ -19200,6 +19239,7 @@ int main(int argc, char** argv) {
                     else if (key == "pipe") req_pipe = std::max(0.0, (double) fv);
                     else if (key == "aux_cpus") req_aux_cpus = std::atoi(tok.c_str() + eq + 1) != 0 ? 1 : 0;
                     else if (key == "slot_read") req_slot_read = std::atoi(tok.c_str() + eq + 1) != 0;
+                    else if (key == "cls") req_cls = std::clamp(std::atoi(tok.c_str() + eq + 1), 0, 2);
                     else if (key == "img_keys") {
                         req_img_keys.clear();
                         const char* q = tok.c_str() + eq + 1;
@@ -19216,6 +19256,7 @@ int main(int argc, char** argv) {
                 }
             }
             strata::prefill::Prefill::set_pipe_request(req_pipe);   // every request sets it: none carries over
+            next_park_cls = req_cls;   // the class the next park carries
             bool req_df2 = use_df2;   // --draft auto: this request's drafter, decided once the prompt is parsed (below)
             std::vector<float> req_bias;
             std::string bias_error;
@@ -22096,6 +22137,39 @@ int main(int argc, char** argv) {
                                          "swaps into the decode tier in %.1f ms\n", (long long) (n - resume),
                                  (long long) prompt_tail->layers_seen(), mass, (long long) nsw,
                                  std::chrono::duration<double, std::milli>(Clock::now() - ptw0).count());
+                }
+            }
+            // LEADS.md B118 (STRATA_TIER_REWARM=1): after a long prompt, one tier round with the swap cap lifted, landed before the first window.
+            // On this thread with nothing in flight (as the STRATA_PROMPT_TAIL round above).  The round decays nothing and ticks no swap budget.
+            if (tier_rewarm_on && !cancelled && n - resume >= tier_rewarm_min) {
+                const char* skip = drive.d.usage.empty() ? "the adaptive tier is off"
+                                 : ajob ? "--adapt-async 1"
+                                 : o.batch != 0 ? "--batch"
+                                 : kmiss.on() ? "STRATA_ADAPT_KMISS"
+                                 : remote_opt ? "a remote expert cache"
+                                 : !pending.empty() ? "a tier round is in flight"
+                                 : nullptr;
+                if (skip != nullptr) {
+                    static int said = 0;
+                    if (said++ < 2) std::fprintf(stderr, "strata serve: STRATA_TIER_REWARM=1: skipped (%s)\n", skip);
+                } else {
+                    const auto trw0 = Clock::now();
+                    const int64_t nsw0 = adapt_nswaps;
+                    const std::vector<float> rwsnap = drive.d.usage;   // no decay, no heat: the round only reads it
+                    rewarm_cap = std::min(tier_rewarm_max, std::min(192, std::max(1, o.adapt_swaps)));
+                    rewarm_now = true;
+                    const bool rw_ok = adapt(rwsnap);
+                    rewarm_now = false;
+                    const int64_t nsw = adapt_nswaps - nsw0;
+                    adapt_nswaps = nsw0;   // the decode timing line's swaps/window counts the decode rounds only
+                    if (!rw_ok) {
+                        std::printf("ERR the tier re-warm after the prompt failed\n");
+                        return 1;
+                    }
+                    apply_pending(true);   // the copies land and the tables follow (the first window plans from them)
+                    std::fprintf(stderr, "strata serve: STRATA_TIER_REWARM: %lld-token prompt, %lld swaps into the decode "
+                                         "tier (cap %d) in %.1f ms\n", (long long) (n - resume), (long long) nsw,
+                                 rewarm_cap, std::chrono::duration<double, std::milli>(Clock::now() - trw0).count());
                 }
             }
             if (il_parts > 0)
@@ -25315,6 +25389,7 @@ int main(int argc, char** argv) {
         // Plan v0.3 P6: the VRAM tier follows the conversation.  Candidates are missing experts routed at least
         // twice (decayed); each is paired with its layer's least-routed resident expert and swapped when it was
         // routed clearly more often.  Copies run between rounds, when the GPU is idle.
+        strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);   // S8 (default off)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             const Clock::time_point ta = Clock::now();
             ++adapt_rounds;
@@ -25327,6 +25402,10 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "strata: ADAPT round=%lld SKIPPED, %zu swaps still in flight\n",
                                  (long long) adapt_rounds, pending.size());
                 return true;   // the previous swaps are still in flight
+            }
+            if (rbud.on()) {   // STRATA_SWAP_BUDGET_RESIDENCY: the resident share of the routing mass, then the round
+                rbud.observe_residency(usage_snap.data(), host_res.data(), std::min<size_t>(usage_snap.size(), host_res.size()));
+                rbud.round(o.adapt_every);
             }
             if (trace_adapt) std::fprintf(stderr, "strata: ADAPT round=%lld considering\n", (long long) adapt_rounds);
             struct Swap { float gain; int32_t layer, in, out; };
@@ -25356,7 +25435,7 @@ int main(int argc, char** argv) {
                 }
             }
             std::sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.gain > b.gain; });
-            if ((int) swaps.size() > o.adapt_swaps) swaps.resize((size_t) o.adapt_swaps);
+            if ((int) swaps.size() > rbud.swaps(o.adapt_swaps)) swaps.resize((size_t) rbud.swaps(o.adapt_swaps));
             // this (non-serve) path refills CUDA0's cache only, so its copies back read CUDA0's cache too
             if (!resident_stage_swaps(src, host_res, g.n_expert, swaps,
                                       [&](int64_t) -> SwapHome { return {&xcache, adapt_stream, -1}; })) {
