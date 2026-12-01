@@ -35,7 +35,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
 6. **Keep the three in step:** a test result goes to TEST_LEDGER.md, its decision to MOD_PLAN.md (sections 3-5), and a
    lead that got tested moves out of LEADS.md into MOD_PLAN.md / TEST_LEDGER.md.
 7. **Ledger ids are taken at commit time.** Several agents append rows (Windows box, Linux box). Right before committing,
-   `git fetch` and merge `port/rdna3-decode`, then give each new row the next free `T-nnn` after the highest id in the
+   `git fetch` and merge `origin/dev` (since 2026-12-02 the work line; `port/rdna3-decode` is the old line, kept as a tag), then give each new row the next free `T-nnn` after the highest id in the
    merged TEST_LEDGER.md; on a merge conflict in the ledger keep both sides in id order and renumber your own rows, never
    the other agent's.
 8. **Every lead is followed (owner, 2026-11-15).** Port each lead from LEADS.md and from the forks as a default-off
@@ -43,6 +43,32 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
    for the night queue, and record the result. Never drop a lead because reasoning says it will not help here ("our preset
    does not use that path", "attention is < 1%", "pcie-frac is 0", "large port"): test, never judge by reading. Only
    hardware this box does not have (two GPUs, CUDA sm_86) is parked, and it stays in LEADS.md.
+   **Amended by rules 9-13 (owner, 2026-12-01/02):** testing every lead still holds, but what stays in code is decided by the verdict.
+9. **Branch model (owner, 2026-12-02).** `dev` = everything coded: verified positives + untested + pending-retest switches, all
+   default off; it is the test tree and the work line. `positives` = v0.2.23 + only verified positives (checked by
+   `tools/pancake/positives_check.py`); it becomes `main` after it builds and passes `ctest` on the box (normal merge commit, backup
+   tag first, never force). `main` is not touched until then. `port/v0223` is the port session's: never touch it. Everything else is
+   an annotated tag `archive/<name>-<date>`. **Nothing is deleted (branch, tag, worktree) until the owner has reviewed that everything
+   is ported to `dev`; then the owner decides what goes.** MOD_PLAN.md top ("WHERE IS WHAT", "PLAN: NEXT STEPS", Port tracker) is the
+   map: update it in the same commit as any branch change.
+10. **Positives only on main/positives; losers only as findings.** A tested BAD / MUDDY / flat / not-confirmed switch is NOT kept as
+    code on `dev` or `positives` (unless the owner asks for a retest, as with the not-confirmed rescreens recovered 2026-12-02): it stays
+    as its ledger row + LEADS/MOD_PLAN verdict + the archive tag. UNTESTED coded switches stay on `dev` (default off) until tested.
+    **Never remove or exclude a coded untested flag without a real test verdict AND owner review** (owner, 2026-12-01).
+11. **Lossy switches may become default-on only if they pass BOTH gates** (`quality_gate.py` token forcing and `task_gate.py`) in
+    the final comparison on the `positives` build (owner, 2026-12-01). The MTP drafter stays OFF by default; an install-time probe on a
+    new system decides per system (owner, 2026-12-01).
+12. **Consolidation and parallel agents.** Port/consolidation work (no testing) runs from the Windows PC side; one clone, one remote.
+    Each agent works in its own git worktree on a `dev-port-*` branch off `origin/dev`, pushes only that branch, and writes a fragment
+    under `bench/results/<date>-untested-consolidation/fragments/`; the coordinator merges into `dev` and edits the three docs and
+    `plan.html` (agents never edit them in parallel). Remove a worktree only when its branch is merged and the owner has agreed. No new
+    repositories, clones or scratch worktrees outside `repos/`. A head is pushed to `dev` only after a REAL CPU-only configure AND a
+    real HIP gfx1100 configure (ROCm 6.2 SDK clang, `STRATA_ENABLE_HIP=ON`, `CMAKE_HIP_ARCHITECTURES=gfx1100`) both say "Configuring done" and "Generating done"
+    (a CUDA-only PC check does not exercise the HIP CMake blocks; `dev_merge.py` once hollowed HIP-only blocks).
+13. **Every claim of "all positives ported" needs the code and the docs.** Compare by CONTENT and names (`git grep` of `STRATA_*`
+    names code-only, excluding `plan.html` and docs) AND read the ledger/MOD_PLAN/LEADS/README of the source branch or tag for the
+    tested/untested status, including the tests, specs and raw results; a ledger POSITIVE row alone is not enough, and a spec or
+    result file without a ledger row means the item WAS run.
 
 ## Where the truth lives
 
@@ -83,7 +109,13 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
 
 ## Branches
 
-- `port/rdna3-decode` - OUR WORK LINE (the pancake tree: engine work, specs, raw results in `bench/results/`, the
+- **Current model (2026-12-02): `dev` (everything coded, work line), `positives` (verified positives only, future `main`), `main`
+  (untouched until `positives` is validated on the box), `port/v0223` (port session, never touch), `port/v0223-leads` (box results
+  until the pending tests finish), `updated-strata` and the temporary `dev-port-*` / `dev-recover` / `dev-untested` branches (merged
+  into `dev`, then removed only with the owner's yes). All other former branches, including `NetworkPancake` (deleted 2026-12-02 by the
+  owner), exist as tags `archive/<name>-<date>`; restore with `git branch <name> <tag>`.** The bullets below describe the older line and
+  are kept for history.
+- `port/rdna3-decode` - OUR WORK LINE (old line, now tag `archive/port/rdna3-decode-2026-12-01`) (the pancake tree: engine work, specs, raw results in `bench/results/`, the
   three docs, `plan.html`). New work starts here and merges back here. The name is historical; it is not the
   Strata-rdna3 repo.
 - `main` (fork rocktboy1982/pancake-strata) = `updated-strata` (upstream Strata v0.2.16 plus our hand-ported commits)
@@ -93,7 +125,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
 - `updated-strata` - the upstream-Strata port on v0.2.16 (worktree on the PC, push origin; the box queue uses it, do not change it).
   `updated-strata-v0.2.17` - the same port reduced to the tested arm, on upstream v0.2.17 (worktree `pancake-strata-v0217`; first commit = snapshot of the tag
   without workflow changes, real history on the local tag `updated-strata-v0.2.17-realhistory`). `updated-strata-rdna3` - the
-  Strata-rdna3 port, published and paused. `NetworkPancake` is never deleted.
+  Strata-rdna3 port, published and paused. `NetworkPancake` (research docs only, no code) was deleted 2026-12-02 by the owner; tag `archive/NetworkPancake-2026-12-02`, docs copy in `C:\Users\iancu\NetworkPancake\`.
 - Topic branches (`dev/*`, `work/*`, `feat/*`) as before. Run `git branch -r` and read `MOD_PLAN.md` before assuming a
   switch or feature exists. The push token has no `workflow` scope: keep `.github/workflows` as on the remote.
 
@@ -239,6 +271,15 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
 
 - NOTE TO OTHER SESSIONS (2026-11-27, from the box session): PRIORITY 1 is the port of the KEPT changes to upstream v0.2.23 (MOD_PLAN.md PRIORITY 1 holds the plan and the owner decisions, T-1182). Coding agents are running on the box. Branch `port/v0223` and the `wp1/*`, `wp2/*` branches are LOCAL on the box, not pushed yet. Owner order: the port moved to the D drive: worktrees in `/home/dan/clone-of-d/src/port-v0223/wt/` (the ones still in use move when their agent finishes), builds under `/mnt/pancake`; check out one worktree at a time (`checkout.workers=1`). The box will be needed for the build, tests and a four-build comparison: please coordinate in MOD_PLAN.md before queueing box jobs.
 - HARDWARE since 2026-11-26: Ryzen 9 5950X (was 5700G), RX 7900 XT at PCIe 4.0 x16 (`0000:2f:00.0`). `/mnt/pancake` is a symlink to `/home/dan/clone-of-d/pancake-box` (NTFS), because `/` has only a few GB free; if the NTFS volume is dirty after a crash it does not mount (chkdsk from Windows, T-1030). The busy patterns must say `[c]lang\+\+`: `[c]lang` also matches a clangd language server.
+- **Rules from the 2026-12-01 leads test (box waiter `leads-run.v3.sh`, stages in `stages.txt`):** judge only FAST-REGIME rows (cold 32K prefill
+  >= 1780-2000 tok/s); an arm with < 2 fast rows is MUDDY, the harness verdict line is not trusted when the base drifts; screens are trimmed
+  (base + one plus arm, edit + longdec32k), regime canary retry cap 2. Stage rc is not trusted: read the verdict files. Guarded stages
+  (`qg*`, `tg*`) are no-ops without their `state/*.go` marker. No gate words (abtest, strata, ctest, ninja, cmake, clang, bench-,
+  quality_gate, server.py, force_check, replay_turns, build.sh, smoke.py) in any ssh line or watcher: the waiter kills the running stage and
+  orphans survive. Never `pkill -f` in an ssh line. Box scripts are LF and edited by temp file + `mv`. A build is "done" only after a real
+  configure ("Configuring done") and a ctest that ran tests (guards in devbuild.sh / devctest.sh). Disk floor 25 GB free. Never record the sudo
+  password (pass it on ssh stdin only when needed). After a box reboot: check `read_ahead_kb` = 128, sysctl from `/etc/sysctl.d/90-pancake.conf`, leftover processes, then start
+  the waiter (runbook in MOD_PLAN.md "state of play and resume runbook").
 - One measured job at a time, everything serialized; no CPU work beside it. Every chain waits until the box is idle
   (30 s quick idle between steps, 3 min before a chain's first step), stops `pancake.service` only when no client is
   connected and restarts it at the end, and ends with a DONE marker line.
