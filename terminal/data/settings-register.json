@@ -6775,6 +6775,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DF2_RING_F16",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/dflash2.cpp",
+     "line": 306,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part Z2 S6 rank 4; the fp16 K/V ring idea of bsorensen110, MIT, own implementation): the DFlash2 drafter's K/V ring is stored as fp16 and widened exactly on read, half the bytes the attention streams; drafts can differ slightly, the output cannot (the target verifies); attention is bitwise the fp32 ring of the rounded values (dflash2_attn_bench). [engine/src/core/dflash2.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DF2_RING_LOG",
    "backends": [
     "cuda-hip",
