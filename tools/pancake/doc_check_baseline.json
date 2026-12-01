@@ -259,6 +259,7 @@
   "tools/pancake/box_chains/startdiag_report.py",
   "tools/pancake/cache_learn.py",
   "tools/pancake/chain_time.py",
+  "tools/pancake/drafter_probe.py",
   "tools/pancake/fit_lookahead.py",
   "tools/pancake/head_bound.py",
   "tools/pancake/head_cluster.py",
@@ -303,5 +304,8 @@
   "tools/pancake/win_cuda_queue_plan.json",
   "tools/pancake/window_policy.py",
   "tools/replay_cache_policy.py"
+ ],
+ "parts": [
+  "Part Y follows Part Z"
  ]
 }
