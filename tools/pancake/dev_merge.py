@@ -101,7 +101,7 @@ def added_line_indexes(f: str) -> set:
     return idx
 
 
-def prune_missing_sources() -> None:
+def prune_missing_sources(extra_dead=()) -> None:
     """A commit that carries several leads can register tests whose sources were left out (--drop), or a target the branch registers already: remove the
     ADDED add_executable group of such a target (its added target_*, add_test and set_tests_properties lines and the added comment lines right above it).
     Lines the branch already had (a guarded target of the base) are never touched: the decision is by line number in the staged diff."""
@@ -114,15 +114,13 @@ def prune_missing_sources() -> None:
         text = path.read_bytes().decode("utf-8", "replace")
         crlf = "\r\n" in text
         lines = text.replace("\r\n", "\n").split("\n")
-        rc, head_text, _e = git("show", f"HEAD:{f}", check=False)
-        head_targets = set(re.findall(r"^\s*add_executable\((\w+)", head_text, re.M))
         dead = set()
         for i, ln in enumerate(lines):
             m = re.match(r"\s*add_executable\((\w+)\s+(?:EXCLUDE_FROM_ALL\s+)?([^\s)]+\.(?:cpp|cu|cc))", ln)
             if not (m and i in added):
                 continue
             missing = not (ROOT / "engine" / m.group(2)).exists() and not (path.parent / m.group(2)).exists()
-            if missing or m.group(1) in head_targets:
+            if missing or m.group(1) in extra_dead:   # no source, or named in --cmake-drop (a lead the pick leaves out; never decided by "already registered": a HIP-only block repeats a CUDA target on purpose)
                 dead.add(m.group(1))
         if not dead:
             continue
@@ -243,7 +241,7 @@ def cmd_pick(a) -> int:
         for f in stuck:
             print("  ", f)
         return 2
-    prune_missing_sources()
+    prune_missing_sources(set(x for x in (getattr(a, "cmake_drop", "") or "").split(",") if x))
     # documentation paths: the branch's own union text
     for d in DOC_PATHS:
         if (ROOT / d).exists():
@@ -309,7 +307,7 @@ def cmd_run(a) -> int:
     s = specs[a.name]
     ns = argparse.Namespace(switch=a.name, commits=",".join(s["commits"]), names=",".join(s.get("names", [])), ref=s["ref"], message=s.get("message", ""),
                             cmake_keep=",".join(s.get("cmake_keep", [])), renumber=",".join(f"{k}={v}" for k, v in s.get("renumber", {}).items()),
-                            fast=a.fast, cont=a.cont, dry_run=a.dry_run, drop=",".join(s.get("drop", [])))
+                            fast=a.fast, cont=a.cont, dry_run=a.dry_run, drop=",".join(s.get("drop", [])), cmake_drop=",".join(s.get("cmake_drop", [])))
     return cmd_pick(ns)
 
 
@@ -337,6 +335,7 @@ def main(argv=None) -> int:
     p.add_argument("--message", default="")
     p.add_argument("--cmake-keep", default="")
     p.add_argument("--renumber", default="", help="T-old=T-new,... : re-point these ledger ids on the lines the commits add (ledger_merge.py --print-map REF shows the map)")
+    p.add_argument("--cmake-drop", default="", help="target names whose ADDED CMake registration is removed (a lead of the commit that is left out)")
     p.add_argument("--drop", default="", help="paths of the commits to leave out (comma separated)")
     p.add_argument("--fast", action="store_true", help="skip the spec_lint run that regenerates archived_specs.json (about 3 min); run `finish` after the last pick")
     p.add_argument("--continue", dest="cont", action="store_true")

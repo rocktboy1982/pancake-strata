@@ -499,6 +499,9 @@
    "test_state": "never-tested: must be tested before any decision; needs a box run of the bench stage x22-gemv-microbench.v1.sh",
    "cmake_keep": [
     "gemv_variant_bench"
+   ],
+   "cmake_drop": [
+    "native_moe_cpu_sum_test"
    ]
   },
   "oldarm-restore": {
@@ -536,7 +539,7 @@
    "names": [
     "STRATA_QSA_FORCE_THREAD"
    ],
-   "test_state": "never-tested (spec 506c needs a rebuilt engine; INERT end to end of STRATA_SCORES_THREAD, T-1742); commit 4c19257fd is a merge commit: apply `git diff d778c1b97 4c19257fd -- engine/src/kernels/cuda/qsa_select.cu`"
+   "test_state": "never-tested (spec 506c); merge commit: apply the qsa_select.cu diff of d778c1b97..4c19257fd"
   },
   "z5-pool-spin-actq": {
    "ref": "origin/port/v0223-leads-coder-x16fix",
@@ -551,7 +554,21 @@
     "pool_spin_test",
     "actq_skip_test"
    ],
-   "test_state": "screened BAD (T-1739): spin short +6.8 % but edit -6.9 %, actq flat; kept until the owner reviews"
+   "test_state": "screened BAD (T-1739): kept until the owner reviews"
+  },
+  "dual-drafter": {
+   "ref": "origin/port/v0223-dual-drafter",
+   "commits": [
+    "6e2f6fdad"
+   ],
+   "names": [
+    "STRATA_DRAFT_DUAL",
+    "STRATA_DRAFT_RULE"
+   ],
+   "cmake_keep": [
+    "draft_route_test"
+   ],
+   "test_state": "never-tested on the box (spec 974); PENDING for dev, not in positives"
   }
  }
 }
