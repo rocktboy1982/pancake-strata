@@ -303,6 +303,7 @@ bool Dflash2Drafter::make_streams(std::string& err) {
 }
 
 bool Dflash2Drafter::alloc(std::string& err) {
+    { const char* e = std::getenv("STRATA_DF2_RING_F16"); ring_f16_ = e != nullptr && e[0] == '1' && e[1] == '\0'; }
     auto dev = [&](auto** p, size_t n) {
         using T = std::remove_pointer_t<std::remove_reference_t<decltype(*p)>>;
         if (cudaMalloc((void**) p, n * sizeof(T)) != cudaSuccess) return false;
@@ -317,7 +318,7 @@ bool Dflash2Drafter::alloc(std::string& err) {
               dev(&part_, (size_t) kernels::kDf2MaxChunks * 8 * 32 * 130) && dev(&fn_, B * N_) && dev(&topval_, kDrafts * 16) && dev(&toptok_, kDrafts * 16) &&
               dev(&hsel_, kDrafts * rank_) && dev(&topscratch_, (size_t) kDrafts * kernels::kDf2TopBlocks * kernels::kDf2TopK * 2);
     ok = ok && dev(&landing_, (size_t) kRows * std::max<size_t>(taps_.size(), 1) * (size_t) N_);
-    for (int l = 0; ok && l < L_; ++l) ok = dev(&kring_[l], (size_t) kRing * NKV_ * HD_) && dev(&vring_[l], (size_t) kRing * NKV_ * HD_);
+    for (int l = 0; ok && l < L_; ++l) ok = dev(&kring_[l], (size_t) kRing * NKV_ * HD_ / (ring_f16_ ? 2 : 1)) && dev(&vring_[l], (size_t) kRing * NKV_ * HD_ / (ring_f16_ ? 2 : 1));
     if (!ok) { err = "dflash2: the drafter's buffers do not fit in VRAM"; return false; }
     void* hd = nullptr;
     void* dd = nullptr;
@@ -340,7 +341,7 @@ bool Dflash2Drafter::alloc(std::string& err) {
     cudaMemset(xdp_, 0, ((size_t) 5 * N_ / 32 * 8 + 64) * 4);
     cudaMemset(xqc_, 0, (size_t) 5 * N_ * 8 + 4096);
     cudaMemset(xdc_, 0, ((size_t) 5 * N_ / 32 * 8 + 64) * 4);
-    for (int l = 0; l < L_; ++l) { cudaMemset(kring_[l], 0, (size_t) kRing * NKV_ * HD_ * 4); cudaMemset(vring_[l], 0, (size_t) kRing * NKV_ * HD_ * 4); }
+    for (int l = 0; l < L_; ++l) { cudaMemset(kring_[l], 0, (size_t) kRing * NKV_ * HD_ * (ring_f16_ ? 2 : 4)); cudaMemset(vring_[l], 0, (size_t) kRing * NKV_ * HD_ * (ring_f16_ ? 2 : 4)); }
     return cudaDeviceSynchronize() == cudaSuccess;
 }
 
@@ -474,6 +475,8 @@ bool Dflash2Drafter::bind(const WeightTable& wt, const NativeHead* head, const s
         auto on = [](const char* n) { const char* e = std::getenv(n); return e != nullptr && e[0] == '1' && e[1] == '\0'; };
         if (on("STRATA_DF2_SELQ_REUSE"))
             std::fprintf(stderr, "strata dflash2: STRATA_DF2_SELQ_REUSE=1: the selector projection reads the rows the last layer's fused kernel quantized (one launch fewer)\n");
+        if (on("STRATA_DF2_RING_F16"))
+            std::fprintf(stderr, "strata dflash2: STRATA_DF2_RING_F16=1: the K/V ring is stored as fp16 (half the bytes the attention streams); drafts may differ slightly, the target verifies every token\n");
         if (on("STRATA_DF2_GEMM_NCOLS"))
             std::fprintf(stderr, "strata dflash2: STRATA_DF2_GEMM_NCOLS=1: GEMM launches of fewer than 8 columns use kernels specialised on the column count (bitwise the same outputs)\n");
         if (on("STRATA_DF2_TOPK_REG"))
@@ -516,7 +519,8 @@ bool Dflash2Drafter::record_kv(int n, cudaStream_t cs, const uint8_t* xq, const 
             const std::string kp = p + "self_attn.k_proj.weight", vp = p + "self_attn.v_proj.weight";
             gemm({kp.c_str(), vp.c_str()}, {kc_, vc_}, n, cs, xq, xd);
             stamp("gemm:kp");
-            df2_kv_ring(kc_, vc_, f32(p + "self_attn.k_norm.weight"), pos, rt_ctx_, kring_[l], vring_[l], kRing, n, NKV_, eps_, cs, tag_, d_meta_ + 18);
+            if (ring_f16_) df2_kv_ring_f16(kc_, vc_, f32(p + "self_attn.k_norm.weight"), pos, rt_ctx_, reinterpret_cast<uint16_t*>(kring_[l]), reinterpret_cast<uint16_t*>(vring_[l]), kRing, n, NKV_, eps_, cs, tag_, d_meta_ + 18);
+            else df2_kv_ring(kc_, vc_, f32(p + "self_attn.k_norm.weight"), pos, rt_ctx_, kring_[l], vring_[l], kRing, n, NKV_, eps_, cs, tag_, d_meta_ + 18);
             stamp("df2_kv_ring");
             if (fork_) cudaEventRecord(ev_ctx_[l], cs);   // layer l's keys and values are in the ring
         }
@@ -579,7 +583,10 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
             if (!skip_part("small")) df2_norm_rope_qk(q_, k_, f32(p + "self_attn.q_norm.weight"), f32(p + "self_attn.k_norm.weight"), rt_blk_, qn_, kblk_, B, NH_, NKV_, eps_, cs);
             stamp("df2_norm_rope_qk");
             if (fork_) cudaStreamWaitEvent(cs, ev_ctx_[l], 0);   // the context update has written this layer's ring
-            if (!skip_part("attn")) df2_attention(qn_, kring_[l], vring_[l], kblk_, v_, d_meta_ + 17, kRing, window_, part_, xqp_, xdp_, cs, tag_, d_meta_ + 18);
+            if (!skip_part("attn")) {
+                if (ring_f16_) df2_attention_f16(qn_, reinterpret_cast<const uint16_t*>(kring_[l]), reinterpret_cast<const uint16_t*>(vring_[l]), kblk_, v_, d_meta_ + 17, kRing, window_, part_, xqp_, xdp_, cs, tag_, d_meta_ + 18);
+                else df2_attention(qn_, kring_[l], vring_[l], kblk_, v_, d_meta_ + 17, kRing, window_, part_, xqp_, xdp_, cs, tag_, d_meta_ + 18);
+            }
             stamp("df2_attention");
             if (!skip_part("qkvo")) gemm({op.c_str()}, {o_}, B, cs, xqp_, xdp_);
             stamp("gemm:o_proj");
@@ -706,7 +713,7 @@ bool Dflash2Drafter::copy_state_from(Dflash2Drafter& src, std::string& err) {
     if (!src.context_wait(err) || !context_wait(err)) return false;
     const OnDevice on_device(device_);
     if (cudaStreamSynchronize(src.cs_) != cudaSuccess || cudaStreamSynchronize(cs_) != cudaSuccess) { err = "dflash2: sync before a state copy"; return false; }
-    const size_t ring_bytes = (size_t) kRing * NKV_ * HD_ * 4;
+    const size_t ring_bytes = (size_t) kRing * NKV_ * HD_ * (ring_f16_ ? 2 : 4);
     for (int l = 0; l < L_; ++l)
         if (cudaMemcpyAsync(kring_[l], src.kring_[l], ring_bytes, cudaMemcpyDeviceToDevice, cs_) != cudaSuccess ||
             cudaMemcpyAsync(vring_[l], src.vring_[l], ring_bytes, cudaMemcpyDeviceToDevice, cs_) != cudaSuccess) { err = "dflash2: ring copy"; return false; }
@@ -1129,6 +1136,10 @@ bool Dflash2Drafter::context(const float* taps, int64_t n, int64_t pos0, std::st
                         const std::string p = "layers." + std::to_string(l) + ".";
                         const std::string kp = p + "self_attn.k_proj.weight", vp = p + "self_attn.v_proj.weight";
                         gemm({kp.c_str(), vp.c_str()}, {cb->kc, cb->vc}, m, cs_, cb->xqc, cb->xdc);
+                        if (ring_f16_)
+                            kernels::df2_kv_ring_f16(cb->kc, cb->vc, f32(p + "self_attn.k_norm.weight"), cb->pos, cb->rt,
+                                                     reinterpret_cast<uint16_t*>(kring_[l]), reinterpret_cast<uint16_t*>(vring_[l]), kRing, m, NKV_, eps_, cs_, tag_, d_meta_ + 18);
+                        else
                         kernels::df2_kv_ring(cb->kc, cb->vc, f32(p + "self_attn.k_norm.weight"), cb->pos, cb->rt,
                                              kring_[l], vring_[l], kRing, m, NKV_, eps_, cs_, tag_, d_meta_ + 18);
                     }
@@ -1271,6 +1282,22 @@ bool Dflash2Drafter::debug_ring(std::vector<float>& kv, std::vector<int64_t>& ta
     tags.resize((size_t) kRing);
     if (cudaDeviceSynchronize() != cudaSuccess) { err = "dflash2: debug ring sync"; return false; }
     for (int l = 0; l < L_; ++l) {
+        if (ring_f16_) {   // fp16 bits widened exactly on the host
+            std::vector<uint16_t> hb(per);
+            for (int w = 0; w < 2; ++w) {
+                if (cudaMemcpy(hb.data(), w == 0 ? kring_[l] : vring_[l], per * 2, cudaMemcpyDeviceToHost) != cudaSuccess) { err = "dflash2: debug ring copy"; return false; }
+                float* o = kv.data() + ((size_t) l * 2 + w) * per;
+                for (size_t i = 0; i < per; ++i) {
+                    const uint32_t h = hb[i], sg = (h & 0x8000u) << 16, ex = (h >> 10) & 31u, mn = h & 1023u;
+                    uint32_t b;
+                    if (ex == 0) { if (mn == 0) b = sg; else { int e = -1; uint32_t m2 = mn; do { ++e; m2 <<= 1; } while (!(m2 & 1024u)); b = sg | ((uint32_t) (127 - 15 - e) << 23) | ((m2 & 1023u) << 13); } }
+                    else if (ex == 31) b = sg | 0x7f800000u | (mn << 13);
+                    else b = sg | ((ex + 112u) << 23) | (mn << 13);
+                    std::memcpy(o + i, &b, 4);
+                }
+            }
+            continue;
+        }
         if (cudaMemcpy(kv.data() + ((size_t) l * 2) * per, kring_[l], per * 4, cudaMemcpyDeviceToHost) != cudaSuccess ||
             cudaMemcpy(kv.data() + ((size_t) l * 2 + 1) * per, vring_[l], per * 4, cudaMemcpyDeviceToHost) != cudaSuccess) { err = "dflash2: debug ring copy"; return false; }
     }
