@@ -41,3 +41,6 @@ terminal/tools/image/gate/data/** -text
 
 # the frozen benchmark prompt sources (tools/pancake/abtest.py): the prompts are cut from them byte for byte
 bench/corpus/** -text
+
+# the bandwidth kit is built and run on the Linux box: LF in every checkout
+tools/pancake/bw_kit/* text eol=lf
