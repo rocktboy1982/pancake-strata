@@ -1528,6 +1528,10 @@ class StrataEngine:
             ac = tune.get("aux_cpus")
             if isinstance(ac, bool) or (isinstance(ac, (int, float)) and ac in (0, 1)):
                 keys += f" aux_cpus={int(ac)}"
+            # --draft auto (both drafters resident): which one this request uses, "mtp" or "dflash2" (an engine that does not run --draft auto skips the key)
+            dr = tune.get("draft")
+            if dr in ("mtp", "dflash2"):
+                keys += f" draft={dr}"
         # the thinking budget's hold (HOLD_KEY): set by the server for an engine that says "hold", never by a client
         hold = sampling.get(HOLD_KEY)
         if (isinstance(hold, tuple) and len(hold) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in hold)

@@ -492,6 +492,8 @@ miss.
 
 ## 5. Run next: coded, never measured (GPU queue, in this order)
 
+**Dual drafter (owner question 2026-12-01; branch `port/v0223-dual-drafter`; LEADS Part AB, T-1900; CODED, NOT RUN on the box):** `--draft auto` (both drafters resident, a request picks one) already exists in the engine and was never tested here; spec 974 runs it (STRATA_DRAFT_DUAL=1, rule `route`) against DFlash2 alone and the MTP alone on short / edit / longdec32k / longdec64k; the dual arm must be at least the better of the two on each case and the log must show `draft route:` lines; read the expert cache slots of each arm (both drafters take VRAM).
+
 **GATE STATE 2026-11-27 (T-1032, T-1180): race speed numbers T-1030 stay UNVERIFIED: gate REJECT.** All three arms (`updated`, `updated-exact`, `updated-turbo`) are REJECTED against stock v0.2.16 by the final quality gate; nothing from the race ships on the strength of T-1030 (+38% short, +16% edit, +31..36% long decode) until the attribution (section 9, T-1180) finds the cause or the owner accepts the shift.
 
 **updated-strata (owner order 2026-11-19, autonomy; pass 2 the same day): branch `updated-strata` = upstream release v0.2.16 (Niko1221/Strata, fetched 2026-11-19; the abandoned full-merge attempt is not reused) plus the value-bringing pieces, re-implemented by hand into upstream's `engine/` + `terminal/` layout (every group default off, one commit per group, each commit message cites the ledger ids, each revertible alone); worktree `C:\Users\iancu\repos\pancake-strata-us`, pushed to origin `updated-strata`; the PR text is `README-PANCAKE.md` on that branch only (this file's three-doc rule governs this line).** T-974 is the row of this work.
