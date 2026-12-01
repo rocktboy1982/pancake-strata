@@ -629,6 +629,20 @@ int selftest(const std::string& dir, uint32_t rb) {
             std::vector<uint32_t> bulk(20000);
             for (auto& r : bulk) r = rng() % N;
             check_rows(rd, bulk, N, rb, "bulk");
+            // STRATA_PLE_EARLY: a warm-up ticket for the rows of a prompt, read on a thread of its own and joined before the pass asks for them:
+            // the pass's read of the same rows returns the same bytes (cache hit or not), whatever the cache size
+            {
+                std::vector<uint32_t> warm(3000);
+                for (auto& r : warm) r = rng() % N;
+                std::thread th([&] {
+                    std::vector<uint8_t> sink(warm.size() * rb);
+                    std::string werr;
+                    const auto tk = rd.issue(warm.data(), warm.size(), sink.data());
+                    (void) rd.collect(tk, werr);
+                });
+                th.join();
+                check_rows(rd, warm, N, rb, "after an early warm-up");
+            }
             // two tickets in flight at once, collected in reverse order
             std::vector<uint32_t> a(16), b(16);
             for (auto& r : a) r = rng() % N;
