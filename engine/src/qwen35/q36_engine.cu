@@ -4222,8 +4222,12 @@ struct Engine {
     /// `cancel`: a stop asked for before the state moves keeps only x (the caller then emits no draft), so that a request
     /// stopped mid-answer leaves the state at the tokens it has shown: a conversation that continues from them (the server's
     /// hand-over of a stopped request to a batch slot) reuses it instead of reading them again.
+    /// `judge` (a sampled request, STRATA_Q36_SPEC_SAMPLE=1; storm-ace f74984a171): decides the window from the rows'
+    /// logits instead of the greedy picks - it writes picks 0 .. a and returns a, the drafts it kept (row i's logits:
+    /// host_logits_row(i)).  Null: the greedy rule, as before.
+    using Judge = std::function<int(const std::vector<int32_t>& drafts, int32_t* picks)>;
     int spec_step(int x_tok, const std::vector<int32_t>& fix, int D, std::vector<int32_t>& drafts, int32_t* picks,
-                  const std::atomic<bool>* cancel = nullptr) {
+                  const std::atomic<bool>* cancel = nullptr, const Judge* judge = nullptr) {
         const int N = (int) m->g.n_embd;
         if (main_hybrid) D = std::min<int>(D, (int) (kRebalanceEvery - pos % kRebalanceEvery) - 1);
         const int T0 = (int) fix.size() + 1;   // the redo rows and the row of x
@@ -4273,9 +4277,14 @@ struct Engine {
         CK(cudaMemcpyAsync(hpin + 2, pick, (size_t) T * 4, cudaMemcpyDeviceToHost, st));
         CK(cudaStreamSynchronize(st));
         int a = 0;
-        while (a < D && hpin[2 + a] == drafts[(size_t) a]) ++a;
-        if (cancel != nullptr && cancel->load()) a = 0;
-        for (int i = 0; i <= a; ++i) picks[i] = hpin[2 + i];
+        if (judge != nullptr) {   // STRATA_Q36_SPEC_SAMPLE: the sampled rule writes the picks
+            a = (*judge)(drafts, picks);
+            if (cancel != nullptr && cancel->load()) a = 0;
+        } else {
+            while (a < D && hpin[2 + a] == drafts[(size_t) a]) ++a;
+            if (cancel != nullptr && cancel->load()) a = 0;
+            for (int i = 0; i <= a; ++i) picks[i] = hpin[2 + i];
+        }
         commit(a + 1);
         CK(cudaMemcpyAsync(hlast, hmain + (size_t) a * N, (size_t) N * 4, cudaMemcpyDeviceToDevice, st));
         pos += a + 1;
@@ -4835,6 +4844,51 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
 
 // ------------------------------------------------------------------------------------------------ sampling
 using strata::qwen35::Sampling;
+
+/// STRATA_Q36_SPEC_SAMPLE (storm-ace f74984a171): the sampled token for a row a draft proposed `draft` for (speculative
+/// sampling with a one-token draft): the draft is kept with the probability p(draft) of the distribution `sample` draws
+/// from, else the token is drawn from that distribution without the draft.  The result has exactly `sample`'s
+/// distribution (not its random stream); it returns `draft` when kept.
+int sample_spec(std::vector<float>& lg, const Sampling& s, const std::vector<int32_t>& hist, std::mt19937_64& rng, int draft) {
+    strata::qwen35::apply_penalties(lg, s, hist);
+    if (s.temperature <= 0.f) return (int) (std::max_element(lg.begin(), lg.end()) - lg.begin());
+    const int kk = std::max(1, std::min(s.top_k > 0 ? s.top_k : 64, (int) lg.size()));
+    std::vector<int> idx(lg.size());
+    for (size_t i = 0; i < idx.size(); ++i) idx[i] = (int) i;
+    std::partial_sort(idx.begin(), idx.begin() + kk, idx.end(), [&](int a, int b) { return lg[a] > lg[b]; });
+    idx.resize((size_t) kk);
+    std::vector<double> p(idx.size());
+    const double mx = lg[(size_t) idx[0]];
+    double sum = 0;
+    for (size_t i = 0; i < idx.size(); ++i) sum += (p[i] = std::exp((lg[(size_t) idx[i]] - mx) / s.temperature));
+    size_t keep = idx.size();
+    double cum = 0;
+    for (size_t i = 0; i < idx.size(); ++i) {
+        if (p[i] / sum < s.min_p * (p[0] / sum)) { keep = i; break; }
+        cum += p[i] / sum;
+        if (cum >= s.top_p) { keep = i + 1; break; }
+    }
+    keep = std::max<size_t>(1, keep);
+    double tot = 0, pd = 0;
+    size_t di = keep;
+    for (size_t i = 0; i < keep; ++i) {
+        tot += p[i];
+        if (idx[i] == draft) { pd = p[i]; di = i; }
+    }
+    std::uniform_real_distribution<double> u01(0.0, 1.0);
+    if (di < keep && u01(rng) < pd / tot) return draft;
+    const double rest = tot - pd;   // the rest of the distribution, the draft left out
+    if (rest <= 0) return draft;    // (only the draft has weight: kept above, here for rounding)
+    std::uniform_real_distribution<double> u(0.0, rest);
+    double r = u(rng);
+    for (size_t i = 0; i < keep; ++i) {
+        if (i == di) continue;
+        if ((r -= p[i]) <= 0) return idx[i];
+    }
+    for (size_t i = keep; i-- > 0;)
+        if (i != di) return idx[i];
+    return draft;
+}
 
 int sample(std::vector<float>& lg, const Sampling& s, const std::vector<int32_t>& hist, std::mt19937_64& rng) {
     strata::qwen35::apply_penalties(lg, s, hist);
@@ -5443,10 +5497,27 @@ struct Serve {
         // text); sampled ones, and requests beside others, one token at a time
         // (STRATA_Q36_MTP_SAMPLED=1: opt-in toggle allowing sampled requests to utilize MTP speculative drafting)
         static const bool mtp_sampled = std::getenv("STRATA_Q36_MTP_SAMPLED") != nullptr && std::string(std::getenv("STRATA_Q36_MTP_SAMPLED")) != "0";
-        const bool spec = E.mtp_d > 0 && (!smp.needs_logits() || mtp_sampled) && !adm;
+        // STRATA_Q36_SPEC_SAMPLE=1 (storm-ace f74984a171, opt-in; read once): a sampled request alone with the MTP block takes
+        // speculative steps too - each draft kept with its probability under the request's sampler (sample_spec), so its
+        // tokens have the plain sampler's distribution (not its random stream).  Unset: the rule above (MTP_SAMPLED) or one token a time.
+        static const bool spec_sample = [] { const char* v = std::getenv("STRATA_Q36_SPEC_SAMPLE"); return v != nullptr && v[0] == '1'; }();
+        const bool sampled = smp.needs_logits();
+        const bool spec = E.mtp_d > 0 && (!smp.needs_logits() || mtp_sampled || spec_sample) && !adm;
         std::vector<int32_t> fix, drafts;
         int32_t picks[16];
         int nx = smp.needs_logits() ? -1 : E.greedy();
+        Engine::Judge judge = [&](const std::vector<int32_t>& dr, int32_t* pk) {
+            std::vector<int32_t> h2 = hist;   // hist ends with the window's first token
+            for (int i = 0; i < (int) dr.size(); ++i) {
+                E.host_logits_row(i, lg);
+                pk[i] = sample_spec(lg, smp, h2, rng, dr[(size_t) i]);
+                if (pk[i] != dr[(size_t) i]) return i;
+                h2.push_back(dr[(size_t) i]);
+            }
+            E.host_logits_row((int) dr.size(), lg);
+            pk[dr.size()] = sample(lg, smp, h2, rng);
+            return (int) dr.size();
+        };
         if (adm) {
             if (smp.needs_logits()) {
                 E.host_logits(lg);
@@ -5501,7 +5572,7 @@ struct Serve {
             if (!emit(nx)) break;
             if (n_active > 0) window();
             if (spec && n_active == 0 && E.pos + E.mtp_d + 1 <= E.ctx) {
-                const int a = E.spec_step(nx, fix, E.mtp_d, drafts, picks, &stop);
+                const int a = E.spec_step(nx, fix, E.mtp_d, drafts, picks, &stop, sampled && spec_sample ? &judge : nullptr);
                 offered += E.mtp_d;
                 accepted += a;
                 // the state now holds x and every accepted draft, whether or not the answer ends inside them (an end of
