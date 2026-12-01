@@ -3984,7 +3984,7 @@ void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
     *(volatile uint32_t*) h_flagB_ = 0;
     if (h_xflag_ != nullptr) {   // STRATA_CPU_REDUCE_MISS: the host-sum word restarts with the window; a fall-back of the last window is said now
         if (h_xfell_ != nullptr && *(volatile uint32_t*) h_xfell_ != 0) {
-            std::fprintf(stderr, "strata verify: STRATA_CPU_REDUCE_MISS: the host sum did not reach the GPU within %lld clocks (STRATA_CPU_REDUCE_WAIT_MS) in a layer of the "
+            std::fprintf(stderr, "strata verify: STRATA_CPU_REDUCE_MISS: the host sum did not reach the GPU within %lld ns (STRATA_CPU_REDUCE_WAIT_MS) in a layer of the "
                                  "last window; the plain combine from the CPU rows was used (same values)\n", xr_cap_cycles());
             *(volatile uint32_t*) h_xfell_ = 0;
         }
