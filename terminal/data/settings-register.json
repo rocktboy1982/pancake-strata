@@ -2078,6 +2078,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_LANECELL_W12",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1289,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "bf4b1be08d",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "bf4b1be08d",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 1 (LEADS.md Part L L7; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): lane-cell chunk kernels under amdgpu_waves_per_eu(12), bitwise, HIP only. Compile-only evidence (124-126 -> 109-110 VGPRs); never run on a GPU; spec 164.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ATTN_MERGE_V2",
    "backends": [
     "cuda-hip"
@@ -2306,6 +2339,39 @@
    "status": "rollback",
    "owner": "kernels/cuda",
    "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.45",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_WINDOW",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 3023,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "4e57ced976",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "4e57ced976",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (F11/A50; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): q36 verify-window attention reading the prefix K/V once per chunk (fp32 K/V, no rows mode). Parity T-332/T-342 PASS; no speed run of ours (fork claim 48.6 -> 88.9 tok/s at 200K on an RTX 5080).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -12930,6 +12996,39 @@
    "status": "research",
    "owner": "sycl/prefill",
    "note": "[auto] off unless set, not documented for users",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_GRAPH_LINEAR",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 3347,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "4e57ced976",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "4e57ced976",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless 1 (MOD_PLAN item 45; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): layer-split handoff copies as one copy_from_mapped_multi launch. Coded, never run (T-736).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -42001,6 +42100,72 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_POOL_MICRO_Q2FMA2",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 95,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "off unless 1 (lead B110; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): two-chain one-token Q2_0 row. pool_micro_parity_test passes; spec 137 not run; not bit-identical by design.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_POOL_MICRO_SWIGLU",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 286,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "off unless 1 (lead B110; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): 8-lane vector exp SwiGLU in the one-token expert; worst relative error 2.2e-7 (pool_micro_parity_test); spec 138 not run.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_POOL_SPIN_US",
    "backends": [
     "cpu"
@@ -46150,6 +46315,107 @@
    "status": "opt-in",
    "owner": "kernels/cpu",
    "note": "[reviewed] Listed as opt-in speed switch (#706). [release-v0.1.40.md:64]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q2_FAST",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 254,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "off unless 1 (imanu86 c3fc8f34d3, FK-23; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): fast bit-exact Q2_0 AVX-2 unpack. q2_fast_parity_test: 2592 cases, 0 differ. T-246 PROMOTED-CONFIRM-PENDING, no confirm run of ours.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q2_LEGACY",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 255,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/bench-results/2026-10-05-community-e5-2673v3-rtx-4060ti/README.md:56"
+   ],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "unsure",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "escape hatch that selects the legacy Q2_0 kernel, came with q2_avx2.cpp from untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; unreviewed, kept off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q2_PREFETCH",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 87,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "unsure",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "software prefetch in the Q2_0 rows, came with q2_avx2.cpp from untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; unreviewed, default unchanged",
    "retire_after": "",
    "retired_in": ""
   },
