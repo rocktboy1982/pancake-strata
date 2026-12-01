@@ -61,3 +61,15 @@ def test_failure_never_raises_and_lazy_is_skipped():
     assert res["ok"] is False and any("stopped early" in s for s in lines)
     e = Engine()
     assert W.maybe_warm(e, Tok(), lazy=True, environ={"STRATA_STARTUP_WARM": "1"}, say=lambda s: None) is None and e.calls == []
+
+
+def test_level_two_adds_two_edit_like_requests():
+    assert W.warm_level({"STRATA_STARTUP_WARM": "1"}) == 1 and W.warm_level({"STRATA_STARTUP_WARM": "true"}) == 1
+    assert W.warm_level({"STRATA_STARTUP_WARM": "2"}) == 2
+    e1, e2 = Engine(), Engine()
+    W.maybe_warm(e1, Tok(), environ={"STRATA_STARTUP_WARM": "1", "STRATA_STARTUP_WARM_TOKENS": "500"}, say=lambda s: None)
+    r = W.maybe_warm(e2, Tok(), environ={"STRATA_STARTUP_WARM": "2", "STRATA_STARTUP_WARM_TOKENS": "500"}, say=lambda s: None)
+    assert len(e1.calls) == 2                                   # level 1 is unchanged: short + long
+    assert [c[1] for c in e2.calls] == [8, 2, W.EDIT_NEW, W.EDIT_NEW]
+    assert all(abs(c[0] - W.EDIT_TOKENS) <= 1 for c in e2.calls[2:])
+    assert len(r["edit_s"]) == 2 and r["ok"] is True
