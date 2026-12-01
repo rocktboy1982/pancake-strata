@@ -503,3 +503,7 @@ A value that is not known prints as an em dash. Code: `terminal/serve/status_pag
 `214c8cd31`, `19ffe37ab`, extended for this branch). The pancake line's two other web changes were already in this tree, so they were not
 ported again: `/?q=` fills in the question without sending it (`faf3db296`), and the speed cards show the run average when idle
 (`6acd50efe`).
+
+## MTP drafter test at install (optional)
+
+The MTP drafter is off by default. `./setup.sh` (terminal/setup.py) asks once, default no, whether to test it on this computer (about 10-15 minutes, a rough test); by hand: `python tools/pancake/drafter_probe.py --config <run config> --apply`. The result is written into that run config only (`"drafting"` and `--lookup-max-t 12`); the rule table is in the script's docstring.
