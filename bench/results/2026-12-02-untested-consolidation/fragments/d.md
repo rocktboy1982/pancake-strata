@@ -1,0 +1,30 @@
+# Fragment d (group D): origin/NetworkPancake and origin/updated-strata-v0.2.17
+
+Sources compared by content against origin/dev 743dc202a. No code was ported: every coded item of both branches is already on dev, or is tested and not positive / unclear.
+
+## Branches
+- NetworkPancake: no remote branch any more; it survives as tag `archive/NetworkPancake-2026-12-02` = 093e1528c (rocktboy1982, 2026-11-10, "[Docs] NetworkPancake: research, reports and revised plan"). The tag is an ANCESTOR of origin/dev (merge-base = the tag, 0 commits ahead). Its tip commit adds only 24 docs (reports/*.md, research_notes/*; Romanian "Plan NetworkPancake inferenta distribuita", "pain points si agregare", "adoptare tehnologie existenta", "Plan NetworkPancake revizuit"). No engine code, no UI/network product code, no scripts. The apps/desktop and apps/host trees on it are upstream Strata. The docs were removed from dev by the v0.2.16 snapshot (c0030eaf8) and live on at C:\Users\iancu\NetworkPancake\ (owner moved them). Not ported: docs only, three-docs rule (MOD_PLAN, TEST_LEDGER, LEADS).
+- updated-strata-v0.2.17: head dc4312973 (2026-11-20), 12 commits over merge-base 041039583: 1 upstream snapshot of v0.2.17 (62d124e6e, ignored) + 11 ours. All 11 are in dev's history (rewritten picks) and their content is on dev.
+
+## Table
+item | class | evidence | ported? commit | origin commit | test/stage | docs_say | tests_found | results_found
+--- | --- | --- | --- | --- | --- | --- | --- | ---
+STRATA_RDNA_Q6K (multi-column RDNA decode GEMVs) | on dev, tested POSITIVE (KEEP) | engine/src/kernels/cuda/rdna_mmvq.cu, settings-register, SETTINGS.md on dev; v0.2.23 gfx11 default | no, already on dev | 2cdc0f018 | - | MOD_PLAN line 787: in v0.2.23 gfx11 defaults | rdna_mmvq_parity, rdna_mmvq_parity_native, rdna_wave_parity* in cmake | ledger screen row: s +9.1 / e +22.0 / d64 +25.1 / p64 +14.3, KEEP
+STRATA_GR_RDNA, STRATA_GR_FUSED | on dev (upstream's own rdna_gr.cu replaced ours at the v0.2.23 snapshot; register + SETTINGS present) | engine/src/kernels/cuda/rdna_gr.cu; ctest rdna_gr_parity, _q8, _q8_fused | no, already on dev | ed5129de2 (75ff09713 on dev history) | - | MOD_PLAN 787: GR_RDNA family via HIP_FAST_DEC | rdna_gr_parity (3 variants) | GR_RDNA INCONCLUSIVE (s +7.9 / e +10.8 / d64 +8.2, base drift); GR_FUSED PROMISING-LOW (e -11.3, p64 -15.8: not positive)
+STRATA_RDNA_MMVQ_WAVE=3 | on dev, tested LOW gain | rdna_mmvq.cu; register + SETTINGS | no, already on dev | 301b49fe3 | - | LEADS/MOD_PLAN rows | rdna_wave_parity, _tsum, _rdna | ledger: s +0.1 / e -1.0 / d64 -1.6, PROMISING-LOW (best case +0.74 %)
+STRATA_ROUTE_PUBLISH | on dev | native_router.cu, verify.cpp, register + SETTINGS | no, already on dev | b286e49b6 | - | MOD_PLAN 727/763: cause of non-finite logits under VERIFY_DEFER_CPU (T-317, T-549); off under deferral | none in cmake (CPU+GPU run only) | tested on box T-317, T-549 (found a defect, not a gain)
+STRATA_COMBINE_CPU | on dev | native_moe.cu, native_bf16.cu, verify.cpp, register + SETTINGS | no, already on dev | 7da571955 | - | MOD_PLAN 727: not combined with deferral (77c2ef521) | none | decode profile top kernel combine_cpu 25.8 % (LEADS); used in the old arm
+STRATA_WAIT_FUSE (+ _ROWS) | on dev | native_moe.cu, verify_kernels.cu, register + SETTINGS | no, already on dev | 07220776c | - | T-584 CPU suite covers WAIT_FUSE_ROWS | CPU suite T-584 | in the old arm bundle (T-009 / T-378)
+STRATA_VERIFY_ECAP, _MIN_ROWS | on dev | verify_ecap.hpp, verify_ecap_test (engine/CMakeLists.txt:253), register + SETTINGS | no, already on dev | 4e28deea6 | - | LEADS/MOD_PLAN lots; owner kept ECAP (T-990) | verify_ecap_test | T-270 / T-271 confirms, T-1780 (spec 535, s535) screen
+STRATA_GR_RDNA_A8 | tested, WEAK/MIXED: s +1.9 / e +1.8 / d64 +2.0 / p64 -0.1, ledger row "NEEDS THE OWNER DECISION ON THE KEEP RULE"; LEADS AB1 | NOT on dev (v0.2.23 has its own int8 read: STRATA_HC_REQ8 s_down/s_up, always int8 activations, inject rows in own blocks) | NOT ported (tested, not clearly positive) | ed5129de2 | would be rdna_gr_parity_a8* | LEADS AB1, MOD_PLAN 890 (lossy) | old parity variants a8, a8_injup, a8_fused (tag only) | +1.9..+3.4 %, T-1190 B2 gate PASS: UNCLEAR
+STRATA_GR_RDNA_Q8 | tested INCONCLUSIVE (s +1.5 / e +4.2 / d64 +1.4 / p64 -4.9, base drift -11 %); T-713 reading: with GR_RDNA the BF16 rows are not loaded | NOT on dev (hc_r8 layout, fp16 scale) | NOT ported: UNCLEAR | ed5129de2 | old parity variant q8 | LEADS AB1 | tag only | UNCLEAR
+STRATA_GR_INJ_UP | tested INCONCLUSIVE (s +7.4 / e +5.5 / d64 -4.5, base drift -11 %) | NOT on dev as a switch (upstream a8 path has it built in) | NOT ported: UNCLEAR | ed5129de2 | - | LEADS AB1 | tag only | UNCLEAR
+data/expert-profile-pancake.bin | on dev (data/ and terminal/data/, byte-identical md5) | product data; T-194 +6.7 % decode on RTX 3060 | no, already on dev | f93d79852 | - | README-PANCAKE | - | T-194
+tools/pancake/build_updated.sh | on dev | file present | no | e05e83a64 | - | README-PANCAKE | - | -
+configs/pancake/flashnext-iq2_xs-updated-hip.json (preset) | on dev | file present | no | ce562cb2c | spec 220 / 222 | README-PANCAKE | - | T-991, T-994; gate verdict REJECT (T-1180)
+README-PANCAKE.md | on dev | file present | no | dc4312973 | - | - | - | v0.2.16 results T-991..T-996
+NetworkPancake research docs (24 files) | docs only, on dev history, moved out | tag archive/NetworkPancake-2026-12-02 | not ported (three-docs rule) | 093e1528c | - | - | - | -
+
+## Not ported and why
+- GR_RDNA_Q8 / GR_RDNA_A8 / GR_INJ_UP (AB1): tested, ledger result weak or inconclusive, so per owner rule listed as UNCLEAR instead of ported. A trial port was prepared (the old kernels as a separate rdna_gr_q8.cu, hc_r8 loading, dispatch on FusedGrArgs::r8_down) and dropped; the cherry-pick of ed5129de2 auto-merges native_dense.cpp, weights.hpp, verify.cpp, prefill.cpp, generate.cpp, fused_gr.cu and conflicts only in rdna_gr.cu, rdna_gr_parity.cpp, cmake, register, SETTINGS. Owner can order it later.
+- Everything else: already on dev.
