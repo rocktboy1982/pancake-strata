@@ -15122,6 +15122,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_WARM",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 578,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless nonzero (LEADS.md Part T T4): resolve every hipBLASLt tuning-table row once at start so the catalog unpack of ROCm 10.2 is not paid by the first prompt; logs the time. [engine/src/prefill/gemm.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_WARN_MISSING",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 299,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless nonzero (LEADS.md Part T T2): one stderr line for every way the hipBLASLt tuning table is silently not used and for the first 32 GEMM shapes that fall back to hipBLASEx. [engine/src/prefill/gemm.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIP_ADAPT_KERNEL_COPY",
    "backends": [
     "hip",
@@ -42675,6 +42731,34 @@
    "status": "opt-in",
    "owner": "core",
    "note": "override the #2090 host RAM reserve in MiB when sizing gfx11/gfx12 auto prompt chunks (#6687)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PREFILL_RESTORE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/arch_defaults.cpp",
+     "line": 363,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 or 2 (MOD_PLAN.md prefill regression hunt): on a discrete RDNA3 card sets the prompt switches of the old updated preset that the v0.2.23 stock preset lacks (1: PREFILL_RING 192, PF_GROUP_SCRATCH, PF_HC_REGION, QSA_ROWS, KV_PREFETCH, KV_HOST_DMA; 2: plus PROMPT_ATTN_IMMA, PF_HCDOWN); a switch you set is kept. [engine/include/strata/prefill/prefill_restore.hpp]",
    "retire_after": "",
    "retired_in": ""
   },

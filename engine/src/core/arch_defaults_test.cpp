@@ -847,5 +847,33 @@ int main() {
         CHECK(!spill_allowed(false, true));     // an integrated GPU (Strix Halo gfx1151, APUs): the same
         CHECK(!spill_allowed(true, true));
     }
+    {   // STRATA_PREFILL_RESTORE (include/strata/prefill/prefill_restore.hpp): opt-in, discrete RDNA3 only, a switch you set is kept
+        const char* keys[] = {"STRATA_PREFILL_RING", "STRATA_PF_GROUP_SCRATCH", "STRATA_PF_HC_REGION", "STRATA_QSA_ROWS", "STRATA_KV_PREFETCH",
+                              "STRATA_KV_HOST_DMA", "STRATA_PROMPT_ATTN_IMMA", "STRATA_PF_HCDOWN", "STRATA_PREFILL_RESTORE"};
+        const auto clear = [&] { for (const char* k : keys) unset(k); };
+        const auto set_n = [&] { int n = 0; for (const char* k : keys) if (std::getenv(k) != nullptr && std::strcmp(k, "STRATA_PREFILL_RESTORE") != 0) ++n; return n; };
+        clear();
+        apply_arch_defaults("gfx1100");                     // unset: not one of the eight is touched
+        CHECK(set_n() == 0);
+        put("STRATA_PREFILL_RESTORE", "0");
+        apply_arch_defaults("gfx1100");
+        CHECK(set_n() == 0);
+        put("STRATA_PREFILL_RESTORE", "1");
+        apply_arch_defaults("gfx1151", true);              // an iGPU: ignored with a line
+        CHECK(set_n() == 0);
+        apply_arch_defaults("gfx1201");
+        CHECK(set_n() == 0);
+        put("STRATA_QSA_ROWS", "0");                        // the user's own value wins
+        apply_arch_defaults("gfx1100");
+        CHECK(set_n() == 6);                                // five set + the user's QSA_ROWS
+        CHECK(std::strcmp(std::getenv("STRATA_QSA_ROWS"), "0") == 0);
+        CHECK(std::strcmp(std::getenv("STRATA_PREFILL_RING"), "192") == 0);
+        CHECK(std::getenv("STRATA_PF_HCDOWN") == nullptr);  // level 1 stops short of the two rounding switches
+        put("STRATA_PREFILL_RESTORE", "2");
+        apply_arch_defaults("gfx1100");
+        CHECK(set_n() == 8);
+        CHECK(std::strcmp(std::getenv("STRATA_PF_HCDOWN"), "1") == 0 && std::strcmp(std::getenv("STRATA_PROMPT_ATTN_IMMA"), "1") == 0);
+        clear();
+    }
     return fails ? 1 : 0;
 }

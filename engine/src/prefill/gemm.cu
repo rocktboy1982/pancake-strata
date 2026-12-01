@@ -40,6 +40,7 @@
 #include <cctype>
 #include <initializer_list>
 #include <climits>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -290,6 +291,25 @@ struct HipLtState {
     }
 };
 
+// LEADS.md Part T T2 / T4 (opt-in, default off): STRATA_HIPBLASLT_WARN_MISSING=1 says on stderr, once, every way the hipBLASLt tuning table
+// is silently not used (no file for this hipBLASLt version, off, wrong card) and the first 32 GEMM shapes that fall back to hipBLASEx.  A
+// build that moves to another ROCm (hipBLASLt 1.5.0 = 100500 on ROCm 10.2) otherwise loses up to 28% of the prompt rate without a line (T-096).
+// Unset: nothing is printed and nothing changes.
+static bool hipblaslt_warn_missing_on() {
+    static const bool v = [] { const char* e = std::getenv("STRATA_HIPBLASLT_WARN_MISSING"); return e != nullptr && e[0] != '\0' && e[0] != '0'; }();
+    return v;
+}
+static void hipblaslt_warn_missing(const std::string& why) {
+    if (hipblaslt_warn_missing_on())
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use: %s (prompt GEMMs run on hipBLASEx)\n", why.c_str());
+}
+static void hipblaslt_note_fallback(HipLtState& st, strata::prefill::hipblaslt::InputType type, int t, int n, int k, int ldy) {
+    const bool fresh = st.fallback_shapes.emplace(type, t, n, k, ldy).second;
+    if (fresh && hipblaslt_warn_missing_on() && st.fallback_shapes.size() <= 32)
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARN_MISSING: hipBLASEx fallback shape dtype=%s T=%d N=%d K=%d ldy=%d (%zu so far)\n",
+                     type == strata::prefill::hipblaslt::InputType::bf16 ? "bf16" : "f16", t, n, k, ldy, st.fallback_shapes.size());
+}
+
 struct HipLtDescriptors {
     hipblasLtMatmulDesc_t op = nullptr;
     hipblasLtMatrixLayout_t a = nullptr;
@@ -373,6 +393,9 @@ std::string own_tuning_dir() {
 #endif
 }
 
+HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
+                                       int n, int k, int ldy, float beta);
+
 std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t workspace_bytes) {
     std::string path_own;
     const char* path = std::getenv("STRATA_HIPBLASLT_TUNING");
@@ -387,7 +410,10 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
             for (const char* w : ws) if (low == w) return true;
             return false;
         };
-        if (word({"off", "0", "no", "false", "none", "disable", "disabled"})) return nullptr;   // never the packaged table
+        if (word({"off", "0", "no", "false", "none", "disable", "disabled"})) {   // never the packaged table
+            hipblaslt_warn_missing("STRATA_HIPBLASLT_TABLE is off");
+            return nullptr;
+        }
         table_forced = word({"on", "1", "yes", "true", "force", "enable", "enabled"});          // any card that has a table beside the engine
         from_package = true;                                          // the file is found below, once the card and the version are known
     }
@@ -439,7 +465,10 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         // gfx12 parts keep the opt-in STRATA_HIPBLASLT_TABLE=on rule.
         const char* off11 = std::getenv("STRATA_GFX11_DEFAULTS");
         const bool g11_auto = !(off11 != nullptr && off11[0] == '0') && strata::kernels::gfx_arch_is_gfx11_wmma(arch.c_str());
-        if (!table_forced && arch != "gfx1151" && !g11_auto) return nullptr;
+        if (!table_forced && arch != "gfx1151" && !g11_auto) {
+            hipblaslt_warn_missing(arch + " takes no packaged table by default (STRATA_HIPBLASLT_TABLE=on forces one)");
+            return nullptr;
+        }
         if (!table_forced && !cwsr_safe) {
             std::fprintf(stderr, "prefill gemm: gfx1103 hipBLASLt tuning table skipped because amdgpu.cwsr_enable is not 0 "
                                  "(#6132/#6574); add amdgpu.cwsr_enable=0 to kernel cmdline or set STRATA_HIPBLASLT_TABLE=on "
@@ -447,7 +476,10 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
             return nullptr;
         }
         const std::string dir = own_tuning_dir();
-        if (dir.empty()) return nullptr;
+        if (dir.empty()) {
+            hipblaslt_warn_missing("the engine's own tuning folder cannot be found");
+            return nullptr;
+        }
         path_own = dir + arch + "-hipblaslt-" + std::to_string(version) + ".txt";
         std::FILE* f = std::fopen(path_own.c_str(), "rb");
         if (f != nullptr) {
@@ -473,7 +505,11 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
                     }
                 }
             }
-            if (path_own.empty()) return nullptr;
+            if (path_own.empty()) {
+                hipblaslt_warn_missing("no file " + dir + arch + "-hipblaslt-" + std::to_string(version) + ".txt for this hipBLASLt version " +
+                                       std::to_string(version) + " (set STRATA_HIPBLASLT_TUNING to a table tuned on it)");
+                return nullptr;
+            }
         }
         path = path_own.c_str();
     }
@@ -488,6 +524,19 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     }
     std::fprintf(stderr, "prefill gemm: hipBLASLt tuning enabled (%zu rows, %s, version %d)\n",
                  state->table.rows().size(), arch.c_str(), version);
+    // LEADS.md Part T T4 (opt-in STRATA_HIPBLASLT_WARM=1, default off): hipBLASLt 1.5.0 (ROCm 10.2) keeps its solution catalogs compressed and unpacks
+    // them on first use, so the first prompt after a start can pay for it.  Resolve every table row once here (the same lookup a prompt GEMM does,
+    // no kernel is launched, the table and the chosen solutions are unchanged), and say how long it took.
+    if (const char* wm = std::getenv("STRATA_HIPBLASLT_WARM"); wm != nullptr && wm[0] != ' ' && wm[0] != '0') {
+        const auto t0 = std::chrono::steady_clock::now();
+        size_t resolved_rows = 0;
+        for (const auto& row : state->table.rows())
+            if (resolve_hipblaslt_algo(*state, row.type, row.t_bucket, row.n, row.k, row.ldy, 0.0f).supported) ++resolved_rows;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARM: %zu of %zu table rows resolved in %.1f ms
+", resolved_rows,
+                     state->table.rows().size(), ms);
+    }
     state->desc_cap = hipblaslt_desc_cache_cap();   // pancake STRATA_HIPBLASLT_DESC_CACHE (unset: 0, off)
     if (state->desc_cap > 0)
         std::fprintf(stderr, "prefill gemm: hipBLASLt descriptor cache on, at most %zu shapes (STRATA_HIPBLASLT_DESC_CACHE)\n",
@@ -592,12 +641,12 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     const auto resolved = resolve_hipblaslt_algo(*state, type, (int) t, (int) n, (int) k, (int) ldy, beta);
     if (!resolved.supported) {
         ++state->fallbacks;
-        state->fallback_shapes.emplace(type, (int) t, (int) n, (int) k, (int) ldy);
+        hipblaslt_note_fallback(*state, type, (int) t, (int) n, (int) k, (int) ldy);
         return false;
     }
     if (resolved.workspace_bytes > state->workspace_bytes) {
         ++state->fallbacks;
-        state->fallback_shapes.emplace(type, (int) t, (int) n, (int) k, (int) ldy);
+        hipblaslt_note_fallback(*state, type, (int) t, (int) n, (int) k, (int) ldy);
         if (std::getenv("STRATA_HIPBLASLT_VERBOSE")) {
             std::fprintf(stderr, "prefill gemm: Lt fallback; solution needs %zu workspace bytes, have %zu\n",
                          resolved.workspace_bytes, state->workspace_bytes);
@@ -640,7 +689,7 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     auto cached = mutable_state->cache.find(HipLtCallKey{type, (int) t, (int) n, (int) k, (int) ldy, beta_bits});
     if (cached != mutable_state->cache.end()) cached->second.supported = false;
     ++mutable_state->fallbacks;
-    mutable_state->fallback_shapes.emplace(type, (int) t, (int) n, (int) k, (int) ldy);
+    hipblaslt_note_fallback(*mutable_state, type, (int) t, (int) n, (int) k, (int) ldy);
     return false;
 }
 #endif
