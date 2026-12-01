@@ -474,6 +474,8 @@ bool Dflash2Drafter::bind(const WeightTable& wt, const NativeHead* head, const s
         auto on = [](const char* n) { const char* e = std::getenv(n); return e != nullptr && e[0] == '1' && e[1] == '\0'; };
         if (on("STRATA_DF2_SELQ_REUSE"))
             std::fprintf(stderr, "strata dflash2: STRATA_DF2_SELQ_REUSE=1: the selector projection reads the rows the last layer's fused kernel quantized (one launch fewer)\n");
+        if (on("STRATA_DF2_GEMM_NCOLS"))
+            std::fprintf(stderr, "strata dflash2: STRATA_DF2_GEMM_NCOLS=1: GEMM launches of fewer than 8 columns use kernels specialised on the column count (bitwise the same outputs)\n");
         if (on("STRATA_DF2_TOPK_REG"))
             std::fprintf(stderr, "strata dflash2: STRATA_DF2_TOPK_REG=1: the draft top-k runs with its candidates in registers (bitwise the same output)\n");
     }

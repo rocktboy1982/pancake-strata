@@ -74,10 +74,10 @@ __device__ __forceinline__ void df2_topk_step3(float& bv, int& bi, int& bp) {
     if (ov > bv || (ov == bv && oi < bi)) { bv = ov; bi = oi; bp = op; }
 }
 
-template <int R, typename SegT>
-__device__ __forceinline__ void df2_reduce_store_cols(float (&acc)[R][8], int lane, int ncols, const SegT& sg, int row_base) {
+template <int R, int NC = 8, typename SegT>
+__device__ __forceinline__ void df2_reduce_store_cols(float (&acc)[R][NC], int lane, int ncols, const SegT& sg, int row_base) {
 #pragma unroll
-    for (int c = 0; c < 8; ++c) {
+    for (int c = 0; c < NC; ++c) {
         if (c >= ncols) break;
         float vr[R];
 #pragma unroll
@@ -892,7 +892,7 @@ __global__ void __launch_bounds__(WARPS * 32) gemm8_kernel(Df2Segs segs, const i
 // the arithmetic of gemm8_kernel (lane l's partial sums run over the same steps in the same order, the same shuffle tree), so the result is bitwise the same;
 // what changes is the number of warps in flight: the small matrices (fc 2560 rows = 320 groups, the 640-row convolution kernels) fill only a third of the
 // card with one warp per group, and a warp that waits for its 4 KB step per row stalls the group.
-template <int WARPS, int R, int UNR>
+template <int WARPS, int R, int UNR, int NCOLS = 8>
 __global__ void __launch_bounds__(WARPS * 32) gemm_rows_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const float* __restrict__ xd, int n_in, int ncols) {
     constexpr int SUBS = 8 / R;
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
@@ -904,11 +904,11 @@ __global__ void __launch_bounds__(WARPS * 32) gemm_rows_kernel(Df2Segs segs, con
     const int4* wq = reinterpret_cast<const int4*>(sg.q + (size_t) row0 * n_in) + lane + sub * R * 32;
     const __half* wd = sg.d + (size_t) row0 * nb + (lane >> 1) + sub * R * 16;
     const int4* xv = reinterpret_cast<const int4*>(xq) + lane;
-    float acc[R][8];
+    float acc[R][NCOLS];
 #pragma unroll
     for (int r = 0; r < R; ++r)
 #pragma unroll
-        for (int c = 0; c < 8; ++c) acc[r][c] = 0.0f;
+        for (int c = 0; c < NCOLS; ++c) acc[r][c] = 0.0f;
 #pragma unroll UNR
     for (int st = 0; st < steps; ++st) {
         int4 w[R];
@@ -918,11 +918,11 @@ __global__ void __launch_bounds__(WARPS * 32) gemm_rows_kernel(Df2Segs segs, con
             w[r] = wq[(size_t) st * 256 + r * 32];
             dw[r] = __half2float(wd[(size_t) st * 128 + r * 16]);
         }
-        float xs[8];
+        float xs[NCOLS];
 #pragma unroll
-        for (int c = 0; c < 8; ++c) xs[c] = xd[(size_t) c * nb + st * 16 + (lane >> 1)];
+        for (int c = 0; c < NCOLS; ++c) xs[c] = xd[(size_t) c * nb + st * 16 + (lane >> 1)];
 #pragma unroll
-        for (int c = 0; c < 8; ++c) {
+        for (int c = 0; c < NCOLS; ++c) {
             const int4 x = xv[(size_t) c * (n_in / 16) + st * 32];
 #pragma unroll
             for (int r = 0; r < R; ++r) {
@@ -934,7 +934,7 @@ __global__ void __launch_bounds__(WARPS * 32) gemm_rows_kernel(Df2Segs segs, con
             }
         }
     }
-    df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
+    df2_reduce_store_cols<R, NCOLS>(acc, lane, ncols, sg, row0 + sub * R);
 }
 
 // ---- Q4_0 variant of the same GEMM (opt-in drafter pack, dtype "q4_0"; a weight is 4 bits, the activations stay int8)
@@ -996,7 +996,7 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_kernel(Df2Segs segs, const i
 // The Q4_0 GEMM with R rows a warp (R = 4, 2, 1) instead of 8, as gemm_rows_kernel is to gemm8_kernel: a group of 8 rows is shared by 8 / R warps, each reading only its
 // rows' nibbles and scales; every output keeps the arithmetic of gemm4_kernel (same steps in the same order per lane, the same xsum and shuffle tree), so the result is bitwise
 // the same.  The activations' per-column sum is recomputed by each of the group's warps (4 dp4a a column and step).
-template <int WARPS, int R, int UNR>
+template <int WARPS, int R, int UNR, int NCOLS = 8>
 __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const float* __restrict__ xd, int n_in, int ncols) {
     constexpr int SUBS = 8 / R;
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
@@ -1008,11 +1008,11 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, co
     const uint2* wq = reinterpret_cast<const uint2*>(sg.q + (size_t) row0 * (n_in / 2)) + lane + sub * R * 32;
     const __half* wd = sg.d + (size_t) row0 * nb + (lane >> 1) + sub * R * 16;
     const int4* xv = reinterpret_cast<const int4*>(xq) + lane;
-    float acc[R][8];
+    float acc[R][NCOLS];
 #pragma unroll
     for (int r = 0; r < R; ++r)
 #pragma unroll
-        for (int c = 0; c < 8; ++c) acc[r][c] = 0.0f;
+        for (int c = 0; c < NCOLS; ++c) acc[r][c] = 0.0f;
 #pragma unroll UNR
     for (int st = 0; st < steps; ++st) {
         int4 w[R];
@@ -1023,11 +1023,11 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, co
             w[r] = make_int4((int) (raw.x & 0x0F0F0F0Fu), (int) ((raw.x >> 4) & 0x0F0F0F0Fu), (int) (raw.y & 0x0F0F0F0Fu), (int) ((raw.y >> 4) & 0x0F0F0F0Fu));
             dw[r] = __half2float(wd[(size_t) st * 128 + r * 16]);
         }
-        float xs[8];
+        float xs[NCOLS];
 #pragma unroll
-        for (int c = 0; c < 8; ++c) xs[c] = xd[(size_t) c * nb + st * 16 + (lane >> 1)];
+        for (int c = 0; c < NCOLS; ++c) xs[c] = xd[(size_t) c * nb + st * 16 + (lane >> 1)];
 #pragma unroll
-        for (int c = 0; c < 8; ++c) {
+        for (int c = 0; c < NCOLS; ++c) {
             const int4 x = xv[(size_t) c * (n_in / 16) + st * 32];
             int xsum = STRATA_DP4A(0x01010101, x.x, 0);
             xsum = STRATA_DP4A(0x01010101, x.y, xsum);
@@ -1043,7 +1043,7 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, co
             }
         }
     }
-    df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
+    df2_reduce_store_cols<R, NCOLS>(acc, lane, ncols, sg, row0 + sub * R);
 }
 
 // Clean-room MIT sm_80+ INT8 Tensor Core DFlash2 GEMM (Ampere RTX 3090 + Blackwell RTX 5090 / PRO 5000).
@@ -1889,6 +1889,28 @@ static int df2_q4_auto(int rows) {
 #ifndef DF2_Q4_AUTO
 #define DF2_Q4_AUTO(rows) df2_q4_auto(rows)
 #endif
+// STRATA_DF2_GEMM_NCOLS=1 (default off; LEADS.md Part Z2 S6 rank 4; the NCOLS idea of bsorensen110 13989903e8, MIT, applied to the rows kernels the Q4_0 pack and the generic table pick): a launch of
+// fewer than 8 columns (the context update of n < 8 rows, the candidate selector's projection, a window with fewer drafts) uses a kernel that holds and computes only its columns:
+// fewer registers and dp4a, no reads of the unused activation columns.  Every column keeps its arithmetic (the same steps, the same order, the same shuffle tree), so the outputs are
+// bitwise the same (dflash2_small_bench compares them).  Only the variants the tables pick on gfx11 / gfx12 and the generic rows table are specialised (the others keep 8 columns).
+static int g_gemm_ncols = -1;   // -1: from the variable (read once), 0 / 1: a test's choice
+void df2_gemm_ncols(int v) { g_gemm_ncols = v; }
+static bool df2_gemm_ncols_on() {
+    static const bool env = [] { const char* e = std::getenv("STRATA_DF2_GEMM_NCOLS"); return e != nullptr && e[0] == '1' && e[1] == '\0'; }();
+    return g_gemm_ncols >= 0 ? g_gemm_ncols == 1 : env;
+}
+template <int W, int R, int U>
+static bool launch_rows_nc(bool q4, int rows, cudaStream_t st, const Df2Segs& segs, const int8_t* xqp, const float* xd, int n_in, int ncols) {
+    const unsigned grid = (unsigned) ((rows / 8) * (8 / R) / W);
+#define DF2_NC_CASE(NC) case NC: if (q4) gemm4_rows_kernel<W, R, U, NC><<<grid, W * 32, 0, st>>>(segs, xqp, xd, n_in, ncols); \
+                                 else gemm_rows_kernel<W, R, U, NC><<<grid, W * 32, 0, st>>>(segs, xqp, xd, n_in, ncols); return true;
+    switch (ncols) {
+        DF2_NC_CASE(1) DF2_NC_CASE(2) DF2_NC_CASE(3) DF2_NC_CASE(4) DF2_NC_CASE(5) DF2_NC_CASE(6) DF2_NC_CASE(7)
+        default: return false;
+    }
+#undef DF2_NC_CASE
+}
+
 void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_in, int ncols, void* stream) {
     if (n < 1 || n > 3 || n_in % 512 != 0 || ncols < 1) throw std::invalid_argument("df2_gemm: unsupported shape");
     Df2Segs segs;
@@ -1964,6 +1986,13 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
     if (mats[0].q4) {   // the Q4_0 pack: 4 warps a block when the rows allow, else 2; the rows-a-warp variants (bitwise the same results) by matrix size
         static const int tune4 = [] { const char* e = std::getenv("STRATA_DF2_GEMM4"); return e ? std::atoi(e) : 0; }();   // 0: the table; 1: 8 rows a warp as before; 10 and up: that variant for every matrix (bench / A/B)
         int v4 = g_gemm_variant != 0 ? g_gemm_variant : tune4 >= 10 ? tune4 : tune4 != 0 ? 1 : DF2_Q4_AUTO(rows);
+        if (ncols < 8 && df2_gemm_ncols_on()) {   // STRATA_DF2_GEMM_NCOLS: the picks of df2_q4_auto, specialised on the column count
+            bool done = false;
+            if (v4 == 31) done = launch_rows_nc<1, 1, 1>(true, rows, st, segs, xqp, xd, n_in, ncols);
+            else if (v4 == 26) done = launch_rows_nc<2, 2, 1>(true, rows, st, segs, xqp, xd, n_in, ncols);
+            else if (v4 == 17) done = launch_rows_nc<2, 2, 2>(true, rows, st, segs, xqp, xd, n_in, ncols);
+            if (done) { check("gemm4_nc"); return; }
+        }
 #define DF2_ROWS4_CASE(V, W, R, U) case V: gemm4_rows_kernel<W, R, U><<<(rows / 8) * (8 / R) / W, W * 32, 0, st>>>(segs, xqp, xd, n_in, ncols); break;
         switch (v4) {
             DF2_ROWS4_CASE(10, 4, 4, 2)
@@ -2017,6 +2046,13 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
                         : rows <= 3072      ? 13
                         : rows >= 15000     ? 10
                                             : (rows % 32 == 0 ? 1 : 2);
+    if (ncols < 8 && df2_gemm_ncols_on()) {   // STRATA_DF2_GEMM_NCOLS: the rows table's picks, specialised on the column count
+        bool done = false;
+        if (variant == 20) done = launch_rows_nc<4, 1, 8>(false, rows, st, segs, xqp, xd, n_in, ncols);
+        else if (variant == 13) done = launch_rows_nc<8, 2, 2>(false, rows, st, segs, xqp, xd, n_in, ncols);
+        else if (variant == 10) done = launch_rows_nc<4, 4, 2>(false, rows, st, segs, xqp, xd, n_in, ncols);
+        if (done) { check("gemm8_nc"); return; }
+    }
 #define DF2_ROWS_CASE(V, W, R, U) case V: gemm_rows_kernel<W, R, U><<<(rows / 8) * (8 / R) / W, W * 32, 0, st>>>(segs, xqp, xd, n_in, ncols); break;
     switch (variant) {
         DF2_ROWS_CASE(10, 4, 4, 2)

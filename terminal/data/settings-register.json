@@ -6352,6 +6352,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DF2_GEMM_NCOLS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/dflash2.cu",
+     "line": 1899,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part Z2 S6 rank 4; the NCOLS idea of bsorensen110 13989903e8, MIT): DFlash2 GEMM launches of fewer than 8 columns take rows kernels specialised on the column count (the Q4_0 pack's picks on gfx11 / gfx12 and the generic rows table), bitwise the same outputs (dflash2_small_bench checks). [engine/src/kernels/cuda/dflash2.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DF2_GEMM_TC",
    "backends": [
     "cuda-hip"
