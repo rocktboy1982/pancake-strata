@@ -10,7 +10,9 @@
 //   0  one cudaMemcpyAsync per blob: exactly the loop the engine always ran
 //   1  cudaMemcpyBatchAsync (CUDA 13+, groups of 2..128), the copies in any order, the batch in the stream's
 //   2  as 1, plus CUDA 13.4's cudaMemcpyFlagPreferOverlapWithCompute (a hint)
-// Every other build (HIP, CUDA before 13) and every single copy or group over 128 takes the loop.  A batch the
+//   3  HIP only: as 1 with hipMemcpyFlagExtPreferCE (HIP 10.x: prefer the copy engine over a blit kernel)
+// HIP (MOD_PLAN.md section 5 item 15): with HIP 7.15 or later (ROCm 10), modes 1..3 submit the group as one hipMemcpyBatchAsync; before, a HIP
+// build took the loop in every mode.  Every other build (CUDA before 13, an older HIP) and every single copy or group over 128 takes the loop.  A batch the
 // runtime refuses is redone as the loop (with one warning), never dropped: readiness is signalled only for
 // uploads that were submitted.
 #include <cuda_runtime.h>
@@ -92,6 +94,35 @@ inline cudaError_t copy_blobs(void* const* dst, const void* const* src, const si
             }
             (void) cudaGetLastError();
         }
+    }
+#elif defined(STRATA_USE_HIP) && defined(HIP_VERSION) && HIP_VERSION >= 71500000
+    constexpr size_t cap = 128;
+    if (batch_mode != 0 && n > 1 && n <= cap) {
+        void* ds[cap];
+        void* ss[cap];
+        size_t sz[cap];
+        for (size_t i = 0; i < n; ++i) { ds[i] = dst[i]; ss[i] = const_cast<void*>(src[i]); sz[i] = bytes[i]; }
+        hipMemcpyAttributes attr{};
+        attr.srcAccessOrder = hipMemcpySrcAccessOrderStream;
+        if (batch_mode == 2) attr.flags = (unsigned int) hipMemcpyFlagPreferOverlapWithCompute;
+        if (batch_mode == 3) attr.flags = 0x100u;   // hipMemcpyFlagExtPreferCE (HIP 10.x)
+        size_t attr_idx = 0, fail_idx = 0;
+        const hipError_t e = hipMemcpyBatchAsync(ds, ss, sz, n, &attr, &attr_idx, 1, &fail_idx, stream);
+        static bool said = false;
+        if (e == hipSuccess) {
+            if (!said) {
+                said = true;
+                std::fprintf(stderr, "strata: STRATA_DMA_BATCH=%d: the expert uploads of a window go as one hipMemcpyBatchAsync (HIP %d.%d)\n", batch_mode,
+                             HIP_VERSION_MAJOR, HIP_VERSION_MINOR);
+            }
+            return cudaSuccess;
+        }
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            std::fprintf(stderr, "strata: hipMemcpyBatchAsync failed (%s); the uploads go one copy at a time\n", hipGetErrorString(e));
+        }
+        (void) hipGetLastError();
     }
 #else
     (void) batch_mode;

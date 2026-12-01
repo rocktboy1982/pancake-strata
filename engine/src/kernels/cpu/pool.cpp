@@ -1271,11 +1271,13 @@ void ExpertPool::wait_done(int n) {
     }
 }
 
-void ExpertPool::native_rows(int e, int r0, int r1) {
-    // the native row phases' work for expert `e` of the batch, rows [r0, r1) of its gate/up (mode 5) or down (mode 6)
+void ExpertPool::native_rows_ph(int e, int r0, int r1, bool down) {
+    // the native row phases' work for expert `e` of the batch, rows [r0, r1) of its gate/up (mode 5) or down (mode 6); `down` says which
+    if (r1 <= r0) return;
+    const bool gu_phase = !down;
     SplitBufMulti& sb = split_multi_[(size_t) e];
     const NativeFmt* const nfmt = mjobs_[e].fmt != nullptr ? mjobs_[e].fmt : nfmt_;   // 149-cold: same types and rows
-    if (mode_ == 5 && q2_native_kernels(nfmt->gu_type)) {
+    if (gu_phase && q2_native_kernels(nfmt->gu_type)) {
         // a native Q2_0 pack: gate and up rows on the Q2_0 kernels, then SwiGLU
         thread_local float gbuf[MAXT][FF], ubuf[MAXT][FF];
         float* gp[MAXT];
@@ -1287,7 +1289,7 @@ void ExpertPool::native_rows(int e, int r0, int r1) {
         for (int t = 0; t < mjobs_[e].nt; ++t)
             for (int r = r0; r < r1; ++r)
                 sb.ff[t][r] = (gbuf[t][r] / (1.f + std::exp(-gbuf[t][r]))) * ubuf[t][r];
-    } else if (mode_ == 5) {
+    } else if (gu_phase) {
         float* ff[MAXT];
         for (int t = 0; t < mjobs_[e].nt; ++t) ff[t] = sb.ff[t];
         if (narithmetic_ == NativeArithmetic::WindowInvariant)
@@ -1311,6 +1313,11 @@ void ExpertPool::native_rows(int e, int r0, int r1) {
 }
 
 void ExpertPool::drain(int id, ExpertScratch& scratch, uint32_t epoch) {
+    if (per_worker_ && mode_ == 10) {   // STRATA_POOL_STATIC_ROWS: this thread's slice of the layer call, the host's too (id < 0)
+        static_rows_task(sr_slice_of_[(size_t) (id < 0 ? n_ : id)]);
+        done_.fetch_add(1, std::memory_order_release);
+        return;
+    }
     if (per_worker_) {   // task j on worker j, once per batch; the host has none (it never calls this for such a batch)
         if (id < 0 || id >= n_) return;
         wstate_[(size_t) id].store(id, std::memory_order_relaxed);
@@ -1474,7 +1481,7 @@ void ExpertPool::run_phase(int mode, int n_tasks, bool per_worker) {
     per_worker_ = per_worker;
     if (dg) dg_pub_ns_.store(now_ns(), std::memory_order_relaxed);   // before the publish: the workers' wake starts here
     const uint32_t e = begin_batch(n_tasks);
-    if (host_works_ && !per_worker) drain(-1, host_scratch_, e);
+    if (host_works_ && (!per_worker || mode == 10)) drain(-1, host_scratch_, e);
     wait_done(n_tasks);
     const int64_t dg_c = dg ? now_ns() : 0;
     wait_parked("after a phase");
@@ -1565,6 +1572,20 @@ void ExpertPool::run_split_multi_native(const NativeFmt& f, ExpertJobMulti* jobs
         mjobs_ = jobs + b0;
         nfmt_ = &f;
         narithmetic_ = arithmetic;
+        if (sr_mode_ != 0 && numa_n_ == 0 && n_ > 1) {
+            // STRATA_POOL_STATIC_ROWS: the whole layer call as one batch of fixed row slices, one task per thread (static_rows_task)
+            sr_nb_ = nb;
+            for (int e = 0; e < nb; ++e) {
+                dep_[(size_t) e].gu_left.store(sr_gsize_[(size_t) (e % sr_groups_)], std::memory_order_relaxed);
+                dep_[(size_t) e].quant.store(0, std::memory_order_relaxed);
+            }
+            const auto a = std::chrono::steady_clock::now();
+            run_phase(10, (int) sr_slice_of_.size(), true);
+            const auto b = std::chrono::steady_clock::now();
+            ms_multi_gu += std::chrono::duration<double, std::milli>(b - a).count();
+            if (diag_pool_on()) ++dg_batches_;
+            continue;
+        }
         if (dep_on_ && !static_slices_ && numa_n_ == 0 && n_ > 1 && !q2_native_kernels(f.gu_type) && !q2_native_kernels(f.d_type)) {
             // BW-G (STRATA_POOL_DEP=1): the whole layer call as one batch, no barrier between the phases (DepExpert, pool.hpp)
             const int per_phase = phase_tasks((int64_t) nb * f.n_ff);
@@ -1614,6 +1635,119 @@ void ExpertPool::run_split_multi_native(const NativeFmt& f, ExpertJobMulti* jobs
         for (int e = 0; e < n; ++e) dg_entries_ += jobs[e].nt;
         dg_run_ns_ += std::chrono::duration_cast<std::chrono::nanoseconds>(t_end - t0).count();
         if (dg_calls_ % 2000 == 0) diag_pool_print("running");
+    }
+}
+
+// The L3 cache group (a CCD on Zen) of a logical cpu: sysfs cache/index3/id on Linux, -1 when it is not known (and always elsewhere).
+static int l3_group_of_cpu(int cpu) {
+#if defined(__linux__)
+    if (cpu < 0) return -1;
+    char path[512];
+    std::snprintf(path, sizeof path, "%s/devices/system/cpu/cpu%d/cache/index3/id", sysfs_root().c_str(), cpu);
+    std::FILE* f = std::fopen(path, "r");
+    if (f == nullptr) return -1;
+    int id = -1;
+    if (std::fscanf(f, "%d", &id) != 1) id = -1;
+    std::fclose(f);
+    return id;
+#else
+    (void) cpu;
+    return -1;
+#endif
+}
+
+bool ExpertPool::set_static_rows(int mode, int test_groups) {
+    sr_mode_ = 0;
+    if (mode <= 0 || numa_n_ != 0 || n_ < 2) return false;
+    const int threads = n_ + (host_works_ ? 1 : 0);   // thread t < n_: worker t; t == n_: the host
+    std::vector<int> cpu((size_t) threads, -1), l3((size_t) threads, -1);
+    for (int t = 0; t < threads; ++t) {
+        int c = -1;
+        if (pinned_) c = t == n_ ? topo_.host_core : t < (int) topo_.worker_cores.size() ? topo_.worker_cores[(size_t) t] : -1;
+        cpu[(size_t) t] = c;
+        l3[(size_t) t] = l3_group_of_cpu(c);
+    }
+    // slice order: thread order (mode 1), or (L3 group, cpu, thread) so adjacent slices share a CCD (modes 2, 3)
+    std::vector<int> order((size_t) threads);
+    for (int t = 0; t < threads; ++t) order[(size_t) t] = t;
+    if (mode >= 2)
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            if (l3[(size_t) a] != l3[(size_t) b]) return l3[(size_t) a] < l3[(size_t) b];
+            return cpu[(size_t) a] < cpu[(size_t) b];
+        });
+    sr_slice_of_.assign((size_t) threads, 0);
+    sr_cpu_.assign((size_t) threads, -1);
+    for (int p = 0; p < threads; ++p) {
+        sr_slice_of_[(size_t) order[(size_t) p]] = p;
+        sr_cpu_[(size_t) p] = cpu[(size_t) order[(size_t) p]];
+    }
+    // groups (mode 3): the distinct L3 ids when every thread has one, else one group; a test can force the count
+    sr_group_.assign((size_t) threads, 0);
+    sr_groups_ = 1;
+    if (mode >= 3) {
+        if (test_groups > 1) {
+            sr_groups_ = (std::min)(test_groups, threads);
+            for (int p = 0; p < threads; ++p) sr_group_[(size_t) p] = p * sr_groups_ / threads;
+        } else if (std::none_of(l3.begin(), l3.end(), [](int g) { return g < 0; })) {
+            std::vector<int> ids(l3.begin(), l3.end());
+            std::sort(ids.begin(), ids.end());
+            ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+            sr_groups_ = (int) ids.size();
+            for (int p = 0; p < threads; ++p)
+                sr_group_[(size_t) p] = (int) (std::lower_bound(ids.begin(), ids.end(), l3[(size_t) order[(size_t) p]]) - ids.begin());
+        }
+    }
+    sr_gsize_.assign((size_t) sr_groups_, 0);
+    sr_idx_.assign((size_t) threads, 0);
+    for (int p = 0; p < threads; ++p) sr_idx_[(size_t) p] = sr_gsize_[(size_t) sr_group_[(size_t) p]]++;
+    sr_mode_ = mode;
+    return true;
+}
+
+std::string ExpertPool::static_rows_line() const {
+    if (sr_mode_ == 0) return "off";
+    std::string s = "mode " + std::to_string(sr_mode_) + ", " + std::to_string(sr_slice_of_.size()) + " slices (" + std::to_string(n_) + " workers" +
+                    (host_works_ ? " + the host" : "") + "), " + std::to_string(sr_groups_) + " group(s) of";
+    for (int g : sr_gsize_) s += " " + std::to_string(g);
+    s += "; cpus in slice order:";
+    for (int c : sr_cpu_) s += " " + std::to_string(c);
+    return s;
+}
+
+// The intermediate of expert e of the current native batch -> its down-projection activations (what the two-phase call's host does between the phases).
+void ExpertPool::quant_expert(int e) {
+    const NativeFmt& f = *nfmt_;
+    SplitBufMulti& sb = split_multi_[(size_t) e];
+    for (int t = 0; t < mjobs_[e].nt; ++t) {
+        if (q2_native_kernels(f.d_type)) act_quant_any(sb.ff[t], FF, sb.a2[t]);
+        else native_quant_h(f, sb.ff[t], sb.hq[t]);
+    }
+}
+
+// One thread's slice of a STRATA_POOL_STATIC_ROWS batch (mode 10): its gate/up rows of every expert of its group, the quantization of the experts whose last gate/up
+// rows it finished, then its down rows of those experts as each becomes ready.  A thread waits only for a quantization that a running thread is about to do (every thread
+// runs all its gate/up work first and never waits during it), so there is no cycle.
+void ExpertPool::static_rows_task(int slice) {
+    const NativeFmt& f = *nfmt_;
+    const int G = sr_groups_, g = sr_group_[(size_t) slice], gi = sr_idx_[(size_t) slice], gs = sr_gsize_[(size_t) g];
+    const int gu0 = (int) ((int64_t) f.n_ff * gi / gs), gu1 = (int) ((int64_t) f.n_ff * (gi + 1) / gs);
+    const int d0 = (int) ((int64_t) f.n_embd * gi / gs), d1 = (int) ((int64_t) f.n_embd * (gi + 1) / gs);
+    for (int e = g; e < sr_nb_; e += G) {
+        native_rows_ph(e, gu0, gu1, false);
+        // acq_rel: the thread that sees the count reach 0 has seen every other thread's gate/up rows of this expert
+        if (dep_[(size_t) e].gu_left.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+            quant_expert(e);
+            dep_[(size_t) e].quant.store(2, std::memory_order_release);
+        }
+    }
+    for (int e = g; e < sr_nb_; e += G) {
+        DepExpert& d = dep_[(size_t) e];
+        // a short spin, then yields: when the thread that quantizes this expert shares its core with another job, the wait must not hold the core
+        for (uint32_t spins = 0; d.quant.load(std::memory_order_acquire) != 2; ++spins) {
+            if (spins < 4096u) strata_cpu_pause();
+            else std::this_thread::yield();
+        }
+        native_rows_ph(e, d0, d1, true);
     }
 }
 

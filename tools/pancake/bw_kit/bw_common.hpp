@@ -1,4 +1,4 @@
-// tools/pancake/bw_kit/bw_common.hpp - shared helpers of the bandwidth measurement kit (MOD_PLAN.md section 5 item 61):
+// tools/pancake/bw_kit/bw_common.hpp - shared helpers of the bandwidth measurement kit (MOD_PLAN.md section 5 item 15):
 // pinned threads on a Zen 3 layout (SMT sibling of cpu i is cpu i + smt_stride, a CCD is `cores / ccds` physical cores), page-size controlled
 // allocation (2 MiB huge pages through madvise or 4 KiB), a spin barrier, a read-only streaming loop with a prefetch distance.
 // Header only, no dependency beyond the C++17 library, so the HIP programs of the kit include it as well.

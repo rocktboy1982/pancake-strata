@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/pancake/bw_kit/run_bw_kit.sh - the bandwidth measurement kit (MOD_PLAN.md section 5 item 61), run by the BOX agent on an IDLE box (engine stopped, no
+# tools/pancake/bw_kit/run_bw_kit.sh - the bandwidth measurement kit (MOD_PLAN.md section 5 item 15), run by the BOX agent on an IDLE box (engine stopped, no
 # build, no other GPU or CPU job).  Standalone benchmarks: no model is loaded.
 #
 #   bash tools/pancake/bw_kit/run_bw_kit.sh OUTDIR [BUILD_DIR] [STAGES]
@@ -79,10 +79,10 @@ if have p; then
   first=1
   for sdma in 1 0; do
     # (c) size sweep, 4 KiB .. 1 GiB (step x4), all host kinds, 1/2/4 streams, both directions
-    HSA_ENABLE_SDMA=$sdma "$BIN/pcie_bw" --mode sizes --dir h2d,d2h --host hostalloc,reg2m,reg4k,pageable --streams 1,2,4 --min 4096 --max 1073741824 --total-mib 1024 --reps 5 > "$OUT/.sizes.$sdma"
+    HSA_ENABLE_SDMA=$sdma "$BIN/pcie_bw" --mode sizes --dir h2d,d2h --host engine,hostalloc,reg2m,reg4k,pageable --streams 1,2,4 --min 4096 --max 1073741824 --total-mib 1024 --reps 5 > "$OUT/.sizes.$sdma"
     # the slot pattern, with and without a concurrent compute / VRAM kernel (loop variants only here; the batch variants are stage b)
     for comp in none alu vram; do
-      HSA_ENABLE_SDMA=$sdma "$BIN/pcie_bw" --mode slots --variants loop1,loop2,loop4,contig,gather --compute $comp --n-slots 1,2,4,8,16 --iters 400 > "$OUT/.slots.$sdma.$comp"
+      HSA_ENABLE_SDMA=$sdma "$BIN/pcie_bw" --mode slots --variants loop1,loop2,loop4,contig,gather --compute $comp --n-slots 1,2,4,8,16 --iters 400 --check 1 > "$OUT/.slots.$sdma.$comp"
     done
     for f in "$OUT/.sizes.$sdma" "$OUT"/.slots.$sdma.*; do
       if [ "$first" = 1 ]; then head -1 "$f" > "$OUT/pcie_sizes.tsv"; cp "$OUT/pcie_sizes.tsv" "$OUT/pcie_slots.tsv"; first=0; fi
@@ -100,7 +100,7 @@ if have b; then
     : > "$OUT/pcie_batch.tsv"
     for sdma in 1 0; do
       for comp in none alu; do
-        HSA_ENABLE_SDMA=$sdma "$BIN/pcie_bw_batch" --mode slots --variants loop1,batch,batch-ce,batch-ovl,contig --compute $comp --n-slots 1,4,8,16 --iters 400 > "$OUT/.b.tsv"
+        HSA_ENABLE_SDMA=$sdma "$BIN/pcie_bw_batch" --mode slots --variants loop1,batch,batch-ce,batch-ovl,contig --compute $comp --n-slots 1,4,8,16 --iters 400 --check 1 > "$OUT/.b.tsv"
         if [ ! -s "$OUT/pcie_batch.tsv" ]; then head -1 "$OUT/.b.tsv" > "$OUT/pcie_batch.tsv"; fi
         tail -n +2 "$OUT/.b.tsv" >> "$OUT/pcie_batch.tsv"
       done

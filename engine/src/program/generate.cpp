@@ -10569,13 +10569,29 @@ int main(int argc, char** argv) {
     // STRATA_L3_PF=1 (opt-in): static row slices per worker, and after each layer the workers read the next layer's
     // likely non-resident experts (its router on this layer's input, the top STRATA_L3_PF_TOP by votes, default 4) into
     // their caches while the GPU works.  STRATA_POOL_STATIC=1: the static slices alone (an A/B arm).
+    // STRATA_POOL_STATIC_ROWS=1|2|3 (opt-in, MOD_PLAN.md section 5 item 15): a native layer call as ONE batch with a fixed row slice per thread (the host thread
+    // included), no claim counter, no barrier between the gate/up and the down rows (ExpertPool::set_static_rows); it takes the place of STRATA_POOL_STATIC /
+    // STRATA_L3_PF's slices, which it does not combine with.  Same bits as the default schedule (pool_static_rows_test).
+    bool sr_on = false;
+    {
+        const char* sr_env = std::getenv("STRATA_POOL_STATIC_ROWS");
+        const int sr_mode = sr_env != nullptr && sr_env[0] != '\0' ? std::atoi(sr_env) : 0;
+        if (sr_mode > 0) {
+            if (!o.no_pool && strata::kernels::cpu::expert_layout().native) sr_on = pool.set_static_rows(sr_mode);
+            std::fprintf(stderr, "strata generate: expert pool: STRATA_POOL_STATIC_ROWS=%d %s%s\n", sr_mode,
+                         sr_on ? "on: " : "off (needs a native pack, the pool, one NUMA node and 2 or more workers)",
+                         sr_on ? pool.static_rows_line().c_str() : "");
+            if (sr_on && (std::getenv("STRATA_POOL_STATIC") != nullptr || std::getenv("STRATA_L3_PF") != nullptr))
+                std::fprintf(stderr, "strata generate: expert pool: STRATA_POOL_STATIC / STRATA_L3_PF are ignored while STRATA_POOL_STATIC_ROWS is on\n");
+        }
+    }
     {
         const char* pf_env = std::getenv("STRATA_L3_PF");
         const char* st_env = std::getenv("STRATA_POOL_STATIC");
         size_t fb_pf = 0, tb_pf = 0;
         if (cudaMemGetInfo(&fb_pf, &tb_pf) != cudaSuccess) { (void) cudaGetLastError(); tb_pf = 0; }
-        const bool want_pf = strata::core::l3_pf_auto_default(pf_env, (uint64_t) tb_pf, xcache.slots(), g.n_layers * g.n_expert, pool.workers());
-        const bool want_static = want_pf || (st_env != nullptr && std::atoi(st_env) != 0);
+        const bool want_pf = !sr_on && strata::core::l3_pf_auto_default(pf_env, (uint64_t) tb_pf, xcache.slots(), g.n_layers * g.n_expert, pool.workers());
+        const bool want_static = !sr_on && (want_pf || (st_env != nullptr && std::atoi(st_env) != 0));
         if (want_static && !o.no_pool && strata::kernels::cpu::expert_layout().native) {
             pool.set_static_slices(true);
             std::fprintf(stderr, "strata generate: expert pool: static row slices %s\n",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""analyze_bw.py - summary of the bandwidth measurement kit (MOD_PLAN.md section 5 item 61).
+"""analyze_bw.py - summary of the bandwidth measurement kit (MOD_PLAN.md section 5 item 15).
 
     python3 tools/pancake/bw_kit/analyze_bw.py OUTDIR [--dram-ceiling 51.2] [--pcie-ceiling 28.0] [--pcie-raw 31.5]
 
@@ -224,7 +224,7 @@ def pcie(d):
             # per-copy latency model on pinned memory, one stream: time = a + bytes / bw, fitted on the small sizes
             for sdma in sorted({x["sdma"] for x in rd}):
                 pts = [(int(x["copy_bytes"]), int(x["copy_bytes"]) / (fnum(x["gbs_median"]) * 1e3)) for x in rd
-                       if x["sdma"] == sdma and x["host_kind"] == "hostalloc" and x["streams"] == "1" and fnum(x["gbs_median"]) > 0]   # (bytes, us)
+                       if x["sdma"] == sdma and x["host_kind"] == "engine" and x["streams"] == "1" and fnum(x["gbs_median"]) > 0]   # (bytes, us)
                 if len(pts) >= 4:
                     xs = [p[0] for p in pts]
                     ys = [p[1] for p in pts]
@@ -234,11 +234,11 @@ def pcie(d):
                     if den > 0:
                         slope = sum((x - mx_) * (y - my_) for x, y in zip(xs, ys)) / den
                         icpt = my_ - slope * mx_
-                        say("  fit (pinned hostalloc, 1 stream, sdma=%s): %.1f us fixed per copy + %.3f us/MB = %.1f GB/s asymptotic; a 1,356,800 B slot: %.0f us (%.1f GB/s effective)" %
-                            (sdma, icpt, slope * 1e6, 1e3 / (slope * 1e6) if slope > 0 else 0, icpt + slope * 1356800, 1356800 / ((icpt + slope * 1356800) * 1e3)))
+                        say("  fit (engine-kind pinned, 1 stream, sdma=%s): %.1f us fixed per copy + %.3f us/MB = %.1f GB/s asymptotic; a 1,408,000 B slot: %.0f us (%.1f GB/s effective)" %
+                            (sdma, icpt, slope * 1e6, 1e3 / (slope * 1e6) if slope > 0 else 0, icpt + slope * 1408000, 1408000 / ((icpt + slope * 1408000) * 1e3)))
     s = [x for x in rows(os.path.join(d, "pcie_slots.tsv")) if x.get("status") == "ok"]
     if s:
-        section("(C) the engine's expert-slot pattern: n copies of one blob (1,356,800 B default) per window, wait for all")
+        section("(C) the engine's expert-slot pattern: n copies of one blob (1,408,000 B default) per window, wait for all")
         for comp in sorted({x["compute"] for x in s}):
             for sdma in sorted({x["sdma"] for x in s}):
                 rr = [x for x in s if x["compute"] == comp and x["sdma"] == sdma]
@@ -287,7 +287,7 @@ def combined(d, dram_best):
     r = rows(os.path.join(d, "combined.tsv"))
     if not r:
         return
-    section("(D) CPU streaming DRAM while H2D windows run from the same host RAM (8 copies of 1,356,800 B per window)")
+    section("(D) CPU streaming DRAM while H2D windows run from the same host RAM (8 copies of 1,408,000 B per window)")
     ext = []
     for x in r:
         kv = dict(p.split("=", 1) for p in x["extra"].split(";") if "=" in p)
