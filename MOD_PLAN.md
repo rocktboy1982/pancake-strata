@@ -13,6 +13,72 @@ Companion files:
 - `bench/specs/` (A/B specs), `bench/results/` and `pancake-docs/research/bench/results-*/` (raw evidence),
   `configs/pancake/` (presets), `tools/pancake/` (measurement suite).
 
+## 2026-12-01 state of play and resume runbook
+
+Written 2026-12-01 ~21:00 because the owner restarts the box. Docs only; the box is paused (`LEADS_PAUSE`, the coordinator's) and untouched from the PC. Ledger ids T-1873 .. T-1889 and T-1896 are the box results of the day (T-1890 .. T-1895 belong to other branches; T-1758 .. T-1780, T-1864, T-1865 are the earlier screens of the same day). Verdicts are judged from clean fast-regime rows (cold 32K prefill >= 1780 p/s; stock preset about 2100 p/s); a screen is MUDDY when an arm has fewer than 2 fast rows; the harness verdict line is not trusted when the base drifts.
+
+### (1) Results table of the day
+
+| Lead / switch | Verdict | Numbers (fast regime) | Gates | Ledger |
+|---|---|---|---|---|
+| ECAP lowered gate `STRATA_VERIFY_ECAP=0` + `MIN_ROWS 5` | POSITIVE huge, lossy, default-on candidate | cold edit +99%, warm edit +34%, short +25% / +4%, longdec32k +7.6% | qg535 PASS (-0.043 pt, 90% [-0.189, +0.105], 0 events); tg535 PASS 36 of 36; counters 85% of entries skipped (plain 0) | T-1887, T-1889, T-1896 |
+| ECAP + MTP drafter + `--lookup-max-t 12` (gate 9) | POSITIVE (MTP stays opt-in) | see T-1887 | qg535 PASS (-0.053 pt, [-0.187, +0.069]); tg535 PASS 36 of 36; 76% skipped | T-1887, T-1889, T-1896 |
+| Expert deferral `STRATA_VERIFY_DEFER_CPU=1` (default BELOW 0.1) | POSITIVE, two A-B-A-B pairs | edit +8 to +12% (cold +12.7, warm +8.4), longdec32k +10.8% | qg700 PASS (+0.170 pt [+0.010, +0.337]); tg700 PASS 36 of 36 | T-1865, T-1874, T-1879, T-1880 |
+| Deferral TOP=2 | POSITIVE small | edit about +6% | qg702 PASS (+0.244 pt, [-0.005, +0.494]) | T-1881, T-1882, T-1883 |
+| Deferral TOP=2 + FOLD=1 | POSITIVE for edit (+15%), gate INCONCLUSIVE (upper bound 0.519): opt-in | edit +15 to +16% | qg702 INCONCLUSIVE | T-1881 to T-1883 |
+| Deferral BELOW 1 / 0.3 variants | dropped (no gain over default) | | | T-1876 |
+| Adaptive overlap | POSITIVE small | cold edit +1 to +3% | gate +0.159 pt PASS | T-1864, T-1875, T-1879, T-1880 |
+| s520 (DFlash2 block / min-p / draft-conf sweep), s521 (prompt-lookup / suffix) | flat or muddy | no arm beat the stock preset | | T-1776, T-1779 |
+| s535 ECAP at gate 9 | INERT (the 8-row clamp) | | | T-1780 |
+| s701 deferral variants | flat | | | T-1876 |
+| s752 follow-up read floor (256 / 512 / short-read 128) | flat | base floor is 3072 on this build, not 1024 (the spec's proof regex expected 1024) | | T-1888 |
+| s961 MTP drafting | per-workload choice | +4 to +8% long decode, -8% warm edit | exact | T-1878 |
+| s962 old v0.2.16 engine, stock arguments | slower | | | T-1877 |
+| s960 old-arm key bundle `STRATA_OLDARM_RESTORE=2` | MUDDY small | +5% from one fast pair | | T-1886 |
+| s538c and other screens | see the ledger rows | | | T-1875 |
+| Speed-branch switches (s522 SPEC_ADAPT, s512 SWAP_BUDGET_CLOCK, s525 DF2_RING_F16, s523 DF2_GEMM_NCOLS, s524b --dflash-mtp-prefix) | NOT YET TESTED (queued in CORE on the dev build) | | | none yet |
+
+### (2) Findings
+
+- PLE gather: per-layer-embedding rows are read from the 28.8 GB ple gguf by direct 4 KiB reads; 25% of the prompt pass on new text, 76 to 93% in the disk-stall outliers (3 of 29 requests); a follow-up read costs a fixed 1.4 to 1.6 s; resume costs 2 to 164 ms (T-1884). The queued s753 / s753b (STRATA_PLE_EARLY) test this on the dev build.
+- Slow regime and slow pack loads are the data disk's two modes (about 0.45 against 0.95 GiB/s; ntfs3, Kingston SNVS2000G, Gen3 x4 slot at the time); no link to compaction, THP, CPU boost, cache residency or read-ahead; THP was requested in 140 of 150 starts, so no verdict on huge pages; cost about 27 min over the queue; cold single-stream read about 0.5 GB/s; investigation closed (T-1873, T-1778). Disk housekeeping: T-1885.
+- Harness: judge by the regime canary (`--regime-all --regime-prefill-min 1780 --regime-retries 2 --regime-pause 10`), 2 redo attempts per arm, never the harness verdict line when the base drifts. Waiter v3 gaps are about 10 s between stages.
+- The MTP drafter is a workload choice, not a default (T-1878).
+
+### (3) Owner decisions
+
+`main` takes positives only; a lossy POSITIVE with both gates passed may be the default; Inkling stays (REMIND 2026-12-02 / 12-03); no tags, no deletes and no `main` push until every positive is verified ported; MTP stays OFF by default and the install-time probe is `port/v0223-drafter-probe` (a32f134d5, drafter_probe.py in tools/pancake of that branch, tested without `--apply`).
+
+### (4) Branches and heads
+
+- `dev` = the box test tree (consolidation agent, about 41 picks). NOT buildable yet: head aedfc19 is BAD (an extra `endif()` in `strata_gpu_engine.cmake`; every configuration fails); the head before it failed at configure (the HIP-only `qsa_merge_daily_parity` block broken by the prune). A corrected head is pending; the coordinator sends the sha.
+- `slim` (v0.2.23 plus the keep list): in progress. `port/v0223-dev-review`: the review table.
+- Feature branches (heads known at this time): `port/v0223-leads` (this branch), `-speed` (128c8c405), `-prefill`, `-cpukern`, `-bandwidth`, `-pipeline` 4c2167861, `-defer` 824a91071, `-oldwins` 2c6f2fc5a, `-kernel-tuning` f131b75f8, `-parallel` c2993e0ff, `-product-audit` 55577de44, `-harness` 69d3cba1c, `-drafter-probe` a32f134d5. Re-read each head with `git ls-remote` before use.
+
+### (5) Resume runbook after the box reboot
+
+Survives on disk: the build dirs (build-cons2, build-pip, build-coder and others), `state/` markers, `stages.txt` (CORE / FINAL / TAIL / PARKED), `results/`, the bundles (`dev.bundle`, `dp.bundle`, `pf.bundle`, ...), `specs-extra/`, worktrees. Does NOT survive: the waiter process, any engine or sampler, runtime settings.
+
+1. `ssh dan@192.168.100.82`; `cd /home/dan/clone-of-d/pancake-box/leads-test`. Check: no engine or sampler running; `cat /sys/block/nvme0n1/queue/read_ahead_kb` is 128 (boot default); vm settings from `/etc/sysctl.d/90-pancake.conf` (compact_unevictable_allowed 0, compaction_proactiveness 50); disk free >= 25 GB (49 GB at 20:20; rule: under 32 GB at a stage boundary delete the next finished branch's build).
+2. `LEADS_PAUSE` is still present: the coordinator removes it. Start the waiter: `cd /home/dan/clone-of-d/pancake-box/leads-test && setsid -f nohup sh ./leads-run.v3.sh >> run.out 2>&1 < /dev/null` (the pause holds it until ready).
+3. Refresh `dev.bundle` with the corrected dev head (PC: `git bundle create dev.bundle d21e2af11..origin/dev`, scp), then the stage order: devbuild (head check in the box file devbuild-head.txt under results/; the stage fails if configure or the build fails) -> devctest -> sc1 (ECAP + deferral together) -> s753 -> s753b -> s522 -> s512 -> s525 -> s523 (GEMM_NCOLS arm only) -> s524b -> s610 -> pfsync + gpuprof -> s950 -> s951 -> cpk1 -> s537 -> x22 -> x16test -> s504 -> s500 -> s500proof -> r501f -> dprobe -> `# FINAL` (final comparison on the slim build: 3 reps, 4 cases, gates on every lossy arm, default-on decision) -> `# TAIL`. s511 is dropped (the vocab bin is not in dev). CORE box time is about 4 to 5 h.
+4. Triage rules per stage: proof line first (none = INERT); clean fast-regime rows; one verdict line per screen to the coordinator; ledger row, LEADS line and plan note in one `push.sh` commit, verified by `git ls-remote`; a lossy POSITIVE gets `quality_gate.py` (+ `task_gate.py`); next ledger id after fetching all branches (T-1897 or higher; T-1890 .. T-1895 are taken).
+
+### (6) Lessons and traps
+
+- No gate words (abtest, replay_turns, ctest, quality_gate, task_gate, ninja, strata --serve, build.sh, ...) in any ssh, bash or watcher line: the waiter's busy pattern (PAT in `leads-run.v3.sh`) sees them, and a watcher with a gate word killed the running stage and left orphans (kill by pid, or mark `state/NAME.done`). Use neutral wrapper scripts; never `pkill -f` in an ssh line.
+- A guarded stage (qg / tg) runs as a no-op when its marker file is missing (qg700 / tg700 did once): create the marker first.
+- Never trust a stage rc: read the verdict files. devbuild once returned rc 0 on a failed configure and devctest ran on an empty dir; both scripts now exit 1 and every dev stage refuses to start without `build-dev/strata`. A failed stage gets `.failed` and is skipped; both `.done` and `.failed` skip.
+- PC checks are CUDA-only and cannot catch HIP-configuration CMake errors: configure on the box first.
+- The sudo password is never recorded or typed; no sudoers or sysctl experiments by the test agent; the coordinator makes root changes.
+
+### (7) Open items
+
+- Corrected `dev` head; devbuild, devctest and sc1 on it.
+- Speed-branch switches untested (s522, s512, s525, s523, s524b); s753 / s753b PLE_EARLY; the install-time drafter probe run (dprobe: can the preset renderer's hard-coded `/home/dan` data paths run on the box).
+- Decide ECAP default-on and the deferral default after the final comparison; MTP stays opt-in.
+- REMIND 2026-12-02 / 12-03: Inkling.
+
 ## 1. Goal, box and models
 
 Fastest single-user agent serving (long growing prompts, tool calls) with output identical to plain decoding unless a
