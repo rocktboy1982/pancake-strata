@@ -13610,7 +13610,8 @@ int main(int argc, char** argv) {
         // the lookahead's next-layer router runs in the verify window on the GPU and its picks reach the pool through mapped
         // memory; the CPU thread no longer computes them (and predicts the next layer only).  One stage only (a layer split's
         // other cards would need tables of their own).  Unset or 0: upstream's CPU thread, nothing allocated.
-        if (la_started && n_stages == 1 &&
+        // (STRATA_LOOKAHEAD_WEIGHTS: the trained predictor runs in the CPU thread, the GPU path would ignore it)
+        if (la_started && !lookahead.has_weights() && n_stages == 1 &&
             [] { const char* v = std::getenv("STRATA_LOOKAHEAD_GPU"); return v != nullptr && std::atoi(v) != 0; }()) {
             const int64_t stride = (int64_t) batch_max_t() * 10;
             const size_t bytes = (size_t) (g.n_layers * stride) * sizeof(int32_t);

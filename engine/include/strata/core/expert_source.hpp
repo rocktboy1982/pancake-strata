@@ -368,10 +368,18 @@ public:
     int64_t predicted() const { return predicted_.load(std::memory_order_relaxed); }
     int64_t skipped() const { return skipped_.load(std::memory_order_relaxed); }
     double busy_ms() const { return (double) busy_us_.load(std::memory_order_relaxed) / 1000.0; }
+    /// STRATA_LOOKAHEAD_WEIGHTS: a trained predictor replaces the router in the CPU thread (the GPU look-ahead cannot take it)
+    bool has_weights() const { return budget_ > 0; }
 
 private:
     void run();
     std::vector<std::vector<uint16_t>> routers_;
+    // STRATA_LOOKAHEAD_WEIGHTS (MOD_PLAN.md section 6 item 29): routers_ stays the model's; learned_ replaces it in run()
+    std::vector<std::vector<uint16_t>> learned_;
+    std::vector<std::vector<float>> bias_;
+    int budget_ = 0;                     ///< most experts warmed per layer (0: no trained predictor)
+    float tau_ = 0.0f;                   ///< probability floor (0: none)
+    const uint16_t* lrw(int64_t l) const { return (learned_.empty() ? routers_ : learned_)[(size_t) l].data(); }
     int64_t n_embd_ = 0, n_expert_ = 0;
     int k_ = 10;
     int depth_ = 1;
