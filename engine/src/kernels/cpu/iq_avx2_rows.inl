@@ -437,6 +437,23 @@ void gu_rows(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const voi
     }
     float g[NT], u[NT];
     const bool sct = TY == 17 && (xo & 4) != 0;
+    if constexpr (!EX) {
+        if (xo & 16) {   // STRATA_IQ_SILU_VEXP: eight rows' gate and up values, then silu(g) * u with a vector exp (not bitwise)
+            float gb[NT][8], ub[NT][8];
+            int cnt = 0, rb = r0;
+            for (int r = r0; r < r1; ++r) {
+                row_dot_any<TY, NT, EX>(blob + (size_t) r * gu_row, nb, y, g, aux, sct);
+                row_dot_any<TY, NT, EX>(blob + up_off + (size_t) r * gu_row, nb, y, u, aux, sct);
+                for (int t = 0; t < NT; ++t) { gb[t][cnt] = g[t]; ub[t][cnt] = u[t]; }
+                if (++cnt == 8 || r == r1 - 1) {
+                    for (int t = 0; t < NT; ++t) silu_mul_avx2(gb[t], ub[t], ff[t] + rb, cnt);
+                    rb = r + 1;
+                    cnt = 0;
+                }
+            }
+            return;
+        }
+    }
     if constexpr (TY == 17 && !EX && NT <= 2) {
         if (xo & 8) {   // STRATA_IQ2XS_GUPAIR: the gate and up rows of an output row in one block loop
             for (int r = r0; r < r1; ++r) {
