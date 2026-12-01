@@ -236,12 +236,25 @@ __global__ void combine_cpu_k10_vec4(const volatile float4* cpu4, const float4* 
     }
     output4[tk * n4 + c4] = sum;
 }
-// STRATA_CPU_REDUCE_MISS (LEADS.md Part X X16, bsorensen110 41a7a00ac0): the combine of a window whose CPU misses the HOST already reduced into one
+// STRATA_CPU_REDUCE_MISS (LEADS.md Part X X16, bsorensen110 41a7a00ac0; the wait is capped in ns of the GPU wall clock plus an iteration cap, 2026-12-01 fix): the combine of a window whose CPU misses the HOST already reduced into one
 // weighted [token][n_embd] sum (`sum4`, mapped).  The GPU's own rows (hit_rows) are weighted and added in order here, then the host sum, then the shared
 // expert.  The wait for the host sum is BOUNDED: a token with at least one CPU row spins on *xflag >= xvalue for at most `cap_cycles` clocks; on a timeout
 // the kernel falls back to the plain combine of combine_cpu_k10_vec4 from the raw CPU rows (`cpu4`, valid: the caller waited for the layer's flag
 // before this launch) and counts the fall-back in *fell (mapped; the host logs it), so a missing host sum can never hang the GPU nor change a value.
 // The sum order differs from the plain combine's (the CPU rows are added as one weighted sum): equal within float rounding, not bitwise.
+// the GPU's clock in ns (the same sources as verify_kernels.cu strata_now_ns)
+__device__ __forceinline__ long long xr_now_ns() {
+#if defined(STRATA_HIP_GFX906)
+    return (long long) (wall_clock64() * 40ull);
+#elif defined(__HIPCC__)
+    return (long long) (wall_clock64() * 10ull);
+#else
+    unsigned long long t;
+    asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(t));
+    return (long long) t;
+#endif
+}
+constexpr long long kXrSpinIters = 1ll << 22;   // a spin iteration is at least ~30 ns (s_sleep): about 0.13 s at the very least, whatever the clock does
 template <bool GATED>
 __global__ void combine_cpu_sum_k10_vec4(const volatile float4* cpu4, const volatile float4* sum4, const float4* __restrict__ hit4,
                                          const int32_t* __restrict__ hit_rows, const int32_t* __restrict__ count,
@@ -264,10 +277,14 @@ __global__ void combine_cpu_sum_k10_vec4(const volatile float4* cpu4, const vola
         for (int e = 0; e < 10; ++e) miss |= !hit[e];
         int ok = 1;
         if (miss) {
-            const long long t0 = clock64();
+            // The cap is in NANOSECONDS of the GPU's own wall clock (wall_clock64 on HIP, %globaltimer on CUDA: the sources of verify_kernels.cu's strata_now_ns), not in shader clocks:
+            // clock64() on gfx11 did not advance in the box's native_moe_cpu_sum_test (the "flag never raised" case never returned).  An iteration cap that needs no clock at all
+            // backs it up, so that no clock can leave this loop unbounded.
+            const long long t0 = xr_now_ns();
+            long long iters = 0;
             while (*xflag < xvalue) {
                 strata_spin_pause();
-                if (clock64() - t0 > cap_cycles) {   // the host sum did not arrive: the plain combine below, and a count for the log
+                if (xr_now_ns() - t0 > cap_cycles || ++iters >= kXrSpinIters) {   // the host sum did not arrive: the plain combine below, and a count for the log
                     ok = 0;
                     *fell = 1u;
                     break;
