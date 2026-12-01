@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 namespace strata::core {
@@ -260,6 +261,66 @@ bool park_trace_on() {
     static const bool on = std::getenv("STRATA_PARK_TRACE") != nullptr;
     return on;
 }
+
+// STRATA_SNAPSHOT_PIN=1 (LEADS.md Part Y Y1; opt-in, same bytes): the host segments of a conversation snapshot are page-locked with
+// cudaHostRegister when allocated (a segment of 1 MiB or more, not one the park pool serves) and unlocked when freed, so the restore's copy to the
+// device is a DMA from pinned memory, not the driver's staged pageable copy.  A failed lock (a memlock limit) leaves that segment pageable.
+namespace {
+struct PinBook {
+    std::mutex mu;
+    std::unordered_set<void*> pinned;
+    size_t pinned_bytes = 0, failed = 0;
+    bool said_ok = false, said_fail = false;
+};
+PinBook& pin_book() {
+    static PinBook b;
+    return b;
+}
+void pin_segment(void* p, size_t n) {
+    if (n < ((size_t) 1 << 20)) return;
+    PinBook& b = pin_book();
+    const cudaError_t e = cudaHostRegister(p, n, cudaHostRegisterPortable);
+    std::lock_guard<std::mutex> lk(b.mu);
+    if (e == cudaSuccess) {
+        b.pinned.insert(p);
+        b.pinned_bytes += n;
+        if (!b.said_ok) {
+            b.said_ok = true;
+            std::fprintf(stderr, "strata: STRATA_SNAPSHOT_PIN=1: snapshot host segments are page-locked (first one %zu bytes)\n", n);
+        }
+    } else {
+        (void) cudaGetLastError();
+        ++b.failed;
+        if (!b.said_fail) {
+            b.said_fail = true;
+            std::fprintf(stderr, "strata: STRATA_SNAPSHOT_PIN=1: cannot lock a snapshot segment (%s); it stays pageable\n", cudaGetErrorString(e));
+        }
+    }
+}
+void unpin_segment(void* p, size_t n) noexcept {
+    if (n < ((size_t) 1 << 20)) return;
+    PinBook& b = pin_book();
+    bool had = false;
+    {
+        std::lock_guard<std::mutex> lk(b.mu);
+        had = b.pinned.erase(p) != 0;
+        if (had) b.pinned_bytes -= n;
+    }
+    if (had) (void) cudaHostUnregister(p);
+    (void) cudaGetLastError();
+}
+// installed before main; reads the switch once
+[[maybe_unused]] const bool snapshot_pin_installed = [] {
+    const char* v = std::getenv("STRATA_SNAPSHOT_PIN");
+    if (v != nullptr && v[0] == '1' && v[1] == '\0') {
+        auto& h = strata::core::conversation_buffer_detail::segment_pin_hook();
+        h.pin = &pin_segment;
+        h.unpin = &unpin_segment;
+        return true;
+    }
+    return false;
+}();
+}   // namespace
 
 bool transfer(void* dst, const void* src, size_t n, std::string& error) {
     if (!n) return true;
