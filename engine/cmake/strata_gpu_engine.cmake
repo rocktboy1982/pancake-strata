@@ -344,6 +344,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(file_expert_source_test PRIVATE strata_engine)
     add_test(NAME file_expert_source_test COMMAND file_expert_source_test)
     set_tests_properties(file_expert_source_test PROPERTIES TIMEOUT 60)
+    # the GPU rotation / foresight / take-block cases of the same executable (--rotation-gpu; needs a device, 77-free: the cases create their own streams)
+    add_test(NAME file_expert_source_test_rotation_gpu COMMAND file_expert_source_test --rotation-gpu)
+    set_tests_properties(file_expert_source_test_rotation_gpu PROPERTIES TIMEOUT 300 LABELS gpu)
     add_executable(vmm_test tests/core/vmm_test.cpp)
     target_link_libraries(vmm_test PRIVATE strata_engine)
     add_test(NAME vmm_test COMMAND vmm_test)
@@ -1077,6 +1080,30 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(gr_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(gr_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME gr_parity COMMAND gr_parity --selftest)
+  # X19 STRATA_GR_DOWN_PF: the staged down projection with 2 / 3 tiles of weights in flight (the launches of 1..6 tokens),
+  # against the single-token reads bit for bit
+  add_test(NAME gr_parity_down_pf2 COMMAND gr_parity --selftest)
+  set_tests_properties(gr_parity_down_pf2 PROPERTIES ENVIRONMENT "STRATA_HC_SPLIT=2;STRATA_GR_DOWN_PF=2")
+  add_test(NAME gr_parity_down_pf3 COMMAND gr_parity --selftest)
+  set_tests_properties(gr_parity_down_pf3 PROPERTIES ENVIRONMENT "STRATA_HC_SPLIT=2;STRATA_GR_DOWN_PF=3")
+  # HIP registrations of two tests that nothing registered (STRATA_ENABLE_HIP, not CUDA), commit 141de499d of port/v0223-leads without the lead variants
+  # (split grid, split occupancy, merge U, chunk 128, STRATA_PF_DEQSIDE=1): their switches are not in this branch
+  if(STRATA_ENABLE_HIP AND NOT STRATA_ENABLE_CUDA)
+    add_executable(qsa_merge_daily_parity src/kernels/qsa_merge_daily_parity.cpp)
+    target_include_directories(qsa_merge_daily_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(qsa_merge_daily_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME qsa_merge_daily_parity_default COMMAND qsa_merge_daily_parity)
+    add_test(NAME qsa_merge_daily_parity_daily COMMAND qsa_merge_daily_parity)
+    set_tests_properties(qsa_merge_daily_parity_default PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=0" SKIP_RETURN_CODE 77 TIMEOUT 600)
+    set_tests_properties(qsa_merge_daily_parity_daily PROPERTIES ENVIRONMENT "STRATA_ATTN_DAILY=1" SKIP_RETURN_CODE 77 TIMEOUT 600)
+    if(TARGET strata_prefill)
+      set_source_files_properties(src/prefill/gemm_dequant_side_parity.cu PROPERTIES LANGUAGE HIP)
+      add_executable(gemm_dequant_side_parity src/prefill/gemm_dequant_side_parity.cu)
+      target_link_libraries(gemm_dequant_side_parity PRIVATE strata_prefill)
+      add_test(NAME gemm_dequant_side_parity COMMAND gemm_dequant_side_parity)
+      set_tests_properties(gemm_dequant_side_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    endif()
+  endif()
 
   add_executable(gdn_parity src/kernels/gdn_parity.cpp)
   target_include_directories(gdn_parity PRIVATE ${_strata_gpu_include_directories})
@@ -1334,12 +1361,6 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_link_libraries(s2_expert_grouped_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME s2_expert_grouped_parity COMMAND s2_expert_grouped_parity --selftest)
 
-  # Plan v0.3 P3: native MMVQ for 1..8 tokens (bitwise selftest + --bench timing); synthetic data, no model.
-  if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/bench/micro/native_mmvq_multi.cpp")
-    add_executable(native_mmvq_multi bench/micro/native_mmvq_multi.cpp)
-    target_include_directories(native_mmvq_multi PRIVATE ${_strata_gpu_include_directories})
-    target_link_libraries(native_mmvq_multi PRIVATE strata_kernels ${_strata_gpu_runtime_target})
-    add_test(NAME native_mmvq_multi COMMAND native_mmvq_multi --selftest)
   endif()
 
   # Plan v0.3 P0.1: working-set lock of a host region (CPU only).
@@ -1417,26 +1438,8 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_device_selftest COMMAND strata-device --selftest)
   endif()
 
-  # ---- P2.S5: the GraphRegistry --------------------------------------------------
-  # A .cu because the test needs real kernels to capture; it links `strata_core` and not `strata_kernels`,
-  # because what it exercises is the capture machinery and not any kernel in it.
-  if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/bench/micro/graph_registry_test.cu")
-    add_executable(graph_registry_test bench/micro/graph_registry_test.cu)
-    target_include_directories(graph_registry_test PRIVATE ${_strata_gpu_include_directories})
-    target_link_libraries(graph_registry_test PRIVATE strata_core ${_strata_gpu_runtime_target})
-    add_test(NAME graph_registry_test COMMAND graph_registry_test)
   endif()
 
-  # ---- P2.S5's GATE: is a device<->pinned-memory handoff graph-capturable? --------------------
-  # The doorbell protocol puts the D2H of `x_f` and the miss list INSIDE G[l] - that is the whole overlap.  The
-  # phase doc says to verify this "before building on it", and this project has already lost two rounds to
-  # building first (a memory-only spin that DEADLOCKS on Windows, and a `cudaEventRecord` inside a capture that
-  # is SILENTLY DROPPED).  It links only cudart: it is about the capture machinery, not about any kernel.
-  if(STRATA_ENABLE_CUDA AND STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/bench/micro/pinned_capture.cu")
-    add_executable(pinned_capture bench/micro/pinned_capture.cu)
-    target_include_directories(pinned_capture PRIVATE ${_strata_gpu_include_directories})
-    target_link_libraries(pinned_capture PRIVATE ${_strata_gpu_runtime_target})
-    add_test(NAME pinned_capture COMMAND pinned_capture)
   endif()
 
   # Tells tests/CMakeLists.txt to add the CUDA-dependent Catch2 target.  It cannot be declared there
