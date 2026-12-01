@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (505)
+## Switches you can turn on (512)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -79,6 +79,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_DUMP_MOE_INPUT` | text | NVIDIA and AMD | [NVFP4.md](NVFP4.md) |
 | `STRATA_EMBED_VRAM` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_ENV_DUMP` | on / off | NVIDIA and AMD | - |
+| `STRATA_EVENT_WAIT` | on / off | NVIDIA and AMD | - |
 | `STRATA_EXCHANGE_ROTATE` | on / off | NVIDIA and AMD, Intel Arc, CPU | [DETAILS.md](DETAILS.md), [EXCHANGE_ROTATION.md](EXCHANGE_ROTATION.md), [README.md](bench-results/2026-10-06-community-2x-rx-7900-gre/README.md) |
 | `STRATA_EXPDEC_MINB` | number | NVIDIA and AMD | [EXPERTDEC.md](EXPERTDEC.md) |
 | `STRATA_EXPDEC_MINBLK` | number | NVIDIA and AMD | [EXPERTDEC.md](EXPERTDEC.md) |
@@ -98,6 +99,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_GDN_CHUNK` | number | NVIDIA and AMD | [GDN_CONTRACT.md](GDN_CONTRACT.md), [NVIDIA_V100.md](NVIDIA_V100.md), [RESULTS.md](bench-results/2026-10-02-gdn-chunk/RESULTS.md) |
 | `STRATA_GDN_PIPELINE` | number | NVIDIA and AMD, Intel Arc | [GDN_CONTRACT.md](GDN_CONTRACT.md) |
 | `STRATA_GDN_REC_HEADS` | on / off | NVIDIA and AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md) |
+| `STRATA_GDN_SNAP_IN_CHUNK` | on / off | NVIDIA and AMD | - |
 | `STRATA_GFX1030_EXP8` | text | AMD | - |
 | `STRATA_GFX11_CHUNK` | on / off | AMD | - |
 | `STRATA_GFX12_CHUNK` | text | AMD | [DETAILS.md](DETAILS.md) |
@@ -116,11 +118,15 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_GR_V70` | number | NVIDIA and AMD | [NVIDIA_V100.md](NVIDIA_V100.md) |
 | `STRATA_HALO_SF4_TRUNK` | text | AMD | - |
 | `STRATA_HANDOFF_PIPE` | number | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
+| `STRATA_HC_GATED16` | on / off | NVIDIA and AMD | - |
 | `STRATA_HC_PERSIST` | number | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/README.md), [README.md](bench-results/2026-10-12-hc-persist-gfx1030/README.md) |
 | `STRATA_HC_Q8_BF16TC` | number | NVIDIA and AMD | - |
 | `STRATA_HC_Q8_TC` | number | NVIDIA and AMD | - |
 | `STRATA_HC_REQ8` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_HEAD_HOST` | on / off | NVIDIA and AMD | - |
+| `STRATA_HEAD_WIDE` | on / off | NVIDIA and AMD | - |
+| `STRATA_HEAD_WIDE_GRID` | number | NVIDIA and AMD | - |
+| `STRATA_HEAD_WIDE_V` | number | NVIDIA and AMD | - |
 | `STRATA_HIPBLASLT_DESC_CACHE` | text | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC_COUNT` | number | AMD | - |
@@ -314,6 +320,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_NO_TQ_KERNELS` | number | CPU | [GYRO.md](GYRO.md) |
 | `STRATA_NUMA_ARENA` | on / off | NVIDIA and AMD, CPU | [NVIDIA_V100.md](NVIDIA_V100.md) |
 | `STRATA_NVFP4_DEC_SM120` | on / off | NVIDIA | - |
+| `STRATA_NW_COLSKIP` | on / off | NVIDIA and AMD | - |
 | `STRATA_OLDARM_RESTORE` | on / off | NVIDIA and AMD | - |
 | `STRATA_OWNED_PRICE` | on / off | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
 | `STRATA_PARK_ASYNC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |

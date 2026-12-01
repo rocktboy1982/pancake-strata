@@ -8778,6 +8778,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_EVENT_WAIT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 22308,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (MOD_PLAN.md section 6 item 17, old commit ae8ae06c8; untested, stage s_untested_c_eventwait): with --draft auto the next window's device stream waits on an event behind the MTP upkeep instead of a host sync of the drafter stream. One stage, same card; no arm on the preset.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_EXCHANGE_ROTATE",
    "backends": [
     "cpu",
@@ -11587,6 +11615,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_GDN_SNAP_IN_CHUNK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/prefill/gdn_snap.hpp",
+     "line": 21,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (LEADS.md Part O O6, T-886; untested, reserved): read by gdn_snap.hpp for the in-chunk GDN snapshot plan; the prompt loop does not plan snapshots yet (as on the old line). Host test gdn_snap_test and GPU gdn_snap_parity. Stage s_untested_c_gdnsnap.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_GDN_SPLIT",
    "backends": [
     "cuda-hip",
@@ -14329,6 +14385,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HC_GATED16",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 5160,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (jstamagal/Strata-gfx1030, old commit 516480813; untested: spec 97 aborted before it, T-630): HIP FP16 prompt path, the HC up projection's FP16 output stays unwidened and gr_mix_r widens as it reads; the same bits (hip_gated16_parity). Stage s_untested_c_gated16.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HC_PERSIST",
    "backends": [
     "cuda-hip"
@@ -15076,6 +15160,90 @@
    "status": "research",
    "owner": "core",
    "note": "[reviewed] Part of PR off-switch set measured on AMD; no explicit verdict for this switch. [phaseA-tests/pr-priorities/RESULTS-AMD.md:57]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HEAD_WIDE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/head_wide.cu",
+     "line": 404,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (jstamagal/Strata-gfx1030 ef00764552, old commit cf92980b6; untested): Q6_K output head in persistent workgroups with the greedy pick and finite flag in its launch (head_wide.cu, head_wide_parity); declines for other head types and for split / bit-plane heads. Stage s_untested_c_headwide.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HEAD_WIDE_GRID",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/head_wide.cu",
+     "line": 70,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "number (untested): workgroup count override of STRATA_HEAD_WIDE (head_wide.cu); sub-knob of STRATA_HEAD_WIDE.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HEAD_WIDE_V",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/head_wide.cu",
+     "line": 381,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "number (untested): kernel variant override of STRATA_HEAD_WIDE (head_wide.cu); sub-knob of STRATA_HEAD_WIDE.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -34647,6 +34815,34 @@
    "status": "research",
    "owner": "core",
    "note": "[auto] not documented for users; code default not readable from the call",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_NW_COLSKIP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/moe_fused_iq.cu",
+     "line": 250,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (rdna3 1f4b77d72 idea, old commit e60cee0a9; untested: one n=1 rep in spec 97, T-630): the int8 prompt expert kernel native_w11_kernel skips empty 16-token columns; stored rows the same bits (hip_prefill_fused_iq_colskip). Stage s_untested_c_colskip.",
    "retire_after": "",
    "retired_in": ""
   },
