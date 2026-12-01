@@ -192,7 +192,11 @@ def cmd_pick(a) -> int:
         git("reset", "-q", "--hard", head0)
         print("(dry run: reset to", head0[:9] + ")")
         return 0
-    msg = (a.message or f"[Engine] merge switch {a.switch} (default off)") + f"\n\n{TRAILER}\n"
+    base_msg = a.message
+    shas = [c for c in a.commits.split(",") if c]
+    if not base_msg and len(shas) >= 1:
+        base_msg = git("log", "-1", "--format=%B", shas[-1]).replace(TRAILER, "").strip()
+    msg = (base_msg or f"[Engine] merge switch {a.switch} (default off)") + f"\n\n{TRAILER}\n"
     git("commit", "-q", "-m", msg)
     print("committed", git("rev-parse", "--short", "HEAD").strip())
     return 0
