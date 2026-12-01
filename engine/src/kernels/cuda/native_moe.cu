@@ -228,6 +228,110 @@ __global__ void combine_cpu_k10_vec4(const volatile float4* cpu4, const float4* 
     }
     output4[tk * n4 + c4] = sum;
 }
+// STRATA_CPU_REDUCE_MISS (LEADS.md Part X X16, bsorensen110 41a7a00ac0): the combine of a window whose CPU misses the HOST already reduced into one
+// weighted [token][n_embd] sum (`sum4`, mapped).  The GPU's own rows (hit_rows) are weighted and added in order here, then the host sum, then the shared
+// expert.  The wait for the host sum is BOUNDED: a token with at least one CPU row spins on *xflag >= xvalue for at most `cap_cycles` clocks; on a timeout
+// the kernel falls back to the plain combine of combine_cpu_k10_vec4 from the raw CPU rows (`cpu4`, valid: the caller waited for the layer's flag
+// before this launch) and counts the fall-back in *fell (mapped; the host logs it), so a missing host sum can never hang the GPU nor change a value.
+// The sum order differs from the plain combine's (the CPU rows are added as one weighted sum): equal within float rounding, not bitwise.
+template <bool GATED>
+__global__ void combine_cpu_sum_k10_vec4(const volatile float4* cpu4, const volatile float4* sum4, const float4* __restrict__ hit4,
+                                         const int32_t* __restrict__ hit_rows, const int32_t* __restrict__ count,
+                                         const float* __restrict__ weights, const float4* __restrict__ shared4,
+                                         const float* __restrict__ sg, float4* __restrict__ output4, int64_t n4,
+                                         const volatile uint32_t* xflag, uint32_t xvalue, volatile uint32_t* fell,
+                                         long long cap_cycles) {
+    const int64_t tk = blockIdx.y;
+    __shared__ int hit[10];
+    __shared__ int miss_any, use_sum;
+    if (threadIdx.x < 10) {
+        const int row = (int) tk * 10 + (int) threadIdx.x, c = *count;
+        int h = 0;
+        for (int i = 0; i < c; ++i) h |= hit_rows[i] == row;
+        hit[threadIdx.x] = h;
+    }
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        int miss = 0;
+        for (int e = 0; e < 10; ++e) miss |= !hit[e];
+        int ok = 1;
+        if (miss) {
+            const long long t0 = clock64();
+            while (*xflag < xvalue) {
+                strata_spin_pause();
+                if (clock64() - t0 > cap_cycles) {   // the host sum did not arrive: the plain combine below, and a count for the log
+                    ok = 0;
+                    *fell = 1u;
+                    break;
+                }
+            }
+            __threadfence_system();
+        }
+        miss_any = miss;
+        use_sum = ok;
+    }
+    __syncthreads();
+    if (miss_any) __threadfence_system();   // every wave's acquire: no stale line of the reused mapped rows
+    const int64_t c4 = int64_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (c4 >= n4) return;
+    weights += tk * 10;
+    float4 sum;
+    if (use_sum) {
+        sum = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+#pragma unroll
+        for (int e = 0; e < 10; ++e) {
+            if (!hit[e]) continue;
+            const float4 h = hit4[(tk * 10 + e) * n4 + c4];
+            const float w = __ldg(weights + e);
+            sum.x = fmaf(0.0f + h.x, w, sum.x);
+            sum.y = fmaf(0.0f + h.y, w, sum.y);
+            sum.z = fmaf(0.0f + h.z, w, sum.z);
+            sum.w = fmaf(0.0f + h.w, w, sum.w);
+        }
+        if (miss_any) {
+            const float4 s = const_cast<const float4*>(sum4)[tk * n4 + c4];
+            sum.x += s.x; sum.y += s.y; sum.z += s.z; sum.w += s.w;
+        }
+    } else {
+        float4 p[10];
+#pragma unroll
+        for (int e = 0; e < 10; ++e) {
+            const int64_t o = (tk * 10 + e) * n4 + c4;
+            if (hit[e]) {
+                const float4 h = hit4[o];
+                p[e] = make_float4(0.0f + h.x, 0.0f + h.y, 0.0f + h.z, 0.0f + h.w);
+            } else {
+                p[e] = const_cast<const float4*>(cpu4)[o];
+            }
+        }
+        const float w0 = __ldg(weights + 0);
+        sum = make_float4(p[0].x * w0, p[0].y * w0, p[0].z * w0, p[0].w * w0);
+#pragma unroll
+        for (int e = 1; e < 10; ++e) {
+            const float w = __ldg(weights + e);
+            sum.x = fmaf(p[e].x, w, sum.x);
+            sum.y = fmaf(p[e].y, w, sum.y);
+            sum.z = fmaf(p[e].z, w, sum.z);
+            sum.w = fmaf(p[e].w, w, sum.w);
+        }
+    }
+    float4 sh = shared4[tk * n4 + c4];
+    if constexpr (GATED) {
+#if defined(__HIPCC__)
+#pragma clang fp contract(off)
+#endif
+        const float g = __fdividef(1.0f, 1.0f + __expf(-sg[tk]));
+#if defined(__HIPCC__)
+        sh.x *= g; sh.y *= g; sh.z *= g; sh.w *= g;
+#else
+        sh.x = __fmul_rn(sh.x, g); sh.y = __fmul_rn(sh.y, g); sh.z = __fmul_rn(sh.z, g); sh.w = __fmul_rn(sh.w, g);
+#endif
+        sum.x += sh.x; sum.y += sh.y; sum.z += sh.z; sum.w += sh.w;
+    } else {
+        sum.x += sh.x; sum.y += sh.y; sum.z += sh.z; sum.w += sh.w;
+    }
+    output4[tk * n4 + c4] = sum;
+}
 bool valid_span(const void* p, size_t bytes) {
     const auto address = reinterpret_cast<uintptr_t>(p);
     return p && address % alignof(float) == 0 && bytes <= UINTPTR_MAX - address;
@@ -331,6 +435,26 @@ void native_moe_combine_multi_cpu(const float* cpu, const float* hit, const int3
     else
         combine_cpu_k10_vec4<false><<<grid, 64, 0, st>>>(reinterpret_cast<const volatile float4*>(cpu), reinterpret_cast<const float4*>(hit),
             hit_rows, count, weights, reinterpret_cast<const float4*>(shared), nullptr, reinterpret_cast<float4*>(output), n4, wait_flag, wait_value);
+    const auto error = cudaGetLastError();
+    if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+}
+void native_moe_combine_multi_cpu_sum(const float* cpu, const float* cpu_sum, const float* hit, const int32_t* hit_rows, const int32_t* count,
+                                      const float* weights, const float* shared, const float* shared_gate, float* output, int64_t n_embd,
+                                      int n_tok, void* stream, const uint32_t* xflag, uint32_t xvalue, uint32_t* fell, long long cap_cycles) {
+    if (!stream || n_embd <= 0 || (n_embd & 3) != 0 || n_tok < 1 || !shared || !xflag || !fell || cap_cycles <= 0 ||
+        (((uintptr_t) cpu | (uintptr_t) cpu_sum | (uintptr_t) hit | (uintptr_t) shared | (uintptr_t) output) & 15u) != 0)
+        throw std::invalid_argument("native MoE combine (cpu sum) requires a stream, aligned rows of a width of 4s, tokens, a flag and a cap");
+    const int64_t n4 = n_embd >> 2;
+    const dim3 grid(unsigned((n4 + 63) / 64), (unsigned) n_tok);
+    cudaStream_t st = static_cast<cudaStream_t>(stream);
+    if (shared_gate)
+        combine_cpu_sum_k10_vec4<true><<<grid, 64, 0, st>>>(reinterpret_cast<const volatile float4*>(cpu), reinterpret_cast<const volatile float4*>(cpu_sum),
+            reinterpret_cast<const float4*>(hit), hit_rows, count, weights, reinterpret_cast<const float4*>(shared), shared_gate,
+            reinterpret_cast<float4*>(output), n4, xflag, xvalue, fell, cap_cycles);
+    else
+        combine_cpu_sum_k10_vec4<false><<<grid, 64, 0, st>>>(reinterpret_cast<const volatile float4*>(cpu), reinterpret_cast<const volatile float4*>(cpu_sum),
+            reinterpret_cast<const float4*>(hit), hit_rows, count, weights, reinterpret_cast<const float4*>(shared), nullptr,
+            reinterpret_cast<float4*>(output), n4, xflag, xvalue, fell, cap_cycles);
     const auto error = cudaGetLastError();
     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
 }
