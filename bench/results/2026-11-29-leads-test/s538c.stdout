@@ -1,0 +1,3 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-01T15:01:20 prev_run_s=NA gap_s=NA rd_sect=18338556916 wr_sect=1245333856 io_ticks_ms=12551762 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=24582392 mlocked_kb=64 memavail_kb=59530856 nvme_temp_c=57 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
