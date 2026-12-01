@@ -53,6 +53,48 @@ void test_parse() {
     CHECK(parse_spec("auto", c, err) && c.on && !c.use_list);
     CHECK(parse_spec("24,26", c, err) && c.on && c.use_list && c.list == (V{24, 26}));
     CHECK(!parse_spec("fast", c, err) && !err.empty());
+    // `smt`: on, derived (not a list), with the worker siblings; every other spelling leaves the flag off
+    CHECK(parse_spec("smt", c, err) && c.on && !c.use_list && c.smt);
+    CHECK(parse_spec("auto", c, err) && c.on && !c.smt);
+    CHECK(parse_spec("24,26", c, err) && !c.smt);
+    CHECK(parse_spec("off", c, err) && !c.smt);
+    CHECK(!parse_spec("SMT", c, err));
+}
+
+// STRATA_AUX_CPUS=smt: the production shape, auto's CPUs first, then the idle siblings of the worker cores
+void test_derive_smt() {
+    // 5950X shape: 16 physical cores, CPU i and i + 16 are the two threads of core i; host on CPU 2, workers on the
+    // other 15 cores' first threads.  auto: the host's sibling (18) only.  smt: that and the 15 worker siblings.
+    std::vector<LogicalCpu> a;
+    for (int c = 0; c < 32; ++c) a.push_back({c, 0, c % 16});
+    V workers;
+    for (int c = 0; c < 16; ++c)
+        if (c != 2) workers.push_back(c);
+    CHECK(derive(a, 2, workers) == V{18});                       // default path unchanged
+    CHECK(derive(a, 2, workers, false) == V{18});
+    V want{18};
+    for (int c = 16; c < 32; ++c)
+        if (c != 18) want.push_back(c);
+    CHECK(derive(a, 2, workers, true) == want);                  // host sibling first, then 16..31 in order
+    CHECK(derive(a, 2, workers, true).size() == 16);
+    // never a worker's own CPU or the host's, even when a worker sits on a second thread (workers 1-7 + 20)
+    {
+        const auto b = smt(12, 24);
+        const V got = derive(b, 0, V{1, 2, 3, 4, 5, 6, 7, 20}, true);
+        for (int c : got) CHECK(c != 0 && c != 20 && !(c >= 1 && c <= 7));
+        CHECK(!got.empty() && got.front() == 12);                // the host's sibling is still first
+    }
+    // no SMT: smt equals auto (no siblings exist)
+    {
+        const auto b = cpus({{0, 0, 0}, {1, 0, 1}, {2, 0, 2}, {3, 0, 3}});
+        CHECK(derive(b, 0, V{1, 2}, true) == derive(b, 0, V{1, 2}, false));
+        CHECK(derive(b, 0, V{1, 2, 3}, true).empty());
+    }
+    // unknown cores stay excluded in smt too
+    {
+        const auto b = cpus({{0, -1, -1}, {1, -1, -1}, {2, -1, -1}, {3, -1, -1}});
+        CHECK(derive(b, 0, V{1}, true).empty());
+    }
 }
 
 void test_derive() {
@@ -207,6 +249,7 @@ void test_live() { std::printf("aux_cpus_test: live placement is Linux only\n");
 int main() {
     test_parse();
     test_derive();
+    test_derive_smt();
     test_live();
     if (failures) {
         std::fprintf(stderr, "aux_cpus_test: %d check(s) failed\n", failures);
