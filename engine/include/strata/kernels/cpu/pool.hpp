@@ -381,6 +381,10 @@ private:
     std::mutex sleep_mu_;
     std::condition_variable sleep_cv_;
     std::chrono::microseconds spin_before_sleep_{kSpinBeforeSleep};
+    /// STRATA_POOL_ADAPTIVE_SPIN=1 (opt-in; LEADS.md Part Z Z5, pool_spin.hpp): after a batch that ends the CPU's work for a layer a worker parks after kAdaptiveFinalPhaseSpin, not
+    /// kSpinBeforeSleep.  An explicit STRATA_POOL_SPIN_US wins.  The jobs and their bits are unchanged.
+    bool adaptive_spin_ = false;
+    static constexpr std::chrono::microseconds kAdaptiveFinalPhaseSpin{100};
     std::vector<std::thread> threads_;
     std::vector<ExpertScratch> scratch_;   // one per worker: no allocation, no false sharing of the hot data
     // run_split state: mode 0 = whole experts, 1 = gate/up row parts, 2 = down row parts, 8 = generic parallel range
