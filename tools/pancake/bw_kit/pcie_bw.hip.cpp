@@ -6,17 +6,18 @@
 // The SDMA engine is chosen by the ENVIRONMENT of the process, so run the same command with HSA_ENABLE_SDMA=1 (default) and HSA_ENABLE_SDMA=0 (blit kernels);
 // every row records the value it ran under.
 //
-//   pcie_bw --mode sizes   [--dir h2d,d2h] [--host hostalloc,reg2m,reg4k,pageable] [--streams 1,2,4] [--compute none|alu|vram]
+//   pcie_bw --mode sizes   [--dir h2d,d2h] [--host engine,hostalloc,reg2m,reg4k,pageable]   (engine = hipHostMalloc Mapped|Portable, the engine's arena) [--streams 1,2,4] [--compute none|alu|vram]
 //                          [--min 4096 --max 1073741824 --total-mib 1024 --reps 5]
 //       transfer size sweep: copies of one size issued back to back (a size sweep of bytes 4 KiB .. 1 GiB), one process per host kind and stream count
-//   pcie_bw --mode slots   [--slot-bytes 1356800] [--n-slots 1,4,8,16] [--variants loop1,loop2,loop4,batch,contig,gather] [--compute none|alu|vram]
-//                          [--iters 400] [--pattern random|seq] [--host hostalloc]
-//       the engine's expert upload pattern: a window = n_slots copies of one expert blob (default 1,356,800 bytes: IQ2_XS gate/up 2 x 640 x 740 B plus the Q2_0 down
-//       2560 x 10 x 16 B) from n distinct addresses of a multi-GiB pinned arena into consecutive device slots, then wait for all (the graph waits for flag B).
+//   pcie_bw --mode slots   [--slot-bytes 1408000] [--n-slots 1,4,8,16] [--variants loop1,loop2,loop4,batch,contig,gather] [--compute none|alu|vram]
+//                          [--iters 400] [--pattern random|seq] [--host engine] [--check 1]
+//       the engine's expert upload pattern: a window = n_slots copies of one expert blob (default 1,408,000 bytes: IQ2_XS gate/up 2 x 640 x 740 B plus the Q2_0 down
+//       2560 x 10 x 18 B) from n distinct addresses of a multi-GiB pinned arena into consecutive device slots, then wait for all (the graph waits for flag B).
 //       loopK = one hipMemcpyAsync per blob round-robin over K streams (the engine: loop1, mode 0 of STRATA_DMA_BATCH); batch = one hipMemcpyBatchAsync (needs -DPCIE_BATCH=1; batch-ce adds hipMemcpyFlagExtPreferCE, batch-ovl hipMemcpyFlagPreferOverlapWithCompute: HIP 10.x headers);
 //       contig = ONE copy of n_slots * slot_bytes from consecutive arena bytes (the best a staged layout could do); gather = the CPU copies the n blobs into a
 //       pinned staging block, then one hipMemcpyAsync (the CPU copy is inside the window time).
-//   pcie_bw --mode combined [--cpu-threads 8,16] [--place spread|ccd0] [--secs 2] [--slot-bytes 1356800] [--n-slots 8]
+//       --check 1 copies the first window back and compares every slot with its source blob (loop and batch variants): the row says check=bytes-equal or check=MISMATCH.
+//   pcie_bw --mode combined [--cpu-threads 8,16] [--place spread|ccd0] [--secs 2] [--slot-bytes 1408000] [--n-slots 8]
 //       (d) the CPU streams the 4 GiB host buffer with N pinned threads while H2D windows run from a pinned arena: three phases (cpu alone, h2d alone, both) per N.
 // Output: one TSV row per configuration, header first.
 //   test dir variant host_kind streams copy_bytes copies_per_window compute sdma gbs_best gbs_median window_us_med window_us_p95 issue_us_med extra status
@@ -117,6 +118,8 @@ HostBuf host_alloc(const std::string& kind, size_t bytes) {
     h.bytes = bytes;
     if (kind == "hostalloc") {
         HC(hipHostMalloc(&h.p, bytes, hipHostMallocDefault));
+    } else if (kind == "engine") {   // what FileExpertSource allocates for the resident complement (cudaHostAlloc Mapped | Portable)
+        HC(hipHostMalloc(&h.p, bytes, hipHostMallocMapped | hipHostMallocPortable));
     } else if (kind == "reg2m" || kind == "reg4k" || kind == "pageable" || kind == "pageable2m") {
         const bool huge = kind == "reg2m" || kind == "pageable2m";
         bw::Mem m = bw::mem_alloc(bytes, huge);
@@ -128,7 +131,7 @@ HostBuf host_alloc(const std::string& kind, size_t bytes) {
         std::fprintf(stderr, "pcie_bw: unknown host kind %s\n", kind.c_str());
         std::exit(2);
     }
-    if (kind == "hostalloc") std::memset(h.p, 0x3c, bytes);
+    if (kind == "hostalloc" || kind == "engine") std::memset(h.p, 0x3c, bytes);
     return h;
 }
 
@@ -148,12 +151,12 @@ void print_row(const char* test, const char* dir, const std::string& variant, co
 
 struct Args {
     std::string mode = "sizes";
-    std::vector<std::string> dir{"h2d", "d2h"}, host{"hostalloc", "reg2m", "reg4k", "pageable"}, variants{"loop1", "loop2", "loop4", "batch", "batch-ce", "batch-ovl", "contig", "gather"};
+    std::vector<std::string> dir{"h2d", "d2h"}, host{"engine", "hostalloc", "reg2m", "reg4k", "pageable"}, variants{"loop1", "loop2", "loop4", "batch", "batch-ce", "batch-ovl", "contig", "gather"};
     std::vector<long long> streams{1, 2, 4}, nslots{1, 4, 8, 16}, cpu_threads{8, 16};
     std::string compute = "none", pattern = "random", place = "spread";
-    size_t min_b = 4096, max_b = (size_t) 1 << 30, slot_bytes = 1356800;
+    size_t min_b = 4096, max_b = (size_t) 1 << 30, slot_bytes = 1408000;
     long long total_mib = 1024;
-    int reps = 5, iters = 400;
+    int reps = 5, iters = 400, check = 0;
     double secs = 2.0, arena_gib = 2.0, cpu_gib = 4.0;
     bw::Topo topo;
 };
@@ -195,7 +198,7 @@ void mode_sizes(const Args& a) {
                 for (auto& s : st) HC(hipStreamDestroy(s));
             }
         if (hb.registered) HC(hipHostUnregister(hb.p));
-        else if (hk == "hostalloc") HC(hipHostFree(hb.p));
+        else if (hk == "hostalloc" || hk == "engine") HC(hipHostFree(hb.p));
     }
     comp.stop();
     HC(hipFree(dev));
@@ -207,7 +210,7 @@ void mode_slots(const Args& a) {
     const size_t S = a.slot_bytes;
     const size_t nslot_arena = arena_bytes / S;
     const int max_n = (int) *std::max_element(a.nslots.begin(), a.nslots.end());
-    HostBuf arena = host_alloc(a.host.empty() ? "hostalloc" : a.host[0], arena_bytes);
+    HostBuf arena = host_alloc(a.host.empty() ? "engine" : a.host[0], arena_bytes);
     HostBuf stage = host_alloc("hostalloc", (size_t) max_n * S);
     void* dev = nullptr;
     HC(hipMalloc(&dev, (size_t) max_n * S));
@@ -228,6 +231,7 @@ void mode_slots(const Args& a) {
 #endif
             }
             std::vector<double> win, iss;
+            bool check_ok = true, check_done = false;
             for (int it = 0; it < a.iters + 20; ++it) {
                 std::vector<size_t> pick((size_t) n);
                 if (a.pattern == "seq") {
@@ -268,10 +272,18 @@ void mode_slots(const Args& a) {
                 for (int k = 0; k < nstreams; ++k) HC(hipStreamSynchronize(st[(size_t) k]));
                 const double t1 = bw::now_s();
                 if (it >= 20) { win.push_back((t1 - t0) * 1e6); iss.push_back((t_issue - t0) * 1e6); }
+                if (a.check && it == 0 && (var.rfind("loop", 0) == 0 || var.rfind("batch", 0) == 0)) {   // the slots must hold the picked blobs, byte for byte
+                    std::vector<char> back((size_t) n * S);
+                    HC(hipMemcpy(back.data(), dev, (size_t) n * S, hipMemcpyDeviceToHost));
+                    for (long long i = 0; i < n; ++i)
+                        if (std::memcmp(back.data() + (size_t) i * S, (char*) arena.p + pick[(size_t) i] * S, S) != 0) check_ok = false;
+                    check_done = true;
+                }
             }
             const double med = pct(win, 0.5), p95 = pct(win, 0.95), best = pct(win, 0.0);
             const double bytes = (double) n * (double) S;
-            print_row("slots", "h2d", var, arena.kind, nstreams, S, (int) n, a.compute, bytes / (best * 1e-6) / 1e9, bytes / (med * 1e-6) / 1e9, med, p95, pct(iss, 0.5), "");
+            print_row("slots", "h2d", var, arena.kind, nstreams, S, (int) n, a.compute, bytes / (best * 1e-6) / 1e9, bytes / (med * 1e-6) / 1e9, med, p95, pct(iss, 0.5),
+                      check_done ? (check_ok ? "check=bytes-equal" : "check=MISMATCH") : "", check_done && !check_ok ? "DATA MISMATCH" : "ok");
         }
     comp.stop();
 }
@@ -310,7 +322,7 @@ void mode_combined(const Args& a) {
     const size_t S = a.slot_bytes;
     const int n = (int) a.nslots.front();
     const size_t arena_bytes = (size_t) (a.arena_gib * 1024.0 * 1024.0 * 1024.0);
-    HostBuf arena = host_alloc("hostalloc", arena_bytes);
+    HostBuf arena = host_alloc("engine", arena_bytes);
     void* dev = nullptr;
     HC(hipMalloc(&dev, (size_t) n * S));
     hipStream_t st;
@@ -353,7 +365,7 @@ void mode_combined(const Args& a) {
             const double cpu_gbs = (double) cb / (t1 - t0) / 1e9, h2d_gbs = (double) copied / (t1 - t0) / 1e9;
             char extra[200];
             std::snprintf(extra, sizeof extra, "phase=%s;cpu_threads=%lld;cpu_gbs=%.2f;h2d_gbs=%.2f", phase, nt, do_cpu ? cpu_gbs : 0.0, do_h2d ? h2d_gbs : 0.0);
-            print_row("combined", "h2d", "loop1", "hostalloc", 1, S, n, "none", do_h2d ? h2d_gbs : cpu_gbs, do_h2d ? h2d_gbs : cpu_gbs, pct(win, 0.5), pct(win, 0.95), 0,
+            print_row("combined", "h2d", "loop1", "engine", 1, S, n, "none", do_h2d ? h2d_gbs : cpu_gbs, do_h2d ? h2d_gbs : cpu_gbs, pct(win, 0.5), pct(win, 0.95), 0,
                       extra);
         }
     }
@@ -382,6 +394,7 @@ int main(int argc, char** argv) {
         else if (k == "--total-mib") a.total_mib = std::atoll(v);
         else if (k == "--reps") a.reps = std::atoi(v);
         else if (k == "--iters") a.iters = std::atoi(v);
+        else if (k == "--check") a.check = std::atoi(v);
         else if (k == "--secs") a.secs = std::atof(v);
         else if (k == "--arena-gib") a.arena_gib = std::atof(v);
         else if (k == "--cpu-gib") a.cpu_gib = std::atof(v);

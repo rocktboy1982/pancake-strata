@@ -1899,3 +1899,13 @@ Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 lin
 | Y5 liedwardtw `30017d88e3` | `STRATA_INK_DSPARK` (launcher) | yes, default off | coded, launcher test; not run (spec 505) |
 
 Not in this branch: every lead with a BAD, flat, INERT or muddy verdict, and the leads without a verdict in the owner's order (they stay on `port/v0223-leads`).
+
+## Part Z: bandwidth (owner order 2026-12-01; MOD_PLAN.md section 5 item 15; kit `tools/pancake/bw_kit/`, specs 650-653; nothing measured on the box yet)
+
+| lead | source | in our tree | state |
+|---|---|---|---|
+| Z1 per-core static row ownership (the same core always reads the same rows of every expert) | upstream PR #6550 `STRATA_POOL_STATIC` + `STRATA_L3_PF` [code]; the owner's idea 2026-12-01 | yes, and never screened on the 20 GB card (L3_PF auto-enables only at 13 GiB or less) | NEW `STRATA_POOL_STATIC_ROWS=1\|2\|3`: one batch, fixed slices, host thread included, no barrier between the phases, also for a Q2_0 down (pool_static_rows_test bitwise, T-1784); spec 650 (rows), spec 651 (L3_PF); not run on the box |
+| Z2 `hipMemcpyBatchAsync` for a window's expert uploads, with the HIP 10.x flags `hipMemcpyFlagExtPreferCE` and `hipMemcpyFlagPreferOverlapWithCompute` | HIP 7.15 / 7.17 release notes (T7 above), the 10.2 header [code] | `STRATA_DMA_BATCH` existed but did nothing on HIP | CODED for HIP (modes 1-3), compile-checked for gfx1100 (T-1783), spec 652; not run on the box |
+| Z3 `hipMemcpyFlagExtOpIndirectSrc` / `ExtOpIndirectDst` (the source or destination pointer is read when the copy RUNS, not when it is submitted) | the 10.2 header comment [code]; semantics [unverified] | no | NOT PORTED: would let a window's copies be queued before the router's picks are known (the picks written into a device-visible pointer table); needs a design and the card; kept here, not dropped |
+| Z4 SMT sibling threads for the CPU pool | the owner's question (C) | `--pool-cores` / `STRATA_POOL_CORES` can list siblings (experimental) | the kit's dram_bw `smt` rows and `bw_iq_rows --threads 24,32` decide whether any arm is worth a spec; none written yet |
+| Z5 snapshot restore from pinned memory (pageable restore is about 10 GB/s) | Y1 above | yes, `STRATA_SNAPSHOT_PIN=1` | spec 501 queued; the kit's pageable against registered rows give the ceiling |

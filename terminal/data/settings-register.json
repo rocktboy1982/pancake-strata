@@ -40694,6 +40694,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_POOL_STATIC_ROWS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 10563,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cpu",
+   "note": "off unless 1, 2 or 3 (MOD_PLAN.md section 5 item 15, spec 650): a native layer call as one batch of fixed row slices, one per thread, the host thread included, no claim counter and no barrier between the gate/up and the down rows; 2 orders the slices by L3 group, 3 gives each L3 group whole experts; bitwise equal to the default schedule (pool_static_rows_test); replaces STRATA_POOL_STATIC / STRATA_L3_PF slices while on. [engine/src/kernels/cpu/pool.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_POOL_TRACE",
    "backends": [
     "cuda-hip",
