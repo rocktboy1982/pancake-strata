@@ -1088,13 +1088,64 @@ def diag_load(log_out, cfg_path, log_size, say=print, now=time.time):
             pass
 
 
+ROCM_ROOT_DEFAULT = "/opt/rocm/core-10.0"
+
+
+def rocm_root_dir(environ=None):
+    """The ROCm tree the engine runs against: STRATA_ROCM_ROOT (for the ROCm 10.2 build-vs-build screens, LEADS.md Part T T1; the
+    box keeps /opt/rocm/core-10.0 and /opt/rocm/core-10.2 side by side), else core-10.0.  A trailing slash is dropped; empty = unset."""
+    e = os.environ if environ is None else environ
+    v = (e.get("STRATA_ROCM_ROOT") or "").strip().rstrip("/")
+    return v or ROCM_ROOT_DEFAULT
+
+
+def rocm_lib_dirs_for(lib_dirs, root):
+    """`lib_dirs` of a preset with every /opt/rocm/<tree>/lib entry pointed at `root`/lib (other entries stay, order stays)."""
+    out = []
+    for d in lib_dirs or []:
+        out.append(root + "/lib" if isinstance(d, str) and d.startswith("/opt/rocm/") and d.rstrip("/").endswith("/lib") else d)
+    return out
+
+
+def rocm_root_for_config(cfg_path, environ=None):
+    """The ROCm root of one arm: the arm's own env key (a spec arm {"env": {"STRATA_ROCM_ROOT": "/opt/rocm/core-10.2"}} makes a 10.2 arm
+    beside 10.0 arms in one run), else the process environment, else core-10.0."""
+    try:
+        v = ((json.loads(Path(cfg_path).read_text()).get("env") or {}).get("STRATA_ROCM_ROOT") or "").strip().rstrip("/")
+        if v:
+            return v
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return rocm_root_dir(environ)
+
+
+def apply_rocm_root_to_config(cfg_path, root):
+    """The server puts the preset's lib_dirs first on the library path (terminal/serve/server.py), so with STRATA_ROCM_ROOT set the
+    arm's work-dir config gets the same root.  Nothing is written when the root is the default or the lib_dirs already say it."""
+    if root == ROCM_ROOT_DEFAULT:
+        return False
+    try:
+        cfg = json.loads(Path(cfg_path).read_text())
+        new = rocm_lib_dirs_for(cfg.get("lib_dirs"), root)
+        if new == (cfg.get("lib_dirs") or []):
+            return False
+        cfg["lib_dirs"] = new
+        Path(cfg_path).write_text(json.dumps(cfg, indent=1))
+        print(f"ROCM_ROOT {root} (lib_dirs of the arm config: {new})", flush=True)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def start_server(cfg_path, log_out, port, ready_wait=None):
     """Starts the engine server for a config and waits for its "ready: http" line.  Returns (process, None), or
     (None, "server died before ready" / "slow load: server not ready after N s") - the caller stops the servers.  T-1022: ready_wait
     defaults to ABTEST_READY_MAX_S (900 s); past it the start is abandoned (it used to carry on into a first request that crashed on HTTP 503)."""
     if ready_wait is None:
         ready_wait = ready_max_s()
-    env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+    rocm_root = rocm_root_for_config(cfg_path)   # STRATA_ROCM_ROOT of the arm's env, else of this process (unset: /opt/rocm/core-10.0, as before)
+    env = dict(os.environ, LD_LIBRARY_PATH=rocm_root + "/lib", HIP_VISIBLE_DEVICES="0")
+    apply_rocm_root_to_config(cfg_path, rocm_root)
     env.setdefault("STRATA_TUNED_FLAGS", "0")   # an arm is exactly its config: the server adds no per-hardware tuned flags (strata_control/tuned_flags.py)
     preread_for_config(cfg_path, once=True)   # T-1006: a no-op when the caller did it already, or ABTEST_PREREAD is off
     try:

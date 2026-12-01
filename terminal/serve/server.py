@@ -10487,6 +10487,10 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
               f"chat: {', '.join(hub.servers)}", flush=True)
         hub.start()
         atexit.register(hub.close)                      # the servers Strata started end with it
+    if a.engine == "strata" and not groups and not split:   # STRATA_STARTUP_WARM=1 (opt-in; serve/startup_warm.py): throw-away prompts before ready
+        from serve import startup_warm as _startup_warm
+        _startup_warm.maybe_warm(engine, tok, lazy=lazy, environ={**os.environ, **{k: str(v) for k, v in (cfg.get("env") or {}).items()}},
+                                 say=lambda m: print(m, flush=True))   # a preset / spec arm sets it in its "env"
     httpd = serve(svc, host=a.host, port=a.port)
     bound_port = httpd.server_address[1]               # --port 0: report the port the OS actually assigned
     svc.start_idle_unload()

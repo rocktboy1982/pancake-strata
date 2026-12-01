@@ -1,5 +1,6 @@
 // src/core/arch_defaults.cpp - see include/strata/core/arch_defaults.hpp.
 #include "strata/core/arch_defaults.hpp"
+#include "strata/prefill/prefill_restore.hpp"   // STRATA_PREFILL_RESTORE (MOD_PLAN.md prefill regression hunt)
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/amd_community.hpp"
 #include "strata/core/gfx11_extra.hpp"
@@ -355,6 +356,24 @@ std::vector<std::string> apply_arch_defaults(const char* gcn_arch, bool integrat
                 for (size_t i = 0; i < par11.size(); ++i) std::fprintf(stderr, "%s%s", i ? " " : "", par11[i].c_str() + 7);
                 std::fprintf(stderr, "\n");
             }
+        }
+    }
+    {   // STRATA_PREFILL_RESTORE=1|2 (opt-in, default off; include/strata/prefill/prefill_restore.hpp): the prompt-side switches of the old
+        // `updated` preset on a discrete RDNA3 card.  A switch the user set is kept.  Unset: this block does nothing.
+        const int lvl = strata::prefill::prefill_restore_level(std::getenv("STRATA_PREFILL_RESTORE"));
+        if (lvl > 0 && !integrated) {
+            const auto items = strata::prefill::prefill_restore_env(gcn_arch, lvl);
+            std::string on, kept;
+            for (const auto& kv : items) {
+                if (std::getenv(kv.first.c_str()) != nullptr) { kept += (kept.empty() ? "" : " ") + kv.first.substr(7); continue; }
+                set_default(kv);
+                on += (on.empty() ? "" : " ") + kv.first.substr(7) + "=" + kv.second;
+            }
+            if (!items.empty())
+                std::fprintf(stderr, "strata: STRATA_PREFILL_RESTORE=%d (%s): prompt switches set: %s%s%s\n", lvl, gcn_arch,
+                             on.empty() ? "(none)" : on.c_str(), kept.empty() ? "" : "; kept as you set them: ", kept.c_str());
+            else
+                std::fprintf(stderr, "strata: STRATA_PREFILL_RESTORE=%d ignored: %s is not a discrete RDNA3 card\n", lvl, gcn_arch ? gcn_arch : "?");
         }
     }
     {   // gfx12 extras kept apart from the table (gfx12_extra.hpp); not counted in the returned list

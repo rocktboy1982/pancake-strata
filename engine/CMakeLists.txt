@@ -490,6 +490,10 @@ if(STRATA_BUILD_TESTS)
   add_executable(prompt_tail_test tests/program/prompt_tail_test.cpp)
   target_include_directories(prompt_tail_test PRIVATE include)
   add_test(NAME prompt_tail_test COMMAND prompt_tail_test)
+  # MOD_PLAN prefill regression hunt: STRATA_PREFILL_RESTORE, the level parse and the switch table (header-only, no GPU)
+  add_executable(prefill_restore_test tests/prefill/prefill_restore_test.cpp)
+  target_include_directories(prefill_restore_test PRIVATE include)
+  add_test(NAME prefill_restore_test COMMAND prefill_restore_test)
 
   # the prompt planner's host-memory model (#2824): header-only, no GPU
   add_executable(prefill_plan_test tests/program/prefill_plan_test.cpp)
