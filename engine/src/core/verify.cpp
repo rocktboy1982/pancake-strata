@@ -47,6 +47,7 @@
 #include "strata/kernels/bf16_gemv.hpp"
 #include "strata/kernels/native_router.hpp"
 #include "strata/kernels/native_moe.hpp"
+#include "strata/core/xr_reduce.hpp"
 #include "strata/kernels/cpu/expert.hpp"
 #include "strata/kernels/elementwise.hpp"
 #include "strata/kernels/qsa_prompt_attn.hpp"
@@ -570,6 +571,21 @@ bool one_token_self_commit() {
 #endif
 }
 
+// STRATA_CPU_REDUCE_MISS=1 (LEADS.md Part X X16; read once, off by default): see Verifier::xr_reduce and native_moe_combine_multi_cpu_sum
+bool xr_env_on() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_CPU_REDUCE_MISS"); return v != nullptr && v[0] == '1' && v[1] == '\0'; }();
+    return on;
+}
+// the combine kernel's wait for the host sum, in GPU clocks (STRATA_CPU_REDUCE_WAIT_MS, default 50 ms at 1 GHz): a miss of it costs the plain combine, never a hang
+long long xr_cap_cycles() {
+    static const long long c = [] {
+        const char* v = std::getenv("STRATA_CPU_REDUCE_WAIT_MS");
+        const long long ms = v != nullptr ? std::atoll(v) : 50;
+        return (ms > 0 ? ms : 50) * 1000000ll;
+    }();
+    return c;
+}
+
 bool mapped(size_t bytes, void** h, void** d) {
 #if defined(STRATA_USE_HIP)
     if (g_coherent) {
@@ -680,7 +696,7 @@ bool Verifier::release_gpu_waits(int timeout_ms) {
     // the words the spin kernels read (wait_flag_ge, wait_flag_ge_or) are mapped host memory, so a store here
     // reaches them with no API call; UINT32_MAX is past every ring.  (E-6's skip words are device memory, but
     // wait_flag_ge_or also returns on its flag.)  A host function raising flag B later only raises.
-    for (uint32_t* p : {h_flag_, h_flagA_, h_flagB_, hflag_in_h_, h_pflag_})   // + an overlapped split's hand-off wait
+    for (uint32_t* p : {h_flag_, h_flagA_, h_flagB_, hflag_in_h_, h_pflag_, h_xflag_})   // + an overlapped split's hand-off wait (+ the deferral's partial flag, X16's host-sum word)
         if (p != nullptr) *(volatile uint32_t*) p = UINT32_MAX;
     std::atomic_thread_fence(std::memory_order_seq_cst);
     strata_store_fence();
@@ -836,7 +852,7 @@ Verifier::~Verifier() {
     if (mk_counters_) cudaFree(mk_counters_);
     if (hcount_d_) cudaFree(hcount_d_);
     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
-                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_};
+                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_, h_ysum_, h_xflag_, h_xfell_};
     for (void* h : hosts)
         if (h) cudaFreeHost(h);
 }
@@ -1117,7 +1133,9 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
               mapped(64, (void**) &h_mk_stall_, (void**) &m_mk_stall_) &&
               mapped(T * K * N * 4, (void**) &h_ymiss_, (void**) &m_ymiss_) &&
               (!defer_finite_ || mapped(64, (void**) &h_dfin_, (void**) &m_dfin_)) &&   // STRATA_VERIFY_DEFER_CHECK=1 only
-              (defer_heavy_ <= 0.0f || mapped(64, (void**) &h_pflag_, (void**) &m_pflag_));   // STRATA_VERIFY_DEFER_CPU_BELOW only
+              (defer_heavy_ <= 0.0f || mapped(64, (void**) &h_pflag_, (void**) &m_pflag_)) &&   // STRATA_VERIFY_DEFER_CPU_BELOW only
+              (!xr_env_on() || (mapped(T * N * 4, (void**) &h_ysum_, (void**) &m_ysum_) && mapped(64, (void**) &h_xflag_, (void**) &m_xflag_) &&
+                                mapped(64, (void**) &h_xfell_, (void**) &m_xfell_)));
     if (!ok) { err = "verify: mapped staging allocation failed " + strata::core::pin_exhausted_hint(); return false; }
     if (h_mk_stall_ != nullptr) *h_mk_stall_ = 0u;
     if (g_megakernel() && mk_counters_ == nullptr) mk_counters_ = strata::kernels::mk_counters_alloc();
@@ -1700,6 +1718,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #if defined(STRATA_GPU_METAL)
     constexpr bool g_wait_fuse = false;
     auto cfuse_on = [](int) { return false; };
+    auto xr_on = [](int) { return false; };
 #else
     static const bool g_wait_fuse = [] { const char* v = std::getenv("STRATA_WAIT_FUSE"); return v != nullptr && v[0] == '1'; }();
     if (g_wait_fuse && !batch_rec_ && !ar_on() && (dev_hits || m_bal_ != nullptr)) {
@@ -1724,6 +1743,15 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         return g_cfuse && !dfr && !ar_on() && !device_plan_ && !dev_hits && remote_opt_ == nullptr && m_bal_ == nullptr && K == 10 &&
                native_moe_combine_enabled() && dec_batch && n > 1 && n <= 8 && shared_expert_native_bf16_enabled() &&
                strata::kernels::cpu::expert_layout().native && (N & 3) == 0;
+    };
+    // STRATA_CPU_REDUCE_MISS (LEADS.md X16): the group takes the summed combine (the host reduces the CPU rows, xr_reduce): cfuse's conditions without
+    // STRATA_COMBINE_CPU (they exclude each other), a non-batch window of the non-resident graph, the buffers of the switch allocated.  Not with
+    // STRATA_PCIE_BALANCE (the lead needs it; ours keeps its stamped wait and takes none of this: m_bal_ == nullptr).
+    auto xr_on = [&](int n) {
+        return xr_env_on() && !batch_rec_ && m_ysum_ != nullptr && m_xflag_ != nullptr && m_xfell_ != nullptr && !cfuse_on(n) && !ar_on() &&
+               !device_plan_ && !dev_hits && remote_opt_ == nullptr && m_bal_ == nullptr && K == 10 && native_moe_combine_enabled() &&
+               dec_batch && n > 1 && n <= 8 && shared_expert_native_bf16_enabled() && strata::kernels::cpu::expert_layout().native &&
+               (N & 3) == 0;
     };
 #endif
     struct PdlScope {
@@ -3182,6 +3210,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 wait_flag_ge_or(m_flag_, ring, skip_ + grp, cs);
                 copy_or_zero_from_mapped(parts_out, m_ymiss_ + (size_t) tb * K * N, (long long) n * K * N,
                                          skip_ + grp, ring, cs);
+            } else if (xr_on(n)) {   // STRATA_CPU_REDUCE_MISS: the layer's rows are in (flag); the combine below takes the host's sum (bounded wait)
+                wait_flag_ge(m_flag_, ring, cs);
+                stamp(l, 23, grp);
+                if (!ar_on()) xr_[(size_t) T * 2 + (size_t) grp] = 1;
             } else if (cfuse_on(n)) {   // pancake STRATA_COMBINE_CPU: the combine below reads the mapped CPU rows itself
                 if (!g_wait_fuse) wait_flag_ge(m_flag_, ring, cs);   // the CPU's share is in the mapped rows (WAIT_FUSE: the combine waits)
                 stamp(l, 23, grp);
@@ -3207,11 +3239,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             }
             // 143-amdk: the add of the GPU's hit rows is done by the combine that follows (one launch fewer);
             // pancake STRATA_COMBINE_CPU: the fused CPU-row combine below reads the hit rows itself
-            hits_in_combine = !cfuse_on(n) && fuse_hits_on() && !prof_on_ && !remote_opt_ && !sg_gated_[grp] && dec_batch && n > 1 &&
+            if (!batch_rec_ && !ar_on() && !xr_on(n)) xr_[(size_t) T * 2 + (size_t) grp] = 0;   // (this capture's graph does not take the summed combine)
+            hits_in_combine = !cfuse_on(n) && !xr_on(n) && fuse_hits_on() && !prof_on_ && !remote_opt_ && !sg_gated_[grp] && dec_batch && n > 1 &&
                               native_moe_combine_enabled() && n <= 8 &&
                               native_moe_combine_hits_supported(parts_ + (size_t) tb * K * N, shared_ + tb * N, bo_ + tb * N, N, K, n);
             strata::dispatch::notef("experts layer: cpu rows via %ld (1 = fused wait+copy, 0 = wait then copy), hits in combine=%ld", (long) (fuse_rows_on() && !prof_on_ && !remote_opt_ && dec_batch && m_bal_ == nullptr), (long) hits_in_combine);
-            if (!hits_in_combine && !cfuse_on(n)) moe_hit_add(parts_out, hit_out, p_dst, p_counts + 1, cap, N, cs);
+            if (!hits_in_combine && !cfuse_on(n) && !xr_on(n)) moe_hit_add(parts_out, hit_out, p_dst, p_counts + 1, cap, N, cs);
         }
         // Same condition as `sh_fork` above, which is per group and out of scope here: wait only when the fork
         // actually ran (a wait on an event never recorded is a no-op, but saying it outright reads better).
@@ -3220,6 +3253,13 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
         strata::dispatch::notef("combine layer: kind %ld (0 per-token, 1 multi, 2 multi+hits, 3 multi+hits gated)", (long) (sg_gated_[grp] ? 3 : hits_in_combine ? 2 : (dec_batch && n > 1 && native_moe_combine_enabled()) ? 1 : 0));
 #if !defined(STRATA_GPU_METAL)
+        if (!ar_on() && xr_on(n)) {   // STRATA_CPU_REDUCE_MISS: the GPU's rows in order, then the host's sum of the CPU rows, then the shared expert
+            try {
+                native_moe_combine_multi_cpu_sum(m_ymiss_ + (size_t) tb * K * N, m_ysum_ + (size_t) tb * N, hit_out, p_dst, p_counts + 1, w_ + tb * K,
+                                                 shared_ + tb * N, sg_gated_[grp] ? sh_g_ + tb : nullptr, bo_ + tb * N, N, n, cs, m_xflag_, ring,
+                                                 m_xfell_, xr_cap_cycles());
+            } catch (const std::exception& e) { err = "verify combine: " + std::string(e.what()); return false; }
+        } else
         if (!ar_on() && cfuse_on(n)) {   // pancake STRATA_COMBINE_CPU (the shared gate here when it rode in the router launch)
             try {
                 native_moe_combine_multi_cpu(m_ymiss_ + (size_t) tb * K * N, hit_out, p_dst, p_counts + 1, w_ + tb * K,
@@ -3942,6 +3982,14 @@ void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
     *(volatile uint32_t*) h_flag_ = 0;
     *(volatile uint32_t*) h_flagA_ = 0;
     *(volatile uint32_t*) h_flagB_ = 0;
+    if (h_xflag_ != nullptr) {   // STRATA_CPU_REDUCE_MISS: the host-sum word restarts with the window; a fall-back of the last window is said now
+        if (h_xfell_ != nullptr && *(volatile uint32_t*) h_xfell_ != 0) {
+            std::fprintf(stderr, "strata verify: STRATA_CPU_REDUCE_MISS: the host sum did not reach the GPU within %lld clocks (STRATA_CPU_REDUCE_WAIT_MS) in a layer of the "
+                                 "last window; the plain combine from the CPU rows was used (same values)\n", xr_cap_cycles());
+            *(volatile uint32_t*) h_xfell_ = 0;
+        }
+        *(volatile uint32_t*) h_xflag_ = 0;
+    }
     // the overlapped split: the next stage's graph is launched after this, and must see THIS window's raise
     if (hflag_out_h_ != nullptr) *(volatile uint32_t*) hflag_out_h_ = 0;
     if (herr_h_ != nullptr) *(volatile uint32_t*) herr_h_ = 0;
@@ -4058,6 +4106,28 @@ bool Verifier::adapt_gate_wait(int32_t layer, std::string& err) {
     }
     ms_gate += ms_since(t0);
     return true;
+}
+
+// STRATA_CPU_REDUCE_MISS (LEADS.md Part X X16, bsorensen110 41a7a00ac0): the layer's pool call has returned (rows in h_ymiss_, the plan in sink_) and the layer's
+// flag is up.  For each token of the group the CPU rows (the rows the GPU's plan does not list) are summed with their router weights into h_ysum_, in
+// row order; then h_xflag_ is raised so the combine kernel can add the sum.  The rows themselves stay in h_ymiss_: a combine that does not get the
+// word in time falls back to them (native_moe_combine_multi_cpu_sum).  A group whose graph does not take the summed combine is not touched.
+void Verifier::xr_reduce(int T, int grp, int tb, int n, uint32_t want) {
+    if (h_xflag_ == nullptr || T < 1 || T > strata::kernels::kVerifyLongT || xr_[(size_t) T * 2 + (size_t) grp] == 0) return;
+    const int64_t K = ss_->k, N = g_->n_embd;
+    if (n < 1 || n > 8 || K != 10) return;
+    const int32_t ng = sink_.counts != nullptr && sink_.dst != nullptr ? *(volatile int32_t*) &sink_.counts[1] : 0;
+    const int64_t cpu_rows = strata::core::xr_reduce_group(h_w_ + (size_t) tb * K, h_ymiss_ + (size_t) tb * K * N, sink_.dst, ng, (int) K, N, n,
+                                                           h_ysum_ + (size_t) tb * N);
+    static bool said = false;
+    if (!said) {
+        said = true;
+        std::fprintf(stderr, "strata verify: STRATA_CPU_REDUCE_MISS=1: the CPU rows of a window are reduced on the host (first group: %d tokens, %lld CPU rows, T=%d); "
+                             "the combine waits at most %lld clocks for the sum and falls back to the rows\n", n, (long long) cpu_rows, T, xr_cap_cycles());
+    }
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    strata_store_fence();
+    *(volatile uint32_t*) h_xflag_ = want;
 }
 
 bool Verifier::handoff_failed(std::string& err) const {
@@ -4507,6 +4577,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         }
         if (h_pflag_ != nullptr) raise_flag(h_pflag_, want);   // STRATA_VERIFY_DEFER_CPU_BELOW: (the pool raised it if it split)
         if (!(test_stall && k + 1 == steps)) *flag = want;
+        if (!(test_stall && k + 1 == steps)) xr_reduce(T, grp, tb, n, want);   // STRATA_CPU_REDUCE_MISS (a no-op unless this group's graph takes the summed combine)
         if (h_bal_ != nullptr) bal_p_[(size_t) ((k / G) * 2 + grp)] = ms_since(b);
         ms_wait += std::chrono::duration<double, std::milli>(b - a).count();
         ms_pool += ms_since(b);
@@ -6536,6 +6607,7 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
         if (fl_k_ == 0 && !gather_ple()) return -1;
         if (h_pflag_ != nullptr) raise_flag(h_pflag_, want);   // STRATA_VERIFY_DEFER_CPU_BELOW (as run)
         *(volatile uint32_t*) h_flag_ = want;
+        xr_reduce(T, grp, tb, n, want);   // STRATA_CPU_REDUCE_MISS (a no-op unless this group's graph takes the summed combine)
         ++fl_k_;
         ms_pool += ms_since(b);
         fl_since_ms_ = fl_flush_ms_ = now_ms();

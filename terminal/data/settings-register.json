@@ -4790,6 +4790,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_CPU_REDUCE_MISS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 579,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part X X16, bsorensen110 41a7a00ac0): in a decode window of 2 to 8 tokens with CPU experts the host sums each token's CPU rows (router-weighted) and the combine adds that sum to the GPU's rows; the GPU's wait for it is bounded and falls back to the raw rows (same values, logged); equal to the plain combine within float rounding, not bitwise; not with STRATA_PCIE_BALANCE, STRATA_COMBINE_CPU, a device plan or all-resident windows. [engine/src/core/verify.cpp, engine/src/kernels/cuda/native_moe.cu, engine/include/strata/core/xr_reduce.hpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_CPU_REDUCE_WAIT_MS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 585,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "50",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "the cap of STRATA_CPU_REDUCE_MISS's wait for the host sum, in ms of GPU clocks at 1 GHz (default 50); ignored without that switch. [engine/src/core/verify.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_CPU_YMM",
    "backends": [
     "cpu"
