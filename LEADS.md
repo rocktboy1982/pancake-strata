@@ -1894,7 +1894,7 @@ Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 lin
 | Y1 liedwardtw `8d05f651cc` | `STRATA_SNAPSHOT_PIN=1` | yes, default off | coded, built, host test; box replay r501: INERT with the park pool on (T-1733) |
 | Y3 liedwardtw `74fd8f4b00` | `STRATA_CACHE_STATS=1` (log only) | yes, default off | coded, built, host test; box replay r502: works, log only, no cost (T-1734) |
 | Y4 liedwardtw `c6b7500f46` | none (config sweep of `--prefill` and the context) | spec only | not run (spec 503) |
-| X16 bsorensen110 `41a7a00ac0` | `STRATA_CPU_REDUCE_MISS=1` | yes, default off | coded, built, host and GPU test (sm_75); not run on the box (spec 504) |
+| X16 bsorensen110 `41a7a00ac0` | `STRATA_CPU_REDUCE_MISS=1` | removed from consolidated: native_moe_cpu_sum_test timed out on gfx1100 (box cctest rc=8, 2026-12-01 05:44); code stays on port/v0223-leads-coder | no measured gain, hangs the test on the target card |
 | X22 tka3220 `5fe026bf88` step 1 | none (bench program `gemv_variant_bench`) | yes, bench only | not run on the box |
 | Y5 liedwardtw `30017d88e3` | `STRATA_INK_DSPARK` (launcher) | yes, default off | coded, launcher test; not run (spec 505) |
 
