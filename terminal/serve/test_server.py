@@ -1802,6 +1802,14 @@ class SamplingKeys(unittest.TestCase):
             self.assertFalse([x for x in self.keys(strata_tune={"aux_cpus": bad}) if x.startswith("aux_cpus=")], bad)
         self.assertFalse([x for x in self.keys(temperature=0) if x.startswith("aux_cpus=")])
 
+    def test_tune_draft(self):
+        """--draft auto (both drafters resident): a request names its drafter, mtp or dflash2; anything else is not sent."""
+        for val in ("mtp", "dflash2"):
+            self.assertIn(f"draft={val}", self.keys(strata_tune={"draft": val}), val)
+        for bad in ("auto", "df2", "MTP", 1, True, None, ""):
+            self.assertFalse([x for x in self.keys(strata_tune={"draft": bad}) if x.startswith("draft=")], bad)
+        self.assertFalse([x for x in self.keys(temperature=0) if x.startswith("draft=")])
+
     def test_checkpoint_key(self):
         self.assertIn("ckpt=0", self.keys(temperature=0, strata_checkpoint=False))
         for absent in ({}, {"strata_checkpoint": True}, {"strata_checkpoint": 0}, {"cache_prompt": False}):

@@ -234,6 +234,41 @@ class EngineArguments(unittest.TestCase):
             self.assertEqual((a[a.index("--spec") + 1], a[a.index("--draft-conf") + 1]), ("6", "0.35"))
             self.assertEqual(a.count("--spec"), 1)
 
+    def test_dual_start_keeps_both_drafters_only_when_asked(self):
+        """STRATA_DRAFT_DUAL=1 (default off): the DFlash2 start also keeps the MTP layer (--draft auto), a request picks one; without it the start is the one drafter."""
+        pack = self.pack()
+        self.layer()
+        plain = self.cfg(drafting="dflash2")
+        self.apply(plain)
+        self.assertEqual(plain["args"][plain["args"].index("--draft") + 1], "dflash2")
+        self.assertNotIn("--mtp", plain["args"])
+        with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1"}):
+            c = self.cfg(drafting="dflash2", args=[*self.args, "--batch-mtp", "--mtp-q4", "all"])
+            d = self.apply(c)
+            a = c["args"]
+            self.assertEqual((d.drafter, d.dual), ("dflash2", True))
+            self.assertEqual(a[a.index("--draft") + 1], "auto")
+            self.assertEqual(a[a.index("--draft-model") + 1], str(pack))
+            self.assertNotIn("--draft-fallback", a)
+            self.assertEqual(a[a.index("--mtp") + 1], str(self.mtp), "the MTP layer stays")
+            self.assertEqual(a[a.index("--draft-rule") + 1], "route")
+            self.assertEqual((a[a.index("--spec") + 1], a[a.index("--draft-conf") + 1]), ("6", "0.35"))
+            self.assertEqual((a.count("--spec"), a.count("--mtp-draft-vocab"), a.count("--draft")), (1, 1, 1))
+            for keep in ("--spec-min-p", "--batch-mtp", "--mtp-q4"):
+                self.assertIn(keep, a, keep)
+        with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1", "STRATA_DRAFT_RULE": "learn"}):
+            c = self.cfg(drafting="mtp")
+            self.apply(c)
+            self.assertEqual(c["args"], self.args, "an MTP start is not made dual")
+            c = self.cfg(drafting="dflash2")
+            self.apply(c)
+            self.assertEqual(c["args"][c["args"].index("--draft-rule") + 1], "learn")
+        with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1"}):
+            c = self.cfg(drafting="dflash2", user_args=["--spec", "5"], args=[*self.args[:-4], "--spec", "5", "--mtp", str(self.mtp)])
+            self.apply(c)
+            self.assertEqual(c["args"].count("--spec"), 1)
+            self.assertEqual(c["args"][c["args"].index("--spec") + 1], "5", "the person's own window stays")
+
     def test_dflash2_alone_works_when_no_mtp_layer_was_ever_downloaded(self):
         self.pack()
         with mock.patch.object(drafting, "vocab_path", return_value=self.vocab):

@@ -130,6 +130,7 @@
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
+#include "strata/program/draft_route.hpp"   // --draft-rule route (a request without draft= is routed by its prompt size and what each drafter did)
 #include "strata/program/req_timeline.hpp"   // STRATA_REQ_TIMELINE (request-path timeline, log only)
 #include "strata/program/idle_drain.hpp"   // STRATA_IDLE_ADAPT_DRAIN (the adaptive round in flight lands while idle)
 #include "strata/program/ple_early.hpp"   // STRATA_PLE_EARLY (the read tokens' PLE rows warm the reader's cache beside the park and the restore)
@@ -1223,7 +1224,7 @@ struct Options {
     double draft_conf = 0.0;   ///< --draft-conf P: with --draft dflash2 the window ends where the product of the selector's probabilities falls below P (replaces --spec-min-p)
     /// --draft auto (serve): both drafters stay current and each request picks one (its key draft=mtp|dflash2, else draft_rule); the CLI treats auto as dflash2
     bool draft_auto = false;
-    std::string draft_rule = "df2";   ///< --draft-rule df2|mtp|learn: what a request without a draft= key gets
+    std::string draft_rule = "df2";   ///< --draft-rule df2|mtp|learn|route: what a request without a draft= key gets
     int draft_mtp_spec = 4;   ///< --draft-mtp-spec N: the widest window of a request that drafts with the MTP layer under --draft auto
     bool draft_mtp_spec_set = false;   ///< --draft-mtp-spec was given: it is also the window the MTP runs when --draft dflash2 falls back to it (the wider --spec was for DFlash2)
     int dflash_mtp_prefix = 0;   ///< --dflash-mtp-prefix N (0..3, default 0 = off): under --draft auto a DFlash2 request takes the MTP's first N drafts as the window's first rows and as real tokens in DFlash2's block (LEADS.md rank 5)
@@ -16665,6 +16666,7 @@ int main(int argc, char** argv) {
         bool policy_is_df2 = use_df2;   // which drafter's costs `policy` holds (the engine's first drafter; swapped with policy_idle when a request uses the other one)
         struct DraftBandit { double tps[2] = {0, 0}; int n[2] = {0, 0}; int64_t reqs = 0; };   // [1] = DFlash2, [0] = MTP: decode tok/s of finished requests (--draft-rule learn)
         std::unordered_map<uint64_t, DraftBandit> bandit;
+        std::unordered_map<uint64_t, strata::program::draft_route::Stats> route_stats;   // --draft-rule route: per (app, prompt size class)
         static const bool draft_log = std::getenv("STRATA_DRAFT_LOG") != nullptr;   // one stderr line per request: drafter, tokens, rounds, ms, upkeep ms
         static const bool draft_keep_off = std::getenv("STRATA_DRAFT_KEEP") != nullptr && std::atoi(std::getenv("STRATA_DRAFT_KEEP")) == 0;   // diagnostic: do not keep the idle drafter current
         int64_t draft_req_count = 0;
@@ -19271,11 +19273,22 @@ int main(int argc, char** argv) {
             std::vector<float> grammar_bias;
             int64_t grammar_resamples = 0;
             // --draft auto: this request's drafter.  Without the DFlash2 drafter loaded every request uses the MTP, as before.
-            uint64_t bandit_key = 0;
+            uint64_t bandit_key = 0, route_key = 0;
             if (use_df2 && o.draft_auto) {
                 const std::string& d = !req_draft.empty() ? req_draft : o.draft_rule;
                 if (d == "mtp") req_df2 = false;
                 else if (d == "dflash2" || d == "df2") req_df2 = true;
+                else if (d == "route" && req_draft.empty()) {   // by prompt size class and what each drafter did there (draft_route.hpp); a draft= key still wins
+                    const int bucket = strata::program::draft_route::size_bucket(n);
+                    route_key = 1469598103934665603ull;
+                    for (int64_t i = 1; i < std::min<int64_t>(n, 33); ++i) route_key = (route_key ^ (uint64_t) ids[(size_t) i]) * 1099511628211ull;
+                    route_key = (route_key ^ (uint64_t) (bucket + 1)) * 1099511628211ull;
+                    strata::program::draft_route::Stats& rs = route_stats[route_key];
+                    const strata::program::draft_route::Decision rd = strata::program::draft_route::choose(rs, bucket, rs.reqs++);
+                    req_df2 = rd.df2;
+                    std::fprintf(stderr, "strata serve: draft route: %s (prompt %lld tokens, size class %d): %s\n", req_df2 ? "dflash2" : "mtp", (long long) n, bucket,
+                                 rd.reason.c_str());
+                }
                 else if (d == "learn") {   // what this kind of request (its first prompt tokens: the system prompt of the app) did best so far, with some exploring
                     bandit_key = 1469598103934665603ull;
                     for (int64_t i = 1; i < std::min<int64_t>(n, 33); ++i) bandit_key = (bandit_key ^ (uint64_t) ids[(size_t) i]) * 1099511628211ull;
@@ -19289,6 +19302,9 @@ int main(int argc, char** argv) {
                         req_df2 = (r % every == every - 1) ? !df_better : df_better;
                     }
                 }
+                if (route_key == 0)   // (the route rule printed its own reason above)
+                    std::fprintf(stderr, "strata serve: draft route: %s (%s)\n", req_df2 ? "dflash2" : "mtp",
+                                 !req_draft.empty() ? "the request's draft= key" : ("--draft-rule " + o.draft_rule).c_str());
                 if (!req_df2 && !req_min_p_set && o.draft_mtp_min_p >= 0.0) req_spec_min_p = o.draft_mtp_min_p;
                 // STRATA_SPEC_ADAPT: a DFlash2 request without its own spec_min_p takes the controller's cutoff (the partial period of the last request is dropped)
                 spec_adapt_req = spec_adapt.on() && req_df2 && !req_min_p_set && o.draft_conf <= 0.0;
@@ -23786,6 +23802,8 @@ int main(int argc, char** argv) {
             const double decode_ms = std::chrono::duration<double, std::milli>(Clock::now() - d0).count();
             if (rtl::on()) rtl::state().q.dec_end = rtl::mono_ms();   // STRATA_REQ_TIMELINE
             dc_last_end = Clock::now();   // the busy run goes on when the next request starts within CostLearner::kIdleS of this
+            if (use_df2 && o.draft_auto && route_key != 0 && produced_n >= 48 && decode_ms > 0.0)   // --draft-rule route: the request's decode speed, in its size class
+                strata::program::draft_route::record(route_stats[route_key], req_df2, 1000.0 * (double) produced_n / decode_ms);
             if (use_df2 && o.draft_auto && bandit_key != 0 && produced_n >= 48 && decode_ms > 0.0) {
                 DraftBandit& b = bandit[bandit_key];
                 const int w = req_df2 ? 1 : 0;

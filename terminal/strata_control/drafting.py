@@ -877,6 +877,7 @@ class Decision:
     note: str = ""               # plain words when the choice could not be applied; "" otherwise
     flags: tuple[str, ...] = ()  # engine flags added
     vocab: str = ""              # log line (not shown to the person): which draft vocabulary file a DFlash2 start uses and why; "" for the other drafters
+    dual: bool = False           # STRATA_DRAFT_DUAL=1: this DFlash2 start also keeps the MTP layer (--draft auto), a request picks one
 
 
 def normalize(value: Any) -> str:
@@ -1695,6 +1696,27 @@ def _flag_value(args: list[Any], flag: str) -> str | None:
     return items[items.index(flag) + 1] if flag in items and items.index(flag) + 1 < len(items) else None
 
 
+def dual_requested() -> bool:
+    """STRATA_DRAFT_DUAL=1 (default off): a start that would run DFlash2 keeps the MTP layer too (``--draft auto``) and a request picks one."""
+    return os.environ.get("STRATA_DRAFT_DUAL") == "1"
+
+
+def dual_args(args: list[Any], flags: list[str], keep_spec: bool = False) -> list[str]:
+    """The engine arguments of a dual start (STRATA_DRAFT_DUAL=1): the config's own arguments WITH the MTP layer (``--mtp DIR``... stay), the DFlash2 options of ``flags`` with
+    ``--draft auto`` in place of ``--draft dflash2`` and no ``--draft-fallback`` (the engine refuses ``--draft auto --draft-fallback none``: both drafters stay), and
+    ``--draft-rule`` (STRATA_DRAFT_RULE: route, learn, df2 or mtp; route is the default of a dual start) for a request that carries no ``draft=`` key."""
+    base = strip_draft_flags(args)
+    base = _without_flag(base, "--mtp-draft-vocab")            # the DFlash2 flags bring the vocabulary again
+    if not keep_spec:
+        base = _without_flag(base, "--spec")                   # the DFlash2 window (the person's own --spec stays)
+    out = _without_flag(list(flags), "--draft-fallback")
+    if keep_spec:
+        out = _without_flag(out, "--spec")
+    out[out.index("--draft") + 1] = "auto"
+    rule = os.environ.get("STRATA_DRAFT_RULE") or "route"
+    return base + out + ["--draft-rule", rule]
+
+
 def _without_flag(args: list[str], flag: str) -> list[str]:
     out: list[str] = []
     i = 0
@@ -1798,6 +1820,9 @@ def apply(cfg: dict[str, Any], *, klass: str = "other", data_dir: str | Path | N
             i = flags.index("--spec")
             del flags[i:i + 2]
         cfg["args"] = base + flags
+        if dual_requested() and mtp_here is not False and form != FORM_NONE:
+            cfg["args"] = dual_args(args, flags, keep_spec=_flag_value(mine, "--spec") is not None)
+            decision.dual = True
     return decision
 
 
