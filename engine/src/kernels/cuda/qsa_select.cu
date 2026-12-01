@@ -1103,6 +1103,7 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
 // qsa_block_scores takes it for every call without an active-block count and at most MQ queries: the captured decode
 // window, the uncaptured decode, and prefill's pooled16 call.
 constexpr int MQ = 8;
+template <bool ROWS = true>
 __device__ __forceinline__ void block_scores_multi_body(const float* __restrict__ pooled,
                                                         const float* __restrict__ dead,
                                                         const float* __restrict__ q_idx,
@@ -1132,7 +1133,7 @@ __device__ __forceinline__ void block_scores_multi_body(const float* __restrict_
     const int64_t wstride = (int64_t) gridDim.x * SCORE_WARPS;
     for (int64_t b = (int64_t) blockIdx.x * SCORE_WARPS + (threadIdx.x >> 5); b <= top && b < max_blocks; b += wstride) {
         // srow.n > 0: each query reads its own sequence's keys; else one set of keys for every query
-        const bool own = srow.n > 0;
+        const bool own = ROWS && srow.n > 0;
         const float4 kp = own ? float4{} : *reinterpret_cast<const float4*>(pooled + b * IDX_DIM + lane * 4);
         const float4 kd = own ? float4{} : *reinterpret_cast<const float4*>(dead + lane * 4);
         for (int qi = 0; qi < nq; ++qi) {
@@ -1167,6 +1168,19 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_multi_kernel(co
                                                                               bool early_exit, QsaScoreRows srow = {}) {
     block_scores_multi_body(pooled, dead, q_idx, steps, nq, max_blocks, out, early_exit, srow);
 }
+#if defined(__HIPCC__)
+// STRATA_KTUNE_SCORES=1 (HIP): block_scores_multi_kernel without the per-sequence rows (QsaScoreRows), which the plain decode and
+// prefill launches never use: the by-value 136-byte struct, indexed by the query at run time, is copied to scratch (48 B/lane,
+// TEST_LEDGER.md T-1762).  The same arithmetic in the same order: the scores are the same bits.
+__global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_multi_lean_kernel(const float* __restrict__ pooled,
+                                                                                   const float* __restrict__ dead,
+                                                                                   const float* __restrict__ q_idx,
+                                                                                   const int32_t* __restrict__ steps, int nq,
+                                                                                   int64_t max_blocks, float* __restrict__ out,
+                                                                                   bool early_exit) {
+    block_scores_multi_body<false>(pooled, dead, q_idx, steps, nq, max_blocks, out, early_exit, QsaScoreRows{});
+}
+#endif
 
 // Queries of different slots, each with its own indexer keys: blockIdx.y is the query, and its CTAs run exactly the
 // single-query call of block_scores_multi_kernel (qsa_block_scores_slots).
@@ -2349,6 +2363,18 @@ void qsa_block_scores(const float* pooled, const float* dead, const float* q_idx
             if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_scores halve: %s\n", cudaGetErrorString(e)); std::exit(1); }
             return;
         }
+#if defined(__HIPCC__)
+        static const bool ktune_scores = [] {
+            const char* v = std::getenv("STRATA_KTUNE_SCORES");
+            const bool on = v != nullptr && v[0] == '1' && v[1] == '\0';
+            if (on) std::fprintf(stderr, "strata: STRATA_KTUNE_SCORES=1: the decode/prefill block scores take the scratch-free multi kernel\n");
+            return on;
+        }();
+        if (ktune_scores)
+            block_scores_multi_lean_kernel<<<256, SCORE_WARPS * 32, 0, (cudaStream_t) stream>>>(pooled, dead, q_idx, steps, (int) nq,
+                                                                                              max_blocks, scores, scores_early_exit());
+        else
+#endif
         block_scores_multi_kernel<<<256, SCORE_WARPS * 32, 0, (cudaStream_t) stream>>>(pooled, dead, q_idx, steps, (int) nq,
                                                                                      max_blocks, scores, scores_early_exit());
         const cudaError_t e = cudaGetLastError();
