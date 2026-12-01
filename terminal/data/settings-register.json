@@ -5488,6 +5488,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DECODE_COPY_BATCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/dma_batch.hpp",
+     "line": 52,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/dma_batch",
+   "note": "off unless =1 (LEADS.md Part T row T7): the decode-side expert copies as hipMemcpyBatchAsync groups of 2..128 on a HIP 7.17+ build (ROCm 10.2), same bytes (copy_batch_test with a fake backend); any other build or a runtime without the symbol says so once and stays off. STRATA_DMA_BATCH set wins. [engine/include/strata/core/dma_batch.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_DECODE_ORDER_SMALL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/decode_order.hpp",
+     "line": 83,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless =1 (LEADS.md Part S row S11): the QSA layer's indexer key projection is launched right before the indexer append instead of first (independent ops: same result by construction, decode_order_test checks the dependency list; not run). [engine/include/strata/core/decode_order.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_DECODE_TIMING",
    "backends": [
     "cuda-hip",
@@ -47511,6 +47569,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_QSA_SPLIT_GRID",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1296,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless a positive integer (LEADS.md Part O O9): the decode attention chunk pass runs with about N workgroups, each block visiting chunks b, b + blocks, ... through the unchanged chunk body: bitwise (qsa_merge_daily_parity chunk kernel 4, qsa_split_test). [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_QSA_STAT",
    "backends": [
     "hip"
@@ -59061,6 +59148,41 @@
    "note": "[reviewed] Opt-in decode variant tried at -0.3%; no not-shipped verdict, undocumented. [notes-143-intel.md:66]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_VERIFY_SHARED_SCAN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/qsa_shared_scan_parity.cpp",
+     "line": 331,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 591,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless =1: the verify rows' attention scans the union of their chunk lists once (attn_chunk_shared_kernel; LEADS.md Part V row 6). Bitwise equal to the default by qsa_shared_scan_parity on sm_75; no speed result yet. [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_VERIFY_SPLIT",
