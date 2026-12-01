@@ -51,8 +51,8 @@ Written 2026-12-01 ~21:00 because the owner restarts the box. Docs only; the box
 
 ### (4) Branches and heads
 
-- `dev` = the box test tree (consolidation agent, about 41 picks). NOT buildable yet: head aedfc19 is BAD (an extra `endif()` in `strata_gpu_engine.cmake`; every configuration fails); the head before it failed at configure (the HIP-only `qsa_merge_daily_parity` block broken by the prune). A corrected head is pending; the coordinator sends the sha.
-- `slim` (v0.2.23 plus the keep list): in progress. `port/v0223-dev-review`: the review table.
+- `dev` = the box test tree (consolidation agent, about 41 picks). Current head cd200a1a206aa1758ff5f0e5b6dd890495fa6f6b, verified by a real CPU-only configure and a real HIP gfx1100 configure on the PC (ROCm 6.2 SDK clang); the devbuild head check must read cd200a1. The earlier dev heads a0882a5 and aedfc19 are BAD (the CMake HIP block hollowed by the merge prune, then an extra `endif()`): never build them.
+- `slim` (v0.2.23 plus the keep list): in progress; origin/slim eccaa310f is BAD (the older dev_merge.py removed the guarded target hit_cpu_order_parity and left stray `endif()`s): use only a slim head the consolidation agent reports with configure outputs (rebuild in progress). `port/v0223-dev-review`: the review table.
 - Feature branches (heads known at this time): `port/v0223-leads` (this branch), `-speed` (128c8c405), `-prefill`, `-cpukern`, `-bandwidth`, `-pipeline` 4c2167861, `-defer` 824a91071, `-oldwins` 2c6f2fc5a, `-kernel-tuning` f131b75f8, `-parallel` c2993e0ff, `-product-audit` 55577de44, `-harness` 69d3cba1c, `-drafter-probe` a32f134d5. Re-read each head with `git ls-remote` before use.
 
 ### (5) Resume runbook after the box reboot
@@ -61,7 +61,7 @@ Survives on disk: the build dirs (build-cons2, build-pip, build-coder and others
 
 1. `ssh dan@192.168.100.82`; `cd /home/dan/clone-of-d/pancake-box/leads-test`. Check: no engine or sampler running; `cat /sys/block/nvme0n1/queue/read_ahead_kb` is 128 (boot default); vm settings from `/etc/sysctl.d/90-pancake.conf` (compact_unevictable_allowed 0, compaction_proactiveness 50); disk free >= 25 GB (49 GB at 20:20; rule: under 32 GB at a stage boundary delete the next finished branch's build).
 2. `LEADS_PAUSE` is still present: the coordinator removes it. Start the waiter: `cd /home/dan/clone-of-d/pancake-box/leads-test && setsid -f nohup sh ./leads-run.v3.sh >> run.out 2>&1 < /dev/null` (the pause holds it until ready).
-3. Refresh `dev.bundle` with the corrected dev head (PC: `git bundle create dev.bundle d21e2af11..origin/dev`, scp), then the stage order: devbuild (head check in the box file devbuild-head.txt under results/; the stage fails if configure or the build fails) -> devctest -> sc1 (ECAP + deferral together) -> s753 -> s753b -> s522 -> s512 -> s525 -> s523 (GEMM_NCOLS arm only) -> s524b -> s610 -> pfsync + gpuprof -> s950 -> s951 -> cpk1 -> s537 -> x22 -> x16test -> s504 -> s500 -> s500proof -> r501f -> dprobe -> `# FINAL` (final comparison on the slim build: 3 reps, 4 cases, gates on every lossy arm, default-on decision) -> `# TAIL`. s511 is dropped (the vocab bin is not in dev). CORE box time is about 4 to 5 h.
+3. On the word 'resume' from the owner, the first steps are: (a) recreate the autonomous check job, (b) refresh `dev.bundle` to cd200a1 (the devbuild stage fetches into `devhead` and checks out with `git checkout -f --detach`), (c) remove `LEADS_PAUSE`, (d) start the v3 waiter (step 2). The refresh is (PC: `git bundle create dev.bundle d21e2af11..origin/dev`, scp), then the stage order: devbuild (head check in the box file devbuild-head.txt under results/; the stage fails if configure or the build fails) -> devctest -> sc1 (ECAP + deferral together) -> s753 -> s753b -> s522 -> s512 -> s525 -> s523 (GEMM_NCOLS arm only) -> s524b -> s610 -> pfsync + gpuprof -> s950 -> s951 -> cpk1 -> s537 -> x22 -> x16test -> s504 -> s500 -> s500proof -> r501f -> dprobe -> `# FINAL` (final comparison on the slim build: 3 reps, 4 cases, gates on every lossy arm, default-on decision) -> `# TAIL`. s511 is dropped (the vocab bin is not in dev). CORE box time is about 4 to 5 h.
 4. Triage rules per stage: proof line first (none = INERT); clean fast-regime rows; one verdict line per screen to the coordinator; ledger row, LEADS line and plan note in one `push.sh` commit, verified by `git ls-remote`; a lossy POSITIVE gets `quality_gate.py` (+ `task_gate.py`); next ledger id after fetching all branches (T-1897 or higher; T-1890 .. T-1895 are taken).
 
 ### (6) Lessons and traps
@@ -74,7 +74,7 @@ Survives on disk: the build dirs (build-cons2, build-pip, build-coder and others
 
 ### (7) Open items
 
-- Corrected `dev` head; devbuild, devctest and sc1 on it.
+- devbuild (head cd200a1), devctest and sc1 on it; a corrected slim head with configure outputs.
 - Speed-branch switches untested (s522, s512, s525, s523, s524b); s753 / s753b PLE_EARLY; the install-time drafter probe run (dprobe: can the preset renderer's hard-coded `/home/dan` data paths run on the box).
 - Decide ECAP default-on and the deferral default after the final comparison; MTP stays opt-in.
 - REMIND 2026-12-02 / 12-03: Inkling.
