@@ -33822,6 +33822,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_OLDARM_RESTORE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/arch_defaults.cpp",
+     "line": 363,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 or 2 (MOD_PLAN.md Old wins hunt, T-1870): sets the keys of the old updated arm that the stock preset, the gfx11 defaults and STRATA_PREFILL_RESTORE do not (1: EXCHANGE_ROTATE, VERIFY_QDEDUP, FUSE_CONVAB; 2: plus GDN_CHUNKED, PREFILL_CPU_SHARE=0.6 / _MAX=4096, STAGER_RING=64, ADAPT_OVERLAP), discrete RDNA3 only, a switch you set is kept; oldarm_restore_test, arch_defaults_test; screen: spec 960",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_OLD_GROUPED",
    "backends": [
     "cuda-hip",

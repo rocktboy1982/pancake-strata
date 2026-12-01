@@ -1878,6 +1878,17 @@ Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most),
 - No remaining lead beats 1.1% on its stage metric. The prize is not in the leftovers: almost every lead outside the top 20 was coded under the rule 8 order and waits in the flag screen; the 36 uncoded ones are small, unknown or closed by the numbers above.
 - Order of work if the owner wants to spend anything: T14 (no code), B88 (log-only first), B99 step 0 (read one timing line), then the unknowns A (read the commit), B36 (offline log count), B90 (read-only memory facts); U5 only if the box has an idle hour.
 
+## Part AB: old wins hunt, long tail (2026-12-01, T-1870; read-only, nothing ported unless said)
+
+| id | lead | switch | ported | state |
+|---|---|---|---|---|
+| AB1 | old `updated` arm GR_RDNA_Q8 / GR_RDNA_A8 / GR_INJ_UP (int8 + fp16-scale copies of the hyper-connection projections, int8 activations, inject rows in own blocks; commit ed5129de2 on origin/updated-strata-v0.2.17) | `STRATA_GR_RDNA_Q8`, `_A8`, `STRATA_GR_INJ_UP` | NO: six files moved in v0.2.23 (rdna_gr.cu, weights.hpp, native_dense.cpp, verify.cpp, generate.cpp, prefill.cpp); ledger effect <= +2% per key (A8 two-run +1.9 / +1.8 / +2.0), Q8 and INJ_UP INCONCLUSIVE (T-1016); T-1190 B2 gate PASS | open: port when the long-context decode cause is known |
+| AB2 | `STRATA_ATTN_DAILY` | none | n/a | INERT under HIP (`daily_attn()` is `return false` in v0.2.16 and v0.2.23); the old KEEP verdict for it (T-1011) was noise |
+| AB3 | `--lookup-max-t 12`, `--adapt-every 1`, `STRATA_PIN_BY_NEED` (old arm args) | existing args | yes (args) | out of the default preset since T-1020; spec 303 screens lookup-max-t |
+| AB4 | old arm placement args (`--adapt-swaps 32`, `--pool-affinity measure`, `--pcie-frac 0`, pancake profile, conversation cache 2048 / min 8192) | existing args | yes (args) | in the v0223-port preset, specs 308-309 |
+| AB5 | stock v0.2.16 beat stock v0.2.23 on longdec32k (90.3 vs 59.3) | none (bisect) | n/a | specs 962 / 961, see MOD_PLAN.md section Old wins hunt |
+| AB6 | `STRATA_OLDARM_RESTORE` 1 / 2 | yes | default off, built and unit tested on the PC (T-1871) | spec 960 queued |
+
 ## Consolidated into `port/v0223-consolidated` (2026-12-01)
 
 Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 line. This file on this branch holds only the leads that are in the branch; the full lead table (Parts Q-Y) is in LEADS.md of `port/v0223-leads`. MOD_PLAN.md has the state of each switch.
