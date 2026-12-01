@@ -75,8 +75,6 @@
   "configs/pancake/flashnext-iq2_xs-v0223-stock-hip-nodraft.json",
   "configs/pancake/qwen36-35b-a3b-fast-candidate.json",
   "configs/pancake/qwen36-ud-q4_k_xl-q36.json",
-  "engine/include/strata/core/actq_skip.hpp",
-  "engine/include/strata/kernels/cpu/pool_spin.hpp",
   "engine/include/strata/spec/copy_lane.hpp",
   "gate-dev/turbo-hip.json",
   "include/strata/core/adapt_async_default.hpp",

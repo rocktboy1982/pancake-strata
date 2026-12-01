@@ -44,8 +44,6 @@
   "440b-v0223-g7-cache-park-replay.json",
   "441-v0223-g7-mtp-draft.json",
   "442-v0223-g7-memory-experts.json",
-  "443-v0223-g7-lossy-no-pcie-pass.json",
-  "506c-v0223-z1-scores-thread-forced.json",
-  "507-v0223-z5-pool-spin-actq.json"
+  "443-v0223-g7-lossy-no-pcie-pass.json"
  ]
 }
