@@ -77,6 +77,12 @@ def cmd_init(a) -> int:
     return 0
 
 
+def to_head(f: str) -> None:
+    """A conflicted (unmerged) or modified path back to the branch's own text."""
+    git("reset", "-q", "HEAD", "--", f, check=False)
+    git("checkout", "HEAD", "--", f, check=False)
+
+
 def cmake_resolve(path: Path, keys: list) -> None:
     t = path.read_bytes().decode("utf-8", "replace")
     crlf = "\r\n" in t
@@ -158,15 +164,15 @@ def cmd_pick(a) -> int:
                 raise SystemExit(f"cherry-pick {sha} failed: {err[:300]}")
             for f in [x for x in git("diff", "--name-only", "--diff-filter=U").split("\n") if x]:
                 low = f.lower()
-                if f in DOC_PATHS or any(f.startswith(d + "/") for d in DOC_PATHS):
-                    git("checkout", "HEAD", "--", f)
-                elif f == REGISTER:
-                    git("checkout", "HEAD", "--", f)
+                if f in DOC_PATHS or any(f.startswith(d + "/") for d in DOC_PATHS) or f in (REGISTER, "docs/SETTINGS.md"):
+                    to_head(f)            # documents are the union already; the register and SETTINGS.md are rebuilt from the --names below
                 elif low.endswith("cmakelists.txt") or low.endswith(".cmake"):
                     cmake_resolve(ROOT / f, keys)
                     git("add", f)
                 else:
                     stuck.append(f)
+            if stuck:
+                break
     if stuck:
         print("CONFLICTS to resolve by hand (then: git add FILE; pick --continue):")
         for f in stuck:
