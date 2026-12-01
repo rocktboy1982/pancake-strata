@@ -1933,6 +1933,70 @@ void copy_or_zero_from_mapped(float* dst, const float* src, long long n, const u
 }
 
 namespace {
+// STRATA_VERIFY_DEFER_CPU: blockIdx.y = the token; one thread per column: the combine's sum (combine_k10_vec4: the first product
+// rounded, then one FMA per expert in order), then the fused read's pending write per stream (fused_gr.cu: fmaf(bo, 2*sigmoid(inj/hc), R)).
+// fin != null (STRATA_VERIFY_DEFER_CHECK=1): the first non-finite weight, row value or residual value is recorded (words as
+// core/defer_fold.hpp's FinWord); one thread claims the record with an atomicCAS on word 0 and writes the rest.  A NaN or an Inf in
+// a CPU row would reach the residual here and nowhere else, which is what the check is for.
+constexpr int kDfState = 0, kDfLayer = 1, kDfKind = 2, kDfToken = 3, kDfIndex = 4, kDfColumn = 5, kDfBits = 6;
+__device__ __forceinline__ void defer_note(int32_t* fin, int layer, int kind, int tok, int idx, int col, float v) {
+    if (atomicCAS(&fin[kDfState], 0, 1) != 0) return;
+    fin[kDfLayer] = layer; fin[kDfKind] = kind; fin[kDfToken] = tok; fin[kDfIndex] = idx; fin[kDfColumn] = col;
+    fin[kDfBits] = __float_as_int(v);
+}
+__global__ void defer_add_rows_kernel(const float* __restrict__ parts, const float* __restrict__ w,
+                                      const float* __restrict__ inject, float* __restrict__ R, int64_t n_embd, int k,
+                                      int hc, int32_t* fin, int layer) {
+    const int64_t t = blockIdx.y;
+    const int64_t d = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    if (d >= n_embd) return;
+    const float* p = parts + t * k * n_embd + d;
+    const float* wt = w + t * k;
+    if (fin != nullptr) {
+        if (d == 0)
+            for (int j = 0; j < k; ++j)
+                if (!isfinite(wt[j])) defer_note(fin, layer, 1, (int) t, j, 0, wt[j]);
+        for (int j = 0; j < k; ++j) {
+            const float v = p[(int64_t) j * n_embd];
+            if (!isfinite(v)) defer_note(fin, layer, 2, (int) t, j, (int) d, v);
+        }
+    }
+    float s = p[0] * wt[0];
+    for (int j = 1; j < k; ++j) s = fmaf(p[(int64_t) j * n_embd], wt[j], s);
+    const float* inj = inject + t * hc;
+    float* r = R + t * hc * n_embd + d;
+    for (int c = 0; c < hc; ++c) {
+        const float gw = 2.0f * (1.0f / (1.0f + __expf(-(inj[c] / (float) hc))));
+        const float nv = fmaf(s, gw, r[(int64_t) c * n_embd]);
+        r[(int64_t) c * n_embd] = nv;
+        if (fin != nullptr && !isfinite(nv)) defer_note(fin, layer, 3, (int) t, c, (int) d, nv);
+    }
+}
+__global__ void fill_zero_kernel(float4* __restrict__ dst, long long n4) {
+    for (long long i = (long long) blockIdx.x * blockDim.x + threadIdx.x; i < n4; i += (long long) gridDim.x * blockDim.x)
+        dst[i] = make_float4(0.f, 0.f, 0.f, 0.f);
+}
+}  // namespace
+void defer_add_rows(const float* parts, const float* w, const float* inject, float* R, int64_t n_embd, int k, int hc,
+                    int n_tok, int32_t* fin, int layer, void* stream) {
+    if (n_tok <= 0 || n_embd <= 0) return;
+    defer_add_rows_kernel<<<dim3((unsigned) ((n_embd + 255) / 256), (unsigned) n_tok), 256, 0, (cudaStream_t) stream>>>(
+        parts, w, inject, R, n_embd, k, hc, fin, layer);
+    check("defer_add_rows");
+}
+void fill_zero(float* dst, long long n, void* stream) {
+    if (n <= 0) return;
+    if ((n & 3) != 0 || ((uintptr_t) dst & 15) != 0) {
+        std::fprintf(stderr, "fill_zero: n must be a multiple of 4 and dst 16-byte aligned\n");
+        std::exit(1);
+    }
+    const long long n4 = n / 4;
+    const int blocks = (int) ((n4 + 255) / 256 < 64 ? (n4 + 255) / 256 : 64);
+    fill_zero_kernel<<<blocks, 256, 0, (cudaStream_t) stream>>>((float4*) dst, n4);
+    check("fill_zero");
+}
+
+namespace {
 __global__ void wait_copy_i32_kernel(const volatile uint32_t* flag, uint32_t value, int32_t* __restrict__ dst,
                                      const volatile int32_t* src, int n) {
     if (threadIdx.x == 0) {

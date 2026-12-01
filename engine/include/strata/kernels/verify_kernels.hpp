@@ -161,6 +161,16 @@ void copy_i32_from_mapped_unless(int32_t* dst, const int32_t* src, long long n, 
 /// copy_from_mapped, or zeros when *skip == value (n a multiple of 4, 16-byte aligned).
 void copy_or_zero_from_mapped(float* dst, const float* src, long long n, const uint32_t* skip, uint32_t value,
                               void* stream);
+/// pancake STRATA_VERIFY_DEFER_CPU (verify.cpp): a layer's CPU expert rows added to the residual late.  For token t < n_tok, column d:
+/// s = sum_j w[t*k + j] * parts[(t*k + j)*n_embd + d] (the combine's order: the first product rounded, then one FMA per expert),
+/// then for every stream c < hc  R[(t*hc + c)*n_embd + d] = fma(s, 2*sigmoid(inject[t*hc + c] / hc), R[...])  (the fused read's pending write).
+/// Graph-capturable.  With `fin` (STRATA_VERIFY_DEFER_CHECK=1) it first scans the weights, the rows and, after the add, the residual
+/// for a non-finite value and records the first one (core/defer_fold.hpp: kFin* words; `layer` is stored as given).
+void defer_add_rows(const float* parts, const float* w, const float* inject, float* R, int64_t n_embd, int k, int hc,
+                    int n_tok, int32_t* fin, int layer, void* stream);
+/// n floats of +0.0 (n a multiple of 4, 16-byte aligned): a kernel node where a memset node would break the window's
+/// kernel-to-kernel chain (pdl.hpp).  Graph-capturable.
+void fill_zero(float* dst, long long n, void* stream);
 
 /// Rows of the S2/S4/S8 embedding for T token ids read from DEVICE memory; out (T, n).  Bitwise `embedding_gather`.
 void embedding_gather_dev(const uint8_t* codes, const float* scales, const float* offsets, const int32_t* tokens,

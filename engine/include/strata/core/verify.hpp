@@ -808,6 +808,18 @@ private:
     std::function<bool(cudaStream_t, std::string&)> pre_launch_;   // set_pre_launch
     int groups_[strata::kernels::kVerifyLongT + 1] = {};
     float* h_ymiss_ = nullptr;   float* m_ymiss_ = nullptr;     // T * k * n_embd
+    // pancake STRATA_VERIFY_DEFER_CPU=1 (opt-in, LOSSY; LEADS.md Z14f, TEST_LEDGER.md T-222): a decode window's layer l combines
+    // without the CPU's expert rows and goes on; layer l+1 runs its mixer, then waits for layer l's rows and adds them to the
+    // residual before its FFN-side read (record_window: late_add).  Off: nothing below is allocated, captured or run.
+    bool defer_ = false;                   ///< init: STRATA_VERIFY_DEFER_CPU=1 or =check
+    bool defer_check_ = false;             ///< STRATA_VERIFY_DEFER_CPU=check: the same steps, rows added back in layer l itself (no deferral)
+    bool defer_said_ = false;              ///< the reason a window runs without deferral was printed
+    bool defer_finite_ = false;            ///< STRATA_VERIFY_DEFER_CHECK=1: the late fold scans its inputs and result for non-finite values
+    float* def_parts_ = nullptr;           ///< device: a deferred layer's CPU rows (T * k * n_embd), carved last
+    int32_t* def_fin_ = nullptr;           ///< device: the finite check's record (core/defer_fold.hpp kFinWords words), carved last
+    int32_t* h_dfin_ = nullptr;  int32_t* m_dfin_ = nullptr;   ///< mapped copy of def_fin_ (read by the host after the window)
+    bool defer_ok(int T, std::string* why) const;   ///< the T-token window may be captured with deferral
+    void defer_report();                            ///< STRATA_VERIFY_DEFER_CHECK=1: say once where the first non-finite value was
 
     // device
     void* arena_ = nullptr;
