@@ -589,6 +589,11 @@ if(STRATA_BUILD_TESTS)
   add_executable(qsa_split_test src/kernels/qsa_split_test.cpp)
   target_include_directories(qsa_split_test PRIVATE include)
   add_test(NAME qsa_split_test COMMAND qsa_split_test)
+  add_executable(gdn_snap_test src/prefill/gdn_snap_test.cpp)   # LEADS.md Part O O6: in-chunk snapshot chunk plan, layout, host reference of the recurrence
+  target_include_directories(gdn_snap_test PRIVATE include)
+  add_test(NAME gdn_snap_test COMMAND gdn_snap_test)
+  add_executable(act_f16_test src/kernels/act_f16_test.cpp)   # LEADS.md Part O O10: activation rounding error, Q8_1 against fp16, host fixture
+  add_test(NAME act_f16_test COMMAND act_f16_test)
   # LEADS.md Part T row T7: STRATA_DECODE_COPY_BATCH host logic against a fake copy backend (CPU)
   add_executable(copy_batch_test tests/core/copy_batch_test.cpp)
   target_include_directories(copy_batch_test PRIVATE include)
