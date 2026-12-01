@@ -249,10 +249,23 @@ def preset_argv(spec_file: Path):
     return preset if isinstance(preset, list) else None
 
 
+def archived_specs(spec_dir: Path) -> set:
+    """Names listed in <spec_dir>/archived_specs.json: kept as history of a test (the ledger row names it), their switches' code is not on
+    this branch (it is reachable through the archive tag the file names), so their arms are not linted unless --include-archived."""
+    f = spec_dir / "archived_specs.json"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        return set(d.get("specs", []))
+    except (OSError, json.JSONDecodeError):
+        return set()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", default=str(ROOT / "bench" / "specs"))
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--include-archived", action="store_true",
+                    help="also lint the specs listed in archived_specs.json (specs of switches whose code is not on this branch)")
     ap.add_argument("--require-predict-from", type=int, default=None, metavar="N",
                     help='specs numbered N or more must carry "predict" and "stop" (O13)')
     ap.add_argument("--score", nargs=2, metavar=("SPEC", "OBSERVED"), help="score the spec's predictions against an observed json and exit")
@@ -281,10 +294,13 @@ def main(argv: list[str] | None = None) -> int:
         print("spec_lint: no sources (run inside the repo with git ls-files working)", file=sys.stderr)
         return 2
 
+    skip = archived_specs(spec_dir) if not args.include_archived else set()
     missing = 0
     inert = 0
     pbad = 0
     for sf in sorted(spec_dir.glob("*.json")):
+        if sf.name in skip:
+            continue
         try:
             sd = json.loads(sf.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -301,6 +317,8 @@ def main(argv: list[str] | None = None) -> int:
     missing += pbad
     presets: dict = {}
     for spec_file, arm, body in walk_specs(spec_dir):
+        if spec_file.name in skip:
+            continue
         if spec_file not in presets:
             presets[spec_file] = preset_argv(spec_file)
         if presets[spec_file] is not None:
