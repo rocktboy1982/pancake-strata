@@ -183,7 +183,12 @@ int main() {
         const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / 24.0;
         std::printf("tier_victim_test: victim-unused observe + the 48 layers' victim ordering: %.1f us per round (observe alone %.1f us), sink %llu\n",
                     us, t.mean_us(), (unsigned long long) sink);
-        check(us < 5000.0, "the victim logic stays under 5 ms per round");
+        #ifdef NDEBUG
+        check(us < 5000.0, "the victim logic stays under 5 ms per round");   // (a timing bound: only in an optimised build)
+#else
+        std::printf("tier_victim_test: timing bound skipped in a Debug build (%.1f us per round)
+", us);
+#endif
     }
     std::printf("tier_victim_test ok\n");
     return 0;
