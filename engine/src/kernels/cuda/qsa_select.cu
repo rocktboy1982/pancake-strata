@@ -2359,13 +2359,31 @@ void qsa_block_scores(const float* pooled, const float* dead, const float* q_idx
         return value == nullptr ? -1 : (std::atoi(value) == 1 ? 1 : 0);
     }();
     // The bound is the ACTUAL live extent. A reserved 256K context never enables this by itself.
-    if (thread_env != 0 && active_blocks >= 16385 && active_blocks <= max_blocks && nq >= 64 &&
-        (scores_thread_arch() == 2 || (thread_env == 1 && scores_thread_arch() == 1))) {
+    // STRATA_QSA_FORCE_THREAD=1 (LEADS.md Part Z Z1 follow-up, default off, with STRATA_SCORES_THREAD=1): the size guards (16385 live blocks, 64 queries) are dropped, so a
+    // prompt call of any size with an active-block count takes the kernel on gfx1100 / gfx12 - the diagnostic that tells "the guard did not pass" from "the call never arrives".
+    // STRATA_SCORES_THREAD_TRACE=1 also prints, for the first calls that do not take it, the numbers of the guard.  Unset: this block is the expression it was.
+    static const bool force_thread = [] { const char* v = std::getenv("STRATA_QSA_FORCE_THREAD"); return v != nullptr && v[0] == '1' && v[1] == '\0'; }();
+    static const bool trace_thread = std::getenv("STRATA_SCORES_THREAD_TRACE") != nullptr;
+    const bool guard_ok = thread_env != 0 && active_blocks >= 16385 && active_blocks <= max_blocks && nq >= 64 &&
+                          (scores_thread_arch() == 2 || (thread_env == 1 && scores_thread_arch() == 1));
+    bool forced = false;
+    if (!guard_ok && (force_thread || trace_thread) && thread_env == 1 && active_blocks > 0) {
+        const int arch_now = scores_thread_arch();
+        if (force_thread && arch_now != 0) {
+            forced = true;
+        } else if (trace_thread) {
+            static thread_local int said_not = 0;
+            if (said_not++ < 4)
+                std::fprintf(stderr, "qsa exact thread: not taken (arch=%d nq=%lld active_blocks=%lld capacity=%lld; it needs arch 1 or 2, active_blocks 16385..capacity and nq >= 64)\n",
+                             arch_now, (long long) nq, (long long) active_blocks, (long long) max_blocks);
+        }
+    }
+    if (guard_ok || forced) {
         static thread_local bool logged = false;
-        if (!logged && (thread_env == -1 || std::getenv("STRATA_SCORES_THREAD_TRACE"))) {
+        if (!logged && (thread_env == -1 || trace_thread || forced)) {
             std::fprintf(stderr, "qsa exact thread: the prompt's block scorer runs as the four-lanes-per-query kernel (nq=%lld active_blocks=%lld "
-                                 "capacity=%lld; the same scores bit for bit; STRATA_SCORES_THREAD=0 turns it off)\n",
-                         (long long)nq, (long long)active_blocks, (long long)max_blocks);
+                                 "capacity=%lld; the same scores bit for bit; STRATA_SCORES_THREAD=0 turns it off)%s\n",
+                         (long long)nq, (long long)active_blocks, (long long)max_blocks, forced ? " [forced: STRATA_QSA_FORCE_THREAD=1]" : "");
             logged = true;
         }
         const dim3 tgrid((unsigned)((reach + TS_BR - 1) / TS_BR), (unsigned)((nq + TS_Q - 1) / TS_Q));

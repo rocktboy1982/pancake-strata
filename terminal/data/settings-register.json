@@ -47932,6 +47932,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_QSA_FORCE_THREAD",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 2365,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (LEADS.md Part Z Z1 follow-up; needs STRATA_SCORES_THREAD=1): the prompt's block scorer takes the four-lanes-per-query kernel on gfx1100 / gfx12 for any call with an active-block count, dropping the 16385-block and 64-query guards; a diagnostic for the question why STRATA_SCORES_THREAD=1 was inert in the engine (STRATA_SCORES_THREAD_TRACE=1 prints the guard's numbers for calls that do not take it). [engine/src/kernels/cuda/qsa_select.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_QSA_FUSE_GATE",
    "backends": [
     "cuda-hip"
