@@ -527,6 +527,31 @@
     "ple_early_test"
    ],
    "test_state": "testing: screen queued on the box (spec 753)"
+  },
+  "qsa-force-thread": {
+   "ref": "origin/port/v0223-leads-coder-x16fix",
+   "commits": [
+    "4c19257fd"
+   ],
+   "names": [
+    "STRATA_QSA_FORCE_THREAD"
+   ],
+   "test_state": "never-tested (spec 506c needs a rebuilt engine; INERT end to end of STRATA_SCORES_THREAD, T-1742); commit 4c19257fd is a merge commit: apply `git diff d778c1b97 4c19257fd -- engine/src/kernels/cuda/qsa_select.cu`"
+  },
+  "z5-pool-spin-actq": {
+   "ref": "origin/port/v0223-leads-coder-x16fix",
+   "commits": [
+    "19144b3d3"
+   ],
+   "names": [
+    "STRATA_POOL_ADAPTIVE_SPIN",
+    "STRATA_SKIP_UNUSED_ACTQ"
+   ],
+   "cmake_keep": [
+    "pool_spin_test",
+    "actq_skip_test"
+   ],
+   "test_state": "screened BAD (T-1739): spin short +6.8 % but edit -6.9 %, actq flat; kept until the owner reviews"
   }
  }
 }
