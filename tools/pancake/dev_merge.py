@@ -77,6 +77,19 @@ def cmd_init(a) -> int:
     return 0
 
 
+def drop_paths(drop: str) -> None:
+    """Paths of a commit that belong to a switch that is NOT wanted (a commit that carries several leads): back to the branch's own state, or deleted when new."""
+    for d in [x for x in (drop or "").split(",") if x]:
+        in_head = bool(git("ls-tree", "--name-only", "HEAD", "--", d).strip())
+        if in_head:
+            to_head(d)
+        else:
+            git("rm", "-q", "-f", "--cached", "--ignore-unmatch", d, check=False)
+            fp = ROOT / d
+            if fp.exists():
+                fp.unlink()
+
+
 def prune_missing_sources() -> None:
     """A commit that carries several leads can register tests whose sources were left out (--drop): remove the add_executable group of every
     target whose source file does not exist (its target_*, add_test and set_tests_properties lines and the comment lines right above it)."""
@@ -196,6 +209,7 @@ def cmd_pick(a) -> int:
             if rc != 0 and "conflict" not in (out + err).lower():
                 git("reset", "-q", "--hard", head0)
                 raise SystemExit(f"cherry-pick {sha} failed: {err[:300]}")
+            drop_paths(a.drop)
             for f in [x for x in git("diff", "--name-only", "--diff-filter=U").split("\n") if x]:
                 low = f.lower()
                 if f in DOC_PATHS or any(f.startswith(d + "/") for d in DOC_PATHS) or f in (REGISTER, "docs/SETTINGS.md"):
@@ -212,16 +226,6 @@ def cmd_pick(a) -> int:
         for f in stuck:
             print("  ", f)
         return 2
-    # paths of the commit that belong to a switch that is NOT wanted (a commit that carries two leads): back to the branch's own state, or deleted when new
-    for d in [x for x in (a.drop or "").split(",") if x]:
-        in_head = bool(git("ls-tree", "--name-only", "HEAD", "--", d).strip())
-        if in_head:
-            git("checkout", "HEAD", "--", d)
-        else:
-            git("rm", "-q", "-f", "--cached", "--ignore-unmatch", d, check=False)
-            fp = ROOT / d
-            if fp.exists():
-                fp.unlink()
     prune_missing_sources()
     # documentation paths: the branch's own union text
     for d in DOC_PATHS:
