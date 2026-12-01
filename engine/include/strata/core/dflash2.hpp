@@ -140,6 +140,16 @@ public:
     /// draft() in two halves: draft_launch queues the round's graph and returns, draft_finish waits and reads the picks.  Several drafters (batch slots, each on its
     /// own stream) can launch first and finish after, so their graphs run at the same time.
     bool draft_launch(const float* taps_dev, int n_new, int64_t pos0, int32_t anchor, std::string& err);
+
+    /// --dflash-mtp-prefix (default off; call BEFORE the first draft: the graphs are captured with the choice).  With it on, set_prefix(tokens, n) gives the next draft the MTP drafter's
+    /// first n (0..3) tokens: they replace the mask embeddings of block rows 1..n (the real tokens at their positions) and the selector fixes those picks, the later rows are chosen as
+    /// always.  The caller offers the same tokens first in the window.  n = 0 (and never calling) is the plain block.
+    void enable_prefix() { prefix_on_ = true; }
+    bool prefix_enabled() const { return prefix_on_; }
+    void set_prefix(const int32_t* toks, int n) {
+        prefix_n_ = n < 0 ? 0 : n > 3 ? 3 : n;
+        for (int i = 0; i < prefix_n_; ++i) prefix_tok_[i] = toks[i];
+    }
     bool draft_finish(int32_t* drafts, float* probs, std::string& err);
 
     /// Captures the eight round graphs (n_new = 1..8) on `taps` now, so no round pays for a capture.
@@ -277,6 +287,9 @@ private:
     cudaEvent_t ev_a_ = nullptr, ev_b_ = nullptr;
     bool timing_ = false;
     bool launched_ = false;         ///< draft_launch ran, draft_finish has not
+    bool prefix_on_ = false;        ///< enable_prefix: the selector takes forced picks (device meta slots 19..21)
+    int prefix_n_ = 0;
+    int32_t prefix_tok_[3] = {0, 0, 0};
     int launch_n_ = 0;
     int64_t launch_pos0_ = 0;
     std::chrono::steady_clock::time_point launch_t0_{};

@@ -1222,6 +1222,7 @@ struct Options {
     std::string draft_rule = "df2";   ///< --draft-rule df2|mtp|learn: what a request without a draft= key gets
     int draft_mtp_spec = 4;   ///< --draft-mtp-spec N: the widest window of a request that drafts with the MTP layer under --draft auto
     bool draft_mtp_spec_set = false;   ///< --draft-mtp-spec was given: it is also the window the MTP runs when --draft dflash2 falls back to it (the wider --spec was for DFlash2)
+    int dflash_mtp_prefix = 0;   ///< --dflash-mtp-prefix N (0..3, default 0 = off): under --draft auto a DFlash2 request takes the MTP's first N drafts as the window's first rows and as real tokens in DFlash2's block (LEADS.md rank 5)
     double draft_mtp_min_p = -1.0;   ///< --draft-mtp-min-p P: the MTP requests' --spec-min-p under --draft auto (-1 = --spec-min-p)
     int draft_cap = 0;   ///< --draft-cap N: the widest verify window with --draft dflash2 (0 = by card class, see where the drafter loads)
     /// A control vector on the residual stream (strata/kernels/cvec.hpp), with llama.cpp's flags: the
@@ -4189,6 +4190,7 @@ int main(int argc, char** argv) {
         }
         else if (a == "--draft-rule") o.draft_rule = next("--draft-rule");
         else if (a == "--draft-mtp-spec") { o.draft_mtp_spec = std::max(2, std::atoi(next("--draft-mtp-spec"))); o.draft_mtp_spec_set = true; }
+        else if (a == "--dflash-mtp-prefix") o.dflash_mtp_prefix = std::clamp(std::atoi(next("--dflash-mtp-prefix")), 0, 3);
         else if (a == "--draft-mtp-min-p") o.draft_mtp_min_p = std::clamp(std::atof(next("--draft-mtp-min-p")), 0.0, 1.0);
         else if (a == "--draft-model") o.draft_model = next("--draft-model");
         else if (a == "--draft-fallback") {
@@ -8320,6 +8322,16 @@ int main(int argc, char** argv) {
             if (why == nullptr) {
                 if (df2.load(o.draft_model, multi_gpu && last_st != nullptr && !df2_first ? last_st->dev : 0, err)) {
                     use_df2 = true;
+                    if (o.dflash_mtp_prefix > 0) {   // the selector's forced picks are part of the drafter's graphs: on before the first draft
+                        if (o.draft_auto && o.batch <= 0 && split_devs.empty()) {
+                            df2.enable_prefix();
+                            std::fprintf(stderr, "strata serve: --dflash-mtp-prefix %d: a DFlash2 request takes the MTP's first %d draft(s) as the window's first rows and as real tokens in DFlash2's block (the MTP then runs every DFlash2 round; per-drafter acceptance is logged per request)\n",
+                                         o.dflash_mtp_prefix, o.dflash_mtp_prefix);
+                        } else {
+                            std::fprintf(stderr, "strata serve: --dflash-mtp-prefix needs --draft auto on one card and one request at a time: it stays off\n");
+                            o.dflash_mtp_prefix = 0;
+                        }
+                    }
                     // Per card class, from the measured A/Bs (notes-dflash2-p1.md, RESULTS-CONF.md 11-08; the numbers are in core/draft_cap.hpp): Strix Halo 8, Blackwell cc 12.0 with
                     // at least 48 GB 8, other Blackwell 6; a 12 GB NVIDIA card is slower with DFlash2 than with the MTP at every cap but code, which only the user can know.
                     // Recommend, never force: the window is capped for the card unless --draft-cap says otherwise, and a small NVIDIA card gets one plain line.
@@ -22907,6 +22919,13 @@ int main(int argc, char** argv) {
 #else
             const int df2_skip_min = strata::spec::df2_lookup_skip_min(0);
 #endif
+            // --dflash-mtp-prefix: this request takes the MTP's first drafts as the DFlash2 window's first rows (the MTP drafter is kept current by its own draft instead of the upkeep prefill)
+            const bool hyb_on = o.dflash_mtp_prefix > 0 && use_df2 && req_df2 && use_mtp && o.draft_auto && df2.prefix_enabled() && !mtp.coupled() && !draft_keep_off;
+            bool hyb_now = false;   // this round's MTP catch-up is left to its draft (set where the upkeep would have run)
+            int hyb_T = 1;          // the window's rows of the round being drafted for
+            int hyb_k = 0;          // the prefix length of the drafts offered in the current window
+            long long hyb_pre_off = 0, hyb_pre_acc = 0, hyb_df_off = 0, hyb_df_acc = 0, hyb_rounds = 0;
+            double hyb_mtp_ms = 0.0;
             bool df2_deferred = false;
             int dfr_n = 0;
             int64_t dfr_pos = 0;
@@ -22924,8 +22943,28 @@ int main(int argc, char** argv) {
                 int32_t dd[strata::core::Dflash2Drafter::kDrafts];
                 float pp[strata::core::Dflash2Drafter::kDrafts];
                 const float* tp = df2_win_taps(a_ + 1, err);
+                int32_t hpre[3] = {0, 0, 0};
+                float hpp[3] = {0.f, 0.f, 0.f};
+                int hn = 0;
+                if (hyb_now && tp != nullptr) {   // the MTP: catch-up over this window's rows and the first drafts (its chain stops at the prefix length)
+                    const Clock::time_point th0 = Clock::now();
+                    std::vector<int32_t> mb((size_t) mtp.max_t() + 8, 0);
+                    std::vector<float> mp((size_t) mtp.max_t() + 8, 0.f);
+                    mtp.set_max_drafts(std::min(o.dflash_mtp_prefix, std::max(1, S_mtp - 2)));
+                    strata::core::MtpDrafter::DraftResult dr{};
+                    const bool mok = mtp.draft_long(hyb_T, outv.data(), p, a_, mb.data(), err, mp.data(), 0.0f, nullptr, &dr);
+                    mtp.set_max_drafts(S_mtp - 1);
+                    if (!mok) return false;
+                    hn = std::min(dr.generated, 3);
+                    for (int i = 0; i < hn; ++i) { hpre[i] = mb[(size_t) i]; hpp[i] = mp[(size_t) i]; }
+                    df2.set_prefix(hpre, hn);
+                    hyb_mtp_ms += std::chrono::duration<double, std::milli>(Clock::now() - th0).count();
+                    ++hyb_rounds;
+                }
                 if (tp == nullptr || !df2.draft(tp, a_ + 1, p, outv[(size_t) a_], dd, pp, err)) return false;
                 for (size_t i = 0; i < drafts.size() && i < (size_t) strata::core::Dflash2Drafter::kDrafts; ++i) { drafts[i] = dd[i]; dprob[i] = pp[i]; }
+                hyb_k = hn;
+                for (int i = 0; i < hn && (size_t) i < drafts.size(); ++i) { drafts[(size_t) i] = hpre[i]; dprob[(size_t) i] = hpp[i]; }
                 if (ss.ple.ready() && ss.ple.table != nullptr) {   // the PLE rows of the next window's tokens, read ahead (as the MTP's draft does)
                     int n_pf = 0;
                     const int cap = std::min<int>(S_mtp, (int) drafts.size() + 1);
@@ -23422,12 +23461,15 @@ int main(int argc, char** argv) {
 #if defined(STRATA_HAVE_DFLASH2)
                 if (use_df2) df2.note_rows(window.data(), a + 1, p);
                 // --draft auto: the drafter this request does not use keeps up with the commit (its context / its K/V), so a later request can use it
+                hyb_now = false;
                 if (use_df2 && o.draft_auto && !merged && !draft_keep_off) {
                     const Clock::time_point tk0 = Clock::now();
                     // queued on the idle drafter's own stream, overlapped with the other's draft; keep_sync() below waits before the next window rewrites the taps / rows
                     if (!req_df2) {
                         if (!df2.context_async(ver.tap_dev(), a + 1, p, err)) { adapt_join(); std::printf("ERR %s\n", err.c_str()); return 1; }
                         keep_pending = true;
+                    } else if (use_mtp && hyb_on) {
+                        hyb_now = true;   // --dflash-mtp-prefix: the MTP's draft below does this catch-up
                     } else if (use_mtp) {
                         if (!mtp.prefill(ver.final_R_all(), outv.data(), a + 1, p, err, false)) { adapt_join(); std::printf("ERR %s\n", err.c_str()); return 1; }
                         keep_pending = true;
@@ -23438,6 +23480,13 @@ int main(int argc, char** argv) {
                 if (!merged) {   // (a merged window's rows are prompt tokens, not drafts)
                     draft_offered += T - 1;
                     draft_accepted += a;
+                    if (hyb_on && !from_sfx && T > 1) {   // per drafter: the MTP's prefix rows, then DFlash2's
+                        const int k = std::min(hyb_k, T - 1);
+                        hyb_pre_off += k;
+                        hyb_pre_acc += std::min(a, k);
+                        hyb_df_off += (T - 1) - k;
+                        hyb_df_acc += std::max(0, a - k);
+                    }
                 }
                 const bool initial_round = first_window;   // a single-row window: no proposal to learn from
                 first_window = false;
@@ -23469,6 +23518,14 @@ int main(int argc, char** argv) {
                 if (df2_end_update && use_df2 && req_df2 && !merged && (eos || produced_n >= cap_now())) {
                     const float* tp_end = df2_win_taps(a + 1, err);   // (on a layer split: every stage's taps gathered onto the drafter's card)
                     if (tp_end == nullptr || !df2.context(tp_end, a + 1, p, err)) { adapt_join(); std::printf("ERR %s\n", err.c_str()); return 1; }
+                }
+#endif
+#if defined(STRATA_HAVE_DFLASH2)
+                hyb_T = T;
+                if (hyb_now && (!draft_on || eos || produced_n >= cap_now() || (!merged && defer_df2(a)))) {   // no DFlash2 draft this round: the MTP still takes the committed rows
+                    hyb_now = false;
+                    if (!mtp.prefill(ver.final_R_all(), outv.data(), a + 1, p, err, false)) { adapt_join(); std::printf("ERR %s\n", err.c_str()); return 1; }
+                    keep_pending = true;
                 }
 #endif
                 const GatedDraftLimit draft_limit(mtp, gated_proposal, S_mtp, p + a + 1, o.max_context);
@@ -23574,6 +23631,10 @@ int main(int argc, char** argv) {
                 b.tps[w] = b.n[w] == 0 ? tps : 0.65 * b.tps[w] + 0.35 * tps;
                 ++b.n[w];
             }
+            if (hyb_on && hyb_rounds > 0)
+                std::fprintf(stderr, "strata hybrid: request tokens=%lld prefix=%d: MTP drafted %lld accepted %lld (%.3f), DFlash2 drafted %lld accepted %lld (%.3f), %lld rounds, MTP %.1f ms (%.2f ms a round)\n",
+                             (long long) produced_n, o.dflash_mtp_prefix, hyb_pre_off, hyb_pre_acc, hyb_pre_off > 0 ? (double) hyb_pre_acc / (double) hyb_pre_off : 0.0, hyb_df_off, hyb_df_acc,
+                             hyb_df_off > 0 ? (double) hyb_df_acc / (double) hyb_df_off : 0.0, hyb_rounds, hyb_mtp_ms, hyb_mtp_ms / (double) hyb_rounds);
             if (draft_log && use_df2)
                 std::fprintf(stderr, "strata draft: request %lld drafter=%s window<=%d tokens=%lld rounds=%lld decode_ms=%.1f keep_ms=%.1f (%.3f per round)\n",
                              (long long) ++draft_req_count, req_df2 ? "dflash2" : "mtp", S_mtp, (long long) produced_n, (long long) (rounds - rounds_at_start),
