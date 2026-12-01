@@ -1899,3 +1899,14 @@ Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 lin
 | Y5 liedwardtw `30017d88e3` | `STRATA_INK_DSPARK` (launcher) | yes, default off | coded, launcher test; not run (spec 505) |
 
 Not in this branch: every lead with a BAD, flat, INERT or muddy verdict, and the leads without a verdict in the owner's order (they stay on `port/v0223-leads`).
+
+## CPU kernel and cache-hierarchy candidates (2026-12-01, branch `port/v0223-cpukern`)
+
+| id | idea | source | us | status |
+|---|---|---|---|---|
+| Z1 | IQ2_XS gate/up scale vector from a 32-byte table (`STRATA_IQ2XS_SCTAB`) `[code]` | our tree's IQ2_S table reused; ggml unpacks per block like our default | coded, default off, host parity bitwise (T-1758) | spec 520 NOT RUN; micro-bench T-1759 -6% / -17% / +2% min at 1 / 2 / 3 tokens on a Zen+ laptop `[measured, noisy]` |
+| Z2 | IQ2_XS gate and up rows of one output row in one block loop (`STRATA_IQ2XS_GUPAIR`), the fused up/gate idea of ik_llama.cpp at the kernel level `[code]` | ik_llama.cpp fused MoE up/gate ops (idea only) | coded, default off, host parity bitwise (T-1758) | spec 521 NOT RUN; micro-bench T-1759 no gain on Zen+ |
+| Z3 | CPU pool thread layout on the 5950X: SMT siblings (31 workers) and one CCD only, flags exist (`--pool-cores`) `[derived]` | pool default is one worker per physical core (16 threads on 16 cores) | spec only, no code | spec 522 NOT RUN |
+| Z4 | AVX2 L2-blocked many-token expert GEMM for prompt batches: `dot_rows_wide` exists only in iq_avx512.cpp and as the AVX2 DeepSeek-lane (EX) form; the main engine's AVX2 path has no wide form (the EX lane only) `[code]` | llama.cpp / ik_llama.cpp prompt-processing GEMM (idea only) | not coded; applies when a prefill chunk's CPU share has >= 7 tokens per expert | open |
+| Z5 | ik_llama.cpp row-interleaved repack (iq2_xs_r4) `[code]` | ik_llama.cpp | not coded: the expert blob is shared with the GPU tier and the arena is filled from the GGUF, so a repack needs a second CPU copy (RAM: 60 GB, engine 39 GB) | parked, no RAM |
+| Z6 | vectorised exp for the silu in `gu_rows` (scalar `std::exp` once per row and token) `[code]` | none | NOT bitwise (a polynomial exp differs from the C library's), label lossy-small; worth a bench first | open |

@@ -29,7 +29,9 @@
 
 #include <immintrin.h>
 
+#include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -367,6 +369,17 @@ template <> struct Fmt32<23> {   // IQ4_XS: d, scales_h, scales_l[4], qs[128] - 
     }
 };
 
+// STRATA_IQ2XS_SCTAB / STRATA_IQ2XS_GUPAIR: two default-off schedules of the IQ2_XS gate/up rows (same integer sums, same
+// float order, so the same bits as the default: iq_avx2_parity runs every subset of the variant bits).  Read on first use.
+bool env_on(const char* name) {
+    const char* v = std::getenv(name);
+    return v != nullptr && v[0] != '\0' && std::atoi(v) != 0;
+}
+int iq2xs_extra_variant() {
+    static const int x = (env_on("STRATA_IQ2XS_SCTAB") ? kIq256Sctab : 0) | (env_on("STRATA_IQ2XS_GUPAIR") ? kIq256Gupair : 0);
+    return x;
+}
+
 // ---- the row kernels, twice: the AVX2 forms and the AVX-VNNI ones (iq_avx2_rows.inl)
 namespace plain {
 #define STRATA_ROWS_VNNI 0
@@ -492,23 +505,31 @@ int iq256_variant() noexcept {
     // STRATA_IQ256_GATHER=0/1 for every core; unset, where the calling thread's core gathers faster (per thread: a
     // hybrid CPU's pool runs on P- and E-cores).  AVX-VNNI where cpu_avxvnni_ok().  The same bits either way.
     const int s = iq256_gather_setting();
-    return ((s >= 0 ? s == 1 : cpu_gather_fast_here()) ? kIq256Gather : 0) | (vnni_on() ? kIq256Vnni : 0);
+    return ((s >= 0 ? s == 1 : cpu_gather_fast_here()) ? kIq256Gather : 0) | (vnni_on() ? kIq256Vnni : 0) |
+           iq2xs_extra_variant();
 }
 
-int iq256_variants() noexcept { return kIq256Gather | (vnni_on() ? kIq256Vnni : 0); }
+int iq256_variants() noexcept { return kIq256Gather | (vnni_on() ? kIq256Vnni : 0) | kIq256Sctab | kIq256Gupair; }
 
 void iq256_gu_rows_v(int variant, int type, const uint8_t* blob, size_t gu_row, size_t up_off, int n,
                      const void* const* act, int nt, float* const* ff, int r0, int r1) {
     const bool g = (variant & kIq256Gather) != 0;
+    const int xo = type == 17 ? (variant & (kIq256Sctab | kIq256Gupair)) : 0;
+    if (xo != 0) {   // the proof line: said once, by the first IQ2_XS gate/up call that takes one of the schedules
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true))
+            std::fprintf(stderr, "strata cpu: IQ2_XS gate/up rows: scale table %s (STRATA_IQ2XS_SCTAB), gate+up pair %s (STRATA_IQ2XS_GUPAIR), first call %d token(s), vnni %s\n",
+                         (xo & kIq256Sctab) ? "on" : "off", (xo & kIq256Gupair) ? "on" : "off", nt, (variant & kIq256Vnni) ? "yes" : "no");
+    }
 #if STRATA_AVXVNNI
     if (variant & kIq256Vnni) {
-        if (g) vnni::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
-        else vnni::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
+        if (g) vnni::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
+        else vnni::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
         return;
     }
 #endif
-    if (g) plain::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
-    else plain::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
+    if (g) plain::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
+    else plain::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
 }
 
 void iq256_rows_v(int variant, int type, const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,

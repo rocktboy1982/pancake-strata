@@ -24101,6 +24101,72 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_IQ2XS_GUPAIR",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/iq_avx2.cpp",
+     "line": 379,
+     "backend": "cpu",
+     "fn": "env_on"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-01",
+   "since": "",
+   "last_commit": "",
+   "last_date": "2026-12-01",
+   "status": "research",
+   "owner": "kernels/cpu",
+   "note": "default-off schedule of the IQ2_XS gate/up rows (gate and up row in one block loop, 1-2 tokens); bitwise equal to the default (iq_avx2_parity); spec 521",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IQ2XS_SCTAB",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/iq_avx2.cpp",
+     "line": 379,
+     "backend": "cpu",
+     "fn": "env_on"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-01",
+   "since": "",
+   "last_commit": "",
+   "last_date": "2026-12-01",
+   "status": "research",
+   "owner": "kernels/cpu",
+   "note": "default-off schedule of the IQ2_XS gate/up rows (scale vector from a table); bitwise equal to the default (iq_avx2_parity); spec 520",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_IQ3S_MT1",
    "backends": [
     "cpu"
