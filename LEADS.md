@@ -1878,6 +1878,83 @@ Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most),
 - No remaining lead beats 1.1% on its stage metric. The prize is not in the leftovers: almost every lead outside the top 20 was coded under the rule 8 order and waits in the flag screen; the 36 uncoded ones are small, unknown or closed by the numbers above.
 - Order of work if the owner wants to spend anything: T14 (no code), B88 (log-only first), B99 step 0 (read one timing line), then the unknowns A (read the commit), B36 (offline log count), B90 (read-only memory facts); U5 only if the box has an idle hour.
 
+## Part Z: product audit of 2026-12-01 (owner order: how the technologies talk to each other, the independent processes, the whole product; branch `port/v0223-product-audit`; read from code on the consolidated tree plus PC micro-benchmarks; the box was not touched)
+
+Labels as in AGENTS.md: `[code]` read in the tree, `[measured]` a ledger row (T-1850 .. T-1853: PC runs, Windows, GTX 1660 Ti, a fake engine or a CUDA WDDM card: NOT box numbers), `[derived]` arithmetic on measured numbers, `[unverified]` needs the box. Everything under Z4 and Z6 that is read from code is **unconfirmed static analysis**. The request path (tokenization, cache lookup, restore, prefill, park placement) belongs to the pipeline audit (`port/v0223-pipeline`, LEADS Part AA) and is not repeated here. Ranked table of defects and risks: MOD_PLAN.md "Product health 2026-12-01".
+
+### Z1. The real map: processes and how they talk `[code]`
+
+| process | what it is | talks to | mechanism and framing |
+|---|---|---|---|
+| strata engine (`strata --serve`) | C++/HIP; owns the GPU, the 36.5 GiB pack, the CPU expert pool, the conversation cache | the Python server | stdin: one text line per command (`GEN <max_new> <keys> <id,id,...>`, `STOP`, `QUIT`, `SAVE` / `RESTORE`, `VRAM`, `BGEN`, `BSTOP`); stdout: one text line per event (`INFO`, `READY`, `PP <read> <total> ...`, `T <id>`, `BT <slot> <id>`, `DONE ...`, `BDONE`, `BSTAT`, `PSTAT`, `ERR`); stderr: the log file (opened by the server, append). generate.cpp:11166 (grammar of the protocol), :16555 (READY), :22680 (`T` lines then one flush), :17485 (`BT`) |
+| Python server (`terminal/serve/server.py`) | HTTP (OpenAI / Anthropic API, SSE), agent loop, MCP, status page, conversation-cache log follower, Monitor | engine, clients, Node host, MCP servers | engine: `subprocess.Popen(..., text=True, utf-8, bufsize=1)`; ONE reader thread `_pump` (`for line in proc.stdout`) parses a prefix per line and `queue.Queue.put`s it (server.py:1098); the request thread `lines.get(timeout=0.5)` and parses again (:1623 `_read`); writes under `wlock` with a flush per command (:1560). Clients: `ThreadingHTTPServer`, one thread per connection, SSE chunks |
+| terminal (`strata`, `strata_control`) | launcher, runtime host, tuned flags | server | starts `serve.server` as a child (`runtime.py:1063`, own session, stdin = owner pipe for the lifeline), ready file + owner fd; HTTP to the status endpoints |
+| Node host + UI (`app/host`) | web UI backend for the desktop app | server | HTTP/SSE (`app/host/src/lib/loop.ts` speaks the GEN protocol only for its own engine start); not part of the box's served path |
+| desktop shell (`app/desktop`, Tauri) | window + installer | Node host | local process, not on the box |
+| `strata-poly` | second engine, CUDA only (`src/poly`) | server (its own protocol) | not built for gfx1100 |
+| image encoder (vision) | separate process | server | `ENC <img> <out>` lines on a pipe (server.py:3653) |
+| disk | conversation cache snapshots, expert profile, pack | engine | direct I/O worker pool (`engine/src/platform/direct_file.cpp`), snapshot workers (`engine/src/core/conversation_snapshot.cpp:368`) |
+
+Per token the text is copied: engine `printf` (stdout is unbuffered: one `write` per line), kernel pipe, Python `TextIOWrapper` decode, a `str` per line, a `queue.Queue` item, `int(line[2:])`, then the detokenizer and the SSE writer: no JSON per token on the engine pipe, the lines of a window written back to back (2 to 5 tokens), one JSON per SSE chunk on the HTTP side `[code]`.
+
+### Z2. The hops, mechanism, cost and share of a window
+
+Window anatomy (box, T-1776 / `bench/results/2026-11-29-leads-test/cpu-timing/s520-timing.txt`): 27 to 51 ms per window = GPU-reach wait 18.5 to 24.6 ms + per-layer host 3 to 40 ms + draft 2.4 to 2.6 ms + plan / actq / jobs 0.2 to 1.1 ms + adapt wait 0.3 to 1.3 ms.
+
+| hop | mechanism `[code]` | per-event cost | frequency | share of a window |
+|---|---|---|---|---|
+| engine -> server, tokens | text lines (one write each), reader thread, `queue.Queue` | Windows PC, a fake engine through the REAL `StrataEngine` reader and `generate()`: p50 0.22 ms, p99 3.4 ms from flush to yield `[measured]` T-1850 | 2 to 5 lines per window | 0.7 to 1.6 % of a 30 ms window as LATENCY; as THROUGHPUT 0 %: the engine never waits for the server (it writes and goes on) `[derived]` |
+| server -> engine, GEN line | one text line, ids as decimal text (about 6 bytes per token) | pipe round trip of a 614 kB line 7.7 ms, 100 kB 1.2 ms, 64 B 69 us `[measured]` T-1850 | once per request | 100k-token prompt: 7.7 ms against a prefill of seconds: no problem; the line build (`','.join(str(...))`) belongs to the pipeline audit |
+| reader thread -> request thread | `queue.Queue` + GIL hand-off | +60 to 110 us per round trip on Windows (`pump_queue_rtt` minus `pipe_rtt`), 44 us parent CPU per token at 3 tokens per flush `[measured]` T-1850 | per line | negligible; on Linux the number is `[unverified]` (kit `hop_pipe.py`) |
+| CPU expert rows -> GPU, per layer | host-mapped flag word the GPU kernel SPINS on (`wait_flag_ge`, `__nanosleep(100)` between reads), then `copy_rows_from_mapped` / combine | flag round trip host -> GPU -> host 2.5 us (one way 1.2 us), the same with 0 / 100 / 1000 ns pause: 2.5 / 2.8 / 2.7 us (CUDA, WDDM, sm_75, idle card) `[measured]` T-1851; HIP gfx1100 `[unverified]` | about 2 to 3 waits per layer and group, 40+ layers: 100 to 250 per window | 0.1 to 0.3 ms `[derived]` (about 1 %): the 14.8 to 31 % of GPU kernel time the spin kernels show (T-020 / T-021) is the GPU WAITING FOR THE CPU's rows, not flag latency; it falls only when the CPU rows are done sooner |
+| graph launch | `hipGraphLaunch` of about 1,360 dependent kernels per decode window | 2.8 us per node on gfx1100 (the LEADS note, not in our ledger); CUDA sm_75 WDDM on this shared PC 3.4 to 7.3 us per node, plain stream launches 44 to 52 us per kernel (WDDM batching) `[measured]` T-1851 (noisy: 7 agents on the PC) | once per window | 1,360 x 2.8 us = 3.8 ms = 8 to 14 % of a 27 to 51 ms window `[derived]` from the note; the box number is the first thing the kit must give |
+| host function / callbacks | `cudaLaunchHostFunc` in a stream (adapt, doorbells) | 160 us mean, max 29 ms on WDDM `[measured]` T-1851 | per window where used | `[unverified]` on HIP |
+| stream / event sync | `StreamSynchronize` after the graph, `EventSynchronize` for copies | empty kernel + sync 41 us, event record + sync 69 us, event query poll 79 us (WDDM) `[measured]` T-1851 | 1 to a few per window | under 1 % `[derived]` |
+| small H2D / D2H copies | `cudaMemcpy` of plan words | 4 B: 59 us (WDDM) `[measured]` T-1851 | per layer when not fused (`STRATA_WAIT_FUSE`, `STRATA_FUSE_ROWS`, `STRATA_COMBINE_CPU` fuse these away) | `[unverified]` on HIP |
+| server -> client, SSE | one chunk per token event through the HTTP thread | not measured | per token | the Node / client side; see the pipeline audit |
+
+### Z3. Threads inside the engine `[code]`
+
+15 pinned pool workers (one logical CPU per physical core, `engine/src/kernels/cpu/pool.cpp:994`), the host thread (pinned to the first core, `pin_current_thread`, pool.cpp:699; its SMT sibling idle), the stdin reader thread (detached, generate.cpp:16114), the adaptive-tier job thread (`strata-adapt`, generate.cpp:17417, :22323, :23375, :25530), prefill helper / PF_AHEAD threads, `direct_file` I/O workers (`engine/src/platform/direct_file.cpp:196, :332`), conversation snapshot workers (`engine/src/core/conversation_snapshot.cpp:368`), warm-up thread (`g_warm_thr`, :3122), watchdog threads (:429, :458, :16435, :25258), the CUDA / HIP driver's own threads (they float over every CPU). `--aux-cpus auto` (include/strata/platform/aux_cpus.hpp, FK-04) pins every thread that is neither worker nor host onto the host core's SMT sibling and sweeps the driver's threads; it covers the engine process only. On the 5950X the pool takes cpu 0..15 (host cpu 0), the siblings 16..31 are idle.
+
+### Z4. Findings in the talk between the parts (unconfirmed static analysis unless a ledger id is given)
+
+| id | finding | evidence | verdict |
+|---|---|---|---|
+| Z4.1 | The server process has no placement: its HTTP threads, reader thread and helpers may be scheduled on a pool worker's CPU (the pool spins at 100 %); the engine's `--aux-cpus` does not cover the server's PID | `aux_cpus.hpp` header comment; no `sched_setaffinity` in `serve/server.py` outside replicas | CODED: `STRATA_SERVER_CPUS` (Z7), default off, spec 800, NOT MEASURED |
+| Z4.2 | Three raw writes to the engine's stdin (`_vram`, `session_file`) had no `wlock` and let a closed pipe or a restart's `close()` escape as `OSError` / `ValueError` / `AttributeError` (a 500) instead of `EngineDied` (a retryable 503); `session_file` caught only `OSError` | server.py `_vram`, `session_file` | DEFECT FIXED, tests T-1852 |
+| Z4.3 | The engine log has no size limit: every start appends for the life of the install; `ConvCacheLog.poll`, `death_note` and `start_failure_hint` read it by offset or tail | `terminal/serve/appendlog.py` (open_append only), no rotation anywhere in `terminal` | DEFECT FIXED at engine start (`STRATA_LOG_ROTATE_MIB`, default 512), tests T-1852; mid-run growth and the managed server's own `*.server.log` (`terminal/strata_control/runtime.py` `_launch`, opened append) are NOT bounded |
+| Z4.4 | `wait_flag_ge_kernel` is bounded only on Windows HIP (1.2 s TDR cap); on Linux a flag that never rises spins until the engine watchdog (issue #29) ends the process; `wait_handoff_kernel` shows the bounded form with an error word | `engine/src/kernels/cuda/verify_kernels.cu:1397` vs `:1417` | RISK, not changed (a kernel change needs a gfx1100 run); the X16 hang (T-1745) was exactly a bounded spin timing out |
+| Z4.5 | Per-token Python work is small: a prefix test chain and `int()` per line, no JSON on the engine pipe | server.py:1098, :1623 | measured fine (Z2); no change |
+| Z4.6 | The engine's stdout is UNBUFFERED (`setvbuf(stdout, nullptr, _IONBF, 0)`, generate.cpp:3704, kept so a crash loses no line): every `printf` is one `write` system call, so the 2 to 5 `T` lines of a window are 2 to 5 writes (and 2 to 5 reader wake-ups in the server), the `fflush` after them is a no-op, and any diagnostic `printf` on the decode path costs a syscall. Estimated cost 3 us per write `[unverified]`: about 10 us per window, 0.03 % | `[code]` generate.cpp:3704, :22680 to :22689 | LOW; a one-write-per-window form (format into a local buffer, one `write`) is output-identical and possible later; not coded (the gain is below noise) |
+| Z4.7 | A `T` line costs `str` + `queue` + `int` + detokenize + SSE per token in ONE Python process (GIL): with several parallel requests plus the status page the reader thread competes for the GIL | `[code]` | `[unverified]`: `hop_token.py --per-window` with `--repeat` under load |
+
+### Z5. Independent processes and background work on the box
+
+Beside the engine during a request: the Python server and its threads, the status page poll, the conversation-cache log follower (`ConvCacheLog.poll`, reads the engine log by offset), `echo_requests` (only with `STRATA_REQUEST_LINES`), MCP server processes the agent loop starts, the image encoder if vision is on, `pancake.service` (the box's service wrapper), the box monitoring, and the FOREIGN load of the session: localsearch-3 indexer, kcompactd0, chromium, GNOME (13 to 15 % of CPUs during measured runs, the s601 note). Evidence for the effect is the T-1006 finding (slow starts and the box's two states, compaction), not a per-process measurement.
+
+Code or config changes that exist or are made here (all default off): the engine's `--aux-cpus` (exists, FK-04, never measured on this box, spec not run), `STRATA_ENGINE_NICE` (exists, only for iGPU machines), `STRATA_SERVER_CPUS` (NEW, Z7). Nice for the server is not offered: the engine child inherits it and cannot lower it again.
+
+Host settings for the OWNER (root; read the current values first with `tools/pancake/comm_kit/host_probe.sh`; none of these is tested here, each is a hypothesis to A/B, `[unverified]`):
+1. `/sys/kernel/mm/transparent_hugepage/defrag` = `defer` (or `madvise`) and `vm.compaction_proactiveness=0` while a benchmark runs: kcompactd0 and direct compaction are the suspects of the slow state (T-1006).
+2. Stop the indexer and the desktop for measured runs: `systemctl --user stop localsearch-3.service` (or mask it), no browser, GNOME idle (screen lock only).
+3. IRQ affinity: NVMe and amdgpu interrupts to the SMT siblings (`/proc/irq/<n>/smp_affinity_list` = 16-31) so they do not interrupt a pool worker; stop `irqbalance` for the run.
+4. Boot parameters `isolcpus=` / `nohz_full=` / `rcu_nocbs=` for cpus 0-15 (hard isolation of the pool, needs a reboot): the strongest form of Z4.1, test as a separate arm.
+5. `cpupower frequency-set -g performance`; `vm.swappiness` low (the 8 GB swap file is a cliff, not a tool); `kernel.numa_balancing=0`.
+6. `/` has a few GB free: keep logs and engine builds off it (`/mnt/pancake`, `/home/dan/clone-of-d`).
+
+### Z6. Whole-product findings (ranked table: MOD_PLAN.md "Product health 2026-12-01")
+
+Reliability, correctness, performance cliffs and operability rows are in the MOD_PLAN table with the evidence; the ones that need a measurement first are named there with the kit script that gives it.
+
+### Z7. Placement option `STRATA_SERVER_CPUS` (terminal/serve/aux_placement.py) `[code]`
+
+`off` (default) / `auto` / a CPU list. `auto` = the SMT siblings of the host core (the lowest allowed CPU's core), the engine's own `--aux-cpus auto` rule; with no spare sibling it moves nothing and says so. Linux only; every thread of the server process is moved (`/proc/self/task`), new threads and children inherit it; the engine gets back exactly the CPUs the server had (preexec), so its pool is built from the same set as without the option. Log line `[strata] server placement: STRATA_SERVER_CPUS=...: ... -> CPUs [...]`. Spec 800 (3 cases, base pair around the arms).
+
+### Z8. Kit and box plan (nothing here has run on the box)
+
+Scripts in `tools/pancake/comm_kit/` (all idle-box, TSV on stdout or `out=`, no gate words in the command lines): `hop_gpu.cu` (build with `hipcc -O2 --offload-arch=gfx1100 -o hop_gpu hop_gpu.cu`; `./hop_gpu mode=all n=20000 nodes=1360 out=hop_gpu.tsv`; add `blocking=1` for the blocking-sync schedule), `hop_pipe.py` (`python3 hop_pipe.py --out hop_pipe.tsv`; `--child cat` for a native echo), `hop_token.py` (`python3 hop_token.py --window-ms 30 --per-window 3 --out hop_token.tsv`; needs a checkout of `terminal/serve`), `host_probe.sh` (`bash host_probe.sh 10 > host_probe.tsv`, once idle and once during a decode). Order: (1) host_probe idle, (2) hop_gpu all, (3) hop_pipe, (4) hop_token, (5) host_probe during a decode request, (6) spec 800 screen. The numbers to read: flag round trip (compare 1.2 us one way here), graph per node (compare 2.8 us), `satisfied_wait_kernel` per node (what a flag wait costs when it does not wait), event and host-function latency.
+
 ## Consolidated into `port/v0223-consolidated` (2026-12-01)
 
 Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 line. This file on this branch holds only the leads that are in the branch; the full lead table (Parts Q-Y) is in LEADS.md of `port/v0223-leads`. MOD_PLAN.md has the state of each switch.
