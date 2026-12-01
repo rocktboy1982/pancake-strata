@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <vector>
 
@@ -73,10 +74,54 @@ int main(int argc, char** argv) {
     time("kv_ring (3 rows)", [&] { df2_kv_ring(k, k, gamma, pos, tab, kr, vr, 2064, 3, 8, 1e-6f, nullptr); });
     time("rope_table (8)", [&] { df2_rope_table(pos, 8, 10000.0f, tab, nullptr); });
     time("topk (7 x 106299)", [&] { df2_topk(lg, 106299, nullptr, 7, reinterpret_cast<uint32_t*>(scr), tv, tok, nullptr); });
+    // STRATA_DF2_TOPK_REG: the register-resident top-k against the shared-memory one, bitwise and in microseconds (DF2_TOPK_REG_CHECK: a mismatch is printed and the exit code is 1)
+    int bad = 0;
+    {
+        float *tv2, *tv1;
+        int32_t *tk2, *tk1;
+        float* cl = dev((size_t) 7 * 106299, 2.0f);   // more distinct values than the 16-valued bench logits: ties are rare
+        cudaMalloc((void**) &tv1, 7 * 16 * 4); cudaMalloc((void**) &tv2, 7 * 16 * 4);
+        cudaMalloc((void**) &tk1, 7 * 16 * 4); cudaMalloc((void**) &tk2, 7 * 16 * 4);
+        std::vector<int32_t> map(106299);
+        for (int i = 0; i < 106299; ++i) map[(size_t) i] = 3 * i + 1;
+        int32_t* dmap;
+        cudaMalloc((void**) &dmap, map.size() * 4);
+        cudaMemcpy(dmap, map.data(), map.size() * 4, cudaMemcpyHostToDevice);
+        for (int mode = 0; mode < 2; ++mode) {   // without and with an index map; the second pass has ties (every 7th logit equal)
+            if (mode == 1) {
+                std::vector<float> h((size_t) 7 * 106299);
+                cudaMemcpy(h.data(), cl, h.size() * 4, cudaMemcpyDeviceToHost);
+                for (size_t i = 0; i < h.size(); i += 7) h[i] = 1.5f;
+                cudaMemcpy(cl, h.data(), h.size() * 4, cudaMemcpyHostToDevice);
+            }
+            df2_topk_variant(0);
+            df2_topk(cl, 106299, mode ? dmap : nullptr, 7, reinterpret_cast<uint32_t*>(scr), tv1, tk1, nullptr);
+            df2_topk_variant(1);
+            df2_topk(cl, 106299, mode ? dmap : nullptr, 7, reinterpret_cast<uint32_t*>(scr), tv2, tk2, nullptr);
+            cudaDeviceSynchronize();
+            std::vector<float> a(7 * 16), b2(7 * 16);
+            std::vector<int32_t> ta(7 * 16), tb(7 * 16);
+            cudaMemcpy(a.data(), tv1, a.size() * 4, cudaMemcpyDeviceToHost);
+            cudaMemcpy(b2.data(), tv2, b2.size() * 4, cudaMemcpyDeviceToHost);
+            cudaMemcpy(ta.data(), tk1, ta.size() * 4, cudaMemcpyDeviceToHost);
+            cudaMemcpy(tb.data(), tk2, tb.size() * 4, cudaMemcpyDeviceToHost);
+            const bool same = std::memcmp(a.data(), b2.data(), a.size() * 4) == 0 && ta == tb;
+            std::printf("topk_reg against topk (%s): %s\n", mode ? "index map, ties" : "no map", same ? "bitwise identical" : "DIFFERENT");
+            bad += same ? 0 : 1;
+        }
+        df2_topk_variant(0);
+        time("topk shared (7 x 106299)", [&] { df2_topk(cl, 106299, nullptr, 7, reinterpret_cast<uint32_t*>(scr), tv1, tk1, nullptr); });
+        df2_topk_variant(1);
+        time("topk register (7 x 106299)", [&] { df2_topk(cl, 106299, nullptr, 7, reinterpret_cast<uint32_t*>(scr), tv2, tk2, nullptr); });
+        df2_topk_variant(-1);
+    }
     time("select (7 rows)", [&] { df2_select(hp, tv, tok, cb, cb, 256, 7, tok, outt, outp, nullptr); });
     time("conv (resid)", [&] { df2_conv(o, dyn, 640, base, h, h, B, N, 16, nullptr); });
     time("attention merge+quant only", [&] { df2_attention(q, kr, vr, kr, vr, pos, 2064, 2048, part, xq, xd, nullptr); });
     Df2Mat m{w, y, 640};
     time("gemm 640 x 2560 (tiny)", [&] { df2_gemm(&m, 1, xq, xd, N, 8, nullptr); });
-    return 0;
+    time("gemm 640 x 2560, 7 columns", [&] { df2_gemm(&m, 1, xq, xd, N, 7, nullptr); });   // what a sub-8-column launch costs (the fork's NCOLS template targets this; Q8 path only)
+    time("gemm 640 x 2560, 3 columns", [&] { df2_gemm(&m, 1, xq, xd, N, 3, nullptr); });
+    std::printf("dflash2_small_bench: %s\n", bad ? "a variant DIFFERS" : "ok");
+    return bad ? 1 : 0;
 }

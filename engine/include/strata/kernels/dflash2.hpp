@@ -94,6 +94,8 @@ void df2_kv_ring(const float* kin, const float* vin, const float* gk, const int3
 /// Top-16 per row of logits [rows][n] (value-descending; ties to the lower index).  idx_map (optional) maps a column to a token id.
 /// scratch: rows * kDf2TopBlocks * 16 * 2 words.  Outputs val[rows][16] and tok[rows][16].  n <= 4096 * kDf2TopBlocks.
 void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint32_t* scratch, float* val, int32_t* tok, void* stream);
+/// STRATA_DF2_TOPK_REG=1 (default off): df2_topk with register-resident candidates, bitwise the same outputs.  The setter overrides the variable (tests, dflash2_small_bench): 0 / 1, -1 = the variable.
+void df2_topk_variant(int v);
 
 /// The candidate selector's walk: for row i = 0..rows-1 the 16 candidates' scores are unary[i][j] + dot(succ[tok[i][j]],
 /// pred[prev] * hp[i]) over `rank` values (codebooks are bf16 rows of `rank`), the pick is the argmax, prev = the pick.  Writes
