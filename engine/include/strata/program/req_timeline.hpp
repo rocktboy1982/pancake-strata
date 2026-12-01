@@ -55,6 +55,7 @@ struct Req {
     double idle0 = -1, arrive = -1, line = -1, r0 = -1, resume = -1, win0 = -1, df2_ms = -1, prompt0 = -1, pp1 = -1, pdone = -1, first_t = -1, dec_end = -1, done = -1;
     double adapt_ms = -1, park_ms = -1, restore_ms = -1, ptail_ms = -1;
     int parks = 0;
+    long long floor = -1, short_read = -1;   // the streamed-walk floor (Prefill::stream_all_min_tokens) and --short-read in force for this request
     bool swapped = false;
 };
 
@@ -71,6 +72,16 @@ inline State& state() {
     return s;
 }
 
+/// Which walk reads the main piece of `read` fresh tokens, by the rules (the first piece of a request that has a turn boundary, a header after it is always
+/// read through the windows): at most `short_read` tokens go through the verify windows, fewer than `floor` take the staged walk (only the routed experts are
+/// copied), the rest the streamed walk (every non-resident expert is copied).  -1 inputs: "unknown".
+inline const char* walk_of(long long read, long long floor, long long short_read) {
+    if (floor < 0 || short_read < 0) return "unknown";
+    if (read <= 0) return "none";
+    if (read <= short_read) return "windows";
+    return read < floor ? "staged" : "streamed";
+}
+
 /// The first PP line of the request (the first prompt chunk is reported).
 inline void mark_pp1() {
     if (!on()) return;
@@ -82,7 +93,7 @@ inline double gap(double a, double b) { return a >= 0.0 && b >= 0.0 && b >= a ? 
 
 /// The one line.  Intervals are -1.0 when a boundary is missing.  `n` the prompt's tokens, `resume` the reused ones, `produced` the tokens made.
 inline std::string format(const Req& q, double prev_done, long long seq, long long n, long long resume, long long produced) {
-    char buf[1700];
+    char buf[1900];
     std::snprintf(
         buf, sizeof buf,
         "strata timeline: engine req=%lld prompt=%lld reused=%lld read=%lld generated=%lld"
@@ -90,14 +101,14 @@ inline std::string format(const Req& q, double prev_done, long long seq, long lo
         " | r0_to_prompt0=%.1f (adapt_drain=%.1f park=%.1f x%d%s restore=%.1f) r0_to_resume=%.1f (df2_rebuild=%.1f) resume_to_prompt0=%.1f"
         " | prompt0_to_pp1=%.1f prompt0_to_pdone=%.1f (prompt_tail=%.1f) | pdone_to_first_t=%.1f (pdone_to_win0=%.1f win0_to_first_t=%.1f)"
         " first_t_to_dec_end=%.1f dec_end_to_done=%.1f"
-        " | r0_to_first_t=%.1f line_to_done=%.1f | wall_ms arrive=%.0f first_t=%.0f done=%.0f",
+        " | r0_to_first_t=%.1f line_to_done=%.1f | floor=%lld short_read=%lld walk=%s | wall_ms arrive=%.0f first_t=%.0f done=%.0f",
         seq, n, resume, n - resume, produced,
         gap(prev_done, q.idle0), gap(q.idle0, q.line), gap(q.arrive, q.line), gap(q.line, q.r0),
         gap(q.r0, q.prompt0), q.adapt_ms, q.park_ms, q.parks, q.swapped ? " swap" : "", q.restore_ms,
         gap(q.r0, q.resume), q.df2_ms, gap(q.resume, q.prompt0),
         gap(q.prompt0, q.pp1), gap(q.prompt0, q.pdone), q.ptail_ms,
         gap(q.pdone, q.first_t), gap(q.pdone, q.win0), gap(q.win0, q.first_t), gap(q.first_t, q.dec_end), gap(q.dec_end, q.done),
-        gap(q.r0, q.first_t), gap(q.line, q.done), wall_of(q.arrive), wall_of(q.first_t), wall_of(q.done));
+        gap(q.r0, q.first_t), gap(q.line, q.done), q.floor, q.short_read, walk_of(n - resume, q.floor, q.short_read), wall_of(q.arrive), wall_of(q.first_t), wall_of(q.done));
     return buf;
 }
 

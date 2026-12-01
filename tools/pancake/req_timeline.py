@@ -30,8 +30,12 @@ import sys
 KV = re.compile(r"([A-Za-z_0-9]+)=(-?\d+(?:\.\d+)?)")
 
 
-def parse_line(line: str) -> dict[str, float]:
-    return {k: float(v) for k, v in KV.findall(line)}
+def parse_line(line: str) -> dict:
+    d = {k: float(v) for k, v in KV.findall(line)}
+    m = re.search(r"walk=([a-z]+)", line)
+    if m:
+        d["walk"] = m.group(1)
+    return d
 
 
 def read(paths):
@@ -69,6 +73,7 @@ def row(s: dict, e: dict | None, client: dict | None = None) -> dict:
         r[k] = s.get(k)
     if e is not None:
         r["reused"], r["read"] = int(e.get("reused", -1)), int(e.get("read", -1))
+        r["walk"], r["floor"], r["short_read"] = e.get("walk"), e.get("floor"), e.get("short_read")
         r["pipe"] = round(e["arrive"] - s["gen_written"], 1) if "arrive" in e and "gen_written" in s else None
         for k in ("idle_wait", "arrive_to_line", "line_to_r0", "r0_to_prompt0", "adapt_drain", "park", "restore", "prompt0_to_pp1",
                   "prompt0_to_pdone", "prompt_tail", "pdone_to_first_t", "first_t_to_dec_end", "r0_to_resume", "df2_rebuild",
@@ -87,7 +92,7 @@ def fmt(v):
 
 
 COLUMNS = [
-    ("req", "req", 4), ("ids", "ids", 6), ("reused", "reused", 6), ("recv_to_prepare", "parse", 6), ("render", "render", 6), ("encode", "encode", 6),
+    ("req", "req", 4), ("ids", "ids", 6), ("reused", "reused", 6), ("read", "read", 6), ("walk", "walk", 8), ("recv_to_prepare", "parse", 6), ("render", "render", 6), ("encode", "encode", 6),
     ("encoded_to_gen", "->gen", 6), ("gen_join", "join", 5), ("gen_write", "write", 5), ("pipe", "pipe", 5), ("e_arrive_to_line", "pickup", 6),
     ("e_line_to_r0", "parse", 5), ("e_adapt_drain", "adapt", 5), ("e_park", "park", 6), ("e_restore", "restr", 6),
     ("e_r0_to_resume", "r0>rsm", 6), ("e_df2_rebuild", "df2", 5), ("e_resume_to_prompt0", "rsm>p0", 6), ("e_prompt0_to_pp1", "p0>pp1", 7), ("e_prompt0_to_pdone", "prompt", 7), ("e_prompt_tail", "ptail", 6),
@@ -103,7 +108,7 @@ def table(rows) -> str:
         cells = []
         for key, _, w in COLUMNS:
             v = r.get(key)
-            cells.append(f"{int(v):>{w}d}" if key in ("req", "ids", "reused") and v is not None else f"{fmt(v):>{w}}"[-w:].rjust(w))
+            cells.append(f"{(v or chr(45)):>{w}}" if key == "walk" else f"{int(v):>{w}d}" if key in ("req", "ids", "reused", "read") and v is not None else f"{fmt(v):>{w}}"[-w:].rjust(w))
         out.append(" ".join(cells))
     return "\n".join(out)
 

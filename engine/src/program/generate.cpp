@@ -21731,6 +21731,8 @@ int main(int argc, char** argv) {
                 rtl::Req& q = rtl::state().q;
                 q.prompt0 = rtl::mono_ms();
                 q.adapt_ms = serve_adapt_drain_ms;
+                q.floor = (long long) strata::prefill::Prefill::stream_all_min_tokens();   // (the rule's answer; it also prints its own line once)
+                q.short_read = (long long) req_short_read;
             }
             // The prompt is read in two parts when it has a turn boundary past `resume`: up to the last <|im_start|>
             // (the conversation so far), a checkpoint there, then the new turn's header.  The next request of the same
