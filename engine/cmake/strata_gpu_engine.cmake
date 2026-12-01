@@ -1209,13 +1209,6 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   add_test(NAME native_moe_gated_test COMMAND native_moe_gated_test)
   set_tests_properties(native_moe_gated_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
-  # STRATA_CPU_REDUCE_MISS (LEADS.md X16): the summed combine against the plain CPU-row combine, with the host sum arrived / never arrived / not needed (GPU, synthetic, no model)
-  add_executable(native_moe_cpu_sum_test tests/cuda/native_moe_cpu_sum_test.cu)
-  target_include_directories(native_moe_cpu_sum_test PRIVATE ${_strata_gpu_include_directories})
-  target_link_libraries(native_moe_cpu_sum_test PRIVATE strata_kernels ${_strata_gpu_runtime_target})
-  add_test(NAME native_moe_cpu_sum_test COMMAND native_moe_cpu_sum_test)
-  set_tests_properties(native_moe_cpu_sum_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-
   add_executable(router_top10_parity src/kernels/router_top10_parity.cpp)
   target_include_directories(router_top10_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(router_top10_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})

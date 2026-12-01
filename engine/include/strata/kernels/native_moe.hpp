@@ -38,12 +38,6 @@ void native_moe_combine_multi_cpu(const float* cpu, const float* hit, const int3
                                   const float* weights, const float* shared, const float* shared_gate, float* output,
                                   int64_t n_embd, int n_tok, void* stream, const uint32_t* wait_flag = nullptr,
                                   uint32_t wait_value = 0);
-/// STRATA_CPU_REDUCE_MISS (LEADS.md X16): native_moe_combine_multi_cpu with the CPU rows already reduced on the host into `cpu_sum` ([token][n_embd], the
-/// weighted sum of the token's CPU rows).  A token with a CPU row waits at most `cap_cycles` clocks for *xflag >= xvalue; on a timeout it combines from
-/// the raw rows `cpu` as native_moe_combine_multi_cpu does and sets *fell = 1 (mapped).  Equal within float rounding, not bitwise.
-void native_moe_combine_multi_cpu_sum(const float* cpu, const float* cpu_sum, const float* hit, const int32_t* hit_rows, const int32_t* count,
-                                      const float* weights, const float* shared, const float* shared_gate, float* output, int64_t n_embd,
-                                      int n_tok, void* stream, const uint32_t* xflag, uint32_t xvalue, uint32_t* fell, long long cap_cycles);
 /// S26 STRATA_LFUSE: the same with `shared` unscaled and shared_gate[t] the shared expert's raw gate logit: the
 /// row is scaled by sigmoid(shared_gate[t]) here, bitwise what shared_expert_multi's sigmoid + scale gave.
 void native_moe_combine_multi_hits_gated(const float* hits, const float* weights, const float* shared,
