@@ -1899,3 +1899,58 @@ Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 lin
 | Y5 liedwardtw `30017d88e3` | `STRATA_INK_DSPARK` (launcher) | yes, default off | coded, launcher test; not run (spec 505) |
 
 Not in this branch: every lead with a BAD, flat, INERT or muddy verdict, and the leads without a verdict in the owner's order (they stay on `port/v0223-leads`).
+
+## Part AA: the request path, from the arriving request to the idle connection (owner question 2026-12-01; branch `port/v0223-pipeline`; T-1830 to T-1833)
+
+Question: what in the path of one request can be reordered or overlapped without changing a token.  Read: `terminal/serve/server.py` (handler, `prepare`, `encode_prompt`, `StrataEngine.generate`), `terminal/tools/strata_tokenizer.py` (`PromptEncoder`), `engine/src/program/generate.cpp` (serve loop, park, restore, prompt pass, decode loop, DONE).
+
+### AA.1 Timeline of one reusing request (MEASURED = a number in a raw row or a test; INFERRED = read from code or derived)
+
+Source rows: `bench/results/2026-11-29-leads-test/r502/replay.jsonl` (T-1734) and `r600r/*.turns.jsonl` (T-1747), RX 7900 XT box (on `port/v0223-leads`).
+
+| step | reusing turn (S turn 1: 10,308 tokens = 8,820 reused + 1,488 read) | status |
+|---|---|---|
+| HTTP receive, JSON parse, validation | not stamped; `json.loads` of a 266 KiB body 0.7 ms (PC synthetic, T-1832) | INFERRED, under 1 ms |
+| template render | 2 to 10 ms for a prompt of 21K to 68K ids (PC, T-1832) | MEASURED on the PC only |
+| tokenize | only the tail after the last shared special token: `PromptEncoder` (#567) already does it; its BPE time needs the model vocabulary | NOT MEASURED (the timeline line measures it) |
+| cache key / lookup | none in Python (the engine matches the ids); the compare of 10K ids in the engine is microseconds | INFERRED |
+| GEN line: id join + pipe write | join 5.0 ms for 21K ids, 15.4 ms for 68K (PC, T-1832) | MEASURED on the PC |
+| engine reader to serve loop | not stamped | NOT MEASURED (timeline: `arrive_to_line`, `pipe`) |
+| park of the previous conversation | 2,381 tokens, 257 MiB in this request's window; mean 41.8 ms over 27 parks, 80 ms with MSG_CKPT_TAIL, max 257 ms (T-1734, T-1747) | MEASURED, inside this request's prompt time |
+| restore | 36 ms (361.5 MB, 9.83 GB/s) | MEASURED |
+| prompt pass (1,488 tokens) | `prompt_ms` 2,026.5 including park and restore: 1.36 ms per read token | MEASURED |
+| prompt-tail round, drafter rebuild, adaptive drain, first window | inside `prompt_ms` or the first window; the first decode window is 18.5 to 24.6 ms of GPU wait (`s520-timing.txt`) | NOT SEPARATED (timeline: `adapt_drain`, `prompt_tail`, `pdone_to_first_t`) |
+| first token to the client | client `ttft_s` 2.054 against the server's `first_engine_token_s` 2.047: 7 ms; the other rows of r502 differ by 4 to 20 ms | MEASURED |
+| ttft minus `prompt_ms` | 27.5 ms here, 39.4, 24.3 and 21.8 ms in rows 0, 1, 3: all that is not the prompt pass (one decode window, Python, the socket) is 22 to 40 ms | MEASURED |
+| decode, stream | 32 tokens at 74.9 tok/s; each window's tokens are written and flushed before the next draft (code: the T-line loop of `generate.cpp`) | MEASURED / code |
+| after the last token | final drafter context update, `keep_sync()`, log lines, then DONE; the tokens are not held, DONE is | INFERRED (timeline: `dec_end_to_done`) |
+| Python bookkeeping under the FIFO (turn log write, totals, print), the last SSE chunk, `[DONE]`, connection close (HTTP/1.0) | not stamped | NOT MEASURED (timeline: `done_to_last_write`, `last_write_to_end`) |
+| idle until the next line | the serve loop blocks on a condition variable; park pool upkeep runs first | code |
+
+Reading: a reusing turn at 2 to 4 s spends over 95 percent in the prompt pass itself.  What the Python server does (render, join, parse, bookkeeping) is about 10 to 25 ms, under 1 percent, so reorders there are small; the engine-side park and restore (about 80 ms) and the end of the stream are the only reorderable items of size.  No gain is claimed; the numbers below are estimates.
+
+### AA.2 Opportunities, ranked by estimated gain (TTFT unless said)
+
+| # | idea | estimate | exact? | state |
+|---|---|---|---|---|
+| 1 | Exchange park and restore in blocks (existing upstream `--conversation-cache-swap-block-mib N`: the outgoing K/V goes to the host while the incoming one comes in, opposite PCIe directions) | up to the 36 ms restore of about 78 ms park + restore per switching request (27 of 29 requests of the plan), 1 to 2 percent | upstream's exchange; K/V bytes the same | NEVER TESTED on this fork: arm `plus-swap-block-64`, spec 750, no code |
+| 2 | Capture the park while idle (right after DONE) and publish it at the next request only when that request would park, so cache state and evictions stay as they are | 42 to 80 ms per request, 1.5 to 3 percent | yes if the staged copy is checked against the live ids and checkpoints | NOT CODED: `park_source` mixes capture, checkpoint moves (`park_drops`), retained-K/V reuse and RAM admission; splitting it needs the idle gap (timeline `idle_wait`) first and a GPU test |
+| 3 | `STRATA_TCP_NODELAY=1`: with Nagle on, a token event written while the previous one is unacknowledged waits for its ACK (delayed ACK 40 ms Linux, 200 ms Windows) | last tokens and end of stream up to 40 ms; TTFT unchanged unless two events are written close together | same response bytes (test) | CODED, arm `plus-tcp-nodelay`; effect not measured |
+| 4 | `STRATA_IDLE_ADAPT_DRAIN=1`: the adaptive round the last window left in flight lands while idle, not at the next request ("the request first waited N ms" log line) | unknown: 48 swaps copy in about 4 ms (FK-32b note), up to 192 with SWAPS_AUTO, so 4 to 16 ms | same `adapt_tick(true)`, run earlier | CODED, arms `base-adapt` / `plus-idle-adapt-drain` (needs `--adapt-async 1 --adapt-every 8`) |
+| 5 | `STRATA_GEN_LINE_CACHE=1`: join only the new tail of the ids | 4 ms at 17K ids (0.15 percent) | same bytes (test) | CODED, arm `plus-gen-line-cache` |
+| 6 | Finish the stream before the engine's end work (finish_reason on EOS, not on DONE) | at most the final drafter update and log lines: `dec_end_to_done`, expected a few ms | exact, but reorders the usage chunk and the turn log | NOT CODED; wait for the timeline number |
+| 7 | Overlap the drafter rebuild (up to 2,047 rows) with the last prefill chunk; run the prompt-tail round beside the first window | unknown | the tail round changes which experts the first window runs on GPU or CPU: not bitwise, NOT exact | NOT CODED; the timeline separates `prompt_tail` and `pdone_to_first_t` |
+| 8 | Incremental tokenization, a cached rendered prefix, no second tokenization for counting | none to gain: `PromptEncoder` already encodes only the tail; render is 2 to 10 ms and a rendered-prefix cache is not exact for every template | - | NOT WORTH, recorded |
+
+Already so (no change needed): the first token of a window is written and flushed before the next draft; the response headers go out before the first token; the engine's idle wait is a blocking wait, so work started at the end of a request is free only while it finishes before the next line.
+
+### AA.3 What was added (all default off, byte-identical default path)
+
+`STRATA_REQ_TIMELINE=1` (engine `strata timeline: engine req=...` line at DONE; server `[strata] timeline: server req=...` line at the end of the POST; `tools/pancake/req_timeline.py` joins them by token count and wall time and adds the client's `ttft_s` from replay.jsonl); `STRATA_IDLE_ADAPT_DRAIN`; `STRATA_GEN_LINE_CACHE`; `STRATA_TCP_NODELAY`.  Spec 750.  Tests T-1830 to T-1833.
+
+### AA.4 Box plan, in order
+
+1. Build `port/v0223-pipeline` on the box (rebuild needed: `generate.cpp`).
+2. Spec 750 arm `plus-req-timeline` first, alone, 1 rep: keep the server and engine logs, run `python tools/pancake/req_timeline.py <log> --replay <arm dir>/replay.jsonl --only-reusing`.  It gives the missing columns (pickup, parse, adapt drain, park, restore, first chunk, prompt tail, first window, `outside_engine`, `done_to_last_write`, `idle_wait`) and decides items 2, 4 and 6.
+3. Then the whole of spec 750 (3 reps): judge each arm by `ttft_s` of conv S turns 1 and later and by total prompt time (flag protocol: drift under 5 percent, per-arm effect).
+4. If the timeline's `idle_wait` median is under 100 ms, item 2 cannot help and stays closed.
