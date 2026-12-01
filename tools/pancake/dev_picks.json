@@ -514,6 +514,19 @@
     "oldarm_restore_test",
     "arch_defaults_test"
    ]
+  },
+  "pipeline-ple-early": {
+   "ref": "origin/port/v0223-pipeline",
+   "commits": [
+    "4c2167861"
+   ],
+   "names": [
+    "STRATA_PLE_EARLY"
+   ],
+   "cmake_keep": [
+    "ple_early_test"
+   ],
+   "test_state": "testing: screen queued on the box (spec 753)"
   }
  }
 }
