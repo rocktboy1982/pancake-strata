@@ -307,6 +307,7 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--text-merge", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--print-map", action="store_true", help="print the renumbering of each ref as T-old=T-new,... (for dev_merge.py pick --renumber)")
     ap.add_argument("--write-archived", action="store_true", help="list the specs with a phantom arm in bench/specs/archived_specs.json (spec_lint skips them)")
     a = ap.parse_args(argv)
     if a.check:
@@ -315,6 +316,13 @@ def main(argv=None) -> int:
         write_archived()
         return 0
     p = plan(a.base, a.branches)
+    if a.print_map:
+        refs = {}
+        for (r, o), nw in p["renumber"].items():
+            refs.setdefault(r, []).append(f"{o}={nw}")
+        for r, v in refs.items():
+            print(f"{r}: {','.join(sorted(v))}")
+        return 0
     report(p)
     if a.apply and not a.dry_run:
         apply(p, a.text_merge)
