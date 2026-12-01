@@ -1908,9 +1908,9 @@ Threads and streams that exist today `[code]`: 15 pool workers plus the host thr
 
 | id | idea | exact | what is in the tree | state |
 |---|---|---|---|---|
-| PAR1 | helper threads on every idle SMT sibling: `STRATA_AUX_CPUS=smt` | yes (placement) | `--aux-cpus auto` and lists (T-390, T-391: no gain, noisy); `smt` is new in this branch | coded, host test passed (aux_cpus_test, T-1820); spec 900 not run |
+| PAR1 | helper threads on every idle SMT sibling: `STRATA_AUX_CPUS=smt` | yes (placement) | `--aux-cpus auto` and lists (T-390, T-391: no gain, noisy); `smt` is new in this branch | coded, host test passed (aux_cpus_test, T-1820); spec 900 written, not run |
 | PAR2 | utilisation time series per CPU and GPU around one request | n/a (measurement) | `tools/pancake/util_sample.py` | written, selftest passed (T-1820); not run on the box |
-| PAR3 | CPU takes more experts while the GPU waits (long contexts: CPU experts 2.8 ms of 27 ms): larger `--kv-resident` with `--expert-cache auto` shrinking the cache | no (expert placement changes the arithmetic order) | flags exist; `--pcie-frac` lost (T-268); `--kv-resident 131072` lost on the old build (T-276) | spec 901 planned, not written |
+| PAR3 | CPU takes more experts while the GPU waits (long contexts: CPU experts 2.8 ms of 27 ms): larger `--kv-resident` with `--expert-cache auto` shrinking the cache | no (expert placement changes the arithmetic order) | flags exist; `--pcie-frac` lost (T-268); `--kv-resident 131072` lost on the old build (T-276) | spec 901 written, not run |
 | PAR4 | CPU attention for the non-resident KV tail (merge by log-sum-exp) instead of streaming it over PCIe | no | none | design only |
 | PAR5 | prefill: CPU computes part of a chunk's experts (CHUNK_CPU) and overlaps H2D of chunk N+1 | no / yes for the overlap | `PF_AHEAD`, `STRATA_PREFILL_STREAM_AHEAD` exist | waits for the prefill profile (gpu-profile-cleanexit) |
 | PAR6 | window k+1 preparation during window k | yes | `STRATA_PIPELINE_*`, draft-ahead (T-1720: flat), `staged_` pre-staging | closed or flat; plan + actq + jobs 0.2-1.1 ms bounds it at 2-4 percent |
