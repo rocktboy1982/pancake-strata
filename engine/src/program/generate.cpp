@@ -1493,7 +1493,9 @@ void usage() {
                  "                       adaptive tier's job thread, the prefill helpers, the CUDA driver's threads, ...):\n"
                  "                       off (the default: wherever they were created), auto (the SMT siblings of the host's\n"
                  "                       core, then physical cores with no worker; never a CPU that shares a core with a\n"
-                 "                       worker; nothing is done when none is spare) or a CPU list such as 24,26 (Linux; the\n"
+                 "                       worker; nothing is done when none is spare), smt (auto plus the idle SMT siblings of\n"
+                 "                       the workers' cores: more CPUs for the helpers, but a busy helper takes cycles from the\n"
+                 "                       worker on its core) or a CPU list such as 24,26 (Linux; the\n"
                  "                       host's and the workers' CPUs are dropped from it).  Moves threads only, never a\n"
                  "                       result.  STRATA_AUX_CPUS sets it too; a request's strata_tune aux_cpus=0|1 beats it.\n"
                  "  --no-trim-stage-weights  a layer split: every card keeps the dense weights of all the layers,\n"
@@ -4698,7 +4700,7 @@ int main(int argc, char** argv) {
             const char* split_env = std::getenv("STRATA_NUMA_SPLIT");
             if (!pc.empty()) ci.user_placed = "--pool-cores is set";
             else if (split_env != nullptr && *split_env != '\0') ci.user_placed = "STRATA_NUMA_SPLIT is set";
-            else if (!ac.empty() && ac != "auto" && ac != "off") ci.user_placed = "an --aux-cpus list is set";
+            else if (!ac.empty() && ac != "auto" && ac != "smt" && ac != "off") ci.user_placed = "an --aux-cpus list is set";
             // the pool's worker count without the rule, as ExpertPool picks it (the span plan when the per-node split may run)
             const kc::CpuTopology topo = kc::detect_cpu_topology(true, o.pool_affinity);
             ci.hybrid = topo.is_hybrid;

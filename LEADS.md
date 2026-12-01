@@ -1899,3 +1899,18 @@ Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 lin
 | Y5 liedwardtw `30017d88e3` | `STRATA_INK_DSPARK` (launcher) | yes, default off | coded, launcher test; not run (spec 505) |
 
 Not in this branch: every lead with a BAD, flat, INERT or muddy verdict, and the leads without a verdict in the owner's order (they stay on `port/v0223-leads`).
+
+## Part PAR: parallelism design, decode and prefill (WIP draft 2026-12-01, branch port/v0223-parallel; read from code and from the s520 window anatomy; nothing measured by this branch yet)
+
+Label: every row is `[code]` (read) or `[derived]` from the s520 per-window table (bench/results/2026-11-29-leads-test/cpu-timing/s520-timing.txt on port/v0223-leads); no row is a measurement of the idea.
+
+Threads and streams that exist today `[code]`: 15 pool workers plus the host thread, one per physical core (kernels/cpu/pool.cpp, SMT siblings idle); the host spins on the GPU doorbell per layer and serves the CPU experts (core/verify.cpp, the layer loop after the launch); a helper thread that prelaunches the next stage of a layer split (verify.cpp NextLaunch); the adaptive tier thread `strata-adapt` (generate.cpp, pinned by `aux_cpus`); the I/O and fill threads of the expert source (core/expert_source.cpp); snapshot and park workers (core/conversation_snapshot.cpp, generate.cpp CheckpointPool); prefill issuer and copy threads (prefill/prefill.cpp). GPU side: the verify stream `cs_`, copy stream `copy_`, side streams `side_`, `side2_`, the shared-expert stream, the DFlash2 streams `cs_` / `cs2_`, the MTP stream and its `side_` (core/dflash2.cpp, core/mtp.cpp), the snapshot copy streams. All CPU helper threads share the SMT sibling of the host core under `--aux-cpus auto` (one CPU).
+
+| id | idea | exact | what is in the tree | state |
+|---|---|---|---|---|
+| PAR1 | helper threads on every idle SMT sibling: `STRATA_AUX_CPUS=smt` | yes (placement) | `--aux-cpus auto` and lists (T-390, T-391: no gain, noisy); `smt` is new in this branch | coded, host test passed (aux_cpus_test, T-1820); spec 900 not run |
+| PAR2 | utilisation time series per CPU and GPU around one request | n/a (measurement) | `tools/pancake/util_sample.py` | written, selftest passed (T-1820); not run on the box |
+| PAR3 | CPU takes more experts while the GPU waits (long contexts: CPU experts 2.8 ms of 27 ms): larger `--kv-resident` with `--expert-cache auto` shrinking the cache | no (expert placement changes the arithmetic order) | flags exist; `--pcie-frac` lost (T-268); `--kv-resident 131072` lost on the old build (T-276) | spec 901 planned, not written |
+| PAR4 | CPU attention for the non-resident KV tail (merge by log-sum-exp) instead of streaming it over PCIe | no | none | design only |
+| PAR5 | prefill: CPU computes part of a chunk's experts (CHUNK_CPU) and overlaps H2D of chunk N+1 | no / yes for the overlap | `PF_AHEAD`, `STRATA_PREFILL_STREAM_AHEAD` exist | waits for the prefill profile (gpu-profile-cleanexit) |
+| PAR6 | window k+1 preparation during window k | yes | `STRATA_PIPELINE_*`, draft-ahead (T-1720: flat), `staged_` pre-staging | closed or flat; plan + actq + jobs 0.2-1.1 ms bounds it at 2-4 percent |
