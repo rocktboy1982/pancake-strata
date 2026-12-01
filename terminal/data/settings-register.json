@@ -3402,6 +3402,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_CACHE_DIVERGE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 19548,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless N > 0 (LEADS.md Part X X12, QuinnData 80aa020223, MIT): a prompt read checkpoints where the prompt leaves the longest conversation the engine still knows (live session, an idle slot, a parked one) when that is at least N tokens past where the read starts; exact (cache placement only). [engine/src/program/generate.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_CACHE_MESSAGE_BOUNDARY",
    "backends": [
     "cuda-hip",
@@ -12592,6 +12621,35 @@
    "note": "[reviewed] Code says opt-in, bitwise; only a combined-flags slowdown, no explicit not-shipped verdict. [src/kernels/cuda/fused_gr.cu:1641]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_GR_DOWN_PF",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/fused_gr.cu",
+     "line": 1484,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 2 or 3 (LEADS.md Part X X19, Xananthium 88f62d4cf5 via havok2-htwo, MIT): the staged hyper-connection down projection keeps 2 or 3 weight tiles in flight (1..6-token launches without token groups); bitwise. [engine/src/kernels/cuda/fused_gr.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_GR_DOWN_SLICED",
@@ -31335,6 +31393,35 @@
    "note": "[auto] not documented for users; code default not readable from the call",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_MSG_CKPT_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 604,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless N > 0 (LEADS.md Part X X8, Xananthium f86b18302c, MIT): a prompt read also checkpoints in front of its last message (the <|im_start|> before the turn boundary) when that message is at most N tokens and the prefix at least 8192, on every layout (a layer split too), as an ordinary checkpoint; unset = STRATA_CACHE_MESSAGE_BOUNDARY exactly as before; exact (cache placement only). [engine/include/strata/program/message_boundary.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_MTP_BATCH",
