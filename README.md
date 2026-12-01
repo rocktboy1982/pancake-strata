@@ -251,6 +251,12 @@ Licence: MIT, like upstream (`LICENSE`: Copyright (c) 2026 Niko1221 and the Stra
   the 16-row windows and `--lookup-max-t`, ported onto `updated-strata-rdna3`.
 - **pancake-strata** (rocktboy1982): the pool phase fusion, the per-row ECAP form and its window gate, the learned profile, the tuned
   flags, flag_diag, the status page, the host scripts, the build script and the measurements.
+- **sangharshadhyeta** (Strata-HotRod, MIT, commit `fd41f7174`): the idea of `STRATA_PROMPT_TAIL`, written fresh on v0.2.23.
+- **Xananthium** (Strata-Concurrent, MIT, commits `f86b18302c`, `88f62d4cf5` via havok2-htwo): `STRATA_MSG_CKPT_TAIL` (message_cut) and `STRATA_GR_DOWN_PF`.
+- **QuinnData** (MIT, commit `33f58886e8`): `STRATA_CACHE_DIVERGE`.
+- **KhaledElzarw** (strata-qwen3.8-flash, MIT, commit `b81206d6b9`): the code / tool-call draft vocabulary, `terminal/data/draft_vocab_en_code.bin` and `terminal/tools/vocab_corpus.py`.
+- **bsorensen110** (MIT, commit `41a7a00ac0`): the idea of `STRATA_CPU_REDUCE_MISS`. **tka3220** (Strata-MI100, MIT, commit `5fe026bf88`): the idea behind `gemv_variant_bench`. **ILG2021** (MIT, commit `3f2818332f`): `STRATA_Q36_REQUANT_DOWN`.
+- **liedwardtw** (MIT, commits `8d05f651cc`, `74fd8f4b00`, `30017d88e3`): the ideas of `STRATA_SNAPSHOT_PIN`, `STRATA_CACHE_STATS` and `STRATA_INK_DSPARK`; no code copied.
 
 The work line credits every other project it studied or took from (Strata forks, upstream pull requests, papers) in section 9 of the
 [`port/rdna3-decode` README](https://github.com/rocktboy1982/pancake-strata/blob/port/rdna3-decode/README.md) and in [LEADS.md](LEADS.md).

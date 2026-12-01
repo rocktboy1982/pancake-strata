@@ -1877,3 +1877,25 @@ Top-20 aside (not part of this order, from their own rows): S10 (+0.4% at most),
 - H L1092 and L8 are the same idea (gfx11 WMMA prompt attention): priced once on one line, counted as two rows, so the 21 NOT WORTH rows appear on 20 lines in W.4.
 - No remaining lead beats 1.1% on its stage metric. The prize is not in the leftovers: almost every lead outside the top 20 was coded under the rule 8 order and waits in the flag screen; the 36 uncoded ones are small, unknown or closed by the numbers above.
 - Order of work if the owner wants to spend anything: T14 (no code), B88 (log-only first), B99 step 0 (read one timing line), then the unknowns A (read the commit), B36 (offline log count), B90 (read-only memory facts); U5 only if the box has an idle hour.
+
+## Consolidated into `port/v0223-consolidated` (2026-12-01)
+
+Owner order 2026-12-01: all positive results of the lead test in the v0.2.23 line. This file on this branch holds only the leads that are in the branch; the full lead table (Parts Q-Y) is in LEADS.md of `port/v0223-leads`. MOD_PLAN.md has the state of each switch.
+
+| lead | switch | in the branch | state |
+|---|---|---|---|
+| Q2 (HotRod `fd41f7174`) prompt-informed decode start | `STRATA_PROMPT_TAIL` (+ `_W=64`) | yes, default off | tested, positive at 32K context (T-1688, T-1691) |
+| swap-count tuning of the adaptive tier (LEADS.md of `port/v0223-leads`, Parts Q and S) | `STRATA_ADAPT_SWAPS_AUTO` | yes, default off | tested, positive at 32K context only |
+| X19 Xananthium / havok2-htwo `88f62d4cf5` | `STRATA_GR_DOWN_PF=2` (and `=3`) | yes, default off | tested, `=2` positive in two runs (T-1702), `=3` not confirmed |
+| X8 Xananthium `f86b18302c` | `STRATA_MSG_CKPT_TAIL=4096` | yes, default off | tested on the replay, positive (T-1729), rerun r440c pending |
+| X12 QuinnData `33f58886e8` | `STRATA_CACHE_DIVERGE=1024` | yes, default off | tested on the replay, positive (T-1729), rerun r440c pending |
+| X17 KhaledElzarw `b81206d6b9` | `--mtp-draft-vocab` + `terminal/data/draft_vocab_en_code.bin` | yes (file, builder, option exists upstream) | tested, positive against the MTP control (T-1722), MTP-only |
+| X23 ILG2021 `3f2818332f` | `STRATA_Q36_REQUANT_DOWN=1` | yes, default off | coded, built, host test; not run on the box (spec 500) |
+| Y1 liedwardtw `8d05f651cc` | `STRATA_SNAPSHOT_PIN=1` | yes, default off | coded, built, host test; box replay r501: INERT with the park pool on (T-1733) |
+| Y3 liedwardtw `74fd8f4b00` | `STRATA_CACHE_STATS=1` (log only) | yes, default off | coded, built, host test; box replay r502: works, log only, no cost (T-1734) |
+| Y4 liedwardtw `c6b7500f46` | none (config sweep of `--prefill` and the context) | spec only | not run (spec 503) |
+| X16 bsorensen110 `41a7a00ac0` | `STRATA_CPU_REDUCE_MISS=1` | yes, default off | coded, built, host and GPU test (sm_75); not run on the box (spec 504) |
+| X22 tka3220 `5fe026bf88` step 1 | none (bench program `gemv_variant_bench`) | yes, bench only | not run on the box |
+| Y5 liedwardtw `30017d88e3` | `STRATA_INK_DSPARK` (launcher) | yes, default off | coded, launcher test; not run (spec 505) |
+
+Not in this branch: every lead with a BAD, flat, INERT or muddy verdict, and the leads without a verdict in the owner's order (they stay on `port/v0223-leads`).
