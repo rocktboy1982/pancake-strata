@@ -278,8 +278,8 @@ Dropped as irrelevant (2-GPU / multi-user / non-HIP hardware): Strata-DualGPU + 
 | B15 | Expert pre-staging during tool runs (KVFlow, item 17) | sim first | exact | - |
 | B16 | `--pcie-frac 0` default on gfx1100 | mean 111.7->118.4 (+6%), after-long 92.5->104.3 (+13%), 7900XT | exact | include/strata/core/calibrate_ratio.hpp:14 |
 | B17 | Fiddler token-count threshold for `STRATA_PREFILL_CPU_SHARE` | code reading | exact | include/strata/core/arch_defaults.hpp:30 |
-| B18 | Expert deferral `STRATA_VERIFY_DEFER_CPU` (KTransformers) + HIP non-finite bisect (item 8) | +33% / up to 1.45x DeepSeek-V3 Xeon; est. +10-25% edit; HIP gives NaN logits | lossy (small) | src/core/conversation_disk_env.def:42 |
-| B19 | Rank guard `STRATA_VERIFY_DEFER_CPU_TOP` (item 28) | keeps +3-5% edits (plan A4) | lossy (small) | include/strata/core/defer_auto.hpp:91; env.def:44 |
+| B18 | Expert deferral `STRATA_VERIFY_DEFER_CPU` (KTransformers) + HIP non-finite bisect (item 8) | +33% / up to 1.45x DeepSeek-V3 Xeon; est. +10-25% edit; HIP gives NaN logits | lossy (small) | src/core/conversation_disk_env.def:42; 2026-12-01 PORTED to v0.2.23 on port/v0223-defer (default off), MOD_PLAN.md "v0.2.23 expert deferral port", T-1862 |
+| B19 | Rank guard `STRATA_VERIFY_DEFER_CPU_TOP` (item 28) | keeps +3-5% edits (plan A4) | lossy (small) | include/strata/core/defer_auto.hpp:91; env.def:44; 2026-12-01 PORTED to v0.2.23 on port/v0223-defer (`_TOP`, `_BELOW`, `_FOLD`; `_AUTO` not ported) |
 | B20 | Per-expert pool barriers + fused SiLU*mul `STRATA_POOL_FUSE_PHASES` (item 29) | 1-4% | exact | include/strata/kernels/cpu/pool.hpp:382 |
 | B21 | `STRATA_POOL_PREREAD` (tandem.cpp) | A/B queued | exact | include/strata/core/epoch_bandit.hpp:10 |
 | B22 | Athena epoch bandit for pre-read / mixed opt-ins | - | exact | include/strata/core/epoch_bandit.hpp |

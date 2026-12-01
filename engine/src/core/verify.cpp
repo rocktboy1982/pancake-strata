@@ -14,6 +14,7 @@
 #include "strata/core/verify.hpp"
 #include "strata/core/pending_cuda_error.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
+#include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
 #include "strata/core/window_evict.hpp"
 #include "strata/core/expert_nibble.hpp"
@@ -678,7 +679,7 @@ bool Verifier::release_gpu_waits(int timeout_ms) {
     // the words the spin kernels read (wait_flag_ge, wait_flag_ge_or) are mapped host memory, so a store here
     // reaches them with no API call; UINT32_MAX is past every ring.  (E-6's skip words are device memory, but
     // wait_flag_ge_or also returns on its flag.)  A host function raising flag B later only raises.
-    for (uint32_t* p : {h_flag_, h_flagA_, h_flagB_, hflag_in_h_})   // + an overlapped split's hand-off wait
+    for (uint32_t* p : {h_flag_, h_flagA_, h_flagB_, hflag_in_h_, h_pflag_})   // + an overlapped split's hand-off wait
         if (p != nullptr) *(volatile uint32_t*) p = UINT32_MAX;
     std::atomic_thread_fence(std::memory_order_seq_cst);
     strata_store_fence();
@@ -834,7 +835,7 @@ Verifier::~Verifier() {
     if (mk_counters_) cudaFree(mk_counters_);
     if (hcount_d_) cudaFree(hcount_d_);
     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
-                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_};
+                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_};
     for (void* h : hosts)
         if (h) cudaFreeHost(h);
 }
@@ -1074,6 +1075,21 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         defer_ = defer_check_ || (v != nullptr && std::strcmp(v, "1") == 0);
         if (!defer_ && v != nullptr && v[0] != '\0' && std::strcmp(v, "0") != 0)
             std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU=%s is not 1 or check: no deferral\n", v);
+        {   // STRATA_VERIFY_DEFER_CPU_BELOW=<w>: the CPU rows of routing weight >= w stay on time (the pool computes them first); unset: 0.1;
+            // w >= 1: every CPU row joins late, no split, no partial flag (the minimal form)
+            bool given = false, okw = true;
+            const char* h = std::getenv("STRATA_VERIFY_DEFER_CPU_BELOW");
+            const float below = strata::core::defer_below_parse(h, &given, &okw);
+            if (defer_) {
+                if (given && !okw)
+                    std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_BELOW=%s is not a weight above 0: the default, %.1f\n", h,
+                                 strata::core::kDeferBelowDefault);
+                defer_heavy_ = below < 1.0f ? below : 0.0f;
+                defer_below_given_ = given && okw;
+            } else if (given) {
+                std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_BELOW=%s ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check)\n", h);
+            }
+        }
         const char* f = std::getenv("STRATA_VERIFY_DEFER_CHECK");
         defer_finite_ = defer_ && f != nullptr && std::strcmp(f, "1") == 0;
         if (!defer_ && f != nullptr && f[0] != '\0' && std::strcmp(f, "0") != 0)
@@ -1099,7 +1115,8 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
               mapped(64, (void**) &h_plan_err_, (void**) &m_plan_err_) &&
               mapped(64, (void**) &h_mk_stall_, (void**) &m_mk_stall_) &&
               mapped(T * K * N * 4, (void**) &h_ymiss_, (void**) &m_ymiss_) &&
-              (!defer_finite_ || mapped(64, (void**) &h_dfin_, (void**) &m_dfin_));   // STRATA_VERIFY_DEFER_CHECK=1 only
+              (!defer_finite_ || mapped(64, (void**) &h_dfin_, (void**) &m_dfin_)) &&   // STRATA_VERIFY_DEFER_CHECK=1 only
+              (defer_heavy_ <= 0.0f || mapped(64, (void**) &h_pflag_, (void**) &m_pflag_));   // STRATA_VERIFY_DEFER_CPU_BELOW only
     if (!ok) { err = "verify: mapped staging allocation failed " + strata::core::pin_exhausted_hint(); return false; }
     if (h_mk_stall_ != nullptr) *h_mk_stall_ = 0u;
     if (g_megakernel() && mk_counters_ == nullptr) mk_counters_ = strata::kernels::mk_counters_alloc();
@@ -1217,6 +1234,7 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         sink_.publish = &Verifier::publish_plan;
         sink_.fetch = &Verifier::fetch_dma;
         sink_.ctx = this;
+        sink_.heavy = defer_heavy_;   // pancake STRATA_VERIFY_DEFER_CPU_BELOW (run and service set the weights and the hook per layer)
     }
 
     // APR: the rotated copy of the expert input (nat_xr_, T x N floats) only where a layer's gate/up is
@@ -1503,6 +1521,24 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
     else if (defer_)
         std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU=1 (changes the output): the CPU's expert rows of layer l join the "
                              "residual before layer l+1's FFN-side read (its mixer runs without them; the stage's last layer exact)\n");
+    if (defer_heavy_ > 0.0f)
+        std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_BELOW=%g%s: a deferred layer waits for its CPU rows of routing weight "
+                             ">= %g (the pool computes them first) and combines them; the lighter ones join late\n", defer_heavy_,
+                     defer_below_given_ ? "" : " (the default)", defer_heavy_);
+    else if (defer_)
+        std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_BELOW=1 or more: every CPU row joins late\n");
+    if (defer_ && defer_heavy_ > 0.0f && strata::core::defer_top() > 0)
+        std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=%d: a CPU entry among its token's top %d by weight is also kept on "
+                             "time (the rank guard)\n", strata::core::defer_top(), strata::core::defer_top());
+    else if (strata::core::defer_top() > 0)
+        std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=%d ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check with a "
+                             "weight below 1)\n", strata::core::defer_top());
+    if (defer_ && defer_heavy_ > 0.0f && strata::core::defer_fold_width() > 0)
+        std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_FOLD=%d: a layer with heavy CPU rows and at most %d light expert(s) "
+                             "runs them in one pool pass (the same rows join late)\n", strata::core::defer_fold_width(), strata::core::defer_fold_width());
+    else if (strata::core::defer_fold_width() > 0)
+        std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_FOLD=%d ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check with a "
+                             "weight below 1)\n", strata::core::defer_fold_width());
     if (defer_finite_)
         std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CHECK=1: every late fold scans its routing weights, the CPU rows and the "
                              "residual after the add; the first non-finite value is reported once, per window, after it\n");
@@ -1595,6 +1631,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
     // first source of non-finite logits on the 7900 XT, LEADS.md Z14f).
     const bool dfr = dec_batch && defer_ok(T, nullptr);
     auto deferred = [&](int64_t l) { return dfr && l + 1 < le_ && !(ple_on && l == 0); };
+    // STRATA_VERIFY_DEFER_CPU_BELOW: post(l) of a deferred layer waits for the partial flag and takes the CPU rows that are heavy; late_add
+    // takes the others (copy_rows_by_weight, the plan's GPU rows zeroed as by copy_rows_from_mapped).  The host's side is heavy_layer.
+    const bool heavy = dfr && defer_heavy_ > 0.0f && m_pflag_ != nullptr;
+    const int heavy_top = strata::core::defer_top();   // STRATA_VERIFY_DEFER_CPU_TOP (0 off)
     // layer dl's CPU rows, the copy post(dl) would have made (the plan's GPU rows are zeros, as copy_rows_from_mapped leaves them),
     // weighted as its combine weights them and added to every stream as its pending write would have.  Where: pre(dl+1) before its
     // FFN-side read (=1), or post(dl) itself after its combine (=check: the default path's sums in another order, so a run that differs
@@ -1606,6 +1646,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         const int32_t* pl = plan_ + (size_t) grp * (size_t) (plan_i32_ + 16);   // layer dl's plan (the next layer's is copied later)
         const float* ym = m_ymiss_ + (size_t) tb * K * N;
         wait_flag_ge(m_flag_, ring_d, cs);
+#if !defined(STRATA_GPU_METAL)
+        if (heavy)   // the light rows (the heavy ones are in layer dl's combine already)
+            copy_rows_by_weight(def_parts_, ym, (int64_t) n * K, N, pl + 4 + MT * K + 1, pl + 1, w_ + tb * K, defer_heavy_, false, cs,
+                                (int) K, heavy_top);
+        else
+#endif
         copy_rows_from_mapped(def_parts_, ym, (int64_t) n * K, N, pl + 4 + MT * K + 1, pl + 1, cs);
 #if !defined(STRATA_GPU_METAL)   // (Metal's window is metal/src/engine/window.cpp: no deferral, defer_ok is false there)
         defer_add_rows(def_parts_, w_ + tb * K, inj2_ + tb * HC, Rt(tb), N, (int) K, (int) HC, n, defer_finite_ ? def_fin_ : nullptr,
@@ -2894,7 +2940,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #endif
             // #578: the helper GPUs reduce with the routing weights - publish them; set_always_publish: the rows
             // whatever the device's residency table says (pipelined windows)
-            if (remote_opt_ || always_publish_)
+            // (STRATA_VERIFY_DEFER_CPU_BELOW: the pool reads the weights too, so a deferring window publishes them)
+            if (remote_opt_ || always_publish_ || heavy)
                 doorbell_publish(xm, ids_ + tb * K, w_ + tb * K, (int64_t) n * N, (int64_t) n * K, m_x_ + tb * N,
                                  m_ids_ + tb * K, m_w_ + tb * K, m_seq_, cs);
             else if (!rpub) {   // (STRATA_ROUTE_PUBLISH: the router's launch published already)
@@ -3104,9 +3151,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 cudaEventRecord(ev_join_, sh_cs_);
             }
             if (deferred(l)) {   // pancake STRATA_VERIFY_DEFER_CPU: no wait, no CPU rows now (late_add adds them later): zeros, plus the hits
+                if (heavy) wait_flag_ge(m_pflag_, ring, cs);   // STRATA_VERIFY_DEFER_CPU_BELOW: the heavy rows (waitCPU)
                 stamp(l, 23, grp);
 #if !defined(STRATA_GPU_METAL)
-                fill_zero(parts_out, (long long) n * K * N, cs);
+                if (heavy)
+                    copy_rows_by_weight(parts_out, m_ymiss_ + (size_t) tb * K * N, (int64_t) n * K, N, p_dst, p_counts + 1, w_ + tb * K,
+                                        defer_heavy_, true, cs, (int) K, heavy_top);
+                else
+                    fill_zero(parts_out, (long long) n * K * N, cs);
 #endif
             } else if (device_plan_) {   // no CPU share when the device planned the group: its rows are zeros
                 wait_flag_ge_or(m_flag_, ring, skip_ + grp, cs);
@@ -3500,6 +3552,23 @@ bool Verifier::defer_ok(int T, std::string* why) const {
 #endif
 }
 
+// STRATA_VERIFY_DEFER_CPU_BELOW: the layers whose pool runs the heavy jobs first and raises the partial flag, the host's side of
+// record_window's `heavy && deferred(l)` (the others run in one pass; run and service raise the partial flag after every pool call
+// anyway, so a layer this misjudges is slower, never stuck)
+bool Verifier::heavy_layer(int T, int64_t l) const {
+    if (defer_heavy_ <= 0.0f || l + 1 >= le_ || (l == 0 && ss_->ple.ready() && ple_stage())) return false;
+    return defer_ok(T, nullptr);
+}
+
+// the pool has written the rows of the heavy CPU entries (expert_pool_dispatch_multi)
+void Verifier::raise_partial(void* ctx) {
+    Verifier* v = (Verifier*) ctx;
+    if (v->h_pflag_ == nullptr) return;
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    strata_store_fence();
+    v->raise_flag(v->h_pflag_, v->cur_layer_ + 1);
+}
+
 // STRATA_VERIFY_DEFER_CHECK=1: after a window, say once where the first non-finite value of a late fold was (the record the check
 // kernel wrote; layer, what it was, token, entry or stream, column, the value), then clear nothing: the next window resets it.
 void Verifier::defer_report() {
@@ -3859,6 +3928,7 @@ void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
     if (hflag_out_h_ != nullptr) *(volatile uint32_t*) hflag_out_h_ = 0;
     if (herr_h_ != nullptr) *(volatile uint32_t*) herr_h_ = 0;
     if (hdrop_h_ != nullptr) *(volatile uint32_t*) hdrop_h_ = (g_test_drop > 0 && windows + 1 == g_test_drop) ? 1u : 0u;
+    if (h_pflag_ != nullptr) *(volatile uint32_t*) h_pflag_ = 0;   // STRATA_VERIFY_DEFER_CPU_BELOW: the partial flag starts the window at 0
     if (h_dfin_ != nullptr)   // STRATA_VERIFY_DEFER_CHECK=1: the window's record starts empty (the graph copies it to the card first)
         for (int i = 0; i < strata::core::defer_fold::kFinWords; ++i) ((volatile int32_t*) h_dfin_)[i] = 0;
     std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -4371,10 +4441,17 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         // synchronous, so the sink carries the cap for this call only and every other pool call sees -1
         sink_.ecap = ecap_win ? ecap_ : -1;
         sink_.ecap_first = tb == 0 ? 1 : 0;
+        if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW: this layer's split, if post(l) waits for it
+            const bool split = heavy_layer(T, l);
+            sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
+            sink_.partial = split ? &Verifier::raise_partial : nullptr;
+        }
         if (pool != nullptr)
             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
         sink_.ecap = -1;
+        sink_.weights = nullptr;
+        sink_.partial = nullptr;
         if (remote_opt_) remote_opt_->end();
         VDBG("layer %lld served\n", (long long) l);
         if (g_trace) trace_ev(*(volatile uint32_t*) h_flagA_ == want ? "SERVED" : "SERVED-NO-PLAN-YET", k, l,
@@ -4410,6 +4487,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             strata_store_fence();
             ms_host += ms_since(tp);
         }
+        if (h_pflag_ != nullptr) raise_flag(h_pflag_, want);   // STRATA_VERIFY_DEFER_CPU_BELOW: (the pool raised it if it split)
         if (!(test_stall && k + 1 == steps)) *flag = want;
         if (h_bal_ != nullptr) bal_p_[(size_t) ((k / G) * 2 + grp)] = ms_since(b);
         ms_wait += std::chrono::duration<double, std::milli>(b - a).count();
@@ -6412,9 +6490,16 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
         const int tb = gtb[grp], n = gte[grp] - gtb[grp];
         progress_at("verify window (pipelined): the CPU experts of layer", l);
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: no decode loop opts a pipelined window in)
+        if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW (as run)
+            const bool split = heavy_layer(T, l);
+            sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
+            sink_.partial = split ? &Verifier::raise_partial : nullptr;
+        }
         if (pool != nullptr)
             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
+        sink_.weights = nullptr;
+        sink_.partial = nullptr;
         if (g_trace) trace_ev(*(volatile uint32_t*) h_flagA_ == want ? "SERVED" : "SERVED-NO-PLAN-YET", fl_k_, l,
                               (int64_t) ms_since(b));
         progress_tick();
@@ -6431,6 +6516,7 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
             raise_flag_b_ordered(want);   // behind any copy still queued from an earlier layer
         }
         if (fl_k_ == 0 && !gather_ple()) return -1;
+        if (h_pflag_ != nullptr) raise_flag(h_pflag_, want);   // STRATA_VERIFY_DEFER_CPU_BELOW (as run)
         *(volatile uint32_t*) h_flag_ = want;
         ++fl_k_;
         ms_pool += ms_since(b);

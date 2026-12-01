@@ -14,6 +14,7 @@
 //      residual are each recorded with the right layer, kind, token, entry or stream, column.
 //   E. fill_zero writes +0.0 over NaN.
 #include "strata/core/defer_fold.hpp"
+#include "strata/core/defer_rank.hpp"
 #include "strata/kernels/elementwise.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 
@@ -211,6 +212,37 @@ int main() {
         for (float v : z) if (std::memcmp(&v, "\0\0\0\0", 4) != 0) { zeros = false; break; }
         expect(zeros, "E: fill_zero writes +0.0 over NaN");
         std::printf("E: fill_zero\n");
+    }
+
+    // ---- F: copy_rows_by_weight (the split of STRATA_VERIFY_DEFER_CPU_BELOW / _TOP) against the host rule defer_heavy_entry, with tied weights
+    {
+        std::vector<float> ww((size_t) T * K);
+        for (auto& v : ww) v = 0.02f * (float) (rng() % 12);   // a coarse grid: ties are common
+        std::vector<int32_t> hr(1, 0);
+        const int32_t zero_count = 0;
+        float *d_ww = dmalloc<float>(ww.size());
+        bool okf = d_ww != nullptr && up(d_ww, ww) && up(d_ym, parts) && up(d_hit_rows, hr) &&
+                   ck(cudaMemcpy(d_hit_count, &zero_count, 4, cudaMemcpyHostToDevice), "count0");
+        for (int top : {0, 2}) {
+            for (int take_heavy = 0; take_heavy <= 1; ++take_heavy) {
+                std::vector<float> got(parts.size());
+                strata::kernels::copy_rows_by_weight(d_def, d_ym, (int64_t) T * K, N, d_hit_rows, d_hit_count, d_ww, 0.1f, take_heavy != 0, nullptr,
+                                                     K, top);
+                okf = okf && ck(cudaDeviceSynchronize(), "F sync") && down(got, d_def);
+                bool good = okf;
+                for (int e = 0; good && e < T * K; ++e) {
+                    const bool h = strata::core::defer_heavy_entry(ww.data(), e, K, 0.1f, top);
+                    const bool copied = h == (take_heavy != 0);
+                    for (int d = 0; d < N; ++d)
+                        if (got[(size_t) e * N + d] != (copied ? parts[(size_t) e * N + d] : 0.0f)) { good = false; break; }
+                }
+                char what[96];
+                std::snprintf(what, sizeof what, "F: copy_rows_by_weight top=%d take_heavy=%d equals the host rule", top, take_heavy);
+                expect(good, what);
+            }
+        }
+        std::printf("F: copy_rows_by_weight against defer_heavy_entry (top 0 and 2, tied weights)\n");
+        cudaFree(d_ww);
     }
 
     cudaFree(d_parts); cudaFree(d_w); cudaFree(d_inj); cudaFree(d_R); cudaFree(d_def); cudaFree(d_ym); cudaFree(d_fin);
