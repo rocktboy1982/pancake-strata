@@ -376,9 +376,52 @@ bool env_on(const char* name) {
     return v != nullptr && v[0] != '\0' && std::atoi(v) != 0;
 }
 int iq2xs_extra_variant() {
-    static const int x = (env_on("STRATA_IQ2XS_SCTAB") ? kIq256Sctab : 0) | (env_on("STRATA_IQ2XS_GUPAIR") ? kIq256Gupair : 0);
+    static const int x = (env_on("STRATA_IQ2XS_SCTAB") ? kIq256Sctab : 0) | (env_on("STRATA_IQ2XS_GUPAIR") ? kIq256Gupair : 0) |
+                         (env_on("STRATA_IQ_SILU_VEXP") ? kIq256Vexp : 0);
     return x;
 }
+
+}  // namespace
+
+// exp(x) for x in [-87.3, 88.3]: n = round(x log2 e), r = x - n ln 2 (two constants), exp(r) by the degree-7 Taylor
+// polynomial (|r| <= 0.347, truncation 5e-9), times 2^n put into the exponent bits.  A few ulp (kSiluVexpRelBound).
+static inline __m256 vexp_ps(__m256 x) {
+    x = _mm256_min_ps(_mm256_max_ps(x, _mm256_set1_ps(-87.3f)), _mm256_set1_ps(88.3f));
+    const __m256 nf = _mm256_round_ps(_mm256_mul_ps(x, _mm256_set1_ps(1.44269504088896341f)),
+                                      _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    __m256 r = _mm256_fnmadd_ps(nf, _mm256_set1_ps(0.693359375f), x);
+    r = _mm256_fnmadd_ps(nf, _mm256_set1_ps(-2.12194440e-4f), r);
+    __m256 p = _mm256_set1_ps(1.0f / 5040.0f);
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 720.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 120.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 24.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 6.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(0.5f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f));
+    const __m256i e = _mm256_slli_epi32(_mm256_cvtps_epi32(nf), 23);
+    return _mm256_castsi256_ps(_mm256_add_epi32(_mm256_castps_si256(p), e));
+}
+
+void silu_mul_avx2(const float* g, const float* u, float* out, int n) noexcept {
+    int i = 0;
+    const __m256 one = _mm256_set1_ps(1.0f), zero = _mm256_setzero_ps();
+    for (; i + 8 <= n; i += 8) {
+        const __m256 gv = _mm256_loadu_ps(g + i);
+        const __m256 e = vexp_ps(_mm256_sub_ps(zero, gv));
+        _mm256_storeu_ps(out + i, _mm256_mul_ps(_mm256_div_ps(gv, _mm256_add_ps(one, e)), _mm256_loadu_ps(u + i)));
+    }
+    if (i < n) {   // the tail through a padded copy: the same lanes
+        float gb[8] = {}, ub[8] = {}, ob[8];
+        for (int k = 0; i + k < n; ++k) { gb[k] = g[i + k]; ub[k] = u[i + k]; }
+        const __m256 gv = _mm256_loadu_ps(gb);
+        const __m256 e = vexp_ps(_mm256_sub_ps(zero, gv));
+        _mm256_storeu_ps(ob, _mm256_mul_ps(_mm256_div_ps(gv, _mm256_add_ps(one, e)), _mm256_loadu_ps(ub)));
+        for (int k = 0; i + k < n; ++k) out[i + k] = ob[k];
+    }
+}
+
+namespace {
 
 // ---- the row kernels, twice: the AVX2 forms and the AVX-VNNI ones (iq_avx2_rows.inl)
 namespace plain {
@@ -514,12 +557,18 @@ int iq256_variants() noexcept { return kIq256Gather | (vnni_on() ? kIq256Vnni : 
 void iq256_gu_rows_v(int variant, int type, const uint8_t* blob, size_t gu_row, size_t up_off, int n,
                      const void* const* act, int nt, float* const* ff, int r0, int r1) {
     const bool g = (variant & kIq256Gather) != 0;
-    const int xo = type == 17 ? (variant & (kIq256Sctab | kIq256Gupair)) : 0;
+    const int xo = (type == 17 ? (variant & (kIq256Sctab | kIq256Gupair)) : 0) | (variant & kIq256Vexp);
     if (xo != 0) {   // the proof line: said once, by the first IQ2_XS gate/up call that takes one of the schedules
         static std::atomic<bool> said{false};
         if (!said.exchange(true))
             std::fprintf(stderr, "strata cpu: IQ2_XS gate/up rows: scale table %s (STRATA_IQ2XS_SCTAB), gate+up pair %s (STRATA_IQ2XS_GUPAIR), first call %d token(s), vnni %s\n",
                          (xo & kIq256Sctab) ? "on" : "off", (xo & kIq256Gupair) ? "on" : "off", nt, (variant & kIq256Vnni) ? "yes" : "no");
+    }
+    if (xo & kIq256Vexp) {   // proof line of STRATA_IQ_SILU_VEXP (every format)
+        static std::atomic<bool> said_v{false};
+        if (!said_v.exchange(true))
+            std::fprintf(stderr, "strata cpu: gate/up rows: vectorised silu exp on (STRATA_IQ_SILU_VEXP, not bitwise, rel bound %.1e), type %d, first call %d token(s)\n",
+                         kSiluVexpRelBound, type, nt);
     }
 #if STRATA_AVXVNNI
     if (variant & kIq256Vnni) {
