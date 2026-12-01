@@ -1111,7 +1111,6 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       set_tests_properties(gemm_dequant_side_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endif()
   endif()
-  endif()
 
   add_executable(gdn_parity src/kernels/gdn_parity.cpp)
   target_include_directories(gdn_parity PRIVATE ${_strata_gpu_include_directories})
