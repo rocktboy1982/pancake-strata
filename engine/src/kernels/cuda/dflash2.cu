@@ -1714,7 +1714,8 @@ __device__ __forceinline__ float q4row_at(const uint8_t* row, int i) {
 template <bool Q4>
 __global__ void select_kernel(const float* __restrict__ hp, const float* __restrict__ unary, const int32_t* __restrict__ tok,
                               const uint16_t* __restrict__ pred_cb, const uint16_t* __restrict__ succ_cb, int rank, int rows,
-                              const int32_t* __restrict__ anchor_tok, int32_t* __restrict__ out_tok, float* __restrict__ out_prob) {
+                              const int32_t* __restrict__ anchor_tok, int32_t* __restrict__ out_tok, float* __restrict__ out_prob,
+                              const int32_t* __restrict__ forced) {
     __shared__ float vp[256];
     __shared__ float sc[kDf2TopK];
     __shared__ int prev;
@@ -1745,7 +1746,11 @@ __global__ void select_kernel(const float* __restrict__ hp, const float* __restr
             if (lane == 0) sc[j] = unary[i * kDf2TopK + j] + acc;
         }
         __syncthreads();
-        if (tid == 0) {
+        if (tid == 0 && forced != nullptr && forced[i] >= 0) {   // --dflash-mtp-prefix: this row's token is the MTP drafter's (the walk continues from it)
+            out_tok[i] = forced[i];
+            out_prob[i] = 1.0f;
+            prev = forced[i];
+        } else if (tid == 0) {
             int bj = 0;
             float bv = sc[0];
             for (int j = 1; j < kDf2TopK; ++j)
@@ -2169,10 +2174,10 @@ void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint
 }
 
 void df2_select(const float* hp, const float* unary, const int32_t* tok, const uint16_t* pred_cb, const uint16_t* succ_cb, int rank, int rows,
-                const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4) {
+                const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4, const int32_t* forced) {
     if (rank != 256) throw std::invalid_argument("df2_select: the selector rank must be 256");
-    if (cb_q4) select_kernel<true><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
-    else select_kernel<false><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
+    if (cb_q4) select_kernel<true><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, forced);
+    else select_kernel<false><<<1, 256, 0, (cudaStream_t) stream>>>(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, forced);
     check("select");
 }
 

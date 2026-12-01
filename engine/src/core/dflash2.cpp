@@ -640,7 +640,7 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
         stamp("gemm:candidate_selector.hidden_projection");
         df2_select(hsel_, topval_, toptok_, reinterpret_cast<const uint16_t*>(blob_ + find("candidate_selector.predecessor_codebook").off),
                    reinterpret_cast<const uint16_t*>(blob_ + find("candidate_selector.successor_codebook").off), rank_, ndraft_, d_meta_ + 16, out_tok_,
-                   out_prob_, cs, find("candidate_selector.predecessor_codebook").dtype == "q4_0");
+                   out_prob_, cs, find("candidate_selector.predecessor_codebook").dtype == "q4_0", prefix_on_ ? d_meta_ + 19 : nullptr);
     } catch (const std::exception& e) {
         err = e.what();
         return false;
@@ -1224,7 +1224,9 @@ bool Dflash2Drafter::draft_launch(const float* taps, int n_new, int64_t pos0, in
     h_meta_[18] = epoch_;
     h_meta_[17] = (int32_t) s;
     h_meta_[24] = anchor;
-    for (int i = 1; i < 8; ++i) h_meta_[24 + i] = mask_token_;
+    for (int i = 1; i < 8; ++i) h_meta_[24 + i] = (prefix_on_ && i <= prefix_n_) ? prefix_tok_[i - 1] : mask_token_;
+    for (int i = 0; i < 3; ++i) h_meta_[19 + i] = (prefix_on_ && i < prefix_n_) ? prefix_tok_[i] : -1;   // the selector's forced picks (rows 0..2 = drafts 0..2)
+    prefix_n_ = 0;   // one draft's worth: the caller sets it again for the next
     for (int i = 0; i < kDrafts; ++i) { ((volatile int32_t*) h_out_)[i] = -1; }
     std::atomic_thread_fence(std::memory_order_seq_cst);
     log_stage(pos0, n_new);

@@ -116,6 +116,42 @@ int main(int argc, char** argv) {
         df2_topk_variant(-1);
     }
     time("select (7 rows)", [&] { df2_select(hp, tv, tok, cb, cb, 256, 7, tok, outt, outp, nullptr); });
+    {   // --dflash-mtp-prefix: the selector's forced picks.  forced all -1 / null: bitwise the plain walk; forced = the walk's own first picks: bitwise the plain walk; a different token: that pick, probability 1
+        int32_t* fd;
+        cudaMalloc((void**) &fd, 7 * 4);
+        std::vector<int32_t> fneg(7, -1);
+        cudaMemcpy(fd, fneg.data(), 28, cudaMemcpyHostToDevice);
+        auto walk = [&](const int32_t* forced, std::vector<int32_t>& ot, std::vector<float>& op) {
+            cudaMemset(outt, 0, 64);
+            cudaMemset(outp, 0, 64);
+            df2_select(hp, tv, tok, cb, cb, 256, 7, tok, outt, outp, nullptr, false, forced);
+            cudaDeviceSynchronize();
+            ot.resize(7);
+            op.resize(7);
+            cudaMemcpy(ot.data(), outt, 28, cudaMemcpyDeviceToHost);
+            cudaMemcpy(op.data(), outp, 28, cudaMemcpyDeviceToHost);
+        };
+        std::vector<int32_t> t0, t1, t2, t3;
+        std::vector<float> p0, p1, p2, p3;
+        walk(nullptr, t0, p0);
+        walk(fd, t1, p1);
+        std::vector<int32_t> fown(7, -1);
+        fown[0] = t0[0];
+        fown[1] = t0[1];
+        cudaMemcpy(fd, fown.data(), 28, cudaMemcpyHostToDevice);
+        walk(fd, t2, p2);
+        std::vector<int32_t> fdiff(7, -1);
+        fdiff[0] = t0[0] ^ 1;
+        cudaMemcpy(fd, fdiff.data(), 28, cudaMemcpyHostToDevice);
+        walk(fd, t3, p3);
+        const bool a_ok = t0 == t1 && std::memcmp(p0.data(), p1.data(), 28) == 0;
+        // forced to the walk's own picks: those two rows come out with probability 1 and the rest of the walk continues from the same tokens: tokens bitwise, probabilities of rows 2.. bitwise
+        const bool b_ok = t0 == t2 && std::memcmp(p0.data() + 2, p2.data() + 2, 20) == 0 && p2[0] == 1.0f && p2[1] == 1.0f;
+        const bool c_ok = t3[0] == fdiff[0] && p3[0] == 1.0f;
+        std::printf("select forced picks: none -1 %s; own picks %s; other token %s\n", a_ok ? "bitwise the walk" : "DIFFERS", b_ok ? "same walk" : "DIFFERS", c_ok ? "fixed, probability 1" : "DIFFERS");
+        bad += (a_ok && b_ok && c_ok) ? 0 : 1;
+        cudaFree(fd);
+    }
     time("conv (resid)", [&] { df2_conv(o, dyn, 640, base, h, h, B, N, 16, nullptr); });
     time("attention merge+quant only", [&] { df2_attention(q, kr, vr, kr, vr, pos, 2064, 2048, part, xq, xd, nullptr); });
     Df2Mat m{w, y, 640};
