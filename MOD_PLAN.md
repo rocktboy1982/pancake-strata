@@ -8,6 +8,7 @@ One line each. The trunk that becomes `main` is `positives`. Nothing is pushed t
 | `main` | the old fork front page (v0.2.16 line) plus docs | UNTOUCHED until the box validates `positives`; backup tag first, then a normal merge commit, never a force |
 | **`positives`** | v0.2.23 + EVERY positive, not superseded finding, default off unless stated; the tree that becomes `main` | built on the PC: CPU and HIP-gfx1100 configure pass, CUDA sm_75 compile (see the ledger row of this consolidation); box build pending |
 | **`dev`** | `positives` + every coded switch that has no box verdict yet (PLE_EARLY, SPEC_ADAPT, SWAP_BUDGET_CLOCK, DF2 micro-cuts / GEMM_NCOLS / RING_F16, hybrid prefix, KTUNE, CPU kernels, X16, X23, Y1, X22, PREFILL_RESTORE, HIPBLASLT, AUX_CU_MASK, POOL_STATIC_ROWS, AUX_CPUS, OLDARM_RESTORE, CACHE_DIVERGE, ...) | the box's test tree; a switch moves to `positives` only after a positive box verdict |
+| `dev-untested` (this consolidation; fast-forwarded into `dev`) | the untested pancake switches (CLASS_POLICY, DISPATCH_SERVED, HIPBLASLT_STRICT / NEAREST / COUNT / WARMUP, PARK_BOUNCE / NOFILL, PREFILL_TYPING, SNAP_STATE_F16_DISK, SWAP_BUDGET_RESIDENCY, TIER_REWARM), default off; ledger T-1915 .. T-1924; see 'Untested switches consolidated into dev' and the 'Port tracker' below | MERGED into `dev`; kept until the box tests them |
 | `port/v0223-dual-drafter` (6e2f6fdad, off dev cd200a1a2) | `STRATA_DRAFT_DUAL`, `--draft-rule route`, the `strata_tune` draft key; spec 974; ledger T-1904 | PENDING: to be picked into `dev` (kept and tagged until then); NOT in `positives` until the box test of spec 974 passes |
 | `port/v0223-drafter-probe` (a32f134d5) | the optional install-time probe of the MTP drafter (`tools/pancake/drafter_probe.py`, installer question); MTP stays OFF by default | in `positives` (tool); the probe decides per machine |
 | `port/v0223` | the v0.2.23 port by the port session (d21e2af11) | NEVER touch (another session) |
@@ -26,6 +27,7 @@ Docs are identical on `positives` and `dev` (this file, LEADS.md, TEST_LEDGER.md
 | 2 | devbuild / devctest: `dev` builds on the box (HIP configure was verified on the PC: Configuring done / Generating done) and its ctests pass; then the same for `positives` | box agent | pending |
 | 3 | Pending screens, in the order the owner sets (every one is default off in `dev`): s753 PLE_EARLY; s522 SPEC_ADAPT; s512 SWAP_BUDGET_CLOCK; s523 / s525 DF2 micro-cuts, GEMM_NCOLS, RING_F16; s524b hybrid prefix; s950 / s951 KTUNE; s530 / s531 / s534 CPU kernels; s537 KMISS; s504 / x16test X16 retest; s500 X23; s501 Y1 forced arm; x22 bench stage; s610 PREFILL_RESTORE; s900 / s901 AUX_CPUS; bandwidth pool picks; s974 dual drafter | box agent | pending; each verdict goes into the ledger first |
 | 3a | Recovered NOT CONFIRMED switches (owner order 2026-12-02: 'recover and test later the not confirmed ones'): the code is on `dev` (not on `positives`), all default off. Box stages `s_recover_qsa` (STRATA_QSA_SPLIT_GRID=168, T-1910), `s_recover_decode` (STRATA_DECODE_ORDER_SMALL=1 T-1911, STRATA_DECODE_COPY_BATCH=1 T-1912), `s_recover_shared` (STRATA_VERIFY_SHARED_SCAN=1, T-1913), `s_recover_cdiv` (STRATA_CACHE_DIVERGE=1024, T-1914) run in CORE after the other CORE stages and before FINAL; design for each: base + ONE plus arm, cases edit + longdec32k, fast-regime rows only, 2 reps, base drift judged (the first screens were position / drift effects: rescreen == control). A switch that gains above its adjacent base in both reps is folded into `positives`, the others are removed later by the owner's decision | box agent | recovered, queued, NOT RUN (the box is paused) |
+| 3b | Untested switches consolidated into `dev` (owner order 2026-12-02): box stages `s_untested_class`, `s_untested_census`, `s_untested_hipblaslt`, `s_untested_park`, `s_untested_typing`, `s_untested_snapdisk`, `s_untested_residency`, `s_untested_rewarm` (ledger T-1916 .. T-1923; arms and workloads there) run in CORE after `s_recover_cdiv` and before FINAL; the two names not ported (PF_COPY_BATCH, TUNE_MIN_EFFECT) are in the Port tracker | box agent | ported, queued, NOT RUN (the box is paused) |
 | 4 | Final comparison: plain v0.2.23 against `positives` (and `dev` for what passed), 5 reps, exact and lossy, quality gate on the lossy arms | box agent | pending (needs 2 done) |
 | 5 | Preset decision (owner): deferral default form (`STRATA_VERIFY_DEFER_CPU=1`, BELOW 0.1) and the ECAP lowered gate (`STRATA_VERIFY_ECAP=0` with `STRATA_VERIFY_ECAP_MIN_ROWS`) are the candidates to turn on; TOP=2 + FOLD=1 stays opt-in (gate INCONCLUSIVE); MTP drafting stays OFF by default, the install-time probe `tools/pancake/drafter_probe.py` decides per machine | owner | waiting for 4 |
 | 6 | Main push condition: `positives` builds and passes its ctests on the box; then one normal merge commit into `main` whose tree is the `positives` tree, a backup tag `main-backup-2026-12-01` first, fast-forward-style push, NEVER force | PC session, owner | waiting for 2 |
@@ -34,12 +36,224 @@ Docs are identical on `positives` and `dev` (this file, LEADS.md, TEST_LEDGER.md
 | 9 | Open decisions for the owner: preset (step 5); whether the DFlash 2 speed switches (all untested) are worth their box time; whether the CPU-kernel and prefill-regression hunts continue | owner | open |
 <!-- TOP-END -->
 
+## Untested switches consolidated into dev (owner order 2026-12-02; branch `dev-untested`, ledger T-1915 .. T-1924)
+
+The code AND the knowledge of every UNTESTED pancake switch (verdict `untested` in `bench/results/2026-12-02-untested-consolidation/missing-names-table.tsv`, upstream Strata-rdna3 snapshot 0e2d9f2b7 names ignored) is on `dev` as default-off switches with their host test and settings-register entry (`terminal/data/settings-register.json`, `docs/SETTINGS.md`). BAD, MUDDY and scaffolding names and the six first-screen-not-confirmed ones (already on dev at 3de3089ac) were NOT ported. Nothing here has run on a GPU.
+
+| switch | origin commit | test needed | stage name |
+|---|---|---|---|
+| `STRATA_CLASS_POLICY` 1 / 2 (+ `STRATA_CLASS_PROFILE_MAX`, `STRATA_CLASS_PROFILE_PATH`) | `0a7b09c39` (X14, `port/v0223-leads-g7`) | multi-family replay under cache pressure (T-1729 was INERT): T-1916 | `s_untested_class` |
+| `STRATA_DISPATCH_SERVED` | `2e6306075` (U3, `-g1`) | census report names the served prompt-GEMM paths; default report byte-identical: T-1917 | `s_untested_census` |
+| `STRATA_HIPBLASLT_TABLE_STRICT`, `_TABLE_NEAREST`, `_HEURISTIC_COUNT`, `_WARMUP`, `_WARMUP_MAX_MIB` | `2e6306075` (T2 / T3 / T4, `-g1`), merged by hand onto dev's gemm.cu | ROCm 10.2 build: cold first prompt, nearest table, top-N heuristic (gate), strict exit: T-1918 | `s_untested_hipblaslt` |
+| `STRATA_PARK_NOFILL`, `STRATA_PARK_BOUNCE` | `0a7b09c39` (X13 / X12, `-g7`) | park ms with `STRATA_PARK_TRACE`, conversation_snapshot_test_park_*: T-1919 | `s_untested_park` |
+| `STRATA_PREFILL_TYPING` (+ `_MIN`) | `2e6306075` (Q1, `-g1`) | typed-draft bench, time to first token of the send: T-1920 | `s_untested_typing` |
+| `STRATA_SNAP_STATE_F16_DISK` (LOSSY) | `53b176bde` (S6, `-g5`; codec from `be07ae954`) | forced disk save + restore replay (spec 402b), size, time, quality gate: T-1921 | `s_untested_snapdisk` |
+| `STRATA_SWAP_BUDGET_RESIDENCY` (+ `_GATE`) | `2e6306075` (S8, `-g1`) | tight tier, edit / longdec32k / after-long: T-1922 | `s_untested_residency` |
+| `STRATA_TIER_REWARM` (+ `_MIN`, `_MAX`) | old line `ef8d9a4f6` (B118), re-applied by hand | after-long decode tok/s, first-window swaps: T-1923 | `s_untested_rewarm` |
+| `STRATA_PF_COPY_BATCH` | old line `484fcdb77` (B141) | PORTED as host rule + test, BLOCKED: needs the STRATA_PF_AHEAD stager (absent) for the engine side; tool `prompt_rows.py` ported: T-1924 | `s_untested_pfcopy` (only once the PF_AHEAD stager exists) |
+| `STRATA_TUNE_MIN_EFFECT` | `0fc63d7af` (Q7, `-g3`) | NOT PORTED: sub-knob of the BAD STRATA_TUNE_PAIRED: T-1924 | none |
+
+**Queue (docs only; the box stages.txt is not in this repo, the box was not touched):** after the last `s_recover_*` stage (`s_recover_cdiv`) and before FINAL add, in this order, `s_untested_class`, `s_untested_census`, `s_untested_hipblaslt`, `s_untested_park`, `s_untested_typing`, `s_untested_snapdisk`, `s_untested_residency`, `s_untested_rewarm` (and `s_untested_pfcopy` only once the PF_AHEAD stager exists). Each stage = base + the arms of its ledger row, fast-regime rows only (`--regime-all --regime-prefill-min 2000 --regime-retries 3`), 2 reps, base drift judged, proof line first (none = INERT); a lossy arm (`SNAP_STATE_F16_DISK`, `HIPBLASLT_HEURISTIC_COUNT`) gets `quality_gate.py`. `s_untested_hipblaslt` and `s_untested_rewarm` also need the ROCm 10.2 build (their code was never compiled on the PC: the 6.2 SDK has no hipBLASLt, and generate.cpp was not compiled).
+
+## Port tracker (2026-12-02, keep in step with WHERE IS WHAT; every row = one switch name)
+
+Status words: ON DEV = code on branch `dev` (commit named); PORTED = code on `dev-untested`, pushed to `dev` (fast-forward) with this commit; NOT PORTED = code stays where the last columns say; NO CODE = idea only (LEADS.md).
+
+### Recovered NOT CONFIRMED (dev, 2026-12-02) and the untested ones ported now
+
+| switch | status | branch where code is now | origin branch + commit | test row / stage |
+|---|---|---|---|---|
+| `STRATA_QSA_SPLIT_GRID` | ON DEV | `dev` (0010d4948) | `port/v0223-leads` b0d3a4edc (O9) | T-1910 / `s_recover_qsa` |
+| `STRATA_DECODE_ORDER_SMALL` | ON DEV | `dev` (fb220db4b) | `port/v0223-leads` 549f317d2 (S11) | T-1911 / `s_recover_decode` |
+| `STRATA_DECODE_COPY_BATCH` | ON DEV | `dev` (926d485ce) | `port/v0223-leads` 12b3bf646 (T7) | T-1912 / `s_recover_decode` |
+| `STRATA_VERIFY_SHARED_SCAN` | ON DEV | `dev` (b978710a0) | `port/v0223-leads` 98c136a0a (L3 + O8) | T-1913 / `s_recover_shared` |
+| `STRATA_CACHE_DIVERGE` | ON DEV | `dev` (3a2f5e11b line) | `port/v0223-leads` 0a7b09c39 (X12 line) | T-1914 / `s_recover_cdiv` |
+| `STRATA_CLASS_POLICY`, `_CLASS_PROFILE_MAX`, `_CLASS_PROFILE_PATH` | PORTED | `dev` | `port/v0223-leads-g7` 0a7b09c39 | T-1916 / `s_untested_class` |
+| `STRATA_DISPATCH_SERVED` | PORTED | `dev` | `port/v0223-leads-g1` 2e6306075 | T-1917 / `s_untested_census` |
+| `STRATA_HIPBLASLT_TABLE_STRICT`, `_TABLE_NEAREST`, `_HEURISTIC_COUNT`, `_WARMUP`, `_WARMUP_MAX_MIB` | PORTED | `dev` | `port/v0223-leads-g1` 2e6306075 | T-1918 / `s_untested_hipblaslt` |
+| `STRATA_PARK_NOFILL`, `STRATA_PARK_BOUNCE` | PORTED | `dev` | `port/v0223-leads-g7` 0a7b09c39 | T-1919 / `s_untested_park` |
+| `STRATA_PREFILL_TYPING`, `_MIN` | PORTED | `dev` | `port/v0223-leads-g1` 2e6306075 | T-1920 / `s_untested_typing` |
+| `STRATA_SNAP_STATE_F16_DISK` | PORTED | `dev` | `port/v0223-leads-g5` 53b176bde (+ `be07ae954` codec) | T-1921 / `s_untested_snapdisk` |
+| `STRATA_SWAP_BUDGET_RESIDENCY`, `_GATE` | PORTED | `dev` | `port/v0223-leads-g1` 2e6306075 | T-1922 / `s_untested_residency` |
+| `STRATA_TIER_REWARM`, `_MIN`, `_MAX` | PORTED | `dev` | old line `ef8d9a4f6` (tag `archive/lead/B88-B99-2026-11-28`, branches `integration/leads-v2`, `lead/B88-B99`) | T-1923 / `s_untested_rewarm` |
+| `STRATA_PF_COPY_BATCH` | PORTED as host rule (`pf_copy_batch_rule.hpp` + test); engine side BLOCKED: needs the PF_AHEAD stager, absent from dev; tool `prompt_rows.py` ported | `dev` (rule only); engine side `origin` only | old line `484fcdb77` (`archive/gate-attribution-2026-11-28-2026-11-28` and others) | T-744, T-745, T-1622, T-1924 / `s_untested_pfcopy` (blocked) |
+| `STRATA_TUNE_MIN_EFFECT` | NOT PORTED (sub-knob of the BAD STRATA_TUNE_PAIRED) | `origin` only | `port/v0223-leads-g3` 0fc63d7af | T-1491, T-1924 |
+
+### Names that are not ported: verdict and where the code still lives (from `missing-names-table.tsv`; pancake names only, upstream-snapshot names ignored)
+
+| switch | verdict | status | on dev | origin branch + commit | ledger rows | note |
+|---|---|---|---|---|---|---|
+| `STRATA_DECODE_COPY_BATCH` | positive-first-screen-not-confirmed | ON DEV (recovered 3de3089ac) | dev (3de3089ac) | origin/port/v0223-leads 12b3bf646 (also engines-survey) | T-1498 T-1622 T-1675 T-1677 | T-1675 POSITIVE +7.2% longdec64k, T-1677 NOT CONFIRMED (-6%) |
+| `STRATA_DECODE_ORDER_SMALL` | positive-first-screen-not-confirmed | ON DEV (recovered 3de3089ac) | dev (3de3089ac) | origin/port/v0223-leads 549f317d2 (also engines-survey) | T-1499 T-1675 T-1677 | T-1675 POSITIVE longdec64k +4.5%, T-1677 NOT CONFIRMED (slow base starts) |
+| `STRATA_HIP_MEMCPY_BATCH` | positive-first-screen-not-confirmed | ON DEV (recovered 3de3089ac) | dev (3de3089ac) | origin/port/v0223-leads 12b3bf646 (also engines-survey) | T-1498 T-1622 T-1675 T-1677 | T-1675 POSITIVE +7.2% longdec64k, T-1677 NOT CONFIRMED (-6%) |
+| `STRATA_NO_HIP_MEMCPY_BATCH` | positive-first-screen-not-confirmed | ON DEV (recovered 3de3089ac) | dev (3de3089ac) | origin/port/v0223-leads 12b3bf646 (also engines-survey) | T-1498 T-1622 T-1675 T-1677 | T-1675 POSITIVE +7.2% longdec64k, T-1677 NOT CONFIRMED (-6%) |
+| `STRATA_QSA_SPLIT_GRID` | positive-first-screen-not-confirmed | ON DEV (recovered 3de3089ac) | dev (3de3089ac) | origin/port/v0223-leads b0d3a4edc (also engines-survey) | T-1501 T-1502 T-1671 T-1674 | T-1671 split-grid-168 POSITIVE on edit +3.1%, T-1674 NOT CONFIRMED |
+| `STRATA_VERIFY_SHARED_SCAN` | positive-first-screen-not-confirmed | ON DEV (recovered 3de3089ac) | dev (3de3089ac) | origin/port/v0223-leads 98c136a0a (also engines-survey) | T-1218 T-1664 T-1665 | T-1664 screen POSITIVE (+11.5% short), T-1665 rescreen NOT CONFIRMED (drift) |
+| `STRATA_ADAPT_PROB_MASS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-929 T-935 | T-929 DROPPED, no variant above 0 |
+| `STRATA_ATTN_CHUNK_WIDTH` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 10979e742 (also engines-survey) | T-1656 T-1710 | T-1710 BAD (lossy, no clean win) |
+| `STRATA_ATTN_KV_PREFETCH` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1602 T-1682 | T-1682 BAD (inside noise) |
+| `STRATA_ATTN_KV_PREFETCH_DEPTH` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1602 T-1682 | T-1682 BAD (inside noise) |
+| `STRATA_ATTN_LANECELL_BATCH` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 10979e742 (also engines-survey) | T-1655 T-1700 | T-1700 BAD (lanecell-batch) |
+| `STRATA_ATTN_MERGE_U` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 10979e742 (also engines-survey) | T-1654 T-1699 | T-1699 BAD |
+| `STRATA_ATTN_SPLIT_OCC` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads f8c3437fa (also engines-survey) | T-1502 T-1671 | T-1671 BAD |
+| `STRATA_AUX_CU_RESERVE` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads ca409a871 (also engines-survey) | T-1611 T-1686 T-1723 | T-1723 BAD |
+| `STRATA_COUNT_KEPT` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1609 T-1683 | T-1683 BAD |
+| `STRATA_DENSE_ARENA` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 0a7b09c39 (also engines-survey) | T-1634 T-1703 | T-1703 BAD for speed; only effect 87 MiB less VRAM |
+| `STRATA_DF2_VITERBI` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads ad839cca0 (also engines-survey) | T-1658 T-1714 | T-1714 BAD (-23% decode 64K) |
+| `STRATA_DRAFT_AHEAD` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 8e163525d (also engines-survey) | T-1627 T-1720 | T-1720 BAD flat. (MTP draft-vocab en_code T-1722 POSITIVE is a --mtp-draft-vocab option, data file terminal/data/draft_vocab_en_code.bin is  |
+| `STRATA_DRAFT_PICK` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 9df391f07 (also engines-survey) | T-1651 T-1698 T-1719 | T-1719 / T-1698 BAD |
+| `STRATA_FS_TAKE_BLOCK` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 93194606e (also engines-survey) | T-1635 T-1703 | T-1703 BAD flat |
+| `STRATA_GDN_AB_LDS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 9df391f07 (also engines-survey) | T-1652 T-1698 | T-1698 BAD |
+| `STRATA_LOOKUP_COPYLANE` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads ca409a871 (also engines-survey) | T-874 T-1613 T-1692 | T-1692 BAD |
+| `STRATA_MTP_HEAD_HOST` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 549f317d2 (also engines-survey) | T-1500 T-1675 T-1725 | T-1675 MUDDY, T-1725 BAD (VRAM 675 MiB saved, edit -2/-9.5%) |
+| `STRATA_MTP_KV_FP16` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads c4e809d22 (also engines-survey) | T-1223 T-1716 | T-1716 BAD |
+| `STRATA_MTP_SLOTS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 53b176bde (also engines-survey) | T-1620 T-1694 T-1717 | T-1717 BAD for speed (frees 590 MiB VRAM, rates inside noise) |
+| `STRATA_MTP_SLOTS_RANK` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 53b176bde (also engines-survey) | T-1620 T-1694 T-1717 | T-1717 BAD for speed (frees 590 MiB VRAM, rates inside noise) |
+| `STRATA_MTP_ZC_INSTALLS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 53b176bde (also engines-survey) | T-1620 T-1694 T-1717 | T-1717 BAD for speed (frees 590 MiB VRAM, rates inside noise) |
+| `STRATA_NO_PCIE_PASS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 93194606e (also engines-survey) | T-1636 T-1711 | T-1711 BAD |
+| `STRATA_PARSE_CACHE` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 8ab7c04e1 (also engines-survey) | T-1216 T-1663 T-1721 | T-1663 MUDDY then T-1721 BAD (long3k -5..-10%) |
+| `STRATA_PARSE_CACHE_ENTRIES` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 8ab7c04e1 (also engines-survey) | T-1216 T-1663 T-1721 | T-1663 MUDDY then T-1721 BAD (long3k -5..-10%) |
+| `STRATA_PARSE_CACHE_TOKENS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 8ab7c04e1 (also engines-survey) | T-1216 T-1663 T-1721 | T-1663 MUDDY then T-1721 BAD (long3k -5..-10%) |
+| `STRATA_PCOPY_REST_USAGE` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 0fc63d7af (also engines-survey) | T-1492 T-1668 | T-1668 BAD |
+| `STRATA_PF_PREFETCH` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 6be7733fa (also engines-survey) | T-1648 T-1695 | T-1695 BAD |
+| `STRATA_PF_PREFETCH_DIV` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 6be7733fa (also engines-survey) | T-1648 T-1695 | T-1695 BAD |
+| `STRATA_PLE_ADMIT_GATHER` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 92b9f3a07 (also engines-survey) | T-1217 T-1663 T-1721 | T-1721 BAD (no prompt gain) |
+| `STRATA_PLE_ADMIT_GATHER_MAX_MB` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 92b9f3a07 (also engines-survey) | T-1217 T-1663 T-1721 | T-1721 BAD (no prompt gain) |
+| `STRATA_PREFILL_NO_TAIL_CHUNK` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads be07ae954 (also engines-survey) | T-1495 T-1678 | T-1678 BAD |
+| `STRATA_QSA_SKIP_BELOW` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1610 T-1616 T-1693 | T-1693 BAD |
+| `STRATA_QSA_SKIP_SHORT` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1610 T-1616 T-1693 | T-1693 BAD |
+| `STRATA_REDUCE_F32` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1601 T-1707 | T-1707 BAD |
+| `STRATA_ROUTER_F32` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1219 T-1705 | T-1705 BAD (router-f32 -10.6%) |
+| `STRATA_SAMPLER_F32` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1219 T-1705 | T-1705 BAD (router-f32 -10.6%) |
+| `STRATA_SCORES_DEC` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | T-1650 T-1697 | sub-knobs of STRATA_SELECT_LONG, T-1697 BAD |
+| `STRATA_SELECT_FUSE` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | T-1650 T-1697 | sub-knobs of STRATA_SELECT_LONG, T-1697 BAD |
+| `STRATA_SL_GRID` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | T-1650 T-1697 | sub-knobs of STRATA_SELECT_LONG, T-1697 BAD |
+| `STRATA_SNAP_STATE_F16` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads be07ae954 (also engines-survey) | T-1496 T-1706 | T-1706 BAD for speed (flat) |
+| `STRATA_SP_CH` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | T-1650 T-1697 | sub-knobs of STRATA_SELECT_LONG, T-1697 BAD |
+| `STRATA_SWAP_GRACE` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1609 T-1683 | T-1683 BAD |
+| `STRATA_TOPK_WIDE_SCAN` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 46d00ec11 (also engines-survey) | T-1653 T-1696 | T-1696 BAD |
+| `STRATA_TUNE_PAIRED` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 0fc63d7af (also engines-survey) | T-1491 T-1666 T-1724 | T-1724 BAD (STRATA_ADAPT_SWAPS_AUTO itself is in dev) |
+| `STRATA_TUNE_PAIRED_PERIOD` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 0fc63d7af (also engines-survey) | T-1491 T-1666 T-1724 | T-1724 BAD (STRATA_ADAPT_SWAPS_AUTO itself is in dev) |
+| `STRATA_VERIFY_GEMV_CHAINS` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1603 T-1680 | T-1680 BAD |
+| `STRATA_VERIFY_PICK` | BAD | NOT PORTED: BAD | - | origin/port/v0223-leads 9df391f07 (also engines-survey) | T-1651 T-1698 T-1719 | T-1719 / T-1698 BAD |
+| `STRATA_MTP_BLOCK_VERIFY` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads be07ae954 (also engines-survey) | T-1497 T-1504 T-1706 | T-1706 spec-prob-block-verify MUDDY (confounded) |
+| `STRATA_PREFILL_EQUAL_TAIL` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads (also engines-survey) | T-679 T-712 T-1220 (D13) | D13 trial: -1.7..+1.1% (T-679), below the 2% bar; MOD_PLAN says an equivalent is already upstream in v0.2.23 (no code) |
+| `STRATA_PREFILL_EQUAL_TAIL_MIN` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads (also engines-survey) | T-679 T-712 T-1220 (D13) | D13 trial: -1.7..+1.1% (T-679), below the 2% bar; MOD_PLAN says an equivalent is already upstream in v0.2.23 (no code) |
+| `STRATA_PROMO_CHUNK` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads ca409a871 (also engines-survey) | T-639 T-1612 T-1687 T-1690 | T-1690 MIXED in three runs (64k +6..10, edit -34..-36), nothing ships |
+| `STRATA_RDNA_KQ_MAXCOLS` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads (also engines-survey) | T-080 T-081 T-575 T-699 T-767 (D6) | T-081 ADOPTED (screen +3.7/+3.8%, confirm inside noise); T-699 maxcols8 vs 16: NO DIFFERENCE, D6 closed; rdna_mmvq.cu not in v0.2.23 (MOD_PL |
+| `STRATA_RESIDENT_THP` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads 8e8a2cde8 (also engines-survey) | T-1626 T-1703 | T-1703 MUDDY |
+| `STRATA_TURN_TIMING` | MUDDY | NOT PORTED: MUDDY | - | origin/port/v0223-leads 8ab7c04e1 (also engines-survey) | T-1216 T-1606 T-1663 T-1721 | log-only switch; T-1663 MUDDY |
+| `STRATA_ABL_` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_ANY` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_ASM_IN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_ASM_IO` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_DEQUANT` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_EPILOGUE` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_GLOBAL_LOAD` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_LDS_READ` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_LDS_STORE` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_STAGE_LOAD` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_WIDEN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_NO_WMMA` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ABL_X` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_ATTN_ROWS_LC` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 10979e742 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_ATTN_SPLIT` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads b0d3a4edc (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_ATTN_SS` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 98c136a0a (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_ATTN_VWIN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 98c136a0a (also engines-survey) | T-1218 T-1664 T-1665; LEADS A50 (old line) | only a comment naming the window kernel in qsa_decode_attn.cu; real switch is STRATA_VERIFY_SHARED_SCAN (not confirmed). LEADS A50 5080 clai |
+| `STRATA_ATTN_W128` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 10979e742 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_BENCH_ABLATION` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_BENCH_ABLATION_DEFS` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 270a0fe1c (also engines-survey) | T-1222 (LEADS U5) | bench-only F16 ablation ladder macros; ported, no box result row read |
+| `STRATA_BUILD_PROBES` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 9b49f7a5f (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_HIP_MEMCPY_BATCH_COMPILED` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 12b3bf646 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_HIP_MEMCPY_BATCH_NO_FAILIDX` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 12b3bf646 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_ISA_CHECK` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_ISA_REV` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_PARITY_FUSE` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_PARITY_PLAINTOPK` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_PEER_RCCL` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads (also engines-survey) | T-977 T-978 | build guard for the rccl stub |
+| `STRATA_RF32_FN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 61860eccf (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_ROCM_CLANG` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_ROCM_INCLUDE` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_SBD_HD` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 4fe302b3e (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_SF32_FN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 28cacf1ef (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_SP_BIND` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_SP_PARAM` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_T11_RUN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 9b49f7a5f (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_T12_RUN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 9b49f7a5f (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_T13_RUN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 9b49f7a5f (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_T9_RUN` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 9b49f7a5f (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_TEST_TABLE_DIR` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1208 T-1215 T-1904 | box chain / tool env var |
+| `STRATA_TOPK_REF` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads da1d01d72 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_U8_NOT_PRE` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | - | C macro / cmake option / parity-test knob, not a runtime switch |
+| `STRATA_VMM` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads (also engines-survey) | - | fixture string in serve/test_status_page.py |
+| `STRATA_WINDOW_CANARY` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1604 | debug switch, PORTED only |
+
+### Old branches that remain on origin and what each still uniquely holds (`origin-branches.tsv`: head, commits not in `dev` on 2026-12-02)
+
+| branch | head | not in dev | uniquely holds |
+|---|---|---|---|
+| `origin/NetworkPancake` | 093e1528c | 0 | see WHERE IS WHAT above |
+| `origin/dev` | 3de3089ac | 0 | see WHERE IS WHAT above |
+| `origin/main` | cb1f6b72b | 1 | see WHERE IS WHAT above |
+| `origin/port/v0223` | d21e2af11 | 0 | see WHERE IS WHAT above |
+| `origin/port/v0223-consolidated` | 1d6c0aeec | 17 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-cpukern` | 2231282db | 21 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-defer` | 824a91071 | 19 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-dev-review` | 9ad572c15 | 1 | the review table of 121 lead-line names missing from dev (review.tsv, archive tag list) |
+| `origin/port/v0223-drafter-probe` | a32f134d5 | 1 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-dual-drafter` | 6e2f6fdad | 1 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-engines-survey` | b0f2e01b1 | 153 | same lead code as `port/v0223-leads` (descendant) plus the engines survey (LEADS Part Z3) |
+| `origin/port/v0223-harness` | 69d3cba1c | 18 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-kernel-tuning` | f131b75f8 | 20 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-leads` | 9ce9b1d94 | 174 | ALL code of the lead line incl. every BAD / MUDDY / scaffolding switch (ATTN_KV_PREFETCH, ATTN_CHUNK_WIDTH, ATTN_MERGE_U, VERIFY_GEMV_CHAINS, QSA_SKIP_*, SWAP_GRACE, COUNT_KEPT, TUNE_PAIRED, PCOPY_REST_USAGE, MTP_SLOTS, ...), the not-ported PF_COPY_BATCH design note, the box results `bench/results/2026-11-29-leads-test`, ledger rows T-1400.. T-1731 |
+| `origin/port/v0223-leads-coder` | 675dc3afb | 160 | coder variants of the lead line (X16 CPU_REDUCE_MISS fix, box and 440c result copies); nothing not in `port/v0223-leads` except coder fixes |
+| `origin/port/v0223-leads-coder-440c` | b64cf76c1 | 124 | coder variants of the lead line (X16 CPU_REDUCE_MISS fix, box and 440c result copies); nothing not in `port/v0223-leads` except coder fixes |
+| `origin/port/v0223-leads-coder-box` | e31007f69 | 161 | coder variants of the lead line (X16 CPU_REDUCE_MISS fix, box and 440c result copies); nothing not in `port/v0223-leads` except coder fixes |
+| `origin/port/v0223-leads-coder-x16fix` | d9a1f600f | 161 | coder variants of the lead line (X16 CPU_REDUCE_MISS fix, box and 440c result copies); nothing not in `port/v0223-leads` except coder fixes |
+| `origin/port/v0223-leads-g1` | d1e89d530 | 34 | G1 batch 2e6306075: U8 KV prefetch (BAD), U7 gemv chains (BAD), U9 window canary, U3 census, Q1 typing, T2-T4 hipBLASLt policy, S8 residency, Q4 grace / kept (BAD): the ported ones are now on dev-untested |
+| `origin/port/v0223-leads-g2` | ce41c89a6 | 24 | G2 batch: O9 / T7 / S11 (recovered into dev), TOPK / ATTN splits (BAD) |
+| `origin/port/v0223-leads-g2b` | 0f73f9f14 | 26 | G2b: lane-cell batch, merge-U (BAD) |
+| `origin/port/v0223-leads-g3` | 265398078 | 18 | G3 batch 0fc63d7af: TUNE_PAIRED (BAD) with TUNE_MIN_EFFECT and ADAPT_SWAPS_AUTO base, PCOPY_REST_USAGE (BAD), PROMPT_TAIL (positive, in dev), ABTEST_QUEUEDIAG |
+| `origin/port/v0223-leads-g4` | ca409a871 | 40 | G4 batch ca409a871: AUX_CU_RESERVE, LOOKUP_COPYLANE, PROMO_CHUNK (BAD / MUDDY) |
+| `origin/port/v0223-leads-g5` | 53b176bde | 40 | G5 batch 53b176bde: S10 QSA skip (BAD), S6 disk blob (ported), Q3 MTP slots (BAD), T7 prompt-rows tool (ported) |
+| `origin/port/v0223-leads-g6` | 6d47960dd | 50 | G6 batch: GDN AB LDS, VERIFY_PICK, DRAFT_PICK, SELECT_FUSE, SCORES_DEC, DF2_VITERBI (BAD) |
+| `origin/port/v0223-leads-g7` | 35f30d934 | 54 | G7 batch 35f30d934: X12 PARK_BOUNCE / X13 NOFILL / X14 CLASS_POLICY (ported), X18 DENSE_ARENA, X19-X21 (BAD), specs 440-443 |
+| `origin/port/v0223-ok` | eddbcf777 | 2 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-oldwins` | 2c6f2fc5a | 18 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-parallel` | c2993e0ff | 19 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-pipeline` | 4c2167861 | 22 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-prefill` | 279912228 | 25 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-product-audit` | 55577de44 | 19 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/port/v0223-speed` | 128c8c405 | 28 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/positives` | 30d3de431 | 20 | see WHERE IS WHAT above |
+| `origin/slim` | eccaa310f | 19 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/updated-strata` | 36c907c6e | 2 | see WHERE IS WHAT above |
+| `origin/updated-strata-rdna3` | 2dc49b9b0 | 35 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+| `origin/updated-strata-v0.2.17` | dc4312973 | 12 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
+
+### Other branches and tags (owner widening 2026-12-02: every coded, untested switch; each name screened against that branch's own docs and the ledger)
+
+Method: STRATA_ names present in a branch's engine / serve / tools tree but not on `dev` (`git grep`), minus the upstream snapshot 0e2d9f2b7, then the branch's own README-PANCAKE.md / MOD_PLAN.md / TEST_LEDGER.md / docs read for each. Result:
+
+| source | names not on dev | result |
+|---|---|---|
+| `port/v0223-leads`, `-engines-survey` | 109 | all accounted: 18 untested ported or blocked above, 47 BAD + 7 MUDDY + 44 scaffolding listed above with their verdict, 6 first-screen names already on dev |
+| every other `port/v0223-*` branch, `positives`, `slim` | 0 | nothing not on dev |
+| `updated-strata` (36c907c6e), `updated-strata-v0.2.17` | 3 / 2 (`STRATA_DPP`, `STRATA_GR_WPE`, `STRATA_TAIL_SKIP_MAX_CACHED`) | upstream snapshot names, not our commits; `STRATA_GR_WPE` was TESTED (T-074, occupancy 4 vs 8, spec 42): RECLASSIFIED tested |
+| `updated-strata-rdna3` (our commits after 0e2d9f2b7) | 9 (`STRATA_PREFILL_EQUAL_TAIL` / `_MIN`, `STRATA_RDNA_KQ_MAXCOLS`, `STRATA_PEER_RCCL`, `STRATA_MMQ_TQ_OVERLAY`, `STRATA_PF_NO_GATED`, `STRATA_PEER_TRANSPORT`, `STRATA_VMM`, `STRATA_ROCWMMA_INCLUDE_DIR`) | RECLASSIFIED tested: `STRATA_PREFILL_EQUAL_TAIL` (D13, ADOPTED AS A TRIAL, chain 7a TTFT A/B), `STRATA_RDNA_KQ_MAXCOLS` (D6, T-699 no difference, 16 stays); `STRATA_PEER_RCCL` is a build-stub fix (T-978), not a switch; the other five come from the snapshot 0e2d9f2b7, not from our commits. Nothing to port |
+| `NetworkPancake` | 186 | a research / docs branch on the old main lineage; its names are upstream Strata names of that lineage (DS4 family and others), no pancake-only engine commit was found by the name screen; NOT ported, NOT examined commit by commit |
+| archive tags (118 distinct commits) | 919 names; 453 of them not already listed above | pre-v0.2.23 OLD-LINE experiments (BANDIT, BFLA, ADAPT_* variants, ...). NOT PORTED: the KEPT old-line changes were ported by the port session, the rest were tested negative or never ported; 136 of the 453 have ledger rows, 142 more are named in these docs, 175 have no mention. List with the first tag commit and the row ids: `bench/results/2026-12-02-untested-consolidation/archive-tag-names-not-on-dev.tsv`. REMAINING WORK, to be continued: read each name's row, port the never-tested ones to the `engine/` layout |
+
+Also NOT PORTED and out by the owner's rule: `STRATA_TUNE_MIN_EFFECT` (parent `STRATA_TUNE_PAIRED` screened BAD, T-1666 / T-1724). `STRATA_PF_COPY_BATCH`: host rule ported, engine side blocked (needs the STRATA_PF_AHEAD stager).
+
+Archive tags: `bench/results/2026-12-02-untested-consolidation/archive-tags.tsv` lists all 120 `archive/*` tags with their commits (every branch above has `archive/<branch>-2026-12-01` or `-2026-11-28`; the old-line lead branches `lead/*`, `integration/*` and `lead-fix/*` are reachable only through these tags). No branch was deleted by this consolidation.
+
 ## Branch inventory (68 origin branches on 2026-12-02; table by `python tools/pancake/branch_cleanup.py inventory`, rows in `bench/results/2026-12-02-branch-cleanup/branches.tsv`)
 
 | branch | head | verdict | reason |
 |---|---|---|---|
 | `NetworkPancake` | 093e1528c | KEEP | research branch, never deleted (AGENTS.md) |
-| `dev` | 479a74673 | KEEP | the box's test tree (positives + every pending switch) |
+| `dev` | head after the untested consolidation (`git rev-parse origin/dev`; 3de3089ac before it) | KEEP | the box's test tree (positives + every coded switch without a box verdict) |
 | `main` | cb1f6b72b | KEEP | trunk; untouched until the box validates `positives` |
 | `port/v0223` | d21e2af11 | KEEP | the port session's branch: never touched |
 | `port/v0223-leads` | 9ce9b1d94 | KEEP | the box results branch until the pending box tests finish (then folded into dev) |

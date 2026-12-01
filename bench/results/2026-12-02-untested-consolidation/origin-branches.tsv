@@ -1,0 +1,39 @@
+branch	head	commits_not_in_dev	tip_subject
+origin/NetworkPancake	093e1528c	0	[Docs] NetworkPancake: research, reports and revised plan
+origin/dev	3de3089ac	0	[Docs] recovered NOT CONFIRMED switches on dev (SHARED_SCAN, QSA_SPLIT_GRID, DECODE_ORDER_SMALL, DECODE_COPY_B
+origin/main	cb1f6b72b	1	ledger: box disk space move
+origin/port/v0223	d21e2af11	0	[Config] port v0.2.23: specs 220/221 rewritten for v0.2.23 (no phantom arm keys; same files as port/v0223-lead
+origin/port/v0223-consolidated	1d6c0aeec	17	[Docs] X16 removed from the consolidated branch: LEADS row, MOD_PLAN note, ledger T-1745 (rebuild, 13 ctests, 
+origin/port/v0223-cpukern	2231282db	21	miss reduction: port STRATA_ADAPT_KMISS (kmiss_tier.hpp, both adaptive tiers), host test; specs 535-538 (ECAP+
+origin/port/v0223-defer	824a91071	19	[Engine] STRATA_VERIFY_DEFER_CPU_BELOW (default 0.1), _TOP, _FOLD on v0.2.23 (default off, lossy): host split 
+origin/port/v0223-dev-review	9ad572c15	1	[Benchmark] review table of the lead-line switches that are not in dev (121 names): test state from the ledger
+origin/port/v0223-drafter-probe	a32f134d5	1	[Tools] drafter_probe.py: optional install-time test of the MTP drafter (default off), installer question, tes
+origin/port/v0223-dual-drafter	6e2f6fdad	1	[Engine] dual drafter: --draft-rule route, STRATA_DRAFT_DUAL launcher switch (--draft auto), draft= key forwar
+origin/port/v0223-engines-survey	b0f2e01b1	153	[Docs] renumber survey specs 530-532 to 540-542 (collision with the CPU-kernel branch)
+origin/port/v0223-harness	69d3cba1c	18	[Harness] abtest shared start: arms that differ only in per-request knobs run inside one engine start (share_s
+origin/port/v0223-kernel-tuning	f131b75f8	20	[Benchmark] ktune: specs 950/951, settings register, ledger T-1862, plan note, compile-only tables
+origin/port/v0223-leads	9ce9b1d94	174	[Docs] MOD_PLAN: dev head cd200a1, bad heads, resume steps; plan.html
+origin/port/v0223-leads-coder	675dc3afb	160	Merge origin leads; ledger T-1751 (msg_ckpt_check host tests); plan.html rebuilt
+origin/port/v0223-leads-coder-440c	b64cf76c1	124	[Benchmark] replay plan multiturn: the titles family gets a system prompt of well over 64 tokens (the traffic-
+origin/port/v0223-leads-coder-box	e31007f69	161	[Tools] box replay: reply text and reply_sha per row, --first N; specs 600r, 601-604 and the no-drafter preset
+origin/port/v0223-leads-coder-x16fix	d9a1f600f	161	[Engine] X16 fix: the bounded wait of the summed combine counts GPU wall-clock ns plus an iteration cap (the s
+origin/port/v0223-leads-g1	d1e89d530	34	[Docs] G1: drop the duplicated T-140 row the merge carried, plan.html
+origin/port/v0223-leads-g2	ce41c89a6	24	[Docs] port v0.2.23 leads G2: MOD_PLAN block, ledger T-1430..T-1438 (provisional ids), plan.html
+origin/port/v0223-leads-g2b	0f73f9f14	26	[Test] S12 spec_block_gpu_parity: block-verification kernels vs spec_block_dev::run_serial on a GPU, 0 mismatc
+origin/port/v0223-leads-g3	265398078	18	[Docs] G3 leads on v0.2.23: ledger T-1460..T-1463 (reserved block, renumbered at merge), MOD_PLAN G3 block, LE
+origin/port/v0223-leads-g4	ca409a871	40	[Engine] port v0.2.23 leads G4: T17 AUX_CU_RESERVE / AUX_CU_MASK, B12 (A7) PROMO_CHUNK, L1 LOOKUP_COPYLANE, L2
+origin/port/v0223-leads-g5	53b176bde	40	[Engine] port v0.2.23 leads G5: S10 QSA skip wired (third verify-graph variant), S6 disk blob, Q3 MTP slots, T
+origin/port/v0223-leads-g6	6d47960dd	50	[Docs] G6 leads on v0.2.23 (LEADS.md Part X X1 X2 X3 X4 X6 X7 X9 X15 X19 X20): specs 420-428, settings registe
+origin/port/v0223-leads-g7	35f30d934	54	[Docs] port v0.2.23 leads G7 (LEADS.md Part X): specs 440-443, settings register entries, ledger T-1560..T-158
+origin/port/v0223-ok	eddbcf777	2	[Docs] v0.2.23 pancake line: ported OK flags and numbers (MOD_PLAN section, ledger T-1684 / T-1685, LEADS note
+origin/port/v0223-oldwins	2c6f2fc5a	18	[Engine] STRATA_OLDARM_RESTORE (old wins hunt, default off): the old updated arm keys that stock, gfx11 defaul
+origin/port/v0223-parallel	c2993e0ff	19	parallel: specs 900 (aux smt) and 901 (kv-resident balance), LEADS Part PAR states
+origin/port/v0223-pipeline	4c2167861	22	[Engine] STRATA_PLE_EARLY: the read tokens' PLE rows warm the reader's row cache beside the park and restore (
+origin/port/v0223-prefill	279912228	25	[Benchmark] clean-exit rocprofv3 profile stage: gpu-profile-cleanexit.v1.sh, profile_driver.py (GEN stdin, QUI
+origin/port/v0223-product-audit	55577de44	19	[Other] product audit 2026-12-01: LEADS Part Z (map, hops, findings, box plan), MOD_PLAN product health table,
+origin/port/v0223-speed	128c8c405	28	[Harness] merge port/v0223-harness into the speed line; spec 520s: the block / confidence sweep in the shared-
+origin/positives	30d3de431	20	[Docs] branch inventory (68 origin branches), classification, tags verified (61 tags, 0 mismatches), branch_cl
+origin/slim	eccaa310f	19	[Docs] doc-check baseline: paths that the union docs name and whose code is not on slim (switches pending or d
+origin/updated-strata	36c907c6e	2	[Config] Remove --adapt-every, --lookup-max-t, STRATA_PIN_BY_NEED from the default preset; draft turbo preset 
+origin/updated-strata-rdna3	2dc49b9b0	35	[Docs] README-PANCAKE: pending retest and optional flags (pancake TEST_LEDGER.md T-1003)
+origin/updated-strata-v0.2.17	dc4312973	12	[Docs] README-PANCAKE.md for v0.2.17: ported items, published configuration, v0.2.16 results (T-991..T-996), g

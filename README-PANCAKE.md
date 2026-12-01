@@ -503,3 +503,7 @@ A value that is not known prints as an em dash. Code: `terminal/serve/status_pag
 `214c8cd31`, `19ffe37ab`, extended for this branch). The pancake line's two other web changes were already in this tree, so they were not
 ported again: `/?q=` fills in the question without sending it (`faf3db296`), and the speed cards show the run average when idle
 (`6acd50efe`).
+
+## 9. Where the pancake code lives now (2026-12-02)
+
+This file describes the `updated-strata` branch as written. The pancake work line's untested switches (default off) are collected on the fork's `dev` branch (see `MOD_PLAN.md`: WHERE IS WHAT, "Untested switches consolidated into dev", "Port tracker"); the positives are on `positives`. Nothing in this file changed.

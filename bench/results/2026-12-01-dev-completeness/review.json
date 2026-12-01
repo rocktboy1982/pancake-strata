@@ -296,7 +296,7 @@
   "ledger_ids": "T-1633",
   "test_state": "never tested (no ledger row)",
   "measured": "terminal/serve/test_class_profile.py",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1916; stage s_untested_class)",
   "subject": "[Engine] port v0.2.23 leads X12 STRATA_PARK_BOUNCE (QuinnData 80aa020223, MIT), X13 STRATA_PARK_NOFILL (tka322"
  },
  {
@@ -306,7 +306,7 @@
   "ledger_ids": "",
   "test_state": "never tested (no ledger row)",
   "measured": "",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1916; stage s_untested_class)",
   "subject": "[Engine] port v0.2.23 leads X12 STRATA_PARK_BOUNCE (QuinnData 80aa020223, MIT), X13 STRATA_PARK_NOFILL (tka322"
  },
  {
@@ -326,7 +326,7 @@
   "ledger_ids": "T-1498,T-1675,T-1677",
   "test_state": "screened not confirmed",
   "measured": "NOT CONFIRMED: against the clean rows both arms are inside the base range on longdec64k (+2.6 % mean for decode-order-small, -6 % for decode-copy-batch) and 3-5 % lower on edit; the +16..+28 % of the table is the slow ba",
-  "proposed_action": "stay on archive tag, owner reviews",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1912; stage s_recover_decode)",
   "subject": "[Engine] port v0.2.23 leads G2: T7 STRATA_DECODE_COPY_BATCH (hipMemcpyBatchAsync for the decode expert copies)"
  },
  {
@@ -336,7 +336,7 @@
   "ledger_ids": "T-1499,T-1675,T-1677",
   "test_state": "screened not confirmed",
   "measured": "NOT CONFIRMED: against the clean rows both arms are inside the base range on longdec64k (+2.6 % mean for decode-order-small, -6 % for decode-copy-batch) and 3-5 % lower on edit; the +16..+28 % of the table is the slow ba",
-  "proposed_action": "stay on archive tag, owner reviews",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1911; stage s_recover_decode)",
   "subject": "[Engine] port v0.2.23 leads G2: S11 STRATA_DECODE_ORDER_SMALL and S13 STRATA_MTP_HEAD_HOST, default off"
  },
  {
@@ -366,7 +366,7 @@
   "ledger_ids": "T-1605",
   "test_state": "not a user switch (box stage / test env)",
   "measured": "engine/tests/core/dispatch_served_test.cpp, tools/pancake/test_dispatch_report.py",
-  "proposed_action": "follows its tool; archive tag",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1917; stage s_untested_census)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -426,7 +426,7 @@
   "ledger_ids": "",
   "test_state": "never tested (host test only)",
   "measured": "",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1918; stage s_untested_hipblaslt)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -436,7 +436,7 @@
   "ledger_ids": "",
   "test_state": "never tested (host test only)",
   "measured": "",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1918; stage s_untested_hipblaslt)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -446,7 +446,7 @@
   "ledger_ids": "T-1607",
   "test_state": "never tested (host test only)",
   "measured": "engine/tests/prefill/hipblaslt_policy_test.cpp",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1918; stage s_untested_hipblaslt)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -456,7 +456,7 @@
   "ledger_ids": "T-1607",
   "test_state": "never tested (host test only)",
   "measured": "engine/tests/prefill/hipblaslt_policy_test.cpp",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1918; stage s_untested_hipblaslt)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -466,7 +466,7 @@
   "ledger_ids": "",
   "test_state": "never tested (host test only)",
   "measured": "",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1918; stage s_untested_hipblaslt)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -476,7 +476,7 @@
   "ledger_ids": "",
   "test_state": "screened not confirmed",
   "measured": "",
-  "proposed_action": "stay on archive tag, owner reviews",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1912; stage s_recover_decode)",
   "subject": "[Engine] port v0.2.23 leads G2: T7 STRATA_DECODE_COPY_BATCH (hipMemcpyBatchAsync for the decode expert copies)"
  },
  {
@@ -656,7 +656,7 @@
   "ledger_ids": "T-1630,T-1632,T-1660,T-1701,T-1729",
   "test_state": "screened flat (T-1729)",
   "measured": "PASS",
-  "proposed_action": "stay on archive tag, owner reviews",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1919; stage s_untested_park)",
   "subject": "[Engine] port v0.2.23 leads X12 STRATA_PARK_BOUNCE (QuinnData 80aa020223, MIT), X13 STRATA_PARK_NOFILL (tka322"
  },
  {
@@ -666,7 +666,7 @@
   "ledger_ids": "T-1630,T-1632,T-1701,T-1729",
   "test_state": "never tested (host test only)",
   "measured": "engine/src/core/conversation_snapshot_test.cpp (ctest conversation_snapshot_test_park_nofill)",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1919; stage s_untested_park)",
   "subject": "[Engine] port v0.2.23 leads X12 STRATA_PARK_BOUNCE (QuinnData 80aa020223, MIT), X13 STRATA_PARK_NOFILL (tka322"
  },
  {
@@ -716,7 +716,7 @@
   "ledger_ids": "T-744,T-745,T-1622",
   "test_state": "never tested (host test only)",
   "measured": "tools/pancake/prompt_rows.py",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1924; stage s_untested_pfcopy (blocked: needs PF_AHEAD))",
   "subject": "[Engine] port v0.2.23 leads G5: S10 QSA skip wired (third verify-graph variant), S6 disk blob, Q3 MTP slots, T"
  },
  {
@@ -776,7 +776,7 @@
   "ledger_ids": "T-1606",
   "test_state": "never tested (host test only)",
   "measured": "terminal/serve/prefill_warm.py",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1920; stage s_untested_typing)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -786,7 +786,7 @@
   "ledger_ids": "",
   "test_state": "never tested (host test only)",
   "measured": "",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1920; stage s_untested_typing)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -826,7 +826,7 @@
   "ledger_ids": "T-884,T-1501,T-1502,T-1671,T-1674",
   "test_state": "screened not confirmed",
   "measured": "NOT CONFIRMED: rescreen == control on short and edit; longdec64k +7.7 % in the late slot only; no gain demonstrated; the lead stays in LEADS.md",
-  "proposed_action": "stay on archive tag, owner reviews",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1910; stage s_recover_qsa)",
   "subject": "[Engine] port v0.2.23 leads G2: O9 STRATA_QSA_SPLIT_GRID base kernel (attn_chunk_split_kernel), default off"
  },
  {
@@ -966,7 +966,7 @@
   "ledger_ids": "T-1618,T-1709,T-1731",
   "test_state": "inert (needs a forced / proper arm)",
   "measured": "INERT: a flaw in the spec (the budget is smaller than one snapshot), not a verdict on the switch; reissued as spec 402c with --conversation-cache-mib 700 (one snapshot fits in RAM, the next evicts it to the SSD tier), qu",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1921; stage s_untested_snapdisk)",
   "subject": "[Engine] port v0.2.23 leads G5: S10 QSA skip wired (third verify-graph variant), S6 disk blob, Q3 MTP slots, T"
  },
  {
@@ -1006,7 +1006,7 @@
   "ledger_ids": "T-1608",
   "test_state": "never tested (host test only)",
   "measured": "engine/src/program/swap_budget_residency_test.cpp",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1922; stage s_untested_residency)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -1016,7 +1016,7 @@
   "ledger_ids": "",
   "test_state": "never tested (host test only)",
   "measured": "",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1922; stage s_untested_residency)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -1086,7 +1086,7 @@
   "ledger_ids": "T-1493",
   "test_state": "never tested (host test only)",
   "measured": "engine/tests/program/prompt_tail_test.cpp, bench/specs/356-v0223-lead-prompt-tail.json",
-  "proposed_action": "dev now",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1923; stage s_untested_rewarm)",
   "subject": "[Engine] port v0.2.23 leads G1: U8 attn KV prefetch, U7 verify GEMV chains, U9 window canary, U3 served-path c"
  },
  {
@@ -1186,7 +1186,7 @@
   "ledger_ids": "T-1218,T-1664,T-1665",
   "test_state": "screened not confirmed",
   "measured": "NOT CONFIRMED: rescreen == control, the run 1 gain (+11.5 % short) was the position / drift effect; no gain demonstrated; the lead stays in LEADS.md",
-  "proposed_action": "stay on archive tag, owner reviews",
+  "proposed_action": "PORTED to dev 2026-12-02 (T-1913; stage s_recover_shared)",
   "subject": "[Engine] port v0.2.23 leads: L3+O8 STRATA_VERIFY_SHARED_SCAN (default off), bitwise parity on sm_75, ledger"
  },
  {
