@@ -109,6 +109,19 @@ Port session answer (2026-11-28 04:30, T-1194): read. Agreed: one engine at a ti
 PORT STATUS (2026-11-28 08:50, T-1200..T-1204): screens of specs 300-304 done. No winner yet: most screens had a slow first base (drift up to +36%), and the tool marks even an identical base repeat PROMOTE. Running or queued: DQ_FAST with 5 reps (spec 305), then the rescreen (spec 307; slow starts are redone, `--regime-all`) and screens of the port-preset flags never screened one by one (specs 308, 309). Port preset flags in question: `--pcie-frac 0` + `STRATA_PCIE_OFF` (looked worse) and MTP drafting (no gain over upstream's DFlash2 in the first screen). `--lookup-max-t 12` does not run with DFlash2 (T-1203).
 PORT STATUS (2026-11-28 09:05, T-1205): DQ_FAST meets the speed bar on the 5-rep rerun (long1k +10.7% +-1.1, long3k +10.4% +-9.1, no case below -3%); adoption waits for the quality gate. Spec 307 started 09:01.
 
+### v0.2.23 pancake line: ported flags and numbers (2026-11-29)
+
+Owner order 2026-11-29: "port what was ok to 0.2.23 pancake". Branch `port/v0223-ok` = `port/v0223` plus only the flags whose box screens were OK; `port/v0223` and `port/v0223-leads` are untouched. Every flag is default off: unset = plain v0.2.23 (TEST_LEDGER.md T-1684).
+
+| flag | what | box numbers (decode tok/s change vs the adjacent base) | verdict | ledger |
+|---|---|---|---|---|
+| `STRATA_PROMPT_TAIL` (+ `_W=64`) | the last prompt chunk's routing seeds the adaptive tier, one blocking round before the first window (exact, placement only) | edit +3.6 / +3.6 / +4.6 % in 3 of 3 clean slots against a control of +0.7 %; short and long cases unchanged; run 1 (+15..+20 % on long) was a slow first base | POSITIVE on edit, exact, opt-in | T-1670, T-1672 |
+| `STRATA_ADAPT_SWAPS_AUTO` | swaps per round chosen online by a hill climb (exact, placement only) | edit +4.3 / +5.9, longdec32k +4.4 / +6.9, short -2.2 / -2.0, longdec64k -7.4 / +1.9 (sign change) | MIXED / OPTIONAL: opt-in only, costs about 2 % on short | T-1666, T-1669 |
+
+Not ported (no OK verdict): STRATA_TUNE_PAIRED (muddy, T-1666), STRATA_PCOPY_REST_USAGE (BAD, T-1668), STRATA_VERIFY_SHARED_SCAN, STRATA_QSA_SPLIT_GRID, STRATA_ATTN_SPLIT_OCC, STRATA_DECODE_ORDER_SMALL, STRATA_DECODE_COPY_BATCH, STRATA_VERIFY_GEMV_CHAINS, STRATA_ATTN_KV_PREFETCH, STRATA_SWAP_GRACE / STRATA_COUNT_KEPT, STRATA_PREFILL_NO_TAIL_CHUNK (all NOT CONFIRMED or BAD), the server / log switches of spec 350 and the MTP arms (MUDDY, postponed), and every lossy lead without its gate.
+
+Final comparison still to run on the box (TEST_LEDGER.md T-1685, spec 450): stock v0.2.23 against `port/v0223-ok` with the flags on (arms ok-tail, ok-swaps, ok-all), plus a quality-gate / drift check against the plain v0.2.23 binary (T-1673) for the exact claim, and the engine log lines `STRATA_PROMPT_TAIL: N-token prompt ...` (applied) against `skipped (...)` before reading any speed number.
+
 ## 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):
