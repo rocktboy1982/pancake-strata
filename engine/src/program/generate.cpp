@@ -128,6 +128,7 @@
 #include "strata/program/adapt_decay.hpp"
 #include "strata/program/kmiss_tier.hpp"   // STRATA_ADAPT_KMISS (LEADS.md Z14, MOD_PLAN item 14)
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
+#include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/batch_read.hpp"
 #include "strata/program/logits_selection.hpp"
@@ -15476,6 +15477,15 @@ int main(int argc, char** argv) {
         };
         // MOD_PLAN item 53 (STRATA_ADAPT_SWAPS_AUTO; default off): the swaps per round chosen online
         strata::program::SwapBudget sbud = strata::program::SwapBudget::from_env(o.adapt_swaps, 192);
+        // STRATA_SPEC_ADAPT=1 (default off; LEADS.md Part Z2 S6): the DFlash2 draft cutoff (--spec-min-p) chosen online from the measured tokens per ms (spec/accept_ctl.hpp)
+        strata::spec::AcceptCtl spec_adapt(strata::spec::AcceptCtl::from_env(), o.spec_min_p > 0.0 ? o.spec_min_p : 0.5);
+        if (spec_adapt.on()) {
+            if (o.draft_conf > 0.0)
+                std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT=1 has no effect with --draft-conf %.2f (the product cutoff governs the window)\n", o.draft_conf);
+            else
+                std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT=1: the DFlash2 draft cutoff (--spec-min-p) is chosen online in [0.20, 0.80] from %.2f, one step a period of windows\n",
+                             spec_adapt.cutoff());
+        }
         int tail_cap = 0;   // LEADS.md Part Q2: the swap cap of the one STRATA_PROMPT_TAIL round (0 = none)
         // STRATA_SWAP_BUDGET_CLOCK=1 (default off; LEADS.md Part Z2): see SwapBudget::clock_fix_from_env
         static const bool sbud_clock_fix = strata::program::SwapBudget::clock_fix_from_env() && sbud.on();
@@ -19057,6 +19067,7 @@ int main(int argc, char** argv) {
             // tuning keys (setup's calibration measures settings without restarting the engine): the PCIe share of
             // the missed experts and the draft-probability floor, for this request only
             double req_pcie_frac = o.pcie_frac, req_spec_min_p = o.spec_min_p;
+            bool spec_adapt_req = false;   // STRATA_SPEC_ADAPT: this request's cutoff is the controller's
             std::string req_draft;   // draft=mtp|dflash2 (--draft auto): which drafter this request uses
             bool req_min_p_set = false;
             double req_pipe = -1.0;   // --prefill-pipe for this request (setup's calibration of a layer split)
@@ -19216,6 +19227,9 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (!req_df2 && !req_min_p_set && o.draft_mtp_min_p >= 0.0) req_spec_min_p = o.draft_mtp_min_p;
+                // STRATA_SPEC_ADAPT: a DFlash2 request without its own spec_min_p takes the controller's cutoff (the partial period of the last request is dropped)
+                spec_adapt_req = spec_adapt.on() && req_df2 && !req_min_p_set && o.draft_conf <= 0.0;
+                if (spec_adapt_req) { spec_adapt.begin_request(); req_spec_min_p = spec_adapt.cutoff(); }
                 if (req_df2 != policy_is_df2) { std::swap(policy, policy_idle); policy_is_df2 = req_df2; }
                 S_mtp = req_df2 ? S_mtp_wide : S_mtp_narrow;
                 S_look = req_df2 ? S : std::min(S, S_mtp_narrow);
@@ -23466,6 +23480,14 @@ int main(int argc, char** argv) {
                     auto msd = [](Clock::time_point a0, Clock::time_point b0) { return std::chrono::duration<double, std::milli>(b0 - a0).count(); };
                     dt_run += msd(tw0, tw1); dt_commit += msd(tw1, tw2); dt_draft += msd(tw2, tw3);
                     ++dec_windows; dec_T += merged ? 1 : T;   // a merged window's prompt rows are not decode rows
+                    if (spec_adapt_req && !merged && !from_sfx) {   // STRATA_SPEC_ADAPT: this window's own milliseconds (never the prompt) and the tokens it committed
+                        const strata::spec::AcceptCtl::Report sr = spec_adapt.window(a + 1, msd(tw0, tw3));
+                        req_spec_min_p = spec_adapt.cutoff();
+                        static int said = 0;
+                        if (sr.ev != strata::spec::AcceptCtl::Event::None && said++ < 80)
+                            std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT: draft cutoff %.2f -> %.2f (%s; %.3f tokens/ms over %d windows, held %.3f)\n", sr.from, sr.to,
+                                         sr.ev == strata::spec::AcceptCtl::Event::Trial ? "trial" : sr.ev == strata::spec::AcceptCtl::Event::Kept ? "kept" : "back", sr.rate, sr.windows, sr.held);
+                    }
                 }
                 pcie_auto_step(req_pcie_frac);   // the default share, refined from the CPU pool's speed (PcieAuto); a request's own share is left alone
                 if (adapt_pending()) {
