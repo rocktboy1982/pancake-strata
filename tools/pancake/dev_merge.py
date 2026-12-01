@@ -234,8 +234,12 @@ def cmd_pick(a) -> int:
     # a spec file a commit added under bench/specs is already in the union: drop untracked/new ones
     for f in [x for x in git("diff", "--cached", "--name-only").split("\n") if x]:
         if f.startswith("bench/specs/") or f in DOC_PATHS:
-            git("reset", "-q", "HEAD", "--", f, check=False)
-            git("checkout", "HEAD", "--", f, check=False)
+            if git("ls-tree", "--name-only", "HEAD", "--", f).strip():
+                to_head(f)
+            else:   # a spec the commit adds that the union does not hold (yet): left out of this commit, the file is removed
+                git("rm", "-q", "-f", "--cached", "--ignore-unmatch", f, check=False)
+                if (ROOT / f).exists():
+                    (ROOT / f).unlink()
     mp = dict(x.split("=") for x in (a.renumber or "").split(",") if "=" in x)
     if mp:
         repoint(mp)
