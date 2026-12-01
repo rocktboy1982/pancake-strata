@@ -468,6 +468,13 @@ bool Dflash2Drafter::bind(const WeightTable& wt, const NativeHead* head, const s
         head_rows = (int64_t) vocab.size();
     }
     if (!bind_raw(embed, hw, head->type(), head_rows, vocab, err)) return false;
+    // STRATA_DF2_HEAD_LOG=1 (default off, log only; LEADS.md Part Z2 speed work): the proof line that a draft vocabulary file reached the DFlash2 head: its rows, the bytes of
+    // the head the drafter reads each block (one GEMV over all of them for the block's 7 draft columns) and whether it is the MTP drafter's copy
+    if (const char* lg = std::getenv("STRATA_DF2_HEAD_LOG"); lg != nullptr && lg[0] == '1' && lg[1] == '\0')
+        std::fprintf(stderr, "strata dflash2: draft head over %lld %s (%.1f MiB read per block%s%s)\n", (long long) n_dvocab_,
+                     vocab.empty() ? "rows (the whole head: no vocabulary file)" : "tokens (vocabulary file)",
+                     (double) n_dvocab_ * (double) row_bytes / 1048576.0, dhead_shared_ ? ", shared with the MTP drafter's copy" : "",
+                     head_native ? ", STRATA_DF2_HEAD=native" : "");
     std::fprintf(stderr, "strata dflash2: %lld-token draft head (%.1f MiB%s), drafter %.0f MiB of VRAM (%s weights)\n", (long long) n_dvocab_,
                  (double) (n_dvocab_ * row_bytes) / 1048576.0, dhead_shared_ ? ", the MTP drafter's copy, no second one" : "", (double) vram_ / 1048576.0, q4_ ? "Q4_0" : "Q8_0");
     // the pack's selector codebooks as Q4_0 rows (tools/dflash2_pack.py --q4_0-selector; strata_control/drafting.py reads this text from the program to know it can use that pack)
