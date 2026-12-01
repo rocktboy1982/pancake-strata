@@ -11,6 +11,7 @@
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/device_hits_plan.hpp"
 #include "strata/kernels/gfx_arch.hpp"
+#include "strata/kernels/head_wide.hpp"
 #include "strata/core/verify.hpp"
 #include "strata/core/pending_cuda_error.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
@@ -850,6 +851,7 @@ Verifier::~Verifier() {
     for (cudaEvent_t e : df_join_)
         if (e) cudaEventDestroy(e);
     if (arena_) cudaFree(arena_);
+    if (head_wide_scratch_) cudaFree(head_wide_scratch_);   // STRATA_HEAD_WIDE
     if (mk_counters_) cudaFree(mk_counters_);
     if (hcount_d_) cudaFree(hcount_d_);
     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
@@ -1320,6 +1322,18 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         return false;
     }
     cudaMemset(arena_, 0, count.used);
+    // STRATA_HEAD_WIDE=1 (opt-in, the last stage only; jstamagal/Strata-gfx1030 ef00764552): its own small allocation, so the
+    // arena above is the same bytes with it off.  A failed allocation leaves the switch off for this verifier.
+    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_wide_scratch_ == nullptr &&
+        strata::kernels::head_wide_enabled() && strata::kernels::head_wide_supported(head_->type(), (int) N, (int) n_vocab_, 1)) {
+        if (cudaMalloc(&head_wide_scratch_, strata::kernels::head_wide_scratch_bytes()) != cudaSuccess) {
+            (void) cudaGetLastError();
+            head_wide_scratch_ = nullptr;
+        } else {
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_WIDE=1: the output head keeps its activations in "
+                                 "registers, the greedy pick and the finite check ride in its launch\n");
+        }
+    }
     if (hflag_out_d_ != nullptr && hcount_d_ == nullptr) {   // the overlapped split's hand-off counter
         if (cudaMalloc((void**) &hcount_d_, 64) != cudaSuccess) { err = "verify: hand-off counter allocation failed"; return false; }
         cudaMemset(hcount_d_, 0, 64);
@@ -3359,6 +3373,13 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         static const bool logits_dump = std::getenv("STRATA_LOGITS_DUMP") != nullptr;
         const bool use_bitplane = head_ != nullptr && head_->loaded() && head_->bitplane() != nullptr &&
                                   T <= 16 && (head_->type() == 8 || T >= 4) && !logits_dump;
+        // STRATA_HEAD_WIDE=1 (opt-in; jstamagal/Strata-gfx1030 ef00764552): each chunk's logits (native_mmvq's bits), its greedy
+        // picks and its non-finite flags in two launches (kernels/head_wide.hpp); the pick and flag passes after the chunks are
+        // then skipped.  Off (no scratch), or a split / bit-plane head: the head below as before.
+        const bool head_wide_win = head_wide_scratch_ != nullptr && head_ != nullptr && head_->loaded() &&
+                                   !(head_->is_split() && T <= head_->max_split_t()) && !use_bitplane &&
+                                   strata::kernels::head_wide_supported(head_->type(), (int) N, (int) n_vocab_,
+                                                                        std::min(T, kFusedGrMaxT));
       for (int h0 = 0; h0 < T; h0 += kFusedGrMaxT) {
         const int HT = std::min(T - h0, kFusedGrMaxT);   // this chunk's columns: h0 .. h0 + HT
         // S25 (STRATA_HC_Q8=1): the final mixer from the GGUF's Q8_0 projections too, through the same multi read
@@ -3439,7 +3460,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 uint32_t* const nf_dst = nan_guard_on() && m_nf_ != nullptr
                                              ? m_nf_ + (size_t) h0 * strata::kernels::kNonfiniteBlocks
                                              : nullptr;
-                if (head_->is_split() && T <= head_->max_split_t()) {
+                if (head_wide_win) {   // STRATA_HEAD_WIDE: the logits, picks and flags of this chunk
+                    strata::kernels::head_wide(head_->weights(), xq_, hl, (int) N, (int) n_vocab_, HT, head_wide_scratch_,
+                                               m_out_ + h0, nf_dst, cs);
+                } else if (head_->is_split() && T <= head_->max_split_t()) {
                     head_->run_verify_split(xq_, xil_, head_logits_, h0, HT, g_mmvq_il(), arg_scratch_, m_out_ + h0,
                                             nf_dst, cs);
                 } else if (use_bitplane && strata::kernels::vhead_bitplane_argmax(head_->bitplane(), xq_, HT, m_out_ + h0, cs,
@@ -3461,7 +3485,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         // Greedy, the default, is recorded here as before (no extra launch or sync per window). A request that
         // samples or penalizes is sampled again host-side after the replay (run()) with its own parameters and a
         // fresh draw counter: a captured sampler would bake them in and replay the same draws forever.
-        if (!head_bitplane_used_ && !(head_ != nullptr && head_->loaded() && head_->is_split() && T <= head_->max_split_t())) {
+        if (!head_bitplane_used_ && !head_wide_win && !(head_ != nullptr && head_->loaded() && head_->is_split() && T <= head_->max_split_t())) {
             if (argmax_rows_wanted()) {   // sm_80 to sm_89 (sm_7x opt-in): the pick over many blocks a row (bitwise the one-block kernel's)
                 argmax_rows(head_logits_, T, (int) n_vocab_, arg_scratch_, m_out_, cs);
             } else {

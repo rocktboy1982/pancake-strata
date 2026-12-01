@@ -58,6 +58,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/quantize_act.cu
                           src/kernels/cuda/rope.cu
                           src/kernels/cuda/sampler.cu
+                          src/kernels/cuda/head_wide.cu
                           src/kernels/cuda/s2_gemv_q8.cu
     src/kernels/cuda/s2_expert_grouped.cu
                           src/kernels/cuda/shared_expert.cu
@@ -236,6 +237,19 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     # the FP32 tiled scorer (STRATA_SELECT_SIMT=1) on HIP: FP64 gate and selections against the warp kernel at 131K
     add_test(NAME qsa_select_bench_fp32_tiled COMMAND qsa_select_bench 131072 256 3 262144)
     set_tests_properties(qsa_select_bench_fp32_tiled PROPERTIES ENVIRONMENT "STRATA_SELECT_SIMT=1")
+  endif()
+  # STRATA_HEAD_WIDE (jstamagal/Strata-gfx1030 ef00764552): the wide Q6_K head bitwise the kernels it replaces (GPU, synthetic, no model)
+  if(STRATA_BUILD_TESTS AND (STRATA_ENABLE_HIP OR STRATA_ENABLE_CUDA))
+    add_executable(head_wide_parity src/kernels/head_wide_parity.cpp)
+    if(STRATA_ENABLE_HIP)
+      set_source_files_properties(src/kernels/head_wide_parity.cpp PROPERTIES LANGUAGE HIP)
+    endif()
+    target_include_directories(head_wide_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(head_wide_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME head_wide_parity COMMAND head_wide_parity)
+    add_test(NAME head_wide_parity_tsum COMMAND head_wide_parity)
+    set_tests_properties(head_wide_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    set_tests_properties(head_wide_parity_tsum PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_TSUM=1")
   endif()
   # the same on CUDA: the tensor-core scorer (sm_80+) or the FP32 tiled one (below sm_80, and forced on any card by
   # STRATA_QSA_WARP=1 in the second test) against the warp kernel and FP64, at 32K and 131K

@@ -839,6 +839,9 @@ private:
 
     // device
     void* arena_ = nullptr;
+    // STRATA_HEAD_WIDE=1 (kernels/head_wide.hpp; jstamagal/Strata-gfx1030 ef00764552): the head, the greedy pick and the
+    // non-finite flag in two launches
+    void* head_wide_scratch_ = nullptr;        ///< the workgroups' picks (its own allocation; null: off)
     int32_t *tok_ = nullptr, *step_ = nullptr, *pos_ = nullptr, *commit_ = nullptr;
     float *ple_ = nullptr, *emb_ = nullptr, *R_ = nullptr, *mixed_ = nullptr, *bo_ = nullptr;
     float *inj_ = nullptr, *inj2_ = nullptr, *lo_ = nullptr, *rs_ = nullptr, *xn_ = nullptr;
