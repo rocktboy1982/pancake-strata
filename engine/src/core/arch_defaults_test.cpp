@@ -875,5 +875,33 @@ int main() {
         CHECK(std::strcmp(std::getenv("STRATA_PF_HCDOWN"), "1") == 0 && std::strcmp(std::getenv("STRATA_PROMPT_ATTN_IMMA"), "1") == 0);
         clear();
     }
+    {   // STRATA_OLDARM_RESTORE (include/strata/core/oldarm_restore.hpp): opt-in, discrete RDNA3 only, a switch you set is kept
+        const char* keys[] = {"STRATA_EXCHANGE_ROTATE", "STRATA_VERIFY_QDEDUP", "STRATA_FUSE_CONVAB", "STRATA_GDN_CHUNKED", "STRATA_PREFILL_CPU_SHARE",
+                              "STRATA_PREFILL_CPU_SHARE_MAX", "STRATA_STAGER_RING", "STRATA_ADAPT_OVERLAP", "STRATA_OLDARM_RESTORE"};
+        const auto clear = [&] { for (const char* k : keys) unset(k); };
+        const auto set_n = [&] { int n = 0; for (const char* k : keys) if (std::getenv(k) != nullptr && std::strcmp(k, "STRATA_OLDARM_RESTORE") != 0) ++n; return n; };
+        clear();
+        apply_arch_defaults("gfx1100");                     // unset: not one of the eight is touched
+        CHECK(set_n() == 0);
+        put("STRATA_OLDARM_RESTORE", "0");
+        apply_arch_defaults("gfx1100");
+        CHECK(set_n() == 0);
+        put("STRATA_OLDARM_RESTORE", "2");
+        apply_arch_defaults("gfx1151", true);              // an iGPU: ignored with a line
+        CHECK(set_n() == 0);
+        apply_arch_defaults("gfx1201");
+        CHECK(set_n() == 0);
+        put("STRATA_OLDARM_RESTORE", "1");
+        put("STRATA_FUSE_CONVAB", "0");                     // the user's own value wins
+        apply_arch_defaults("gfx1100");
+        CHECK(set_n() == 3);
+        CHECK(std::strcmp(std::getenv("STRATA_FUSE_CONVAB"), "0") == 0);
+        CHECK(std::getenv("STRATA_GDN_CHUNKED") == nullptr);   // level 1 stops short of the five level 2 keys
+        put("STRATA_OLDARM_RESTORE", "2");
+        apply_arch_defaults("gfx1100");
+        CHECK(set_n() == 8);
+        CHECK(std::strcmp(std::getenv("STRATA_PREFILL_CPU_SHARE"), "0.6") == 0 && std::strcmp(std::getenv("STRATA_STAGER_RING"), "64") == 0);
+        clear();
+    }
     return fails ? 1 : 0;
 }

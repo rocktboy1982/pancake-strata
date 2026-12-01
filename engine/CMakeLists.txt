@@ -551,6 +551,11 @@ if(STRATA_BUILD_TESTS)
   add_executable(cu_mask_test tests/core/cu_mask_test.cpp)
   target_include_directories(cu_mask_test PRIVATE include)
   add_test(NAME cu_mask_test COMMAND cu_mask_test)
+  # MOD_PLAN old wins hunt: STRATA_OLDARM_RESTORE, the level parse and the switch table (header-only, no GPU)
+  add_executable(oldarm_restore_test tests/core/oldarm_restore_test.cpp)
+  target_include_directories(oldarm_restore_test PRIVATE include)
+  add_test(NAME oldarm_restore_test COMMAND oldarm_restore_test)
+
 
   # the prompt planner's host-memory model (#2824): header-only, no GPU
   add_executable(prefill_plan_test tests/program/prefill_plan_test.cpp)
