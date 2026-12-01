@@ -1,4 +1,4 @@
-"""STRATA_STARTUP_WARM (opt-in, default off; MOD_PLAN.md "Prefill regression hunt", TEST_LEDGER.md T-1758 ff.).
+"""STRATA_STARTUP_WARM (opt-in, default off; MOD_PLAN.md "Prefill regression hunt", TEST_LEDGER.md T-1760 ff.).
 
 Why: on the 5950X box the FIRST long64k request after an engine start read about 15% slower than the next two (2280 / 2204 / 2285
 against 2680 tok/s), with and without a pre-read pack, and the first edit request decoded about 20% slower; when short and edit ran
