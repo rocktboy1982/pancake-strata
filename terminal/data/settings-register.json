@@ -2196,6 +2196,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_AUX_CU_MASK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1345,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless set (LEADS.md Part T T17): hex CU mask (bit i = CU i, up to 96 bits) for the side streams of the decode window (hipExtStreamCreateWithCUMask), HIP only; unset: the streams are made as before. [engine/src/core/verify.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_AUX_STAGER",
    "backends": [
     "cuda-hip"

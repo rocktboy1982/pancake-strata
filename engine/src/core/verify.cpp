@@ -16,6 +16,7 @@
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
+#include "strata/core/cu_mask.hpp"        // STRATA_AUX_CU_MASK (LEADS.md Part T T17)
 #include "strata/core/window_evict.hpp"
 #include "strata/core/expert_nibble.hpp"
 #include "strata/core/pin_budget.hpp"
@@ -1374,7 +1375,10 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
                             gp_hi, gp_mid, gp_lo);
     // STRATA_PIPED_CONCURRENT=1 (opt-in): a prompt can run on the same GPU while the batch windows run, so the windows'
     // streams get the device's highest priority (HIP: the default priority, as the drafter's)
-    auto make_stream = [&](cudaStream_t* s, int gp = 0) -> cudaError_t {
+    // STRATA_AUX_CU_MASK (opt-in, default off; HIP only; include/strata/core/cu_mask.hpp): the side streams (aux = true: cs_, sh_cs_, side_, side2_; not the
+    // copy stream) are created with a CU mask, so the kernels beside the main stream can only occupy those CUs.  Unset / zero / malformed: made as before.
+    static const std::vector<uint32_t> aux_cu_mask = strata::core::parse_cu_mask(std::getenv("STRATA_AUX_CU_MASK"));
+    auto make_stream = [&](cudaStream_t* s, int gp = 0, bool aux = false) -> cudaError_t {
 #if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
         static const bool hi = [] {   // (STRATA_PIPED_CONCURRENT_PRIO=0: the default priority)
             const char* v = std::getenv("STRATA_PIPED_CONCURRENT");
@@ -1394,6 +1398,20 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         }
 #else
         (void) gp;
+#endif
+#if defined(STRATA_USE_HIP)
+        if (aux && !aux_cu_mask.empty()) {
+            if (hipExtStreamCreateWithCUMask(s, (uint32_t) aux_cu_mask.size(), aux_cu_mask.data()) == hipSuccess) {
+                static std::atomic<bool> told{false};
+                if (!told.exchange(true))
+                    std::fprintf(stderr, "strata verify: STRATA_AUX_CU_MASK: the side streams run on %d CUs (mask words %zu, first %08x)\n",
+                                 strata::core::cu_mask_count(aux_cu_mask), aux_cu_mask.size(), aux_cu_mask[0]);
+                return cudaSuccess;
+            }
+            (void) hipGetLastError();   // the mask was refused: the stream is made without it
+        }
+#else
+        (void) aux;
 #endif
         return cudaStreamCreateWithFlags(s, cudaStreamNonBlocking);
     };
@@ -1415,8 +1433,8 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         return false;
     }
     if (ext_stream_ != nullptr) cs_ = ext_stream_;   // set_stream (pipelined windows): the stage's shared stream
-    else if (make_stream(&cs_, gp_mid) != cudaSuccess) cs_ = nullptr;
-    if (cs_ == nullptr || make_stream(&sh_cs_, gp_lo) != cudaSuccess) {
+    else if (make_stream(&cs_, gp_mid, true) != cudaSuccess) cs_ = nullptr;
+    if (cs_ == nullptr || make_stream(&sh_cs_, gp_lo, true) != cudaSuccess) {
         err = "verify: stream create failed";
         return false;
     }
@@ -1467,10 +1485,10 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
             strata::dispatch::note("init: all-resident graph declined: STRATA_VERIFY_ALL_RESIDENT=0");
     }
     if (g_side_mixer() > 0 &&
-        ((gprio ? make_stream(&side_, gp_hi) : cudaStreamCreateWithFlags(&side_, cudaStreamNonBlocking)) != cudaSuccess ||
+        (((gprio || !aux_cu_mask.empty()) ? make_stream(&side_, gp_hi, true) : cudaStreamCreateWithFlags(&side_, cudaStreamNonBlocking)) != cudaSuccess ||
         cudaEventCreateWithFlags(&mfork_, cudaEventDisableTiming) != cudaSuccess ||
         cudaEventCreateWithFlags(&mjoin_, cudaEventDisableTiming) != cudaSuccess ||
-        (gprio ? make_stream(&side2_, gp_mid) : cudaStreamCreateWithFlags(&side2_, cudaStreamNonBlocking)) != cudaSuccess ||
+        ((gprio || !aux_cu_mask.empty()) ? make_stream(&side2_, gp_mid, true) : cudaStreamCreateWithFlags(&side2_, cudaStreamNonBlocking)) != cudaSuccess ||
         cudaEventCreateWithFlags(&pfork_, cudaEventDisableTiming) != cudaSuccess ||
         cudaEventCreateWithFlags(&pjoin_, cudaEventDisableTiming) != cudaSuccess)) {
         err = "verify: the mixer branch's stream / events could not be created";

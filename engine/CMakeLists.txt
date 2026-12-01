@@ -541,6 +541,10 @@ if(STRATA_BUILD_TESTS)
   add_executable(prefill_restore_test tests/prefill/prefill_restore_test.cpp)
   target_include_directories(prefill_restore_test PRIVATE include)
   add_test(NAME prefill_restore_test COMMAND prefill_restore_test)
+  # LEADS.md Part T T17: STRATA_AUX_CU_MASK parsing (header-only, no GPU)
+  add_executable(cu_mask_test tests/core/cu_mask_test.cpp)
+  target_include_directories(cu_mask_test PRIVATE include)
+  add_test(NAME cu_mask_test COMMAND cu_mask_test)
 
   # the prompt planner's host-memory model (#2824): header-only, no GPU
   add_executable(prefill_plan_test tests/program/prefill_plan_test.cpp)
