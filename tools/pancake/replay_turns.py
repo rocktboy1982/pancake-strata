@@ -734,6 +734,8 @@ def run_arm(arm, rep, cfg_path, plan, counter, corpus, a, out_dir, sampling):
                        wall_s=res["wall_s"], finish=res["finish"], cache=eng["events"], evictions=eng["evictions"],
                        engine_lines=len(eng["prompt_lines"]), avail_gib=round((meminfo_avail() or 0) / 2**30, 1),
                        cold_reread=cold_reread(e["kind"], e["first"], prompt, reused))
+            row['reply'] = [res['reasoning'], res['content']]
+            row['reply_sha'] = hashlib.sha1(((res['reasoning'] or '') + '|' + (res['content'] or '')).encode()).hexdigest()[:12]
             rows.append(row)
             if len(rows) == 1:
                 print(f"  conversation cache: {budget_line()}", flush=True)
@@ -938,6 +940,7 @@ def main():
                                                       "spec replay.shared_system, else 0 = each its own, as before; "
                                                       "needed to see MOD_PLAN A15's park TTL)")
     ap.add_argument("--start-s", type=float, default=90, help="s per server start, for the duration estimate")
+    ap.add_argument("--first", type=int, help="keep only the first N requests of the plan (a short canary replay)")
     ap.add_argument("--dry-run", action="store_true", help="build and print the plan; no server")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--timeout", type=float, default=1800)
@@ -1002,6 +1005,8 @@ def main():
         for e in plan:
             e["target"] = max(16, round(e["target"] * a.scale))
             e["max_new"] = max(1, round(e["max_new"] * a.scale))
+    if a.first:
+        plan = plan[:a.first]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     json.dump({"label": label, "arms": arms, "reps": reps, "plan": plan}, open(out / "plan.json", "w"), indent=1)
