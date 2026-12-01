@@ -1,0 +1,59 @@
+{
+ "note": "Pick specs for tools/pancake/dev_merge.py run NAME (2026-12-01). Shas are the branch heads of that day; a branch that moved needs its list refreshed (git log --reverse --no-merges <consolidated>..<branch>). 'renumber' is the ledger renumbering of ledger_merge.py --print-map for the final union and is regenerated at the real union; 'ref' is the branch the register entries are read from. Order inside a branch matters (the same files). Nothing here is a winner decision: the coordinator names the winners.",
+ "picks": {
+  "ok-flags": {"ref": "origin/port/v0223-consolidated", "commits": ["981a76dba"], "names": ["STRATA_PROMPT_TAIL", "STRATA_PROMPT_TAIL_W", "STRATA_ADAPT_SWAPS_AUTO"]},
+  "gr-down-pf": {"ref": "origin/port/v0223-consolidated", "commits": ["f9c56e147"], "names": ["STRATA_GR_DOWN_PF"]},
+  "msg-ckpt-tail": {"ref": "origin/port/v0223-consolidated", "commits": ["9a9f8216e"], "names": ["STRATA_MSG_CKPT_TAIL"], "cmake_keep": ["message_cut_test"]},
+  "replay-infra": {"ref": "origin/port/v0223-consolidated", "commits": ["609d4ccc6", "86418055a"]},
+  "draft-vocab": {"ref": "origin/port/v0223-consolidated", "commits": ["fc472c1cc"]},
+  "cache-stats": {"ref": "origin/port/v0223-consolidated", "commits": ["1c4cb37dd"], "names": ["STRATA_CACHE_STATS"], "cmake_keep": ["cache_stats_test"],
+                  "drop": ["engine/include/strata/core/conversation_buffer.hpp", "engine/src/core/conversation_buffer_pin_test.cpp", "engine/src/core/conversation_snapshot.cpp",
+                           "engine/include/strata/kernels/q36_requant.hpp", "engine/tests/prefill/q36_requant_test.cpp", "engine/src/qwen35/q36_engine.cu"],
+                  "message": "[Engine] STRATA_CACHE_STATS (LEADS.md Y3, liedwardtw 74fd8f4b00): park and restore lines also say MB and GB/s, log only, default off (from port/v0223-leads-coder d32c03cbb; the Y1 snapshot pin and X23 requant parts of that commit are not merged: INERT / untested)"},
+  "ctest-registrations": {"ref": "origin/port/v0223-consolidated", "commits": ["6afa80458"]},
+  "hipc-tools": {"ref": "origin/port/v0223-consolidated", "commits": ["1aaa1cbb9"]},
+
+  "cpukern-iq2xs": {"ref": "origin/port/v0223-cpukern", "commits": ["97d356e4d"], "names": ["STRATA_IQ2XS_SCTAB", "STRATA_IQ2XS_GUPAIR"], "cmake_keep": ["iq_avx2_parity"]},
+  "cpukern-silu-vexp": {"ref": "origin/port/v0223-cpukern", "commits": ["1969ea7d1"], "names": ["STRATA_IQ_SILU_VEXP"], "cmake_keep": ["iq_avx2_parity"],
+                        "renumber": {"T-1772": "T-1869", "T-1773": "T-1870"}, "message": "after cpukern-iq2xs (same files); lossy-small, not bitwise"},
+  "cpukern-adapt-kmiss": {"ref": "origin/port/v0223-cpukern", "commits": ["2231282db"], "names": ["STRATA_ADAPT_KMISS"], "cmake_keep": ["kmiss_tier_test"],
+                          "renumber": {"T-1772": "T-1869", "T-1773": "T-1870"}},
+
+  "defer-verify-cpu": {"ref": "origin/port/v0223-defer", "commits": ["eab503826", "824a91071"],
+                       "names": ["STRATA_VERIFY_DEFER_CPU", "STRATA_VERIFY_DEFER_CHECK", "STRATA_VERIFY_DEFER_CPU_BELOW", "STRATA_VERIFY_DEFER_CPU_TOP", "STRATA_VERIFY_DEFER_CPU_FOLD"],
+                       "cmake_keep": ["defer_fold_parity", "defer_rank_test"], "message": "[Engine] STRATA_VERIFY_DEFER_CPU (+ _CHECK, _BELOW, _TOP, _FOLD): expert deferral on v0.2.23, default off, lossy (from port/v0223-defer eab503826, 824a91071)"},
+
+  "speed-swap-budget-clock": {"ref": "origin/port/v0223-speed", "commits": ["5fd0d1d5c"], "names": ["STRATA_SWAP_BUDGET_CLOCK", "STRATA_DF2_HEAD_LOG"], "renumber": {"T-1758": "T-1864"}},
+  "speed-spec-adapt": {"ref": "origin/port/v0223-speed", "commits": ["ef77c6d42"], "names": ["STRATA_SPEC_ADAPT", "STRATA_SPEC_ADAPT_PERIOD", "STRATA_SPEC_ADAPT_TOL"],
+                       "cmake_keep": ["accept_ctl_test", "spec_adapt_replay"], "renumber": {"T-1758": "T-1864"}},
+  "speed-df2-microcuts": {"ref": "origin/port/v0223-speed", "commits": ["3ad169362"], "names": ["STRATA_DF2_TOPK_REG", "STRATA_DF2_SELQ_REUSE"], "cmake_keep": ["dflash2_small_bench"]},
+  "speed-df2-gemm-ncols": {"ref": "origin/port/v0223-speed", "commits": ["1657f0352"], "names": ["STRATA_DF2_GEMM_NCOLS"]},
+  "speed-df2-ring-f16": {"ref": "origin/port/v0223-speed", "commits": ["4b340a152"], "names": ["STRATA_DF2_RING_F16"]},
+  "speed-hybrid-prefix": {"ref": "origin/port/v0223-speed", "commits": ["3b290805c"], "message": "[Engine] --dflash-mtp-prefix N: MTP-prefixed DFlash2 under --draft auto (default off) (from port/v0223-speed 3b290805c)"},
+  "speed-spec-trace-tool": {"ref": "origin/port/v0223-speed", "commits": ["a864cd99e"]},
+  "speed-abtest-shared-start": {"ref": "origin/port/v0223-speed", "commits": ["69d3cba1c"]},
+
+  "prefill-restore-warm": {"ref": "origin/port/v0223-prefill", "commits": ["a850f93ac", "4148993c3"],
+                           "names": ["STRATA_PREFILL_RESTORE", "STRATA_HIPBLASLT_WARN_MISSING", "STRATA_HIPBLASLT_WARM"], "cmake_keep": ["prefill_restore_test", "arch_defaults_test"],
+                           "renumber": {"T-1760": "T-1865", "T-1761": "T-1866", "T-1762": "T-1867", "T-1763": "T-1868"}},
+  "prefill-box-stages": {"ref": "origin/port/v0223-prefill", "commits": ["806470d11", "279912228"]},
+  "prefill-hipblaslt-heuristic": {"ref": "origin/port/v0223-prefill", "commits": ["0d05f5975"], "names": ["STRATA_HIPBLASLT_HEURISTIC"]},
+  "prefill-hip-build-options": {"ref": "origin/port/v0223-prefill", "commits": ["608fb53df"], "cmake_keep": ["hip_flag_options", "strata_hip_flags"]},
+  "prefill-aux-cu-mask": {"ref": "origin/port/v0223-prefill", "commits": ["e49e2754e"], "names": ["STRATA_AUX_CU_MASK"], "cmake_keep": ["cu_mask_test"]},
+
+  "bandwidth-kit": {"ref": "origin/port/v0223-bandwidth", "commits": ["be69da960", "a1a5ebe44"], "cmake_keep": ["bw_iq_rows"]},
+  "bandwidth-pool-static-rows": {"ref": "origin/port/v0223-bandwidth", "commits": ["08cfb825d"], "names": ["STRATA_POOL_STATIC_ROWS"], "cmake_keep": ["pool_static_rows_test"]},
+
+  "pipeline-req-timeline": {"ref": "origin/port/v0223-pipeline", "commits": ["58234446a", "0380811ce", "0af514c01"], "names": ["STRATA_REQ_TIMELINE", "STRATA_IDLE_ADAPT_DRAIN"],
+                            "cmake_keep": ["idle_drain_test", "req_timeline_test"]},
+
+  "parallel-aux-cpus": {"ref": "origin/port/v0223-parallel", "commits": ["34d566b74"]},
+
+  "product-audit-fixes": {"ref": "origin/port/v0223-product-audit", "commits": ["55577de44"],
+                          "message": "[Other] two defect fixes (engine stdin writes under the write lock and a gone pipe is EngineDied; an engine log at its limit is set aside before a start) unconditional, plus STRATA_SERVER_CPUS (default off) (from port/v0223-product-audit 55577de44)"},
+  "product-audit-comm-kit": {"ref": "origin/port/v0223-product-audit", "commits": ["3e99e87a0"]},
+
+  "ktune-topk": {"ref": "origin/port/v0223-kernel-tuning", "commits": ["e708a9409"], "names": ["STRATA_KTUNE_TOPK"], "renumber": {"T-1862": "T-1871"}},
+  "ktune-scores": {"ref": "origin/port/v0223-kernel-tuning", "commits": ["36f35a228"], "names": ["STRATA_KTUNE_SCORES"], "renumber": {"T-1862": "T-1871"}}
+ }
+}

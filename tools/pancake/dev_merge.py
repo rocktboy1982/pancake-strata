@@ -7,6 +7,8 @@ the switches that WON, each in its own commit, default off.  The code of losers 
     python tools/pancake/dev_merge.py init  --base origin/port/v0223 --docs-from origin/dev-prep --branch dev [--dry-run]
     python tools/pancake/dev_merge.py pick  --switch NAME --commits SHA[,SHA...] [--names STRATA_X,STRATA_Y] [--ref REF] [--message TEXT]
                                              [--cmake-keep KEY,KEY] [--extra-doc PATH,...] [--dry-run]
+    python tools/pancake/dev_merge.py run NAME [--fast] [--dry-run]   one pick from tools/pancake/dev_picks.json (`run list` shows them)
+    python tools/pancake/dev_merge.py finish                          after `--fast` picks: archived_specs.json + baseline, one commit
     python tools/pancake/dev_merge.py status                       what the branch holds against the base and against a source ref
 
 pick: applies the commits with `git cherry-pick -n` (no commit yet), then
@@ -31,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC_PATHS = ["MOD_PLAN.md", "LEADS.md", "TEST_LEDGER.md", "README.md", "plan.html", "bench/specs", "tools/pancake/doc_check_baseline.json"]
-INFRA_PATHS = ["tools/pancake/ledger_merge.py", "tools/pancake/test_ledger_merge.py", "tools/pancake/spec_lint.py", "tools/pancake/dev_merge.py"]
+INFRA_PATHS = ["tools/pancake/ledger_merge.py", "tools/pancake/test_ledger_merge.py", "tools/pancake/spec_lint.py", "tools/pancake/dev_merge.py", "tools/pancake/dev_picks.json"]
 REGISTER = "terminal/data/settings-register.json"
 TRAILER = "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
@@ -62,6 +64,11 @@ def cmd_init(a) -> int:
     git("checkout", "-q", "-B", a.branch, a.base)
     paths = DOC_PATHS + INFRA_PATHS
     git("checkout", a.docs_from, "--", *paths)
+    # raw results of the v0.2.23 line (ledger rows name them); the old line's results stay behind the archive tag of port/rdna3-decode
+    for r in [x for x in a.results_from.split(",") if x]:
+        if git("ls-tree", "-r", "--name-only", r, "--", "bench/results").strip():
+            git("checkout", r, "--", "bench/results")
+            git("add", "-A", "bench/results")
     # files the docs-from branch deleted from bench/specs do not exist on the base either; nothing to remove
     msg = (f"[Docs] dev: documentation of every v0.2.23 branch (union, branch dev-prep) on the v0.2.23 base; switches are merged one commit each after this\n\n{TRAILER}\n")
     git("add", "-A", *paths)
@@ -165,6 +172,16 @@ def cmd_pick(a) -> int:
         for f in stuck:
             print("  ", f)
         return 2
+    # paths of the commit that belong to a switch that is NOT wanted (a commit that carries two leads): back to the branch's own state, or deleted when new
+    for d in [x for x in (a.drop or "").split(",") if x]:
+        in_head = bool(git("ls-tree", "--name-only", "HEAD", "--", d).strip())
+        if in_head:
+            git("checkout", "HEAD", "--", d)
+        else:
+            git("rm", "-q", "-f", "--cached", "--ignore-unmatch", d, check=False)
+            fp = ROOT / d
+            if fp.exists():
+                fp.unlink()
     # documentation paths: the branch's own union text
     for d in DOC_PATHS:
         if (ROOT / d).exists():
@@ -181,9 +198,10 @@ def cmd_pick(a) -> int:
         register_take(names, a.ref)
         py("tools/settings_register.py", "--docs")
         git("add", REGISTER, "docs/SETTINGS.md", check=False)
-    py("tools/pancake/ledger_merge.py", "--write-archived")
-    py("tools/pancake/doc_check.py", "--prune")
-    git("add", "-A", "bench/specs/archived_specs.json", "tools/pancake/doc_check_baseline.json")
+    if not a.fast:
+        py("tools/pancake/ledger_merge.py", "--write-archived")
+        py("tools/pancake/doc_check.py", "--prune")
+        git("add", "-A", "bench/specs/archived_specs.json", "tools/pancake/doc_check_baseline.json")
     staged = [x for x in git("diff", "--cached", "--name-only").split("\n") if x]
     print(f"pick {a.switch}: {len(staged)} files staged")
     for f in staged[:60]:
@@ -202,6 +220,33 @@ def cmd_pick(a) -> int:
     return 0
 
 
+def cmd_finish(a) -> int:
+    """After a series of `pick --fast`: regenerate archived_specs.json, prune the doc-check baseline, commit both."""
+    py("tools/pancake/ledger_merge.py", "--write-archived")
+    py("tools/pancake/doc_check.py", "--prune")
+    git("add", "-A", "bench/specs/archived_specs.json", "tools/pancake/doc_check_baseline.json")
+    if [x for x in git("diff", "--cached", "--name-only").split("\n") if x]:
+        git("commit", "-q", "-m", f"[Docs] dev: archived_specs.json regenerated, doc-check baseline pruned\n\n{TRAILER}\n")
+        print("committed", git("rev-parse", "--short", "HEAD").strip())
+    else:
+        print("nothing to commit")
+    return 0
+
+
+def cmd_run(a) -> int:
+    """`run NAME`: one pick from tools/pancake/dev_picks.json (switch, commits, register names, cmake keys, renumber map, source ref)."""
+    specs = json.loads((ROOT / "tools" / "pancake" / "dev_picks.json").read_text(encoding="utf-8"))["picks"]
+    if a.name == "list":
+        for k, v in specs.items():
+            print(f"{k:34s} {v['ref'].split('/')[-1]:22s} {','.join(v['commits'])}")
+        return 0
+    s = specs[a.name]
+    ns = argparse.Namespace(switch=a.name, commits=",".join(s["commits"]), names=",".join(s.get("names", [])), ref=s["ref"], message=s.get("message", ""),
+                            cmake_keep=",".join(s.get("cmake_keep", [])), renumber=",".join(f"{k}={v}" for k, v in s.get("renumber", {}).items()),
+                            fast=a.fast, cont=False, dry_run=a.dry_run, drop=",".join(s.get("drop", [])))
+    return cmd_pick(ns)
+
+
 def cmd_status(a) -> int:
     print("branch", git("rev-parse", "--abbrev-ref", "HEAD").strip(), git("rev-parse", "--short", "HEAD").strip())
     print(git("log", "--oneline", "-n", "40"))
@@ -215,6 +260,8 @@ def main(argv=None) -> int:
     i.add_argument("--base", default="origin/port/v0223")
     i.add_argument("--docs-from", default="origin/dev-prep")
     i.add_argument("--branch", default="dev")
+    i.add_argument("--results-from", default="origin/port/v0223-leads,origin/port/v0223-leads-coder-x16fix,origin/port/v0223-leads-coder-box",
+                   help="refs whose bench/results (v0.2.23 line only) go into dev, comma separated")
     i.add_argument("--dry-run", action="store_true")
     p = sp.add_parser("pick")
     p.add_argument("--switch", required=True)
@@ -224,11 +271,18 @@ def main(argv=None) -> int:
     p.add_argument("--message", default="")
     p.add_argument("--cmake-keep", default="")
     p.add_argument("--renumber", default="", help="T-old=T-new,... : re-point these ledger ids on the lines the commits add (ledger_merge.py --print-map REF shows the map)")
+    p.add_argument("--drop", default="", help="paths of the commits to leave out (comma separated)")
+    p.add_argument("--fast", action="store_true", help="skip the spec_lint run that regenerates archived_specs.json (about 3 min); run `finish` after the last pick")
     p.add_argument("--continue", dest="cont", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     sp.add_parser("status")
+    sp.add_parser("finish")
+    r = sp.add_parser("run")
+    r.add_argument("name", help="a key of tools/pancake/dev_picks.json, or `list`")
+    r.add_argument("--fast", action="store_true")
+    r.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
-    return {"init": cmd_init, "pick": cmd_pick, "status": cmd_status}[a.cmd](a)
+    return {"init": cmd_init, "pick": cmd_pick, "status": cmd_status, "finish": cmd_finish, "run": cmd_run}[a.cmd](a)
 
 
 if __name__ == "__main__":
