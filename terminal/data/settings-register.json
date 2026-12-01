@@ -24998,6 +24998,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_KTUNE_SCORES",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 2368,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "Launches block_scores_multi_lean_kernel (no per-sequence rows struct: no scratch) instead of block_scores_multi_kernel; same bits. Screen: bench/specs/951. [TEST_LEDGER.md T-1862]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_KTUNE_TOPK",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_select.cu",
+     "line": 3256,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "Launches block_topk_reg_lean_kernel (32-bit indices, no break chains: no spills) instead of block_topk_reg_kernel; same ids. Screen: bench/specs/950. [TEST_LEDGER.md T-1862]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_KVA",
    "backends": [
     "cuda-hip"
