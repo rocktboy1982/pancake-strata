@@ -101,6 +101,8 @@ std::string variant_name(int v) {
     std::string s;
     if (v & cpu::kIq256Gather) s += "gather";
     if (v & cpu::kIq256Vnni) s += s.empty() ? "vnni" : "+vnni";
+    if (v & cpu::kIq256Sctab) s += s.empty() ? "sctab" : "+sctab";
+    if (v & cpu::kIq256Gupair) s += s.empty() ? "gupair" : "+gupair";
     return s;
 }
 #endif
