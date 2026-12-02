@@ -103,6 +103,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_CONVERSATION_DISK_KEY_ENV` | text | NVIDIA and AMD | - |
 | `STRATA_COPY_ENGINE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_COPY_HIP_PRIO` | number | NVIDIA and AMD | - |
+| `STRATA_CPU_IQ3S_MULTIROW` | text | NVIDIA and AMD | - |
 | `STRATA_CPU_REDUCE_MISS` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CPU_REDUCE_WAIT_MS` | number | NVIDIA and AMD | - |
 | `STRATA_CUDA_PEER_P2P` | number | NVIDIA and AMD | - |

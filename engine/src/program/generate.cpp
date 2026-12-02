@@ -151,6 +151,7 @@
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/adapt_cost_guard.hpp"   // STRATA_ADAPT_COST_GUARD (code lead A, default off)
 #include "strata/program/place_score.hpp"   // STRATA_ADAPT_PLACE (code lead C, default off)
+#include "strata/kernels/cpu/iq_avx2.hpp"   // STRATA_CPU_IQ3S_MULTIROW (code lead D, default off): the proof line and the per-request counters
 #include "strata/program/draft_route.hpp"   // --draft-rule route (a request without draft= is routed by its prompt size and what each drafter did)
 #include "strata/program/req_timeline.hpp"   // STRATA_REQ_TIMELINE (request-path timeline, log only)
 #include "strata/program/idle_drain.hpp"   // STRATA_IDLE_ADAPT_DRAIN (the adaptive round in flight lands while idle)
@@ -16136,6 +16137,13 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "strata serve: STRATA_ADAPT_PLACE=%d: the adaptive tier's swaps are kept only when (candidate score - victim score) x %.0f windows beats the copy cost (H2D %.0f us, plus D2H %.0f + commit %.0f us for a victim without a RAM copy) and the candidate beats the victim by x%.2f (score = hits/window x %.0f us per CPU evaluation, scaled by the blob size); clean victims first among equals; %s; one line per request\n",
                          place_cfg.mode, place_cfg.horizon, place_cfg.h2d_us, place_cfg.d2h_us, place_cfg.commit_us, place_cfg.hyst, place_cfg.cpu_us,
                          place_cfg.mode == 2 ? "in every mode" : "in the resident RAM mode only (the arena is left as it is)");
+        // STRATA_CPU_IQ3S_MULTIROW=1|2 (default off; iq_avx2.hpp): the CPU pool's IQ3_S / IQ3_XXS gate/up rows decode each block once for every token of the window
+        const int mr_mode = strata::kernels::cpu::iq3s_mr_mode();
+        strata::kernels::cpu::Iq3sMrCounters mr_from;   // the counters at this request's start
+        if (mr_mode > 0)
+            std::fprintf(stderr, "strata serve: STRATA_CPU_IQ3S_MULTIROW=%d: the CPU pool's IQ3_S / IQ3_XXS gate/up rows (AVX-2, no AVX-512) decode each 256-value block once into a scratch and apply it to all the tokens of the window (the u8 form from 3 tokens), bit for bit the multi-token rows%s; a lone token %s; one line per request\n",
+                         mr_mode, mr_mode == 2 ? " and, for one token, ggml's AVX2 dot where that is the exact one" : "",
+                         mr_mode == 2 ? "takes it in ggml's float order where ggml-cpu's dot is the exact AVX2 one" : "stays on ggml-cpu's dot");
         const auto place_live = [&]() { return place_cfg.mode == 2 || (place_cfg.mode == 1 && src.complement_ready()); };
         // the hook: `swaps` (struct with layer / in / out) is filtered and ranked in place; `usage` is the counts the choice used
         const auto place_filter = [&](auto& swaps, const float* usage) {
@@ -23038,6 +23046,7 @@ int main(int argc, char** argv) {
             if (sbud_clock_fix) sbud.pause();        // STRATA_SWAP_BUDGET_CLOCK: the idle time and this prompt's read are not decode windows
             if (cgd.on()) cgd.request_begin();       // STRATA_ADAPT_COST_GUARD: this request's totals
             if (place_cfg.mode > 0) place_req = {};   // STRATA_ADAPT_PLACE: this request's totals
+            if (mr_mode > 0) mr_from = strata::kernels::cpu::iq3s_mr_counters();   // STRATA_CPU_IQ3S_MULTIROW: this request's counters start here
             tr("prompt start", n - 1);
             // spec 1031: the request's context for the adaptive tiers' gates starts at its prompt length; counters are per request
             strata::core::ctx_gate_set_pos(n);
@@ -25353,6 +25362,10 @@ int main(int argc, char** argv) {
                                                                    cgd.request_cost_pw(), cgd.request_share()).c_str());
             if (place_cfg.mode > 0 && place_req.candidates > 0)   // STRATA_ADAPT_PLACE: one line per request
                 std::fprintf(stderr, "strata serve: %s\n", strata::program::place::line(place_req).c_str());
+            if (mr_mode > 0) {   // STRATA_CPU_IQ3S_MULTIROW: one line per request (nothing when no IQ3 expert ran on the CPU)
+                char mr_buf[512];
+                if (strata::kernels::cpu::iq3s_mr_line(mr_buf, sizeof mr_buf, mr_from) > 0) std::fprintf(stderr, "strata serve: %s\n", mr_buf);
+            }
             if (dec_timing && dec_windows > 0) {
                 const DecSnap d1 = dec_snap();
                 const double w = (double) dec_windows, L = (double) g.n_layers;
