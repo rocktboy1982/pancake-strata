@@ -52,5 +52,56 @@ class DraftingDefault(unittest.TestCase):
         self.assertEqual(inkling_kind.drafter_args(cfg, {"drafter": "dspark", "spec_opts": "1"}), ["--draft", "off"])
 
 
+class DsparkOptIn(unittest.TestCase):
+    """STRATA_INK_DSPARK (LEADS.md Y5): default off = the DFlash 2 rule untouched; on = `--draft on --dspark <file>` with the file found beside the model or named."""
+
+    def _cfg(self, td):
+        return {"arch": "inkling2_loop", "args": ["--native", str(Path(td) / "m.strata")]}
+
+    def test_off_by_default_and_for_the_off_words(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / inkling_family.MTP_FILE).write_bytes(b"x")
+            cfg = self._cfg(td)
+            for val in (None, "", "0", "off", "false", "none"):
+                self.assertIsNone(inkling_kind.dspark_optin(cfg, {} if val is None else {"STRATA_INK_DSPARK": val}), val)
+            with mock.patch.dict("os.environ", {"STRATA_INK_DSPARK": ""}):
+                args = inkling_kind.engine_args(cfg, announce=False)
+            self.assertNotIn("--dspark", args)
+            self.assertEqual(args[args.index("--draft") + 1], "off")        # the default path: no sidecar, no drafter
+
+    def test_on_finds_the_file_beside_the_model_and_a_path_wins(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self._cfg(td)
+            self.assertIsNone(inkling_kind.dspark_optin(cfg, {"STRATA_INK_DSPARK": "1"}))          # nothing beside the model
+            mtp = Path(td) / inkling_family.MTP_FILE
+            mtp.write_bytes(b"x")
+            self.assertEqual(inkling_kind.dspark_optin(cfg, {"STRATA_INK_DSPARK": "1"}), mtp)
+            self.assertEqual(inkling_kind.dspark_optin(cfg, {"STRATA_INK_DSPARK": "on"}), mtp)
+            q8 = Path(td) / inkling_family.DSPARK_GGUF_FILE
+            q8.write_bytes(b"x")
+            self.assertEqual(inkling_kind.dspark_optin(cfg, {"STRATA_INK_DSPARK": "true"}), mtp)   # the original file first
+            self.assertEqual(inkling_kind.dspark_optin(cfg, {"STRATA_INK_DSPARK": str(q8)}), q8)
+            self.assertIsNone(inkling_kind.dspark_optin(cfg, {"STRATA_INK_DSPARK": str(Path(td) / "missing.bin")}))
+
+    def test_engine_args_carry_the_drafter_and_keep_an_explicit_choice(self):
+        with tempfile.TemporaryDirectory() as td:
+            q8 = Path(td) / inkling_family.DSPARK_GGUF_FILE
+            q8.write_bytes(b"x")
+            cfg = self._cfg(td)
+            with mock.patch.dict("os.environ", {"STRATA_INK_DSPARK": "1"}):
+                args = inkling_kind.engine_args(cfg, announce=False)
+                self.assertEqual(args[args.index("--draft") + 1], "on")
+                self.assertEqual(args[args.index("--dspark") + 1], str(q8))
+                # a run config that already names a drafting mode or a drafter file is not overridden
+                own = inkling_kind.engine_args({**cfg, "args": cfg["args"] + ["--draft", "off"]}, announce=False)
+                self.assertNotIn("--dspark", own)
+                self.assertEqual(own[own.index("--draft") + 1], "off")
+                # no file found: the default rule (--draft off without a DFlash 2 sidecar)
+                q8.unlink()
+                none = inkling_kind.engine_args(cfg, announce=False)
+                self.assertNotIn("--dspark", none)
+                self.assertEqual(none[none.index("--draft") + 1], "off")
+
+
 if __name__ == "__main__":
     unittest.main()

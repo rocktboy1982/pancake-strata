@@ -119,6 +119,28 @@ def probe(exe: str | None, args: list, cfg: dict | None = None, timeout: float =
     return _PROBES[key]
 
 
+def dspark_optin(cfg: dict, env: dict | None = None) -> Path | None:
+    """STRATA_INK_DSPARK (LEADS.md Part Y Y5, liedwardtw 30017d88e3; off by default): the opt-in to draft Inkling-2-Mini with DSpark instead of DFlash 2.
+    Unset, empty, 0, off, false or none: None (the DFlash 2 rule of drafter_args, unchanged).  A path: that drafter file when it exists.  1, on or true: the model's
+    own mtp.safetensors beside the model, else the Unsloth DSpark GGUF beside it.  None also when no file is found (the caller says so and the run keeps its default)."""
+    from strata_control import inkling_family
+    env = os.environ if env is None else env
+    raw = str(env.get("STRATA_INK_DSPARK") or "").strip()
+    if raw.lower() in ("", "0", "off", "false", "none"):
+        return None
+    if raw.lower() not in ("1", "on", "true"):
+        p = Path(raw)
+        return p if p.is_file() else None
+    model = model_of(cfg)
+    if not model:
+        return None
+    for name in (inkling_family.MTP_FILE, inkling_family.DSPARK_GGUF_FILE):
+        p = Path(str(model)).parent / name
+        if p.is_file():
+            return p
+    return None
+
+
 def drafter_args(cfg: dict, info: dict | None = None) -> list[str]:
     """Drafting is DFlash 2 and nothing else (0.2.23): on only when dflash2.safetensors is beside the model (or STRATA_INK_DFLASH2 names it); without it, `--draft off`."""
     from strata_control import inkling_family
@@ -301,6 +323,14 @@ def engine_args(cfg: dict, exe: str | None = None, *, announce: bool = True) -> 
         if zero:
             args = _strip_flag(args, "--ram-experts-gb")
     wants_images = "--vision" in args
+    if str(os.environ.get("STRATA_INK_DSPARK") or "").strip().lower() not in ("", "0", "off", "false", "none") and "--draft" not in args and "--dspark" not in args:
+        opt = dspark_optin(cfg)   # STRATA_INK_DSPARK (Y5): `--draft on --dspark <file>`; fit_dspark below still swaps an unreadable mtp.safetensors for the Q8_0 file
+        if opt is not None:
+            args += ["--draft", "on", "--dspark", str(opt)]
+            if announce:
+                print(f"[strata] STRATA_INK_DSPARK: drafting with DSpark from {opt.name} (opt-in; DFlash 2 stays the default)", flush=True)
+        elif announce:
+            print("[strata] STRATA_INK_DSPARK is set but no DSpark drafter file was found (a path, or mtp.safetensors / the Q8_0 GGUF beside the model): the default drafting rule applies", flush=True)
     want_draft = wants_drafter(cfg)
     need_draft = "--draft" not in args and want_draft
     info = probe(exe, args, cfg) if (exe and (wants_images or need_draft)) else None

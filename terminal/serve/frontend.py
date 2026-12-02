@@ -15,6 +15,7 @@ and the formats change often; the engine boundary is token ids in, text deltas o
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import logging
@@ -650,6 +651,116 @@ def tool_arguments(raw, declared=None) -> dict:
     return {"arguments": json.dumps(raw, ensure_ascii=False)}
 
 
+def template_flags(req: dict, kwargs: dict) -> dict:
+    """Item 31: the template switches a client may set beside enable_thinking / reasoning_effort.  Today only
+    `chat_template_kwargs.preserve_thinking` (a bool): false renders earlier turns' reasoning only after the last user
+    query, as the model card's template does; true (the template's default here) renders all of it.  Not given: the
+    kwargs stay as they were, so the prompt is byte-identical to before.  A value that is not a bool is a 400."""
+    ctk = req.get("chat_template_kwargs")
+    if isinstance(ctk, dict) and "preserve_thinking" in ctk:
+        value = ctk["preserve_thinking"]
+        if not isinstance(value, bool):
+            raise ValueError(f"chat_template_kwargs.preserve_thinking={value!r}: expected true or false")
+        kwargs["preserve_thinking"] = value
+    return kwargs
+
+
+def _hash(*parts) -> str:
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+class ReasoningKeeper:
+    """Item 31 (opt-in, config "keep_reasoning"): the server's own copy of the reasoning it produced for each assistant
+    turn, put back into a history whose client sent that turn without it.  Without this, a client that drops
+    reasoning makes the template render that turn as `<think>\\n\\n</think>` while the engine's conversation cache holds
+    the real thinking tokens, so the prompt leaves the cached one there and everything after it is read again.  With
+    it, the history renders as if the client had sent `reasoning_content` back: the same text the model wrote.
+
+    A turn is found by its tool-call ids first (the server makes them: unique per turn), else by a hash of its text and
+    its calls (name + arguments).  A turn whose reasoning the client did send keeps the client's.  Bounded: an LRU of at
+    most `max_entries` turns and `max_chars` characters of reasoning; the oldest go first."""
+
+    def __init__(self, max_entries: int = 512, max_chars: int = 32 << 20):
+        self.max_entries, self.max_chars = max(1, int(max_entries)), max(1, int(max_chars))
+        self._turns: OrderedDict[str, tuple[str, tuple[str, ...]]] = OrderedDict()   # turn key -> (reasoning, its keys)
+        self._keys: dict[str, str] = {}                                            # lookup key -> turn key
+        self._chars = 0
+        self._lock = threading.Lock()
+        self.hits = self.misses = 0
+
+    @staticmethod
+    def _lookup_keys(content, calls) -> list[str]:
+        """[ids key (when every call carries an id), body key] for one assistant turn; [] for a turn with neither text
+        nor calls (nothing that tells two of them apart)."""
+        text = _text_of(content).strip() if not isinstance(content, str) else content.strip()
+        calls = list(calls or [])
+        if not text and not calls:
+            return []
+        keys = []
+        ids = [c.get("id") for c in calls]
+        if calls and all(isinstance(i, str) and i for i in ids):
+            keys.append("ids:" + _hash(ids))
+        keys.append("body:" + _hash(text, [[c.get("name"), c.get("arguments")] for c in calls]))
+        return keys
+
+    def __len__(self):
+        return len(self._turns)
+
+    def remember(self, content, calls, reasoning: str) -> None:
+        """One finished assistant turn: its answer text, its calls [{"id", "name", "arguments"}], its reasoning."""
+        if not isinstance(reasoning, str) or not reasoning.strip():
+            return
+        keys = tuple(self._lookup_keys(content, calls))
+        if not keys:
+            return
+        turn = keys[0]
+        with self._lock:
+            self._drop(turn)
+            # a body key an older turn shares (same text and calls, other ids) now means this, the newest one; the
+            # older turn stays findable by its own ids
+            self._turns[turn] = (reasoning, keys)
+            for k in keys:
+                self._keys[k] = turn
+            self._chars += len(reasoning)
+            while self._turns and (len(self._turns) > self.max_entries or self._chars > self.max_chars):
+                self._drop(next(iter(self._turns)))
+
+    def _drop(self, turn: str) -> None:
+        entry = self._turns.pop(turn, None)
+        if entry is None:
+            return
+        self._chars -= len(entry[0])
+        for k in entry[1]:
+            if self._keys.get(k) == turn:
+                del self._keys[k]
+
+    def fill(self, messages: list[dict]) -> int:
+        """Put the kept reasoning into the template messages' assistant turns that came without any (call ids still
+        under "_call_id", before _order_chat_tool_results drops them).  Returns how many turns were filled."""
+        filled = 0
+        for m in messages:
+            if not isinstance(m, dict) or m.get("role") != "assistant":
+                continue
+            if isinstance(m.get("reasoning_content"), str) and m["reasoning_content"].strip():
+                continue
+            calls = [{"id": c.get("_call_id"), "name": (c.get("function") or c).get("name"),
+                      "arguments": (c.get("function") or c).get("arguments")}
+                     for c in m.get("tool_calls") or [] if isinstance(c, dict)]
+            keys = self._lookup_keys(m.get("content"), calls)
+            if not keys:
+                continue
+            with self._lock:
+                turn = next((self._keys[k] for k in keys if k in self._keys), None)
+                if turn is None:
+                    self.misses += 1
+                    continue
+                self._turns.move_to_end(turn)
+                m["reasoning_content"] = self._turns[turn][0]
+                self.hits += 1
+            filled += 1
+        return filled
+
+
 def require_messages(messages: list) -> None:
     """A chat request with no message at all is a 400 (OpenAI: "empty array. Expected an array with minimum length 1"); the
     template would otherwise render just the assistant turn and the model would answer nothing."""
@@ -709,10 +820,90 @@ def _order_chat_tool_results(messages: list[dict]) -> None:
             call.pop("_call_id", None)
 
 
-def openai_to_messages(req: dict) -> tuple[list[dict], list[dict] | None, dict]:
-    """OpenAI Chat Completions -> (template messages, template tools, template kwargs)."""
+# STRATA_TOOL_STEP_SPLIT=1 (opt-in; ported from DevDock-AI/Speedy 2bc7a7e06f71, where it is on by default - here it is
+# off, LEADS.md): tool call ids name the response that issued them and a client-merged assistant turn is split back
+# into its steps.  Read once (first use); unset or any other value: ids and messages exactly as before.
+_TOOL_STEP_SPLIT: bool | None = None
+
+
+def _tool_step_split_on() -> bool:
+    global _TOOL_STEP_SPLIT
+    if _TOOL_STEP_SPLIT is None:
+        _TOOL_STEP_SPLIT = os.environ.get("STRATA_TOOL_STEP_SPLIT", "").strip() == "1"
+    return _TOOL_STEP_SPLIT
+
+
+# A tool call id names the response that issued it (OutputParser.new_id): "call_<16 hex>_<n>".
+_STEP_ID = re.compile(r"call_([0-9a-f]{16})_\d+\Z")
+
+
+def _split_tool_steps(messages: list[dict]) -> list[dict]:
+    """Some clients keep one assistant message per user turn and send every tool call of the turn in it, followed
+    by all the results.  The model wrote them step by step (calls, results, calls, results); the merged form moves
+    each new call in front of the earlier results, so every request of the turn differs from the last one right
+    after the user's message and the conversation is read again from there.  The ids say which response issued
+    which calls, so the steps are put back: one assistant message per response, each followed by its results.
+    Text sent with the calls stays with the first step while the turn is running and becomes the closing
+    assistant message once it went on; reasoning goes with the last step.  Anything unexpected (an id not in this
+    server's form, a response's calls not adjacent, a repeated id, a result of an unknown call or a repeated
+    result) leaves the message as it was sent.  Only with STRATA_TOOL_STEP_SPLIT=1 (Speedy 2bc7a7e06f71)."""
+    if not _tool_step_split_on():
+        return messages
+    out, i = [], 0
+    while i < len(messages):
+        m = messages[i]
+        i += 1
+        calls = m.get("tool_calls") if m.get("role") == "assistant" else None
+        if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
+            out.append(m)
+            continue
+        steps = []                                      # [marker, calls]: the calls of one response, in order
+        for c in calls:
+            found = _STEP_ID.match(c["id"]) if isinstance(c.get("id"), str) else None
+            mark = found.group(1) if found else None
+            if steps and steps[-1][0] == mark:
+                steps[-1][1].append(c)
+            else:
+                steps.append([mark, [c]])
+        if len(steps) < 2 or any(mark is None for mark, _ in steps):    # one response, or an id of another form
+            out.append(m)
+            continue
+        j = i
+        while j < len(messages) and messages[j].get("role") == "tool":
+            j += 1
+        owner = {c["id"]: n for n, (_, cs) in enumerate(steps) for c in cs}
+        answered = [r.get("tool_call_id") for r in messages[i:j]]
+        if len({mark for mark, _ in steps}) != len(steps) or len(owner) != len(calls) \
+                or not all(isinstance(cid, str) and cid in owner for cid in answered) \
+                or len(set(answered)) != len(answered):
+            out.append(m)
+            continue
+        went_on = j < len(messages)
+        for n, (_, cs) in enumerate(steps):
+            step = {"role": "assistant", "content": m.get("content") if n == 0 and not went_on else None,
+                    "tool_calls": cs}
+            if n == len(steps) - 1 and m.get("reasoning_content"):
+                step["reasoning_content"] = m["reasoning_content"]
+            out.append(step)
+            out.extend(r for r in messages[i:j] if owner[r.get("tool_call_id")] == n)
+        if went_on and m.get("content"):
+            out.append({"role": "assistant", "content": m["content"]})
+        i = j
+    return out
+
+
+def _snip_tool_results(messages: list[dict]) -> None:
+    """STRATA_TOOL_SNIP=N (opt-in, lossy prompt text; ContextSniper, LEADS.md Part E): long tool results keep their
+    head, tail and diagnosis lines (serve/tool_snip.py).  Unset: nothing is touched."""
+    from serve import tool_snip
+    tool_snip.snip_tool_results(messages)
+
+
+def openai_to_messages(req: dict, keeper: ReasoningKeeper | None = None) -> tuple[list[dict], list[dict] | None, dict]:
+    """OpenAI Chat Completions -> (template messages, template tools, template kwargs).  `keeper` (item 31, opt-in):
+    the server's kept reasoning goes back into assistant turns the client sent without it."""
     messages = []
-    for i, m in enumerate(_object_list(req.get("messages"), "messages")):
+    for i, m in enumerate(_split_tool_steps(_object_list(req.get("messages"), "messages"))):
         role = m.get("role")
         if role == "developer":
             role = "system"
@@ -736,6 +927,9 @@ def openai_to_messages(req: dict) -> tuple[list[dict], list[dict] | None, dict]:
                               "_call_id": c.get("id")})
             out["tool_calls"] = calls
         messages.append(out)
+    _snip_tool_results(messages)
+    if keeper is not None:
+        keeper.fill(messages)
     _order_chat_tool_results(messages)
     tools = [t.get("function", t) if t.get("type") == "function" else t
              for t in _tool_list(req.get("tools"), "function")] or None
@@ -758,6 +952,7 @@ def openai_to_messages(req: dict) -> tuple[list[dict], list[dict] | None, dict]:
             kwargs.update(effort_kwargs(v))
     if (req.get("chat_template_kwargs") or {}).get("enable_thinking") is False:
         kwargs = dict(_OFF_KWARGS)
+    template_flags(req, kwargs)
     return _env_to_user(_late_system_to_user(messages)), tools, kwargs
 
 
@@ -867,7 +1062,8 @@ def _tool_references(content, deferred: dict):
             for p in content]
 
 
-def anthropic_to_messages(req: dict, think_unasked: bool = True) -> tuple[list[dict], list[dict] | None, dict]:
+def anthropic_to_messages(req: dict, think_unasked: bool = True,
+                          keeper: ReasoningKeeper | None = None) -> tuple[list[dict], list[dict] | None, dict]:
     """Anthropic Messages -> (template messages, template tools, template kwargs).  `think_unasked`: a request
     without "thinking", an effort or a budget gets the template's default (it thinks), as through 0.1.31; False
     renders it without thinking (#278, the config's "anthropic_thinking": "on_request")."""
@@ -942,6 +1138,9 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True) -> tuple[list[d
             if calls:
                 out["tool_calls"] = calls
             messages.append(out)
+    _snip_tool_results(messages)
+    if keeper is not None:                              # item 31 (opt-in): see openai_to_messages
+        keeper.fill(messages)
     # A client may send results in the order its tools finished (Claude Code does for parallel calls)
     _order_chat_tool_results(messages)
     tools = [_anthropic_tool(t) for t in declared if t["name"] not in deferred] or None
@@ -971,6 +1170,7 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True) -> tuple[list[d
         # A config's reasoning_effort still applies: Service.with_shared sets output_config before this runs.  A
         # request that gives its own reasoning_budget_tokens (#123) asks for thinking, so it thinks as before.
         kwargs.update(_OFF_KWARGS)
+    template_flags(req, kwargs)
     return _env_to_user(_late_system_to_user(messages)), tools, kwargs
 
 
@@ -1810,6 +2010,11 @@ class OutputParser:
     def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = False,
                  recover: bool = False, declared_only: bool = False, deferred: bool = False):
         self.state = "reasoning" if thinking else "content"
+        # STRATA_TOOL_STEP_SPLIT=1 (Speedy 2bc7a7e06f71): this response's mark in its tool call ids, so a client that
+        # later sends the calls of several responses in one assistant message can be read back in the order they were
+        # written (_split_tool_steps).  None (the default): calls keep ToolCall's own ids, as before.
+        self.step = uuid.uuid4().hex[:16] if _tool_step_split_on() else None
+        self.ncalls, self.issued = 0, set()
         self.buf = ""
         self.lead = False
         self.schemas = {t.get("name"): t for t in tools or []}
@@ -2316,6 +2521,8 @@ class OutputParser:
                 if raw_name != raw_name.strip() and name not in self.schemas:
                     return out
                 self.scall = ToolCall(name=name, arguments={})
+                if self.step is not None:   # STRATA_TOOL_STEP_SPLIT: its final event copies this id
+                    self._stamp([Event("tool_start", call=self.scall)])
                 props = ((self.schemas.get(name) or {}).get("parameters") or {}).get("properties") or {}
                 self.sdeclared = {k: declared_type(v) for k, v in props.items()}
                 out.append(Event("tool_start", call=self.scall))
@@ -2571,7 +2778,30 @@ class OutputParser:
                 found.append(tname)
         return found[0] if len(found) == 1 else None
 
+    def new_id(self) -> str:
+        """The next tool call id of this response: "call_<response mark>_<n>" (_split_tool_steps reads the mark)."""
+        self.ncalls += 1
+        return f"call_{self.step}_{self.ncalls - 1}"
+
+    def _stamp(self, events: list[Event]) -> list[Event]:
+        """STRATA_TOOL_STEP_SPLIT (Speedy 2bc7a7e06f71): give each call this response announces or delivers an id of
+        this response; a streamed call's final event already carries the id its tool_start was given.  Off: the
+        events are returned untouched."""
+        if self.step is None:
+            return events
+        for ev in events:
+            if ev.kind in ("tool_start", "tool_call") and ev.call is not None and ev.call.id not in self.issued:
+                ev.call.id = self.new_id()
+                self.issued.add(ev.call.id)
+        return events
+
     def feed(self, delta: str) -> list[Event]:
+        return self._stamp(self._feed_delta(delta))
+
+    def finish(self, reason: str | None = None) -> list[Event]:
+        return self._stamp(self._finish(reason))
+
+    def _feed_delta(self, delta: str) -> list[Event]:
         if self._held:
             delta, self._held = self._held + delta, ""
         self.buf += delta
@@ -2983,7 +3213,7 @@ class OutputParser:
                 if batch and out[-1].kind == "tool_call":
                     self.state, self.lead = "call", False
 
-    def finish(self, reason: str | None = None) -> list[Event]:
+    def _finish(self, reason: str | None = None) -> list[Event]:
         """End of generation: flush whatever is held (an unterminated tool call is returned as content; one that was
         already announced stays unfinished: its JSON is not closed and no "tool_call" follows it, #211).  `reason` is
         how the turn ended: calls waiting from the reasoning become real calls only on a natural stop (None = stop);

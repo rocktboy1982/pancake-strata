@@ -31,7 +31,7 @@ import re
 import time
 import uuid
 
-from serve.frontend import Event, _late_system_to_user, _name_tool_results, _parts_of, cut_arguments, declared_parameters, effort_kwargs
+from serve.frontend import Event, _late_system_to_user, _name_tool_results, _parts_of, cut_arguments, declared_parameters, effort_kwargs, template_flags
 
 ENCRYPTED_PREFIX = "strata.r1:"                   # our own reasoning replay strings; others' are ignored
 HOSTED_TOOLS = ("web_search", "web_search_preview", "file_search", "computer_use_preview", "computer_use",
@@ -187,8 +187,9 @@ def _agent_message(item, param) -> str:
     return f"Message from {author} to {recipient}:\n{body}"
 
 
-def input_messages(req: dict) -> list[dict]:
-    """`instructions` + `input` -> the chat template's messages."""
+def input_messages(req: dict, keeper=None) -> list[dict]:
+    """`instructions` + `input` -> the chat template's messages.  `keeper` (item 31, opt-in, a
+    frontend.ReasoningKeeper): the server's kept reasoning goes back into assistant turns sent without it."""
     messages = []
     instructions = req.get("instructions")
     if instructions not in (None, ""):
@@ -313,6 +314,8 @@ def input_messages(req: dict) -> list[dict]:
             raise ResponsesError(f"input items of type {kind!r} are not supported", param + ".type",
                                  "unsupported_parameter")
     flush_held()
+    if keeper is not None:
+        keeper.fill(messages)
     _order_tool_results(messages)
     searched = set()                                 # what earlier searches declared, in the order the model reads
     for m in messages:
@@ -649,9 +652,13 @@ def template_kwargs(req: dict, shared: dict) -> dict:
     if effort is None:
         effort = shared.get("reasoning_effort")      # the Chat settings shared with apps, as on the chat path
     try:
-        return effort_kwargs(effort)
+        kwargs = effort_kwargs(effort)
     except ValueError as e:
         raise ResponsesError(str(e), "reasoning.effort") from None
+    try:
+        return template_flags(req, kwargs)           # item 31: chat_template_kwargs.preserve_thinking, as on chat
+    except ValueError as e:
+        raise ResponsesError(str(e), "chat_template_kwargs.preserve_thinking") from None
 
 
 # ------------------------------------------------------------------------------------------------ output
