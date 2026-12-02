@@ -6,6 +6,10 @@
 // long decodes, DFlash2 ahead on short answers: TEST_LEDGER.md T-1900 reading of s961 / s535b), and the window of DFlash2 is the last 2,047 positions, so the first
 // guess is by the size of the prompt, and the statistics are kept per size bucket.  A drafter only proposes tokens (the verify window decides each one), so the
 // choice never changes what is accepted; it changes the speed.
+//
+// Documentation only: the size classes here (4K / 16K / 48K, the last is 49152) share their top boundary with the stack's context gates (core/ctx_gate.hpp,
+// STRATA_STACK_LONG_CTX=49152 in spec 1031).  The two are independent: this rule picks the drafter by the prompt size, the gates switch a stack member off by the
+// request position.  Nothing here reads or sets a gate.
 #pragma once
 
 #include <cmath>

@@ -142,6 +142,7 @@
 #include "strata/core/native_dense.hpp"
 #include "strata/program/adapt_decay.hpp"
 #include "strata/program/swap_budget_residency.hpp"   // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off)
+#include "strata/core/ctx_gate.hpp"   // STRATA_*_MAX_CTX, STRATA_STACK_LONG_CTX: members off by context length (spec 1031)
 #include "strata/program/kmiss_tier.hpp"   // STRATA_ADAPT_KMISS (LEADS.md Z14, MOD_PLAN item 14)
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
@@ -15951,13 +15952,42 @@ int main(int argc, char** argv) {
         strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
         auto swap_cap = [&]() -> int {
             if (rewarm_now) return rewarm_cap;   // STRATA_TIER_REWARM's round (LEADS.md B118)
-            const int c = rbud.swaps(sbud.on() ? sbud.swaps() : o.adapt_swaps);
+            // STRATA_ADAPT_SWAPS_AUTO_MAX_CTX / STRATA_STACK_LONG_CTX: at a position >= N the fixed --adapt-swaps, not the auto climb
+            const bool auto_ok = sbud.on() && strata::core::ctx_gate_member_on(strata::core::kCtxSwapsAuto, strata::core::ctx_gate_pos());
+            const int c = rbud.swaps(auto_ok ? sbud.swaps() : o.adapt_swaps);
             return tail_cap > 0 ? std::min(c, tail_cap) : c;
         };
         // MOD_PLAN item 14, STRATA_ADAPT_KMISS=k,W (opt-in, placement only: outputs unchanged): admission by recent misses
         // instead of the decayed usage gain - a missing expert enters once it missed in k of the last W rounds (W <= 8),
         // replacing the resident expert unused for the longest.  Ported from the old line (b5f1842f0, a12ccb425).
         strata::program::KMissTier kmiss = strata::program::KMissTier::from_env();
+        // Spec 1031 context gates (ctx_gate.hpp; every default is "no gate": these lambdas then answer as kmiss.admits() did).
+        // kmiss_admits: k-th-miss admission unless the request position is >= STRATA_ADAPT_KMISS_MAX_CTX (then the usage-gain rule).
+        auto kmiss_admits = [&]() { return kmiss.admits() && strata::core::ctx_gate_member_on(strata::core::kCtxKmiss, strata::core::ctx_gate_pos()); };
+        // ctx_round_note: once per tier round, count the members this round's position gates off (the end-of-request line)
+        auto ctx_round_note = [&]() {
+            const int64_t cp = strata::core::ctx_gate_pos();
+            if (sbud.on() && !strata::core::ctx_gate_member_on(strata::core::kCtxSwapsAuto, cp)) strata::core::ctx_gate_note(strata::core::kCtxSwapsAuto);
+            if (kmiss.on() && !strata::core::ctx_gate_member_on(strata::core::kCtxKmiss, cp)) strata::core::ctx_gate_note(strata::core::kCtxKmiss);
+        };
+        // STRATA_ADAPT_LONG_CTX_SWAPS=N / STRATA_ADAPT_LONG_CTX_EVERY=N: for a request whose prompt is >= STRATA_STACK_LONG_CTX tokens,
+        // o.adapt_swaps / o.adapt_every take these values for that request (the live tuner's two keys, applied by the engine itself; restored
+        // at its DONE).  Swaps are capped at what the exchange buffers were reserved for at start.  Unset: nothing changes.
+        struct LongCtxAdapt { int64_t thr = 0; int swaps = 0, every = 0, swaps_cap = 0; bool active = false; int sv_swaps = 0, sv_every = 0; } lca;
+        {
+            const auto envn = [](const char* k) { const char* v = std::getenv(k); return v != nullptr && *v != 0 ? std::atoi(v) : 0; };
+            const int64_t t = strata::core::ctx_gate_parse(std::getenv("STRATA_STACK_LONG_CTX"));
+            lca.swaps = envn("STRATA_ADAPT_LONG_CTX_SWAPS");
+            lca.every = envn("STRATA_ADAPT_LONG_CTX_EVERY");
+            if (t > 0 && o.adapt_every > 0 && o.adapt_swaps > 0 && (lca.swaps > 0 || lca.every > 0)) {
+                lca.thr = t;
+                lca.swaps_cap = std::min(std::getenv("STRATA_ADAPT_SWAPS_AUTO") != nullptr ? 192 : o.adapt_swaps, 192);
+            }
+            strata::core::ctx_gate_print_banner();
+            if (lca.thr > 0)
+                std::fprintf(stderr, "strata ctx-gate: adaptive tier from prompt %lld tokens: swaps %d (cap %d) every %d\n", (long long) lca.thr,
+                             lca.swaps > 0 ? std::min(lca.swaps, lca.swaps_cap) : o.adapt_swaps, lca.swaps_cap, lca.every > 0 ? lca.every : o.adapt_every);
+        }
         if (kmiss.on() && o.adapt_every > 0 && o.adapt_swaps > 0)
             std::fprintf(stderr, "strata serve: STRATA_ADAPT_KMISS=%d,%d: the tier admits an expert after %d misses in %d "
                                  "rounds and evicts the least recently routed\n", kmiss.k(), kmiss.w(), kmiss.k(), kmiss.w());
@@ -15993,6 +16023,7 @@ int main(int argc, char** argv) {
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
+            ctx_round_note();
             if (!rewarm_now && !(sbud_clock_fix && tail_cap > 0)) sbud.round(o.adapt_every);   // (the prompt-tail round is not a decode window sample with the clock fix)
             if (kmiss.on()) kmiss.observe(usage_snap, host_res.data());   // the counts grown since the last round's end
             if (tvic.unused_on() && !rewarm_now) tvic.observe(usage_snap, o.adapt_decay);   // STRATA_ADAPT_VICTIM_UNUSED: the raw counts of this round
@@ -16014,7 +16045,7 @@ int main(int argc, char** argv) {
                 vict.clear();
                 const float* u = usage_snap.data() + l * g.n_expert;
                 const int32_t* r = host_res.data() + l * g.n_expert;
-                if (kmiss.admits()) {   // (A44: on() unless STRATA_BANDIT paused it between windows)
+                if (kmiss_admits()) {   // (A44: on() unless STRATA_BANDIT paused it between windows; STRATA_ADAPT_KMISS_MAX_CTX)
                     kmiss.select(l, g.n_expert, u, r, [&](int32_t e) {
                         return !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) &&
                                !(fetched && srcp->pinned(l, e));
@@ -16393,7 +16424,7 @@ int main(int argc, char** argv) {
                 vict.clear();
                 const float* u = a_usage.data() + l * g.n_expert;
                 const int32_t* r = a_res.data() + l * g.n_expert;
-                if (kmiss.admits()) {   // (A44: STRATA_BANDIT may pause it) item 14: k-th-miss admission (kmiss_tier.hpp), the same rule as the blocking tier
+                if (kmiss_admits()) {   // (A44: STRATA_BANDIT may pause it; STRATA_ADAPT_KMISS_MAX_CTX) item 14: k-th-miss admission (kmiss_tier.hpp), the same rule as the blocking tier
                     kmiss.select(l, g.n_expert, u, r, [&](int32_t e) { return !helper_holds(l, e); }, cand, vict);
                     const size_t nc = std::min(cand.size(), vict.size());
                     for (size_t i = 0; i < nc; ++i) all.push_back({cand[i].first, (int32_t) l, cand[i].second, vict[i].second});
@@ -16562,6 +16593,7 @@ int main(int argc, char** argv) {
                     a_last = a_win;
                     ++a_rounds;
                     a_t0 = Clock::now();
+                    ctx_round_note();
                     sbud.round(o.adapt_every);
                     if (kmiss.on()) kmiss.observe(drive.d.usage, host_res.data());   // (as in adapt(): before the decay)
                     if (seeder.on()) seeder.round_begin(drive.d.usage);   // (group E3, expert_seed.hpp, as in snapshot_usage())
@@ -22792,6 +22824,16 @@ int main(int argc, char** argv) {
             if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
             if (sbud_clock_fix) sbud.pause();        // STRATA_SWAP_BUDGET_CLOCK: the idle time and this prompt's read are not decode windows
             tr("prompt start", n - 1);
+            // spec 1031: the request's context for the adaptive tiers' gates starts at its prompt length; counters are per request
+            strata::core::ctx_gate_set_pos(n);
+            (void) strata::core::ctx_gate_take_lines();
+            if (lca.active) { o.adapt_swaps = lca.sv_swaps; o.adapt_every = lca.sv_every; lca.active = false; }   // (a request that never reached its DONE)
+            if (lca.thr > 0 && n >= lca.thr) {
+                lca.sv_swaps = o.adapt_swaps; lca.sv_every = o.adapt_every; lca.active = true;
+                if (lca.swaps > 0) o.adapt_swaps = std::min(lca.swaps, lca.swaps_cap);
+                if (lca.every > 0) o.adapt_every = lca.every;
+                std::fprintf(stderr, "strata ctx-gate: adaptive tier for this %lld-token prompt: swaps %d every %d\n", (long long) n, o.adapt_swaps, o.adapt_every);
+            }
             if (rtl::on()) {   // STRATA_REQ_TIMELINE
                 rtl::Req& q = rtl::state().q;
                 q.prompt0 = rtl::mono_ms();
@@ -22992,7 +23034,10 @@ int main(int argc, char** argv) {
             tr("prompt done (slots refilled)");
             // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1): the last chunk's routing into the tier's usage, then one blocking round
             // (its own swap cap), on this thread with nothing in flight
-            if (prompt_tail && !cancelled && n - resume >= prompt_tail->config().min_tokens) {
+            strata::core::ctx_gate_set_pos(n);   // spec 1031: the prompt's end is the context of the tail / re-warm round
+            // STRATA_PROMPT_TAIL_MAX_CTX / STRATA_STACK_LONG_CTX: no tail round after a prompt of N tokens or more (counted when it would have run)
+            if (prompt_tail && !cancelled && n - resume >= prompt_tail->config().min_tokens &&
+                (strata::core::ctx_gate_member_on(strata::core::kCtxPromptTail, n) || (strata::core::ctx_gate_note(strata::core::kCtxPromptTail), false))) {
                 const char* skip = drive.d.usage.empty() ? "the adaptive tier is off"
                                  : ajob ? "--adapt-async 1"
                                  : remote_opt ? "a remote expert cache"
@@ -25280,6 +25325,8 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "strata bandit: request windows %s (lookup share %.2f)%s\n", ebandit_txt.c_str() + 8,
                              ebandit_typer.share(), pl_ran ? " (pipelined: every switch as configured)" : "");
             }
+            strata::core::ctx_gate_print_request_lines();   // spec 1031: "strata ctx-gate: <member> gated off n windows" (nothing when no gate is set)
+            if (lca.active) { o.adapt_swaps = lca.sv_swaps; o.adapt_every = lca.sv_every; lca.active = false; }
             std::printf("DONE %lld %lld %.1f %.1f %s %lld %lld %lld %lld %lld %lld %lld %.1f %lld %lld%s chunk=%lld "
                         "experts_streamed=%lld%s\n",
                         (long long) produced_n,

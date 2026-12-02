@@ -5,6 +5,7 @@
 #define STRATA_VERIFY_HGL 1
 #endif
 #include "strata/core/batch_rows.hpp"
+#include "strata/core/ctx_gate.hpp"   // STRATA_VERIFY_ECAP_MAX_CTX / STRATA_STACK_LONG_CTX
 #include "strata/core/window_canary.hpp"
 #include "strata/core/per_device_flag.hpp"
 #include "strata/core/sm75_series.hpp"
@@ -4529,8 +4530,15 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         const int n = v != nullptr ? std::atoi(v) : 0;
         return n < 2 ? 0 : n;
     }();
-    const bool ecap_win = ecap_next_ && ecap() >= 0 && T >= ecap_min_rows && (ecap_max_rows == 0 || T <= ecap_max_rows) &&
-                          head_sampling_;
+    strata::core::ctx_gate_set_pos(pos0);   // the request position the adaptive tiers' ctx gates read (one relaxed store a window)
+    bool ecap_win = ecap_next_ && ecap() >= 0 && T >= ecap_min_rows && (ecap_max_rows == 0 || T <= ecap_max_rows) &&
+                    head_sampling_;
+    // STRATA_VERIFY_ECAP_MAX_CTX=N (or STRATA_STACK_LONG_CTX): no cap in a window that starts at position N or later (the
+    // request's position, ctx_gate.hpp).  Unset: ctx_gate_member_on is true and nothing here changes.
+    if (ecap_win && !strata::core::ctx_gate_member_on(strata::core::kCtxEcap, pos0)) {
+        ecap_win = false;
+        strata::core::ctx_gate_note(strata::core::kCtxEcap);
+    }
     ecap_next_ = false;
     // STRATA_WINDOW_POLICY: this window's row list from the last windows' acceptance (observed at the end of the run)
     wp_rows_n_ = 0;

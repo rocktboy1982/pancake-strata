@@ -726,6 +726,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_KMISS_MAX_CTX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/ctx_gate.hpp",
+     "line": 77,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "STRATA_ADAPT_KMISS: at a request position >= N the adaptive tiers admit by the usage gain, as without STRATA_ADAPT_KMISS (placement only); unset or 0 = no gate; own value overrides STRATA_STACK_LONG_CTX (an own 0 = never gated). Counts rounds gated ('strata ctx-gate: KMISS gated off n windows'). Spec 1031 tests it; host test ctx_gate_test.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ADAPT_LAG",
    "backends": [
     "cuda-hip",
@@ -824,6 +857,72 @@
    "status": "opt-in",
    "owner": "port-f/worktree-agent tags",
    "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): tier_policy_score.hpp: learned score for the adaptive tier; header only",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_LONG_CTX_EVERY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15981,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "adapt_every used for a request whose prompt is >= STRATA_STACK_LONG_CTX tokens (the live tuner's key, applied by the engine itself at the request start and restored at its DONE); unset = unchanged. Needs STRATA_STACK_LONG_CTX > 0 and the adaptive tier on. Spec 1031 does not test it (untested).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_LONG_CTX_SWAPS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15980,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "adapt_swaps used for a request whose prompt is >= STRATA_STACK_LONG_CTX tokens (live tuner key applied by the engine at request start, restored at DONE), capped at what the exchange buffers were reserved for at start (192 with STRATA_ADAPT_SWAPS_AUTO, else the startup --adapt-swaps); unset = unchanged. Needs STRATA_STACK_LONG_CTX > 0 and the adaptive tier on. Untested.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -1355,6 +1454,39 @@
    "status": "opt-in",
    "owner": "program",
    "note": "off unless =1 (MOD_PLAN item 53): the adaptive tier's swaps per round chosen online by a hill climb on the decode window time, in [8, 192], from --adapt-swaps; the exchange buffers are reserved for 192 swaps when it is set. Placement only. swap_budget_test covers the controller; ported from the old line (measured there: async -9.6 % T-221, 0 of 3 clean T-248); box screens on v0.2.23: TEST_LEDGER.md T-1666 / T-1669 (MIXED / OPTIONAL: edit and longdec32k +4 to +7 %, short about -2 %). [engine/include/strata/program/swap_budget.hpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_SWAPS_AUTO_MAX_CTX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/ctx_gate.hpp",
+     "line": 76,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "STRATA_ADAPT_SWAPS_AUTO: in tier rounds decided at a request position >= N the swaps per round are the fixed --adapt-swaps, not the auto climb (placement only); unset or 0 = no gate; own value overrides STRATA_STACK_LONG_CTX. Spec 1031 tests it.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -49044,6 +49176,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PROMPT_TAIL_MAX_CTX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/ctx_gate.hpp",
+     "line": 78,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "STRATA_PROMPT_TAIL: no prompt-tail round after a prompt of N tokens or more (placement only); unset or 0 = no gate; own value overrides STRATA_STACK_LONG_CTX. Counted per prompt. Spec 1031 tests it only through STRATA_STACK_LONG_CTX.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PROMPT_TAIL_MIN",
    "backends": [
     "cuda-hip"
@@ -59049,6 +59214,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_STACK_LONG_CTX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/ctx_gate.hpp",
+     "line": 74,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "context-length gate for every stack member without its own *_MAX_CTX (STRATA_VERIFY_ECAP_MAX_CTX, STRATA_ADAPT_SWAPS_AUTO_MAX_CTX, STRATA_ADAPT_KMISS_MAX_CTX, STRATA_PROMPT_TAIL_MAX_CTX): from this request position (tokens; k = 1024) the member is switched off for that window / round / prompt, no restart. 0 or unset = off (every path byte-identical). Also the prompt-length threshold of STRATA_ADAPT_LONG_CTX_SWAPS / _EVERY. Log lines 'strata ctx-gate: ...'. Spec 1031 tests it.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_STAGER_BATCH",
    "backends": [
     "cuda-hip"
@@ -64279,6 +64477,39 @@
    "status": "opt-in",
    "owner": "core",
    "note": "pancake, LOSSY: =n (0..k-1) caps the CPU experts each draft row of a decode verify window may add (rows 1..T-1, never row 0; core/verify_ecap.hpp); the rest are skipped like a tail expert (zero row, no renormalisation); TEST_LEDGER.md T-588 (ECAP=0 from 9-row windows: edit +41.7%), T-589 (token forcing PASS), T-591 (tool-call gate PASS, run with the grammar guard exempting tool calls: with --grammar on the serve loop exempts them the same way, Guard::enforcing), T-270, T-310; after jmnargi/Strata-V100 24894e676b / 7c5041c358 / 376355453f (upstream PR 3545); not with --remote-expert-opt or STRATA_ROUTE_TAIL_RENORM; never in a prompt read, merged first window, batch or pipelined window",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_VERIFY_ECAP_MAX_CTX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/ctx_gate.hpp",
+     "line": 75,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core/ctx_gate",
+   "note": "STRATA_VERIFY_ECAP: no cap in a verify window that starts at a request position >= N (host-side test next to the ECAP_MIN_ROWS test in Verifier::run; the window then runs as without ECAP); unset or 0 = no gate; own value overrides STRATA_STACK_LONG_CTX. Counts windows gated. Spec 1031 tests it.",
    "retire_after": "",
    "retired_in": ""
   },

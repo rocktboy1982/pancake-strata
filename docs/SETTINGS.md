@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (647)
+## Switches you can turn on (654)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -20,7 +20,10 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ADAPT_FORECAST` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_IDLE_COPY` | on / off | NVIDIA and AMD | - |
 | `STRATA_ADAPT_IDLE_COPY_KB` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_KMISS_MAX_CTX` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_LEARNED` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_LONG_CTX_EVERY` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_LONG_CTX_SWAPS` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_OVERLAP` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_ADAPT_PERSIST` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SIEVE` | number | NVIDIA and AMD | - |
@@ -28,6 +31,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ADAPT_SPEC_CONF` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SPEC_COPY` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SWAPS_AUTO` | on / off | NVIDIA and AMD | - |
+| `STRATA_ADAPT_SWAPS_AUTO_MAX_CTX` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_VICTIM_FALLBACK` | on / off | NVIDIA and AMD | - |
 | `STRATA_ADAPT_VICTIM_K` | number | NVIDIA and AMD | - |
 | `STRATA_AMD_COMMUNITY_TUNING` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
@@ -501,6 +505,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PROMPT_DIRECT` | on / off | NVIDIA and AMD | [QUANTS.md](QUANTS.md) |
 | `STRATA_PROMPT_TAIL` | number | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_PROMPT_TAIL_MAX` | number | NVIDIA and AMD | - |
+| `STRATA_PROMPT_TAIL_MAX_CTX` | number | NVIDIA and AMD | - |
 | `STRATA_PROMPT_TAIL_MIN` | number | NVIDIA and AMD | - |
 | `STRATA_PROMPT_TAIL_RANKS` | number | NVIDIA and AMD | - |
 | `STRATA_PROMPT_TAIL_W` | number | NVIDIA and AMD | - |
@@ -606,6 +611,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SPLIT_WAIT_MS` | number | NVIDIA and AMD | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_SSD_GBPS` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_SSD_LITE` | text | NVIDIA and AMD | - |
+| `STRATA_STACK_LONG_CTX` | number | NVIDIA and AMD | - |
 | `STRATA_STAGER_SLEEP` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md), [README.md](bench-results/2026-10-08-community-rtx4090-iq3xxs-200k-code/README.md) |
 | `STRATA_STAGER_SSD` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_STAGE_PIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -641,6 +647,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_VERIFY_DEFER_CPU_TOP` | text | NVIDIA and AMD | - |
 | `STRATA_VERIFY_EARLY_PLE_FLAG` | number | NVIDIA and AMD | [release-notes-0.2.2.md](release-notes-0.2.2.md) |
 | `STRATA_VERIFY_ECAP` | number | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_VERIFY_ECAP_MAX_CTX` | number | NVIDIA and AMD | - |
 | `STRATA_VERIFY_ECAP_MAX_ROWS` | number | NVIDIA and AMD | - |
 | `STRATA_VERIFY_ECAP_MINP` | on / off | NVIDIA and AMD | - |
 | `STRATA_VERIFY_ECAP_MIN_ROWS` | number | NVIDIA and AMD | - |
