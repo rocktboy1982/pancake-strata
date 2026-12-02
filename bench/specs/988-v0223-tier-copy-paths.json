@@ -1,0 +1,76 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Adaptive-tier copy-path switches (b3 / c / b2 groups, all UNTESTED on dev, exact: same bytes, other timing). plus-direct-swap = STRATA_ADAPT_DIRECT_SWAP=1 with STRATA_ADAPT_VICTIM_UNUSED=1 (spec 214 arm 'both': swap the victim's slot directly); plus-spec-copy = STRATA_ADAPT_SPEC_COPY=1 (spec 216: speculative staging area in VRAM, proof 'STRATA_ADAPT_SPEC_COPY=1: staging area N MiB of VRAM'; plain single-card path only); plus-idle-copy = STRATA_ADAPT_IDLE_COPY=1 + STRATA_ADAPT_IDLE_COPY_KB=1024 + STRATA_ADAPT_OVERLAP=1 (the copies go out in the window's idle gaps; IDLE_COPY needs OVERLAP=1; spec 72 arm adapt-idle-copy-1m); plus-hip-vram-elastic = STRATA_HIP_VRAM_ELASTIC=1 with --vram-elastic (spec 207; segments on the VMM range, proof 'STRATA_HIP_VRAM_ELASTIC=1: --vram-elastic on HIP'). Cases edit, longdec32k, long3k. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "edit",
+  "longdec32k",
+  "long3k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-direct-swap": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_DIRECT_SWAP": "1",
+    "STRATA_ADAPT_VICTIM_UNUSED": "1"
+   }
+  },
+  "plus-spec-copy": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SPEC_COPY": "1"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-idle-copy": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_IDLE_COPY": "1",
+    "STRATA_ADAPT_IDLE_COPY_KB": "1024",
+    "STRATA_ADAPT_OVERLAP": "1"
+   }
+  },
+  "plus-hip-vram-elastic": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIP_VRAM_ELASTIC": "1"
+   },
+   "args": {
+    "--vram-elastic": ""
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "proof": {
+  "plus-spec-copy": [
+   "STRATA_ADAPT_SPEC_COPY=1: staging area"
+  ],
+  "plus-idle-copy": [
+   "STRATA_ADAPT_IDLE_COPY=1: the adaptive tier's copies go out"
+  ],
+  "plus-hip-vram-elastic": [
+   "STRATA_HIP_VRAM_ELASTIC=1: --vram-elastic on HIP"
+  ]
+ }
+}

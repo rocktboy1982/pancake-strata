@@ -1,0 +1,64 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Other decode-side UNTESTED switches, exact: plus-attn-qmajor = STRATA_ATTN_QMAJOR=1 (b3, T-629 n=1 PROMOTE inside the spread of two bases: the attention grid is (query, chunk, kv head) so the window's rows share the KV of the prefix from DRAM once); plus-bfla-dense = STRATA_BFLA_DENSE=1 (c, T-316 kernel PASS, T-334 split PASS, T-099 end to end OPEN: the exact fused mode, acts only from STRATA_BFLA_MIN=32768 tokens of context, so the longdec cases decide); plus-head-wide = STRATA_HEAD_WIDE=1 (c / f2b: the verify window's output head in persistent workgroups, Q6_K head only; proof 'STRATA_HEAD_WIDE=1: the output head keeps its activations'; no proof line = the daily head is not Q6_K, INERT); plus-fetch-blocks-96 = STRATA_FETCH_BLOCKS=96 (c, T-814 +2.6% short inside noise: the PCIe share's copy kernels launch 96 blocks instead of 384, same bytes; acts only while the PCIe share is on). Cases edit, longdec32k, longdec64k. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "edit",
+  "longdec32k",
+  "longdec64k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-attn-qmajor": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ATTN_QMAJOR": "1"
+   }
+  },
+  "plus-bfla-dense": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_BFLA_DENSE": "1"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-head-wide": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HEAD_WIDE": "1"
+   }
+  },
+  "plus-fetch-blocks-96": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_FETCH_BLOCKS": "96"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "proof": {
+  "plus-head-wide": [
+   "STRATA_HEAD_WIDE=1: the output head keeps its activations"
+  ]
+ }
+}

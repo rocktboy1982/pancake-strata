@@ -1,0 +1,35 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "STRATA_DISPATCH_SERVED=1 (T-1917, U3 served-path census): a DIAGNOSTIC, not a speed switch. The test is that the dispatch report (STRATA_DISPATCH_REPORT, written by abtest when ABTEST_DISPATCH_REPORT=1 is exported; the stage line exports it) carries a 'served' map naming every prompt-GEMM path the run really took (pf.gemm.f16.hipblaslt, pf.gemm.native.mmq, ...) and that a default run's report is byte-identical to the base's. Speed numbers are not a verdict. Exact (counters only). Cases short, long3k. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "long3k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-dispatch-served": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DISPATCH_SERVED": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

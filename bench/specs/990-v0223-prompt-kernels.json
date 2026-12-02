@@ -1,0 +1,52 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Prompt (prefill) kernel switches on the HIP gfx1100 path, UNTESTED on dev: plus-gdn-wmma-prefill = STRATA_GDN_WMMA_PREFILL=1 (b2, spec 280 arm wmma-prefill-ck32: GDN chunked WMMA prefill; LOSSY in the last bits, quality gate); plus-nw-colskip = STRATA_NW_COLSKIP=1 (c, T-630 n=1 no verdict: the int8 prompt expert kernel skips empty 16-token columns, bitwise); plus-hc-gated16 = STRATA_HC_GATED16=1 (c, spec 97 arm hc-gated16, never ran: gated left FP16 in gr_mix_r on the HIP FP16 prompt path, bitwise). Metric = prompt tok/s of the cold 32K prompt and of the 3K prompt; decode is not the target. STRATA_PF_MOE_XLDS and STRATA_ATTN_LAZY_* / LDS_ONLY_BARRIER are BUILD MACROS (not env), see the stage file header. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "long3k",
+  "long32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-gdn-wmma-prefill": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GDN_WMMA_PREFILL": "1"
+   }
+  },
+  "plus-nw-colskip": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_NW_COLSKIP": "1"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-hc-gated16": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HC_GATED16": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

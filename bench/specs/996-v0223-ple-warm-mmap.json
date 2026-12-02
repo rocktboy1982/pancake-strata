@@ -1,0 +1,52 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "STRATA_PLE_WARM=1 (b3, UNTESTED; old spec 151): a background read of the PLE shard into the page cache; it acts with the mmap PLE reader, so the control arm plus-ple-mmap is --ple-io mmap alone and the plus arm adds the warm (the preset's default reader is direct, where the warm is declined: the engine prints 'STRATA_PLE_WARM: not warming the PLE shard: <why>'). Proof 'STRATA_PLE_WARM: reading N GiB of the PLE shard in the background'. Exact. Cold cases: short (first request of the start), long3k, long32k. The ple-early family of spec 753 / 753b was DROPPED (T-1928 .. T-1931); this is a different switch. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "long3k",
+  "long32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-ple-mmap": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--ple-io": "mmap"
+   }
+  },
+  "plus-ple-mmap-warm": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PLE_WARM": "1"
+   },
+   "args": {
+    "--ple-io": "mmap"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "proof": {
+  "plus-ple-mmap-warm": [
+   "STRATA_PLE_WARM: reading [0-9.]+ GiB of the PLE shard in the background"
+  ]
+ }
+}

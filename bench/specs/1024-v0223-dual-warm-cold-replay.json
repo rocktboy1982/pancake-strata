@@ -1,0 +1,164 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "DUAL ROUTING BY REQUEST CLASS, multi-turn (analysis bench/results/2026-12-02-dual-analysis/candidates.tsv, test 2 of 3; written by the PC session, NOT RUN). A dual router keyed only on prompt size cannot tell a warm edit from a cold edit: T-1878 (s961) MTP cold edit +7%, warm edit -7.8%; T-1887: with ECAP the MTP warm edit flipped -5% -> +6.9%. So the three drafters are measured per class on the DAILY STACK (= spec 1022 plus-all: ECAP lowered gate 0 + MIN_ROWS 5, ADAPT_SWAPS_AUTO, PROMPT_TAIL 1 W 64, ADAPT_KMISS 2,4 with --adapt-every 1 --adapt-swaps 32, DF2_GEMM_NCOLS 1). Arms: stack-df2 = DFlash2 only (the reference); stack-mtp-l12 = drafting mtp + --lookup-max-t 12; stack-dual = STRATA_DRAFT_DUAL=1 (size prior: <16K DFlash2, >=16K MTP) with --lookup-max-t 12 written into the arm (the launcher adds it only after the dev-dual2 change; if it is merged the arg is the same value, harmless); stack-df2-late repeats stack-df2 for drift; warmup is a plain start (judge nothing on it). Harness: tools/pancake/replay_turns.py with the built-in plan `--synthetic dualwc` (added with this spec): the existing plans (4.0.1, multiturn, followups) have no edit turns and only 32 new tokens, so a new plan was needed. The harness has NO per-request draft= key: the route per request is the engine's own (the arm's env/drafting/args, per-arm env as in spec 753); a draft= per request would need the plan to send a field the chat() body does not carry. Plan, one server start per arm, thinking off, greedy, 256 tokens max per turn, 2 s apart: request 0 = unscored warm-up (graph capture); E = cold first edit (~1.8K-token C++ source, rename to snake_case, full code back) then 5 warm follow-up edits on the same conversation (each asks for the full code again, so the reply copies the previous reply); C = cold short chat then one warm follow-up; L3 = cold ~3K read then a follow-up; L32 = cold ~32K read then a follow-up. Report per turn (replay.jsonl / the printed rows, key `case`): decode tok/s (decode_tps), ttft_s and prompt_ms (prompt time), reused, and `route` = the drafter the engine chose for that request (engine log `strata serve: draft route: dflash2|mtp`, only with --draft auto = the dual arm; the single-drafter arms print it as None) plus `strata draft: request N drafter=..` lines (STRATA_DRAFT_LOG=1, log only). Read per class: edit-cold, edit-warm1..5 (mean of the warm turns), short-cold/warm, long3k, long32k, followups: stack-mtp-l12 vs stack-df2 per class says WHICH class MTP wins; stack-dual vs both says whether the size prior picks it (the dual routes by prompt size: expect DFlash2 on the 1.8K edit conversation and turns after it, MTP on the 32K prompt and its follow-up). If MTP wins warm edits but loses cold ones, size keyed routing is not enough: a turn-index / cache-hit key is the next router. One run per arm (replay reps 1): a class gap under ~5% is inside the drift (stack-df2 vs stack-df2-late), not a verdict. Lossy (ECAP): text may differ between arms and between runs; not a verdict (flag protocol). Needs the merged dev build (kmiss, GEMM_NCOLS and dual exist only on dev): env-mrg.sh. Run: python tools/pancake/replay_turns.py <this spec> --synthetic dualwc --out bench/results/<day>-dual-warm-cold (stop pancake.service first; the stage line uses the box `replay` helper). Pre-registered predictions use abtest-style case names for the lint: edit = mean of edit-warm1..5, short = short-warm, longdec32k = long32k-followup (percent vs stack-df2, decode tok/s).",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "replay": {
+  "synthetic": "dualwc",
+  "reps": 1,
+  "arms": [
+   "warmup",
+   "stack-df2",
+   "stack-mtp-l12",
+   "stack-dual",
+   "stack-df2-late"
+  ],
+  "proof": {
+   "stack-df2": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+    "strata draft: request \\d+ drafter=dflash2"
+   ],
+   "stack-mtp-l12": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+   ],
+   "stack-dual": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+    "strata serve: draft route: (dflash2|mtp)",
+    "the MTP layer stays",
+    "strata draft: request \\d+ drafter="
+   ],
+   "stack-df2-late": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+    "strata draft: request \\d+ drafter=dflash2"
+   ]
+  }
+ },
+ "stop": [
+  "a stack arm whose proof line count is 0 is INERT for that member: not a result for it",
+  "stack-dual shows no `draft route:` line: the dual drafter did not start (--draft auto missing): not a result",
+  "stack-df2 vs stack-df2-late differ by more than 5% on a class: drift, no verdict for that class"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "stack-df2": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DRAFT_LOG": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "stack-mtp-l12": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DRAFT_LOG": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "drafting": "mtp"
+  },
+  "stack-dual": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DRAFT_LOG": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_DRAFT_DUAL": "1"
+   }
+  },
+  "stack-df2-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DRAFT_LOG": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  }
+ },
+ "predict": [
+  {
+   "arm": "stack-dual",
+   "case": "edit",
+   "lo": -8.0,
+   "hi": 8.0,
+   "why": "warm edit mean vs stack-df2 (replay turns edit-warm1..5): MTP -5..+7 depending on ECAP, the size prior sends this 2-3K conversation to DFlash2 so near 0"
+  },
+  {
+   "arm": "stack-mtp-l12",
+   "case": "edit",
+   "lo": -8.0,
+   "hi": 8.0,
+   "why": "T-1887 with ECAP +6.9 warm, T-1878 cold +7 / warm -7.8 without"
+  },
+  {
+   "arm": "stack-dual",
+   "case": "longdec32k",
+   "lo": 0.0,
+   "hi": 12.0,
+   "why": "long32k-followup turn: >=16K goes to MTP (T-1878 +7.7, T-1887 +11.1 / -1.6)"
+  }
+ ]
+}

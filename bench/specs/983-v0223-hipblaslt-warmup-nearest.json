@@ -1,0 +1,54 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "hipBLASLt policy switches T2 / T3 / T4 (T-1918, code 2e6306075 merged by hand onto gemm.cu; merged dev build, NEVER compiled with a real hipBLASLt on the PC: the box build is its first compile). Arms: plus-hipblaslt-warmup = STRATA_HIPBLASLT_WARMUP=1 with STRATA_HIPBLASLT_WARMUP_MAX_MIB=512 (every table shape once at start so the solution catalogs unpack before ready; the effect is the FIRST long prompt after the start: cases long3k and long32k, prompt tok/s, cold); plus-hipblaslt-table-auto = CONTROL for the nearest arm: the preset's explicit STRATA_HIPBLASLT_TUNING is blanked so the engine looks the table up by card and hipBLASLt version (same as the preset when the exact table exists); plus-hipblaslt-table-nearest = the same with STRATA_HIPBLASLT_TABLE_NEAREST=1, which only differs from the control when the exact-version table is absent: PRECONDITION on the box, rename the exact-version table (terminal/tools/hip/gfx1100-hipblaslt-<ver>.txt of the ROCm in use) away for this stage and back after, else the arm equals its control. Proof of nearest: the engine log line 'table status=nearest'. Exact (same solutions, table choice only). STRATA_HIPBLASLT_TABLE_STRICT is NOT a speed arm (exit 1 by design when the card has no table): covered by the host test hipblaslt_policy_test. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long3k",
+  "long32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-hipblaslt-warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_WARMUP": "1",
+    "STRATA_HIPBLASLT_WARMUP_MAX_MIB": "512"
+   }
+  },
+  "plus-hipblaslt-table-auto": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_TUNING": ""
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-hipblaslt-table-nearest": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_TUNING": "",
+    "STRATA_HIPBLASLT_TABLE_NEAREST": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

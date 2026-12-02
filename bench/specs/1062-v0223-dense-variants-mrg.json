@@ -1,0 +1,102 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "DENSE f16 GEMM KERNEL VARIANTS (PC session 2026-12-02, branch dev-dense, NOT RUN). Does a scheduling / epilogue / LDS-layout / tile-choice change of pfg::kernel_bk64 (21.1% of a cold 64K read, about 74 TFLOPS on the 7900 XT; wave-quantization analysis: only chunk 21667 x N 2560 has a tail wave that costs more than 2%) raise prompt tok/s? Every arm is BIT-IDENTICAL to the default (same WMMAs per accumulator in the same k order; hip_prefill_wmma_gemm_parity memcmp of every variant, run it first: stage dense-ctest). The base is the stock preset on the merged dev build (build-mrg, env-mrg.sh); STRATA_PF_GEMM=1 is set explicitly in every arm (the kernels sit behind it). Arms (one switch each, protocol rule 1): plus-sched = STRATA_PF_SCHED=3 (s_setprio 1 during the WMMA phase, 0 around the barriers and stores; staged loads pinned ahead of the WMMAs; 247 VGPR on ROCm 10.2), plus-ntstore = STRATA_PF_NTSTORE=1 (nontemporal epilogue stores), plus-ntstore-lds = STRATA_PF_NTSTORE=2 (accumulators through LDS, 128-bit row stores), plus-xswz = STRATA_PF_XSWZ=1 (XOR-swizzled 128 B LDS rows, 49,152 B, 228 VGPR; the global loads are sunk behind the WMMAs by the compiler: a risk this arm prices), plus-tilesel = STRATA_PF_TILESEL=1 (the 128 x 128 BK 32 kernel where the model says the tail wave fills better: chunk 21667 N 2560 only), plus-all-variants = SCHED=1 (sched_group_barrier interleave + s_setprio, needs XSWZ) + NTSTORE=1 + XSWZ=1 (227 VGPR). SCHED=1 / 2 WITHOUT XSWZ spill on the padded layout (256 VGPR + 480 B scratch, ROCm 10.2) and are not dispatched. TOOLCHAIN WARNING: on ROCm 6.2 every variant except SCHED=3 spills or is at 256 VGPR (see the commit message); the box builds with core-10.0 (build-mrg) and core-10.2: stage dense-kres prints the per-kernel VGPR / scratch of the arm's binary; an arm whose kernel_bk64_v shows scratch > 0 on the binary under test is not a result. READ: each plus arm against base and base-late on long64k prompt tok/s (the cold 64K prefill); judge fast-regime rows only; the honest expectation is 0..3% of the read per variant (the kernel is probably already 70..80% of what the card can sustain at its power cap), a loss is plausible for plus-xswz / plus-all-variants (exposed load latency). PROOF: each plus arm prints 'STRATA_PF_...=N on: kernel_bk64 ...' at its first dense GEMM; run with ABTEST_DISPATCH_REPORT=1 (stage dense-spec exports it): the served counter pf.gemm.pf.bk64.<variant> must rise and pf.gemm.pf.bk64 fall, else the arm is INERT.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-sched": [
+   "STRATA_PF_SCHED=3 on: kernel_bk64 s_setprio during the WMMA phase"
+  ],
+  "plus-ntstore": [
+   "STRATA_PF_NTSTORE=1 on: kernel_bk64 epilogue nontemporal stores"
+  ],
+  "plus-ntstore-lds": [
+   "STRATA_PF_NTSTORE=2 on: kernel_bk64 epilogue through LDS, 128-bit row stores"
+  ],
+  "plus-xswz": [
+   "STRATA_PF_XSWZ=1 on: kernel_bk64 LDS tile XOR-swizzled"
+  ],
+  "plus-tilesel": [
+   "STRATA_PF_TILESEL=1 on: 128 x 128 tile where the tail wave fills better"
+  ],
+  "plus-all-variants": [
+   "STRATA_PF_SCHED=1 on: kernel_bk64 sched_group_barrier interleave \\+ s_setprio",
+   "STRATA_PF_NTSTORE=1 on: kernel_bk64 epilogue nontemporal stores",
+   "STRATA_PF_XSWZ=1 on: kernel_bk64 LDS tile XOR-swizzled"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT: not a result for it",
+  "a plus arm whose output differs from base in the hip_prefill_wmma_gemm_parity variant memcmp (stage dense-ctest) is not exact: stop and report, never ship",
+  "a kernel_bk64_v with scratch > 0 in the stage dense-kres table of the binary under test: the arm is not a result"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1"
+   }
+  },
+  "plus-sched": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_SCHED": "3"
+   }
+  },
+  "plus-ntstore": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_NTSTORE": "1"
+   }
+  },
+  "plus-ntstore-lds": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_NTSTORE": "2"
+   }
+  },
+  "plus-xswz": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_XSWZ": "1"
+   }
+  },
+  "plus-tilesel": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_TILESEL": "1"
+   }
+  },
+  "plus-all-variants": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_PF_SCHED": "1",
+    "STRATA_PF_NTSTORE": "1",
+    "STRATA_PF_XSWZ": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1"
+   }
+  }
+ }
+}

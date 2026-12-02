@@ -1,0 +1,20 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long64k"
+ ],
+ "reps": 1,
+ "note": "ONE cold long64k read on build-mrg / core-10.0 with the preset's own table, nothing else: the carrier of stage clk613 (bench/results/2026-12-02-arch/gpu_clock_log.sh samples the GPU shader clock every 0.5 s around it). Not a speed comparison. Read the prompt tok/s of the case next to the clock summary (sustained median / p10 of current_gfxclk while gfx_activity >= 50 %) to learn what clock the 7900 XT holds under the prefill load. Written by the PC session, NOT RUN.",
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0"
+   }
+  }
+ }
+}
