@@ -1,0 +1,1618 @@
+From c56e9138e40f36267c26a43c1edf50a9d012a888 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 03:35:58 +0200
+Subject: [PATCH] [Engine] session save/restore stream the running state
+ (ElXreno 7efef35d0d): STRATA_SESSION_TWO_PASS (opt-in)
+
+SAVE writes the running state, deepest checkpoint and K/V straight from
+where they live (conversation_snapshot_stream, no host copy); RESTORE keeps
+only tokens and checkpoints from its read pass, applies the K/V, then the
+running state (session_file_apply_state_streamed). Implies
+STRATA_SESSION_STREAMED. Same file format and bytes (exact); upstream CPU
+tests in conversation_file_test / snapshot / validation. The spill paths
+of the commit (conversation_spill) are not in our tree. LEADS.md two-pass
+session restore.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/conversation_file.hpp     |  42 ++-
+ include/strata/core/conversation_snapshot.hpp |  29 ++
+ include/strata/core/session_save_reclaim.hpp  |  11 +-
+ src/core/conversation_disk_env.def            |   1 +
+ src/core/conversation_file.cpp                | 352 +++++++++++++++---
+ src/core/conversation_file_test.cpp           | 189 ++++++++++
+ src/core/conversation_snapshot_test.cpp       |  36 ++
+ src/core/conversation_state.cpp               | 237 ++++++++++--
+ src/core/conversation_validation_test.cpp     |  87 +++++
+ src/program/generate.cpp                      |  90 ++++-
+ 10 files changed, 976 insertions(+), 98 deletions(-)
+
+diff --git a/include/strata/core/conversation_file.hpp b/include/strata/core/conversation_file.hpp
+index 5e7ffb640..ea14792c4 100644
+--- a/include/strata/core/conversation_file.hpp
++++ b/include/strata/core/conversation_file.hpp
+@@ -179,6 +179,25 @@ bool session_file_write(const std::string& path, const SavedConversation& meta,
+                         const SessionFileIdentity& id, size_t& bytes, std::string& error,
+                         const SessionWriteOptions& options = {}, SessionStatus* status = nullptr);
+ 
++// parts 0..4 = gdn, ple, tails, dead, block_pos, read in place like SessionKvSource
++struct SessionStateSource {
++    std::array<size_t, 5> sizes{};
++    std::function<bool(size_t part, size_t offset, void* dst, size_t n)> read;
++    std::function<std::string()> error;
++};
++SessionStateSource session_state_source(const ConversationCheckpoint& checkpoint);
++
++// format v1 bytes of the captured image; the checkpoints stay unchanged until written
++struct SessionSaveSources {
++    SavedConversation meta;
++    SessionStateSource state;
++    std::vector<const ConversationCheckpoint*> checkpoints;
++    std::vector<SessionKvSource> kv;
++};
++bool session_file_write(const std::string& path, const SessionSaveSources& save, const SessionFileIdentity& id,
++                        size_t& bytes, std::string& error, const SessionWriteOptions& options = {},
++                        SessionStatus* status = nullptr);
++
+ // The checkpoints worth a disk write: the deepest one (the next turn's resume point when the live tail was
+ // rewritten).  Earlier checkpoints only serve edits further back and cost ~118 MB each at this geometry.
+ std::vector<ConversationCheckpoint> session_checkpoints_to_save(const std::vector<ConversationCheckpoint>& chain);
+@@ -201,6 +220,10 @@ uint64_t session_save_peak_bytes(const ConversationCheckpoint* deepest, const Se
+ bool session_save_checkpoints(const std::vector<ConversationCheckpoint>& chain, const SessionSaveLive& live,
+                               const std::function<bool(uint64_t need_bytes, std::string& why)>& admit,
+                               std::vector<ConversationCheckpoint>& out, std::string& why);
++uint64_t session_save_stream_peak_bytes(const SessionSaveLive& live);
++bool session_save_stream_checkpoints(const std::vector<ConversationCheckpoint>& chain, const SessionSaveLive& live,
++                                     const std::function<bool(uint64_t need_bytes, std::string& why)>& admit,
++                                     std::vector<const ConversationCheckpoint*>& out, std::string& why);
+ 
+ // What a read checks before it allocates.  Every count is checked against the bytes left in the payload and against
+ // these limits BEFORE its array is allocated; the defaults accept whatever the payload can hold.  The engine sets all
+@@ -261,7 +284,24 @@ bool session_file_apply_streamed(const std::string& path, const SessionFileIdent
+                                  SessionStatus* status = nullptr);
+ // The RAM preflight of the streaming read of a `file_bytes` file: the two block buffers, the small vectors and the
+ // running-state metadata the limits admit; the K/V itself stays on disk.
+-uint64_t session_read_stream_peak_bytes(uint64_t file_bytes, const SessionReadLimits& limits);
++uint64_t session_read_stream_peak_bytes(uint64_t file_bytes, const SessionReadLimits& limits, bool live_state = true);
++
++// live running state on disk too: read pass, K/V apply pass, then the state pass (past the gate)
++struct SessionStreamLayout {
++    std::array<uint64_t, 5> live_state{};
++    uint64_t live_hash = 0;
++    std::vector<std::array<uint64_t, 5>> kv;
++};
++using SessionStateBlock = std::function<bool(size_t part, uint64_t offset, const void* data, size_t n)>;
++bool session_file_read_streamed(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
++                                size_t& bytes, std::string& error, const SessionReadLimits& limits,
++                                SessionStreamLayout& layout, SessionStatus* status = nullptr);
++bool session_file_apply_streamed(const std::string& path, const SessionFileIdentity& id, const SessionKvBlock& sink,
++                                 const SessionStreamLayout& layout, std::string& error,
++                                 SessionStatus* status = nullptr);
++bool session_file_apply_state_streamed(const std::string& path, const SessionFileIdentity& id,
++                                       const SessionStateBlock& sink, const SessionStreamLayout& layout,
++                                       std::string& error, SessionStatus* status = nullptr);
+ 
+ // The folder the free-space preflight asks about for `path`, by the rules of Windows or of POSIX (exposed so both can
+ // be tested anywhere).  Windows: backslashes and a trailing backslash, as GetDiskFreeSpaceExW requires for a UNC
+diff --git a/include/strata/core/conversation_snapshot.hpp b/include/strata/core/conversation_snapshot.hpp
+index 76364b7f0..5983a0211 100644
+--- a/include/strata/core/conversation_snapshot.hpp
++++ b/include/strata/core/conversation_snapshot.hpp
+@@ -5,7 +5,10 @@
+ #include "strata/core/layer.hpp"
+ #include "strata/core/session.hpp"
+ 
++#include <array>
++#include <memory>
+ #include <string>
++#include <vector>
+ 
+ namespace strata::core {
+ 
+@@ -162,6 +165,32 @@ bool conversation_snapshot_save(SavedConversation& image, const ConversationView
+ bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionKvSource>& sources,
+                                    const ConversationView& view, const SessionState& session,
+                                    const ModelGeometry& g, const QsaState& draft, std::string& error);
++struct ConversationStreamView {
++    const std::vector<int32_t>& ids;
++    const std::vector<ConversationImageKey>& images;
++    std::vector<const ConversationCheckpoint*> checkpoints;
++    bool cvec;
++};
++// no host copy; synchronizes, then the session and the checkpoints stay untouched until written
++bool conversation_snapshot_stream(SessionSaveSources& save, const ConversationStreamView& view,
++                                  const SessionState& session, const ModelGeometry& g, const QsaState& draft,
++                                  std::string& error);
++// the live running state of a SessionStreamLayout restore, applied after the K/V targets finished
++struct ConversationStateTarget {
++    SessionState* session = nullptr;
++    const ModelGeometry* geometry = nullptr;
++    std::array<uint64_t, 5> sizes{};
++    int64_t tokens = 0;
++    std::shared_ptr<ConversationCheckpoint> staged;   // Metal: gathered for the decode window
++    bool apply(size_t part, uint64_t offset, const void* data, size_t n, std::string& error) const;
++    bool finish(const std::vector<int32_t>& ids, std::string& error) const;
++};
++bool conversation_state_target(const SavedConversation& image, const std::array<uint64_t, 5>& sizes,
++                               SessionState& session, const ModelGeometry& g, ConversationStateTarget& target,
++                               std::string& error);
++bool conversation_snapshot_validate_stream(const SavedConversation& image, const std::array<uint64_t, 5>& live_state,
++                                           const SessionState& session, const ModelGeometry& g,
++                                           const QsaState& draft, std::string& error);
+ bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& session,
+                                     const ModelGeometry& g, const QsaState& draft, std::string& error);
+ /// #2409: true when a restore (or a copy) on CUDA device `device` from the calling thread creates no copy stream: this
+diff --git a/include/strata/core/session_save_reclaim.hpp b/include/strata/core/session_save_reclaim.hpp
+index da2e26c2f..abb0b1093 100644
+--- a/include/strata/core/session_save_reclaim.hpp
++++ b/include/strata/core/session_save_reclaim.hpp
+@@ -16,11 +16,10 @@ struct SessionSaveReclaimed {
+ // Preserve every explicit pin and exactly the checkpoint the file would have selected.
+ template<class Probe>
+ SessionSaveReclaimed session_save_reclaim(std::vector<ConversationCheckpoint>& chain,
+-                                        ConversationCache& cache, const SessionSaveLive& live,
++                                        ConversationCache& cache, uint64_t need,
+                                         uint64_t floor, Probe available) {
+     SessionSaveReclaimed out;
+     const auto* selected = session_deepest_checkpoint(chain);
+-    const uint64_t need = session_save_peak_bytes(selected, live);
+     auto room = available();
+     auto done = [&] { return !room || need == UINT64_MAX || conversation_memory_admit(room, need, floor); };
+     if (done()) return out;
+@@ -52,4 +51,12 @@ SessionSaveReclaimed session_save_reclaim(std::vector<ConversationCheckpoint>& c
+     return out;
+ }
+ 
++template<class Probe>
++SessionSaveReclaimed session_save_reclaim(std::vector<ConversationCheckpoint>& chain,
++                                        ConversationCache& cache, const SessionSaveLive& live,
++                                        uint64_t floor, Probe available) {
++    return session_save_reclaim(chain, cache, session_save_peak_bytes(session_deepest_checkpoint(chain), live),
++                                floor, available);
++}
++
+ } // namespace strata::core
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 6500b8817..6a58bb336 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -840,6 +840,7 @@ STRATA_ENV("STRATA_SELECT_LONG_AT", Speed, "bitwise: documented (docs/README/cod
+ STRATA_ENV("STRATA_SELECT_TWO_PASS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_SELECT_TWO_PASS_MIN", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_SESSION_STREAMED", Speed, "ElXreno 9c18aed118: session restore in two passes, K/V streamed from the file into the pools 16 MiB at a time; same bytes (conversation_file_test)")
++STRATA_ENV("STRATA_SESSION_TWO_PASS", Speed, "ElXreno 7efef35d0d: session save/restore stream the running state and checkpoint too (implies SESSION_STREAMED); same file format and bytes (conversation_file_test)")
+ STRATA_ENV("STRATA_SERVE_STOP_BOUND", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_SH_FORK_LATE", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_SH_STREAM", Speed, "graph/stream/doorbell plumbing")
+diff --git a/src/core/conversation_file.cpp b/src/core/conversation_file.cpp
+index 5820779b9..09bd874b8 100644
+--- a/src/core/conversation_file.cpp
++++ b/src/core/conversation_file.cpp
+@@ -647,8 +647,9 @@ struct Out {
+         u64(b.size());
+         b.visit(0, b.size(), [&](const uint8_t* p, size_t c, size_t) { raw(p, c); return ok; });
+     }
+-    // a K/V part pulled from its owner straight into the file block (sizing pass: counted, never read)
+-    void source(const SessionKvSource& s, size_t part) {
++    // a part pulled from its owner straight into the file block (sizing pass: counted, never read)
++    template<class Source>
++    void pull(const Source& s, size_t part, const char* what) {
+         const size_t size = s.sizes[part];
+         u64(size);
+         if (!f) { count(size); return; }
+@@ -659,6 +660,7 @@ struct Out {
+             if (!s.read || !s.read(part, at, d, c)) {
+                 ok = false;
+                 read_failed = true;
++                read_what = what;
+                 if (s.error) read_error = s.error();
+                 return;
+             }
+@@ -668,8 +670,19 @@ struct Out {
+             at += c;
+         }
+     }
++    void source(const SessionKvSource& s, size_t part) { pull(s, part, "K/V source read"); }
++    void state(const SessionStateSource& s, size_t part) { pull(s, part, "running-state source read"); }
++    // #2049: a checkpoint the OS paged out reads back slowly; a beat per 1 MiB slice
++    void paged(const std::vector<uint8_t>& v) {
++        u64(v.size());
++        for (size_t at = 0; at < v.size(); at += kSlice) {
++            raw(v.data() + at, std::min(kSlice, v.size() - at));
++            if (f) progress_beat();
++        }
++    }
++    static constexpr size_t kSlice = size_t(1) << 20;
+     bool read_failed = false;
+-    std::string read_error;
++    std::string read_what = "K/V source read", read_error;
+ };
+ 
+ void put_kv_header(Out& o, int format, int64_t cells, int64_t heads, int64_t head_dim, int64_t page_size,
+@@ -677,26 +690,52 @@ void put_kv_header(Out& o, int format, int64_t cells, int64_t heads, int64_t hea
+     for (int64_t v : {int64_t(format), cells, heads, head_dim, page_size, pooled_rows, idx_dim}) o.i64(v);
+ }
+ 
+-void put_checkpoint(Out& o, const ConversationCheckpoint& c) {
++void put_tokens(Out& o, const ConversationCheckpoint& c) {
+     o.vec(c.ids);
+     o.u64(c.imgs.size());
+     for (const auto& k : c.imgs) { o.i64(k.start); o.u64(k.hash); }
++}
++
++void put_checkpoint(Out& o, const ConversationCheckpoint& c) {
++    put_tokens(o, c);
+     o.vec(c.gdn); o.vec(c.ple); o.vec(c.tails); o.vec(c.dead); o.vec(c.block_pos);
+     o.u64(c.used);
+ }
+ 
+-void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKvSource>* sources = nullptr) {
++void put_head(Out& o, const SavedConversation& s) {
+     for (int64_t g : s.geometry) o.i64(g);
+     o.i64(s.layer_lo); o.i64(s.layer_hi); o.u64(s.cvec ? 1 : 0);
++}
++
++void put_kv_sources(Out& o, const std::vector<SessionKvSource>& sources) {
++    o.u64(sources.size());
++    for (const auto& k : sources) {
++        put_kv_header(o, k.format, k.cells, k.heads, k.head_dim, k.page_size, k.pooled_rows, k.idx_dim);
++        for (size_t part = 0; part < 5; ++part) o.source(k, part);
++    }
++}
++
++void put_payload(Out& o, const SessionSaveSources& s) {
++    put_head(o, s.meta);
++    put_tokens(o, s.meta.live);
++    for (size_t part = 0; part < 5; ++part) o.state(s.state, part);
++    o.u64(s.meta.live.used);
++    o.u64(s.checkpoints.size());
++    for (const ConversationCheckpoint* c : s.checkpoints) {
++        put_tokens(o, *c);
++        o.paged(c->gdn); o.paged(c->ple); o.paged(c->tails); o.paged(c->dead); o.paged(c->block_pos);
++        o.u64(c->used);
++    }
++    put_kv_sources(o, s.kv);
++}
++
++void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKvSource>* sources = nullptr) {
++    put_head(o, s);
+     put_checkpoint(o, s.live);
+     o.u64(s.checkpoints.size());
+     for (const auto& c : s.checkpoints) put_checkpoint(o, c);
+     if (sources) {
+-        o.u64(sources->size());
+-        for (const auto& k : *sources) {
+-            put_kv_header(o, k.format, k.cells, k.heads, k.head_dim, k.page_size, k.pooled_rows, k.idx_dim);
+-            for (size_t part = 0; part < 5; ++part) o.source(k, part);
+-        }
++        put_kv_sources(o, *sources);
+         return;
+     }
+     o.u64(s.kv.size());
+@@ -717,6 +756,9 @@ struct In {
+     // makes this walk refuse a file whose layer count or any part size differs (the apply pass).  At most one set.
+     std::vector<std::array<uint64_t, 5>>* record_kv = nullptr;
+     const std::vector<std::array<uint64_t, 5>>* verify_kv = nullptr;
++    std::array<uint64_t, 5>* record_state = nullptr;
++    const std::array<uint64_t, 5>* verify_state = nullptr;
++    uint64_t* state_hash = nullptr;
+     SessionError kind = SessionError::invalid;
+     size_t kv_layer = 0;
+     bool fail(const std::string& m) { if (error.empty()) error = "session file: " + m; return false; }
+@@ -754,18 +796,23 @@ struct In {
+     }
+ };
+ 
+-bool get_checkpoint(In& in, ConversationCheckpoint& c) {
++bool get_tokens(In& in, ConversationCheckpoint& c) {
+     if (!in.vec(c.ids, in.limits.max_tokens)) return false;
+     uint64_t n = 0;
+     if (!in.count(n, 16, in.limits.max_tokens)) return false;
+     c.imgs.resize((size_t) n);
+     for (auto& k : c.imgs) if (!in.i64(k.start) || !in.u64(k.hash)) return false;
++    return true;
++}
++
++bool get_checkpoint(In& in, ConversationCheckpoint& c) {
++    if (!get_tokens(in, c)) return false;
+     const auto& m = in.limits.max_state_bytes;   // byte arrays: element and byte counts are the same
+     return in.vec(c.gdn, m[0]) && in.vec(c.ple, m[1]) && in.vec(c.tails, m[2]) && in.vec(c.dead, m[3]) &&
+            in.vec(c.block_pos, m[4]) && in.u64(c.used);
+ }
+ 
+-bool get_meta_prefix(In& in, SavedConversation& s) {
++bool get_head(In& in, SavedConversation& s) {
+     for (auto& g : s.geometry) if (!in.i64(g)) return false;
+     // checked before any state array is read: a file of another geometry allocates nothing
+     if (in.limits.geometry && *in.limits.geometry != s.geometry)
+@@ -777,7 +824,53 @@ bool get_meta_prefix(In& in, SavedConversation& s) {
+         return in.fail("saved with another layer range than this runtime's");
+     if (cvec > 1) return in.fail("invalid cvec flag");
+     s.cvec = cvec == 1;
+-    if (!get_checkpoint(in, s.live)) return false;
++    return true;
++}
++
++bool get_state_streamed(In& in, uint8_t* block, const SessionStateBlock* sink) {
++    const auto& m = in.limits.max_state_bytes;
++    for (size_t part = 0; part < 5; ++part) {
++        uint64_t size = 0;
++        if (!in.count(size, 1, m[part])) return false;
++        if (in.record_state) (*in.record_state)[part] = size;
++        if (in.verify_state && size != (*in.verify_state)[part])
++            return in.fail("running-state part size differs from the read pass");
++        for (uint64_t at = 0; at < size; at += kBlock) {
++            const size_t c = (size_t) std::min<uint64_t>(kBlock, size - at);
++            if (!in.raw(block, c)) return false;
++            if (sink && *sink && !(*sink)(part, at, block, c)) {
++                if (in.error.empty()) in.error = "session file: the running-state sink failed";
++                in.kind = SessionError::io;
++                return false;
++            }
++        }
++    }
++    if (in.state_hash) *in.state_hash = in.hash.digest();
++    return true;
++}
++
++bool skip_array(In& in, uint8_t* block, size_t elem, uint64_t limit) {
++    uint64_t n = 0;
++    if (!in.count(n, elem, limit)) return false;
++    for (uint64_t left = n * elem; left;) {
++        const size_t c = (size_t) std::min<uint64_t>(kBlock, left);
++        if (!in.raw(block, c)) return false;
++        left -= c;
++    }
++    return true;
++}
++
++bool skip_checkpoint(In& in, uint8_t* block) {
++    const auto& m = in.limits.max_state_bytes;
++    uint64_t used = 0;
++    return skip_array(in, block, sizeof(int32_t), in.limits.max_tokens) &&
++           skip_array(in, block, 16, in.limits.max_tokens) && skip_array(in, block, 1, m[0]) &&
++           skip_array(in, block, 1, m[1]) && skip_array(in, block, 1, m[2]) && skip_array(in, block, 1, m[3]) &&
++           skip_array(in, block, 1, m[4]) && in.u64(used);
++}
++
++bool get_meta_prefix(In& in, SavedConversation& s) {
++    if (!get_head(in, s) || !get_checkpoint(in, s.live)) return false;
+     uint64_t n = 0;
+     // a checkpoint is at least 8 counts + used = 72 bytes; a K/V layer at least 7 + 5 = 96
+     if (!in.count(n, 72, in.limits.max_checkpoints)) return false;
+@@ -804,20 +897,39 @@ bool get_payload(In& in, SavedConversation& s) {
+     return true;
+ }
+ 
++// kept besides the K/V headers: all running state, the checkpoints, or the live tokens only
++enum class Keep { meta, checkpoints, tokens };
++
+ // The streaming read: the same walk, but every K/V part's bytes are read through one 16 MiB block and hashed, never
+ // kept; a `sink` (the apply pass) gets each block as it is read.  When `in.record_kv` is set the part sizes are
+ // recorded for the caller; when `in.verify_kv` is set (the apply pass) the file must have exactly the layer count
+ // and part sizes the read pass saw, checked before that layer or part is applied.
+-bool get_payload_streamed(In& in, SavedConversation& s, const SessionKvBlock& sink) {
+-    if (!get_meta_prefix(in, s)) return false;
++
++bool get_payload_streamed(In& in, SavedConversation& s, const SessionKvBlock& sink, Keep keep = Keep::meta) {
++    Aligned block;
++    if (keep == Keep::meta) {
++        if (!get_meta_prefix(in, s)) return false;
++    } else {
++        block = aligned_block();
++        if (!block) { in.kind = SessionError::memory; return in.fail("out of memory for the read block"); }
++        if (!get_head(in, s) || !get_tokens(in, s.live) || !get_state_streamed(in, block.get(), nullptr) ||
++            !in.u64(s.live.used)) return false;
++        uint64_t n = 0;
++        if (!in.count(n, 72, in.limits.max_checkpoints)) return false;
++        if (keep == Keep::checkpoints) {
++            s.checkpoints.resize((size_t) n);
++            for (auto& c : s.checkpoints) if (!get_checkpoint(in, c)) return false;
++        } else {
++            for (uint64_t i = 0; i < n; ++i) if (!skip_checkpoint(in, block.get())) return false;
++        }
++    }
+     uint64_t n = 0;
+     if (!in.count(n, 96, in.limits.max_kv_layers)) return false;
+     if (in.verify_kv && in.verify_kv->size() != (size_t) n)
+         return in.fail("K/V layer count differs from the read pass");
+     s.kv.resize((size_t) n);
+     if (in.record_kv) in.record_kv->assign((size_t) n, {});
+-    Aligned block;
+-    if (n) {
++    if (n && !block) {
+         block = aligned_block();
+         if (!block) { in.kind = SessionError::memory; return in.fail("out of memory for the K/V read block"); }
+     }
+@@ -1078,31 +1190,51 @@ uint64_t session_read_peak_bytes(uint64_t file_bytes) {
+     return sat_add(sat_add(sat_add(file_bytes, kBlock), sat_mul(segments, 4096)), uint64_t(1) << 20);
+ }
+ 
+-uint64_t session_read_stream_peak_bytes(uint64_t file_bytes, const SessionReadLimits& limits) {
++uint64_t session_read_stream_peak_bytes(uint64_t file_bytes, const SessionReadLimits& limits, bool live_state) {
+     // the reader's block and the block a K/V part is moved through, plus the small vectors
+     uint64_t n = sat_add(sat_mul(2, kBlock), uint64_t(1) << 20);
+     // the parsed running-state metadata: the live checkpoint and every checkpoint the limits accept, each bounded
+     // by the tokens and state bytes the engine allows (an open limit can hold no more than the file itself)
+-    uint64_t cp = sat_mul(limits.max_tokens, sizeof(int32_t) + sizeof(ConversationImageKey));
++    const uint64_t tokens = sat_mul(limits.max_tokens, sizeof(int32_t) + sizeof(ConversationImageKey));
++    uint64_t cp = tokens;
+     for (uint64_t b : limits.max_state_bytes) cp = sat_add(cp, b);
+     cp = sat_add(cp, 64);
+     const uint64_t checkpoints = limits.max_checkpoints == UINT64_MAX ? file_bytes : sat_mul(limits.max_checkpoints, cp);
+-    n = sat_add(n, std::min(sat_add(cp, checkpoints), file_bytes));
++    const uint64_t live = live_state ? cp : sat_add(tokens, 64);
++    n = sat_add(n, std::min(sat_add(live, checkpoints), file_bytes));
+     // one hash per <= 16 MiB block moved, and the per-layer directories (a tiny term, bounded by the file)
+     n = sat_add(n, sat_mul(file_bytes / kBlock + 1, 6 * sizeof(uint64_t)));
+     return n;
+ }
+ 
+ namespace {
+-bool write_impl(const std::string& path, const SavedConversation& image, const std::vector<SessionKvSource>* sources,
+-                const SessionFileIdentity& id, size_t& bytes, std::string& error, const SessionWriteOptions& opt,
+-                SessionStatus& st) {
++std::string write_refusal(const SavedConversation& image, const std::vector<SessionKvSource>* sources) {
++    if (has_stage_parts(image)) return "session file: layer-split state cannot be saved";
++    if (sources && !image.kv.empty()) return "session file: K/V given both in the image and as sources";
++    return {};
++}
++
++std::string write_refusal(const SessionSaveSources& save) {
++    const SavedConversation& m = save.meta;
++    for (const ConversationCheckpoint* c : save.checkpoints) {
++        if (!c) return "session file: a checkpoint to save is missing";
++        if (!c->stage_parts.empty()) return "session file: layer-split state cannot be saved";
++    }
++    if (has_stage_parts(m)) return "session file: layer-split state cannot be saved";
++    if (!m.kv.empty() || !m.checkpoints.empty() || !m.live.gdn.empty() || !m.live.ple.empty() ||
++        !m.live.tails.empty() || !m.live.dead.empty() || !m.live.block_pos.empty())
++        return "session file: state given both in the image and as sources";
++    return {};
++}
++
++template<class Put>
++bool write_impl(const std::string& path, const std::string& refusal, const Put& put, const SessionFileIdentity& id,
++                size_t& bytes, std::string& error, const SessionWriteOptions& opt, SessionStatus& st) {
+     st = {};
+     st.error = SessionError::invalid;   // refusals before any disk access
+-    if (has_stage_parts(image)) { error = "session file: layer-split state cannot be saved"; return false; }
+-    if (sources && !image.kv.empty()) { error = "session file: K/V given both in the image and as sources"; return false; }
++    if (!refusal.empty()) { error = refusal; return false; }
+     Out sizing;
+-    put_payload(sizing, image, sources);
++    put(sizing);
+     if (sizing.overflow || sizing.n > UINT64_MAX - kHeader - kTrailer ||
+         sizing.n + kHeader + kTrailer > (uint64_t) std::numeric_limits<size_t>::max()) {
+         error = "session file: the state is too large for this build";
+@@ -1145,7 +1277,7 @@ bool write_impl(const std::string& path, const SavedConversation& image, const s
+     Out out;
+     out.f = &f;
+     out.hash = &hash;
+-    if (ok) put_payload(out, image, sources);
++    if (ok) put(out);
+     ok = ok && out.ok && out.n == payload;
+     if (ok) {
+         const uint64_t ph = hash.digest();
+@@ -1154,7 +1286,7 @@ bool write_impl(const std::string& path, const SavedConversation& image, const s
+     ok = f.finish(opt.durable) && ok;
+     std::string why;
+     if (!ok) {
+-        why = out.read_failed ? "K/V source read" + (out.read_error.empty() ? std::string() : ": " + out.read_error)
++        why = out.read_failed ? out.read_what + (out.read_error.empty() ? std::string() : ": " + out.read_error)
+                               : f.error();
+         st.error = out.read_failed ? SessionError::io : f.kind();
+     } else {
+@@ -1170,13 +1302,12 @@ bool write_impl(const std::string& path, const SavedConversation& image, const s
+     return false;   // Publisher removes this call's temporary file, and only that
+ }
+ 
+-bool write_guarded(const std::string& path, const SavedConversation& image, const std::vector<SessionKvSource>* sources,
+-                   const SessionFileIdentity& id, size_t& bytes, std::string& error, const SessionWriteOptions& opt,
+-                   SessionStatus* status) {
++template<class Write>
++bool write_guarded(const std::string& path, const Write& write, std::string& error, SessionStatus* status) {
+     SessionStatus st;
+     bool ok = false;
+     try {
+-        ok = write_impl(path, image, sources, id, bytes, error, opt, st);
++        ok = write(st);
+     } catch (const std::bad_alloc&) {
+         error = "session file: out of memory while writing " + path;
+         st.error = SessionError::memory;
+@@ -1225,6 +1356,21 @@ bool session_save_checkpoints(const std::vector<ConversationCheckpoint>& chain,
+     return true;
+ }
+ 
++uint64_t session_save_stream_peak_bytes(const SessionSaveLive& live) {
++    SessionSaveLive copied = live;
++    copied.state_bytes = 0;   // streamed from the session, like the checkpoints and the K/V
++    return session_save_peak_bytes(nullptr, copied);
++}
++
++bool session_save_stream_checkpoints(const std::vector<ConversationCheckpoint>& chain, const SessionSaveLive& live,
++                                     const std::function<bool(uint64_t need_bytes, std::string& why)>& admit,
++                                     std::vector<const ConversationCheckpoint*>& out, std::string& why) {
++    out.clear();
++    if (admit && !admit(session_save_stream_peak_bytes(live), why)) return false;
++    if (const ConversationCheckpoint* deepest = session_deepest_checkpoint(chain)) out.push_back(deepest);
++    return true;
++}
++
+ int64_t session_phase_limit_s(uint64_t bytes) {
+     return std::min<int64_t>(3600, 60 + (int64_t) std::min<uint64_t>(bytes >> 22, 3600));
+ }
+@@ -1232,12 +1378,43 @@ int64_t session_phase_limit_s(uint64_t bytes) {
+ bool session_file_write(const std::string& path, const SavedConversation& meta, const std::vector<SessionKvSource>& kv,
+                         const SessionFileIdentity& id, size_t& bytes, std::string& error,
+                         const SessionWriteOptions& options, SessionStatus* status) {
+-    return write_guarded(path, meta, &kv, id, bytes, error, options, status);
++    return write_guarded(path, [&](SessionStatus& st) {
++        return write_impl(path, write_refusal(meta, &kv), [&](Out& o) { put_payload(o, meta, &kv); }, id, bytes,
++                          error, options, st);
++    }, error, status);
+ }
+ 
+ bool session_file_write(const std::string& path, const SavedConversation& image, const SessionFileIdentity& id,
+                         size_t& bytes, std::string& error, const SessionWriteOptions& options, SessionStatus* status) {
+-    return write_guarded(path, image, nullptr, id, bytes, error, options, status);
++    return write_guarded(path, [&](SessionStatus& st) {
++        return write_impl(path, write_refusal(image, nullptr), [&](Out& o) { put_payload(o, image); }, id, bytes,
++                          error, options, st);
++    }, error, status);
++}
++
++bool session_file_write(const std::string& path, const SessionSaveSources& save, const SessionFileIdentity& id,
++                        size_t& bytes, std::string& error, const SessionWriteOptions& options, SessionStatus* status) {
++    return write_guarded(path, [&](SessionStatus& st) {
++        return write_impl(path, write_refusal(save), [&](Out& o) { put_payload(o, save); }, id, bytes, error,
++                          options, st);
++    }, error, status);
++}
++
++SessionStateSource session_state_source(const ConversationCheckpoint& c) {
++    SessionStateSource s;
++    const std::array<const std::vector<uint8_t>*, 5> parts = {&c.gdn, &c.ple, &c.tails, &c.dead, &c.block_pos};
++    for (size_t i = 0; i < parts.size(); ++i) s.sizes[i] = parts[i]->size();
++    s.read = [parts](size_t part, size_t offset, void* dst, size_t n) {
++        if (part >= parts.size() || offset > parts[part]->size() || n > parts[part]->size() - offset) return false;
++        uint8_t* d = static_cast<uint8_t*>(dst);
++        for (size_t at = 0; at < n; at += size_t(1) << 20) {   // #2049: a beat per 1 MiB slice
++            std::memcpy(d + at, parts[part]->data() + offset + at, std::min(n - at, size_t(1) << 20));
++            progress_beat();
++        }
++        return true;
++    };
++    s.error = [] { return std::string("running-state read out of range"); };
++    return s;
+ }
+ 
+ namespace {
+@@ -1337,7 +1514,8 @@ bool read_impl(const std::string& path, const SessionFileIdentity& id, SavedConv
+ // conversation_file.hpp).  The apply pass re-walks the same file with a sink, bound by the K/V sizes recorded here.
+ bool read_stream_impl(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
+                       size_t& bytes, std::string& error, const SessionReadLimits& limits,
+-                      std::vector<std::array<uint64_t, 5>>* kv_part_bytes, SessionStatus& st) {
++                      std::vector<std::array<uint64_t, 5>>* kv_part_bytes, SessionStreamLayout* layout,
++                      SessionStatus& st) {
+     error.clear();
+     st = {};
+     st.error = SessionError::invalid;
+@@ -1346,16 +1524,21 @@ bool read_stream_impl(const std::string& path, const SessionFileIdentity& id, Sa
+     if (!rf.open(path, id, limits, payload, error, st)) return false;
+     if (limits.admit) {
+         std::string why;
+-        if (!limits.admit(session_read_stream_peak_bytes(rf.size, limits), why)) {
++        if (!limits.admit(session_read_stream_peak_bytes(rf.size, limits, layout == nullptr), why)) {
+             st.error = SessionError::memory;
+             error = "session file: " + why;
+             return false;
+         }
+     }
+     SavedConversation parsed;
++    SessionStreamLayout recorded;
+     In in{&rf.source, SessionHasher(0), payload, error, limits};
+-    in.record_kv = kv_part_bytes;
+-    if (!get_payload_streamed(in, parsed, {})) { st.error = in.kind; return false; }
++    in.record_kv = layout ? &recorded.kv : kv_part_bytes;
++    if (layout) {
++        in.record_state = &recorded.live_state;
++        in.state_hash = &recorded.live_hash;
++    }
++    if (!get_payload_streamed(in, parsed, {}, layout ? Keep::checkpoints : Keep::meta)) { st.error = in.kind; return false; }
+     if (in.left) { error = "session file: payload has " + std::to_string(in.left) + " unparsed bytes"; return false; }
+     uint8_t t[kTrailer];
+     if (!rf.source.read(t, kTrailer)) { st.error = rf.source.kind(); error = "session file: trailer read error: " + rf.source.error(); return false; }
+@@ -1364,6 +1547,7 @@ bool read_stream_impl(const std::string& path, const SessionFileIdentity& id, Sa
+     if (ph != in.hash.digest()) { error = "session file: payload checksum mismatch"; return false; }
+     if (std::memcmp(t + 8, kEnd, 8) != 0) { error = "session file: bad end marker"; return false; }
+     meta = std::move(parsed);
++    if (layout) *layout = std::move(recorded);
+     bytes = (size_t) rf.size;
+     st.error = SessionError::none;
+     return true;
+@@ -1375,8 +1559,8 @@ bool read_stream_impl(const std::string& path, const SessionFileIdentity& id, Sa
+ // trailer at the end - a same-size divergence since the read pass ends the caller (fail-stop).  Any failure past
+ // the first sink call leaves the caller's state partly written - the caller must fail-stop.
+ bool apply_stream_impl(const std::string& path, const SessionFileIdentity& id, const SessionKvBlock& sink,
+-                       const std::vector<std::array<uint64_t, 5>>& kv_part_bytes, std::string& error,
+-                       SessionStatus& st) {
++                       const std::vector<std::array<uint64_t, 5>>& kv_part_bytes,
++                       const std::array<uint64_t, 5>* live_state, std::string& error, SessionStatus& st) {
+     error.clear();
+     st = {};
+     st.error = SessionError::invalid;
+@@ -1387,7 +1571,8 @@ bool apply_stream_impl(const std::string& path, const SessionFileIdentity& id, c
+     SavedConversation parsed;   // re-parsed, then discarded
+     In in{&rf.source, SessionHasher(0), payload, error, open};
+     in.verify_kv = &kv_part_bytes;
+-    if (!get_payload_streamed(in, parsed, sink)) { st.error = in.kind; return false; }
++    in.verify_state = live_state;
++    if (!get_payload_streamed(in, parsed, sink, live_state ? Keep::tokens : Keep::meta)) { st.error = in.kind; return false; }
+     if (in.left) { error = "session file: payload has " + std::to_string(in.left) + " unparsed bytes"; return false; }
+     uint8_t t[kTrailer];
+     if (!rf.source.read(t, kTrailer)) { st.error = rf.source.kind(); error = "session file: trailer read error: " + rf.source.error(); return false; }
+@@ -1398,14 +1583,38 @@ bool apply_stream_impl(const std::string& path, const SessionFileIdentity& id, c
+     st.error = SessionError::none;
+     return true;
+ }
+-} // namespace
+ 
+-bool session_file_read(const std::string& path, const SessionFileIdentity& id, SavedConversation& image,
+-                       size_t& bytes, std::string& error, const SessionReadLimits& limits, SessionStatus* status) {
++bool apply_state_impl(const std::string& path, const SessionFileIdentity& id, const SessionStateBlock& sink,
++                      const SessionStreamLayout& layout, std::string& error, SessionStatus& st) {
++    error.clear();
++    st = {};
++    st.error = SessionError::invalid;
++    ReadFile rf;
++    uint64_t payload = 0;
++    if (!rf.open(path, id, SessionReadLimits{}, payload, error, st)) return false;
++    Aligned block = aligned_block();
++    if (!block) { st.error = SessionError::memory; error = "session file: out of memory for the read block"; return false; }
++    SessionReadLimits open;
++    SavedConversation parsed;
++    uint64_t hash = 0;
++    In in{&rf.source, SessionHasher(0), payload, error, open};
++    in.verify_state = &layout.live_state;
++    in.state_hash = &hash;
++    if (!get_head(in, parsed) || !get_tokens(in, parsed.live) || !get_state_streamed(in, block.get(), &sink)) {
++        st.error = in.kind;
++        return false;
++    }
++    if (hash != layout.live_hash) { error = "session file: the file changed since the read pass (running-state checksum)"; return false; }
++    st.error = SessionError::none;
++    return true;
++}
++
++template<class Read>
++bool read_guarded(const std::string& path, const Read& read, std::string& error, SessionStatus* status) {
+     SessionStatus st;
+     bool ok = false;
+     try {
+-        ok = read_impl(path, id, image, bytes, error, limits, st);
++        ok = read(st);
+     } catch (const std::bad_alloc&) {
+         error = "session file: out of memory while reading " + path;
+         st.error = SessionError::memory;
+@@ -1414,14 +1623,14 @@ bool session_file_read(const std::string& path, const SessionFileIdentity& id, S
+     if (status) *status = st;
+     return ok;
+ }
++} // namespace
+ 
+-bool session_file_read_streamed(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
+-                                size_t& bytes, std::string& error, const SessionReadLimits& limits,
+-                                std::vector<std::array<uint64_t, 5>>* kv_part_bytes, SessionStatus* status) {
++bool session_file_read(const std::string& path, const SessionFileIdentity& id, SavedConversation& image,
++                       size_t& bytes, std::string& error, const SessionReadLimits& limits, SessionStatus* status) {
+     SessionStatus st;
+     bool ok = false;
+     try {
+-        ok = read_stream_impl(path, id, meta, bytes, error, limits, kv_part_bytes, st);
++        ok = read_impl(path, id, image, bytes, error, limits, st);
+     } catch (const std::bad_alloc&) {
+         error = "session file: out of memory while reading " + path;
+         st.error = SessionError::memory;
+@@ -1431,20 +1640,43 @@ bool session_file_read_streamed(const std::string& path, const SessionFileIdenti
+     return ok;
+ }
+ 
++bool session_file_read_streamed(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
++                                size_t& bytes, std::string& error, const SessionReadLimits& limits,
++                                std::vector<std::array<uint64_t, 5>>* kv_part_bytes, SessionStatus* status) {
++    return read_guarded(path, [&](SessionStatus& st) {
++        return read_stream_impl(path, id, meta, bytes, error, limits, kv_part_bytes, nullptr, st);
++    }, error, status);
++}
++
+ bool session_file_apply_streamed(const std::string& path, const SessionFileIdentity& id, const SessionKvBlock& sink,
+                                  const std::vector<std::array<uint64_t, 5>>& kv_part_bytes, std::string& error,
+                                  SessionStatus* status) {
+-    SessionStatus st;
+-    bool ok = false;
+-    try {
+-        ok = apply_stream_impl(path, id, sink, kv_part_bytes, error, st);
+-    } catch (const std::bad_alloc&) {
+-        error = "session file: out of memory while reading " + path;
+-        st.error = SessionError::memory;
+-        ok = false;
+-    }
+-    if (status) *status = st;
+-    return ok;
++    return read_guarded(path, [&](SessionStatus& st) {
++        return apply_stream_impl(path, id, sink, kv_part_bytes, nullptr, error, st);
++    }, error, status);
++}
++
++bool session_file_read_streamed(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
++                                size_t& bytes, std::string& error, const SessionReadLimits& limits,
++                                SessionStreamLayout& layout, SessionStatus* status) {
++    return read_guarded(path, [&](SessionStatus& st) {
++        return read_stream_impl(path, id, meta, bytes, error, limits, nullptr, &layout, st);
++    }, error, status);
++}
++
++bool session_file_apply_streamed(const std::string& path, const SessionFileIdentity& id, const SessionKvBlock& sink,
++                                 const SessionStreamLayout& layout, std::string& error, SessionStatus* status) {
++    return read_guarded(path, [&](SessionStatus& st) {
++        return apply_stream_impl(path, id, sink, layout.kv, &layout.live_state, error, st);
++    }, error, status);
++}
++
++bool session_file_apply_state_streamed(const std::string& path, const SessionFileIdentity& id,
++                                       const SessionStateBlock& sink, const SessionStreamLayout& layout,
++                                       std::string& error, SessionStatus* status) {
++    return read_guarded(path, [&](SessionStatus& st) {
++        return apply_state_impl(path, id, sink, layout, error, st);
++    }, error, status);
+ }
+ 
+ } // namespace strata::core
+diff --git a/src/core/conversation_file_test.cpp b/src/core/conversation_file_test.cpp
+index 1304e8da3..edf72dbcc 100644
+--- a/src/core/conversation_file_test.cpp
++++ b/src/core/conversation_file_test.cpp
+@@ -136,6 +136,32 @@ bool no_temp(const fs::path& dir) {
+     return true;
+ }
+ 
++std::vector<SessionKvSource> kv_sources(const SavedConversation& s) {
++    std::vector<SessionKvSource> sources;
++    for (const auto& k : s.kv) {
++        SessionKvSource src;
++        src.format = k.format; src.cells = k.cells; src.heads = k.heads; src.head_dim = k.head_dim;
++        src.page_size = k.page_size; src.pooled_rows = k.pooled_rows; src.idx_dim = k.idx_dim;
++        const std::array<const ConversationBuffer*, 5> parts = {&k.k, &k.v, &k.k_scale, &k.v_scale, &k.pooled};
++        for (size_t i = 0; i < 5; ++i) src.sizes[i] = parts[i]->size();
++        src.read = [parts](size_t part, size_t offset, void* dst, size_t n) { return parts[part]->read(dst, offset, n); };
++        sources.push_back(std::move(src));
++    }
++    return sources;
++}
++
++SessionSaveSources save_sources(const SavedConversation& s) {
++    SessionSaveSources save;
++    save.meta.geometry = s.geometry;
++    save.meta.layer_lo = s.layer_lo; save.meta.layer_hi = s.layer_hi;
++    save.meta.cvec = s.cvec;
++    save.meta.live.ids = s.live.ids; save.meta.live.imgs = s.live.imgs; save.meta.live.used = s.live.used;
++    save.state = session_state_source(s.live);
++    for (const auto& c : s.checkpoints) save.checkpoints.push_back(&c);
++    save.kv = kv_sources(s);
++    return save;
++}
++
+ bool rejects(const fs::path& p, const SessionFileIdentity& id, const char* expect = nullptr,
+              const SessionReadLimits& limits = {}) {
+     SavedConversation out;
+@@ -359,6 +385,52 @@ int main() {
+         check(!session_file_write((dir / "both.bin").string(), original, sources, id, written, error),
+               "image K/V plus sources refused");
+     }
++    // running state and checkpoints streamed too (SessionSaveSources): the same bytes
++    {
++        const SessionSaveSources save = save_sources(original);
++        const fs::path p = dir / "stream-all.bin";
++        check(session_file_write(p.string(), save, id, written, error), "stream all: write succeeds");
++        check(slurp(p) == image, "stream all: byte-identical to the captured image (format v1)");
++        std::vector<std::array<size_t, 3>> asked;
++        SessionSaveSources traced = save;
++        traced.state.read = [&asked, inner = save.state.read](size_t part, size_t offset, void* dst, size_t n) {
++            asked.push_back({part, offset, n});
++            return inner(part, offset, dst, n);
++        };
++        check(session_file_write(p.string(), traced, id, written, error) && slurp(p) == image, "stream all: traced write");
++        std::array<size_t, 5> seen{};
++        bool contiguous = !asked.empty();
++        for (const auto& a : asked) {
++            contiguous = contiguous && a[0] < 5 && a[1] == seen[a[0]] && a[2] <= (16u << 20);
++            if (a[0] < 5) seen[a[0]] += a[2];
++        }
++        bool whole = true;
++        for (size_t i = 0; i < 5; ++i) whole = whole && seen[i] == save.state.sizes[i];
++        check(contiguous && whole, "stream all: every running-state part read once, in order, a block at most");
++        const fs::path q = dir / "stream-broken.bin";
++        SessionSaveSources broken = save;
++        broken.state.read = [](size_t, size_t, void*, size_t) { return false; };
++        broken.state.error = [] { return std::string("device gone"); };
++        check(!session_file_write(q.string(), broken, id, written, error) &&
++              error.find("running-state source read: device gone") != std::string::npos,
++              "stream all: a failing state source fails the write and is named");
++        check(!fs::exists(q) && no_temp(dir), "stream all: the failed write leaves no file");
++        SessionSaveSources twice = save;
++        twice.meta.live.gdn = {1};
++        check(!session_file_write(q.string(), twice, id, written, error) && !fs::exists(q),
++              "stream all: a running state given twice is refused");
++        SessionSaveSources missing = save;
++        missing.checkpoints.push_back(nullptr);
++        check(!session_file_write(q.string(), missing, id, written, error) && !fs::exists(q),
++              "stream all: a missing checkpoint is refused");
++        ConversationCheckpoint split = checkpoint(10, 9);
++        split.stage_parts.push_back(checkpoint(1, 9));
++        SessionSaveSources layered = save;
++        layered.checkpoints = {&split};
++        check(!session_file_write(q.string(), layered, id, written, error) &&
++              error.find("layer-split") != std::string::npos && !fs::exists(q) && no_temp(dir),
++              "stream all: layer-split state refused");
++    }
+ 
+     // the configuration fingerprint: every field counts, doubles by their exact bits
+     {
+@@ -643,6 +715,96 @@ int main() {
+         const fs::path p = dir / "flip.bin"; spit(p, d);
+         check(!session_file_read_streamed(p.string(), id, meta, n, error), "streamed: a corrupted byte refused");
+     }
++    // S2: the live running state stays on disk too: read pass, K/V pass, then the state pass
++    {
++        SessionReadLimits lim;
++        lim.max_tokens = 1000; lim.max_checkpoints = 2; lim.max_kv_layers = 3;
++        lim.max_state_bytes = {4099, 77, 301, 64, 8};
++        uint64_t asked = 0;
++        lim.admit = [&](uint64_t need, std::string&) { asked = need; return true; };
++        SavedConversation meta;
++        SessionStreamLayout layout;
++        size_t n = 0;
++        check(session_file_read_streamed(good.string(), id, meta, n, error, lim, layout) && n == image.size(),
++              "state stream: read succeeds");
++        check(asked == session_read_stream_peak_bytes(image.size(), lim, false) &&
++              asked + 4099 + 77 + 301 + 64 + 8 == session_read_stream_peak_bytes(image.size(), lim),
++              "state stream: the preflight holds no live running state");
++        check(meta.live.ids == original.live.ids && meta.live.imgs == original.live.imgs &&
++              meta.live.used == original.live.used && meta.live.gdn.empty() && meta.live.ple.empty() &&
++              meta.live.tails.empty() && meta.live.dead.empty() && meta.live.block_pos.empty(),
++              "state stream: the live tokens kept, its running state not");
++        bool kept = meta.checkpoints.size() == original.checkpoints.size();
++        for (size_t i = 0; kept && i < meta.checkpoints.size(); ++i)
++            kept = same_checkpoint(meta.checkpoints[i], original.checkpoints[i]);
++        check(kept, "state stream: the checkpoints kept");
++        check(layout.live_state == std::array<uint64_t, 5>{4099, 77, 301, 64, 8} && layout.kv.size() == original.kv.size(),
++              "state stream: the sizes recorded");
++        std::vector<std::vector<uint8_t>> part(original.kv.size() * 5);
++        check(session_file_apply_streamed(good.string(), id,
++              [&](size_t layer, size_t slot, uint64_t offset, const void* data, size_t len) {
++                  std::vector<uint8_t>& out = part[layer * 5 + slot];
++                  if (offset != out.size()) return false;
++                  const uint8_t* q = static_cast<const uint8_t*>(data);
++                  out.insert(out.end(), q, q + len);
++                  return true;
++              }, layout, error), "state stream: the K/V pass succeeds");
++        bool kv_same = true;
++        for (size_t i = 0; i < original.kv.size(); ++i) {
++            const ConversationBuffer* bufs[5] = {&original.kv[i].k, &original.kv[i].v, &original.kv[i].k_scale,
++                                                 &original.kv[i].v_scale, &original.kv[i].pooled};
++            for (size_t p2 = 0; p2 < 5; ++p2) {
++                std::vector<uint8_t> want(bufs[p2]->size());
++                kv_same = kv_same && bufs[p2]->read(want.data(), 0, want.size()) && want == part[i * 5 + p2];
++            }
++        }
++        check(kv_same, "state stream: the applied K/V equals the image byte for byte");
++        std::array<std::vector<uint8_t>, 5> state;
++        check(session_file_apply_state_streamed(good.string(), id,
++              [&](size_t slot, uint64_t offset, const void* data, size_t len) {
++                  if (slot >= 5 || offset != state[slot].size() || len > (16u << 20)) return false;
++                  const uint8_t* q = static_cast<const uint8_t*>(data);
++                  state[slot].insert(state[slot].end(), q, q + len);
++                  return true;
++              }, layout, error), "state stream: the state pass succeeds");
++        check(state[0] == original.live.gdn && state[1] == original.live.ple && state[2] == original.live.tails &&
++              state[3] == original.live.dead && state[4] == original.live.block_pos,
++              "state stream: the applied running state equals the image");
++        {
++            auto d = image;
++            d[64 + 21 * 8 + 8 + 1000 * 4 + 8 + 16 + 8 + 100] ^= 0x20;   // inside the live GDN state
++            const fs::path p = dir / "state-changed.bin"; spit(p, d);
++            check(!session_file_apply_streamed(p.string(), id,
++                  [](size_t, size_t, uint64_t, const void*, size_t) { return true; }, layout, error) &&
++                  error.find("changed") != std::string::npos, "state stream: the K/V pass refuses a changed state");
++            size_t calls = 0;
++            check(!session_file_apply_state_streamed(p.string(), id,
++                  [&](size_t, uint64_t, const void*, size_t) { ++calls; return true; }, layout, error) &&
++                  calls > 0 && error.find("running-state checksum") != std::string::npos,
++                  "state stream: the state pass refuses it after its blocks");
++        }
++        {
++            SavedConversation other = original;
++            other.live.gdn.pop_back();
++            const fs::path p = dir / "state-size.bin";
++            size_t w2 = 0;
++            check(session_file_write(p.string(), other, id, w2, error), "state stream: other-size write");
++            size_t kv_calls = 0, state_calls = 0;
++            check(!session_file_apply_streamed(p.string(), id,
++                  [&](size_t, size_t, uint64_t, const void*, size_t) { ++kv_calls; return true; }, layout, error) &&
++                  kv_calls == 0 && error.find("running-state part size") != std::string::npos,
++                  "state stream: the K/V pass refuses another state size before any block");
++            check(!session_file_apply_state_streamed(p.string(), id,
++                  [&](size_t, uint64_t, const void*, size_t) { ++state_calls; return true; }, layout, error) &&
++                  state_calls == 0 && error.find("running-state part size") != std::string::npos,
++                  "state stream: the state pass refuses it before any block");
++        }
++        check(!session_file_apply_state_streamed(good.string(), id,
++              [](size_t, uint64_t, const void*, size_t) { return false; }, layout, error) && !error.empty(),
++              "state stream: a failing sink fails the state pass");
++        check(!session_file_read_streamed(good.string(), {id.model, id.config ^ 1}, meta, n, error, lim, layout) &&
++              error.find("config") != std::string::npos, "state stream: another configuration refused");
++    }
+     // R3/R5: injected failures at each write step - kind, publication and the old file
+     {
+         const fs::path p = dir / "fault.bin";
+@@ -821,6 +983,33 @@ int main() {
+               slurp(old_file) == std::vector<char>(9, 'o'), "save: live state and the old file intact");
+ #endif
+     }
++    // A2: the streamed SAVE's preflight: the buffers and the token lists only
++    {
++        std::vector<ConversationCheckpoint> chain;
++        chain.push_back(checkpoint(10, 2));
++        chain.push_back(checkpoint(700, 3));
++        chain.back().gdn.assign(8u << 20, 0x11);
++        SessionSaveLive live;
++        live.state_bytes = 5000; live.tokens = 1000; live.images = 1; live.kv_layers = 13;
++        const uint64_t need = session_save_stream_peak_bytes(live);
++        check(need == (16u << 20) + (1u << 20) + 1000 * 4 + 16 + 13 * (sizeof(SessionKvSource) + 256),
++              "stream save: the write buffer, the small vectors, the token lists and the source directory");
++        SessionSaveLive huge = live;
++        huge.state_bytes = UINT64_MAX;
++        check(session_save_stream_peak_bytes(huge) == need && need < session_save_peak_bytes(&chain[1], live),
++              "stream save: neither the running state nor the checkpoint enters the peak");
++        std::vector<const ConversationCheckpoint*> out{&chain[0]};
++        std::string why;
++        uint64_t asked = 0;
++        const auto refuse = [&](uint64_t n, std::string& w) { asked = n; w = "low RAM"; return false; };
++        check(!session_save_stream_checkpoints(chain, live, refuse, out, why) && out.empty() && asked == need &&
++              why == "low RAM", "stream save: refused before anything is chosen");
++        const auto agree = [](uint64_t, std::string&) { return true; };
++        check(session_save_stream_checkpoints(chain, live, agree, out, why) && out.size() == 1 && out[0] == &chain[1],
++              "stream save: the deepest checkpoint, by reference");
++        check(session_save_stream_checkpoints({}, live, agree, out, why) && out.empty(),
++              "stream save: no checkpoints, none chosen");
++    }
+     // Opt-in pressure reclamation does not change the selected file bytes, even with pin=N.
+     for (bool pin : {false, true}) {
+         auto source = sample();
+diff --git a/src/core/conversation_snapshot_test.cpp b/src/core/conversation_snapshot_test.cpp
+index c0eee8a17..21c244fdc 100644
+--- a/src/core/conversation_snapshot_test.cpp
++++ b/src/core/conversation_snapshot_test.cpp
+@@ -191,6 +191,42 @@ void full_session(int fmt, int mode, int experts) {
+               x.checkpoints.size()==y.checkpoints.size() && equal(x.kv[0],y.kv[0]) && equal(x.kv.back(),y.kv.back()),
+               "streamed file equals captured file");
+         check(slurp(p1)==slurp(p2),"streamed file is byte-identical to the captured file");
++        {
++            const ConversationStreamView sview{ids,images,{&checkpoints[0]},true};
++            SessionSaveSources save;
++            check(conversation_snapshot_stream(save,sview,ss,g,draft.state,err),"stream-all save sources");
++            check(save.meta.live.gdn.empty() && save.meta.checkpoints.empty() && save.checkpoints.size()==1 &&
++                  save.checkpoints[0]==&checkpoints[0] && save.kv.size()==b.kv.size(),"nothing captured on the host");
++            const std::string p3=(dir/"stream-all.bin").string();
++            size_t n3=0;
++            check(session_file_write(p3,save,id,n3,err) && slurp(p3)==slurp(p2),"stream-all file equals the captured file");
++            fill(201);
++            SavedConversation smeta;
++            SessionStreamLayout layout;
++            check(session_file_read_streamed(p3,id,smeta,n3,err,{},layout),"stream-all read pass");
++            check(conversation_snapshot_validate_stream(smeta,layout.live_state,ss,g,draft.state,err),"stream-all validate");
++            std::vector<ConversationKvTarget> targets;
++            ConversationStateTarget state;
++            check(conversation_kv_targets(smeta,ss,g,draft.state,targets,err) &&
++                  conversation_state_target(smeta,layout.live_state,ss,g,state,err),"stream-all targets");
++            cuda_check(cudaDeviceSynchronize());
++            check(session_file_apply_streamed(p3,id,[&](size_t l,size_t part,uint64_t off,const void* d,size_t len){
++                      return l<targets.size() && targets[l].apply(part,off,d,len,err); },layout,err),"stream-all K/V pass");
++            for (auto& t : targets) check(t.finish(err),"stream-all K/V residency");
++            check(session_file_apply_state_streamed(p3,id,[&](size_t part,uint64_t off,const void* d,size_t len){
++                      return state.apply(part,off,d,len,err); },layout,err) && state.finish(smeta.live.ids,err),
++                  "stream-all state pass");
++            SavedConversation back;
++            check(snap_save(back,view,ss,g,draft.state,err),"capture the stream-all restore");
++            check(back.live.gdn==b.live.gdn && back.live.ple==b.live.ple && back.live.tails==b.live.tails &&
++                  back.live.dead==b.live.dead && back.live.block_pos==b.live.block_pos &&
++                  equal(back.kv[0],b.kv[0]) && equal(back.kv.back(),b.kv.back()),"stream-all restore equals B");
++            check(ss.ple_prev[0]==64 && ss.ple_prev[1]==65,"stream-all PLE token window");
++            std::vector<uint8_t> spare(sizes.dead);
++            cuda_check(cudaMemcpy(spare.data(),main.state.idx_pooled+(ids.size()/4)*g.idx_key_dim,sizes.dead,
++                                  cudaMemcpyDeviceToHost));
++            check(spare==b.live.dead,"stream-all spare pooled row from the saved dead row");
++        }
+         std::error_code ec;
+         fs::remove_all(dir,ec);
+         auto empty_ids=std::vector<int32_t>{};
+diff --git a/src/core/conversation_state.cpp b/src/core/conversation_state.cpp
+index 066ee90ec..49d4dbd4c 100644
+--- a/src/core/conversation_state.cpp
++++ b/src/core/conversation_state.cpp
+@@ -10,6 +10,7 @@
+ #include <cstring>
+ #include <future>
+ #include <limits>
++#include <memory>
+ #include <mutex>
+ 
+ namespace strata::core {
+@@ -77,26 +78,107 @@ bool checkpoint_targets(const SessionState& ss, const ModelGeometry& g, size_t t
+     return true;
+ }
+ 
++bool state_sizes_valid(size_t tokens, const std::vector<ConversationImageKey>& imgs,
++                       const std::array<uint64_t, 5>& sizes, const SessionState& ss, const ModelGeometry& g,
++                       std::string& error) {
++    ConversationStateSizes z;
++    if (!checkpoint_targets(ss, g, tokens, z, error)) return false;
++    const size_t layers = owned_qsa(ss);
++    if (sizes[0] != z.gdn || sizes[1] != (ss.ple_hist ? z.ple : 0) ||
++        sizes[2] != layers * z.tail || sizes[3] != layers * z.dead ||
++        sizes[4] != layers * z.block_pos || !image_keys(imgs, tokens))
++        return fail(error, "invalid checkpoint running-state payload");
++    return true;
++}
++
++bool live_validate(const std::vector<int32_t>& ids, const std::vector<ConversationImageKey>& images,
++                   const SessionState& ss, const ModelGeometry& g, std::string& error) {
++    ConversationStateSizes z;
++    if (!checkpoint_targets(ss, g, ids.size(), z, error)) return false;
++    if (ids.empty() || !image_keys(images, ids.size()) ||
++        std::any_of(ids.begin(), ids.end(), [](int32_t id) { return id < 0; }))
++        return fail(error, "invalid live token/image metadata");
++    return true;
++}
++
++bool view_checkpoint(const ConversationCheckpoint& c, const std::vector<int32_t>& ids,
++                     const std::vector<ConversationImageKey>& images, const SessionState& ss,
++                     const ModelGeometry& g, std::string& error) {
++    if (!c.stage_parts.empty() || c.ids.empty() || c.ids.size() > ids.size() ||
++        !std::equal(c.ids.begin(), c.ids.end(), ids.begin()))
++        return fail(error, "checkpoint is not a live token prefix");
++    if (!conversation_checkpoint_validate(c, ss, g, error)) return false;
++    size_t image = 0;
++    for (const auto& key : images) {
++        if ((uint64_t) key.start >= c.ids.size()) break;
++        if (image >= c.imgs.size() || !(c.imgs[image++] == key))
++            return fail(error, "checkpoint image identity differs");
++    }
++    if (image != c.imgs.size()) return fail(error, "checkpoint image prefix differs");
++    return true;
++}
++
+ bool view_validate(const ConversationView& view, const SessionState& ss,
+                    const ModelGeometry& g, std::string& error) {
++    if (!live_validate(view.ids, view.images, ss, g, error)) return false;
++    for (const auto& c : view.checkpoints)
++        if (!view_checkpoint(c, view.ids, view.images, ss, g, error)) return false;
++    return true;
++}
++
++bool stream_view_validate(const ConversationStreamView& view, const SessionState& ss,
++                          const ModelGeometry& g, std::string& error) {
++    if (!live_validate(view.ids, view.images, ss, g, error)) return false;
++    for (const ConversationCheckpoint* c : view.checkpoints) {
++        if (!c) return fail(error, "missing checkpoint");
++        if (!view_checkpoint(*c, view.ids, view.images, ss, g, error)) return false;
++    }
++    return true;
++}
++
++bool state_source(SessionStateSource& out, const SessionState& ss, const ModelGeometry& g,
++                  const std::vector<int32_t>& ids, std::string& error) {
+     ConversationStateSizes z;
+-    if (!checkpoint_targets(ss, g, view.ids.size(), z, error)) return false;
+-    if (view.ids.empty() || !image_keys(view.images, view.ids.size()) ||
+-        std::any_of(view.ids.begin(), view.ids.end(), [](int32_t id) { return id < 0; }))
+-        return fail(error, "invalid live token/image metadata");
+-    for (const auto& c : view.checkpoints) {
+-        if (!c.stage_parts.empty() || c.ids.empty() || c.ids.size() > view.ids.size() ||
+-            !std::equal(c.ids.begin(), c.ids.end(), view.ids.begin()))
+-            return fail(error, "checkpoint is not a live token prefix");
+-        if (!conversation_checkpoint_validate(c, ss, g, error)) return false;
+-        size_t image = 0;
+-        for (const auto& key : view.images) {
+-            if ((uint64_t) key.start >= c.ids.size()) break;
+-            if (image >= c.imgs.size() || !(c.imgs[image++] == key))
+-                return fail(error, "checkpoint image identity differs");
+-        }
+-        if (image != c.imgs.size()) return fail(error, "checkpoint image prefix differs");
++    if (!checkpoint_targets(ss, g, ids.size(), z, error)) return false;
++#if defined(STRATA_GPU_METAL)
++    auto held = std::make_shared<ConversationCheckpoint>();   // the decode window's state, captured whole
++    held->ids = ids;
++    if (!conversation_checkpoint_save(*held, ss, g, error)) return false;
++    SessionStateSource s = session_state_source(*held);
++    s.read = [held, read = std::move(s.read)](size_t part, size_t offset, void* dst, size_t n) {
++        return read(part, offset, dst, n);
++    };
++    out = std::move(s);
++    return true;
++#endif
++    const size_t layers = owned_qsa(ss);
++    std::array<std::vector<const uint8_t*>, 3> rows;   // tails, dead, block_pos per owned QSA layer
++    for (size_t j = 0; j < layers; ++j) {
++        const auto& st = owned(ss, j);
++        rows[0].push_back(reinterpret_cast<const uint8_t*>(st.idx_tail));
++        rows[1].push_back(reinterpret_cast<const uint8_t*>(st.idx_dead));
++        rows[2].push_back(reinterpret_cast<const uint8_t*>(st.idx_block_pos));
+     }
++    const std::array<const uint8_t*, 2> whole = {reinterpret_cast<const uint8_t*>(ss.gdn_state),
++                                                 reinterpret_cast<const uint8_t*>(ss.ple_hist)};
++    const std::array<size_t, 3> row = {z.tail, z.dead, z.block_pos};
++    SessionStateSource s;
++    s.sizes = {z.gdn, ss.ple_hist ? z.ple : 0, layers * z.tail, layers * z.dead, layers * z.block_pos};
++    const auto sizes = s.sizes;
++    auto why = std::make_shared<std::string>();
++    s.read = [rows, whole, row, sizes, why](size_t part, size_t offset, void* dst, size_t n) {
++        if (part >= 5 || offset > sizes[part] || n > sizes[part] - offset) { *why = "running-state read out of range"; return false; }
++        uint8_t* d = static_cast<uint8_t*>(dst);
++        if (part < 2) return copy(d, whole[part] + offset, n, *why);
++        while (n) {
++            const size_t r = row[part - 2], j = offset / r, within = offset % r, c = std::min(n, r - within);
++            if (!copy(d, rows[part - 2][j] + within, c, *why)) return false;
++            d += c; offset += c; n -= c;
++        }
++        return true;
++    };
++    s.error = [why] { return *why; };
++    out = std::move(s);
+     return true;
+ }
+ 
+@@ -148,14 +230,9 @@ bool conversation_session_sizes(const ModelGeometry& g, const SessionState& ss,
+ 
+ bool conversation_checkpoint_validate(const ConversationCheckpoint& c, const SessionState& ss,
+                                       const ModelGeometry& g, std::string& error) {
+-    ConversationStateSizes z;
+-    if (!checkpoint_targets(ss, g, c.ids.size(), z, error)) return false;
+-    const size_t layers = owned_qsa(ss);
+-    if (c.gdn.size() != z.gdn || c.ple.size() != (ss.ple_hist ? z.ple : 0) ||
+-        c.tails.size() != layers * z.tail || c.dead.size() != layers * z.dead ||
+-        c.block_pos.size() != layers * z.block_pos || !image_keys(c.imgs, c.ids.size()))
+-        return fail(error, "invalid checkpoint running-state payload");
+-    return true;
++    return state_sizes_valid(c.ids.size(), c.imgs,
++                             {c.gdn.size(), c.ple.size(), c.tails.size(), c.dead.size(), c.block_pos.size()}, ss, g,
++                             error);
+ }
+ 
+ #if defined(STRATA_GPU_METAL)
+@@ -642,6 +719,90 @@ bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionK
+     return true;
+ }
+ 
++bool conversation_snapshot_stream(SessionSaveSources& save, const ConversationStreamView& view,
++                                  const SessionState& ss, const ModelGeometry& g, const QsaState& draft,
++                                  std::string& error) {
++    if (!stream_view_validate(view, ss, g, error) || !sync(error)) return false;
++    SessionSaveSources out;
++    out.meta.geometry = geometry_key(g);
++    out.meta.layer_lo = ss.layer_lo; out.meta.layer_hi = ss.layer_hi;
++    out.meta.live.ids = view.ids; out.meta.live.imgs = view.images;
++    out.meta.cvec = view.cvec;
++    out.checkpoints = view.checkpoints;
++    if (!state_source(out.state, ss, g, view.ids, error)) return false;
++    const int64_t upto = (int64_t) view.ids.size();
++    const size_t layers = owned_qsa(ss);
++    out.kv.resize(layers + 1);
++    for (size_t j = 0; j < layers; ++j)
++        if (!conversation_kv_source(out.kv[j], owned(ss, j), g, upto, true, error)) return false;
++    if (!conversation_kv_source(out.kv.back(), draft, g, upto, false, error)) return false;
++    save = std::move(out);
++    return true;
++}
++
++bool conversation_state_target(const SavedConversation& image, const std::array<uint64_t, 5>& sizes,
++                               SessionState& ss, const ModelGeometry& g, ConversationStateTarget& target,
++                               std::string& error) {
++    if (!state_sizes_valid(image.live.ids.size(), image.live.imgs, sizes, ss, g, error)) return false;
++    ConversationStateTarget t;
++    t.session = &ss; t.geometry = &g; t.sizes = sizes; t.tokens = (int64_t) image.live.ids.size();
++#if defined(STRATA_GPU_METAL)
++    t.staged = std::make_shared<ConversationCheckpoint>();
++    const std::array<std::vector<uint8_t>*, 5> parts = {&t.staged->gdn, &t.staged->ple, &t.staged->tails,
++                                                        &t.staged->dead, &t.staged->block_pos};
++    for (size_t i = 0; i < parts.size(); ++i) parts[i]->resize((size_t) sizes[i]);
++#endif
++    target = std::move(t);
++    return true;
++}
++
++bool ConversationStateTarget::apply(size_t part, uint64_t offset, const void* data, size_t n,
++                                    std::string& error) const {
++    if (!session || !geometry || part >= 5 || offset > sizes[part] || n > sizes[part] - offset)
++        return fail(error, "running-state block outside its part");
++    if (!n) return true;
++    const uint8_t* src = static_cast<const uint8_t*>(data);
++    if (staged) {
++        const std::array<std::vector<uint8_t>*, 5> parts = {&staged->gdn, &staged->ple, &staged->tails,
++                                                            &staged->dead, &staged->block_pos};
++        if (parts[part]->size() != sizes[part]) return fail(error, "running-state staging size differs");
++        std::memcpy(parts[part]->data() + offset, src, n);
++        return true;
++    }
++    ConversationStateSizes z;
++    if (!conversation_session_sizes(*geometry, *session, z, error)) return false;
++    if (part == 0) return copy(reinterpret_cast<uint8_t*>(session->gdn_state) + offset, src, n, error);
++    if (part == 1) return copy(reinterpret_cast<uint8_t*>(session->ple_hist) + offset, src, n, error);
++    const size_t r = part == 2 ? z.tail : part == 3 ? z.dead : z.block_pos;
++    const size_t pooled_row = (size_t) tokens / strata::kernels::qsa_real_shapes().idx_block;
++    while (n) {
++        const size_t j = (size_t) (offset / r), within = (size_t) (offset % r), c = std::min(n, r - within);
++        const auto& st = owned(*session, j);
++        uint8_t* dst = part == 2 ? reinterpret_cast<uint8_t*>(st.idx_tail)
++                     : part == 3 ? reinterpret_cast<uint8_t*>(st.idx_dead)
++                                 : reinterpret_cast<uint8_t*>(st.idx_block_pos);
++        if (!copy(dst + within, src, c, error)) return false;
++        // as conversation_checkpoint_restore: the saved `dead` row is the pooled row the next token fills
++        if (part == 3 && tokens > 0 &&
++            !copy(reinterpret_cast<uint8_t*>(st.idx_pooled + pooled_row * geometry->idx_key_dim) + within, src, c,
++                  error)) return false;
++        src += c; offset += c; n -= c;
++    }
++    return true;
++}
++
++bool ConversationStateTarget::finish(const std::vector<int32_t>& ids, std::string& error) const {
++    if (!session || !geometry || (int64_t) ids.size() != tokens) return fail(error, "unbound running-state target");
++    if (staged) {
++        staged->ids = ids;
++        return conversation_checkpoint_restore(*staged, *session, *geometry, error);
++    }
++    const size_t n = ids.size();
++    session->ple_prev[0] = n >= 2 ? ids[n - 2] : -1;
++    session->ple_prev[1] = n >= 1 ? ids[n - 1] : -1;
++    return sync(error);
++}
++
+ bool conversation_session_read_limits(SessionReadLimits& limits, const SessionState& ss, const ModelGeometry& g,
+                                       const QsaState& draft, uint64_t max_tokens, uint64_t max_checkpoints,
+                                       std::string& error) {
+@@ -673,8 +834,9 @@ bool conversation_session_read_limits(SessionReadLimits& limits, const SessionSt
+     return true;
+ }
+ 
+-bool conversation_snapshot_validate_meta(const SavedConversation& image, const SessionState& ss,
+-                                         const ModelGeometry& g, const QsaState* draft, std::string& error) {
++namespace {
++bool meta_validate(const SavedConversation& image, const SessionState& ss, const ModelGeometry& g,
++                   const QsaState* draft, const std::array<uint64_t, 5>* live_state, std::string& error) {
+     if (!image.live.stage_parts.empty())
+         return fail(error, "a running checkpoint's stage parts belong in the stage images, not in live.stage_parts");
+     if (image.geometry != geometry_key(g)) return fail(error, "incompatible runtime geometry");
+@@ -682,7 +844,15 @@ bool conversation_snapshot_validate_meta(const SavedConversation& image, const S
+     if (image.layer_lo != ss.layer_lo || image.layer_hi != ss.layer_hi)
+         return fail(error, "snapshot from another session layer range");
+     const ConversationView view{image.live.ids, image.live.imgs, image.checkpoints, image.cvec};
+-    if (!view_validate(view, ss, g, error) || !conversation_checkpoint_validate(image.live, ss, g, error)) return false;
++    if (!view_validate(view, ss, g, error)) return false;
++    if (live_state) {
++        const auto& l = image.live;
++        if (!l.gdn.empty() || !l.ple.empty() || !l.tails.empty() || !l.dead.empty() || !l.block_pos.empty())
++            return fail(error, "the live running state is both in the image and on disk");
++        if (!state_sizes_valid(l.ids.size(), l.imgs, *live_state, ss, g, error)) return false;
++    } else if (!conversation_checkpoint_validate(image.live, ss, g, error)) {
++        return false;
++    }
+     const size_t layers = owned_qsa(ss);
+     if (image.kv.size() != layers + (draft ? 1 : 0)) return fail(error, "invalid K/V layer count");
+     const int64_t upto = (int64_t) image.live.ids.size();
+@@ -690,6 +860,19 @@ bool conversation_snapshot_validate_meta(const SavedConversation& image, const S
+         if (!conversation_kv_validate_meta(image.kv[j], owned(ss, j), g, upto, true, error)) return false;
+     return !draft || conversation_kv_validate_meta(image.kv.back(), *draft, g, upto, false, error);
+ }
++} // namespace
++
++bool conversation_snapshot_validate_meta(const SavedConversation& image, const SessionState& ss,
++                                         const ModelGeometry& g, const QsaState* draft, std::string& error) {
++    return meta_validate(image, ss, g, draft, nullptr, error);
++}
++
++bool conversation_snapshot_validate_stream(const SavedConversation& image, const std::array<uint64_t, 5>& live_state,
++                                           const SessionState& ss, const ModelGeometry& g, const QsaState& draft,
++                                           std::string& error) {
++    if (!image.stage_images.empty()) return fail(error, "a layer split's image restored as a single session");
++    return meta_validate(image, ss, g, &draft, &live_state, error);
++}
+ 
+ bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& ss,
+                                     const ModelGeometry& g, const QsaState* draft, std::string& error) {
+diff --git a/src/core/conversation_validation_test.cpp b/src/core/conversation_validation_test.cpp
+index c670ef138..e60991cc0 100644
+--- a/src/core/conversation_validation_test.cpp
++++ b/src/core/conversation_validation_test.cpp
+@@ -3,12 +3,19 @@
+ #include "strata/core/conversation_snapshot.hpp"
+ #include "strata/kernels/kv_q4.hpp"
+ 
++#include <array>
++#include <chrono>
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstdlib>
++#include <filesystem>
++#include <fstream>
+ #include <functional>
++#include <iterator>
+ #include <limits>
+ #include <cstring>
++#include <string>
++#include <vector>
+ 
+ #if defined(CONVERSATION_TEST_TRANSFERS)
+ // GNU/ELF link wrapping exercises the actual restore control flow without
+@@ -116,6 +123,25 @@ void fixture(int format, int experts, bool zero_qsa, bool ple) {
+     if (!zero_qsa) { image.kv.push_back(first.image(g, true)); image.kv.push_back(last.image(g, true)); }
+     image.kv.push_back(draft.image(g, false));
+     check(conversation_snapshot_validate(image, ss, g, draft.st, error), "complete image validates without CUDA");
++    {
++        SavedConversation on_disk = image;
++        const std::array<uint64_t, 5> live_state = {image.live.gdn.size(), image.live.ple.size(),
++                                                    image.live.tails.size(), image.live.dead.size(),
++                                                    image.live.block_pos.size()};
++        on_disk.live.gdn.clear(); on_disk.live.ple.clear(); on_disk.live.tails.clear();
++        on_disk.live.dead.clear(); on_disk.live.block_pos.clear();
++        check(conversation_snapshot_validate_stream(on_disk, live_state, ss, g, draft.st, error),
++              "an image whose running state stayed on disk validates by its sizes");
++        auto wrong = live_state;
++        wrong[0] -= 1;
++        ConversationStateTarget target;
++        check(!conversation_snapshot_validate_stream(on_disk, wrong, ss, g, draft.st, error) &&
++              !conversation_state_target(on_disk, wrong, ss, g, target, error), "another running-state size refused");
++        check(!conversation_snapshot_validate_stream(image, live_state, ss, g, draft.st, error),
++              "a running state both in the image and on disk refused");
++        check(conversation_state_target(on_disk, live_state, ss, g, target, error) && target.sizes == live_state,
++              "running-state target bound without CUDA");
++    }
+     size_t estimate = 0;
+     check(conversation_snapshot_bytes({image.live.ids,image.live.imgs,image.checkpoints,true},ss,g,draft.st,estimate,error),
+           "capture estimate works without CUDA");
+@@ -238,6 +264,67 @@ void fixture(int format, int experts, bool zero_qsa, bool ple) {
+     SavedConversation unpublished;
+     check(!conversation_snapshot_save(unpublished,view,ss,g,draft.st,error,std::move(reuse)), "incremental capture copy failure is reported");
+     check(unpublished.kv.empty() && unpublished.live.ids.empty(), "failed incremental capture cannot publish a partial image");
++    {
++        reset();
++        auto pattern = [](std::vector<uint8_t>& v, uint8_t salt) {
++            for (size_t i = 0; i < v.size(); ++i) v[i] = uint8_t(salt + i * 7 + i / 251);
++        };
++        pattern(gdn, 1); pattern(history, 2);
++        for (auto* p : {&first,&last,&draft}) for (size_t k = 0; k < p->data.size(); ++k) pattern(p->data[k], uint8_t(10 + k));
++        for (auto* p : {&first,&last}) std::memcpy(p->data[4].data() + 2 * g.idx_key_dim * 4, p->data[6].data(), p->data[6].size());
++        SavedConversation want;
++        check(conversation_snapshot_save(want,view,ss,g,draft.st,error), "stream fixture: captured reference");
++        namespace fs = std::filesystem;
++        const fs::path dir = fs::temp_directory_path() / ("strata-transfer-test-" + std::to_string(
++            std::chrono::steady_clock::now().time_since_epoch().count()));
++        fs::create_directories(dir);
++        auto slurp = [](const fs::path& p) { std::ifstream f(p, std::ios::binary);
++            return std::vector<char>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()); };
++        const SessionFileIdentity id{1, 2};
++        const fs::path streamed = dir / "streamed.bin", captured = dir / "captured.bin";
++        size_t n = 0;
++        copy_calls = 0; copied_bytes = 0;
++        const ConversationStreamView sview{image.live.ids,image.live.imgs,{&image.checkpoints[0]},true};
++        SessionSaveSources save;
++        check(conversation_snapshot_stream(save,sview,ss,g,draft.st,error) && copy_calls == 0,
++              "stream save: sources bound, nothing copied yet");
++        check(session_file_write(streamed.string(),save,id,n,error) && session_file_write(captured.string(),want,id,n,error),
++              "stream save: both files written");
++        check(slurp(streamed) == slurp(captured), "stream save: byte-identical to the captured image's file");
++        size_t moved = want.live.gdn.size() + want.live.ple.size() + want.live.tails.size() + want.live.dead.size() +
++                       want.live.block_pos.size();
++        for (const auto& k : want.kv) moved += k.k.size() + k.v.size() + k.k_scale.size() + k.v_scale.size() + k.pooled.size();
++        check(copied_bytes == moved, "stream save: every state and K/V byte moved once, straight into the file");
++        reset();
++        SavedConversation meta;
++        SessionStreamLayout layout;
++        check(session_file_read_streamed(streamed.string(),id,meta,n,error,{},layout) &&
++              conversation_snapshot_validate_stream(meta,layout.live_state,ss,g,draft.st,error), "stream restore: read pass");
++        std::vector<ConversationKvTarget> targets;
++        ConversationStateTarget state;
++        check(conversation_kv_targets(meta,ss,g,draft.st,targets,error) &&
++              conversation_state_target(meta,layout.live_state,ss,g,state,error) && unchanged(),
++              "stream restore: targets bound, nothing written");
++        check(session_file_apply_streamed(streamed.string(),id,[&](size_t l,size_t part,uint64_t off,const void* d,size_t len) {
++                  return l < targets.size() && targets[l].apply(part,off,d,len,error); },layout,error),
++              "stream restore: K/V pass");
++        for (auto& t : targets) check(t.finish(error), "stream restore: K/V residency");
++        check(gdn != want.live.gdn, "stream restore: the running state waits for its own pass");
++        check(session_file_apply_state_streamed(streamed.string(),id,[&](size_t part,uint64_t off,const void* d,size_t len) {
++                  return state.apply(part,off,d,len,error); },layout,error) && state.finish(meta.live.ids,error),
++              "stream restore: state pass");
++        SavedConversation back;
++        check(conversation_snapshot_save(back,view,ss,g,draft.st,error), "stream restore: captured back");
++        bool same = back.live.gdn == want.live.gdn && back.live.ple == want.live.ple &&
++                    back.live.tails == want.live.tails && back.live.dead == want.live.dead &&
++                    back.live.block_pos == want.live.block_pos && back.kv.size() == want.kv.size();
++        for (size_t i = 0; same && i < want.kv.size(); ++i)
++            same = back.kv[i].k == want.kv[i].k && back.kv[i].v == want.kv[i].v && back.kv[i].k_scale == want.kv[i].k_scale &&
++                   back.kv[i].v_scale == want.kv[i].v_scale && back.kv[i].pooled == want.kv[i].pooled;
++        check(same && ss.ple_prev[0] == 8 && ss.ple_prev[1] == 9, "stream restore: byte-identical session, PLE window set");
++        std::error_code ec;
++        fs::remove_all(dir, ec);
++    }
+ #endif
+ }
+ }
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index c68acccdc..804cd7ee2 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -426,8 +426,18 @@ bool park_move_env() {
+ // the session file in two passes (session_file_read_streamed validates it without the K/V, session_file_apply_streamed
+ // copies the K/V into the pools 16 MiB at a time), so the K/V is never held in RAM.  Unset: the whole-image restore as
+ // before.  The bytes that reach the pools are the file's bytes either way (exact).
++bool session_two_pass_env();
+ bool session_streamed_env() {
+     static const bool on = [] { const char* v = std::getenv("STRATA_SESSION_STREAMED"); return v != nullptr && v[0] == '1'; }();
++    return on || session_two_pass_env();
++}
++// STRATA_SESSION_TWO_PASS=1 (opt-in; ElXreno/Strata 7efef35d0d, LEADS.md "two-pass session restore"): on top of the
++// streamed restore (it implies STRATA_SESSION_STREAMED), the live running state streams too: a SAVE writes the state,
++// the deepest checkpoint and the K/V straight from where they live (conversation_snapshot_stream, no host copy) and a
++// RESTORE keeps only the tokens and checkpoints from its read pass, applies the K/V, then the running state in a last
++// pass (session_file_apply_state_streamed).  Same file format and bytes (exact).  Unset: as before.
++bool session_two_pass_env() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_SESSION_TWO_PASS"); return v != nullptr && v[0] == '1'; }();
+     return on;
+ }
+ bool ckpt_pool_env() {
+@@ -17705,9 +17715,14 @@ int main(int argc, char** argv) {
+                             sl.kv_layers = (uint64_t) std::max<int64_t>(ss.qsa_alloc, 0) + 1;
+                         }
+                         const uint64_t floor = (uint64_t) o.conversation_cache_min_free_mib << 20;
++                        // STRATA_SESSION_TWO_PASS: nothing but the token lists is copied, so the preflight asks for less
++                        const bool two_pass = session_two_pass_env();
+                         if (o.session_save_reclaim) {
+-                            const auto freed = strata::core::session_save_reclaim(
+-                                checks, conversations, sl, floor, [&] { disk_tier.drain(); return strata::core::available_host_bytes(); });
++                            auto probe = [&] { disk_tier.drain(); return strata::core::available_host_bytes(); };
++                            const auto freed = two_pass
++                                ? strata::core::session_save_reclaim(
++                                      checks, conversations, strata::core::session_save_stream_peak_bytes(sl), floor, probe)
++                                : strata::core::session_save_reclaim(checks, conversations, sl, floor, probe);
+                             if (freed.bytes || freed.checkpoints || freed.parked) {
+                                 // A removed tail must not mark a later checkpoint at this length as a tail.
+                                 if (tail_ckpt_len >= 0 && std::none_of(checks.begin(), checks.end(), [&](const auto& c) {
+@@ -17728,6 +17743,44 @@ int main(int argc, char** argv) {
+                                   " MiB needed, " + ram_note(mem) + ")";
+                             return false;
+                         };
++                        if (two_pass) {
++                            // ElXreno 7efef35d0d: the deepest checkpoint by reference, the running state and the K/V
++                            // read in place as the file is written; the session stays untouched until it is written
++                            std::vector<const ConvCheckpoint*> disk_ptrs;
++                            std::string why;
++                            strata::core::conversation_checkpoint_join(nullptr);   // STRATA_CKPT_ASYNC: the last copy landed
++                            if (!strata::core::session_save_stream_checkpoints(checks, sl, admit, disk_ptrs, why)) {
++                                refuse(why, strata::core::SessionError::memory);
++                                continue;
++                            }
++                            kept = disk_ptrs.size();
++                            const strata::core::ConversationStreamView view{live, live_imgs, disk_ptrs, cvec_cached};
++                            strata::core::SessionSaveSources sources;
++                            blocking("capture", 0);   // the device sync; the state itself moves with the file
++                            if (!strata::core::conversation_snapshot_stream(sources, view, ss, g, mtp.kv_state(), err)) {
++                                refuse(err, strata::core::SessionError::io);
++                                continue;
++                            }
++                            capture_ms = ms();
++                            strata::core::SessionWriteOptions wo;
++                            wo.min_free_bytes = (uint64_t) o.session_min_free_mib << 20;
++                            wo.progress = moving;
++                            wo.phase = blocking;
++                            strata::core::SessionStatus st;
++                            if (!strata::core::session_file_write(path, sources, id, bytes, err, wo, &st)) {
++                                refuse(err, st.error, st.published);
++                                continue;
++                            }
++                            if (st.dir_flush_unsupported)
++                                std::fprintf(stderr, "strata serve: session saved to %s; this filesystem cannot flush a "
++                                                     "folder, so the new name is not flushed\n", path.c_str());
++                            std::fprintf(stderr, "strata serve: session saved %zu tokens, %zu of %zu checkpoints, %zu bytes "
++                                         "to %s in %.1f ms (state %.1f ms)\n", live.size(), kept, checks.size(), bytes,
++                                         path.c_str(), ms(), capture_ms);
++                            std::printf("SAVED %zu %zu %.1f\n", live.size(), bytes, ms());
++                            std::fflush(stdout);
++                            continue;
++                        }
+                         std::vector<ConvCheckpoint> disk_checks;
+                         std::string why;
+                         if (!strata::core::session_save_checkpoints(checks, sl, admit, disk_checks, why)) {
+@@ -17773,6 +17826,10 @@ int main(int argc, char** argv) {
+                     // 16 MiB blocks and the running state - not the snapshot.
+                     strata::core::SavedConversation image;   // running state + K/V headers; the K/V buffers stay empty
+                     std::vector<std::array<uint64_t, 5>> file_kv;   // the K/V sizes exactly as the read pass parsed them
++                    // STRATA_SESSION_TWO_PASS (ElXreno 7efef35d0d): the read pass keeps the tokens and checkpoints
++                    // only; the live running state streams in after the K/V (file_layout replaces file_kv)
++                    const bool two_pass = session_two_pass_env();
++                    strata::core::SessionStreamLayout file_layout;
+                     size_t bytes = 0;
+                     try {
+                         // bounds this session can ever restore (geometry, layer range, tokens, checkpoints, every
+@@ -17797,7 +17854,10 @@ int main(int argc, char** argv) {
+                             continue;
+                         }
+                         strata::core::SessionStatus st;
+-                        if (!strata::core::session_file_read_streamed(path, id, image, bytes, err, limits, &file_kv, &st)) {
++                        if (two_pass ? !strata::core::session_file_read_streamed(path, id, image, bytes, err, limits,
++                                                                                 file_layout, &st)
++                                     : !strata::core::session_file_read_streamed(path, id, image, bytes, err, limits,
++                                                                                 &file_kv, &st)) {
+                             refuse(err, st.error);
+                             continue;
+                         }
+@@ -17809,7 +17869,9 @@ int main(int argc, char** argv) {
+                     // the whole running state against this engine, still without any device write; a K/V layer of
+                     // another geometry or extent is refused here, by its header
+                     blocking("validate", bytes);
+-                    if (!strata::core::conversation_snapshot_validate_meta(image, ss, g, mtp.kv_state(), err)) {
++                    if (two_pass ? !strata::core::conversation_snapshot_validate_stream(image, file_layout.live_state, ss,
++                                                                                        g, mtp.kv_state(), err)
++                                 : !strata::core::conversation_snapshot_validate_meta(image, ss, g, mtp.kv_state(), err)) {
+                         refuse(err);
+                         continue;
+                     }
+@@ -17821,7 +17883,10 @@ int main(int argc, char** argv) {
+                     }
+                     // bind every layer's authoritative pool (validated above; this cannot fail for a good image)
+                     std::vector<strata::core::ConversationKvTarget> targets;
+-                    if (!strata::core::conversation_kv_targets(image, ss, g, mtp.kv_state(), targets, err)) {
++                    strata::core::ConversationStateTarget state_target;
++                    if (!strata::core::conversation_kv_targets(image, ss, g, mtp.kv_state(), targets, err) ||
++                        (two_pass && !strata::core::conversation_state_target(image, file_layout.live_state, ss, g,
++                                                                              state_target, err))) {
+                         refuse(err);
+                         continue;
+                     }
+@@ -17834,7 +17899,10 @@ int main(int argc, char** argv) {
+                     // disk -> host pool in blocks of at most 16 MiB: one bounded allowance; the apply pass is bound
+                     // to the K/V sizes the read pass validated and fail-stops once it has written the first block,
+                     // while a clean refusal sets the live session back
+-                    blocking("transfer", bytes);
++                    uint64_t state_bytes = 0;
++                    if (two_pass)
++                        for (uint64_t b : file_layout.live_state) state_bytes += b;
++                    blocking("transfer", bytes + state_bytes);
+                     bool touched = false;
+                     auto sink = [&](size_t layer, size_t part, uint64_t offset, const void* data, size_t n) {
+                         // belt-and-braces: the apply pass is bound to the read pass (file_kv), so this layer index
+@@ -17848,7 +17916,8 @@ int main(int argc, char** argv) {
+                         return targets[layer].apply(part, offset, data, n, err);
+                     };
+                     strata::core::SessionStatus st2;
+-                    if (!strata::core::session_file_apply_streamed(path, id, sink, file_kv, err, &st2)) {
++                    if (two_pass ? !strata::core::session_file_apply_streamed(path, id, sink, file_layout, err, &st2)
++                                 : !strata::core::session_file_apply_streamed(path, id, sink, file_kv, err, &st2)) {
+                         if (!touched) {
+                             // the file changed or failed before the first block: the session is as it was
+                             live_ok = true;
+@@ -17870,7 +17939,12 @@ int main(int argc, char** argv) {
+                             std::fflush(stdout);
+                             return 1;
+                         }
+-                    if (!strata::core::conversation_checkpoint_restore(image.live, ss, g, err)) {
++                    auto state_sink = [&](size_t part, uint64_t offset, const void* data, size_t n) {
++                        return state_target.apply(part, offset, data, n, err);
++                    };
++                    if (two_pass ? (!strata::core::session_file_apply_state_streamed(path, id, state_sink, file_layout, err) ||
++                                    !state_target.finish(image.live.ids, err))
++                                 : !strata::core::conversation_checkpoint_restore(image.live, ss, g, err)) {
+                         std::fprintf(stderr, "strata serve: session restore %s: running-state restore failed: %s\n",
+                                      path.c_str(), err.c_str());
+                         std::printf("FATAL restoring the session file failed after the device state was changed: %s\n",
