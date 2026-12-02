@@ -60502,6 +60502,56 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_WINDOW_CANARY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/window_canary.hpp",
+     "line": 23,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/core/window_canary_test.cpp",
+     "line": 41
+    },
+    {
+     "file": "engine/src/core/window_canary_test.cpp",
+     "line": 43
+    },
+    {
+     "file": "engine/src/core/window_canary_test.cpp",
+     "line": 47
+    },
+    {
+     "file": "engine/src/core/window_canary_test.cpp",
+     "line": 49
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E2, bench/results/2026-12-02-untested-consolidation/fragments/e2.md); untested debug switch, default off",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null
+  },
+  {
    "name": "STRATA_WINDOW_SYNC",
    "backends": [
     "sycl"
