@@ -1,0 +1,99 @@
+From 88111559aa23292e62699d12970e9551d53ec43f Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:30:35 +0200
+Subject: [PATCH] [Engine] FK-34 light-expert CPU preference (tctien342
+ 5576b48144): STRATA_LIGHT_EXPERT_CPU (opt-in)
+
+With --expert-profile, pairs of layers whose expert format has a native
+CPU kernel and a blob <= STRATA_LIGHT_EXPERT_MAX_MIB (default 2) get a 0.75
+demand weight in the prior, so GPU slots go to heavier experts first; a
+hot light one still wins.  Placement only.  expert_tiers.hpp + CPU test
+expert_tiers_test.  LEADS.md FK-34.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                     |  6 +++++-
+ src/core/conversation_disk_env.def |  2 ++
+ src/program/generate.cpp           | 25 +++++++++++++++++++++++++
+ 3 files changed, 32 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5c5301b02..ea47f0232 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2342,6 +2342,10 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+   add_executable(draft_cap_test src/core/draft_cap_test.cpp)
+   target_include_directories(draft_cap_test PRIVATE include)
+   add_test(NAME draft_cap_test COMMAND draft_cap_test)
++  # STRATA_LIGHT_EXPERT_CPU's prior ranking (expert_tiers.hpp, tctien342/strata-x 5576b48144)
++  add_executable(expert_tiers_test src/core/expert_tiers_test.cpp)
++  target_include_directories(expert_tiers_test PRIVATE include)
++  add_test(NAME expert_tiers_test COMMAND expert_tiers_test)
+   # MOD_PLAN F5 STRATA_VERIFY_ECAP: the draft-row expert cap's rule against its promises (header-only, CPU)
+   add_executable(verify_ecap_test src/core/verify_ecap_test.cpp)
+   target_include_directories(verify_ecap_test PRIVATE include)
+@@ -3667,7 +3671,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+     draft_vocab_test spec_start_test message_boundary_test split_ring_test conv_cache_test adapt_decay_test
+     window_limits_test serve_stop_bound_test stream_watch_test gpu_pause_time_test lookup_default_test window_evict_test draft_kv_plan_test
+     coupled_draft_test penalty_window_test slot_history_test spec_prob_test gated_proposal_test
+-    spec_admission_default spec_admission_pick spec_admission_top spec_admission_exact_top_only draft_cap_test verify_ecap_test kv_ring_test
++    spec_admission_default spec_admission_pick spec_admission_top spec_admission_exact_top_only draft_cap_test expert_tiers_test verify_ecap_test kv_ring_test
+     bf16_bits_test batch_rows_test batch_groups_test dequant_q5_1_test native_arithmetic_parity
+     native_arithmetic_parity_avx native_arithmetic_parity_kq256 native_arithmetic_parity_mt1
+     native_arithmetic_parity_no512 native_arithmetic_parity_ggml native_arithmetic_parity_nvfp4_avx2
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 9f0a526e2..3cc45427b 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -522,6 +522,8 @@ STRATA_ENV("STRATA_KV_STAGE_OWN", Speed, "KV placement/growth")
+ STRATA_ENV("STRATA_KV_STAGE_REQ", Speed, "KV placement/growth (streamed K/V staging pool sized by the request, not --max-context: loan and auto chunk sizing; Speedy 0ccf9811532b)")
+ STRATA_ENV("STRATA_LAUNCH_PROBE", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_LINK_DEFAULTS", Speed, "placement: a probed link below G GB/s starts at pcie_frac 0 (LEADS.md Part D item 61)")
++STRATA_ENV("STRATA_LIGHT_EXPERT_CPU", Speed, "tctien342 5576b48144: expert-profile prior re-ranked (small native-CPU blobs behind); placement only")
++STRATA_ENV("STRATA_LIGHT_EXPERT_MAX_MIB", Speed, "STRATA_LIGHT_EXPERT_CPU blob size gate; placement only")
+ STRATA_ENV("STRATA_LAYER_SPLIT_GATE", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
+ STRATA_ENV("STRATA_LAYER_SPLIT_PROBE", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
+ STRATA_ENV("STRATA_LFUSE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 16d50a956..954468a82 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -44,6 +44,7 @@
+ #include "strata/core/device.hpp"
+ #include "strata/core/remote_expert_opt.hpp"
+ #include "strata/core/expert_cache.hpp"
++#include "strata/core/expert_tiers.hpp"
+ #include "strata/core/expert_nibble.hpp"
+ #include "strata/core/conversation_snapshot.hpp"
+ #include "strata/core/lookup_default.hpp"
+@@ -6385,6 +6386,30 @@ int main(int argc, char** argv) {
+         // file).  `--expert-cache 0` used to take the count the profile was built for; the profile now ranks
+         // every pair (issue #46: a card that holds more than the old 8,000 used to stop there), so it means auto.
+         if (o.expert_cache == 0) o.expert_cache = -1;
++        // STRATA_LIGHT_EXPERT_CPU=1 (opt-in, LEADS.md FK-34; port of tctien342/strata-x 5576b48144 --light-expert-cpu):
++        // pairs of layers whose expert format has a native CPU kernel for its geometry AND whose per-expert blob is at most
++        // STRATA_LIGHT_EXPERT_MAX_MIB (default 2) get a 0.75 demand weight in the prior (expert_tiers.hpp), so the GPU's
++        // slots go first to the heavier experts; a hot light one still wins.  Placement only: the output is unchanged.
++        static const bool light_expert_on = [] { const char* v = std::getenv("STRATA_LIGHT_EXPERT_CPU"); return v != nullptr && v[0] == '1'; }();
++        if (light_expert_on) {
++            const char* mm = std::getenv("STRATA_LIGHT_EXPERT_MAX_MIB");
++            const int max_mib = mm != nullptr ? std::max(0, std::atoi(mm)) : 2;
++            const auto& layout = strata::kernels::cpu::expert_layout();
++            const uint64_t max_blob = (uint64_t) max_mib << 20;
++            auto light = [&](int32_t layer) {
++                if (!layout.native || layer < 0 || (size_t) layer >= layout.fmt.size()) return false;
++                if ((uint64_t) layout.blob_bytes(layer) > max_blob) return false;
++                const strata::kernels::cpu::NativeFmt& lf = layout.fmt[(size_t) layer];
++                strata::kernels::cpu::NativeFmt f;
++                std::string ferr;
++                return strata::kernels::cpu::native_fmt(lf.gu_type, lf.d_type, lf.n_embd, lf.n_ff, f, ferr);
++            };
++            size_t eligible = 0;
++            for (const auto& pair : profile) eligible += light(pair.first) ? 1 : 0;
++            profile = strata::core::rank_light_experts(profile, light, true);
++            std::fprintf(stderr, "strata generate: STRATA_LIGHT_EXPERT_CPU: %zu of %zu ranked pairs on native CPU kernels with "
++                                 "blobs <= %d MiB stay behind the GPU's hot set\n", eligible, profile.size(), max_mib);
++        }
+         // Multi-GPU: STRATA_PEER_HOT=<f> gives the peer card a share f of the HOT pairs, so both cards
+         // compute routed experts every layer (the primary alone did ~25 of ~30 per layer-window).  Of the first
+         // STRATA_PEER_HOT_AT (default 8700, ~ the primary's slots) ranks, every pair with floor((r+1)f) > floor(rf)
