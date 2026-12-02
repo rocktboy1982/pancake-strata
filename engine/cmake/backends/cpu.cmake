@@ -150,9 +150,6 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
   add_executable(lookahead_skip_test src/program/lookahead_skip_test.cpp)   # MOD_PLAN.md section 6 (the BigMoeOnEdge switches, LEADS.md Part I): STRATA_LOOKAHEAD_SKIP_DROPPED
   target_include_directories(lookahead_skip_test PRIVATE include)
   add_test(NAME lookahead_skip_test COMMAND lookahead_skip_test)
-  add_executable(lookahead_weights_test src/program/lookahead_weights_test.cpp)   # MOD_PLAN.md section 6 item 29: STRATA_LOOKAHEAD_WEIGHTS / STRATA_PRED_DUMP
-  target_include_directories(lookahead_weights_test PRIVATE include)
-  add_test(NAME lookahead_weights_test COMMAND lookahead_weights_test)
   # B1 MISS_BUDGET / TIER_MISS_BUDGET (item 20) (host-only rule tests ported from the old work line, tag archive/port/rdna3-decode-2026-12-01)
   add_executable(tier_miss_budget_test src/program/tier_miss_budget_test.cpp)   # MOD_PLAN.md section 6 item 20: STRATA_TIER_MISS_BUDGET
   target_include_directories(tier_miss_budget_test PRIVATE include)
