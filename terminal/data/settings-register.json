@@ -27885,6 +27885,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_LOOKAHEAD_B",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 3605,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "8",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5c43fe2eb",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5c43fe2eb",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "STRATA_LOOKAHEAD_WEIGHTS sub-knob (default 8): most experts warmed per layer. Prefetch only. UNTESTED (T-704 rule only). Stage s_untested_g_lookahead_weights.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_LOOKAHEAD_GPU",
    "backends": [
     "cuda-hip"
@@ -27993,6 +28026,72 @@
    "status": "research",
    "owner": "program",
    "note": "[reviewed] Stats output for lookahead experiments. [checklist-142.md:67]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_LOOKAHEAD_TAU",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 3607,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "0.0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5c43fe2eb",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5c43fe2eb",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "STRATA_LOOKAHEAD_WEIGHTS sub-knob (default 0: no floor): warm only experts whose predicted probability is above this. Prefetch only. UNTESTED (T-704 rule only). Stage s_untested_g_lookahead_weights.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_LOOKAHEAD_WEIGHTS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 3583,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5c43fe2eb",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5c43fe2eb",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless a file path (MOD_PLAN section 6 item 29, LEADS.md Part H; commit 64079fc8b on the old line; UNTESTED: T-704 rule + synthetic fit pass, the data run T-710 never ran): LKW1 predictor file (tools/pancake/fit_lookahead.py) replaces the router in the CPU look-ahead thread; prefetch only, the experts computed are the same; loading it turns STRATA_LOOKAHEAD_GPU off. Wired in RouterLookahead 2026-12-02 (stage s_untested_g_lookahead_weights).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -41882,6 +41981,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PRED_DUMP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5582,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5c43fe2eb",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5c43fe2eb",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless a directory (MOD_PLAN section 6 item 29; commit 64079fc8b on the old line; UNTESTED measurement hook): appends every verify-window layer's MoE input, routing and residency (RPD2) to <dir>/trace.bin, the data tools/pancake/fit_lookahead.py trains on. Slows the window: for a data run only. Stage s_untested_g_lookahead_weights.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PREFILL_ALWAYS_BORROW",
    "backends": [
     "cuda-hip"
@@ -46475,6 +46607,39 @@
    "status": "opt-in",
    "owner": "prefill",
    "note": "off unless 1 (LEADS.md Part X X23, ILG2021 3f2818332f): strata-q36 rewrites the routed down experts at load, IQ4_XS -> IQ4_NL (the block scale rounded to fp16: lossy, tiny) and Q4_K -> Q5_K (exact), when the native kernels take the new pair, so a layer gets a fast prompt route; prints a route census. Qwen3.6 engine only. [engine/include/strata/kernels/q36_requant.hpp, engine/src/qwen35/q36_engine.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_SPEC_SAMPLE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 5503,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "1953dad602",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "1953dad602",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (storm-ace f74984a171, commit 3db4897ca on the old line; UNTESTED, no spec, no result): q36 engine, a sampled request alone with the MTP block takes speculative steps; each draft is kept with its probability under the request's sampler (sample_spec), the tokens have the plain sampler's distribution but another random stream. Separate from STRATA_Q36_MTP_SAMPLED (greedy verify). Ported 2026-12-02 (stage s_untested_g_q36specsample), not run.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -60378,6 +60543,147 @@
    "status": "default",
    "owner": "sycl/core",
    "note": "[reviewed] \"default is 1 on an i915 card, 0 elsewhere\"; arch default, 0/2 tune. [code comment (sycl)]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_WINDOW_TRACE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/window_trace.hpp",
+     "line": 41,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/core/window_trace_test.cpp",
+     "line": 38
+    },
+    {
+     "file": "engine/src/core/window_trace_test.cpp",
+     "line": 47
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3f892bc0a1",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "3f892bc0a1",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless a file path (MOD_PLAN item 64, commit 14a4b3373 on the old line; measurement, not run on the box as a default): writes every verify window's layer ids, placement, published weights and outcome to a binary trace (window_trace.hpp, reader tools/pancake/trace/wtrace.py). With it on the verifier publishes the routing weights (the patch's guards). Ported 2026-12-02 as the base STRATA_WINDOW_TRACE_NORMS needs (stage s_untested_g_window_trace_norms); records 3-5 and the target record of the old line are not ported.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_WINDOW_TRACE_EVERY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/window_trace.hpp",
+     "line": 43,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3f892bc0a1",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "3f892bc0a1",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "STRATA_WINDOW_TRACE: keep every N-th window (default 1). Stage s_untested_g_window_trace_norms.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_WINDOW_TRACE_MAX_MB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/window_trace.hpp",
+     "line": 44,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3f892bc0a1",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "3f892bc0a1",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "STRATA_WINDOW_TRACE: stop writing at this many MiB (default 2048). Stage s_untested_g_window_trace_norms.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_WINDOW_TRACE_NORMS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 1688,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3f892bc0a1",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "3f892bc0a1",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1, needs STRATA_WINDOW_TRACE (cbc2b91f6 corpus-recorder-engine.patch; UNTESTED, the patch was never applied or run): record 6 of the window trace, the L2 norm of each expert output the host computed (NaN elsewhere), read by wtrace.py and tools/pancake/record_session.py convert (act_norm.npy for reap --act-norm). window_trace_test covers the record bytes. Stage s_untested_g_window_trace_norms.",
    "retire_after": "",
    "retired_in": ""
   },
