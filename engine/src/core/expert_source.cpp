@@ -1,5 +1,7 @@
 // src/core/expert_source.cpp - the adapter.  See the header for the three clauses of the contract.
 #include "strata/core/expert_source.hpp"
+#include "strata/core/miss_budget.hpp"   // STRATA_MISS_BUDGET
+#include "strata/program/tier_miss_budget.hpp"   // (its STRATA_TIER_MISS_FILE table, read here only)
 #include "strata/program/lookahead_weights.hpp"   // STRATA_PRED_DUMP (the rpd2 trace writer; the LOOKAHEAD_WEIGHTS loader is not wired here)
 #include "strata/core/verify_ecap.hpp"
 #include "strata/core/defer_rank.hpp"   // pancake STRATA_VERIFY_DEFER_CPU_BELOW
@@ -5607,6 +5609,93 @@ int tail_skip_rank() {
 void set_tail_skip_rank(int r) { g_tail_skip_rank.store(r > 0 && r < 10 ? r : 0, std::memory_order_relaxed); }
 
 namespace {
+// STRATA_MISS_BUDGET=<weight share> (opt-in, lossy; core/miss_budget.hpp, MOD_PLAN.md section 6 item 20): read once, 0 off.
+float miss_budget_b() { static const float b = strata::core::miss_budget_parse(std::getenv("STRATA_MISS_BUDGET")); return b; }
+// The optional candidate table of the budget: STRATA_TIER_MISS_FILE with STRATA_TIER_MISS_BUDGET (item 20 step 1): only the
+// experts it marks low-importance may be skipped.  Loaded once; null (every missed expert is a candidate) when either is unset
+// or the file is bad (one stderr line).  A table of another shape than the model is ignored by the caller.
+const strata::program::TierMissBudget* miss_budget_table() {
+    static strata::program::TierMissBudget t;
+    static const bool ok = [] {
+        const char* f = std::getenv("STRATA_TIER_MISS_FILE");
+        const double tb = strata::program::TierMissBudget::budget_from_env();
+        if (miss_budget_b() <= 0.0f || f == nullptr || f[0] == '\0' || !(tb > 0.0)) return false;
+        if (!t.load_file(f)) {
+            std::fprintf(stderr, "strata pool: STRATA_MISS_BUDGET: cannot read the importance table %s: every missed expert "
+                                 "is a candidate\n", f);
+            return false;
+        }
+        t.build(tb);
+        std::fprintf(stderr, "strata pool: STRATA_MISS_BUDGET=%g with the importance table %s (tier budget %g): %lld "
+                             "experts are candidates\n", (double) miss_budget_b(), f, tb, (long long) t.n_stay_out());
+        return t.on();
+    }();
+    return ok ? &t : nullptr;
+}
+
+// STRATA_SER="Kmin,t" (opt-in, lossy, read once; LEADS.md gputier/StrataGP 88a9b1a26c --ser, after ik_llama.cpp PR 239's
+// smart expert reduction): a pick of rank >= Kmin (0-based, the router's order) whose weight is not above t x the
+// token's top weight is dropped - RESIDENT experts too, as their patch drops every such pick, not only missed ones.
+// Kmin in 1..9, t in (0, 1]; anything else (unset too) is off.
+struct SerCfg { int kmin = 0; float t = 0.0f; };
+const SerCfg& ser_cfg() {
+    static const SerCfg c = [] {
+        SerCfg r;
+        const char* v = std::getenv("STRATA_SER");
+        if (v == nullptr || v[0] == '\0') return r;
+        char* e = nullptr;
+        const long km = std::strtol(v, &e, 10);
+        if (e == v || *e != ',') return r;
+        const float t = (float) std::atof(e + 1);
+        if (km >= 1 && km <= 9 && t > 0.0f && t <= 1.0f) { r.kmin = (int) km; r.t = t; }
+        else std::fprintf(stderr, "strata: STRATA_SER=%s is not Kmin,t with 1 <= Kmin <= 9 and 0 < t <= 1: off\n", v);
+        return r;
+    }();
+    return c;
+}
+bool ser_on() { return ser_cfg().kmin > 0; }
+// STRATA_SER_POOL=1 (opt-in, with STRATA_SER; LEADS.md gputier/StrataGP 5f7c616102 / 2bf56b19a1 --ser-pool): SER cuts only the picks
+// outside the VRAM tier - a resident expert is never cut, so SER saves only copies / CPU jobs.  Read once.
+bool ser_pool() {
+    static const bool p = [] { const char* v = std::getenv("STRATA_SER_POOL"); return v != nullptr && v[0] == '1' && v[1] == 0; }();
+    return p;
+}
+// STRATA_SER_LAYERS="a-b:K[,c:K2...]" (opt-in, with STRATA_SER; gputier/StrataGP 0715a99871 / 2619066878's per-layer SER
+// table, STRATA_Q36_SER_TABLE, here in STRATA_ROUTE_TAIL_SKIP_LAYERS's form): the listed layers (inclusive ranges) take
+// Kmin K (1..9; 10 = no SER on those layers) instead of STRATA_SER's.  Layers not listed keep it.  Read once.
+int ser_kmin_layer(int64_t layer) {
+    static const std::vector<int8_t> table = [] {
+        std::vector<int8_t> t;
+        const char* v = std::getenv("STRATA_SER_LAYERS");
+        if (v == nullptr || v[0] == 0) return t;
+        const char* p = v;
+        while (*p != 0) {
+            char* e = nullptr;
+            const long a = std::strtol(p, &e, 10);
+            if (e == p) break;
+            long b = a;
+            p = e;
+            if (*p == '-') { b = std::strtol(p + 1, &e, 10); if (e == p + 1) break; p = e; }
+            if (*p != ':') break;
+            const long r = std::strtol(p + 1, &e, 10);
+            if (e == p + 1) break;
+            p = e;
+            if (a >= 0 && b >= a && b < 4096 && r >= 1 && r <= 10) {
+                if ((size_t) b >= t.size()) t.resize((size_t) b + 1, (int8_t) -1);
+                for (long l = a; l <= b; ++l) t[(size_t) l] = (int8_t) r;
+            }
+            if (*p == ',') ++p; else break;
+        }
+        return t;
+    }();
+    if (layer < 0 || (size_t) layer >= table.size() || table[(size_t) layer] < 0) return ser_cfg().kmin;
+    return table[(size_t) layer];
+}
+}  // namespace
+bool pool_weights_wanted() { return miss_budget_b() > 0.0f || ser_on(); }
+
+
+namespace {
 // STRATA_PRED_DUMP=<dir> (measurement, opt-in, read once; MOD_PLAN.md section 6 item 29): every verify-window layer's MoE input
 // (bf16), routing, residency and residency bitmap appended to <dir>/trace.bin (RPD2, include/strata/program/lookahead_weights.hpp),
 // the data tools/pancake/fit_lookahead.py trains the look-ahead predictor on.  Slows the window: for a data run only.
@@ -5759,6 +5848,81 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 skip_d[q] = true;
                 --nmiss;
                 ++d.tail_experts;
+            }
+        }
+        // STRATA_MISS_BUDGET=<b> (opt-in, lossy, default off; core/miss_budget.hpp, MOD_PLAN.md section 6 item 20): per token the
+        // missed (non-resident) experts, lightest router weight first, are skipped while the skipped weight stays within b of the
+        // token's weight sum; skipped like the tail expert (kind -2, a zero row, no renormalisation).  An expert goes only when
+        // every token of the window that routes it skips it, as the other skips here.  With the importance table only its low-importance
+        // experts are candidates.  Weights: the window's doorbell publishes skip_w when the budget is on.  Not with a peer or
+        // helper GPU.  Unset: nothing runs.
+        if (miss_budget_b() > 0.0f && d.plan != nullptr && d.plan->skip_w != nullptr && d.peer == nullptr &&
+            d.remote_count == 0 && k <= 64) {
+            const float* sw = d.plan->skip_w;
+            const strata::program::TierMissBudget* tab = miss_budget_table();
+            if (tab != nullptr && (tab->experts() != (int64_t) d.n_expert || (int64_t) d.layers >= tab->layers())) tab = nullptr;
+            int q_of[kMaxWindowEntries];
+            for (int q = 0; q < nd; ++q) q_of[distinct[q]] = q;
+            bool keep[kMaxWindowEntries];   // per distinct expert: some token keeps it
+            for (int q = 0; q < nd; ++q) keep[q] = false;
+            for (int64_t t = 0; t < n_tok; ++t) {
+                bool cand[64], sk[64];
+                for (int64_t j = 0; j < k; ++j) {
+                    const int64_t i = t * k + j;
+                    const int32_t e = ids[i];
+                    const int q = q_of[first_of[i]];
+                    cand[j] = e >= 0 && e < d.n_expert && !skip_d[q] &&
+                              d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] < 0 &&
+                              (tab == nullptr || tab->may_stay_out((int64_t) d.layers, e));
+                }
+                (void) strata::core::miss_budget_token(sw + t * k, cand, (int) k, miss_budget_b(), sk);
+                for (int64_t j = 0; j < k; ++j)
+                    if (cand[j] && !sk[j]) keep[q_of[first_of[t * k + j]]] = true;
+            }
+            for (int q = 0; q < nd; ++q) {
+                const int32_t e = ids[distinct[q]];
+                if (keep[q] || skip_d[q] || e < 0 || e >= d.n_expert) continue;
+                if (d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0) continue;   // resident: never skipped
+                if (tab != nullptr && !tab->may_stay_out((int64_t) d.layers, e)) continue;
+                skip_d[q] = true;
+                --nmiss;
+                ++d.wskip_experts;
+            }
+        }
+        // STRATA_SER="Kmin,t" (opt-in, lossy; gputier/StrataGP 88a9b1a26c --ser, ik_llama.cpp PR 239; LEADS.md): an entry of
+        // rank i % k >= Kmin whose published weight is not above t x its token's largest weight qualifies; an expert every
+        // entry of which qualifies is skipped like a tail expert above (kind -2: neither copied nor computed, a zero row),
+        // RESIDENT ones included - unlike the skips above, which keep every resident expert.  Deviation from the patch: no
+        // renormalisation of the kept weights (the GPU combine applies the router's weights as published), and the rule is
+        // per expert over the window, as our other skips.  Counted with the weight skips (wskip_experts, tail_skipped rows).
+        // Not with a peer or helper GPU, as the tail skip.  Unset: nothing runs.
+        if (ser_on() && d.plan->skip_w != nullptr && d.peer == nullptr && d.remote_count == 0) {
+            const float* sw2 = d.plan->skip_w;
+            const int kmin = ser_kmin_layer(d.layers);   // STRATA_SER_LAYERS, else STRATA_SER's Kmin
+            const float st = ser_cfg().t;
+            int q_of[kMaxWindowEntries];
+            for (int q = 0; q < nd; ++q) q_of[distinct[q]] = q;
+            bool keep[kMaxWindowEntries];
+            for (int q = 0; q < nd; ++q) keep[q] = false;
+            for (int64_t i = 0; i < n; ++i) {
+                const int q = q_of[first_of[i]];
+                if (keep[q] || skip_d[q]) continue;
+                const int64_t t0 = (i / k) * k;
+                float wmax = 0.0f;
+                for (int64_t j = t0; j < t0 + k; ++j)
+                    if (sw2[j] > wmax) wmax = sw2[j];   // (NaN never compares above)
+                const float wi = sw2[i];
+                const bool drop = (int) (i % k) >= kmin && wi == wi && wmax > 0.0f && !(wi > st * wmax);
+                if (!drop) keep[q] = true;
+            }
+            for (int q = 0; q < nd; ++q) {
+                const int32_t e = ids[distinct[q]];
+                if (keep[q] || skip_d[q] || e < 0 || e >= d.n_expert) continue;
+                const bool resident = d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0;
+                if (resident && ser_pool()) continue;   // STRATA_SER_POOL: the VRAM tier is never cut
+                skip_d[q] = true;
+                if (!resident) --nmiss;   // (a resident one was no miss)
+                ++d.wskip_experts;
             }
         }
         // pancake STRATA_VERIFY_ECAP=<n> (opt-in, changes the output; core/verify_ecap.hpp; TEST_LEDGER.md T-588, T-589, T-591): the

@@ -466,6 +466,9 @@ struct GpuPlanSink {
     /// prompt, batch and pipelined window): off.  Verifier::run sets it around its own pool call only.
     int ecap = -1;
     int ecap_first = 1;
+    /// STRATA_MISS_BUDGET / STRATA_SER (verify.cpp, opt-in, lossy; MOD_PLAN.md section 6 items 15 / 20): the group's published routing
+    /// weights (entry token * k + j) for the weight-based skips; null (the default, both unset): no skip.
+    const float* skip_w = nullptr;
     /// ECAP v2 (core/verify_ecap.hpp verify_ecap_drop_rows): the per-window-row cap list (the last value repeats; it
     /// replaces `ecap` for every row), the window row of this group's local row 0, and the MTP draft probabilities
     /// (conf[r]: window row r + 1) with the gate.  Defaults: the scalar rule, as before.  The pool acts when `ecap >= 0`
@@ -709,6 +712,9 @@ struct ExpertDispatch {
     /// and the distinct experts behind them (neither copied nor computed)
     int64_t tail_skipped = 0;
     int64_t tail_experts = 0;
+    /// STRATA_MISS_BUDGET / STRATA_SER: the distinct experts the weight-based skips left out (their entries count in
+    /// tail_skipped, as kind -2 rows; not in tail_experts)
+    int64_t wskip_experts = 0;
     /// pancake STRATA_VERIFY_ECAP=<n>: entries skipped because only draft rows over the cap named their expert, and the
     /// distinct experts behind them (neither copied nor computed; not in tail_skipped / tail_experts)
     int64_t ecap_entries = 0;
@@ -790,6 +796,9 @@ void expert_pool_dispatch(void* user, const float* x_f, const int32_t* ids, cons
 /// STRATA_ROUTE_TAIL_SKIP rank (0: off).  Unset in the environment: 0, on every backend (tail_skip_default.hpp).
 int tail_skip_rank();
 void set_tail_skip_rank(int r);
+/// STRATA_MISS_BUDGET / STRATA_SER (opt-in, lossy; read once): true when one of them is on; the verifier then publishes the routing
+/// weights to the pool (GpuPlanSink::skip_w).  Unset: false, no change.
+bool pool_weights_wanted();
 
 void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32_t* ids, int64_t n_tok, int64_t k,
                                 float* out, strata::kernels::cpu::NativeArithmetic arithmetic = strata::kernels::cpu::NativeArithmetic::Default);

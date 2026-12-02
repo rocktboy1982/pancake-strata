@@ -24596,6 +24596,9 @@ int main(int argc, char** argv) {
             if (drive.d.tail_experts > 0)   // STRATA_ROUTE_TAIL_SKIP, cumulative
                 std::fprintf(stderr, "strata serve: route tail skip: %lld missed experts skipped (%lld entries) since the "
                                      "start\n", (long long) drive.d.tail_experts, (long long) drive.d.tail_skipped);
+            if (drive.d.wskip_experts > 0)   // STRATA_MISS_BUDGET / STRATA_SER, cumulative (entries in the tail count)
+                std::fprintf(stderr, "strata serve: weight miss skip: %lld missed experts skipped since the start\n",
+                             (long long) drive.d.wskip_experts);
             // the resident RAM mode, cumulative: experts read from experts.bin since the copy was made (what the plain
             // mmap mode reads through the OS file cache, from the SSD when the RAM could not keep it)
             if (src.complement_ready())
