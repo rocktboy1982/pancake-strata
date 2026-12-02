@@ -1,0 +1,23 @@
+type gu d16 | var0 vgpr/lds/occ | var2 (XLDS) vgpr lds occ spill | var3 (DYNQ+XLDS)  [forced with -DSTRATA_NH_XL_BUILD; asm NOT emitted: "local memory (74768) exceeds limit (65536)"]
+  6 gu=0 d16=0 | 164/37904/occ6 | 164 74768 occ2 spill0 | 165 74768 occ2 spill0
+  6 gu=0 d16=1 | 164/37904/occ6 | 164 74768 occ2 spill0 | 165 74768 occ2 spill0
+  7 gu=0 d16=0 | 164/37904/occ6 | 164 74768 occ2 spill0 | 165 74768 occ2 spill0
+  7 gu=0 d16=1 | 164/37904/occ6 | 164 74768 occ2 spill0 | 165 74768 occ2 spill0
+  8 gu=0 d16=0 | 167/37904/occ6 | 167 74768 occ2 spill0 | 168 74768 occ2 spill0
+  8 gu=0 d16=1 | 167/37904/occ6 | 167 74768 occ2 spill0 | 168 74768 occ2 spill0
+ 12 gu=1 d16=0 | 169/37904/occ6 | 169 74768 occ2 spill0 | 170 74768 occ2 spill0
+ 13 gu=1 d16=0 | 177/37904/occ6 | 177 74768 occ2 spill0 | 178 74768 occ2 spill0
+ 16 gu=1 d16=0 | 172/44048/occ4 | 172 80912 occ2 spill0 | 173 80912 occ2 spill0
+ 17 gu=1 d16=0 | 171/48144/occ4 | 171 85008 occ2 spill0 | 172 85008 occ2 spill0
+ 18 gu=1 d16=0 | 174/42000/occ6 | 174 78864 occ2 spill0 | 175 78864 occ2 spill0
+ 20 gu=0 d16=0 | 163/37904/occ6 | 163 74768 occ2 spill0 | 164 74768 occ2 spill0
+ 20 gu=0 d16=1 | 163/37904/occ6 | 163 74768 occ2 spill0 | 164 74768 occ2 spill0
+ 21 gu=1 d16=0 | 170/42128/occ6 | 170 78992 occ2 spill0 | 171 78992 occ2 spill0
+ 22 gu=1 d16=0 | 170/54416/occ4 | 169 91280 occ2 spill0 | 170 91280 occ2 spill0
+ 23 gu=1 d16=0 | 166/37904/occ6 | 166 74768 occ2 spill0 | 167 74768 occ2 spill0
+ 40 gu=0 d16=0 | 169/37904/occ6 | 169 74768 occ2 spill0 | 170 74768 occ2 spill0
+ 40 gu=0 d16=1 | 169/37904/occ6 | 169 74768 occ2 spill0 | 170 74768 occ2 spill0
+ 40 gu=1 d16=0 | 172/37904/occ6 | 172 74768 occ2 spill0 | 173 74768 occ2 spill0
+ 42 gu=0 d16=0 | 159/37904/occ6 | 161 74768 occ2 spill0 | 162 74768 occ2 spill0
+ 42 gu=0 d16=1 | 159/37904/occ6 | 161 74768 occ2 spill0 | 162 74768 occ2 spill0
+ 42 gu=1 d16=0 | 163/37904/occ6 | 163 74768 occ2 spill0 | 164 74768 occ2 spill0

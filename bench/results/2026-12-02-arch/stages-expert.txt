@@ -1,0 +1,33 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-arch.txt / stages-decode.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-expert, NOT RUN)
+#
+# EXPERT-KERNEL VARIANTS (prefill study 2026-12-02: native_h11p_kernel is 23.4% of a cold 64K read at 52.5 TFLOPS effective, dense kernel 74; 205 us idle x 1,338 gaps between a down kernel and the next
+# gate/up launch = 274 ms).  Install: copy the lines into the box stages.txt; the files come with the dev-expert checkout (git bundle into mrgwt, as mrgmake4 does for dev-decode; helper scripts are read
+# from $D/mrgwt/).  The base arms run the NEW build with every switch off: its default launch is the same machine code as before (22 of 22 native_h11p instances identical, TEST_LEDGER row at commit).
+#
+# ORDER:  1. xpmake   2. xptests (GPU, the card alone)   3. xp1063   4. xp1063-an
+#
+# WHAT EACH ANSWERS, EXPECTED GAIN (estimates from reading the code and the study, never measured on this base; be honest about the noise: one run of a 64K read moves a few percent):
+#  xptests   ctest hip_prefill_fused_iq_h11p_parity: the FP64 reference check of native_h11p (STRATA_PF_F16=2) on every pair it takes, THEN the byte-for-byte parity of its variants (memcmp of the whole dm and H
+#            buffers, FP32 and FP16 down rows, digests printed): static stride with a 5-block grid (the harness against itself), STRATA_NH_DYNQ with the full grid and with grids of 2 / 5 / 17 blocks (each
+#            block runs many items, the claim order differs between runs).  PASS = every line "identical".  If any line says DIFFERENT the switch is wrong (the work item's math must not depend on which block runs it) and
+#            plus-dynq must not be read.  Also runs hip_prefill_fused_moe (FP64 reference, unchanged).  Without this passing, xp1063 proves nothing about exactness.
+#  xp1063    spec 1063, cases long64k + long100k (prompt tok/s), arms in the flag-protocol order: base, plus-dynq, plus-ring192, base-m1, plus-dynq-ring192, base-late.
+#            plus-dynq (STRATA_NH_DYNQ=1, exact): expected +1..3% OF THE KERNEL = +0.2..0.7% end to end on a read where the kernel is 23.4% of the time: under the noise of one run, so it can only be CONFIRMED by two
+#            clean runs in the same direction; it will most likely read FLAT.  The reason it can help: each block now takes the next item when it is done instead of after a fixed stride, so the grid tail
+#            (the last wave of items of each ~36-expert launch, tens of ms over a read) shrinks.  It can lose: it adds one workgroup barrier and one global atomic per item (an atomic is about 1-3 us of latency
+#            per 0.5-2 ms item, mostly hidden by the other resident block), and an item order that is not the static stride's can cost L2 sharing (it is kept pair-major, so it should not).
+#            plus-ring192 (STRATA_PREFILL_RING=192, existing switch, exact; T-753 queued it, T-920 INCONCLUSIVE; R9700 said -1.3%): per = ring / 3 = 64 streamed experts a launch instead of 32 (kMaxBatch is 128), so
+#            about 7 launch pairs a layer instead of 14, half of the launch-boundary idle gaps and half of the grid tails; expected +1.2..1.5% overall.  It is a loss if the larger batch's copy (64 x 1.38 MB, ~4 ms
+#            at PCIe 4.0) is then waited for at layer starts, or if the ring's VRAM (192 slots) costs expert-cache slots.  The engine log carries the proof line "STRATA_PREFILL_RING=192: ring 192 slots, up to 64 streamed experts per launch".
+#            plus-dynq-ring192: both, to see whether the gains add (they act on the same tails, so expect less than the sum).
+#            STRATA_NH_XLDS (double-buffered weight tile) has NO arm: REJECTED before any run, a second stage buffer is 73,728 B of LDS against the 65,536 B a gfx11 workgroup can have (the compiler refuses it: "local memory (74768) exceeds limit (65536)"), and the census gives 2 waves/SIMD against 4-6 now.
+#  xp1063-an collects the proof lines of every arm's engine log (native_h11p dynamic item queue on / PREFILL_RING line), so an arm that did not apply its switch is visible.
+#
+# BOX STEPS for the owner (PC side): git bundle create dev-expert.bundle <the head of mrgwt on the box>..dev-expert ; scp dev-expert.bundle to /home/dan/clone-of-d/pancake-box/leads-test/ ; append the lines below to the box stages.txt.
+# (The bundle name is new; the fetch line is modelled on mrgmake4.  xpmake builds the targets strata hip_prefill_fused_iq hip_prefill_fused_moe into build-mrg; STRATA_BUILD_TESTS must be ON in that build, as for window_split_test.)
+#
+# Stage lines:
+xpmake|5|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/xpmake && cd /home/dan/clone-of-d/pancake-box/leads-test/mrgwt && git fetch /home/dan/clone-of-d/pancake-box/leads-test/dev-expert.bundle +dev-expert:devheadxp && git checkout -f --detach devheadxp && git log --oneline -1 > /home/dan/clone-of-d/pancake-box/leads-test/results/xpmake/xpmake-head.txt && cp -p /home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata /home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata.before-xpmake && (echo build start $(date +%T); cmake --build /home/dan/clone-of-d/pancake-box/leads-test/build-mrg --target strata hip_prefill_fused_iq hip_prefill_fused_moe -j8; echo BUILD_RC=$?; echo build end $(date +%T)) > /home/dan/clone-of-d/pancake-box/leads-test/results/xpmake/xpmake.stdout 2>&1; grep -q 'BUILD_RC=0' /home/dan/clone-of-d/pancake-box/leads-test/results/xpmake/xpmake.stdout
+xptests|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/xptests && cd /home/dan/clone-of-d/pancake-box/leads-test/build-mrg && /home/linuxbrew/.linuxbrew/bin/ctest -R '^(hip_prefill_fused_iq_h11p_parity|hip_prefill_fused_moe)$' --output-on-failure > /home/dan/clone-of-d/pancake-box/leads-test/results/xptests/xptests.stdout 2>&1
+xp1063|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 xp1063 1063-v0223-expert-variants-mrg long64k,long100k base,plus-dynq,plus-ring192,base-m1,plus-dynq-ring192,base-late
+xp1063-an|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/xp1063-an && for f in $(find /home/dan/clone-of-d/pancake-box/leads-test/results -path '*xp1063*' -name '*.engine.log' | sort); do echo "== $f"; grep -h 'native_h11p dynamic item queue on\|STRATA_PREFILL_RING=' $f; done > /home/dan/clone-of-d/pancake-box/leads-test/results/xp1063-an/proof.txt 2>&1

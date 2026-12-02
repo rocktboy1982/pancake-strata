@@ -1,0 +1,704 @@
+hipc_check: SDK 10.2.0 at C:\Users\iancu\rocm-sdk-10x\venv\Lib\site-packages\_rocm_sdk_core: AMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git bdc35841c97ff51400273b91d7bc05c96e19c2d9)
+kernel                                                     VGPR SGPR  scr  spV  spS    LDS occ  instr
+fused::hadamard128_kernel                                    15   21    0    0    0      0  16    392
+fused::native_f16_kernel                                    144   27    0    0    0  32384   8   7811
+fused::native_f16_kernel                                    100   22    0    0    0  23936  10   4488
+fused::native_f16_kernel                                    144   27    0    0    0  34432   6   7826
+fused::native_f16_kernel                                    100   22    0    0    0  25984   8   4507
+fused::native_f16_kernel                                    145   27    0    0    0  40576   6   7853
+fused::native_f16_kernel                                    100   22    0    0    0  32128   8   4516
+fused::native_f16_kernel                                    146   27    0    0    0  31360   8   7845
+fused::native_f16_kernel                                    100   22    0    0    0  22912  10   4504
+fused::native_f16_kernel                                    146   26    0    0    0  34432   6   7900
+fused::native_f16_kernel                                    101   22    0    0    0  25984   8   4542
+fused::native_f16_kernel                                    147   29    0    0    0  28288   8   7745
+fused::native_f16_kernel                                    100   23    0    0    0  19840  12   4099
+fused::native_f16_kernel                                    144   24    0    0    0  28288   8   2289
+fused::native_f16_kernel                                     96   18    0    0    0  19840  12   1361
+fused::native_f16_kernel                                    144   24    0    0    0  28288   8   1785
+fused::native_f16_kernel                                     96   18    0    0    0  19840  12   1101
+fused::native_f16_kernel                                    144   24    0    0    0  28288   8   2182
+fused::native_f16_kernel                                    100   18    0    0    0  19840  12   1264
+fused::native_f16_kernel                                    145   24    0    0    0  28288   8   1681
+fused::native_f16_kernel                                    101   18    0    0    0  19840  12   1003
+fused::native_f16_kernel                                    145   24    0    0    0  28288   8   2254
+fused::native_f16_kernel                                     97   18    0    0    0  19840  12   1315
+fused::native_f16_kernel                                    145   24    0    0    0  28288   8   1750
+fused::native_f16_kernel                                     98   18    0    0    0  19840  12   1056
+fused::native_f16_kernel                                    144   27    0    0    0  28288   8   2256
+fused::native_f16_kernel                                     96   21    0    0    0  19840  12   1313
+fused::native_f16_kernel                                    144   27    0    0    0  28288   8   1753
+fused::native_f16_kernel                                     97   21    0    0    0  19840  12   1056
+fused::native_h11p_kernel                                   172   42    0    0    0  44048   4   2403
+fused::native_h11p_kernel                                   172   39    0    0    0  44048   4   2357
+fused::native_h11p_kernel                                   171   42    0    0    0  48144   4   2425
+fused::native_h11p_kernel                                   171   39    0    0    0  48144   4   2379
+fused::native_h11p_kernel                                   170   42    0    0    0  54416   4   2485
+fused::native_h11p_kernel                                   170   39    0    0    0  54416   4   2439
+fused::native_h11p_kernel                                   174   42    0    0    0  42000   6   2436
+fused::native_h11p_kernel                                   174   39    0    0    0  42000   6   2391
+fused::native_h11p_kernel                                   170   41    0    0    0  42128   6   2537
+fused::native_h11p_kernel                                   170   38    0    0    0  42128   6   2491
+fused::native_h11p_kernel                                   163   42    0    0    0  37904   6   2364
+fused::native_h11p_kernel                                   163   39    0    0    0  37904   6   2317
+fused::native_h11p_kernel                                   169   44    0    0    0  37904   6   2427
+fused::native_h11p_kernel                                   169   41    0    0    0  37904   6   2382
+fused::native_h11p_kernel                                   177   43    0    0    0  37904   6   2499
+fused::native_h11p_kernel                                   177   40    0    0    0  37904   6   2454
+fused::native_h11p_kernel                                   172   49    0    0    0  37904   6   2685
+fused::native_h11p_kernel                                   172   46    0    0    0  37904   6   2638
+fused::native_h11p_kernel                                   166   46    0    0    0  37904   6   2488
+fused::native_h11p_kernel                                   166   43    0    0    0  37904   6   2443
+fused::native_h11p_kernel                                   159   42    0    0    0  37904   6   1214
+fused::native_h11p_kernel                                   159   41    0    0    0  37904   6   1012
+fused::native_h11p_kernel                                   159   39    0    0    0  37904   6   1160
+fused::native_h11p_kernel                                   159   38    0    0    0  37904   6    958
+fused::native_h11p_kernel                                   164   40    0    0    0  37904   6   1269
+fused::native_h11p_kernel                                   164   39    0    0    0  37904   6   1067
+fused::native_h11p_kernel                                   164   37    0    0    0  37904   6   1215
+fused::native_h11p_kernel                                   164   36    0    0    0  37904   6   1013
+fused::native_h11p_kernel                                   164   40    0    0    0  37904   6   1266
+fused::native_h11p_kernel                                   164   39    0    0    0  37904   6   1064
+fused::native_h11p_kernel                                   164   37    0    0    0  37904   6   1212
+fused::native_h11p_kernel                                   164   36    0    0    0  37904   6   1010
+fused::native_h11p_kernel                                   167   40    0    0    0  37904   6   1197
+fused::native_h11p_kernel                                   167   39    0    0    0  37904   6    995
+fused::native_h11p_kernel                                   167   37    0    0    0  37904   6   1142
+fused::native_h11p_kernel                                   167   36    0    0    0  37904   6    940
+fused::native_h11p_kernel                                   169   45    0    0    0  37904   6   1480
+fused::native_h11p_kernel                                   169   44    0    0    0  37904   6   1343
+fused::native_h11p_kernel                                   169   42    0    0    0  37904   6   1426
+fused::native_h11p_kernel                                   169   41    0    0    0  37904   6   1289
+fused::native_h11p_kernel                                   163   43    0    0    0  37904   6   1303
+fused::native_h11p_kernel                                   163   42    0    0    0  37904   6   1101
+fused::native_h11p_kernel                                   163   40    0    0    0  37904   6   1248
+fused::native_h11p_kernel                                   163   39    0    0    0  37904   6   1046
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_kernel                                          0    0    0    0    0      0  16      1
+fused::native_w11_kernel                                    224   34    0    0    0  28928   6   2764
+fused::native_w11_kernel                                    225   34    0    0    0  45568   4   2754
+fused::native_w11_kernel                                    256   43  140   65    0  30976   5   3409
+fused::native_w11_kernel                                    256   43  140   69    0  47616   4   3393
+fused::native_w11_kernel                                    256   43  136   58    0  37120   5   3418
+fused::native_w11_kernel                                    256   43  136   58    0  53760   4   3424
+fused::native_w11_kernel                                    225   34    0    0    0  27904   6   2803
+fused::native_w11_kernel                                    226   34    0    0    0  44544   4   2793
+fused::native_w11_kernel                                    225   34    0    0    0  30976   6   2894
+fused::native_w11_kernel                                    226   34    0    0    0  47616   4   2886
+fused::native_w11_kernel                                    229   33    0    0    0  24832   6   2790
+fused::native_w11_kernel                                    230   33    0    0    0  41472   6   2798
+fused::native_w11_kernel                                    256   34   52   12    0  24832   5   3101
+fused::native_w11_kernel                                    256   34   52   12    0  41472   5   3088
+fused::native_w11_kernel                                    256   34   80   35    0  24832   5   3208
+fused::native_w11_kernel                                    256   34   80   35    0  41472   5   3218
+fused::native_w11_kernel                                    232   33    0    0    0  41472   6   2554
+fused::native_w11_kernel                                    256   45  332  110    0  41472   5   2379
+fused::native_w11_kernel                                    227   41    0    0    0  45568   4   2869
+fused::native_w11_kernel                                    227   41    0    0    0  45568   4   2904
+fused::native_w11_kernel                                    229   38    0    0    0  24832   6   2736
+fused::native_w11_kernel                                    230   38    0    0    0  41472   6   2744
+fused::native_w11_kernel                                    237   34    0    0    0  28928   6   1782
+fused::native_w11_kernel                                    225   33    0    0    0  28928   6   1644
+fused::native_w11_kernel                                    226   33    0    0    0  24832   6   1577
+fused::native_w11_kernel                                    226   33    0    0    0  24832   6   1577
+fused::native_w11_kernel                                    227   31    0    0    0  24832   6   1498
+fused::native_w11_kernel                                    227   31    0    0    0  24832   6   1498
+fused::native_w11_kernel                                    256   31   32    7    0  24832   5   1882
+fused::native_w11_kernel                                    256   31   32    7    0  24832   5   1882
+fused::native_w11_kernel                                    230   31    0    0    0  24832   6   1329
+fused::native_w11_kernel                                    230   31    0    0    0  24832   6   1329
+fused::native_w11_kernel                                    226   34    0    0    0  24832   6   1485
+fused::native_w11_kernel                                    226   34    0    0    0  24832   6   1485
+fused::quant_act_nat_kernel                                  28   18    0    0    0      0  16    258
+fused::rot_quant_h_kernel                                    32   32    0    0    0      0  16    725
+.language_version  (2433 instructions)
+  function                  2433  OTHER=2433
+iq2xs_grid  (0 instructions)
+  function                     0  
+iq2xxs_grid  (0 instructions)
+  function                     0  
+iq3xxs_grid  (0 instructions)
+  function                     0  
+iq2s_grid  (0 instructions)
+  function                     0  
+iq3s_grid  (0 instructions)
+  function                     0  
+tq_lut_i8  (0 instructions)
+  function                     0  
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_kernel  (1 instructions)
+  function                     1  BRANCH=1
+fused::native_f16_kernel  (7811 instructions)
+  function                  7811  VALU_F32=4473 VALU_F16=97 VALU_I32=906 VOPD=329 WMMA=32 LDS=252 VMEM_LD=22 VMEM_ST=51 SMEM=14 WAITCNT=268 DELAY=830 SALU=472 BRANCH=65
+  loop LBB47_35              547  VALU_F32=34 VALU_F16=97 VALU_I32=130 VOPD=6 WMMA=30 LDS=81 VMEM_LD=10 VMEM_ST=2 WAITCNT=42 DELAY=22 SALU=71 BRANCH=22  ceiling 0.020 T lane-iter/s
+  loop LBB47_9                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+  loop LBB47_4                 8  DELAY=1 SALU=5 BRANCH=2  ceiling 1.344 T lane-iter/s
+fused::native_f16_kernel  (4488 instructions)
+  function                  4488  VALU_F32=2265 VALU_F16=162 VALU_I32=642 VOPD=157 WMMA=32 LDS=187 VMEM_LD=14 VMEM_ST=29 SMEM=13 WAITCNT=175 DELAY=467 SALU=301 BRANCH=44
+  loop LBB48_23              372  VALU_F32=18 VALU_F16=81 VALU_I32=111 VOPD=2 WMMA=14 LDS=47 VMEM_LD=6 VMEM_ST=2 WAITCNT=28 DELAY=13 SALU=39 BRANCH=11  ceiling 0.029 T lane-iter/s
+  loop LBB48_5                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+fused::native_f16_kernel  (7826 instructions)
+  function                  7826  VALU_F32=4475 VALU_F16=98 VALU_I32=917 VOPD=328 WMMA=32 LDS=252 VMEM_LD=24 VMEM_ST=51 SMEM=14 WAITCNT=268 DELAY=834 SALU=469 BRANCH=64
+  loop LBB49_34              559  VALU_F32=36 VALU_F16=98 VALU_I32=137 VOPD=5 WMMA=30 LDS=81 VMEM_LD=11 VMEM_ST=2 WAITCNT=42 DELAY=24 SALU=71 BRANCH=22  ceiling 0.019 T lane-iter/s
+  loop LBB49_8                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+  loop LBB49_4                 8  DELAY=1 SALU=5 BRANCH=2  ceiling 1.344 T lane-iter/s
+fused::native_f16_kernel  (4507 instructions)
+  function                  4507  VALU_F32=2269 VALU_F16=164 VALU_I32=654 VOPD=157 WMMA=32 LDS=187 VMEM_LD=16 VMEM_ST=29 SMEM=13 WAITCNT=174 DELAY=471 SALU=298 BRANCH=43
+  loop LBB50_22              382  VALU_F32=20 VALU_F16=82 VALU_I32=117 VOPD=2 WMMA=14 LDS=47 VMEM_LD=7 VMEM_ST=2 WAITCNT=26 DELAY=15 SALU=39 BRANCH=11  ceiling 0.028 T lane-iter/s
+  loop LBB50_4                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_f16_kernel  (7845 instructions)
+  function                  7845  VALU_F32=4504 VALU_F16=97 VALU_I32=932 VOPD=303 WMMA=32 LDS=256 VMEM_LD=24 VMEM_ST=51 SMEM=14 WAITCNT=266 DELAY=835 SALU=467 BRANCH=64
+  loop LBB53_34              567  VALU_F32=34 VALU_F16=97 VALU_I32=141 VOPD=6 WMMA=30 LDS=85 VMEM_LD=11 VMEM_ST=2 WAITCNT=45 DELAY=23 SALU=71 BRANCH=22  ceiling 0.019 T lane-iter/s
+  loop LBB53_4                 8  DELAY=1 SALU=5 BRANCH=2  ceiling 1.344 T lane-iter/s
+fused::native_f16_kernel  (4504 instructions)
+  function                  4504  VALU_F32=2285 VALU_F16=162 VALU_I32=669 VOPD=140 WMMA=32 LDS=195 VMEM_LD=16 VMEM_ST=29 SMEM=13 WAITCNT=178 DELAY=446 SALU=296 BRANCH=43
+  loop LBB54_22              393  VALU_F32=18 VALU_F16=81 VALU_I32=122 VOPD=2 WMMA=14 LDS=51 VMEM_LD=7 VMEM_ST=2 WAITCNT=32 DELAY=14 SALU=39 BRANCH=11  ceiling 0.027 T lane-iter/s
+fused::native_f16_kernel  (1753 instructions)
+  function                  1753  VALU_F32=32 VALU_F16=96 VALU_I32=537 VOPD=47 WMMA=32 LDS=178 VMEM_LD=20 VMEM_ST=67 SMEM=14 WAITCNT=120 DELAY=181 SALU=320 BRANCH=109
+  loop LBB95_28              548  VALU_F32=32 VALU_F16=96 VALU_I32=152 VOPD=6 WMMA=30 LDS=73 VMEM_LD=10 VMEM_ST=2 WAITCNT=38 DELAY=20 SALU=67 BRANCH=22  ceiling 0.020 T lane-iter/s
+  loop LBB95_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (2256 instructions)
+  function                  2256  VALU_F32=288 VALU_F16=96 VALU_I32=541 VOPD=48 WMMA=32 LDS=242 VMEM_LD=20 VMEM_ST=67 SMEM=14 WAITCNT=184 DELAY=199 SALU=416 BRANCH=109
+  loop LBB93_28              548  VALU_F32=32 VALU_F16=96 VALU_I32=152 VOPD=6 WMMA=30 LDS=73 VMEM_LD=10 VMEM_ST=2 WAITCNT=38 DELAY=20 SALU=67 BRANCH=22  ceiling 0.020 T lane-iter/s
+  loop LBB93_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (1056 instructions)
+  function                  1056  VALU_F32=16 VALU_F16=80 VALU_I32=342 VOPD=24 WMMA=16 LDS=94 VMEM_LD=12 VMEM_ST=35 SMEM=13 WAITCNT=68 DELAY=102 SALU=195 BRANCH=59
+  loop LBB96_17              379  VALU_F32=16 VALU_F16=80 VALU_I32=134 VOPD=3 WMMA=14 LDS=39 VMEM_LD=6 VMEM_ST=2 WAITCNT=22 DELAY=13 SALU=38 BRANCH=12  ceiling 0.028 T lane-iter/s
+  loop LBB96_2                 9  DELAY=1 SALU=6 BRANCH=2  ceiling 1.195 T lane-iter/s
+fused::native_f16_kernel  (1313 instructions)
+  function                  1313  VALU_F32=144 VALU_F16=80 VALU_I32=352 VOPD=22 WMMA=16 LDS=126 VMEM_LD=12 VMEM_ST=35 SMEM=13 WAITCNT=100 DELAY=115 SALU=239 BRANCH=59
+  loop LBB94_17              380  VALU_F32=16 VALU_F16=80 VALU_I32=136 VOPD=2 WMMA=14 LDS=39 VMEM_LD=6 VMEM_ST=2 WAITCNT=22 DELAY=13 SALU=38 BRANCH=12  ceiling 0.028 T lane-iter/s
+  loop LBB94_2                 7  DELAY=1 SALU=4 BRANCH=2  ceiling 1.536 T lane-iter/s
+fused::native_f16_kernel  (7900 instructions)
+  function                  7900  VALU_F32=4504 VALU_F16=97 VALU_I32=976 VOPD=301 WMMA=32 LDS=256 VMEM_LD=28 VMEM_ST=51 SMEM=14 WAITCNT=267 DELAY=837 SALU=472 BRANCH=65
+  loop LBB55_35              603  VALU_F32=34 VALU_F16=97 VALU_I32=169 VOPD=6 WMMA=30 LDS=85 VMEM_LD=13 VMEM_ST=2 WAITCNT=46 DELAY=27 SALU=72 BRANCH=22  ceiling 0.018 T lane-iter/s
+  loop LBB55_9                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+  loop LBB55_4                 8  DELAY=1 SALU=5 BRANCH=2  ceiling 1.344 T lane-iter/s
+fused::native_f16_kernel  (4542 instructions)
+  function                  4542  VALU_F32=2278 VALU_F16=162 VALU_I32=729 VOPD=142 WMMA=32 LDS=195 VMEM_LD=20 VMEM_ST=29 SMEM=13 WAITCNT=166 DELAY=432 SALU=300 BRANCH=44
+  loop LBB56_23              427  VALU_F32=18 VALU_F16=81 VALU_I32=151 VOPD=2 WMMA=14 LDS=51 VMEM_LD=9 VMEM_ST=2 WAITCNT=30 DELAY=18 SALU=40 BRANCH=11  ceiling 0.025 T lane-iter/s
+  loop LBB56_5                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+fused::native_f16_kernel  (7853 instructions)
+  function                  7853  VALU_F32=4502 VALU_F16=98 VALU_I32=942 VOPD=305 WMMA=32 LDS=252 VMEM_LD=28 VMEM_ST=51 SMEM=14 WAITCNT=260 DELAY=836 SALU=469 BRANCH=64
+  loop LBB51_34              571  VALU_F32=36 VALU_F16=98 VALU_I32=147 VOPD=5 WMMA=30 LDS=81 VMEM_LD=13 VMEM_ST=2 WAITCNT=43 DELAY=23 SALU=71 BRANCH=22  ceiling 0.019 T lane-iter/s
+  loop LBB51_8                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+  loop LBB51_4                 8  DELAY=1 SALU=5 BRANCH=2  ceiling 1.344 T lane-iter/s
+fused::native_f16_kernel  (4516 instructions)
+  function                  4516  VALU_F32=2285 VALU_F16=164 VALU_I32=680 VOPD=143 WMMA=32 LDS=187 VMEM_LD=20 VMEM_ST=29 SMEM=13 WAITCNT=168 DELAY=454 SALU=298 BRANCH=43
+  loop LBB52_22              394  VALU_F32=20 VALU_F16=82 VALU_I32=127 VOPD=2 WMMA=14 LDS=47 VMEM_LD=9 VMEM_ST=2 WAITCNT=27 DELAY=14 SALU=39 BRANCH=11  ceiling 0.027 T lane-iter/s
+  loop LBB52_4                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_f16_kernel  (7745 instructions)
+  function                  7745  VALU_F32=4500 VALU_F16=97 VALU_I32=911 VOPD=302 WMMA=32 LDS=242 VMEM_LD=23 VMEM_ST=51 SMEM=14 WAITCNT=247 DELAY=801 SALU=464 BRANCH=61
+  loop LBB57_30              578  VALU_F32=33 VALU_F16=97 VALU_I32=170 VOPD=5 WMMA=30 LDS=73 VMEM_LD=11 VMEM_ST=2 WAITCNT=38 DELAY=25 SALU=72 BRANCH=22  ceiling 0.019 T lane-iter/s
+  loop LBB57_4                 8  DELAY=1 SALU=5 BRANCH=2  ceiling 1.344 T lane-iter/s
+fused::native_f16_kernel  (4099 instructions)
+  function                  4099  VALU_F32=2262 VALU_F16=81 VALU_I32=553 VOPD=142 WMMA=16 LDS=126 VMEM_LD=15 VMEM_ST=27 SMEM=13 WAITCNT=134 DELAY=430 SALU=267 BRANCH=33
+  loop LBB58_18              398  VALU_F32=17 VALU_F16=81 VALU_I32=144 VOPD=3 WMMA=14 LDS=39 VMEM_LD=7 VMEM_ST=2 WAITCNT=22 DELAY=15 SALU=42 BRANCH=12  ceiling 0.027 T lane-iter/s
+fused::native_f16_kernel  (1785 instructions)
+  function                  1785  VALU_F32=32 VALU_F16=96 VALU_I32=576 VOPD=45 WMMA=32 LDS=178 VMEM_LD=20 VMEM_ST=67 SMEM=14 WAITCNT=120 DELAY=180 SALU=316 BRANCH=109
+  loop LBB83_28              577  VALU_F32=32 VALU_F16=96 VALU_I32=182 VOPD=6 WMMA=30 LDS=73 VMEM_LD=10 VMEM_ST=2 WAITCNT=38 DELAY=20 SALU=66 BRANCH=22  ceiling 0.019 T lane-iter/s
+  loop LBB83_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (2289 instructions)
+  function                  2289  VALU_F32=288 VALU_F16=96 VALU_I32=582 VOPD=45 WMMA=32 LDS=242 VMEM_LD=20 VMEM_ST=67 SMEM=14 WAITCNT=184 DELAY=198 SALU=412 BRANCH=109
+  loop LBB81_28              577  VALU_F32=32 VALU_F16=96 VALU_I32=182 VOPD=6 WMMA=30 LDS=73 VMEM_LD=10 VMEM_ST=2 WAITCNT=38 DELAY=20 SALU=66 BRANCH=22  ceiling 0.019 T lane-iter/s
+  loop LBB81_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (1101 instructions)
+  function                  1101  VALU_F32=16 VALU_F16=80 VALU_I32=390 VOPD=25 WMMA=16 LDS=94 VMEM_LD=12 VMEM_ST=35 SMEM=13 WAITCNT=68 DELAY=107 SALU=186 BRANCH=59
+  loop LBB84_17              398  VALU_F32=16 VALU_F16=80 VALU_I32=158 VOPD=3 WMMA=14 LDS=39 VMEM_LD=6 VMEM_ST=2 WAITCNT=22 DELAY=10 SALU=36 BRANCH=12  ceiling 0.027 T lane-iter/s
+  loop LBB84_2                 7  DELAY=1 SALU=4 BRANCH=2  ceiling 1.536 T lane-iter/s
+fused::native_f16_kernel  (1361 instructions)
+  function                  1361  VALU_F32=144 VALU_F16=80 VALU_I32=398 VOPD=24 WMMA=16 LDS=126 VMEM_LD=12 VMEM_ST=35 SMEM=13 WAITCNT=100 DELAY=120 SALU=234 BRANCH=59
+  loop LBB82_17              399  VALU_F32=16 VALU_F16=80 VALU_I32=160 VOPD=2 WMMA=14 LDS=39 VMEM_LD=6 VMEM_ST=2 WAITCNT=22 DELAY=10 SALU=36 BRANCH=12  ceiling 0.027 T lane-iter/s
+  loop LBB82_2                 7  DELAY=1 SALU=4 BRANCH=2  ceiling 1.536 T lane-iter/s
+fused::native_f16_kernel  (1750 instructions)
+  function                  1750  VALU_F32=32 VALU_F16=96 VALU_I32=537 VOPD=47 WMMA=32 LDS=178 VMEM_LD=22 VMEM_ST=67 SMEM=14 WAITCNT=120 DELAY=179 SALU=317 BRANCH=109
+  loop LBB91_28              549  VALU_F32=32 VALU_F16=96 VALU_I32=152 VOPD=6 WMMA=30 LDS=73 VMEM_LD=11 VMEM_ST=2 WAITCNT=38 DELAY=20 SALU=67 BRANCH=22  ceiling 0.020 T lane-iter/s
+  loop LBB91_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (2254 instructions)
+  function                  2254  VALU_F32=288 VALU_F16=96 VALU_I32=545 VOPD=46 WMMA=32 LDS=242 VMEM_LD=22 VMEM_ST=67 SMEM=14 WAITCNT=184 DELAY=196 SALU=413 BRANCH=109
+  loop LBB89_28              549  VALU_F32=32 VALU_F16=96 VALU_I32=152 VOPD=6 WMMA=30 LDS=73 VMEM_LD=11 VMEM_ST=2 WAITCNT=38 DELAY=20 SALU=67 BRANCH=22  ceiling 0.020 T lane-iter/s
+  loop LBB89_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (1056 instructions)
+  function                  1056  VALU_F32=16 VALU_F16=80 VALU_I32=342 VOPD=24 WMMA=16 LDS=94 VMEM_LD=14 VMEM_ST=35 SMEM=13 WAITCNT=68 DELAY=103 SALU=192 BRANCH=59
+  loop LBB92_17              380  VALU_F32=16 VALU_F16=80 VALU_I32=134 VOPD=3 WMMA=14 LDS=39 VMEM_LD=7 VMEM_ST=2 WAITCNT=22 DELAY=13 SALU=38 BRANCH=12  ceiling 0.028 T lane-iter/s
+  loop LBB92_2                 9  DELAY=1 SALU=6 BRANCH=2  ceiling 1.195 T lane-iter/s
+fused::native_f16_kernel  (1315 instructions)
+  function                  1315  VALU_F32=144 VALU_F16=80 VALU_I32=350 VOPD=23 WMMA=16 LDS=126 VMEM_LD=14 VMEM_ST=35 SMEM=13 WAITCNT=100 DELAY=115 SALU=240 BRANCH=59
+  loop LBB90_17              381  VALU_F32=16 VALU_F16=80 VALU_I32=136 VOPD=2 WMMA=14 LDS=39 VMEM_LD=7 VMEM_ST=2 WAITCNT=22 DELAY=13 SALU=38 BRANCH=12  ceiling 0.028 T lane-iter/s
+  loop LBB90_2                 9  DELAY=1 SALU=6 BRANCH=2  ceiling 1.195 T lane-iter/s
+fused::native_f16_kernel  (1681 instructions)
+  function                  1681  VALU_F32=32 VALU_F16=96 VALU_I32=468 VOPD=46 WMMA=32 LDS=178 VMEM_LD=22 VMEM_ST=67 SMEM=14 WAITCNT=120 DELAY=178 SALU=319 BRANCH=109
+  loop LBB87_28              513  VALU_F32=32 VALU_F16=96 VALU_I32=110 VOPD=6 WMMA=30 LDS=73 VMEM_LD=11 VMEM_ST=2 WAITCNT=38 DELAY=25 SALU=68 BRANCH=22  ceiling 0.021 T lane-iter/s
+  loop LBB87_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (2182 instructions)
+  function                  2182  VALU_F32=288 VALU_F16=96 VALU_I32=470 VOPD=48 WMMA=32 LDS=242 VMEM_LD=22 VMEM_ST=67 SMEM=14 WAITCNT=184 DELAY=195 SALU=415 BRANCH=109
+  loop LBB85_28              513  VALU_F32=32 VALU_F16=96 VALU_I32=110 VOPD=6 WMMA=30 LDS=73 VMEM_LD=11 VMEM_ST=2 WAITCNT=38 DELAY=25 SALU=68 BRANCH=22  ceiling 0.021 T lane-iter/s
+  loop LBB85_4                10  DELAY=1 SALU=7 BRANCH=2  ceiling 1.075 T lane-iter/s
+fused::native_f16_kernel  (1003 instructions)
+  function                  1003  VALU_F32=16 VALU_F16=80 VALU_I32=290 VOPD=24 WMMA=16 LDS=94 VMEM_LD=14 VMEM_ST=35 SMEM=13 WAITCNT=68 DELAY=102 SALU=192 BRANCH=59
+  loop LBB88_17              328  VALU_F32=16 VALU_F16=80 VALU_I32=82 VOPD=3 WMMA=14 LDS=39 VMEM_LD=7 VMEM_ST=2 WAITCNT=22 DELAY=13 SALU=38 BRANCH=12  ceiling 0.033 T lane-iter/s
+  loop LBB88_2                 9  DELAY=1 SALU=6 BRANCH=2  ceiling 1.195 T lane-iter/s
+fused::native_f16_kernel  (1264 instructions)
+  function                  1264  VALU_F32=144 VALU_F16=80 VALU_I32=300 VOPD=22 WMMA=16 LDS=126 VMEM_LD=14 VMEM_ST=35 SMEM=13 WAITCNT=100 DELAY=115 SALU=240 BRANCH=59
+  loop LBB86_17              329  VALU_F32=16 VALU_F16=80 VALU_I32=84 VOPD=2 WMMA=14 LDS=39 VMEM_LD=7 VMEM_ST=2 WAITCNT=22 DELAY=13 SALU=38 BRANCH=12  ceiling 0.033 T lane-iter/s
+  loop LBB86_2                 9  DELAY=1 SALU=6 BRANCH=2  ceiling 1.195 T lane-iter/s
+fused::native_w11_kernel  (3088 instructions)
+  function                  3088  VALU_F32=1175 VALU_I32=315 VOPD=339 WMMA=48 LDS=167 VMEM_LD=71 VMEM_ST=17 SMEM=12 WAITCNT=253 DELAY=392 SALU=225 BRANCH=74
+  loop LBB72_10              551  VALU_F32=191 VALU_I32=65 VOPD=96 WMMA=16 LDS=27 VMEM_LD=14 WAITCNT=29 DELAY=58 SALU=43 BRANCH=12  ceiling 0.020 T lane-iter/s
+  loop LBB72_132              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB72_31               19  VALU_I32=3 VMEM_LD=3 WAITCNT=3 DELAY=1 SALU=6 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (3101 instructions)
+  function                  3101  VALU_F32=1170 VALU_I32=312 VOPD=341 WMMA=48 LDS=167 VMEM_LD=71 VMEM_ST=18 SMEM=12 WAITCNT=257 DELAY=404 SALU=227 BRANCH=74
+  loop LBB71_10              551  VALU_F32=191 VALU_I32=65 VOPD=96 WMMA=16 LDS=27 VMEM_LD=14 WAITCNT=29 DELAY=58 SALU=43 BRANCH=12  ceiling 0.020 T lane-iter/s
+  loop LBB71_31               19  VALU_I32=3 VMEM_LD=3 WAITCNT=3 DELAY=1 SALU=6 BRANCH=3  ceiling 0.566 T lane-iter/s
+  loop LBB71_132              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (3218 instructions)
+  function                  3218  VALU_F32=1228 VALU_I32=408 VOPD=295 WMMA=48 LDS=167 VMEM_LD=73 VMEM_ST=23 SMEM=12 WAITCNT=263 DELAY=392 SALU=235 BRANCH=74
+  loop LBB74_10              585  VALU_F32=192 VALU_I32=97 VOPD=92 WMMA=16 LDS=27 VMEM_LD=15 VMEM_ST=2 WAITCNT=34 DELAY=54 SALU=44 BRANCH=12  ceiling 0.018 T lane-iter/s
+  loop LBB74_31               22  VALU_I32=3 VMEM_LD=5 WAITCNT=3 DELAY=1 SALU=7 BRANCH=3  ceiling 0.489 T lane-iter/s
+  loop LBB74_132              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+fused::native_w11_kernel  (3208 instructions)
+  function                  3208  VALU_F32=1217 VALU_I32=401 VOPD=302 WMMA=48 LDS=167 VMEM_LD=73 VMEM_ST=24 SMEM=12 WAITCNT=264 DELAY=390 SALU=236 BRANCH=74
+  loop LBB73_10              585  VALU_F32=192 VALU_I32=97 VOPD=92 WMMA=16 LDS=27 VMEM_LD=15 VMEM_ST=2 WAITCNT=34 DELAY=54 SALU=44 BRANCH=12  ceiling 0.018 T lane-iter/s
+  loop LBB73_31               22  VALU_I32=3 VMEM_LD=5 WAITCNT=3 DELAY=1 SALU=7 BRANCH=3  ceiling 0.489 T lane-iter/s
+  loop LBB73_132              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1644 instructions)
+  function                  1644  VALU_F32=269 VALU_I32=393 VOPD=278 WMMA=48 LDS=132 VMEM_LD=41 VMEM_ST=34 SMEM=12 WAITCNT=129 DELAY=114 SALU=152 BRANCH=42
+  loop LBB98_12              472  VALU_F32=91 VALU_I32=118 VOPD=76 WMMA=16 LDS=43 VMEM_LD=13 WAITCNT=41 DELAY=32 SALU=33 BRANCH=9  ceiling 0.023 T lane-iter/s
+  loop LBB98_60               19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+  loop LBB98_1                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_w11_kernel  (2904 instructions)
+  function                  2904  VALU_F32=949 VALU_I32=487 VOPD=240 WMMA=48 LDS=220 VMEM_LD=42 VMEM_ST=9 SMEM=11 WAITCNT=277 DELAY=321 SALU=225 BRANCH=75
+  loop LBB78_13              479  VALU_F32=115 VALU_I32=117 VOPD=64 WMMA=16 LDS=43 VMEM_LD=13 WAITCNT=39 DELAY=31 SALU=32 BRANCH=9  ceiling 0.022 T lane-iter/s
+  loop LBB78_129              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB78_124              20  VALU_I32=7 LDS=4 VMEM_ST=2 WAITCNT=2 DELAY=1 SALU=3 BRANCH=1  ceiling 0.538 T lane-iter/s
+fused::native_w11_kernel  (2869 instructions)
+  function                  2869  VALU_F32=893 VALU_I32=480 VOPD=267 WMMA=48 LDS=220 VMEM_LD=43 VMEM_ST=9 SMEM=11 WAITCNT=272 DELAY=326 SALU=225 BRANCH=75
+  loop LBB77_13              463  VALU_F32=95 VALU_I32=113 VOPD=74 WMMA=16 LDS=43 VMEM_LD=14 WAITCNT=36 DELAY=31 SALU=32 BRANCH=9  ceiling 0.023 T lane-iter/s
+  loop LBB77_129              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB77_124              20  VALU_I32=7 LDS=4 VMEM_ST=2 WAITCNT=2 DELAY=1 SALU=3 BRANCH=1  ceiling 0.538 T lane-iter/s
+fused::native_w11_kernel  (1782 instructions)
+  function                  1782  VALU_F32=345 VALU_I32=494 VOPD=240 WMMA=48 LDS=132 VMEM_LD=43 VMEM_ST=34 SMEM=12 WAITCNT=128 DELAY=112 SALU=152 BRANCH=42
+  loop LBB97_12              525  VALU_F32=115 VALU_I32=160 VOPD=64 WMMA=16 LDS=43 VMEM_LD=14 WAITCNT=39 DELAY=32 SALU=33 BRANCH=9  ceiling 0.020 T lane-iter/s
+  loop LBB97_60               19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+  loop LBB97_1                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_w11_kernel  (2379 instructions)
+  function                  2379  VALU_F32=736 VALU_I32=302 VOPD=203 WMMA=16 LDS=116 VMEM_LD=108 VMEM_ST=45 SMEM=12 WAITCNT=246 DELAY=313 SALU=226 BRANCH=56
+  loop LBB76_11              541  VALU_F32=128 VALU_I32=16 VOPD=165 WMMA=16 LDS=24 VMEM_LD=21 VMEM_ST=6 WAITCNT=33 DELAY=62 SALU=61 BRANCH=9  ceiling 0.020 T lane-iter/s
+  loop LBB76_98               22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+fused::native_w11_kernel  (2754 instructions)
+  function                  2754  VALU_F32=938 VALU_I32=396 VOPD=248 WMMA=48 LDS=193 VMEM_LD=39 VMEM_ST=7 SMEM=12 WAITCNT=260 DELAY=331 SALU=211 BRANCH=71
+  loop LBB60_15              418  VALU_F32=113 VALU_I32=70 VOPD=66 WMMA=16 LDS=35 VMEM_LD=12 WAITCNT=33 DELAY=32 SALU=32 BRANCH=9  ceiling 0.026 T lane-iter/s
+  loop LBB60_125              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB60_2                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+fused::native_w11_kernel  (2764 instructions)
+  function                  2764  VALU_F32=950 VALU_I32=390 VOPD=243 WMMA=48 LDS=193 VMEM_LD=39 VMEM_ST=8 SMEM=12 WAITCNT=265 DELAY=333 SALU=212 BRANCH=71
+  loop LBB59_15              421  VALU_F32=115 VALU_I32=70 VOPD=65 WMMA=16 LDS=35 VMEM_LD=12 WAITCNT=33 DELAY=34 SALU=32 BRANCH=9  ceiling 0.026 T lane-iter/s
+  loop LBB59_125              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+  loop LBB59_2                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+fused::native_w11_kernel  (3393 instructions)
+  function                  3393  VALU_F32=993 VALU_I32=340 VOPD=504 WMMA=48 LDS=193 VMEM_LD=139 VMEM_ST=46 SMEM=12 WAITCNT=316 DELAY=420 SALU=312 BRANCH=70
+  loop LBB62_14              598  VALU_F32=116 VALU_I32=52 VOPD=173 WMMA=16 LDS=35 VMEM_LD=23 VMEM_ST=6 WAITCNT=35 DELAY=71 SALU=62 BRANCH=9  ceiling 0.018 T lane-iter/s
+  loop LBB62_124              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB62_1                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_w11_kernel  (3409 instructions)
+  function                  3409  VALU_F32=1013 VALU_I32=338 VOPD=489 WMMA=48 LDS=193 VMEM_LD=137 VMEM_ST=46 SMEM=12 WAITCNT=315 DELAY=437 SALU=311 BRANCH=70
+  loop LBB61_14              593  VALU_F32=116 VALU_I32=52 VOPD=173 WMMA=16 LDS=35 VMEM_LD=23 VMEM_ST=6 WAITCNT=34 DELAY=67 SALU=62 BRANCH=9  ceiling 0.018 T lane-iter/s
+  loop LBB61_124              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+  loop LBB61_1                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_w11_kernel  (2793 instructions)
+  function                  2793  VALU_F32=937 VALU_I32=419 VOPD=248 WMMA=48 LDS=205 VMEM_LD=42 VMEM_ST=7 SMEM=12 WAITCNT=269 DELAY=332 SALU=204 BRANCH=70
+  loop LBB66_14              438  VALU_F32=111 VALU_I32=81 VOPD=67 WMMA=16 LDS=39 VMEM_LD=13 WAITCNT=36 DELAY=34 SALU=32 BRANCH=9  ceiling 0.025 T lane-iter/s
+  loop LBB66_124              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+fused::native_w11_kernel  (2803 instructions)
+  function                  2803  VALU_F32=955 VALU_I32=413 VOPD=240 WMMA=48 LDS=205 VMEM_LD=42 VMEM_ST=8 SMEM=12 WAITCNT=275 DELAY=329 SALU=206 BRANCH=70
+  loop LBB65_14              441  VALU_F32=117 VALU_I32=81 VOPD=64 WMMA=16 LDS=39 VMEM_LD=13 WAITCNT=37 DELAY=33 SALU=32 BRANCH=9  ceiling 0.024 T lane-iter/s
+  loop LBB65_124              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1485 instructions)
+  function                  1485  VALU_F32=253 VALU_I32=334 VOPD=285 WMMA=48 LDS=83 VMEM_LD=38 VMEM_ST=34 SMEM=12 WAITCNT=102 DELAY=110 SALU=146 BRANCH=40
+  loop LBB108_10             408  VALU_F32=81 VALU_I32=93 VOPD=81 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=31 DELAY=29 SALU=29 BRANCH=9  ceiling 0.026 T lane-iter/s
+  loop LBB108_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1485 instructions)
+  function                  1485  VALU_F32=253 VALU_I32=334 VOPD=285 WMMA=48 LDS=83 VMEM_LD=38 VMEM_ST=34 SMEM=12 WAITCNT=102 DELAY=110 SALU=146 BRANCH=40
+  loop LBB107_10             408  VALU_F32=81 VALU_I32=93 VOPD=81 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=31 DELAY=29 SALU=29 BRANCH=9  ceiling 0.026 T lane-iter/s
+  loop LBB107_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (2886 instructions)
+  function                  2886  VALU_F32=934 VALU_I32=491 VOPD=248 WMMA=48 LDS=205 VMEM_LD=47 VMEM_ST=7 SMEM=12 WAITCNT=274 DELAY=337 SALU=212 BRANCH=71
+  loop LBB68_15              469  VALU_F32=110 VALU_I32=106 VOPD=67 WMMA=16 LDS=39 VMEM_LD=15 WAITCNT=38 DELAY=36 SALU=33 BRANCH=9  ceiling 0.023 T lane-iter/s
+  loop LBB68_125              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB68_2                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+fused::native_w11_kernel  (2894 instructions)
+  function                  2894  VALU_F32=952 VALU_I32=487 VOPD=239 WMMA=48 LDS=205 VMEM_LD=47 VMEM_ST=8 SMEM=12 WAITCNT=280 DELAY=332 SALU=213 BRANCH=71
+  loop LBB67_15              472  VALU_F32=116 VALU_I32=106 VOPD=64 WMMA=16 LDS=39 VMEM_LD=15 WAITCNT=39 DELAY=35 SALU=33 BRANCH=9  ceiling 0.023 T lane-iter/s
+  loop LBB67_125              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+  loop LBB67_2                13  VALU_I32=4 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=1 SALU=4 BRANCH=1  ceiling 0.827 T lane-iter/s
+fused::native_w11_kernel  (3424 instructions)
+  function                  3424  VALU_F32=979 VALU_I32=376 VOPD=517 WMMA=48 LDS=193 VMEM_LD=125 VMEM_ST=41 SMEM=12 WAITCNT=320 DELAY=441 SALU=302 BRANCH=70
+  loop LBB64_14              636  VALU_F32=114 VALU_I32=85 VOPD=181 WMMA=16 LDS=35 VMEM_LD=24 VMEM_ST=7 WAITCNT=40 DELAY=65 SALU=60 BRANCH=9  ceiling 0.017 T lane-iter/s
+  loop LBB64_124              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+  loop LBB64_1                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_w11_kernel  (3418 instructions)
+  function                  3418  VALU_F32=974 VALU_I32=379 VOPD=516 WMMA=48 LDS=193 VMEM_LD=125 VMEM_ST=42 SMEM=12 WAITCNT=316 DELAY=440 SALU=303 BRANCH=70
+  loop LBB63_14              629  VALU_F32=107 VALU_I32=86 VOPD=184 WMMA=16 LDS=35 VMEM_LD=24 VMEM_ST=7 WAITCNT=37 DELAY=63 SALU=61 BRANCH=9  ceiling 0.017 T lane-iter/s
+  loop LBB63_124              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+  loop LBB63_1                15  VALU_I32=7 LDS=1 VMEM_LD=1 WAITCNT=1 DELAY=2 SALU=2 BRANCH=1  ceiling 0.717 T lane-iter/s
+fused::native_w11_kernel  (2744 instructions)
+  function                  2744  VALU_F32=948 VALU_I32=437 VOPD=242 WMMA=48 LDS=167 VMEM_LD=40 VMEM_ST=7 SMEM=12 WAITCNT=251 DELAY=320 SALU=205 BRANCH=67
+  loop LBB80_10              447  VALU_F32=114 VALU_I32=107 VOPD=65 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=29 DELAY=34 SALU=33 BRANCH=9  ceiling 0.024 T lane-iter/s
+  loop LBB80_120              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+fused::native_w11_kernel  (2736 instructions)
+  function                  2736  VALU_F32=936 VALU_I32=435 VOPD=247 WMMA=48 LDS=167 VMEM_LD=40 VMEM_ST=8 SMEM=12 WAITCNT=252 DELAY=317 SALU=207 BRANCH=67
+  loop LBB79_10              444  VALU_F32=112 VALU_I32=107 VOPD=66 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=29 DELAY=32 SALU=33 BRANCH=9  ceiling 0.024 T lane-iter/s
+  loop LBB79_120              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1577 instructions)
+  function                  1577  VALU_F32=251 VALU_I32=422 VOPD=286 WMMA=48 LDS=83 VMEM_LD=38 VMEM_ST=34 SMEM=12 WAITCNT=103 DELAY=114 SALU=146 BRANCH=40
+  loop LBB100_10             438  VALU_F32=81 VALU_I32=123 VOPD=81 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=31 DELAY=30 SALU=28 BRANCH=9  ceiling 0.025 T lane-iter/s
+  loop LBB100_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1577 instructions)
+  function                  1577  VALU_F32=251 VALU_I32=422 VOPD=286 WMMA=48 LDS=83 VMEM_LD=38 VMEM_ST=34 SMEM=12 WAITCNT=103 DELAY=114 SALU=146 BRANCH=40
+  loop LBB99_10              438  VALU_F32=81 VALU_I32=123 VOPD=81 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=31 DELAY=30 SALU=28 BRANCH=9  ceiling 0.025 T lane-iter/s
+  loop LBB99_58               19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (2798 instructions)
+  function                  2798  VALU_F32=947 VALU_I32=505 VOPD=240 WMMA=48 LDS=167 VMEM_LD=39 VMEM_ST=7 SMEM=12 WAITCNT=250 DELAY=320 SALU=196 BRANCH=67
+  loop LBB70_10              451  VALU_F32=113 VALU_I32=122 VOPD=65 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=29 DELAY=31 SALU=27 BRANCH=9  ceiling 0.024 T lane-iter/s
+  loop LBB70_120              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+fused::native_w11_kernel  (2790 instructions)
+  function                  2790  VALU_F32=933 VALU_I32=501 VOPD=247 WMMA=48 LDS=167 VMEM_LD=39 VMEM_ST=8 SMEM=12 WAITCNT=251 DELAY=320 SALU=197 BRANCH=67
+  loop LBB69_10              448  VALU_F32=111 VALU_I32=122 VOPD=66 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=29 DELAY=29 SALU=27 BRANCH=9  ceiling 0.024 T lane-iter/s
+  loop LBB69_120              19  VALU_F32=4 VALU_I32=1 LDS=4 WAITCNT=4 DELAY=3 SALU=2 BRANCH=1  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1498 instructions)
+  function                  1498  VALU_F32=271 VALU_I32=334 VOPD=276 WMMA=48 LDS=83 VMEM_LD=41 VMEM_ST=34 SMEM=12 WAITCNT=105 DELAY=111 SALU=143 BRANCH=40
+  loop LBB102_10             418  VALU_F32=91 VALU_I32=93 VOPD=76 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=32 DELAY=32 SALU=29 BRANCH=9  ceiling 0.026 T lane-iter/s
+  loop LBB102_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1498 instructions)
+  function                  1498  VALU_F32=271 VALU_I32=334 VOPD=276 WMMA=48 LDS=83 VMEM_LD=41 VMEM_ST=34 SMEM=12 WAITCNT=105 DELAY=111 SALU=143 BRANCH=40
+  loop LBB101_10             418  VALU_F32=91 VALU_I32=93 VOPD=76 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=32 DELAY=32 SALU=29 BRANCH=9  ceiling 0.026 T lane-iter/s
+  loop LBB101_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1882 instructions)
+  function                  1882  VALU_F32=573 VALU_I32=281 VOPD=335 WMMA=48 LDS=83 VMEM_LD=53 VMEM_ST=40 SMEM=12 WAITCNT=112 DELAY=159 SALU=146 BRANCH=40
+  loop LBB104_10             525  VALU_F32=190 VALU_I32=75 VOPD=92 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=28 DELAY=47 SALU=29 BRANCH=9  ceiling 0.020 T lane-iter/s
+  loop LBB104_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1882 instructions)
+  function                  1882  VALU_F32=573 VALU_I32=281 VOPD=335 WMMA=48 LDS=83 VMEM_LD=53 VMEM_ST=40 SMEM=12 WAITCNT=112 DELAY=159 SALU=146 BRANCH=40
+  loop LBB103_10             525  VALU_F32=190 VALU_I32=75 VOPD=92 WMMA=16 LDS=27 VMEM_LD=12 WAITCNT=28 DELAY=47 SALU=29 BRANCH=9  ceiling 0.020 T lane-iter/s
+  loop LBB103_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1329 instructions)
+  function                  1329  VALU_F32=251 VALU_I32=178 VOPD=286 WMMA=48 LDS=83 VMEM_LD=41 VMEM_ST=34 SMEM=12 WAITCNT=103 DELAY=110 SALU=143 BRANCH=40
+  loop LBB106_10             358  VALU_F32=81 VALU_I32=41 VOPD=81 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=31 DELAY=30 SALU=29 BRANCH=9  ceiling 0.030 T lane-iter/s
+  loop LBB106_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (1329 instructions)
+  function                  1329  VALU_F32=251 VALU_I32=178 VOPD=286 WMMA=48 LDS=83 VMEM_LD=41 VMEM_ST=34 SMEM=12 WAITCNT=103 DELAY=110 SALU=143 BRANCH=40
+  loop LBB105_10             358  VALU_F32=81 VALU_I32=41 VOPD=81 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=31 DELAY=30 SALU=29 BRANCH=9  ceiling 0.030 T lane-iter/s
+  loop LBB105_58              19  VALU_I32=1 VMEM_ST=8 DELAY=2 SALU=5 BRANCH=3  ceiling 0.566 T lane-iter/s
+fused::native_w11_kernel  (2554 instructions)
+  function                  2554  VALU_F32=945 VALU_I32=257 VOPD=241 WMMA=48 LDS=167 VMEM_LD=42 VMEM_ST=7 SMEM=12 WAITCNT=250 DELAY=321 SALU=197 BRANCH=67
+  loop LBB75_10              371  VALU_F32=113 VALU_I32=40 VOPD=65 WMMA=16 LDS=27 VMEM_LD=13 WAITCNT=29 DELAY=31 SALU=28 BRANCH=9  ceiling 0.029 T lane-iter/s
+  loop LBB75_120              22  VALU_F32=4 VALU_I32=5 LDS=4 WAITCNT=2 DELAY=4 SALU=2 BRANCH=1  ceiling 0.489 T lane-iter/s
+fused::hadamard128_kernel  (392 instructions)
+  function                   392  VALU_F32=39 VALU_I32=146 VOPD=7 LDS=20 VMEM_LD=8 VMEM_ST=4 SMEM=4 WAITCNT=28 DELAY=55 SALU=73 BRANCH=8
+fused::native_h11p_kernel  (2382 instructions)
+  function                  2382  VALU_F32=923 VALU_F16=69 VALU_I32=284 VOPD=154 WMMA=56 LDS=129 VMEM_LD=36 VMEM_ST=8 SMEM=9 WAITCNT=114 DELAY=283 SALU=258 BRANCH=59
+  loop LBB16_27              345  VALU_F32=2 VALU_F16=34 VALU_I32=55 WMMA=44 LDS=80 VMEM_LD=8 WAITCNT=46 DELAY=11 SALU=47 BRANCH=18  ceiling 0.031 T lane-iter/s
+  loop LBB16_28              341  VALU_F32=2 VALU_F16=34 VALU_I32=55 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=11 SALU=47 BRANCH=19  ceiling 0.032 T lane-iter/s
+  loop LBB16_26              340  VALU_F32=2 VALU_F16=34 VALU_I32=55 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=11 SALU=47 BRANCH=18  ceiling 0.032 T lane-iter/s
+fused::native_h11p_kernel  (2427 instructions)
+  function                  2427  VALU_F32=923 VALU_F16=69 VALU_I32=296 VOPD=155 WMMA=56 LDS=131 VMEM_LD=36 VMEM_ST=14 SMEM=11 WAITCNT=108 DELAY=291 SALU=273 BRANCH=64
+  loop LBB15_27              345  VALU_F32=2 VALU_F16=34 VALU_I32=55 WMMA=44 LDS=80 VMEM_LD=8 WAITCNT=46 DELAY=11 SALU=47 BRANCH=18  ceiling 0.031 T lane-iter/s
+  loop LBB15_28              341  VALU_F32=2 VALU_F16=34 VALU_I32=55 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=11 SALU=47 BRANCH=19  ceiling 0.032 T lane-iter/s
+  loop LBB15_26              340  VALU_F32=2 VALU_F16=34 VALU_I32=55 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=11 SALU=47 BRANCH=18  ceiling 0.032 T lane-iter/s
+fused::native_h11p_kernel  (2454 instructions)
+  function                  2454  VALU_F32=923 VALU_F16=69 VALU_I32=349 VOPD=154 WMMA=56 LDS=129 VMEM_LD=42 VMEM_ST=8 SMEM=9 WAITCNT=115 DELAY=283 SALU=258 BRANCH=59
+  loop LBB18_27              375  VALU_F32=2 VALU_F16=34 VALU_I32=88 WMMA=44 LDS=80 VMEM_LD=8 WAITCNT=46 DELAY=8 SALU=47 BRANCH=18  ceiling 0.029 T lane-iter/s
+  loop LBB18_28              371  VALU_F32=2 VALU_F16=34 VALU_I32=88 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=8 SALU=47 BRANCH=19  ceiling 0.029 T lane-iter/s
+  loop LBB18_26              370  VALU_F32=2 VALU_F16=34 VALU_I32=88 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=8 SALU=47 BRANCH=18  ceiling 0.029 T lane-iter/s
+fused::native_h11p_kernel  (2499 instructions)
+  function                  2499  VALU_F32=923 VALU_F16=69 VALU_I32=361 VOPD=155 WMMA=56 LDS=131 VMEM_LD=42 VMEM_ST=14 SMEM=11 WAITCNT=109 DELAY=291 SALU=273 BRANCH=64
+  loop LBB17_27              375  VALU_F32=2 VALU_F16=34 VALU_I32=88 WMMA=44 LDS=80 VMEM_LD=8 WAITCNT=46 DELAY=8 SALU=47 BRANCH=18  ceiling 0.029 T lane-iter/s
+  loop LBB17_28              371  VALU_F32=2 VALU_F16=34 VALU_I32=88 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=8 SALU=47 BRANCH=19  ceiling 0.029 T lane-iter/s
+  loop LBB17_26              370  VALU_F32=2 VALU_F16=34 VALU_I32=88 WMMA=42 LDS=78 VMEM_LD=8 WAITCNT=45 DELAY=8 SALU=47 BRANCH=18  ceiling 0.029 T lane-iter/s
+fused::native_h11p_kernel  (2357 instructions)
+  function                  2357  VALU_F32=932 VALU_F16=34 VALU_I32=279 VOPD=159 WMMA=56 LDS=147 VMEM_LD=25 VMEM_ST=8 SMEM=9 WAITCNT=120 DELAY=278 SALU=250 BRANCH=60
+  loop LBB4_31               300  VALU_F32=2 VALU_F16=17 VALU_I32=42 WMMA=44 LDS=88 VMEM_LD=6 WAITCNT=48 DELAY=4 SALU=34 BRANCH=15  ceiling 0.036 T lane-iter/s
+  loop LBB4_32               296  VALU_F32=2 VALU_F16=17 VALU_I32=42 WMMA=42 LDS=86 VMEM_LD=6 WAITCNT=47 DELAY=4 SALU=34 BRANCH=16  ceiling 0.036 T lane-iter/s
+  loop LBB4_30               295  VALU_F32=2 VALU_F16=17 VALU_I32=42 WMMA=42 LDS=86 VMEM_LD=6 WAITCNT=47 DELAY=4 SALU=34 BRANCH=15  ceiling 0.036 T lane-iter/s
+fused::native_h11p_kernel  (2403 instructions)
+  function                  2403  VALU_F32=932 VALU_F16=34 VALU_I32=291 VOPD=160 WMMA=56 LDS=149 VMEM_LD=25 VMEM_ST=14 SMEM=11 WAITCNT=114 DELAY=286 SALU=266 BRANCH=65
+  loop LBB3_31               300  VALU_F32=2 VALU_F16=17 VALU_I32=42 WMMA=44 LDS=88 VMEM_LD=6 WAITCNT=48 DELAY=4 SALU=34 BRANCH=15  ceiling 0.036 T lane-iter/s
+  loop LBB3_32               296  VALU_F32=2 VALU_F16=17 VALU_I32=42 WMMA=42 LDS=86 VMEM_LD=6 WAITCNT=47 DELAY=4 SALU=34 BRANCH=16  ceiling 0.036 T lane-iter/s
+  loop LBB3_30               295  VALU_F32=2 VALU_F16=17 VALU_I32=42 WMMA=42 LDS=86 VMEM_LD=6 WAITCNT=47 DELAY=4 SALU=34 BRANCH=15  ceiling 0.036 T lane-iter/s
+fused::native_h11p_kernel  (2379 instructions)
+  function                  2379  VALU_F32=936 VALU_F16=36 VALU_I32=294 VOPD=156 WMMA=56 LDS=147 VMEM_LD=28 VMEM_ST=8 SMEM=9 WAITCNT=122 DELAY=279 SALU=249 BRANCH=59
+  loop LBB6_30               311  VALU_F32=4 VALU_F16=18 VALU_I32=47 WMMA=44 LDS=88 VMEM_LD=7 WAITCNT=48 DELAY=6 SALU=34 BRANCH=15  ceiling 0.035 T lane-iter/s
+  loop LBB6_31               307  VALU_F32=4 VALU_F16=18 VALU_I32=47 WMMA=42 LDS=86 VMEM_LD=7 WAITCNT=47 DELAY=6 SALU=34 BRANCH=16  ceiling 0.035 T lane-iter/s
+  loop LBB6_29               306  VALU_F32=4 VALU_F16=18 VALU_I32=47 WMMA=42 LDS=86 VMEM_LD=7 WAITCNT=47 DELAY=6 SALU=34 BRANCH=15  ceiling 0.035 T lane-iter/s
+fused::native_h11p_kernel  (2425 instructions)
+  function                  2425  VALU_F32=936 VALU_F16=36 VALU_I32=306 VOPD=157 WMMA=56 LDS=149 VMEM_LD=28 VMEM_ST=14 SMEM=11 WAITCNT=116 DELAY=287 SALU=265 BRANCH=64
+  loop LBB5_30               311  VALU_F32=4 VALU_F16=18 VALU_I32=47 WMMA=44 LDS=88 VMEM_LD=7 WAITCNT=48 DELAY=6 SALU=34 BRANCH=15  ceiling 0.035 T lane-iter/s
+  loop LBB5_31               307  VALU_F32=4 VALU_F16=18 VALU_I32=47 WMMA=42 LDS=86 VMEM_LD=7 WAITCNT=47 DELAY=6 SALU=34 BRANCH=16  ceiling 0.035 T lane-iter/s
+  loop LBB5_29               306  VALU_F32=4 VALU_F16=18 VALU_I32=47 WMMA=42 LDS=86 VMEM_LD=7 WAITCNT=47 DELAY=6 SALU=34 BRANCH=15  ceiling 0.035 T lane-iter/s
+fused::native_h11p_kernel  (2391 instructions)
+  function                  2391  VALU_F32=932 VALU_F16=34 VALU_I32=303 VOPD=154 WMMA=56 LDS=155 VMEM_LD=28 VMEM_ST=8 SMEM=9 WAITCNT=127 DELAY=279 SALU=247 BRANCH=59
+  loop LBB10_30              321  VALU_F32=2 VALU_F16=17 VALU_I32=53 WMMA=44 LDS=92 VMEM_LD=7 WAITCNT=51 DELAY=6 SALU=34 BRANCH=15  ceiling 0.033 T lane-iter/s
+  loop LBB10_31              317  VALU_F32=2 VALU_F16=17 VALU_I32=53 WMMA=42 LDS=90 VMEM_LD=7 WAITCNT=50 DELAY=6 SALU=34 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB10_29              316  VALU_F32=2 VALU_F16=17 VALU_I32=53 WMMA=42 LDS=90 VMEM_LD=7 WAITCNT=50 DELAY=6 SALU=34 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (2436 instructions)
+  function                  2436  VALU_F32=932 VALU_F16=34 VALU_I32=315 VOPD=155 WMMA=56 LDS=157 VMEM_LD=28 VMEM_ST=14 SMEM=11 WAITCNT=121 DELAY=287 SALU=262 BRANCH=64
+  loop LBB9_30               321  VALU_F32=2 VALU_F16=17 VALU_I32=53 WMMA=44 LDS=92 VMEM_LD=7 WAITCNT=51 DELAY=6 SALU=34 BRANCH=15  ceiling 0.033 T lane-iter/s
+  loop LBB9_31               317  VALU_F32=2 VALU_F16=17 VALU_I32=53 WMMA=42 LDS=90 VMEM_LD=7 WAITCNT=50 DELAY=6 SALU=34 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB9_29               316  VALU_F32=2 VALU_F16=17 VALU_I32=53 WMMA=42 LDS=90 VMEM_LD=7 WAITCNT=50 DELAY=6 SALU=34 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1046 instructions)
+  function                  1046  VALU_F16=64 VALU_I32=273 VOPD=41 WMMA=56 LDS=129 VMEM_LD=23 VMEM_ST=64 SMEM=9 WAITCNT=84 DELAY=46 SALU=196 BRANCH=61
+  loop LBB46_26              335  VALU_F16=32 VALU_I32=78 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.032 T lane-iter/s
+  loop LBB46_27              331  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.032 T lane-iter/s
+  loop LBB46_25              330  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+fused::native_h11p_kernel  (1101 instructions)
+  function                  1101  VALU_F16=64 VALU_I32=285 VOPD=42 WMMA=56 LDS=131 VMEM_LD=23 VMEM_ST=70 SMEM=10 WAITCNT=92 DELAY=50 SALU=212 BRANCH=66
+  loop LBB44_26              335  VALU_F16=32 VALU_I32=78 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.032 T lane-iter/s
+  loop LBB44_27              331  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.032 T lane-iter/s
+  loop LBB44_25              330  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+fused::native_h11p_kernel  (1248 instructions)
+  function                  1248  VALU_F32=156 VALU_F16=64 VALU_I32=273 VOPD=59 WMMA=56 LDS=129 VMEM_LD=23 VMEM_ST=64 SMEM=9 WAITCNT=84 DELAY=73 SALU=197 BRANCH=61
+  loop LBB45_26              335  VALU_F16=32 VALU_I32=78 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.032 T lane-iter/s
+  loop LBB45_27              331  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.032 T lane-iter/s
+  loop LBB45_25              330  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+fused::native_h11p_kernel  (1303 instructions)
+  function                  1303  VALU_F32=156 VALU_F16=64 VALU_I32=285 VOPD=60 WMMA=56 LDS=131 VMEM_LD=23 VMEM_ST=70 SMEM=10 WAITCNT=92 DELAY=77 SALU=213 BRANCH=66
+  loop LBB43_26              335  VALU_F16=32 VALU_I32=78 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.032 T lane-iter/s
+  loop LBB43_27              331  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.032 T lane-iter/s
+  loop LBB43_25              330  VALU_F16=32 VALU_I32=78 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+fused::native_h11p_kernel  (2491 instructions)
+  function                  2491  VALU_F32=932 VALU_F16=34 VALU_I32=373 VOPD=153 WMMA=56 LDS=163 VMEM_LD=34 VMEM_ST=8 SMEM=9 WAITCNT=134 DELAY=283 SALU=252 BRANCH=60
+  loop LBB12_31              369  VALU_F32=2 VALU_F16=17 VALU_I32=87 WMMA=44 LDS=96 VMEM_LD=9 WAITCNT=55 DELAY=8 SALU=36 BRANCH=15  ceiling 0.029 T lane-iter/s
+  loop LBB12_32              365  VALU_F32=2 VALU_F16=17 VALU_I32=87 WMMA=42 LDS=94 VMEM_LD=9 WAITCNT=54 DELAY=8 SALU=36 BRANCH=16  ceiling 0.029 T lane-iter/s
+  loop LBB12_30              364  VALU_F32=2 VALU_F16=17 VALU_I32=87 WMMA=42 LDS=94 VMEM_LD=9 WAITCNT=54 DELAY=8 SALU=36 BRANCH=15  ceiling 0.030 T lane-iter/s
+fused::native_h11p_kernel  (2537 instructions)
+  function                  2537  VALU_F32=932 VALU_F16=34 VALU_I32=385 VOPD=154 WMMA=56 LDS=165 VMEM_LD=34 VMEM_ST=14 SMEM=11 WAITCNT=128 DELAY=291 SALU=268 BRANCH=65
+  loop LBB11_31              369  VALU_F32=2 VALU_F16=17 VALU_I32=87 WMMA=44 LDS=96 VMEM_LD=9 WAITCNT=55 DELAY=8 SALU=36 BRANCH=15  ceiling 0.029 T lane-iter/s
+  loop LBB11_32              365  VALU_F32=2 VALU_F16=17 VALU_I32=87 WMMA=42 LDS=94 VMEM_LD=9 WAITCNT=54 DELAY=8 SALU=36 BRANCH=16  ceiling 0.029 T lane-iter/s
+  loop LBB11_30              364  VALU_F32=2 VALU_F16=17 VALU_I32=87 WMMA=42 LDS=94 VMEM_LD=9 WAITCNT=54 DELAY=8 SALU=36 BRANCH=15  ceiling 0.030 T lane-iter/s
+fused::native_h11p_kernel  (2439 instructions)
+  function                  2439  VALU_F32=936 VALU_F16=36 VALU_I32=328 VOPD=154 WMMA=56 LDS=155 VMEM_LD=34 VMEM_ST=8 SMEM=9 WAITCNT=133 DELAY=281 SALU=250 BRANCH=59
+  loop LBB8_30               342  VALU_F32=4 VALU_F16=18 VALU_I32=65 WMMA=44 LDS=92 VMEM_LD=9 WAITCNT=54 DELAY=6 SALU=35 BRANCH=15  ceiling 0.031 T lane-iter/s
+  loop LBB8_31               338  VALU_F32=4 VALU_F16=18 VALU_I32=65 WMMA=42 LDS=90 VMEM_LD=9 WAITCNT=53 DELAY=6 SALU=35 BRANCH=16  ceiling 0.032 T lane-iter/s
+  loop LBB8_29               337  VALU_F32=4 VALU_F16=18 VALU_I32=65 WMMA=42 LDS=90 VMEM_LD=9 WAITCNT=53 DELAY=6 SALU=35 BRANCH=15  ceiling 0.032 T lane-iter/s
+fused::native_h11p_kernel  (2485 instructions)
+  function                  2485  VALU_F32=936 VALU_F16=36 VALU_I32=340 VOPD=155 WMMA=56 LDS=157 VMEM_LD=34 VMEM_ST=14 SMEM=11 WAITCNT=127 DELAY=289 SALU=266 BRANCH=64
+  loop LBB7_30               342  VALU_F32=4 VALU_F16=18 VALU_I32=65 WMMA=44 LDS=92 VMEM_LD=9 WAITCNT=54 DELAY=6 SALU=35 BRANCH=15  ceiling 0.031 T lane-iter/s
+  loop LBB7_31               338  VALU_F32=4 VALU_F16=18 VALU_I32=65 WMMA=42 LDS=90 VMEM_LD=9 WAITCNT=53 DELAY=6 SALU=35 BRANCH=16  ceiling 0.032 T lane-iter/s
+  loop LBB7_29               337  VALU_F32=4 VALU_F16=18 VALU_I32=65 WMMA=42 LDS=90 VMEM_LD=9 WAITCNT=53 DELAY=6 SALU=35 BRANCH=15  ceiling 0.032 T lane-iter/s
+fused::native_h11p_kernel  (2443 instructions)
+  function                  2443  VALU_F32=923 VALU_F16=66 VALU_I32=375 VOPD=155 WMMA=56 LDS=129 VMEM_LD=27 VMEM_ST=8 SMEM=9 WAITCNT=113 DELAY=279 SALU=247 BRANCH=56
+  loop LBB22_26              365  VALU_F32=1 VALU_F16=33 VALU_I32=96 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=47 DELAY=7 SALU=35 BRANCH=15  ceiling 0.029 T lane-iter/s
+  loop LBB22_27              361  VALU_F32=1 VALU_F16=33 VALU_I32=96 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=7 SALU=35 BRANCH=16  ceiling 0.030 T lane-iter/s
+  loop LBB22_25              360  VALU_F32=1 VALU_F16=33 VALU_I32=96 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=7 SALU=35 BRANCH=15  ceiling 0.030 T lane-iter/s
+fused::native_h11p_kernel  (2488 instructions)
+  function                  2488  VALU_F32=923 VALU_F16=66 VALU_I32=387 VOPD=156 WMMA=56 LDS=131 VMEM_LD=27 VMEM_ST=14 SMEM=11 WAITCNT=107 DELAY=287 SALU=262 BRANCH=61
+  loop LBB21_26              365  VALU_F32=1 VALU_F16=33 VALU_I32=96 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=47 DELAY=7 SALU=35 BRANCH=15  ceiling 0.029 T lane-iter/s
+  loop LBB21_27              361  VALU_F32=1 VALU_F16=33 VALU_I32=96 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=7 SALU=35 BRANCH=16  ceiling 0.030 T lane-iter/s
+  loop LBB21_25              360  VALU_F32=1 VALU_F16=33 VALU_I32=96 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=7 SALU=35 BRANCH=15  ceiling 0.030 T lane-iter/s
+fused::native_h11p_kernel  (1289 instructions)
+  function                  1289  VALU_F32=76 VALU_F16=64 VALU_I32=329 VOPD=42 WMMA=56 LDS=129 VMEM_LD=24 VMEM_ST=64 SMEM=9 WAITCNT=79 DELAY=65 SALU=272 BRANCH=80
+  loop LBB42_40              208  VALU_I32=2 WMMA=40 LDS=72 WAITCNT=38 DELAY=3 SALU=36 BRANCH=17  ceiling 0.052 T lane-iter/s
+  loop LBB42_105              69  VALU_F32=24 VALU_I32=3 VMEM_ST=24 DELAY=2 SALU=11 BRANCH=5  ceiling 0.156 T lane-iter/s
+  loop LBB42_104              51  VALU_F32=16 VALU_I32=2 VMEM_ST=16 DELAY=2 SALU=10 BRANCH=5  ceiling 0.211 T lane-iter/s
+fused::native_h11p_kernel  (1343 instructions)
+  function                  1343  VALU_F32=76 VALU_F16=64 VALU_I32=341 VOPD=43 WMMA=56 LDS=131 VMEM_LD=24 VMEM_ST=70 SMEM=10 WAITCNT=87 DELAY=69 SALU=287 BRANCH=85
+  loop LBB40_40              208  VALU_I32=2 WMMA=40 LDS=72 WAITCNT=38 DELAY=3 SALU=36 BRANCH=17  ceiling 0.052 T lane-iter/s
+  loop LBB40_109              69  VALU_F32=24 VALU_I32=3 VMEM_ST=24 DELAY=2 SALU=11 BRANCH=5  ceiling 0.156 T lane-iter/s
+  loop LBB40_108              51  VALU_F32=16 VALU_I32=2 VMEM_ST=16 DELAY=2 SALU=10 BRANCH=5  ceiling 0.211 T lane-iter/s
+fused::native_h11p_kernel  (1426 instructions)
+  function                  1426  VALU_F32=204 VALU_F16=64 VALU_I32=329 VOPD=42 WMMA=56 LDS=129 VMEM_LD=24 VMEM_ST=64 SMEM=9 WAITCNT=79 DELAY=73 SALU=273 BRANCH=80
+  loop LBB41_40              208  VALU_I32=2 WMMA=40 LDS=72 WAITCNT=38 DELAY=3 SALU=36 BRANCH=17  ceiling 0.052 T lane-iter/s
+  loop LBB41_105             122  VALU_F32=72 VALU_I32=3 VMEM_ST=24 DELAY=7 SALU=11 BRANCH=5  ceiling 0.088 T lane-iter/s
+  loop LBB41_104              85  VALU_F32=48 VALU_I32=2 VMEM_ST=16 DELAY=4 SALU=10 BRANCH=5  ceiling 0.126 T lane-iter/s
+fused::native_h11p_kernel  (1480 instructions)
+  function                  1480  VALU_F32=204 VALU_F16=64 VALU_I32=341 VOPD=43 WMMA=56 LDS=131 VMEM_LD=24 VMEM_ST=70 SMEM=10 WAITCNT=87 DELAY=77 SALU=288 BRANCH=85
+  loop LBB39_40              208  VALU_I32=2 WMMA=40 LDS=72 WAITCNT=38 DELAY=3 SALU=36 BRANCH=17  ceiling 0.052 T lane-iter/s
+  loop LBB39_109             122  VALU_F32=72 VALU_I32=3 VMEM_ST=24 DELAY=7 SALU=11 BRANCH=5  ceiling 0.088 T lane-iter/s
+  loop LBB39_108              85  VALU_F32=48 VALU_I32=2 VMEM_ST=16 DELAY=4 SALU=10 BRANCH=5  ceiling 0.126 T lane-iter/s
+fused::native_h11p_kernel  (2638 instructions)
+  function                  2638  VALU_F32=1020 VALU_F16=64 VALU_I32=403 VOPD=178 WMMA=56 LDS=129 VMEM_LD=25 VMEM_ST=8 SMEM=8 WAITCNT=106 DELAY=257 SALU=309 BRANCH=75
+  loop LBB20_40              208  VALU_I32=2 WMMA=40 LDS=72 WAITCNT=38 DELAY=3 SALU=36 BRANCH=17  ceiling 0.052 T lane-iter/s
+  loop LBB20_6                48  VALU_I32=3 VOPD=7 LDS=16 WAITCNT=8 DELAY=1 SALU=12 BRANCH=1  ceiling 0.224 T lane-iter/s
+  loop LBB20_16               17  VALU_I32=2 LDS=1 WAITCNT=1 DELAY=3 SALU=9 BRANCH=1  ceiling 0.632 T lane-iter/s
+fused::native_h11p_kernel  (2685 instructions)
+  function                  2685  VALU_F32=1020 VALU_F16=64 VALU_I32=417 VOPD=178 WMMA=56 LDS=131 VMEM_LD=25 VMEM_ST=14 SMEM=10 WAITCNT=103 DELAY=262 SALU=325 BRANCH=80
+  loop LBB19_40              208  VALU_I32=2 WMMA=40 LDS=72 WAITCNT=38 DELAY=3 SALU=36 BRANCH=17  ceiling 0.052 T lane-iter/s
+  loop LBB19_6                48  VALU_I32=3 VOPD=7 LDS=16 WAITCNT=8 DELAY=1 SALU=12 BRANCH=1  ceiling 0.224 T lane-iter/s
+  loop LBB19_16               17  VALU_I32=2 LDS=1 WAITCNT=1 DELAY=3 SALU=9 BRANCH=1  ceiling 0.632 T lane-iter/s
+fused::native_h11p_kernel  (958 instructions)
+  function                   958  VALU_F16=64 VALU_I32=189 VOPD=40 WMMA=56 LDS=129 VMEM_LD=23 VMEM_ST=64 SMEM=9 WAITCNT=83 DELAY=44 SALU=196 BRANCH=61
+  loop LBB26_26              287  VALU_F16=32 VALU_I32=32 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=30 BRANCH=15  ceiling 0.037 T lane-iter/s
+  loop LBB26_27              283  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB26_25              282  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=15  ceiling 0.038 T lane-iter/s
+fused::native_h11p_kernel  (1012 instructions)
+  function                  1012  VALU_F16=64 VALU_I32=201 VOPD=41 WMMA=56 LDS=131 VMEM_LD=23 VMEM_ST=70 SMEM=10 WAITCNT=91 DELAY=47 SALU=212 BRANCH=66
+  loop LBB24_26              287  VALU_F16=32 VALU_I32=32 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=30 BRANCH=15  ceiling 0.037 T lane-iter/s
+  loop LBB24_27              283  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB24_25              282  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=15  ceiling 0.038 T lane-iter/s
+fused::native_h11p_kernel  (1160 instructions)
+  function                  1160  VALU_F32=156 VALU_F16=64 VALU_I32=189 VOPD=58 WMMA=56 LDS=129 VMEM_LD=23 VMEM_ST=64 SMEM=9 WAITCNT=83 DELAY=71 SALU=197 BRANCH=61
+  loop LBB25_26              287  VALU_F16=32 VALU_I32=32 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=30 BRANCH=15  ceiling 0.037 T lane-iter/s
+  loop LBB25_27              283  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB25_25              282  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=15  ceiling 0.038 T lane-iter/s
+fused::native_h11p_kernel  (1214 instructions)
+  function                  1214  VALU_F32=156 VALU_F16=64 VALU_I32=201 VOPD=59 WMMA=56 LDS=131 VMEM_LD=23 VMEM_ST=70 SMEM=10 WAITCNT=91 DELAY=74 SALU=213 BRANCH=66
+  loop LBB23_26              287  VALU_F16=32 VALU_I32=32 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=30 BRANCH=15  ceiling 0.037 T lane-iter/s
+  loop LBB23_27              283  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB23_25              282  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=15  ceiling 0.038 T lane-iter/s
+fused::native_h11p_kernel  (2317 instructions)
+  function                  2317  VALU_F32=920 VALU_F16=64 VALU_I32=273 VOPD=153 WMMA=56 LDS=129 VMEM_LD=24 VMEM_ST=8 SMEM=9 WAITCNT=114 DELAY=275 SALU=236 BRANCH=56
+  loop LBB14_26              287  VALU_F16=32 VALU_I32=32 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=30 BRANCH=15  ceiling 0.037 T lane-iter/s
+  loop LBB14_27              283  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB14_25              282  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=15  ceiling 0.038 T lane-iter/s
+fused::native_h11p_kernel  (2364 instructions)
+  function                  2364  VALU_F32=920 VALU_F16=64 VALU_I32=285 VOPD=154 WMMA=56 LDS=131 VMEM_LD=24 VMEM_ST=14 SMEM=11 WAITCNT=108 DELAY=284 SALU=252 BRANCH=61
+  loop LBB13_26              287  VALU_F16=32 VALU_I32=32 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=30 BRANCH=15  ceiling 0.037 T lane-iter/s
+  loop LBB13_27              283  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB13_25              282  VALU_F16=32 VALU_I32=32 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=45 DELAY=2 SALU=30 BRANCH=15  ceiling 0.038 T lane-iter/s
+fused::native_h11p_kernel  (1013 instructions)
+  function                  1013  VALU_F16=64 VALU_I32=239 VOPD=42 WMMA=56 LDS=129 VMEM_LD=26 VMEM_ST=64 SMEM=9 WAITCNT=86 DELAY=44 SALU=193 BRANCH=61
+  loop LBB30_26              321  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=48 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+  loop LBB30_27              317  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB30_25              316  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1067 instructions)
+  function                  1067  VALU_F16=64 VALU_I32=251 VOPD=43 WMMA=56 LDS=131 VMEM_LD=26 VMEM_ST=70 SMEM=10 WAITCNT=94 DELAY=47 SALU=209 BRANCH=66
+  loop LBB28_26              321  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=48 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+  loop LBB28_27              317  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB28_25              316  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1215 instructions)
+  function                  1215  VALU_F32=156 VALU_F16=64 VALU_I32=239 VOPD=60 WMMA=56 LDS=129 VMEM_LD=26 VMEM_ST=64 SMEM=9 WAITCNT=86 DELAY=71 SALU=194 BRANCH=61
+  loop LBB29_26              321  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=48 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+  loop LBB29_27              317  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB29_25              316  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1269 instructions)
+  function                  1269  VALU_F32=156 VALU_F16=64 VALU_I32=251 VOPD=61 WMMA=56 LDS=131 VMEM_LD=26 VMEM_ST=70 SMEM=10 WAITCNT=94 DELAY=74 SALU=210 BRANCH=66
+  loop LBB27_26              321  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=48 DELAY=2 SALU=31 BRANCH=15  ceiling 0.033 T lane-iter/s
+  loop LBB27_27              317  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB27_25              316  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1010 instructions)
+  function                  1010  VALU_F16=64 VALU_I32=241 VOPD=41 WMMA=56 LDS=129 VMEM_LD=23 VMEM_ST=64 SMEM=9 WAITCNT=84 DELAY=45 SALU=193 BRANCH=61
+  loop LBB34_26              319  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+  loop LBB34_27              315  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB34_25              314  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1064 instructions)
+  function                  1064  VALU_F16=64 VALU_I32=253 VOPD=42 WMMA=56 LDS=131 VMEM_LD=23 VMEM_ST=70 SMEM=10 WAITCNT=92 DELAY=48 SALU=209 BRANCH=66
+  loop LBB32_26              319  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+  loop LBB32_27              315  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB32_25              314  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1212 instructions)
+  function                  1212  VALU_F32=156 VALU_F16=64 VALU_I32=241 VOPD=59 WMMA=56 LDS=129 VMEM_LD=23 VMEM_ST=64 SMEM=9 WAITCNT=84 DELAY=72 SALU=194 BRANCH=61
+  loop LBB33_26              319  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+  loop LBB33_27              315  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB33_25              314  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (1266 instructions)
+  function                  1266  VALU_F32=156 VALU_F16=64 VALU_I32=253 VOPD=60 WMMA=56 LDS=131 VMEM_LD=23 VMEM_ST=70 SMEM=10 WAITCNT=92 DELAY=75 SALU=210 BRANCH=66
+  loop LBB31_26              319  VALU_F16=32 VALU_I32=62 WMMA=44 LDS=80 VMEM_LD=6 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+  loop LBB31_27              315  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.034 T lane-iter/s
+  loop LBB31_25              314  VALU_F16=32 VALU_I32=62 WMMA=42 LDS=78 VMEM_LD=6 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.034 T lane-iter/s
+fused::native_h11p_kernel  (940 instructions)
+  function                   940  VALU_F16=64 VALU_I32=171 VOPD=40 WMMA=56 LDS=129 VMEM_LD=26 VMEM_ST=64 SMEM=9 WAITCNT=84 DELAY=43 SALU=193 BRANCH=61
+  loop LBB38_26              284  VALU_F16=32 VALU_I32=26 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.038 T lane-iter/s
+  loop LBB38_27              280  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB38_25              279  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.039 T lane-iter/s
+fused::native_h11p_kernel  (995 instructions)
+  function                   995  VALU_F16=64 VALU_I32=183 VOPD=41 WMMA=56 LDS=131 VMEM_LD=26 VMEM_ST=70 SMEM=10 WAITCNT=92 DELAY=47 SALU=209 BRANCH=66
+  loop LBB36_26              284  VALU_F16=32 VALU_I32=26 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.038 T lane-iter/s
+  loop LBB36_27              280  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB36_25              279  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.039 T lane-iter/s
+fused::native_h11p_kernel  (1142 instructions)
+  function                  1142  VALU_F32=156 VALU_F16=64 VALU_I32=171 VOPD=58 WMMA=56 LDS=129 VMEM_LD=26 VMEM_ST=64 SMEM=9 WAITCNT=84 DELAY=70 SALU=194 BRANCH=61
+  loop LBB37_26              284  VALU_F16=32 VALU_I32=26 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.038 T lane-iter/s
+  loop LBB37_27              280  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB37_25              279  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.039 T lane-iter/s
+fused::native_h11p_kernel  (1197 instructions)
+  function                  1197  VALU_F32=156 VALU_F16=64 VALU_I32=183 VOPD=59 WMMA=56 LDS=131 VMEM_LD=26 VMEM_ST=70 SMEM=10 WAITCNT=92 DELAY=74 SALU=210 BRANCH=66
+  loop LBB35_26              284  VALU_F16=32 VALU_I32=26 WMMA=44 LDS=80 VMEM_LD=7 WAITCNT=47 DELAY=2 SALU=31 BRANCH=15  ceiling 0.038 T lane-iter/s
+  loop LBB35_27              280  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=16  ceiling 0.038 T lane-iter/s
+  loop LBB35_25              279  VALU_F16=32 VALU_I32=26 WMMA=42 LDS=78 VMEM_LD=7 WAITCNT=46 DELAY=2 SALU=31 BRANCH=15  ceiling 0.039 T lane-iter/s
+fused::rot_quant_h_kernel  (725 instructions)
+  function                   725  VALU_F32=187 VALU_I32=179 VOPD=6 LDS=60 VMEM_LD=8 VMEM_ST=12 SMEM=8 WAITCNT=78 DELAY=99 SALU=69 BRANCH=19
+  loop LBB2_2                 38  VALU_I32=23 WAITCNT=1 DELAY=8 SALU=4 BRANCH=2  ceiling 0.283 T lane-iter/s
+fused::quant_act_nat_kernel  (258 instructions)
+  function                   258  VALU_F32=69 VALU_I32=60 VOPD=8 LDS=20 VMEM_LD=2 VMEM_ST=3 SMEM=4 WAITCNT=25 DELAY=34 SALU=25 BRANCH=8
+  loop LBB0_2                155  VALU_F32=45 VALU_I32=23 VOPD=6 LDS=20 VMEM_LD=2 VMEM_ST=2 WAITCNT=20 DELAY=23 SALU=10 BRANCH=4  ceiling 0.069 T lane-iter/s
+amdhsa.kernels  (17 instructions)
+  function                    17  OTHER=17
+amdhsa.version  (2 instructions)
+  function                     2  OTHER=2

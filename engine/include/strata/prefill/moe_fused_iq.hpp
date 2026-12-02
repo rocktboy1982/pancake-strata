@@ -58,6 +58,12 @@ bool p1a_takes_pair(int gu_type, int d_type);
 /// STRATA_PF_F16=2 on gfx11 WMMA targets (gfx1100..gfx1151): 128-token pair FP16 WMMA kernel (native_h11p_kernel).
 bool h11p_wanted();
 bool h11p_takes_pair(int gu_type, int d_type);
+/// Test hook for the variants of native_h11p_kernel (tests/cuda/prefill_fused_iq_test.cpp, STRATA_TEST_NH_PARITY): `variant_mask` replaces the
+/// environment of STRATA_NH_DYNQ (bit 0) and STRATA_NH_XLDS (bit 1) for the whole process (-1: back to the environment), `grid_cap` > 0 limits the
+/// persistent grid to that many blocks (so each block runs many work items); 0 leaves the grid as it is.  Both are no-ops without the kernels.
+void h11p_test_override(int variant_mask, int grid_cap);
+/// True when launching `variant_mask` runs that variant (bit 1, STRATA_NH_XLDS, is not built: it needs more LDS than a workgroup has).
+bool h11p_variant_built(int variant_mask);
 /// (CUDA, STRATA_PF_FUSED_TQ=1) a Hadamard-folded down for the next experts_native calls of a trellis pair: the gate/up writes H as FP32
 /// into the first n_ff floats of each row's own down-output row in `dm` (no other buffer), which is rotated there (y = H_128 (signs * h) /
 /// sqrt(128) per 128 features; signs nullptr = identity, else n_ff values on the device) and quantized into `ha` before the down product
