@@ -20,6 +20,7 @@
 #include "strata/artifact/gguf_reader.hpp"
 #include "strata/core/family_layout.hpp"
 #include "strata/kernels/fused_gdn.hpp"
+#include "strata/kernels/bfla.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/native_moe.hpp"
@@ -1869,6 +1870,14 @@ struct Engine {
     // STRATA_Q36_FA=1 (storm-ace e4fc07ee57, opt-in, default off; with ATT_GROUPED): the grouped prompt attention fused on the matrix
     // cores (k_attn_fa_wmma) where the device code has it (RDNA3 / RDNA3.5)
     bool att_fa = false;
+    // pancake, opt-in (strata/kernels/bfla.hpp): the prompt attention of long chunks as the fused gfx11 kernel, over every
+    // block (STRATA_BFLA_DENSE=1, exact) or block-sparse (STRATA_BFLA_SPARSE=1, BFLA, lossy: T-299 failed its KL gate); the selection
+    // scratch (sparse only), where the prompt being read ends (the tail rule: its last 1024 / G positions keep every block, in
+    // whichever chunk they fall, as in the paper) and whether the switch has acted yet (logged once)
+    void* bfla_scratch = nullptr;
+    size_t bfla_bytes = 0;
+    int64_t bfla_end = 0;
+    bool bfla_ok = false, bfla_acted = false;
     size_t kAttScoreFloats = (size_t) 64 << 20;   // 256 MB (16 M floats when the experts' fit is close)
     // the prompt's experts on Strata's fused int8 kernels (moe_fused_iq_q36.cu, CUDA): per layer (fused_on), the rest on MMQ
     // where it has a tile, else the native grouped kernels.  use_pf: every layer's prompt chunks have one of the two, so the
@@ -2219,6 +2228,21 @@ struct Engine {
                 CK(cudaFree(d_ok));
                 att_fa = ok != 0;
             }
+        }
+        if (const int bm = strata::kernels::bfla_config().mode; bm != 0) {
+            bfla_ok = strata::kernels::bfla_supported((int) g.n_head, (int) g.n_head_kv, (int) g.head_dim);
+            if (bfla_ok && bm == 1) {
+                bfla_bytes = strata::kernels::bfla_scratch_bytes(T, ctx, (int) g.n_head, (int) g.n_head_kv);
+                bfla_ok = cudaMalloc(&bfla_scratch, bfla_bytes) == cudaSuccess;
+                if (!bfla_ok) (void) cudaGetLastError();
+            }
+            if (bfla_ok)
+                std::fprintf(stderr, "strata-q36: %s on%s\n", strata::kernels::bfla_switch_name(bm),
+                             bfla_bytes ? " (selection scratch allocated)" : "");
+            else   // the line tools/pancake/switch_report.py reads
+                std::fprintf(stderr, "strata switch: %s will not act: needs head dim 256, 4 / 8 / 16 query heads a KV head and "
+                                     "a gfx11 GPU (or its scratch did not fit)\n",
+                             strata::kernels::bfla_switch_name(bm));
         }
         const bool mmq_avail = MMQ::built() && std::getenv("STRATA_Q36_NO_MMQ") == nullptr;
         auto mmq_ok = [&](const Layer& L) {
@@ -3054,10 +3078,29 @@ struct Engine {
                                                                             (__half*) ksc[li], (__half*) vsc[li],
                                                                             k16, v16, ctx, P, HD, HKV);
                 }
+                // STRATA_BFLA_DENSE / STRATA_BFLA_SPARSE (opt-in, off by default): chunks reaching STRATA_BFLA_MIN
+                // positions take the fused kernel instead of the GEMMs below (false: nothing launched, the GEMM path runs
+                // as before).  It reads the plain FP16 queries.
+                bool bfla_done = false;
+                if (bfla_ok && !rows_mode && P >= strata::kernels::bfla_config().min_len) {
+                    k_to_f16<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, (int64_t) T * H * HD);
+                    const auto& bc = strata::kernels::bfla_config();
+                    const int64_t tail = bc.tail >= 0 ? bc.tail : (int64_t) (1024 / std::max(1, H / HKV));
+                    const int64_t full_from = bfla_end - tail;
+                    bfla_done = strata::kernels::bfla_prefill_attn(reinterpret_cast<const uint16_t*>(q16),
+                                                                   reinterpret_cast<const uint16_t*>(k16),
+                                                                   reinterpret_cast<const uint16_t*>(v16), T, p0, H, HKV, bc,
+                                                                   full_from, bfla_scratch, bfla_bytes, att, st);
+                    if (bfla_done && !bfla_acted) {   // once: the log proves the arm acted
+                        bfla_acted = true;
+                        std::fprintf(stderr, "strata switch: %s acted: prompt attention of positions %lld..%d by the fused kernel\n",
+                                     strata::kernels::bfla_switch_name(bc.mode), (long long) p0, P - 1);
+                    }
+                }
                 // STRATA_Q36_ATT_GROUPED=1 (storm-ace f74984a171): the G query heads of a KV head as one product - columns
                 // (t, g) of q16 [kvh][t][g][HD], one GEMM per KV head (a batch of HKV) of N = nt * G columns instead of G
                 // narrow ones; each slice only over the cells its rows see.
-                const bool grouped = att_grouped && att2 != nullptr;
+                const bool grouped = att_grouped && att2 != nullptr && !bfla_done;   // not after BFLA took the chunk
                 if (grouped) {
                     k_q_f16_grouped<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, T, H, HKV, HD);
                     if (att_fa)   // STRATA_Q36_FA=1: the flash kernel in place of the two GEMMs and the softmax
@@ -3087,9 +3130,9 @@ struct Engine {
                     k_att_ungroup_gate<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att2, gate, att, T, H, HKV, HD);
                 }
 
-                if (!grouped)   // (the grouped path writes q16 in its own layout)
+                if (!grouped && !bfla_done)   // (the grouped path writes q16 in its own layout; BFLA already converted it)
                     k_to_f16<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, (int64_t) T * H * HD);
-                for (int t0 = 0; t0 < T && !grouped; t0 += tq) {
+                for (int t0 = 0; t0 < T && !bfla_done && !grouped; t0 += tq) {
                     const int nt = std::min(tq, T - t0);
                     for (int kvh = 0; kvh < HKV; ++kvh) {
                         const __half* Kh = k16 + (size_t) kvh * P * HD;
@@ -3982,6 +4025,7 @@ struct Engine {
             on_chunk(1);
             return 1;
         }
+        bfla_end = pos + n;   // STRATA_BFLA_SPARSE's tail rule: the prompt's last positions, not the last chunk's
         for (int64_t i = 0; i < n; i += tmax) {
             const int T = (int) std::min<int64_t>(tmax, n - i);
             CK(cudaStreamSynchronize(st));
