@@ -1,0 +1,344 @@
+From 3d7aeb2418f15e2c0846da9268f28ac83662d2c6 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:02:25 +0200
+Subject: [PATCH] [Engine] Port android-imdad caa9b00115: STRATA_WAIT_COMBINE
+ caller, STRATA_WAIT_FUSE_ROWS (opt-in)
+
+- STRATA_WAIT_COMBINE=1 (verify.cpp): in windows where STRATA_COMBINE_CPU's fused
+  combine does not act (cfuse_off non-null), the CPU rows' wait, copy and hit add
+  ride in one native_moe_wait_combine_multi_add_hits launch. Needs a folded row
+  wait (STRATA_FUSE_WAIT or STRATA_WAIT_FUSE_ROWS) and the hits-in-combine path
+  (STRATA_FUSE_HITS or STRATA_COMBINE_HITS), 2..8 rows, k 10, no LFUSE gate.
+  Where COMBINE_CPU acts, ours wins (switch_report says so).
+- STRATA_COMBINE_HITS=1: the fork's name; forces our FUSE_HITS path on.
+- STRATA_WAIT_FUSE_ROWS=1: the fork's STRATA_WAIT_FUSE under a new name
+  (ours means the CPU-share wait in COMBINE_CPU's combine). New kernels in
+  verify_kernels.cu (wfr_block_wait_flag_ge, wait_fuse_rows_copy_i32,
+  wait_copy_rows_from_mapped, wait_fetch_blobs with ADAPT_FETCH's dst2) and
+  their call sites: plan copy, mapped-mode PCIe staging copy, CPU rows copy.
+- All default-off, read once, classified Speed; unset path unchanged.
+  Not compiled here (Windows box); untested on hardware.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/switch_report.hpp     |  2 +
+ include/strata/kernels/verify_kernels.hpp | 13 +++
+ src/core/conversation_disk_env.def        |  3 +
+ src/core/verify.cpp                       | 76 ++++++++++++++++--
+ src/kernels/cuda/verify_kernels.cu        | 96 +++++++++++++++++++++++
+ 5 files changed, 185 insertions(+), 5 deletions(-)
+
+diff --git a/include/strata/core/switch_report.hpp b/include/strata/core/switch_report.hpp
+index 9cd5f6e68..26b4d110a 100644
+--- a/include/strata/core/switch_report.hpp
++++ b/include/strata/core/switch_report.hpp
+@@ -34,6 +34,8 @@ inline Switch router_fuse{"STRATA_ROUTER_FUSE"};                 // item 48, ver
+ inline Switch ic_warm{"STRATA_IC_WARM_MB"};                      // item 47, verify.cpp
+ inline Switch expdec_swiglu{"STRATA_EXPDEC_SWIGLU"};             // item 48, iq_kernels.cu
+ inline Switch hip_global_weights{"STRATA_HIP_GLOBAL_WEIGHTS"};   // Phase 15, a build macro: iq_kernels.cu at start-up
++inline Switch wait_combine{"STRATA_WAIT_COMBINE"};               // android-imdad caa9b00115, verify.cpp's combine
++inline Switch wait_fuse_rows{"STRATA_WAIT_FUSE_ROWS"};           // android-imdad caa9b00115, verify.cpp's expert waits
+ 
+ inline constexpr const char* kActed = "acted";
+ inline constexpr const char* kWillNotAct = "will not act";
+diff --git a/include/strata/kernels/verify_kernels.hpp b/include/strata/kernels/verify_kernels.hpp
+index a1903014a..ec967d691 100644
+--- a/include/strata/kernels/verify_kernels.hpp
++++ b/include/strata/kernels/verify_kernels.hpp
+@@ -101,6 +101,19 @@ void wait_flag_ge_stamped(const uint32_t* flag, uint32_t value, unsigned long lo
+                           void* stream);
+ /// STRATA_WAIT_FUSE: wait_flag_ge then copy_i32_from_mapped(dst, src, n) in one launch
+ void wait_flag_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n, void* stream);
++/// STRATA_WAIT_FUSE_ROWS=1 (android-imdad caa9b00115, its STRATA_WAIT_FUSE): wait_flag_ge(flag, value) folded into the
++/// copy that follows it, one launch, the same bytes after the same flag - thread 0 of every block spins, then a barrier
++/// and a system fence in every thread (the fork's block_wait_flag_ge), then the block does the copy:
++///  - wait_fuse_rows_copy_i32: copy_i32_from_mapped(dst, src, n) (16-byte reads where both pointers allow; 256 threads
++///    for more than 512 words, the fork's default);
++///  - wait_copy_rows_from_mapped: copy_rows_from_mapped (rows of `width` floats; hit_rows[0, *count) zeroed);
++///  - wait_fetch_blobs: fetch_blobs, `dst2` as in its overload (may be null).
++void wait_fuse_rows_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n,
++                             void* stream);
++void wait_copy_rows_from_mapped(const uint32_t* flag, uint32_t value, float* dst, const float* src, int64_t rows,
++                                int64_t width, const int32_t* hit_rows, const int32_t* count, void* stream);
++void wait_fetch_blobs(const uint32_t* flag, uint32_t value, const unsigned long long* src, const int32_t* n, uint8_t* dst,
++                      int64_t blob_bytes, int cap, void* stream, const unsigned long long* dst2);
+ /// the GPU's %globaltimer (ns) into buf[i] (a one-thread kernel: the verify window's stage profiler).  Inside a PDL
+ /// stretch (pdl.hpp) the stamp passes the early launch on, so a profiled window keeps the chain it measures.
+ void gpu_stamp(unsigned long long* buf, int i, void* stream);
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 15175f75c..434c3c6cb 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -341,6 +341,7 @@ STRATA_ENV("STRATA_CKPT_THREADS", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_CKPT_VRAM_SLOTS", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_COLD_OVERLAP", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_COMBINE_CPU", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_COMBINE_HITS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_COMBINE_POLL1", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_COMMIT_BATCH", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_COMMIT_SYNC", Speed, "graph/stream/doorbell plumbing")
+@@ -797,8 +798,10 @@ STRATA_ENV("STRATA_VERIFY_DEVICE_PLAN", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_VERIFY_EARLY_PLE_FLAG", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_VERIFY_NODES", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_VERIFY_QDEDUP", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_WAIT_COMBINE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_WAIT_COPY256", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_WAIT_FUSE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_WAIT_FUSE_ROWS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_XN_F16", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ 
+ // ---- Inert: diagnostics, test hooks, paths, limits, io, tools and other engines; must not be in the key (274) ----
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 9bfc4fb14..760707b0c 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -1676,6 +1676,21 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+     static const bool g_wait_fuse = [] { const char* v = std::getenv("STRATA_WAIT_FUSE"); return v != nullptr && v[0] == '1'; }();
+     // F21 STRATA_WAIT_COPY256=1 (verify_kernels.cu): only the plan copies that wait (WAIT_FUSE's, FUSE_WAIT's) take it
+     static const bool g_copy256 = [] { const char* v = std::getenv("STRATA_WAIT_COPY256"); return v != nullptr && v[0] == '1'; }();
++    // android-imdad caa9b00115 (opt-in, each read once):
++    // STRATA_WAIT_FUSE_ROWS=1 - the fork's STRATA_WAIT_FUSE under a new name (ours above is the CPU-share wait inside
++    // STRATA_COMBINE_CPU's combine): each doorbell wait of the expert path folded into the copy behind it - the plan copy
++    // (wait_fuse_rows_copy_i32), the mapped-mode PCIe staging copy (wait_fetch_blobs) and the CPU rows' copy
++    // (wait_copy_rows_from_mapped).  The same bytes after the same flags: bitwise.
++    static const bool g_wait_fuse_rows = [] { const char* v = std::getenv("STRATA_WAIT_FUSE_ROWS"); return v != nullptr && v[0] == '1'; }();
++    // STRATA_COMBINE_HITS=1 - the fork's name for the hit add folded into the combine: forces our STRATA_FUSE_HITS path
++    // on, as the fork's switch does (also with the stage profile or --remote-expert-opt); bitwise
++    static const bool g_combine_hits = [] { const char* v = std::getenv("STRATA_COMBINE_HITS"); return v != nullptr && v[0] == '1'; }();
++    // STRATA_WAIT_COMBINE=1 - the CPU rows' wait, their copy and the hit add in the combine's one launch
++    // (native_moe_wait_combine_multi_add_hits): the same rows, the same sums (bitwise).  Only where STRATA_COMBINE_CPU's
++    // fused combine does not act (cfuse_off non-null): where it acts, ours wins.  Needs the hits-in-combine path
++    // (STRATA_FUSE_HITS or STRATA_COMBINE_HITS) and a folded CPU-row wait (STRATA_FUSE_WAIT or STRATA_WAIT_FUSE_ROWS), as
++    // the fork's needs its STRATA_COMBINE_HITS and STRATA_WAIT_FUSE.
++    static const bool g_wait_combine = [] { const char* v = std::getenv("STRATA_WAIT_COMBINE"); return v != nullptr && v[0] == '1'; }();
+     // why the fused CPU combine is off for a window of n rows (nullptr: on; "": only the row count, it takes 2..8 rows)
+     auto cfuse_off = [&](int n) -> const char* {
+         // not with STRATA_VERIFY_DEFER_CPU: a deferred layer's CPU rows join a layer later, so they are not in the
+@@ -2896,6 +2911,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                !pcie_off_ && !prof_on_ && !ar_on() && !device_plan_ && m_bal_ == nullptr &&
+                                sink_.pcie_mode != 2 && lay.native;
+         bool hits_in_combine = false;
++        bool wc_fused = false;   // STRATA_WAIT_COMBINE: the CPU rows' wait and copy and the hit add left to the combine
+         if (ar_on()) {
+             strata::dispatch::note("experts layer: all-resident device plan, grouped experts straight into the parts (no doorbell, no CPU rows)");
+             if (g_copy256) switch_report::will_not_act(switch_report::wait_copy256, "every expert is resident in VRAM: no plan copy");
+@@ -2912,6 +2928,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                                 "own launches");
+             } else if (g_wait_fuse) {   // the pool published this group's GPU plan: wait and copy in one launch
+                 wait_flag_copy_i32(m_flagA_, ring, pl, m_plan_ + (size_t) grp * (size_t) plan_i32_, plan_i32_, cs);
++            } else if (g_wait_fuse_rows && m_bal_ == nullptr) {   // STRATA_WAIT_FUSE_ROWS (android-imdad caa9b00115)
++                wait_fuse_rows_copy_i32(m_flagA_, ring, pl, m_plan_ + (size_t) grp * (size_t) plan_i32_, plan_i32_, cs);
++                switch_report::acted(switch_report::wait_fuse_rows, "the plan's wait and copy in one launch");
+             } else {
+                 if (fuse_wait_on() && !prof_on_ && m_bal_ == nullptr) {   // 143-amdk: one launch for the wait and the copy
+                     wait_copy_i32_from_mapped(m_flagA_, ring, pl, m_plan_ + (size_t) grp * (size_t) plan_i32_, plan_i32_, cs);
+@@ -2939,14 +2958,22 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             grouped(p_ptr, p_start, p_counts, 0, hit_out, true);
+             stamp(l, 20, grp);
+             if (!pcie_off_ && !pcie_fork) {   // with --pcie-frac 0 there is never a PCIe share: no flag-B wait, no empty launches
++            // STRATA_WAIT_FUSE_ROWS (android-imdad caa9b00115): in the mapped mode the flag-B wait rides in the staging copy
++            const bool wfr_fetch = g_wait_fuse_rows && !device_plan_ && m_bal_ == nullptr && sink_.pcie_mode == 2;
+             if (device_plan_) wait_flag_ge_or(m_flagB_, ring, skip_ + grp, cs);
+             else if (m_bal_ != nullptr)   // set_pcie_balance: the PCIe part starts
+                 wait_flag_ge_stamped(m_flagB_, ring, m_bal_ + ((l - lb_) * 2 + grp) * 4 + 1, nullptr, cs);
++            else if (wfr_fetch) {}   // (wait_fetch_blobs below)
+             else wait_flag_ge(m_flagB_, ring, cs);                 // the PCIe share is in staging (DMA) or mapped
+             if (sink_.pcie_mode == 2) {                            // stage it with a copy kernel, then point at staging
+                 const int64_t per = G == 2 ? kStagingBlobs / 2 : kStagingBlobs;
+                 uint8_t* stage = staging_ + (size_t) (grp * per) * lay.max_blob;
+                 const unsigned long long* p_dst2 = (const unsigned long long*) (pl + dst2_off_);   // STRATA_ADAPT_FETCH
++                if (wfr_fetch) {
++                    wait_fetch_blobs(m_flagB_, ring, p_ptr2, p_counts + 2, stage, (int64_t) lay.blob_bytes(l), (int) per, cs,
++                                     p_dst2);
++                    switch_report::acted(switch_report::wait_fuse_rows, "the flag-B wait in the PCIe staging copy");
++                } else
+                 fetch_blobs(p_ptr2, p_counts + 2, stage, (int64_t) lay.blob_bytes(l), (int) per, cs, p_dst2);
+                 rebase_ptrs((unsigned long long*) p_ptr2, p_counts + 2, stage, (int64_t) lay.blob_bytes(l), cs, p_dst2);
+             }
+@@ -2978,15 +3005,43 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 if (!(g_wait_fuse && prof_on_ && grp == 0 && ((prof_sel >> 23) & 1) && trace_m_ == nullptr)) stamp(l, 23, grp);
+             } else {
+                 const bool fuse_rows = fuse_rows_on() && !prof_on_ && !remote_opt_ && dec_batch && m_bal_ == nullptr;   // 143-amdk
+-                if (!fuse_rows) {
++                // STRATA_WAIT_FUSE_ROWS (android-imdad caa9b00115): the wait in the copy's blocks (wait_copy_rows_from_mapped)
++                const bool wfr_rows = g_wait_fuse_rows && !remote_opt_ && dec_batch && m_bal_ == nullptr;
++                // STRATA_WAIT_COMBINE (android-imdad caa9b00115): only here, where STRATA_COMBINE_CPU's fused combine does
++                // not act (cfuse_off non-null; where it acts, ours wins): the combine below waits for the CPU rows, reads
++                // them from the mapped buffer and adds the hits - no wait, copy or hit-add launch.  The fork's conditions:
++                // a folded row wait, the hits-in-combine path, 2..8 rows, k 10, no shared gate left to the combine
++                if (g_wait_combine) {
++                    const bool hits_path = g_combine_hits || (fuse_hits_on() && !prof_on_ && !remote_opt_);
++                    wc_fused = (fuse_rows || wfr_rows) && hits_path && dec_batch && n > 1 && n <= 8 &&
++                               native_moe_combine_enabled() && !sg_gated_[grp] && K == 10 &&
++                               native_moe_wait_combine_ok(m_ymiss_ + (size_t) tb * K * N, hit_out, shared_ + tb * N,
++                                                          bo_ + tb * N, N, K, n);
++                    if (wc_fused)
++                        switch_report::acted(switch_report::wait_combine, "the CPU rows' wait, copy and hit add in the combine");
++                    else if (n > 1 && n <= 8)
++                        switch_report::will_not_act(switch_report::wait_combine, "%s",
++                                                    !(fuse_rows || wfr_rows) ? "it needs a folded CPU-row wait (STRATA_FUSE_WAIT=1 or "
++                                                                               "STRATA_WAIT_FUSE_ROWS=1, no profile, no PCIe balance)"
++                                                    : !hits_path ? "it needs STRATA_FUSE_HITS=1 or STRATA_COMBINE_HITS=1"
++                                                    : sg_gated_[grp] ? "STRATA_LFUSE leaves the shared gate to the combine"
++                                                                     : "the native combine is off, top-k is not 10 or the rows are not 16-byte aligned");
++                }
++                if (!fuse_rows && !wfr_rows) {
+                     if (m_bal_ != nullptr)   // set_pcie_balance: ... and ends as it waits for the CPU's rows
+                         wait_flag_ge_stamped(m_flag_, ring, m_bal_ + ((l - lb_) * 2 + grp) * 4 + 2, nullptr, cs);
+                     else
+                         wait_flag_ge(m_flag_, ring, cs);           // the CPU's share is in the mapped rows
+                 }
+                 stamp(l, 23, grp);
+-                if (remote_opt_)   // #578: the helper's rows come back reduced; skip them as well
++                if (wc_fused) {}   // the combine below waits for the rows and reads them
++                else if (remote_opt_)   // #578: the helper's rows come back reduced; skip them as well
+                     remote_opt_->copy_rows(parts_out, m_ymiss_ + (size_t) tb * K * N, tb, n, p_dst, p_counts + 1, cs);
++                else if (wfr_rows) {   // STRATA_WAIT_FUSE_ROWS: the fork's form of the folded wait
++                    wait_copy_rows_from_mapped(m_flag_, ring, parts_out, m_ymiss_ + (size_t) tb * K * N, (int64_t) n * K, N,
++                                               p_dst, p_counts + 1, cs);
++                    switch_report::acted(switch_report::wait_fuse_rows, "the CPU rows' wait in their copy");
++                }
+                 else if (fuse_rows)   // the wait folded into the copy's blocks
+                     copy_rows_from_mapped_after(m_flag_, ring, parts_out, m_ymiss_ + (size_t) tb * K * N, (int64_t) n * K, N,
+                                                 p_dst, p_counts + 1, cs);
+@@ -3000,12 +3055,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             // combine below); the CPU-row wait and copy above ran beside the pass
+             if (pcie_fork) cudaStreamWaitEvent(cs, ev_pjoin_, 0);
+             // 143-amdk: the add of the GPU's hit rows is done by the combine that follows (one launch fewer);
+-            // STRATA_COMBINE_CPU (Strata-rdna3): the fused CPU-row combine below reads the hit rows itself
+-            hits_in_combine = !cfuse_on(n) && fuse_hits_on() && !prof_on_ && !remote_opt_ && !sg_gated_[grp] && dec_batch && n > 1 &&
++            // STRATA_COMBINE_CPU (Strata-rdna3): the fused CPU-row combine below reads the hit rows itself;
++            // STRATA_COMBINE_HITS=1 (android-imdad caa9b00115) forces the path on; STRATA_WAIT_COMBINE's combine adds them
++            hits_in_combine = !cfuse_on(n) && !wc_fused && (g_combine_hits || (fuse_hits_on() && !prof_on_ && !remote_opt_)) &&
++                              !sg_gated_[grp] && dec_batch && n > 1 &&
+                               native_moe_combine_enabled() && n <= 8 &&
+                               native_moe_combine_hits_supported(parts_ + (size_t) tb * K * N, shared_ + tb * N, bo_ + tb * N, N, K, n);
+             strata::dispatch::notef("experts layer: cpu rows via %ld (1 = fused wait+copy, 0 = wait then copy), hits in combine=%ld", (long) (fuse_rows_on() && !prof_on_ && !remote_opt_ && dec_batch && m_bal_ == nullptr), (long) hits_in_combine);
+-            if (!hits_in_combine && !cfuse_on(n)) moe_hit_add(parts_out, hit_out, p_dst, p_counts + 1, cap, N, cs);
++            if (!hits_in_combine && !wc_fused && !cfuse_on(n)) moe_hit_add(parts_out, hit_out, p_dst, p_counts + 1, cap, N, cs);
+         }
+         // Same condition as `sh_fork` above, which is per group and out of scope here: wait only when the fork
+         // actually ran (a wait on an event never recorded is a no-op, but saying it outright reads better).
+@@ -3046,6 +3103,15 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                              presum_vram_ != nullptr ? presum_vram_ + (size_t) tb * N : nullptr);
+             } catch (const std::exception& e) { err = "verify combine: " + std::string(e.what()); return false; }
+             if (warm_now) cudaStreamWaitEvent(cs, warm_join_, 0);   // item 47: the branch rejoins (graph capture needs it)
++            if (g_wait_combine)   // (ours wins where both could act)
++                switch_report::will_not_act(switch_report::wait_combine, "STRATA_COMBINE_CPU's fused combine acts in this "
++                                            "window (it wins)");
++        } else
++        if (wc_fused) {   // STRATA_WAIT_COMBINE (android-imdad caa9b00115): wait for the CPU rows, read them, add the hits
++            try {
++                native_moe_wait_combine_multi_add_hits(m_flag_, ring, m_ymiss_ + (size_t) tb * K * N, hit_out, p_dst,
++                                                       p_counts + 1, w_ + tb * K, shared_ + tb * N, bo_ + tb * N, N, K, n, cs);
++            } catch (const std::exception& e) { err = "verify combine: " + std::string(e.what()); return false; }
+         } else
+         if (sg_gated_[grp]) {   // STRATA_LFUSE: the shared expert's gate was not applied: the combine applies it (all rows are hits)
+             try {
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index f977a3301..638744a46 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -1970,6 +1970,102 @@ void wait_flag_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, cons
+     check("wait_flag_copy_i32");
+ }
+ 
++// ---- STRATA_WAIT_FUSE_ROWS=1 (android-imdad caa9b00115, its STRATA_WAIT_FUSE; opt-in, verify.cpp reads it once): a
++// doorbell wait folded into the copy that always follows it - one launch instead of two.  The same bytes are copied
++// after the same flag: thread 0 of every block spins as wait_flag_ge_kernel does, then the block follows it.  Nothing
++// calls these unless the switch is set.
++namespace {
++__device__ __forceinline__ void wfr_block_wait_flag_ge(const volatile uint32_t* flag, uint32_t value) {
++    if (threadIdx.x == 0) {
++        while (*flag < value) strata_spin_pause();
++        __threadfence_system();
++    }
++    __syncthreads();
++    __threadfence_system();   // every wave's acquire, not only the spinning thread's
++}
++__global__ void wfr_wait_copy_i32_kernel(const volatile uint32_t* flag, uint32_t value, int32_t* __restrict__ dst,
++                                         const volatile int32_t* src, int n) {
++    wfr_block_wait_flag_ge(flag, value);
++    // 16-byte reads where both sides allow: the same words, read after the same flag and fence
++    if (((reinterpret_cast<uintptr_t>(dst) | reinterpret_cast<uintptr_t>(const_cast<const int32_t*>(src))) & 15) == 0) {
++        const int n4 = n >> 2;
++        const int4* s4 = reinterpret_cast<const int4*>(const_cast<const int32_t*>(src));
++        int4* d4 = reinterpret_cast<int4*>(dst);
++        for (int i = threadIdx.x; i < n4; i += blockDim.x) d4[i] = s4[i];
++        for (int i = 4 * n4 + threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
++        return;
++    }
++    for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
++}
++__global__ void wfr_wait_copy_rows_kernel(const volatile uint32_t* flag, uint32_t value, float4* __restrict__ dst,
++                                          const volatile float4* src, int64_t row4, const int32_t* __restrict__ hit_rows,
++                                          const int32_t* __restrict__ count) {
++    wfr_block_wait_flag_ge(flag, value);
++    const int row = blockIdx.x;   // copy_rows_from_mapped_kernel from here on
++    __shared__ int hit;
++    if (threadIdx.x == 0) {
++        int h = 0;
++        const int c = *count;
++        for (int i = 0; i < c; ++i) h |= hit_rows[i] == row;
++        hit = h;
++    }
++    __syncthreads();
++    float4* d = dst + (int64_t) row * row4;
++    if (hit) {
++        for (int64_t i = threadIdx.x; i < row4; i += blockDim.x) d[i] = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
++    } else {
++        const volatile float4* sr = src + (int64_t) row * row4;
++        for (int64_t i = threadIdx.x; i < row4; i += blockDim.x) d[i] = const_cast<const float4*>(sr)[i];
++    }
++}
++__global__ void wfr_wait_fetch_blobs_kernel(const volatile uint32_t* flag, uint32_t value,
++                                            const unsigned long long* __restrict__ src, const int32_t* __restrict__ n,
++                                            uint4* __restrict__ dst, long long per,
++                                            const unsigned long long* __restrict__ dst2) {
++    wfr_block_wait_flag_ge(flag, value);
++    const long long total = (long long) *n * per;   // fetch_blobs_kernel from here on (STRATA_ADAPT_FETCH's dst2 too)
++    long long kd = -1;
++    uint4* d = nullptr;
++    for (long long i = (long long) blockIdx.x * blockDim.x + threadIdx.x; i < total;
++         i += (long long) gridDim.x * blockDim.x) {
++        const long long k = i / per, off = i - k * per;
++        if (k != kd) {
++            kd = k;
++            d = dst2 != nullptr && dst2[k] != 0 ? (uint4*) dst2[k] : dst + k * per;
++        }
++        d[off] = ((const uint4*) src[k])[off];
++    }
++}
++}  // namespace
++
++void wait_fuse_rows_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n,
++                             void* stream) {
++    if (n <= 0) { wait_flag_ge(flag, value, stream); return; }
++    // the fork's default (its STRATA_WAIT_COPY256 on): 256 threads for a plan of more than 512 words
++    wfr_wait_copy_i32_kernel<<<1, n > 512 ? 256 : 128, 0, (cudaStream_t) stream>>>(flag, value, dst,
++                                                                                  (const volatile int32_t*) src, (int) n);
++    check("wait_fuse_rows_copy_i32");
++}
++void wait_copy_rows_from_mapped(const uint32_t* flag, uint32_t value, float* dst, const float* src, int64_t rows,
++                                int64_t width, const int32_t* hit_rows, const int32_t* count, void* stream) {
++    if (rows <= 0) { wait_flag_ge(flag, value, stream); return; }
++    if ((width & 3) != 0 || ((uintptr_t) dst & 15) != 0 || ((uintptr_t) src & 15) != 0) {
++        std::fprintf(stderr, "wait_copy_rows_from_mapped: width must be a multiple of 4 and both pointers 16-byte aligned\n");
++        std::exit(1);
++    }
++    wfr_wait_copy_rows_kernel<<<(unsigned) rows, 128, 0, (cudaStream_t) stream>>>(
++        flag, value, (float4*) dst, (const volatile float4*) src, width / 4, hit_rows, count);
++    check("wait_copy_rows_from_mapped");
++}
++void wait_fetch_blobs(const uint32_t* flag, uint32_t value, const unsigned long long* src, const int32_t* n, uint8_t* dst,
++                      int64_t blob_bytes, int cap, void* stream, const unsigned long long* dst2) {
++    if (cap <= 0) { wait_flag_ge(flag, value, stream); return; }
++    if (blob_bytes % 16 != 0) { std::fprintf(stderr, "wait_fetch_blobs: blob size must be a multiple of 16\n"); std::exit(1); }
++    wfr_wait_fetch_blobs_kernel<<<48 * 8, 256, 0, (cudaStream_t) stream>>>(flag, value, src, n, (uint4*) dst,
++                                                                          (long long) (blob_bytes / 16), dst2);
++    check("wait_fetch_blobs");
++}
++
+ void wait_flag_ge_stamped(const uint32_t* flag, uint32_t value, unsigned long long* t_in, unsigned long long* t_out,
+                           void* stream) {
+     wait_flag_ge_stamped_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(flag, value, t_in, t_out);
