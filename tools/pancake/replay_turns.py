@@ -54,6 +54,9 @@ lowest MemAvailable.  Verdict vs the first arm on total prompt time: paired 95% 
 and park switches (specs 440b, 402b).  A spec's "replay": {"proof": {"<arm>": ["<regex>", ...]}} names the engine-log lines that show an
 arm's switch ran; each arm run prints `PROOF arm: N line(s)` and `<-- 0 ... INERT` when none matched (stored in runs.jsonl as "proof").
 
+--synthetic dualwc (spec 1024) is the dual-drafter plan: a cold edit and 5 warm follow-up edits, a short chat cold and warm, a cold 3K and a cold 32K
+read each with one follow-up, 256 tokens decoded per turn; replay.jsonl rows carry `case` and `route` (the engine's `draft route:` line of that request).
+
 --dry-run builds the whole request plan (and checks the sizing with placeholder replies), prints it with the expected
 duration, and starts nothing.  The real run stops any running Strata server first (abtest.stop_servers): engine on
 8080 stopped, nothing else on the GPU.
@@ -291,7 +294,53 @@ def plan_followups(gap_s=2.0, sizes=FOLLOWUP_SIZES):
     return plan
 
 
-PLANS = {"4.0.1": plan_synthetic, "multiturn": plan_multiturn, "followups": plan_followups}
+EDIT_ASK = "Rewrite the following C++ code, renaming every local variable to snake_case. Output only the full code.\n\n"
+EDIT_FOLLOWUPS = (   # warm edits: each asks for the whole code again, so the reply copies the previous reply (what prompt lookup is good at)
+    "Good. Now also prefix every function parameter with p_ and output only the full code again.",
+    "Now add a one-line comment above every function saying what it does, and output only the full code again.",
+    "Now rename every constant to UPPER_SNAKE_CASE and output only the full code again.",
+    "Now replace every C-style cast with static_cast where one occurs and output only the full code again.",
+    "Now mark every function that does not change its object as const where possible and output only the full code again.",
+)
+
+
+def plan_dualwc(gap_s=2.0):
+    """`--synthetic dualwc` (spec 1024): the classes a dual-drafter router keyed on prompt size cannot tell apart (T-1878 s961: MTP cold edit +7 %,
+    warm edit -7.8 %; T-1887: with ECAP the MTP warm edit flipped -5 % -> +6.9 %).  Every turn decodes up to 256 tokens (decode tok/s is the metric).
+      0   an unscored warm-up request (the first request after a server start pays graph capture and cache fill)
+      E   a COLD first edit (a ~1.8K-token C++ source, rename to snake_case, full code back) and 5 WARM follow-up edits on the same conversation
+          (each asks for the full code again: the reply copies the previous reply)
+      C   a cold short chat (hash map explanation) and one warm short follow-up
+      L3  a cold ~3K-token read (the repo's sources, 'list what to change') and one warm follow-up
+      L32 a cold ~32K-token read and one warm follow-up (the reply after a long read)
+    Thinking off, greedy.  Prompt sizes of the 'say' turns are what the template builds (no size target); the plan's `case` names the row."""
+    plan = []
+
+    def add(**e):
+        e.setdefault("gap_s", gap_s)
+        e.setdefault("rec", None)
+        e.setdefault("transient", False)
+        e.setdefault("thinking", False)
+        plan.append(dict(i=len(plan), **e))
+
+    add(kind="side", conv="w0", turn=0, first=True, repeat=False, sub="decode", target=80, max_new=16, case="warmup-discard")
+    add(kind="agent", conv="E", turn=0, first=True, target=1800, max_new=256, edit_src=True, case="edit-cold")
+    size = 1800
+    for k, ask in enumerate(EDIT_FOLLOWUPS, 1):
+        size += 256 + 60
+        add(kind="agent", conv="E", turn=k, first=False, target=size, max_new=256, say=ask, case=f"edit-warm{k}")
+    add(kind="agent", conv="C", turn=0, first=True, target=40, max_new=256,
+        say="Write a detailed explanation of how a hash map works, with an example in Python.", case="short-cold")
+    add(kind="agent", conv="C", turn=1, first=False, target=320, max_new=256,
+        say="Now show the same example in Rust and say what differs.", case="short-warm")
+    add(kind="agent", conv="L3", turn=0, first=True, target=3000, max_new=256, case="long3k-cold")
+    add(kind="agent", conv="L3", turn=1, first=False, target=3000 + 256 + 38 + 300, max_new=256, case="long3k-followup")
+    add(kind="agent", conv="L32", turn=0, first=True, target=32000, max_new=256, case="long32k-cold")
+    add(kind="agent", conv="L32", turn=1, first=False, target=32000 + 256 + 38 + 300, max_new=256, case="long32k-followup")
+    return plan
+
+
+PLANS = {"4.0.1": plan_synthetic, "multiturn": plan_multiturn, "followups": plan_followups, "dualwc": plan_dualwc}
 
 
 # ------------------------------------------------------------------------------------------------ text and tokens
@@ -471,6 +520,21 @@ class Conversations:
                             "on a single line, and never explain it.")
             lead = [{"role": "system", "content": sys_text}] if sys_text else []
             msgs, n = self.fit(lead, lambda t: {"role": "user", "content": f"{k}: {t}"}, target, think, k)
+            self.msgs[k] = msgs
+            return msgs, n
+        if e.get("say") is not None:      # plan_dualwc: a literal user message (no size target), after the previous reply if any
+            if e["first"] or k not in self.msgs:
+                msgs = [{"role": "user", "content": e["say"]}]
+            else:
+                reasoning, content = self.reply.get(k, ("", ""))
+                a = {"role": "assistant", "content": content if content.strip() else PLACEHOLDER}
+                if reasoning.strip():
+                    a["reasoning_content"] = reasoning
+                msgs = self.msgs[k] + [a, {"role": "user", "content": e["say"]}]
+            self.msgs[k] = msgs
+            return msgs, self.C.prompt(msgs, think) + self.offset[think]
+        if e.get("edit_src"):             # plan_dualwc: a cold edit request, EDIT_ASK + C++ source text of about `target` tokens, no system prompt
+            msgs, n = self.fit([], lambda t: {"role": "user", "content": EDIT_ASK + t}, target, think, k)
             self.msgs[k] = msgs
             return msgs, n
         if e["first"] and e.get("twin") and e["twin"] in self.msgs:
@@ -733,7 +797,7 @@ def run_arm(arm, rep, cfg_path, plan, counter, corpus, a, out_dir, sampling):
             msgs, local = convs.build(e)
             off, n_turns = size_of(eng_log), len(turn_rows(tlog))
             row = {"arm": arm, "rep": rep, **{k: e[k] for k in ("i", "kind", "conv", "turn", "first", "target",
-                                                                "max_new", "thinking")}, "local_prompt": local}
+                                                                "max_new", "thinking")}, "local_prompt": local, "case": e.get("case")}
             try:
                 res = chat(url, msgs, e["max_new"], e["thinking"], sampling, a.timeout)
             except (urllib.error.URLError, OSError, RuntimeError, ValueError) as ex:
@@ -748,7 +812,10 @@ def run_arm(arm, rep, cfg_path, plan, counter, corpus, a, out_dir, sampling):
             while len(turn_rows(tlog)) <= n_turns and time.time() - t_wait < 10:
                 time.sleep(0.1)
             tr = (turn_rows(tlog)[n_turns:] or [{}])[-1]
-            eng = parse_engine(read_from(eng_log, off))
+            eng_text = read_from(eng_log, off)
+            eng = parse_engine(eng_text)
+            routes = re.findall(r"strata serve: draft route: (dflash2|mtp)", eng_text)   # --draft auto (the dual drafter): this request's drafter
+            row["route"] = routes[-1] if routes else None
             pl = eng["prompt_lines"][0] if eng["prompt_lines"] else {}
             u = res["usage"]
             prompt = u.get("prompt_tokens") or tr.get("prompt_total") or pl.get("prompt")
@@ -771,7 +838,8 @@ def run_arm(arm, rep, cfg_path, plan, counter, corpus, a, out_dir, sampling):
                   f"(plan {e['target']:6d}) reused {reused if reused is not None else '-':>6} "
                   f"prompt {(prompt_ms or 0) / 1000:5.1f} s ttft {res['ttft_s']:5.1f} s "
                   f"decode {row['decode_tps'] or 0:5.1f} tok/s wall {res['wall_s']:5.1f} s "
-                  f"[{'; '.join(eng['events'])[:120]}]{flag}", flush=True)
+                  f"[{'; '.join(eng['events'])[:120]}]{flag}"
+                  + (f"  case {e['case']}" if e.get("case") else "") + (f"  route {row['route']}" if row["route"] else ""), flush=True)
     finally:
         noise, top = mon.result()
         peak_rss, min_avail = mem.result()
@@ -1009,7 +1077,8 @@ def main():
         label = {"4.0.1": "synthetic (4.0.1 shape: 40K -> 62K with interleaved side requests)",
                  "multiturn": "synthetic multiturn (S: 10 turns 9K -> 20K with transient last messages, side requests that park "
                               "it, dead-family one-shots, twin T)",
-                 "followups": "synthetic followups (one conversation, follow-up turns reading 64 ... 3000 tokens, nothing between them)"
+                 "followups": "synthetic followups (one conversation, follow-up turns reading 64 ... 3000 tokens, nothing between them)",
+                 "dualwc": "synthetic dualwc (cold edit + 5 warm edits, short chat cold/warm, cold 3K and 32K reads each with a follow-up; 256 tokens decoded per turn)"
                  }.get(a.synthetic, "synthetic " + str(a.synthetic))
     else:
         tpath = a.turns or rp.get("turns") or str(ROOT / "pancake-turns.jsonl")

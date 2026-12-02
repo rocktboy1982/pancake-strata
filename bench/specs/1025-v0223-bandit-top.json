@@ -1,0 +1,113 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "EPOCH BANDIT SCREEN (analysis bench/results/2026-12-02-dual-analysis/candidates.tsv, test 3 of 3; written by the PC session, NOT RUN; MOD_PLAN A44 is the existing code, engine/include/strata/core/epoch_bandit.hpp). The static rank guard STRATA_VERIFY_DEFER_CPU_TOP=2 wins the edit case and loses short chat (T-223 edit +20.1 / short -6.9; v0.2.23 T-1881 edit +14, T-1882 edit +5.8 to +16.3, spec 702 arms: STRATA_VERIFY_DEFER_CPU=1 + _TOP=2). STRATA_BANDIT=top lets an epoch bandit in the serve loop turn that rank guard on or off per window TYPE (default type req:30 = the request's recent lookup share >= 30%: 'copy' (an edit) or 'chat'; 16 counted windows per epoch, 2 skipped, eps:0.1, margin 2% per exactness class because top is LOSSY class 2) from the measured ms per committed token, so edit should get top 2 and short should stay off. It needs STRATA_VERIFY_DEFER_CPU=1 and STRATA_VERIFY_DEFER_CPU_TOP=2 set as well (the bandit only toggles; with no top set it logs 'no switch left to turn: off'). Earlier old-line rows: T-266 bandit-top short +2.3 / edit -3.6, T-814 bandit-top +1.2 / -0.4 and bandit-top-correct 0.0 / +0.7 (n.s.): an untried bandit on the v0.2.23 line with epochs that now see real edit windows. Arms: warmup (plain start, judge nothing), base (no deferral), plus-defer-top2 = the static reference (spec 702's plus-defer-top2), plus-bandit-top = the same env plus STRATA_BANDIT=top, plus-bandit-top-correct = also STRATA_BANDIT_CORRECT=1 (Athena reward correction: the per-type least-squares fit removes the accepted-length and context-position part of the cost; policy only), base-late (drift). STRATA_BANDIT_LOG=1 prints one 'strata bandit: <type> epoch N: <arm> X ms/token ... -> <next arm>' line per epoch decision (log only, no behaviour change); the per-request 'strata bandit: request windows <type>:<arm>*<n>,...' line and the DONE line's bandit= field show which arm ran which windows. Cases edit, longdec32k, short as spec 702 (longdec64k left out: the bandit needs epochs of 16+2 windows per type and a 256-token decode gives about 50 to 70 rounds, so only edit / longdec32k can complete an epoch: READ the epoch lines first; if short never finishes its first epochs the bandit stayed on its start arm for short and its short number is the static arm's, not a router result). Reading: plus-bandit-top vs plus-defer-top2 on edit (should keep most of its +5..+15) and vs base on short (should be within noise, not -7); the epoch lines say which arm the bandit settled on per type. Lossy: the text depends on timings: no text comparison; quality_gate.py token forcing is required before anything ships (AGENTS.md rule 11). Not exact: STRATA_BANDIT_EXACT=1 would drop top (then the bandit does nothing here). Screen protocol: one rep, base start every 2 arms, fast-regime rows only (drift_check). Needs the merged dev build: env-mrg.sh. Run: ABTEST_PREREAD=2 python tools/pancake/abtest.py <this spec> --tier screen --regime-all --regime-pause 60 --out bench/results/<day>-<name>.jsonl (stop pancake.service first).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-defer-top2": [
+   "strata verify: STRATA_VERIFY_DEFER_CPU=1 \\(changes the output\\)",
+   "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=2: a CPU entry among its token's top 2"
+  ],
+  "plus-bandit-top": [
+   "strata verify: STRATA_VERIFY_DEFER_CPU=1 \\(changes the output\\)",
+   "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=2: a CPU entry among its token's top 2",
+   "strata verify: STRATA_BANDIT=top: the window graphs read the rank guard from a mapped word",
+   "strata serve: STRATA_BANDIT=top: \\d+ arms",
+   "strata bandit: request windows [^ ]*(top|off)",
+   "strata bandit: \\w+ epoch \\d+: "
+  ],
+  "plus-bandit-top-correct": [
+   "strata verify: STRATA_VERIFY_DEFER_CPU=1 \\(changes the output\\)",
+   "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=2: a CPU entry among its token's top 2",
+   "strata verify: STRATA_BANDIT=top: the window graphs read the rank guard from a mapped word",
+   "strata serve: STRATA_BANDIT=top: \\d+ arms",
+   "strata bandit: request windows [^ ]*(top|off)",
+   "strata bandit: \\w+ epoch \\d+: "
+  ]
+ },
+ "predict": [
+  {
+   "arm": "plus-defer-top2",
+   "case": "edit",
+   "lo": 3.0,
+   "hi": 20.0,
+   "why": "T-1881 +14 / T-1882 +5.8 on this line"
+  },
+  {
+   "arm": "plus-bandit-top",
+   "case": "edit",
+   "lo": 0.0,
+   "hi": 16.0,
+   "why": "the bandit keeps top on in copy windows after its exploring epochs: part of the static gain"
+  },
+  {
+   "arm": "plus-bandit-top",
+   "case": "short",
+   "lo": -4.0,
+   "hi": 3.0,
+   "why": "top off in chat windows: near base (static top2 short -7 on the old line)"
+  },
+  {
+   "arm": "plus-bandit-top-correct",
+   "case": "edit",
+   "lo": -2.0,
+   "hi": 16.0,
+   "why": "T-814 old line: correction 0.0 / +0.7, n.s."
+  }
+ ],
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT: not a result for it (plus-bandit-top with no 'STRATA_BANDIT=top: N arms' line: the bandit never started)",
+  "no 'strata bandit: ... epoch' line in an edit run: no epoch completed (too few windows), the arm is the static top2 and not a bandit result",
+  "base vs base-late differ by more than 5% on a case: drift, no verdict for that case"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-defer-top2": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_DEFER_CPU": "1",
+    "STRATA_VERIFY_DEFER_CPU_TOP": "2"
+   }
+  },
+  "plus-bandit-top": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_DEFER_CPU": "1",
+    "STRATA_VERIFY_DEFER_CPU_TOP": "2",
+    "STRATA_BANDIT": "top",
+    "STRATA_BANDIT_LOG": "1"
+   }
+  },
+  "plus-bandit-top-correct": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_DEFER_CPU": "1",
+    "STRATA_VERIFY_DEFER_CPU_TOP": "2",
+    "STRATA_BANDIT": "top",
+    "STRATA_BANDIT_CORRECT": "1",
+    "STRATA_BANDIT_LOG": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}
