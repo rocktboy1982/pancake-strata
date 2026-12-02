@@ -1,6 +1,6 @@
 #!/bin/sh
 # pancake-strata on upstream v0.2.24: serve Qwen3.8-Flash-Next IQ2_XS on the HIP build (RX 7900 XT, gfx1100, ROCm core-10.0).
-#   ./run-pancake-v0224.sh [stock|pancake-exact|pancake] [-n]
+#   ./run-pancake-v0224.sh [stock|pancake-exact|pancake|iq3] [-n]
 #   pancake-exact (default)  configs/pancake/flashnext-iq2_xs-v0224-pancake-exact-hip.json: stock plus the exact tier settings (SWAPS_AUTO,
 #                   PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32); output equals stock.
 #   stock           configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json: plain upstream (the file name still says v0223).
@@ -8,6 +8,10 @@
 #                   speculative-window cap STRATA_VERIFY_ECAP=0 / MIN_ROWS 5 (edit +92% cold / +40% warm on v0.2.24; the quality
 #                   gates were not rerun on v0.2.24), opt-in until they are.  The same profiles: terminal/setup.py --profile NAME
 #                   (setup applies pancake-exact by default on this setup, --profile stock opts out).
+#   iq3             EXPERIMENTAL, never the default: configs/pancake/flashnext-iq3_s-v0224-pancake-iq3-hip.json = Qwen3.8-Flash-Next IQ3_S in
+#                   ARENA mode (STRATA_RAM_KEEP_GIB=2, STRATA_ADAPT_OVERLAP=1, the stack of bench spec 1121 incl. the LOSSY STRATA_VERIFY_ECAP=0).
+#                   Needs >= 62 GB RAM (it refuses to start below) and runs in a 58G memory scope (CAP=58G, capped.sh); NOCAP=1 is refused for it.
+#                   Setup: terminal/setup.py --profile pancake-iq3.  One measured pair (spec 1121), a confirmation pair is queued.
 #   -n              write the config, print the command, start nothing.
 # Build first:
 #   cmake -S engine -B build-hip -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF \
@@ -20,13 +24,14 @@ VARIANT=pancake-exact
 DRY=0
 for a in "$@"; do
   case "$a" in
-    stock|pancake-exact|pancake) VARIANT=$a ;;
+    stock|pancake-exact|pancake|iq3) VARIANT=$a ;;
     -n) DRY=1 ;;
-    *) echo "usage: $0 [stock|pancake-exact|pancake] [-n]" >&2; exit 2 ;;
+    *) echo "usage: $0 [stock|pancake-exact|pancake|iq3] [-n]" >&2; exit 2 ;;
   esac
 done
 case "$VARIANT" in
   stock) PRESET="configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json" ;;
+  iq3) PRESET="configs/pancake/flashnext-iq3_s-v0224-pancake-iq3-hip.json" ;;
   *) PRESET="configs/pancake/flashnext-iq2_xs-v0224-$VARIANT-hip.json" ;;
 esac
 [ -f "$PRESET" ] || { echo "no preset $PRESET" >&2; exit 1; }
@@ -41,6 +46,17 @@ CFG="$REPO/pancake-v0224-$VARIANT.json"
 sed -e "s#<STRATA_DATA>#$DATA#g" -e "s#<REPO>#$REPO#g" "$PRESET" > "$CFG" || exit 1
 export LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export STRATA_TUNED_FLAGS=0   # the preset is the whole measured configuration: the server adds no per-hardware tuned flags
+if [ "$VARIANT" = iq3 ]; then
+  export CAP=${CAP:-58G}                      # the scope memory cap of the arena arm (capped.sh's default is 54G)
+  export STRATA_RAM_KEEP_GIB=2                # capped.sh reads the keep from the shell environment; the config's env says the same to the engine
+  echo "pancake: profile iq3 (experimental, 58 GB memory cap, needs >= 62 GB RAM; confirm with 'stock' to undo)" >&2
+  ram=$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo 2>/dev/null || echo 0)
+  if [ "${ram:-0}" -lt 62 ] && [ "$DRY" = 0 ]; then
+    echo "pancake: iq3 needs >= 62 GB RAM, this PC has ${ram:-0}: not started (use the pancake-exact setup on IQ2_XS, or the plain IQ3_S stack via terminal/setup.py)" >&2
+    exit 1
+  fi
+  [ "${NOCAP:-0}" = 1 ] && { echo "pancake: iq3 must run in the $CAP scope (NOCAP=1 is not allowed for it)" >&2; exit 1; }
+fi
 if [ "$DRY" = 1 ]; then
   echo "config: $CFG"
   echo "would run: $PY $REPO/terminal/serve/server.py --engine strata --config $CFG --port ${PORT:-8080}"
