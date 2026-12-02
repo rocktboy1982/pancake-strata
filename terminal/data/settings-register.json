@@ -9328,6 +9328,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_EXPERT_ENTROPY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 9069,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f2a/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-16 on the old line (46ad2e7b6, A29), hand-ported in Port-F2a, bench/results/2026-12-02-untested-consolidation/fragments/f2a.md): N sample experts per layer (1..64) coded with the lossless order-0 coder (core/expert_entropy.hpp), decoded back and compared at load, coded/raw ratio logged per layer and in total; measurement only, nothing the engine computes changes. WIRED in generate.cpp after the arena/file pass loop. stage s_untested_f2a_expert_entropy",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
    "name": "STRATA_EXPERT_I8",
    "backends": [
     "cuda-hip"
@@ -9514,6 +9547,39 @@
    "note": "[auto] documented for users (docs/OLDER_GPUS.md:233)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_EXPERT_SLOTS_MAX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 9625,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f2a/worktree-agent tags",
+   "note": "off (default off; untested test knob, android-imdad caa9b00115 via old-line commit 0ee5dd387, hand-ported in Port-F2a): at most N expert-cache slots (the profile's hottest first), so two runs with different free VRAM hold the same experts for a bitwise comparison; read once at startup. WIRED in generate.cpp (sized_slots, native pack). stage s_untested_f2a_slots_max",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_EXPERT_SPLIT",
@@ -51188,6 +51254,72 @@
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SHADOW_MISS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5542,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f2a/worktree-agent tags",
+   "note": "off (default off; untested, lossy, coded 2026-11-16 on the old line (4acc14d84, A27), hand-ported in Port-F2a): a CPU-computed miss reads its gate/up rows from a sub-2-bit shadow GGUF (blk.L.ffn_gate_exps/ffn_up_exps) and its down rows from the model; the GPU tier keeps the model's experts. WIRED in expert_source.cpp (expert_pool_dispatch_multi miss branch, ungated form). The shadow GGUF writer (shadow_pack) is not on v0.2.23. stage s_untested_f2a_shadow_miss",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
+   "name": "STRATA_SHADOW_MISS_W",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5544,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "0.0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f2a/worktree-agent tags",
+   "note": "off (default off; untested; sub-switch of STRATA_SHADOW_MISS, Port-F2a): the gate by router share needs the verifier to publish the window's routing weights to the pool (GpuPlanSink::skip_w of the old line, absent on v0.2.23): read and logged, but with it set no miss reads the shadow (blocked: needs skip_w publication). stage s_untested_f2a_shadow_miss",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_SH_FORK_LATE",

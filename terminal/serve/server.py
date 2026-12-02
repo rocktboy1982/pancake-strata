@@ -366,11 +366,33 @@ from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_
 from serve import lifeline  # noqa: E402
 from serve import prefill_warm  # noqa: E402  (STRATA_PREFILL_TYPING, opt-in; LEADS.md Part Q1)
 from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
+from serve.conv_router import config as conv_router_cfg  # noqa: E402  (STRATA_TUNE / STRATA_CONV_ROUTE, opt-in)
 from serve import responses as responses_api  # noqa: E402
 from serve.responses import ResponsesError, error_body as responses_error_body  # noqa: E402
 from serve import images as images_api  # noqa: E402
 from serve import req_timeline as req_tl  # noqa: E402  (STRATA_REQ_TIMELINE=1: one timeline line per request, default off)
 from serve import gen_line as gen_line_api  # noqa: E402  (STRATA_GEN_LINE_CACHE=1: the GEN line's id text reuses an earlier prompt's, default off)
+
+
+def _trailing_reminder(messages):
+    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
+    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
+    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
+    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
+    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
+    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
+        return None
+    last = messages[-1]
+    if not isinstance(last, dict) or last.get("role") != "user":
+        return None
+    c = last.get("content")
+    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
+        c = "".join(x.get("text") or "" for x in c)
+    if not isinstance(c, str) or "<system-reminder>" not in c:
+        return None
+    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
+        return None
+    return c.strip()
 
 
 def popen(what: str, args: list, role: str = "engine", **kw):
@@ -1410,6 +1432,37 @@ class StrataEngine:
     def vram(self, reserve_mib: int | None, timeout: float = 120.0, device: int | None = None) -> dict:
         with self._exclusive_control():
             return self._vram(reserve_mib, timeout, device)
+
+    def tune(self, settings: dict, timeout: float = 60.0) -> dict:
+        """STRATA_TUNE / STRATA_CONV_ROUTE (opt-in; Strata PR #5516, serve/conv_router.py): `TUNE k=v ...` between
+        requests (the caller holds the service's FIFO, as for vram()).  -> {"applied": {...}, "refused": [...]};
+        ValueError on ERR, EngineDied when the engine is gone or silent."""
+        from serve import conv_router
+        line_out = conv_router.tune_line(settings)
+        with self._exclusive_control():
+            if not self.alive():
+                raise EngineDied("the engine is not running")
+            try:
+                with (getattr(self, "wlock", None) or contextlib.nullcontext()):
+                    self.proc.stdin.write(line_out + "\n")
+                    self.proc.stdin.flush()
+            except (OSError, ValueError, AttributeError):
+                raise EngineDied("the engine ended before the TUNE command") from None
+            deadline = time.time() + timeout
+            while True:
+                try:
+                    line = self.lines.get(timeout=max(0.1, deadline - time.time()))
+                except queue.Empty:
+                    raise EngineDied("the engine did not answer the TUNE command") from None
+                if line is None:
+                    raise EngineDied("the engine ended")
+                line = line.strip()
+                if line.startswith("ERR"):
+                    raise ValueError(line[4:].strip() or "the engine refused the TUNE command")
+                if line.startswith("TUNED"):
+                    return conv_router.parse_tuned(line)
+                if time.time() > deadline:
+                    raise EngineDied("the engine did not answer the TUNE command")
 
     def _vram(self, reserve_mib: int | None, timeout: float = 120.0, device: int | None = None) -> dict:
         """#533: `VRAM <reserve_mib>` between requests (the caller holds the service's FIFO): the engine shrinks its
@@ -5302,6 +5355,66 @@ class Service(LoopGuardService):
 
     vram_wait_s = 300.0                                  # #533: how long POST /v1/vram waits for a running request
 
+    def tune(self, settings: dict, wait_s: float = 5.0) -> dict:
+        """STRATA_TUNE=1 POST /v1/tune and STRATA_CONV_ROUTE (opt-in; Strata PR #5516): change settings of the RUNNING
+        engine between requests (no restart, no reload, no session reset).  ModelBusy when the FIFO (and on --batch
+        the engine's control lines) stay taken for `wait_s`."""
+        if not hasattr(self.engine, "tune"):
+            raise ValueError("this engine cannot retune in place")
+        if not self.loaded():
+            raise ValueError("the model is not loaded")
+        if not self.fifo.acquire(timeout=wait_s):
+            raise ModelBusy("a request is still running; try again when it has finished")
+        ctl = getattr(self.engine, "ctl", None) if getattr(self.engine, "batch", 0) else None
+        if ctl is not None and not ctl.acquire(timeout=wait_s):
+            self.fifo.release()
+            raise ModelBusy("a request is still running; try again when it has finished")
+        if ctl is not None:
+            self.engine._ctl_held = True                 # engine.tune() must not wait for the lines this call holds
+        try:
+            return self.engine.tune(settings)
+        finally:
+            if ctl is not None:
+                self.engine._ctl_held = False
+                ctl.release()
+            self.fifo.release()
+
+    def conv_route_decide(self, req) -> None:
+        """STRATA_CONV_ROUTE=shadow|on (opt-in; Strata PR #5516, serve/conv_router.py): classify this request by
+        traffic shape and, in `on`, retune the engine's prompt_cache before it runs.  Off (the default): returns at
+        once.  A retune that cannot get the FIFO within 1 s is skipped and counted; it never delays the request."""
+        from serve import conv_router
+        cfg = conv_router.config()
+        if cfg["mode"] == "off" or not isinstance(req, dict):
+            return
+        router = self.__dict__.get("conv_router")
+        if router is None:
+            router = self.conv_router = conv_router.Router(cache_on=cfg["cache_on"], batch_after=cfg["batch_after"])
+            self.conv_route_stats = {"switches": 0, "refused": 0, "last": ""}
+            print(f"[strata] conv route: {cfg['mode']} (prompt_cache {router.cache_on}, batch after "
+                  f"{router.batch_after} single-shot requests)", flush=True)
+        decision = router.decide(req.get("messages"), req.get("tools"))
+        if not decision.changed:
+            return
+        if cfg["mode"] == "shadow":
+            if self.conv_route_stats["last"] != str(decision):
+                self.conv_route_stats["last"] = str(decision)
+                print(f"[strata] conv route: would switch to {decision}", flush=True)
+            return
+        try:
+            reply = self.tune({"prompt_cache": decision.wanted_cache}, wait_s=1.0)
+        except (ModelBusy, ValueError, EngineDied) as e:
+            router.revert()                              # the engine still has the previous value
+            self.conv_route_stats["refused"] += 1
+            print(f"[strata] conv route: retune skipped ({type(e).__name__}: {e})", flush=True)
+            return
+        if "prompt_cache" in (reply.get("applied") or {}):
+            self.conv_route_stats["switches"] += 1
+            print(f"[strata] conv route: {decision}", flush=True)
+        else:
+            router.revert()
+            self.conv_route_stats["refused"] += 1
+
     def vram(self, reserve_mib: int | None, device: int | None = None) -> dict:
         """#533, POST /v1/vram: keep `reserve_mib` of VRAM free for other programs (None: the reserve the engine
         started with), applied between requests - a request that is running finishes first (up to wait_s).  Only an
@@ -5820,7 +5933,13 @@ class Service(LoopGuardService):
             return inkling_dialect.finish_prompt(rendered + tail, has_tools=bool(tools), thinking=on)
         effort = kwargs.get("reasoning_effort")
         off = kwargs.get("enable_thinking") is False
-        if not self.effort_end or (not off and effort in (None, "", "xhigh", "high")):
+        # STRATA_TRAILING_REMINDER=1 (opt-in; Ben1078 8b90ab8077): a reminder-only LAST user message goes into the
+        # trailing system turn instead, so the engine checkpoints the conversation in front of it.  Unset: None here,
+        # and everything below runs as before.
+        reminder = _trailing_reminder(messages) if self.effort_end else None
+        if reminder is not None:
+            messages = messages[:-1]
+        if not self.effort_end or (reminder is None and not off and effort in (None, "", "xhigh", "high")):
             return self.template.render(messages, tools=tools, **kwargs)
         base = {k: v for k, v in kwargs.items() if k not in ("reasoning_effort", "enable_thinking")}
         history = self.template.render(messages, tools=tools, add_generation_prompt=False, **base)
@@ -5828,7 +5947,15 @@ class Service(LoopGuardService):
         mine = self.template.render(messages, tools=tools, add_generation_prompt=False, **kwargs)
         if not full.startswith(mine):                  # a template this cannot take apart: rendered as asked
             return full
-        tail = "" if off else EFFORT_TURN.format(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
+        if reminder is None:
+            tail = "" if off else EFFORT_TURN.format(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
+            return history + tail + full[len(mine):]
+        texts = [reminder]
+        if not off and effort not in (None, "", "xhigh", "high"):
+            texts.append(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
+        tail = EFFORT_TURN.format("\n\n".join(texts))
+        if not texts[1:] and not off:
+            history = mine                             # default effort: the history exactly as a default request renders
         return history + tail + full[len(mine):]
 
     def encode_prompt(self, messages, tools, kwargs, store: bool = True) -> list[int]:
@@ -8635,6 +8762,19 @@ def make_handler(svc: Service):
                     except EngineDied as e:
                         self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                     return
+                if path == "/v1/tune" and conv_router_cfg()["tune"]:   # STRATA_TUNE=1 (opt-in; Strata PR #5516)
+                    if not self._own_page("the engine settings can be changed"):
+                        return
+                    settings = req.get("settings")
+                    if not isinstance(settings, dict) or not settings:
+                        raise ValueError("settings: an object of key: value, e.g. {\"spec_min_p\": 0.4}")
+                    try:
+                        self._json(200, svc.tune(settings))
+                    except ModelBusy as e:
+                        self._json(409, {"error": {"type": "busy", "message": str(e)}})
+                    except EngineDied as e:
+                        self._json(503, {"error": {"type": "server_error", "message": str(e)}})
+                    return
                 if path in ("/v1/chat/completions", "/v1/messages", "/v1/responses"):
                     check_model = getattr(svc, "check_model", None)
                     if callable(check_model):
@@ -8644,6 +8784,7 @@ def make_handler(svc: Service):
                                                                  code="model_not_found")
                                        if path == "/v1/responses" else {"error": model_err})
                             return
+                    svc.conv_route_decide(req)               # STRATA_CONV_ROUTE (opt-in): may retune prompt_cache
                     self.record = svc.begin_request(path, req)
                 if path == "/v1/responses":
                     self._responses(req)
