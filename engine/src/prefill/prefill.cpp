@@ -1628,6 +1628,10 @@ struct Prefill::Impl {
     cudaEvent_t cpu_ev[2] = {};   // the GPU's expert work of the last CPU-sharing layer, read once the stream is done
     bool cpu_pend = false;
     double pend_cpu_ms = 0;
+    // STRATA_PREFILL_TIMING (nicejunjie/Strata-rdna3 88686782): the CPU share's thread time and the host's wait for it,
+    // summed over a prompt and printed with the timing lines (diagnostic only; nothing else reads them)
+    double cs_cpu_ms = 0, cs_wait_ms = 0;
+    int64_t cs_rows = 0;
     int64_t pend_n_cpu = 0, pend_n_gpu = 0;
     // ... and whether sharing pays at all (auto): an eligible layer's wall time per non-resident expert, from before
     // its routing sync to its combine (CUDA events, two sets: a layer's start is recorded before the last one's is
@@ -5213,7 +5217,14 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                            m.mixed, m.mixed_bf, m.mixed_h, T, m.cs);
                     }
                 }
+                // STRATA_HC_GATED16=1 (jstamagal/Strata-gfx1030, LEADS.md; opt-in, HIP FP16 prompt path, the same bits):
+                // the up projection's output stays FP16 and gr_mix_r widens it as it reads - T x 10240 values are not
+                // widened in place and read back.  Gemm::kept_f16 says whether the GEMM did so (else the plain read).
+                static const bool hc_gated16 = [] { const char* e = std::getenv("STRATA_HC_GATED16"); return e && e[0] == '1'; }();
+                const bool want_g16 = hc_gated16 && !upmixed && !gr_unfused() && !m.lo16_lo && wu->q8_scale == nullptr;
+                if (want_g16) m.gemm.keep_f16_next();
                 if (!upmixed && !bf16_proj(m.gemm, wu, m.lo16, m.gated, T, su, err, 0, m.lo16_lo, 0, m.cs)) return false;
+                const bool g16 = want_g16 && m.gemm.kept_f16();
                 pt.mark(kPfHcInj, cs);
                 if (!hcd && !bf16_proj(m.gemm, wi, m.xn16, m.inj, T, si, err, 0, m.xn16_lo, ldx != D ? ldx : 0, m.cs, xf16)) return false;
                 pt.mark(kPfHcMix, cs);
@@ -5222,7 +5233,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     gr_mix(m.xn, m.gated, m.mixed, m.mixed_bf, T, m.cs, m.mixed_h, m.mixed_bf_lo);
                 } else {
                     gr_mix_r(m.R, m.grs, (const float*) wn->data, m.gated, m.mixed, m.mixed_bf, T, m.cs, m.mixed_h,
-                             m.mixed_bf_lo);
+                             m.mixed_bf_lo, g16);
                 }
 
                 if (wd_q8.data) {   // the HC GEMMs that read the scratch are enqueued: the next user waits for them
@@ -7660,7 +7671,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     pt.mark(kPfCombine, cs);
                     if (cpu_fut.valid()) {   // set_cpu_pool: the CPU's rows into Dm's tail, row_sd 1 (s_down is in them)
                         if (cpu_share_env() < 0.0) cudaEventRecord(m.cpu_ev[1], m.cs);   // after the GPU's expert work
+                        const auto tcs_w0 = Clock::now();   // STRATA_PREFILL_TIMING (rdna3 88686782): the host's wait
                         if (!cpu_fut.get()) { err = "prefill: a CPU expert has no blob"; return false; }
+                        m.cs_wait_ms += ms_since(tcs_w0);
+                        m.cs_cpu_ms += cpu_ms;
+                        m.cs_rows += rows_cpu;
                         if (cpu_share_env() < 0.0 && n_stream > n_cpu) {
                             m.cpu_pend = true;
                             m.pend_cpu_ms = cpu_ms;
@@ -8061,6 +8076,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
         std::fprintf(stderr, "strata prefill timing: host: chunk setup (PLE rows, the expert stream plan) %.0f ms, "
                              "waiting for each chunk %.0f ms, after each chunk (the draft layer, progress) %.0f ms, "
                              "PLE %.0f ms\n", host_setup_ms, host_sync_ms, host_chunk_ms, stats_.ms_ple);
+        if (m.cs_rows > 0) {   // rdna3 88686782: the CPU share's thread time against the host's wait for it
+            std::fprintf(stderr, "strata prefill timing: CPU share: %lld rows, CPU thread %.0f ms, the host waited %.0f ms for it\n",
+                         (long long) m.cs_rows, m.cs_cpu_ms, m.cs_wait_ms);
+            m.cs_rows = 0; m.cs_cpu_ms = m.cs_wait_ms = 0;
+        }
         if (pe.on) {
             int pd = 0; cudaGetDevice(&pd); cudaSetDevice(pe.dev); cudaStreamSynchronize(m.pp->s); pe.fold(); cudaSetDevice(pd);
             std::string pl;

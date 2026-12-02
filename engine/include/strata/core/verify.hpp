@@ -77,6 +77,12 @@ struct AdaptGate {
         const int32_t b = *peer_hland;
         return a > b ? a : b;
     }
+    /// STRATA_ADAPT_IDLE_COPY (MOD_PLAN.md section 6 item 6): the tier's copies are queued on the host and issued from
+    /// the window's CPU-idle phases.  `pace(pace_user, layer, mode)`: mode 0 issues one slice (the pool has no work
+    /// now: the window's start, after a layer's CPU experts are served), 1 every queued copy of the layers <= `layer`
+    /// (before the gate waits for it), 2 all of them (the window's end).  false: a copy failed.  null: off.
+    bool (*pace)(void* user, int32_t layer, int mode) = nullptr;
+    void* pace_user = nullptr;
 };
 
 class NativeHead;
@@ -128,6 +134,10 @@ public:
     bool prepare(int T, bool& no_vram, std::string& err);
     /// Diagnostics: row `t` of the last window's head logits (n_vocab floats) to the host. Valid after run().
     bool copy_logits(int t, float* host) const;
+    /// A19 (STRATA_HIDDEN_DUMP / STRATA_THINK_PROBE): row `t` of the last window's head input - the final hyper-connection read
+    /// with output_hc_norm, the n_embd floats the LM head reads (head_mixed_) - to the host.  Valid after run(), before the
+    /// next window; on the stage with the head (a layer split asks the last stage).  false: no such row (Metal: not wired).
+    bool copy_head_row(int t, float* host) const;
     int64_t vocab() const { return next_ ? next_->vocab() : n_vocab_; }
     /// #879 GUARD: the first row of the last finished window (run, run_slot_rows, batch_poll, pl_finish) whose head
     /// logits held a NaN or an infinity, else -1; nonfinite_pos() is that row's position.  Every window graph
@@ -845,6 +855,9 @@ private:
     float defer_heavy_ = 0.0f;             ///< the weight in use; 0: no split
     bool defer_below_given_ = false;       ///< STRATA_VERIFY_DEFER_CPU_BELOW was set (the start-up line says so)
     uint32_t* h_pflag_ = nullptr; uint32_t* m_pflag_ = nullptr;   ///< the pool has written the heavy CPU rows (partial flag)
+    // MOD_PLAN A44 (STRATA_BANDIT=top with STRATA_VERIFY_DEFER_CPU_TOP and the heavy split): the window's rank guard, staged by
+    // stage_inputs (defer_top_now()) and read by the graph's copy_rows_by_weight at run time; null otherwise
+    int32_t* h_top_ = nullptr; int32_t* m_top_ = nullptr;
     static void raise_partial(void* ctx);  ///< the pool's partial hook
     bool heavy_layer(int T, int64_t l) const;   ///< post(l) waits for the partial flag (the host's side of record_window's `heavy && deferred(l)`)
     bool defer_ok(int T, std::string* why) const;   ///< the T-token window may be captured with deferral
@@ -860,6 +873,9 @@ private:
 
     // device
     void* arena_ = nullptr;
+    // STRATA_HEAD_WIDE=1 (kernels/head_wide.hpp; jstamagal/Strata-gfx1030 ef00764552): the head, the greedy pick and the
+    // non-finite flag in two launches
+    void* head_wide_scratch_ = nullptr;        ///< the workgroups' picks (its own allocation; null: off)
     int32_t *tok_ = nullptr, *step_ = nullptr, *pos_ = nullptr, *commit_ = nullptr;
     float *ple_ = nullptr, *emb_ = nullptr, *R_ = nullptr, *mixed_ = nullptr, *bo_ = nullptr;
     float *inj_ = nullptr, *inj2_ = nullptr, *lo_ = nullptr, *rs_ = nullptr, *xn_ = nullptr;

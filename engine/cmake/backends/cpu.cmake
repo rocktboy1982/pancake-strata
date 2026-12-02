@@ -547,6 +547,11 @@ macro(strata_cpu_native_experts)
     # 0.1.63: STRATA_POOL_DEP is on by default; =0 (the way back to the two-phase batch) is the same bits
     add_test(NAME pool_determinism_dep_off COMMAND ${CMAKE_COMMAND} -E env STRATA_POOL_DEP=0 $<TARGET_FILE:pool_determinism> --reps 5)
     set_tests_properties(pool_determinism_dep_off PROPERTIES TIMEOUT 900)
+    # STRATA_POOL_PREREAD (group J): the pre-read post bookkeeping, the claim of every chunk, a real job unchanged
+    add_executable(pool_preread_test src/kernels/cpu/pool_preread_test.cpp)
+    target_link_libraries(pool_preread_test PRIVATE strata_kernels_cpu)
+    add_test(NAME pool_preread_test COMMAND pool_preread_test)
+    set_tests_properties(pool_preread_test PROPERTIES TIMEOUT 120)
     add_executable(pool_tasks_test src/kernels/cpu/pool_tasks_test.cpp)
     target_link_libraries(pool_tasks_test PRIVATE strata_kernels_cpu)
     add_test(NAME pool_tasks_test COMMAND pool_tasks_test)

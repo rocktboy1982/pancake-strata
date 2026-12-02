@@ -22,7 +22,8 @@ void gr_norm_rs(const float* R, const float* w_norm, float eps, float* rs, uint1
                 uint16_t* xn16_lo = nullptr, int64_t ldx = 0, bool f16img = false);   // ldx: xn16's token stride (0 = 10240)
 /// gr_mix with xn recomputed from R, rs and w_norm exactly as gr_norm computes it (the same bits).
 void gr_mix_r(const float* R, const float* rs, const float* w_norm, const float* gated, float* mixed, uint16_t* mixed16,
-              int64_t T, void* stream, uint16_t* mixed_h = nullptr, uint16_t* mixed16_lo = nullptr);
+              int64_t T, void* stream, uint16_t* mixed_h = nullptr, uint16_t* mixed16_lo = nullptr,
+              bool g_f16 = false);   // g_f16 (STRATA_HC_GATED16, HIP): `gated` holds the FP16-out GEMM's unwidened halves
 /// F-2: gr_write, then gr_norm_rs of the next half (its norm weights) over the rows just written - the same bits as
 /// the two calls, without reading R back.
 /// S23 (opt-in STRATA_HC_UPMIX=1): the up projection (lo16 x w_up^T, BF16, FP32 accumulate) with gr_mix_r as its
@@ -68,6 +69,13 @@ void gdn_recurrence(float* state, const float* h, const float* gate, const float
                     int64_t ld16 = 0);   // ld16: y16's row stride (0 = 6144; S23 STRATA_PF_PAD pads it)
 /// LEADS.md Part S S5: launches of the STRATA_GDN_WMMA_PREFILL=1 chunk-32 kernels (gfx11) in this process; stays 0 on every default path (tests/hip/gdn_chunked.cpp --default).
 unsigned long long gdn_wmma_ck_launches();
+/// LEADS.md Part O O6 (STRATA_GDN_SNAP_IN_CHUNK, coded, not wired into the prompt loop): `gdn_recurrence_cols` is the pipelined column-split recurrence alone
+/// (state, FP32 output y, no norm); `gdn_recurrence_snapshots` is the same arithmetic that also copies the state after the tokens `snap_pos[k]` (device
+/// pointer, strictly ascending, each in [1, T]) into `snap_out + k * gdn_snapshot_state_floats()`; bit for bit the state of a run of that many tokens.
+void gdn_recurrence_cols(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T, void* stream);
+void gdn_recurrence_snapshots(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T,
+                              const int64_t* snap_pos, int n_snap, float* snap_out, void* stream);
+int64_t gdn_snapshot_state_floats();
 /// The kernels behind gdn_recurrence, for the parity test: 0 = the column-split kernels + the norm kernel (or the
 /// one-block-per-head kernel under STRATA_GDN_REC_HEADS), 1 = four lanes per column (no barrier per token) + the grid-stride norm, 2 = the
 /// one-block-per-head kernel (its fused norm rounds differently).  0 and 1 give the same bits.  On HIP, 0 and 1 run the opt-in

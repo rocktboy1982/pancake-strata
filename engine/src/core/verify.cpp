@@ -12,6 +12,9 @@
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/device_hits_plan.hpp"
 #include "strata/kernels/gfx_arch.hpp"
+#include "strata/kernels/head_wide.hpp"
+#include "strata/kernels/head_shortlist.hpp"
+#include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 #include "strata/core/pending_cuda_error.hpp"
@@ -20,6 +23,7 @@
 #include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
+#include "strata/core/epoch_bandit.hpp"   // MOD_PLAN A44: bandit_requested
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
 #include "strata/core/cu_mask.hpp"        // STRATA_AUX_CU_MASK (LEADS.md Part T T17)
 #include "strata/core/window_evict.hpp"
@@ -134,6 +138,17 @@ constexpr float EPS = 1e-6f;
 using Clock = std::chrono::steady_clock;
 double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
 const bool g_dbg = std::getenv("STRATA_VERIFY_DEBUG") != nullptr;
+// MOD_PLAN.md section 6 item 38, STRATA_HEAD_SHORTLIST=<file.shl> (opt-in, LOSSY, read once): the greedy pick (and any sample) is
+// taken over the rows of the best clusters only (head_shortlist.hpp); the wide head pick is off while it is set.
+inline const char* head_shortlist_path() {
+    static const char* v = [] { const char* e = std::getenv("STRATA_HEAD_SHORTLIST"); return (e != nullptr && e[0] != 0) ? e : nullptr; }();
+    return v;
+}
+struct HeadShortlistDev {   // the table on the device, made once by the last stage's verifier
+    int32_t* cluster = nullptr; float* centre = nullptr; float* scratch = nullptr;
+    int k = 0, n_keep = 0; bool ready = false, failed = false;
+};
+static HeadShortlistDev g_shl;
 inline bool g_lfuse() { static const bool on = [] { const char* v = std::getenv("STRATA_LFUSE"); return v != nullptr && v[0] == '1'; }(); return on; }
 // STRATA_ROUTE_RESIDENT=<margin logits> (+ STRATA_ROUTE_RESIDENT_RANKS=lo-hi, default 6-9): residency-biased routing.
 struct RouteResidentCfg;
@@ -628,18 +643,6 @@ bool native_of(const WeightRef* w, const std::string& name, std::string& err) {
 }  // namespace
 
 namespace {
-// MOD_PLAN.md section 6 item 38, STRATA_HEAD_SHORTLIST=<file.shl> (opt-in, LOSSY, read once): the greedy pick (and any sample) is
-// taken over the rows of the best clusters only (head_shortlist.hpp): the REFERENCE form (full head GEMV, then the logits outside
-// the kept clusters set to -inf).  STRATA_HEAD_SHORTLIST_GATHER (the gathered IQ4_XS head) needs the head_fmt kernels, which are not on dev.
-inline const char* head_shortlist_path() {
-    static const char* v = [] { const char* e = std::getenv("STRATA_HEAD_SHORTLIST"); return (e != nullptr && e[0] != '\0') ? e : nullptr; }();
-    return v;
-}
-struct HeadShortlistDev {   // the table on the device, made once by the last stage's verifier
-    int32_t* cluster = nullptr; float* centre = nullptr; float* scratch = nullptr;
-    int k = 0, n_keep = 0; bool ready = false, failed = false;
-};
-HeadShortlistDev g_shl;
 std::atomic<const Verifier*> g_diag_verifier{nullptr};
 void diag_active_verifier(std::FILE* f) {
     if (const Verifier* v = g_diag_verifier.load()) v->diag(f);
@@ -876,7 +879,7 @@ Verifier::~Verifier() {
     if (warm_fork_) cudaEventDestroy(warm_fork_);
     if (warm_join_) cudaEventDestroy(warm_join_);
     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
-                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_, h_ysum_, h_xflag_, h_xfell_};
+                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_, h_top_, h_ysum_, h_xflag_, h_xfell_};
     for (void* h : hosts)
         if (h) cudaFreeHost(h);
 }
@@ -1233,10 +1236,14 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
               mapped(T * K * N * 4, (void**) &h_ymiss_, (void**) &m_ymiss_) &&
               (!defer_finite_ || mapped(64, (void**) &h_dfin_, (void**) &m_dfin_)) &&   // STRATA_VERIFY_DEFER_CHECK=1 only
               (defer_heavy_ <= 0.0f || mapped(64, (void**) &h_pflag_, (void**) &m_pflag_)) &&   // STRATA_VERIFY_DEFER_CPU_BELOW only
+              // MOD_PLAN A44: the rank guard's mapped word, only when STRATA_BANDIT may move it
+              (defer_heavy_ <= 0.0f || strata::core::defer_top() <= 0 || !strata::core::bandit_requested(strata::core::kBanditTop) ||
+               mapped(64, (void**) &h_top_, (void**) &m_top_)) &&
               (!xr_env_on() || (mapped(T * N * 4, (void**) &h_ysum_, (void**) &m_ysum_) && mapped(64, (void**) &h_xflag_, (void**) &m_xflag_) &&
                                 mapped(64, (void**) &h_xfell_, (void**) &m_xfell_)));
     if (!ok) { err = "verify: mapped staging allocation failed " + strata::core::pin_exhausted_hint(); return false; }
     if (h_mk_stall_ != nullptr) *h_mk_stall_ = 0u;
+    if (h_top_ != nullptr) *(volatile int32_t*) h_top_ = strata::core::defer_top();   // (A44: as captured, until a window stages it)
     if (g_megakernel() && mk_counters_ == nullptr) mk_counters_ = strata::kernels::mk_counters_alloc();
     if (const char* wd = std::getenv("STRATA_IC_WARM_DEFER"); wd != nullptr && std::atoi(wd) > 0) {
         const char* wm0 = std::getenv("STRATA_IC_WARM_MB");
@@ -1468,12 +1475,10 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         return false;
     }
     cudaMemset(arena_, 0, count.used);
-    // STRATA_HEAD_WIDE=1 (opt-in, the last stage only; jstamagal/Strata-gfx1030 ef00764552, LEADS.md "gfx1030 decode"): its own
-    // small allocation, so the arena above is the same bytes with it off.  A failed allocation leaves the switch off for this
-    // verifier.
-    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_wide_scratch_ == nullptr &&
-        strata::kernels::head_wide_enabled() &&
-        strata::kernels::head_wide_supported(head_->type(), (int) N, (int) n_vocab_, 1)) {
+    // STRATA_HEAD_WIDE=1 (opt-in, the last stage only; jstamagal/Strata-gfx1030 ef00764552): its own small allocation, so the
+    // arena above is the same bytes with it off.  A failed allocation leaves the switch off for this verifier.
+    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_wide_scratch_ == nullptr && head_shortlist_path() == nullptr &&
+        strata::kernels::head_wide_enabled() && strata::kernels::head_wide_supported(head_->type(), (int) N, (int) n_vocab_, 1)) {
         if (cudaMalloc(&head_wide_scratch_, strata::kernels::head_wide_scratch_bytes()) != cudaSuccess) {
             (void) cudaGetLastError();
             head_wide_scratch_ = nullptr;
@@ -1732,6 +1737,12 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
     else if (strata::core::defer_top() > 0)
         std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=%d ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check with a "
                              "weight below 1)\n", strata::core::defer_top());
+    if (h_top_ != nullptr) {   // MOD_PLAN A44: the serve loop's epoch bandit may turn the rank guard on or off between windows
+        strata::core::live_knobs().top_word.store(true, std::memory_order_relaxed);
+        std::fprintf(stderr, "strata verify: STRATA_BANDIT=top: the window graphs read the rank guard from a mapped word staged with "
+                             "each window (lossy, small: the bandit decides which windows keep top %d on time)\n",
+                     strata::core::defer_top());
+    }
     if (defer_ && defer_heavy_ > 0.0f && strata::core::defer_fold_width() > 0)
         std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_FOLD=%d: a layer with heavy CPU rows and at most %d light expert(s) "
                              "runs them in one pool pass (the same rows join late)\n", strata::core::defer_fold_width(), strata::core::defer_fold_width());
@@ -1866,7 +1877,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #if !defined(STRATA_GPU_METAL)
         if (heavy)   // the light rows (the heavy ones are in layer dl's combine already)
             copy_rows_by_weight(def_parts_, ym, (int64_t) n * K, N, pl + 4 + MT * K + 1, pl + 1, w_ + tb * K, defer_heavy_, false, cs,
-                                (int) K, heavy_top);
+                                (int) K, heavy_top, m_top_);
         else
 #endif
         copy_rows_from_mapped(def_parts_, ym, (int64_t) n * K, N, pl + 4 + MT * K + 1, pl + 1, cs);
@@ -3425,7 +3436,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #if !defined(STRATA_GPU_METAL)
                 if (heavy)
                     copy_rows_by_weight(parts_out, m_ymiss_ + (size_t) tb * K * N, (int64_t) n * K, N, p_dst, p_counts + 1, w_ + tb * K,
-                                        defer_heavy_, true, cs, (int) K, heavy_top);
+                                        defer_heavy_, true, cs, (int) K, heavy_top, m_top_);
                 else
                     fill_zero(parts_out, (long long) n * K * N, cs);
 #endif
@@ -3709,9 +3720,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
       }   // the head's column chunks
         // STRATA_HEAD_SHORTLIST (opt-in, LOSSY): the window's logits outside each column's best clusters become -inf, so the pick
-        // and the margins below read the shortlist; head_mixed_ is the head's input.  Only where the logits are materialized
-        // (not the bit-plane or the split head, whose picks never write them).
-        if (g_shl.ready && head_ != nullptr && head_->loaded() && !head_bitplane_used_ &&
+        // and the margins below read the shortlist; head_mixed_ is the head's input (the wide pick is off with it).  Only where the
+        // logits are materialized (not the bit-plane or the split head, whose picks never write them).
+        if (g_shl.ready && head_ != nullptr && head_->loaded() && !head_wide_win && !head_bitplane_used_ &&
             !(head_->is_split() && T <= head_->max_split_t())) {
             try {
                 for (int c0 = 0; c0 < T; c0 += strata::kernels::kHeadShortlistMaxCols) {
@@ -4274,6 +4285,11 @@ void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
     if (herr_h_ != nullptr) *(volatile uint32_t*) herr_h_ = 0;
     if (hdrop_h_ != nullptr) *(volatile uint32_t*) hdrop_h_ = (g_test_drop > 0 && windows + 1 == g_test_drop) ? 1u : 0u;
     if (h_pflag_ != nullptr) *(volatile uint32_t*) h_pflag_ = 0;   // STRATA_VERIFY_DEFER_CPU_BELOW: the partial flag starts the window at 0
+    if (h_top_ != nullptr) {   // MOD_PLAN A44 (STRATA_BANDIT=top): this window's rank guard, one value for the GPU and the pool
+        const int top = strata::core::defer_top_now();
+        *(volatile int32_t*) h_top_ = top;
+        sink_.top = top;
+    }
     if (h_dfin_ != nullptr)   // STRATA_VERIFY_DEFER_CHECK=1: the window's record starts empty (the graph copies it to the card first)
         for (int i = 0; i < strata::core::defer_fold::kFinWords; ++i) ((volatile int32_t*) h_dfin_)[i] = 0;
     std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -4349,6 +4365,11 @@ void Verifier::accumulate_profile_inner(const unsigned long long* stamps) {
 // 0.1.43 (STRATA_ADAPT_OVERLAP): hold the host until the adaptive tier's copies up to `layer` have landed.  The wait
 // is a spin on an atomic the copy stream's host functions raise (no driver call here); 20 s is the window's own limit.
 bool Verifier::adapt_gate_wait(int32_t layer, std::string& err) {
+    // STRATA_ADAPT_IDLE_COPY (MOD_PLAN.md section 6 item 6): the copies this wait needs go out now if still queued
+    if (adapt_gate_->pace != nullptr && !adapt_gate_->pace(adapt_gate_->pace_user, layer, 1)) {
+        err = "verify: the adaptive tier's copy failed (STRATA_ADAPT_IDLE_COPY)" + released_note(release_gpu_waits(5000));
+        return false;
+    }
     const Clock::time_point t0 = Clock::now();
     uint32_t spins = 0;
     // each tier's counter climbs to the last layer it swaps this round, so an all-layers wait asks for that layer
@@ -4730,6 +4751,16 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
     const int G = groups_[T] > 0 ? groups_[T] : 1;
     const int gtb[2] = {0, (T + 1) / 2}, gte[2] = {G == 2 ? (T + 1) / 2 : T, T};
     const int64_t steps = (le_ - lb_) * G;
+    // STRATA_ADAPT_IDLE_COPY (MOD_PLAN.md section 6 item 6): the adaptive tier's queued copies go out in slices where the
+    // pool has no work - now (the GPU runs the first layer's mixer) and after each layer's CPU experts are served (the
+    // combine, then the next layer's attention / GDN mixer up to its doorbell).  Off (no pace): nothing is called.
+    const bool idle_pace = adapt_gate_ != nullptr && adapt_gate_->pace != nullptr;
+    auto pace_slice = [&](int64_t layer) -> bool {
+        if (adapt_gate_->pace(adapt_gate_->pace_user, (int32_t) layer, 0)) return true;
+        err = "verify: the adaptive tier's copy failed (STRATA_ADAPT_IDLE_COPY)" + released_note(release_gpu_waits(5000));
+        return false;
+    };
+    if (idle_pace && !ar_on() && !pace_slice(lb_)) return false;
     if (ar_on() && !test_stall) {
         if (flag_raised) {
             // up before the launch (early_ple_flag_mode)
@@ -4892,9 +4923,16 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         if (h_pflag_ != nullptr) raise_flag(h_pflag_, want);   // STRATA_VERIFY_DEFER_CPU_BELOW: (the pool raised it if it split)
         if (!(test_stall && k + 1 == steps)) *flag = want;
         if (!(test_stall && k + 1 == steps)) xr_reduce(T, grp, tb, n, want);   // STRATA_CPU_REDUCE_MISS (a no-op unless this group's graph takes the summed combine)
+        // STRATA_ADAPT_IDLE_COPY: the layer's CPU experts are done; the next doorbell is the next layer's (see pace_slice)
+        if (idle_pace && grp == G - 1 && k + 1 < steps && !pace_slice(l + 1)) return false;
         if (h_bal_ != nullptr) bal_p_[(size_t) ((k / G) * 2 + grp)] = ms_since(b);
         ms_wait += std::chrono::duration<double, std::milli>(b - a).count();
         ms_pool += ms_since(b);
+    }
+    // STRATA_ADAPT_IDLE_COPY: whatever is still queued (the last landing signals, adapt_ev's record) goes out now
+    if (idle_pace && !adapt_gate_->pace(adapt_gate_->pace_user, (int32_t) g.n_layers, 2)) {
+        err = "verify: the adaptive tier's copy failed (STRATA_ADAPT_IDLE_COPY)" + released_note(release_gpu_waits(5000));
+        return false;
     }
     // (#646 staged the next stage's inputs here; 0.1.39b keeps the layer split's order: each stage stages its own)
     if (chain) {
@@ -5054,6 +5092,42 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
                     said = true;
                     std::fprintf(stderr, "strata verify: STRATA_LOGITS_DUMP copy failed: %s\n", cudaGetErrorString(le));
                     (void) cudaGetLastError();
+                }
+            }
+        }
+    }
+    // STRATA_HEAD_DUMP=<path> (debug tap, off by default, MOD_PLAN section 6 item 46): the window's final hidden rows (the
+    // head's input, head_mixed_, T rows of n_embd floats) after the window, for tools/pancake/head_bound.py.  Written like
+    // STRATA_LOGITS_DUMP (the stream is synchronised above): "HDMP", u32 version 1, u32 n_embd, u32 n_vocab, then per window
+    // {u32 T, i64 pos0, T * n_embd f32}.  STRATA_HEAD_DUMP_MAX_ROWS=<n> (default 20000) stops it after n rows.  Nothing
+    // else changes: a plain copy after the picks, no effect on the output.
+    static const char* const g_head_dump = std::getenv("STRATA_HEAD_DUMP");
+    if (g_head_dump != nullptr && g_head_dump[0] != '\0' && head_mixed_ != nullptr && head_sampling_) {
+        static std::FILE* hf = std::fopen(g_head_dump, "wb");
+        static int64_t hrows = 0;
+        static const int64_t hmax = [] { const char* e = std::getenv("STRATA_HEAD_DUMP_MAX_ROWS"); const long long n = e != nullptr ? std::atoll(e) : 0; return n > 0 ? (int64_t) n : (int64_t) 20000; }();
+        const int64_t hn = g_->n_embd;
+        if (hf != nullptr && hrows < hmax) {
+            static bool hdr = false;
+            if (!hdr) {
+                const uint32_t h4[4] = {0x504D4448u /*"HDMP"*/, 1u, (uint32_t) hn, (uint32_t) n_vocab_};
+                std::fwrite(h4, sizeof h4, 1, hf);
+                hdr = true;
+            }
+            std::vector<float> hh((size_t) T * (size_t) hn);
+            if (cudaMemcpy(hh.data(), head_mixed_, hh.size() * sizeof(float), cudaMemcpyDeviceToHost) == cudaSuccess) {
+                const uint32_t tt = (uint32_t) T;
+                const int64_t hpos = pos0;
+                std::fwrite(&tt, sizeof tt, 1, hf);
+                std::fwrite(&hpos, sizeof hpos, 1, hf);
+                std::fwrite(hh.data(), sizeof(float), hh.size(), hf);
+                std::fflush(hf);
+                hrows += T;
+            } else {
+                static bool said = false;
+                if (!said) {
+                    said = true;
+                    std::fprintf(stderr, "strata verify: STRATA_HEAD_DUMP copy failed: %s\n", cudaGetErrorString(cudaGetLastError()));
                 }
             }
         }
@@ -6709,6 +6783,18 @@ bool Verifier::copy_logits(int t, float* host) const {
     ensure_full_logits(last_t_, true);
     return cudaMemcpy(host, head_logits_ + (size_t) t * (size_t) n_vocab_, (size_t) n_vocab_ * sizeof(float),
                       cudaMemcpyDeviceToHost) == cudaSuccess;
+}
+
+bool Verifier::copy_head_row(int t, float* host) const {
+#if defined(STRATA_GPU_METAL)
+    (void) t; (void) host;
+    return false;   // A19: the Metal window keeps its head input inside metal_engine (not wired)
+#else
+    if (next_ != nullptr) return next_->copy_head_row(t, host);   // a layer split: the head is on the last stage
+    if (head_mixed_ == nullptr || host == nullptr || g_ == nullptr || t < 0 || t >= max_t_) return false;
+    const size_t n = (size_t) g_->n_embd;
+    return cudaMemcpy(host, head_mixed_ + (size_t) t * n, n * sizeof(float), cudaMemcpyDeviceToHost) == cudaSuccess;
+#endif
 }
 
 

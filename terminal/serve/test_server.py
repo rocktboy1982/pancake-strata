@@ -3353,6 +3353,17 @@ class CancelledRead(unittest.TestCase):
         StrataEngine._parse_done(e, "DONE 0 98179 17565.0 0.0 cancel 0 0 0 0 0 0 0 0.0")
         self.assertNotIn("prompt_read", e.last)
 
+    def test_parse_done_bandit_field(self):
+        """MOD_PLAN A44: with STRATA_BANDIT the engine appends bandit=<type>:<arm>*<windows>,... (a string); without it the
+        line has no such field and the record no such key."""
+        e = SimpleNamespace()
+        StrataEngine._parse_done(e, "DONE 5 12000 900.0 80.0 stop 3 4 0 7 9 0 0 0.0 12000 2 chunk=1536 "
+                                    "experts_streamed=0 bandit=chat:off*12,top*30/copy:top+kmiss*41")
+        self.assertEqual(e.last["bandit"], "chat:off*12,top*30/copy:top+kmiss*41")
+        self.assertEqual(e.last["chunk"], 1536)
+        StrataEngine._parse_done(e, "DONE 5 12000 900.0 80.0 stop 3 4 0 7 9 0 0 0.0 12000 2 chunk=1536 experts_streamed=0")
+        self.assertNotIn("bandit", e.last)
+
     def test_parse_done_chunk_fields(self):
         """The prompt's first chunk and its streamed expert blobs come as key=value fields after the positional ones,
         with or without the five --lookup-chain fields; an older line has neither."""

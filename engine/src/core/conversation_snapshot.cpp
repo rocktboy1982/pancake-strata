@@ -512,6 +512,11 @@ void parallel_host_memcpy(const std::vector<HostCopySpan>& spans) {
     }
     pool->run(chunks);
 }
+
+// The session's own QSA states by owned index (the same carve as conversation_state.cpp's `owned`).
+const QsaState& session_qsa(const SessionState& ss, size_t j) {
+    return ss.qsa_states[(size_t) ss.qsa_ord0 + j];
+}
 } // namespace
 
 bool conversation_kv_capture_bytes(const ConversationKv& image, const QsaState& st, const ModelGeometry& g,

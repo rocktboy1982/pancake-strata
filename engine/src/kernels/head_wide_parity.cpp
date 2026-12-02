@@ -3,7 +3,7 @@
 // logits_nonfinite_rows.  Synthetic Q6_K rows of random bytes, with duplicated rows (ties), an all-zero column, a
 // column of tiny values, and (second pass) blocks whose scale is infinite or NaN.  Several grids and row counts,
 // among them counts that are not multiples of the grid.  Run it with and without STRATA_TSUM=1.  Then STRATA_HEAD_SAMPLE's
-// staged sampler against sample_tokens.  Ported with the kernels from jstamagal/Strata-gfx1030 ef00764552 (LEADS.md
+// (the staged sampler half is left out: STRATA_HEAD_SAMPLE was screened DROP). Ported with the kernels from jstamagal/Strata-gfx1030 ef00764552 (LEADS.md
 // "gfx1030 decode").  Exit 77 (skip): no GPU, or head_wide not built for this target (CUDA, gfx906).  GPU, synthetic.
 #include "strata/kernels/head_wide.hpp"
 #include "strata/kernels/native_mmvq.hpp"

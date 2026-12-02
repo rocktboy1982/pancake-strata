@@ -363,12 +363,14 @@ from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, T
 from serve import agent_loop  # noqa: E402
 from serve import context_dedup  # noqa: E402  (group E3: ported from ContextPilot, Apache-2.0; lossy opt-in, default off)
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
+from serve import rumination  # noqa: E402  (pancake item 34 / A20: 5-gram repetition rate and top-K entropy of the thinking)
 from serve import knob_trial  # noqa: E402  (STRATA_KNOB_TRIAL=1: MOD_PLAN item 36, per-request knob trial; default off)
 from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, loop_guard_setting  # noqa: E402,F401
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
 from serve import lifeline  # noqa: E402
 from serve.prompt_normalize import normalize_prompt_newlines, prompt_nl_normalize_enabled  # noqa: E402
 from serve import prompt_kind  # noqa: E402  (STRATA_THINKING_POLICY, opt-in)
+from serve.conv_router import config as conv_router_cfg  # noqa: E402
 from serve import prefill_warm  # noqa: E402  (STRATA_PREFILL_TYPING, opt-in; LEADS.md Part Q1)
 from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
 from serve import responses as responses_api  # noqa: E402
@@ -376,6 +378,27 @@ from serve.responses import ResponsesError, error_body as responses_error_body  
 from serve import images as images_api  # noqa: E402
 from serve import req_timeline as req_tl  # noqa: E402  (STRATA_REQ_TIMELINE=1: one timeline line per request, default off)
 from serve import gen_line as gen_line_api  # noqa: E402  (STRATA_GEN_LINE_CACHE=1: the GEN line's id text reuses an earlier prompt's, default off)
+
+
+def _trailing_reminder(messages):
+    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
+    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
+    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
+    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
+    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
+    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
+        return None
+    last = messages[-1]
+    if not isinstance(last, dict) or last.get("role") != "user":
+        return None
+    c = last.get("content")
+    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
+        c = "".join(x.get("text") or "" for x in c)
+    if not isinstance(c, str) or "<system-reminder>" not in c:
+        return None
+    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
+        return None
+    return c.strip()
 
 
 def popen(what: str, args: list, role: str = "engine", **kw):
@@ -1400,6 +1423,8 @@ class StrataEngine:
                     self.last[key] = int(value)
                 except ValueError:
                     pass
+            elif eq and key == "bandit":              # MOD_PLAN A44 (STRATA_BANDIT only): windows by type and arm
+                self.last[key] = value
 
     @contextlib.contextmanager
     def _exclusive_control(self):
@@ -1474,6 +1499,37 @@ class StrataEngine:
         """Send a VRAM, SLEEP or WAKE line and read the engine's VRAM answer (the VRAM path, `_vram`)."""
         return self._vram(None, timeout, None, command=command)
 
+    def tune(self, settings: dict, timeout: float = 60.0) -> dict:
+        """STRATA_TUNE / STRATA_CONV_ROUTE (opt-in; Strata PR #5516, serve/conv_router.py): `TUNE k=v ...` between
+        requests (the caller holds the service's FIFO, as for vram()).  -> {"applied": {...}, "refused": [...]};
+        ValueError on ERR, EngineDied when the engine is gone or silent."""
+        from serve import conv_router
+        line_out = conv_router.tune_line(settings)
+        with self._exclusive_control():
+            if not self.alive():
+                raise EngineDied("the engine is not running")
+            try:
+                with (getattr(self, "wlock", None) or contextlib.nullcontext()):
+                    self.proc.stdin.write(line_out + "\n")
+                    self.proc.stdin.flush()
+            except (OSError, ValueError, AttributeError):
+                raise EngineDied("the engine ended before the TUNE command") from None
+            deadline = time.time() + timeout
+            while True:
+                try:
+                    line = self.lines.get(timeout=max(0.1, deadline - time.time()))
+                except queue.Empty:
+                    raise EngineDied("the engine did not answer the TUNE command") from None
+                if line is None:
+                    raise EngineDied("the engine ended")
+                line = line.strip()
+                if line.startswith("ERR"):
+                    raise ValueError(line[4:].strip() or "the engine refused the TUNE command")
+                if line.startswith("TUNED"):
+                    return conv_router.parse_tuned(line)
+                if time.time() > deadline:
+                    raise EngineDied("the engine did not answer the TUNE command")
+
     def _vram(self, reserve_mib: int | None, timeout: float = 120.0, device: int | None = None,
               command: str | None = None) -> dict:
         """#533: `VRAM <reserve_mib>` between requests (the caller holds the service's FIFO): the engine shrinks its
@@ -1488,7 +1544,7 @@ class StrataEngine:
         what = cmd.split()[0]                            # VRAM, or SLEEP / WAKE (B74, --idle-sleep): the same path
         try:                                             # a pipe that is gone (or a close() on another thread) is the engine ending, not a 500
             with (getattr(self, "wlock", None) or contextlib.nullcontext()):
-                self.proc.stdin.write(cmd + "\n")
+                self.proc.stdin.write(command + "\n")
                 self.proc.stdin.flush()
         except (OSError, ValueError, AttributeError):
             raise EngineDied(f"the engine ended before the {what} command") from None
@@ -2931,6 +2987,7 @@ class StrataEngine:
         # lp_lines.  Not asked for = the deque stays empty and nothing on this path changes.
         want_lp = top_logprobs(sampling or {}) is not None
         self.lp_lines = LPLines(cancel)
+        self.think_probe_hit = None      # A19: (thinking tokens, score) of this pass's TPROBE line (engine STRATA_THINK_PROBE)
         carry = NO_LINE                  # a line read for a token's LP line, held until it is used
         # an image request takes the same sampling keys as text (#75: it used to decode greedily whatever was asked)
         rf = (sampling or {}).get("_reply_from")         # the loop guard's penalty in a continued pass: the window counts
@@ -3028,6 +3085,12 @@ class StrataEngine:
                             self.lp_lines.append((t, carry))
                             carry = NO_LINE
                     yield t
+                elif line.startswith("TPROBE "):          # A19 (lossy, the engine's opt-in STRATA_THINK_PROBE): close the thinking
+                    f = line.split()
+                    try:
+                        self.think_probe_hit = (int(f[1]), float(f[2]))
+                    except (IndexError, ValueError):
+                        pass
                 elif line.startswith("PP "):
                     f = line.split()
                     if len(f) >= 3 and f[1].isdigit() and f[2].isdigit():
@@ -4564,25 +4627,6 @@ INKLING_REWRAP_BUDGET = 512
 INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the model's text turn (finish_prompt's, the empty-reply retry's)
 
 
-def _trailing_reminder(messages):
-    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
-    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
-    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
-    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
-    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
-    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
-        return None
-    last = messages[-1]
-    if not isinstance(last, dict) or last.get("role") != "user":
-        return None
-    c = last.get("content")
-    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
-        c = "".join(x.get("text") or "" for x in c)
-    if not isinstance(c, str) or "<system-reminder>" not in c:
-        return None
-    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
-        return None
-    return c.strip()
 KNOB_TRIAL = knob_trial.from_env(os.environ)   # None unless STRATA_KNOB_TRIAL=1: then nothing below changes
 
 
@@ -4722,6 +4766,15 @@ class Service(LoopGuardService):
         self.reasoning_budget_tokens = 0                 # #123: the config's default thinking budget (0: none)
         self.reasoning_budget_by_effort = {}             # group E3 (opt-in): {level: budget} for requests without a budget of their own
         self.reasoning_budget_grace = 0                  # Maya #613 (opt-in): the budget closes at a sentence's or line's end, this many tokens at most later
+        # pancake item 34 (serve/rumination.py): the thinking's rolling 5-gram repetition rate is measured always (per
+        # request max/mean in done, the history, the turn log and /metrics); "rumination_close" (opt-in) closes the
+        # thinking with the soft budget's wrap-up when it stays high.  None: no close.
+        self.rumination_close = None
+        self.rumination_counts = {"measured": 0, "closed": 0, "probe_closed": 0}
+        # A20 (opt-in, the config's "rumination_entropy": K): the engine prints the top-K logprobs of every thinking
+        # token and the request's top-K entropy (mean, lowest rolling mean) goes to the history and the turn log; it is
+        # the second signal of "rumination_close" ("entropy_below").  The engine's logprobs path costs decode speed.
+        self.rumination_entropy = None
         self.repeat_stop_tokens = REPEAT_STOP_TOKENS     # #606: one token this many times in a row ends a reply (0: off)
         self.init_loop_guard(THINK_END)                  # serve/loop_guard.py (server_parts/loop_guard_api.py)
         self.anthropic_think_unasked = True               # #278: "anthropic_thinking": "on_request" -> False
@@ -5471,6 +5524,66 @@ class Service(LoopGuardService):
 
     vram_wait_s = 300.0                                  # #533: how long POST /v1/vram waits for a running request
 
+    def tune(self, settings: dict, wait_s: float = 5.0) -> dict:
+        """STRATA_TUNE=1 POST /v1/tune and STRATA_CONV_ROUTE (opt-in; Strata PR #5516): change settings of the RUNNING
+        engine between requests (no restart, no reload, no session reset).  ModelBusy when the FIFO (and on --batch
+        the engine's control lines) stay taken for `wait_s`."""
+        if not hasattr(self.engine, "tune"):
+            raise ValueError("this engine cannot retune in place")
+        if not self.loaded():
+            raise ValueError("the model is not loaded")
+        if not self.fifo.acquire(timeout=wait_s):
+            raise ModelBusy("a request is still running; try again when it has finished")
+        ctl = getattr(self.engine, "ctl", None) if getattr(self.engine, "batch", 0) else None
+        if ctl is not None and not ctl.acquire(timeout=wait_s):
+            self.fifo.release()
+            raise ModelBusy("a request is still running; try again when it has finished")
+        if ctl is not None:
+            self.engine._ctl_held = True                 # engine.tune() must not wait for the lines this call holds
+        try:
+            return self.engine.tune(settings)
+        finally:
+            if ctl is not None:
+                self.engine._ctl_held = False
+                ctl.release()
+            self.fifo.release()
+
+    def conv_route_decide(self, req) -> None:
+        """STRATA_CONV_ROUTE=shadow|on (opt-in; Strata PR #5516, serve/conv_router.py): classify this request by
+        traffic shape and, in `on`, retune the engine's prompt_cache before it runs.  Off (the default): returns at
+        once.  A retune that cannot get the FIFO within 1 s is skipped and counted; it never delays the request."""
+        from serve import conv_router
+        cfg = conv_router.config()
+        if cfg["mode"] == "off" or not isinstance(req, dict):
+            return
+        router = self.__dict__.get("conv_router")
+        if router is None:
+            router = self.conv_router = conv_router.Router(cache_on=cfg["cache_on"], batch_after=cfg["batch_after"])
+            self.conv_route_stats = {"switches": 0, "refused": 0, "last": ""}
+            print(f"[strata] conv route: {cfg['mode']} (prompt_cache {router.cache_on}, batch after "
+                  f"{router.batch_after} single-shot requests)", flush=True)
+        decision = router.decide(req.get("messages"), req.get("tools"))
+        if not decision.changed:
+            return
+        if cfg["mode"] == "shadow":
+            if self.conv_route_stats["last"] != str(decision):
+                self.conv_route_stats["last"] = str(decision)
+                print(f"[strata] conv route: would switch to {decision}", flush=True)
+            return
+        try:
+            reply = self.tune({"prompt_cache": decision.wanted_cache}, wait_s=1.0)
+        except (ModelBusy, ValueError, EngineDied) as e:
+            router.revert()                              # the engine still has the previous value
+            self.conv_route_stats["refused"] += 1
+            print(f"[strata] conv route: retune skipped ({type(e).__name__}: {e})", flush=True)
+            return
+        if "prompt_cache" in (reply.get("applied") or {}):
+            self.conv_route_stats["switches"] += 1
+            print(f"[strata] conv route: {decision}", flush=True)
+        else:
+            router.revert()
+            self.conv_route_stats["refused"] += 1
+
     def vram(self, reserve_mib: int | None, device: int | None = None) -> dict:
         """#533, POST /v1/vram: keep `reserve_mib` of VRAM free for other programs (None: the reserve the engine
         started with), applied between requests - a request that is running finishes first (up to wait_s).  Only an
@@ -5966,12 +6079,15 @@ class Service(LoopGuardService):
         parked = self.conv_log.poll(getattr(self.engine, "log_path", None), getattr(self.engine, "log_start", None))
         with self.status_lock:
             guard = self.loop_guard_view()               # (what the loop guard did since start)
+            rum_view = dict(self.rumination_counts, close=dict(self.rumination_close) if self.rumination_close else None,
+                            entropy=self.rumination_entropy)
             agent_view = dict(self.agent_loop_counts, **self.agent_loop._asdict()) if self.agent_loop.active else None
             dedup_view = dict(self.context_dedup_counts, on=True) if self.context_dedup else None   # group E3: only when STRATA_CONTEXT_DEDUP is on
         out = {"engine": engine, "live": live, "classes": self.class_profile.snapshot()
                if self.class_profile is not None else None,
                "requests": hist[::-1][:None if all_requests else 12],
                "conversation_cache": conversation_cache_view(engine, hist, totals, parked), "loop_guard": guard,
+               "rumination": rum_view,
                "requests_kept": len(hist), "totals": totals, "hardware": tel["now"],
                "hardware_static":
                tel["static"], "history": tel["history"], "time": now}
@@ -5987,6 +6103,7 @@ class Service(LoopGuardService):
         with self.status_lock:
             s, t = dict(self.status), dict(self.totals)
             guard = dict(self.loop_guard_counts)
+            rum_counts = dict(self.rumination_counts)
             behaviour = dict(self.loop_guard_behaviour_counts)
             counted = self.agent_loop_counts["counted"] if self.agent_loop.active else None
             running = len(self.live_reqs) or int(bool(s.get("busy")))
@@ -6023,6 +6140,12 @@ class Service(LoopGuardService):
              t.get("tool_args_repaired", 0)),
             ("strata:model_loaded", "gauge", "1 while the model is loaded", int(self.loaded())),
             *self.loop_guard_rows(guard, behaviour),
+            ("strata:rumination_measured_total", "counter",
+             "Requests whose thinking was long enough for a 5-gram repetition rate (item 34)", rum_counts["measured"]),
+            ("strata:rumination_closed_total", "counter",
+             "Thinking blocks closed because the 5-gram repetition rate stayed high (rumination_close)", rum_counts["closed"]),
+            ("strata:think_probe_closed_total", "counter",
+             "Thinking blocks closed on the engine's thinking probe (STRATA_THINK_PROBE, A19)", rum_counts["probe_closed"]),
         ]
         if counted is not None:
             rows.append(("strata:agent_loop_counted_total", "counter",
@@ -6752,6 +6875,20 @@ class Service(LoopGuardService):
         recovery_count, reasoning_text, repeat_coverage = 0, "", 0.0
         looped, next_loop_check = False, LOOP_CHECK_EVERY       # #728: reasoning that repeats whole passages
         raw_ids = []                                    # every generated id (STRATA_DEBUG: dump raw model text)
+        rum_cfg = getattr(self, "rumination_close", None)   # item 34: the rumination meter and its opt-in close
+        rum = rumination.RuminationMeter(rum_cfg["threshold"], rum_cfg["checks"]) if rum_cfg \
+            else rumination.RuminationMeter()
+        rum_due, rum_wait = False, 0                    # the close is due: waiting for a sentence end (tokens waited)
+        # A19 (lossy, opt-in on the engine: STRATA_THINK_PROBE): the engine's TPROBE line asks for the same soft close
+        probe_due, probe_wait, probe_closed = False, 0, False
+        # A20: the top-K entropy of the thinking tokens.  Only Strata's own engine one request at a time (the batch slots'
+        # `BT` lines carry no logprobs, the split engine has none) and only when the client asked for no logprobs itself
+        # (the engine's LP lines are one stream: the client's reader would find them gone).
+        ent_k = getattr(self, "rumination_entropy", None) if (
+            getattr(self, "rumination_entropy", None) and thinking and isinstance(self.engine, StrataEngine)
+            and not getattr(self.engine, "batch", 0) and not getattr(self.engine, "split_engine", False)
+            and top_logprobs(sampling or {}) is None) else None
+        ent = rumination.EntropyMeter() if ent_k else None
         admission_rejected = False                      # #3040: the engine's batch slots refused it before it read anything
         emb, self.embeddings.path = getattr(self.embeddings, "path", None), None   # this run's to delete now
         img_keys, self.embeddings.keys = getattr(self.embeddings, "keys", None), None
@@ -6909,6 +7046,11 @@ class Service(LoopGuardService):
                     # Maya #613 (opt-in): past the budget the thinking closes at its first sentence or line end
                     # (think_tail: the reasoning's last characters), at most `grace` tokens later
                     grace = budget_grace(self.reasoning_budget_grace, budget, max_new)
+                    # item 34 / A19: a rumination close and a probe close wait the same way for a sentence or line end, at most
+                    # reasoning_budget_grace tokens (THINK_GRACE when that is 0) and half the room left
+                    rum_grace = max(1, min(getattr(self, "reasoning_budget_grace", 0) or THINK_GRACE,
+                                           (max_new - 1) // 2 if max_new else THINK_GRACE))
+                    wrap_why = None                     # "rumination" / "probe": the wrap-up below is that close
                     think_tail = ""
 
                     def server_turn():
@@ -6990,7 +7132,8 @@ class Service(LoopGuardService):
                         discards the rest)."""
                         nonlocal thinking_n, run_len, run_tok, repeated, tail, answered, reasoning_text, last_out
                         nonlocal last_print, finish, looped, next_loop_check, repeat_coverage, recover_prompt
-                        nonlocal thought, wrap, force, opens, called, think_tail
+                        nonlocal thought, wrap, force, opens, called, think_tail, rum_due, rum_wait, wrap_why
+                        nonlocal probe_due, probe_wait, probe_closed
                         for i, t in enumerate(toks):
                             thinking_n += (parser.state in ("reasoning", "rcall") or getattr(parser, "reasoning_now", False))
                             run_len = run_len + 1 if t == run_tok else 1
@@ -7000,6 +7143,13 @@ class Service(LoopGuardService):
                                 return i + 1
                             piece = detok.push(t)
                             tail = (tail + piece)[-2:]
+                            if not (probe_due or probe_closed) and parser.state == "reasoning" and \
+                                    getattr(self.engine, "think_probe_hit", None) is not None:
+                                probe_due, probe_wait = True, 0     # A19: the engine's probe fired (TPROBE): close at a sentence end
+                                ph = self.engine.think_probe_hit
+                                print(f"[strata] think probe: score {ph[1]:.3f} at {ph[0]} thinking tokens (engine "
+                                      "STRATA_THINK_PROBE, lossy): closing the thinking at the next sentence or line end",
+                                      flush=True)
                             if inkling_special_ids is not None:
                                 evs = cut(parser.feed_token(piece, is_special=(t in inkling_special_ids)))
                             else:
@@ -7009,8 +7159,17 @@ class Service(LoopGuardService):
                             for ev in evs:
                                 if self.reasoning_loop_recovery and ev.kind == "reasoning":
                                     reasoning_text += ev.text or ""
-                                if ev.kind == "reasoning" and grace:
+                                if ev.kind == "reasoning" and (grace or rum_cfg or probe_due):
                                     think_tail = (think_tail + (ev.text or ""))[-16:]
+                                if ev.kind == "reasoning" and rum.feed(ev.text or "") and rum.high and rum_cfg and \
+                                        not (rum_due or rum.closed) and thinking_n >= rum_cfg["min_tokens"] and (
+                                        "entropy_below" not in rum_cfg
+                                        or (ent is not None and ent.low(rum_cfg["entropy_below"]))):
+                                    rum_due = True      # item 34: the 5-gram rate stayed high: close at a sentence end
+                                    print(f"[strata] rumination: the thinking's 5-gram repetition rate stayed at or "
+                                          f"above {rum_cfg['threshold']} for {rum_cfg['checks']} checks "
+                                          f"({rum.rate:.3f} at {thinking_n} thinking tokens): closing it at the next "
+                                          "sentence or line end (rumination_close)", flush=True)
                                 if ev.kind == "content":
                                     said.append(ev.text or "")
                                 elif ev.kind == "tool_call":
@@ -7043,6 +7202,20 @@ class Service(LoopGuardService):
                                         recover_prompt = focused_recovery_prompt(self.tok, ids, raw_ids[:len(raw_ids) - unread])
                                         if recover_prompt is not None:
                                             return i + 1
+                            if rum_due and parser.state == "reasoning":
+                                rum_wait += 1
+                                if parser.clean and not detok.pending() and (
+                                        rum_wait >= rum_grace or think_boundary(think_tail)):
+                                    rum_due, rum.closed = False, True
+                                    wrap, wrap_why = True, "rumination"     # the soft budget's own close below
+                                    return i + 1
+                            if probe_due and parser.state == "reasoning":
+                                probe_wait += 1
+                                if parser.clean and not detok.pending() and (
+                                        probe_wait >= rum_grace or think_boundary(think_tail)):
+                                    probe_due, probe_closed = False, True
+                                    wrap, wrap_why = True, "probe"          # the soft budget's own close below
+                                    return i + 1
                             if budget and (parser.state == "reasoning" or getattr(parser, "reasoning_now", False)):
                                 thought += 1
                                 # at a clean point: no tag held back, no character split across tokens
@@ -7112,6 +7285,8 @@ class Service(LoopGuardService):
                             else (pass_sampling, left)
                         if smp_call is not pass_sampling:   # the guard's short penalty: its window counts from the reply's start
                             smp_call = {**smp_call, "_reply_from": len(ids)}
+                        if ent_k:                       # A20: the engine prints the top-K logprobs (read below)
+                            smp_call = {**(smp_call or {}), "logprobs": True, "top_logprobs": ent_k}
                         gen = self.engine.generate(prompt, n_call, smp_call, cancel, embeddings=emb) if emb \
                             else self.engine.generate(prompt, n_call, smp_call, cancel)
                         pass_start, act = n, None       # the count before this pass; the guard's action in it
@@ -7132,6 +7307,13 @@ class Service(LoopGuardService):
                                     yield "ping", None
                                     continue
                                 n += 1
+                                if ent is not None:     # A20: this token's LP line (written before the token)
+                                    lp_q = getattr(self.engine, "lp_lines", None)
+                                    while lp_q:
+                                        lp_tok, lp_text = lp_q.popleft()
+                                        if (parser.state in ("reasoning", "rcall") or getattr(parser, "reasoning_now", False)) \
+                                                and lp_tok not in self.stop_ids:
+                                            ent.feed_line(lp_text)
                                 if first_engine_token_s is None:
                                     first_engine_token_s = round(time.perf_counter() - waiting, 3)
                                     with self.status_lock:
@@ -7453,7 +7635,17 @@ class Service(LoopGuardService):
                             extra = self.tok.encode(short + (force or ""), parse_special=True)   # (Inkling: a bare <|end_message|> when room is short)
                         if max_new - n - len(extra) < 1:
                             break                       # no room left to answer: "length", as without a budget
-                        if wrap:
+                        if wrap and wrap_why == "rumination":
+                            with self.status_lock:
+                                self.rumination_counts["closed"] += 1
+                            print(f"[strata] rumination close: wrapping up the thinking at {thinking_n} thinking tokens "
+                                  f"({rum_wait} past the signal)", flush=True)
+                        elif wrap and wrap_why == "probe":
+                            with self.status_lock:
+                                self.rumination_counts["probe_closed"] += 1
+                            print(f"[strata] think probe close: wrapping up the thinking at {thinking_n} thinking tokens "
+                                  f"({probe_wait} past the signal)", flush=True)
+                        elif wrap:
                             print(f"[strata] thinking budget reached ({reached} tokens"
                                   + (f", {past} past it to a sentence or line end" if past else "")
                                   + "): wrapping up the thinking"
@@ -7534,6 +7726,11 @@ class Service(LoopGuardService):
                                 "prompt_total": len(ids), "prompt_read": last.get("prompt_read"),
                                 "reasoning_recoveries": recovery_count,
                                 "reasoning_repeat_coverage": round(repeat_coverage, 3),
+                                # item 34: the thinking's rolling 5-gram repetition rate (None: under MIN_WORDS words)
+                                "rumination_max": round(rum.rate_max, 3) if rum.checks else None,
+                                "rumination_mean": round(rum.rate_sum / rum.checks, 3) if rum.checks else None,
+                                "rumination_closed": rum.closed,
+                                "think_probe_closed": probe_closed,     # A19: the engine's probe closed the thinking
                                 "engine_generated": last.get("generated"),
                                 "prompt_ms": last.get("prompt_ms"), "decode_ms": last.get("decode_ms"),
                                 "decode_tok_s": round(last["generated"] / (last["decode_ms"] / 1000), 1)
@@ -7542,7 +7739,17 @@ class Service(LoopGuardService):
                                 "file_blobs": last.get("file_blobs"), "file_mb": last.get("file_mb"),
                                 # #457: the speculative drafts from the DONE line (None: the engine did not say)
                                 "drafts_offered": last.get("drafts_offered"),
-                                "drafts_accepted": last.get("drafts_accepted")})
+                                "drafts_accepted": last.get("drafts_accepted"),
+                                # MOD_PLAN A44: the epoch bandit's windows by type and arm (only with STRATA_BANDIT)
+                                **({"bandit": last["bandit"]} if last.get("bandit") else {})})
+                            if ent is not None and ent.tokens:      # A20 (new keys only with "rumination_entropy")
+                                self.history[-1]["entropy_mean"] = round(ent.total / ent.tokens, 3)
+                                self.history[-1]["entropy_min_window"] = \
+                                    round(ent.min_window, 3) if ent.min_window is not None else None
+                                if ent.margins is not None:     # STRATA_TURN_MARGINS=1 (opt-in): the A19 replay input
+                                    self.history[-1]["think_margins"] = ent.margins
+                            if rum.checks:                      # (status_lock is held here: the history record is appended under it)
+                                self.rumination_counts["measured"] += 1
                             self._write_turn_log(self.history[-1], max_new,
                                                  self.request_effort(sampling) if thinking else None,
                                                  (sampling or {}).get("_agent_counters")
@@ -7682,6 +7889,10 @@ class Service(LoopGuardService):
             done["loop_guard"] = guard.summary()
         if (sampling or {}).get("_loop_behaviour"):      # item 33: the behaviour counters at their thresholds
             done["loop_guard"] = done.get("loop_guard", []) + list(sampling["_loop_behaviour"])
+        if rum.checks:                                  # item 34: {"max", "mean", "checks", "closed"}
+            done["rumination"] = rum.summary()
+        if ent is not None and ent.tokens:              # A20: {"mean", "min_window", "tokens"} (nats)
+            done["thinking_entropy"] = ent.summary()
         if stops is not None and stops.hit is not None:
             done["stop_sequence"] = stops.hit
             if finish == "length":
@@ -9008,7 +9219,21 @@ def make_handler(svc: Service):
                     except EngineDied as e:
                         self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                     return
+                if path == "/v1/tune" and conv_router_cfg()["tune"]:   # STRATA_TUNE=1 (opt-in; Strata PR #5516)
+                    if not self._own_page("the engine settings can be changed"):
+                        return
+                    settings = req.get("settings")
+                    if not isinstance(settings, dict) or not settings:
+                        raise ValueError("settings: an object of key: value, e.g. {\"spec_min_p\": 0.4}")
+                    try:
+                        self._json(200, svc.tune(settings))
+                    except ModelBusy as e:
+                        self._json(409, {"error": {"type": "busy", "message": str(e)}})
+                    except EngineDied as e:
+                        self._json(503, {"error": {"type": "server_error", "message": str(e)}})
+                    return
                 if path in ("/v1/chat/completions", "/v1/messages", "/v1/responses"):
+                    svc.conv_route_decide(req)               # STRATA_CONV_ROUTE (opt-in): may retune prompt_cache
                     check_model = getattr(svc, "check_model", None)
                     if callable(check_model):
                         model_err = check_model(req)
@@ -9017,6 +9242,7 @@ def make_handler(svc: Service):
                                                                  code="model_not_found")
                                        if path == "/v1/responses" else {"error": model_err})
                             return
+                    svc.conv_route_decide(req)               # STRATA_CONV_ROUTE (opt-in): may retune prompt_cache
                     self.record = svc.begin_request(path, req)
                 if path == "/v1/responses":
                     self._responses(req)
@@ -10967,6 +11193,27 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     if svc.reasoning_budget_grace:
         print(f"[strata] thinking budget: closed at a sentence or line end, at most {svc.reasoning_budget_grace} tokens "
               "past it (reasoning_budget_grace)", flush=True)
+    try:                                                # pancake item 34 (opt-in): 0.4 or {"threshold", "checks", "min_tokens"}
+        svc.rumination_close = rumination.close_setting(cfg.get("rumination_close"))
+    except ValueError as e:
+        raise SystemExit(f"[strata] config {e}")
+    if svc.rumination_close:
+        rc = svc.rumination_close
+        print(f"[strata] rumination close: the thinking closes at a sentence or line end when its 5-gram repetition "
+              f"rate stays at or above {rc['threshold']} for {rc['checks']} checks"
+              + (f" after {rc['min_tokens']} thinking tokens" if rc["min_tokens"] else "") + " (rumination_close)",
+              flush=True)
+    try:                                                # A20 (opt-in): the top-K entropy of the thinking, K = 2..20
+        svc.rumination_entropy = rumination.entropy_setting(cfg.get("rumination_entropy"))
+    except ValueError as e:
+        raise SystemExit(f"[strata] config {e}")
+    if svc.rumination_close and "entropy_below" in svc.rumination_close and not svc.rumination_entropy:
+        raise SystemExit("[strata] config \"rumination_close\": entropy_below needs \"rumination_entropy\" (the top-K "
+                         "logprobs the entropy is read from)")
+    if svc.rumination_entropy:
+        print(f"[strata] rumination entropy: the engine prints the top-{svc.rumination_entropy} logprobs of every thinking "
+              "token and the request's top-K entropy goes to the history and the turn log (rumination_entropy; costs "
+              "decode speed: the engine copies the logits to the host for each token)", flush=True)
     svc.loop_guard = loop_guard_setting(cfg)            # (off unless STRATA_LOOP_GUARD=1 or "loop_guard": true)
     try:
         svc.context_dedup = context_dedup.dedup_setting(cfg)   # LOSSY opt-in (ContextPilot block dedup; group E3)

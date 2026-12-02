@@ -978,9 +978,40 @@ bool conversation_snapshot_validate(const SavedConversation& image, const Sessio
     if (image.layer_lo != ss.layer_lo || image.layer_hi != ss.layer_hi)
         return fail(error, "snapshot from another session layer range");
     const ConversationView view{image.live.ids, image.live.imgs, image.checkpoints, image.cvec};
-    if (!view_validate(view, ss, g, error) || !conversation_checkpoint_validate(image.live, ss, g, error)) return false;
+    if (!view_validate(view, ss, g, error)) return false;
+    if (live_state) {
+        const auto& l = image.live;
+        if (!l.gdn.empty() || !l.ple.empty() || !l.tails.empty() || !l.dead.empty() || !l.block_pos.empty())
+            return fail(error, "the live running state is both in the image and on disk");
+        if (!state_sizes_valid(l.ids.size(), l.imgs, *live_state, ss, g, error)) return false;
+    } else if (!conversation_checkpoint_validate(image.live, ss, g, error)) {
+        return false;
+    }
     const size_t layers = owned_qsa(ss);
     if (image.kv.size() != layers + (draft ? 1 : 0)) return fail(error, "invalid K/V layer count");
+    const int64_t upto = (int64_t) image.live.ids.size();
+    for (size_t j = 0; j < layers; ++j)
+        if (!conversation_kv_validate_meta(image.kv[j], owned(ss, j), g, upto, true, error)) return false;
+    return !draft || conversation_kv_validate_meta(image.kv.back(), *draft, g, upto, false, error);
+}
+} // namespace
+
+bool conversation_snapshot_validate_meta(const SavedConversation& image, const SessionState& ss,
+                                         const ModelGeometry& g, const QsaState* draft, std::string& error) {
+    return meta_validate(image, ss, g, draft, nullptr, error);
+}
+
+bool conversation_snapshot_validate_stream(const SavedConversation& image, const std::array<uint64_t, 5>& live_state,
+                                           const SessionState& ss, const ModelGeometry& g, const QsaState& draft,
+                                           std::string& error) {
+    if (!image.stage_images.empty()) return fail(error, "a layer split's image restored as a single session");
+    return meta_validate(image, ss, g, &draft, &live_state, error);
+}
+
+bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& ss,
+                                    const ModelGeometry& g, const QsaState* draft, std::string& error) {
+    if (!conversation_snapshot_validate_meta(image, ss, g, draft, error)) return false;
+    const size_t layers = owned_qsa(ss);
     const int64_t upto = (int64_t) image.live.ids.size();
     for (size_t j = 0; j < layers; ++j)
         if (!conversation_kv_validate(image.kv[j], owned(ss, j), g, upto, true, error)) return false;
