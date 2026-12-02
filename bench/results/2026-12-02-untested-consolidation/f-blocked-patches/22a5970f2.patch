@@ -1,0 +1,49 @@
+From 22a5970f283aa8d9ae1b80bb4a49d4968bcb9cc4 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 17:47:02 +0200
+Subject: [PATCH] Daily preset: STRATA_VERIFY_ECAP=1 (quality gate PASS, +0.29
+ points), conversation cache 2048 MiB with min 8192 tokens (spec 49, -21.6%
+ prompt time), service sampling default (temperature 0.1, top_p 0.95, top_k
+ 20)
+
+Owner-directed adoption. The tool-call task gate on real agent prompts has not run yet. ECAP=1 is lossy: it caps the CPU experts only draft rows need.
+Revert by removing the three additions. Future A/B bases include them.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ configs/pancake/flashnext-iq2_xs-fast-hip.json | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/configs/pancake/flashnext-iq2_xs-fast-hip.json b/configs/pancake/flashnext-iq2_xs-fast-hip.json
+index f295e2e10..d2677604b 100644
+--- a/configs/pancake/flashnext-iq2_xs-fast-hip.json
++++ b/configs/pancake/flashnext-iq2_xs-fast-hip.json
+@@ -38,7 +38,11 @@
+   "--adapt-every",
+   "1",
+   "--lookup-max-t",
+-  "12"
++  "12",
++  "--conversation-cache-mib",
++  "2048",
++  "--conversation-cache-min-tokens",
++  "8192"
+  ],
+  "cwd": "<REPO>",
+  "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+@@ -95,6 +99,7 @@
+   "STRATA_GR_RDNA": "1",
+   "STRATA_GR_RDNA_Q8": "1",
+   "STRATA_RDNA_Q6K": "1",
++  "STRATA_VERIFY_ECAP": "1",
+   "STRATA_GR_RDNA_A8": "1",
+   "STRATA_GR_INJ_UP": "1",
+   "STRATA_GR_FUSED": "1",
+@@ -110,5 +115,6 @@
+  "effort_position": "end",
+  "reasoning_budget_grace": 512,
+  "reasoning_close_retry": true,
+- "turn_log": "<REPO>/pancake-turns.jsonl"
++ "turn_log": "<REPO>/pancake-turns.jsonl",
++ "sampling": {"temperature": 0.1, "top_p": 0.95, "top_k": 20}
+ }
