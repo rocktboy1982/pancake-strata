@@ -1,0 +1,1092 @@
+From 90f76ffb1842d8c8b33ae31afc6a6e8da131bb75 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 03:55:37 +0200
+Subject: [PATCH] [Engine] HotRod stand-ins: STRATA_STANDIN,
+ STRATA_ROUTE_BUDGET(_TAIL), STRATA_PREFILL_STANDIN,
+ STRATA_STANDIN_LEARN/_APPLY, STRATA_FRAGILE_RECHECK (opt-in)
+
+LEADS.md rows "HotRod weight x logit-gap budget", "HotRod fragile-token re-verify + auto budget
++ brake" and "HotRod prompt stand-ins", ported from sangharshadhyeta/Strata-HotRod (024f644789
+budgets + re-check, a2ef1638cf re-check opt-in, the 8-9 Nov stand-in learner / substitute fit's
+scalar stage 4e0b5d18dd / 7cf5e8d715, the prompt stand-ins of src/prefill). All lossy and off by
+default; unset, the old native_route_resident launch and every path stay as they were.
+
+- STRATA_STANDIN=1: margin unlimited over ranks 0-9 (an explicit STRATA_ROUTE_RESIDENT wins).
+- STRATA_ROUTE_BUDGET=<b> / _TAIL=<b>: native_route_resident_ex (native_router.cu) takes a
+  stand-in for ranks below lo / ranks lo..hi when w x max(gap, 0) <= b.
+- STRATA_PREFILL_STANDIN=1: the same rule on every prompt chunk's top-10 (standin_route).
+- STRATA_FRAGILE_RECHECK=1: per-row stand-in moves on the device, head-row top-1/top-2 gaps
+  (logits_margin_rows); the serve decode loop cuts a window before its first close call and the
+  next window holds that row (router's own picks); k learned (p10, then 1.25 x largest flipped
+  ratio); STRATA_FRAGILE_BRAKE (=0 off) halves the request's budgets on flips; STRATA_FRAGILE_K0
+  pins k.  Rules in core/fragile_recheck.hpp with a CPU test (fragile_recheck_test).
+- STRATA_STANDIN_LEARN=<n>: every n-th stand-in move replayed on a CPU worker (both experts on
+  the same input), pooled (layer, expert) scale (core/standin_pool.hpp); STRATA_STANDIN_APPLY=1
+  multiplies a stand-in's weight by it once ready.
+Left: ROUTE_BUDGET_AUTO (the speed-search tuner), the gate/control windows and the low-rank
+substitute fit (ridge correction).  Not compiled here (Windows); fragile_recheck_test compiled
+and passed with clang++.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                           |   6 +-
+ include/strata/core/verify.hpp           |  31 ++
+ include/strata/kernels/native_router.hpp |  26 ++
+ include/strata/prefill/kernels.hpp       |   6 +
+ metal/src/engine/stubs.cpp               |   4 +
+ src/core/conversation_disk_env.def       |   9 +
+ src/core/verify.cpp                      | 393 ++++++++++++++++++++++-
+ src/kernels/cuda/native_router.cu        | 149 +++++++++
+ src/prefill/kernels.cu                   |  65 ++++
+ src/prefill/prefill.cpp                  |  67 ++++
+ src/program/generate.cpp                 |  16 +
+ 11 files changed, 770 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 781b99a6b..ba8ff4e4c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2471,6 +2471,10 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+   add_executable(verify_ecap_test src/core/verify_ecap_test.cpp)
+   target_include_directories(verify_ecap_test PRIVATE include)
+   add_test(NAME verify_ecap_test COMMAND verify_ecap_test)
++  # LEADS.md HotRod stand-ins: STRATA_FRAGILE_RECHECK's rules and the stand-in learner's estimate (header-only, CPU)
++  add_executable(fragile_recheck_test src/core/fragile_recheck_test.cpp)
++  target_include_directories(fragile_recheck_test PRIVATE include)
++  add_test(NAME fragile_recheck_test COMMAND fragile_recheck_test)
+   # STRATA_KV_RING_ADAPT: the depth-adaptive resident K/V ring's sizing rule (header-only, CPU)
+   add_executable(kv_ring_test src/core/kv_ring_test.cpp)
+   target_include_directories(kv_ring_test PRIVATE include)
+@@ -3833,7 +3837,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+     draft_vocab_test spec_start_test message_boundary_test split_ring_test conv_cache_test adapt_decay_test tier_policy_score_test expert_entropy_test
+     window_limits_test serve_stop_bound_test stream_watch_test gpu_pause_time_test lookup_default_test window_evict_test draft_kv_plan_test
+     coupled_draft_test penalty_window_test slot_history_test spec_prob_test gated_proposal_test
+-    spec_admission_default spec_admission_pick spec_admission_top spec_admission_exact_top_only draft_cap_test expert_tiers_test ngram_mod_test verify_ecap_test kv_ring_test
++    spec_admission_default spec_admission_pick spec_admission_top spec_admission_exact_top_only draft_cap_test expert_tiers_test ngram_mod_test verify_ecap_test fragile_recheck_test kv_ring_test
+     bf16_bits_test batch_rows_test batch_groups_test dequant_q5_1_test native_arithmetic_parity
+     native_arithmetic_parity_avx native_arithmetic_parity_kq256 native_arithmetic_parity_mt1
+     native_arithmetic_parity_no512 native_arithmetic_parity_ggml native_arithmetic_parity_nvfp4_avx2
+diff --git a/include/strata/core/verify.hpp b/include/strata/core/verify.hpp
+index bb794a27b..e0c713517 100644
+--- a/include/strata/core/verify.hpp
++++ b/include/strata/core/verify.hpp
+@@ -159,6 +159,24 @@ public:
+         return t >= 0 && t < 32 && ((nf_mask_ >> t) & 1u) != 0;
+     }
+     static bool nan_guard_on();
++    /// LEADS.md "HotRod" stand-in system (sangharshadhyeta/Strata-HotRod; every switch opt-in, lossy): STRATA_STANDIN=1 (every
++    /// non-resident pick of ranks 0-9 takes the best resident expert), STRATA_ROUTE_BUDGET=<b> / STRATA_ROUTE_BUDGET_TAIL=<b>
++    /// (w x logit-gap budgets), STRATA_FRAGILE_RECHECK=1 (+ STRATA_FRAGILE_BRAKE, STRATA_FRAGILE_K0) and STRATA_STANDIN_LEARN=<n> /
++    /// STRATA_STANDIN_APPLY=1 (the stand-in scale learned on the CPU).  True when the extended stand-in launch replaces
++    /// STRATA_ROUTE_RESIDENT's (some of these are set and the stand-ins are on).  Read once.
++    static bool standin_ex_on();
++    static bool fragile_on();      ///< STRATA_FRAGILE_RECHECK=1 with the stand-ins on
++    /// STRATA_FRAGILE_RECHECK, after a non-merged decode window's run(): settles the pending cut (this window's row 0 was its exact
++    /// re-decision), then returns the first close call among the window's rows 0..n_rows-1 (n_rows = the accepted rows + 1), r >= 1,
++    /// or -1.  A cut makes the next window hold its row 0 (the router's own picks).  Merged windows: pass merged = true (no cut;
++    /// the hold is cleared).  Call on the first stage; it reads every stage's moves and the last stage's gaps.
++    int fragile_after_window(int n_rows, bool merged);
++    /// STRATA_FRAGILE_RECHECK: a request's start (the brake's scale and the request's counts start over).
++    void fragile_request_begin();
++    /// STRATA_FRAGILE_RECHECK / STRATA_STANDIN_LEARN: this request's line (empty when off); takes and resets the request's counts.
++    static std::string standin_request_line();
++    /// STRATA_STANDIN_LEARN: the expert source the learner's CPU worker reads blobs from (copy_blob); null stops it.
++    static void set_standin_source(ExpertSource* src);
+     /// The most tokens one window holds (`init`'s `max_t`; 0 before it).
+     int max_t() const { return max_t_; }
+     /// The sampling the verify window's head applies (temperature / top_p / top_k / seed).  Set per
+@@ -791,6 +809,19 @@ private:
+     std::FILE* tap_file_ = nullptr;
+     void tap_write(int T, const int32_t* tokens, int64_t pos0);
+     uint32_t* h_nf_ = nullptr;   uint32_t* m_nf_ = nullptr;     // #879: kVerifyMaxT * kNonfiniteBlocks flags
++    // LEADS.md HotRod stand-ins (standin_ex_on(); all null when off): the mapped RouteStandinDyn the extended stand-in kernel reads,
++    // the rows' moves (device, STRATA_FRAGILE_RECHECK), the head rows' gap / top-1 (mapped), the replaced experts per pick (mapped,
++    // STRATA_STANDIN_LEARN) and the learned scale per (layer, expert) (mapped, STRATA_STANDIN_APPLY)
++    void* h_sdyn_ = nullptr;     void* m_sdyn_ = nullptr;
++    float* rshift_d_ = nullptr;
++    float* h_gap_ = nullptr;     float* m_gap_ = nullptr;
++    int32_t* h_top1_ = nullptr;  int32_t* m_top1_ = nullptr;
++    int32_t* h_orig_ = nullptr;  int32_t* m_orig_ = nullptr;
++    float* h_sscale_ = nullptr;  float* m_sscale_ = nullptr;
++    uint64_t sscale_ver_ = 0;             ///< the learner's table version this stage's mapped copy holds
++    int64_t rr_first_l_ = -1;             ///< record_window: the first layer routed in the capture (its launch zeroes the moves)
++    void standin_dyn_write(float budget, float budget_tail, int hold);   ///< every stage of the chain
++    void standin_learn_sample(int64_t layer, int tb, int n);            ///< run(): this group's stand-ins to the learner
+     int nf_row_ = -1;                     ///< nonfinite_row()
+     int64_t nf_pos_ = -1;                 ///< nonfinite_pos()
+     uint32_t nf_mask_ = 0;                ///< nonfinite_in(): bit t = row t
+diff --git a/include/strata/kernels/native_router.hpp b/include/strata/kernels/native_router.hpp
+index e774468b0..3b56385b0 100644
+--- a/include/strata/kernels/native_router.hpp
++++ b/include/strata/kernels/native_router.hpp
+@@ -38,4 +38,30 @@ void native_router_top10_publish_fast(const float* logits, int32_t* ids, float*
+ /// `stats` is nullptr or 4 device uint64 counters: tail entries seen, swaps, non-resident before, non-resident after.
+ void native_route_resident(const float* logits, int32_t* ids, float* weights, const int32_t* res_layer, int n_tok, float margin,
+                            int rank_lo, int rank_hi, unsigned long long* stats, void* stream);
++
++/// LEADS.md "HotRod" stand-in system (sangharshadhyeta/Strata-HotRod 024f644789 / a2ef1638cf / the 8-9 Nov stand-in learner,
++/// all opt-in, lossy): the values native_route_resident_ex reads at every launch from host-mapped memory (graph-safe; the host
++/// writes them between windows only).
++struct RouteStandinDyn {
++    float budget;        ///< STRATA_ROUTE_BUDGET: ranks below lo take a stand-in when w * max(gap, 0) <= budget (0 = they stay exact)
++    float budget_tail;   ///< STRATA_ROUTE_BUDGET_TAIL: ranks lo..hi take one when w * max(gap, 0) <= budget_tail (0 = the margin rule)
++    int32_t hold;        ///< STRATA_FRAGILE_RECHECK: window rows row_base + t < hold keep the router's picks (a cut row's exact re-decision)
++    int32_t pad;
++};
++/// The extended stand-in launch's arguments.  dyn is required (the device alias of the mapped RouteStandinDyn); the rest may be null.
++struct RouteStandinArgs {
++    const RouteStandinDyn* dyn = nullptr;
++    int row_base = 0;              ///< the first window row of this launch (the hold compares row_base + t)
++    float* row_shift = nullptr;    ///< STRATA_FRAGILE_RECHECK: device [n_tok]; each move adds w * max(gap, 0) to its row
++    int zero_shift = 0;            ///< 1: row_shift[t] starts at 0 in this launch (the window's first routed layer)
++    const float* scale = nullptr;  ///< STRATA_STANDIN_APPLY: the layer's [512] learned scale of a replaced expert's stand-in weight
++    int32_t* orig_out = nullptr;   ///< STRATA_STANDIN_LEARN: [n_tok][10] the replaced expert per rank (-1: the router's own pick kept)
++};
++/// STRATA_ROUTE_RESIDENT / STRATA_STANDIN with the HotRod additions (512 x 10 only): native_route_resident's rule for ranks lo..hi
++/// (or the tail budget), plus ranks below lo under the budget; a token without a move keeps the router's exact bits.
++void native_route_resident_ex(const float* logits, int32_t* ids, float* weights, const int32_t* res_layer, int n_tok, float margin,
++                              int rank_lo, int rank_hi, unsigned long long* stats, const RouteStandinArgs& a, void* stream);
++/// STRATA_FRAGILE_RECHECK: per row of n floats, gap[r] = the largest minus the second largest value and top1[r] = its index
++/// (ties: the smaller index).  gap / top1 may be host-mapped.  One block per row.
++void logits_margin_rows(const float* logits, int n_rows, int n, float* gap, int32_t* top1, void* stream);
+ }
+diff --git a/include/strata/prefill/kernels.hpp b/include/strata/prefill/kernels.hpp
+index 3e935ab05..c68e82fd1 100644
+--- a/include/strata/prefill/kernels.hpp
++++ b/include/strata/prefill/kernels.hpp
+@@ -96,6 +96,12 @@ void gdn_recurrence_state_only(float* state, const float* h, const float* gate,
+ // ---- MoE
+ /// softmax over 512, top-10 (ties to the lower id), weights renormalised over the ten (the native router).
+ void route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, void* stream);
++/// LEADS.md "HotRod prompt stand-ins" (STRATA_PREFILL_STANDIN=1, opt-in, lossy): the decode stand-in rule (route_resident_k) on the
++/// chunk's top-10 in place (n_expert 512, ten picks), ranks lo..hi within `margin` logits; budget > 0 (STRATA_ROUTE_BUDGET): ranks
++/// below lo when w * max(gap, 0) <= budget; budget_tail > 0 (STRATA_ROUTE_BUDGET_TAIL): ranks lo..hi by that test instead of the
++/// margin.  `res` is the layer's residency row (slot or -1, device).  Tokens without a swap keep the router's weights.
++void standin_route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, const int32_t* res, int lo,
++                   int hi, float margin, float budget, float budget_tail, void* stream);
+ /// Expert blob (Strata pack layout, Q2_0) -> BF16 matrices: gate/up interleaved [1280, 2560], down [2560, 640].
+ void blob_dequant(const uint8_t* blob, uint16_t* gu16, uint16_t* down16, void* stream);
+ /// h16[n, r] = fp16(silu(gu[n, 2r]) * gu[n, 2r + 1])   (the interleaved expert gate/up)
+diff --git a/metal/src/engine/stubs.cpp b/metal/src/engine/stubs.cpp
+index 68ddf68eb..8abaa7f71 100644
+--- a/metal/src/engine/stubs.cpp
++++ b/metal/src/engine/stubs.cpp
+@@ -284,6 +284,9 @@ namespace strata::kernels { void native_qsa_rms_norm_weighted(const float * p0,
+ namespace strata::kernels { void native_quantize_q8_1(const float * p0, void * p1, int p2, int p3, void * p4) { strata::metal_engine::missing("strata::kernels::native_quantize_q8_1"); } }
+ namespace strata::kernels { void native_rope_apply(const float * p0, float * p1, int p2, int p3, int p4, const RopeScaling & p5, const int * p6, void * p7) { strata::metal_engine::missing("strata::kernels::native_rope_apply"); } }
+ namespace strata::kernels { void native_route_resident(const float * p0, int32_t * p1, float * p2, const int32_t * p3, int p4, float p5, int p6, int p7, unsigned long long * p8, void * p9) { strata::metal_engine::missing("strata::kernels::native_route_resident"); } }
++// LEADS.md HotRod stand-ins (hand-edited): the extended stand-in launch and the head rows' margin are CUDA / HIP only
++namespace strata::kernels { void native_route_resident_ex(const float * p0, int32_t * p1, float * p2, const int32_t * p3, int p4, float p5, int p6, int p7, unsigned long long * p8, const RouteStandinArgs & p9, void * p10) { strata::metal_engine::missing("strata::kernels::native_route_resident_ex"); } }
++namespace strata::kernels { void logits_margin_rows(const float * p0, int p1, int p2, float * p3, int32_t * p4, void * p5) { strata::metal_engine::missing("strata::kernels::logits_margin_rows"); } }
+ namespace strata::kernels { void native_router_top10(const float * p0, int32_t * p1, float * p2, void * p3) { strata::metal_engine::missing("strata::kernels::native_router_top10"); } }
+ namespace strata::kernels { void native_router_top10_multi(const float * p0, int32_t * p1, float * p2, int p3, void * p4) { strata::metal_engine::missing("strata::kernels::native_router_top10_multi"); } }
+ // programmatic dependent launch is a CUDA sm_90 feature: Metal never has it (hand-edited; the batch window asks this first, #3981)
+@@ -368,6 +371,7 @@ namespace strata::prefill { void rms_rows(float * p0, const float * p1, int64_t
+ namespace strata::prefill { void rope(float * p0, int64_t p1, int64_t p2, int64_t p3, int64_t p4, int64_t p5, const strata::kernels::RopeScaling & p6, void * p7) { strata::metal_engine::missing("strata::prefill::rope"); } }
+ namespace strata::prefill { void round_f16(const float * p0, float * p1, int64_t p2, void * p3) { strata::metal_engine::missing("strata::prefill::round_f16"); } }
+ namespace strata::prefill { void route(const float * p0, int32_t * p1, float * p2, int64_t p3, int64_t p4, void * p5) { strata::metal_engine::missing("strata::prefill::route"); } }
++namespace strata::prefill { void standin_route(const float * p0, int32_t * p1, float * p2, int64_t p3, int64_t p4, const int32_t * p5, int p6, int p7, float p8, float p9, float p10, void * p11) { strata::metal_engine::missing("strata::prefill::standin_route"); } }   // LEADS.md HotRod (hand-edited)
+ namespace strata::prefill { void split_q(const float * p0, float * p1, int64_t p2, void * p3) { strata::metal_engine::missing("strata::prefill::split_q"); } }
+ namespace strata::prefill { void sums_to_f16(const float * p0, uint16_t * p1, int64_t p2, void * p3) { strata::metal_engine::missing("strata::prefill::sums_to_f16"); } }
+ namespace strata::prefill { void swiglu_interleaved(const float * p0, uint16_t * p1, int64_t p2, void * p3) { strata::metal_engine::missing("strata::prefill::swiglu_interleaved"); } }
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 80c4429e8..1def88ecd 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -194,6 +194,15 @@ STRATA_ENV("STRATA_SLICE_MISS_MB", KeyIfSet, "cap on the SLICE_MISS slice cache
+ STRATA_ENV("STRATA_MOBILE", KeyIfSet, "MoBiLE little mode: a confident token's lower-half missed experts skipped (lossy; LEADS.md MoBiLE)")
+ STRATA_ENV("STRATA_MISS_SKIP_CUM", KeyIfSet, "skips missed experts past a cumulative gate weight (lossy, like ROUTE_TAIL_SKIP; MOD_PLAN 6.15)")
+ STRATA_ENV("STRATA_MISS_SKIP_W", KeyIfSet, "skips missed experts under a gate-weight share (lossy, like ROUTE_TAIL_SKIP; MOD_PLAN 6.15)")
++STRATA_ENV("STRATA_STANDIN", KeyIfSet, "LEADS.md HotRod: every non-resident pick of ranks 0-9 takes a resident stand-in (lossy)")
++STRATA_ENV("STRATA_ROUTE_BUDGET", KeyIfSet, "LEADS.md HotRod: ranks below the floor take a stand-in within a w x gap budget (lossy)")
++STRATA_ENV("STRATA_ROUTE_BUDGET_TAIL", KeyIfSet, "LEADS.md HotRod: floor ranks take a stand-in within a w x gap budget (lossy)")
++STRATA_ENV("STRATA_FRAGILE_RECHECK", KeyIfSet, "LEADS.md HotRod: close calls of stand-in rows re-decided exactly (changes the output)")
++STRATA_ENV("STRATA_FRAGILE_BRAKE", KeyIfSet, "LEADS.md HotRod: the re-check's per-request budget brake (=0 off; changes the output)")
++STRATA_ENV("STRATA_FRAGILE_K0", KeyIfSet, "LEADS.md HotRod: pins the re-check's close-call factor (changes the output)")
++STRATA_ENV("STRATA_STANDIN_LEARN", Speed, "LEADS.md HotRod: stand-in scale learner on the CPU, observe only (the same picks and weights)")
++STRATA_ENV("STRATA_STANDIN_APPLY", KeyIfSet, "LEADS.md HotRod: stand-in weights scaled by the learned scale (lossy)")
++STRATA_ENV("STRATA_PREFILL_STANDIN", KeyIfSet, "LEADS.md HotRod: the stand-in rule on prompt chunks (lossy)")
+ STRATA_ENV("STRATA_Q36_EXPERTS_USED", KeyIfSet, "q36 engine: fewer routed experts per token (lossy; no ConversationDiskTier there)")
+ STRATA_ENV("STRATA_VERIFY_ECAP", KeyIfSet, "caps CPU experts only draft rows need (lossy)")
+ STRATA_ENV("STRATA_VERIFY_ECAP_MIN_ROWS", KeyIfSet, "ECAP acts only in windows of this many rows or more (lossy)")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 2cb64270b..67de999c5 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -15,6 +15,8 @@
+ #include "strata/core/defer_rank.hpp"
+ #include "strata/core/epoch_bandit.hpp"
+ #include "strata/core/verify_ecap.hpp"
++#include "strata/core/fragile_recheck.hpp"   // LEADS.md HotRod: STRATA_FRAGILE_RECHECK
++#include "strata/core/standin_pool.hpp"      // LEADS.md HotRod: STRATA_STANDIN_LEARN
+ #include "strata/core/switch_report.hpp"
+ #include "strata/core/window_trace.hpp"
+ #include "strata/core/window_evict.hpp"
+@@ -81,7 +83,10 @@
+ 
+ #include <algorithm>
+ #include <atomic>
++#include <condition_variable>
++#include <deque>
+ #include <map>
++#include <unordered_map>
+ #include <set>
+ #include <mutex>
+ #include <string>
+@@ -177,6 +182,10 @@ struct RouteResidentCfg {
+ RouteResidentCfg& route_resident_cfg() {
+     static RouteResidentCfg c;
+     static const bool parsed = [] {
++        // LEADS.md HotRod (sangharshadhyeta/Strata-HotRod, opt-in, lossy): STRATA_STANDIN=1 - every non-resident pick of every rank
++        // gets the best resident expert, whatever its score (an unlimited margin over ranks 0-9).  An explicit
++        // STRATA_ROUTE_RESIDENT / _RANKS still wins.  Unset: nothing changes.
++        if (const char* si = std::getenv("STRATA_STANDIN"); si != nullptr && std::atoi(si) != 0) { c.margin = 1e30f; c.lo = 0; c.hi = 9; }
+         if (const char* v = std::getenv("STRATA_ROUTE_RESIDENT")) c.margin = (float) std::atof(v);
+         if (const char* v = std::getenv("STRATA_ROUTE_RESIDENT_RANKS")) std::sscanf(v, "%d-%d", &c.lo, &c.hi);
+         return true;
+@@ -184,6 +193,176 @@ RouteResidentCfg& route_resident_cfg() {
+     (void) parsed;
+     return c;
+ }
++
++// ---- LEADS.md "HotRod" stand-in system (sangharshadhyeta/Strata-HotRod; every switch opt-in and lossy; unset: nothing below runs)
++// STRATA_ROUTE_BUDGET=<b> / STRATA_ROUTE_BUDGET_TAIL=<b> (024f644789): a missed pick takes the best resident stand-in when its router
++// weight times its logit gap to the stand-in is within the budget (ranks below lo / ranks lo..hi instead of the margin).
++// STRATA_FRAGILE_RECHECK=1 (024f644789, opt-in since a2ef1638cf): a decode window is cut before a row the stand-ins moved whose output
++// top-1 minus top-2 gap is below k times the move, and that row is re-decided with the router's own picks (core/fragile_recheck.hpp).
++// STRATA_FRAGILE_BRAKE (on with it, =0 off) scales the request's budgets down on flips; STRATA_FRAGILE_K0=<k> pins k.
++// STRATA_STANDIN_LEARN=<n> (the 8-9 Nov stand-in learner / substitute fit, its scalar stage): every n-th stand-in move (1 = each) is
++// replayed on the CPU worker - both experts on the same input - and the (layer, replaced expert) scale num / den is pooled
++// (core/standin_pool.hpp).  STRATA_STANDIN_APPLY=1 multiplies a stand-in's weight by that scale once it is ready (>= 32 samples).
++// All need the stand-ins on (STRATA_ROUTE_RESIDENT=<margin> > 0 or STRATA_STANDIN=1) and the 512 x 10 router.
++struct StandinCfg {
++    float budget = 0.0f, budget_tail = 0.0f;
++    bool fragile = false, apply = false;
++    int learn_every = 0;
++    bool ex = false;   // the extended stand-in launch replaces native_route_resident
++};
++const StandinCfg& standin_cfg() {
++    static const StandinCfg c = [] {
++        StandinCfg s;
++        auto fpos = [](const char* name) {
++            const char* v = std::getenv(name);
++            const float f = v != nullptr ? (float) std::atof(v) : 0.0f;
++            return f > 0.0f ? f : 0.0f;
++        };
++        s.budget = fpos("STRATA_ROUTE_BUDGET");
++        s.budget_tail = fpos("STRATA_ROUTE_BUDGET_TAIL");
++        if (const char* v = std::getenv("STRATA_FRAGILE_RECHECK")) s.fragile = std::atoi(v) != 0;
++        if (const char* v = std::getenv("STRATA_STANDIN_LEARN")) s.learn_every = std::max(0, std::atoi(v));
++        if (const char* v = std::getenv("STRATA_STANDIN_APPLY")) s.apply = std::atoi(v) != 0;
++        if (s.apply && s.learn_every == 0) s.learn_every = 1;   // the scale has to be learned to be applied
++        const bool want = s.budget > 0.0f || s.budget_tail > 0.0f || s.fragile || s.learn_every > 0;
++        if (want && !(route_resident_cfg().margin > 0.0f)) {
++            std::fprintf(stderr, "strata verify: STRATA_ROUTE_BUDGET / _TAIL / STRATA_FRAGILE_RECHECK / STRATA_STANDIN_LEARN need the "
++                                 "stand-ins (STRATA_ROUTE_RESIDENT=<margin> > 0 or STRATA_STANDIN=1): off\n");
++            s = StandinCfg{};
++        } else if (want) {
++            s.ex = true;
++            std::fprintf(stderr, "strata verify: HotRod stand-ins (LEADS.md, lossy): margin %g ranks %d-%d, budget %g, tail budget %g, "
++                                 "fragile re-check %s, learner %s%s\n", (double) route_resident_cfg().margin, route_resident_cfg().lo,
++                         route_resident_cfg().hi, (double) s.budget, (double) s.budget_tail, s.fragile ? "on" : "off",
++                         s.learn_every > 0 ? "on" : "off", s.apply ? " (scale applied)" : "");
++        }
++        return s;
++    }();
++    return c;
++}
++FragileState& fragile_state() {
++    static FragileState s = [] {
++        FragileState f;
++        if (const char* v = std::getenv("STRATA_FRAGILE_BRAKE")) f.brake_on = std::atoi(v) != 0;
++        if (const char* v = std::getenv("STRATA_FRAGILE_K0")) {
++            const float k0 = (float) std::atof(v);
++            if (k0 > 0.0f) { f.k = k0; f.k_set = true; f.k_pinned = true; }
++        }
++        return f;
++    }();
++    return s;
++}
++
++// STRATA_STANDIN_LEARN: the CPU worker.  run() hands it (layer, replaced expert e, stand-in s, the expert input x) between the
++// doorbell and the CPU pool; the worker copies both blobs from the expert source, runs both experts on the CPU (the native kernels,
++// the pool's own arithmetic) and adds the sample to the pair, its (layer, e) group and its layer.  A bounded queue: a full queue
++// drops the sample (counted).  The worker never touches the GPU.  The (layer, e) scales go to a host table; run() copies a newer
++// table into each stage's mapped copy between windows.
++struct StandinLearner {
++    struct Job {
++        int32_t layer, e, s;
++        std::vector<float> x;
++    };
++    std::mutex mu;
++    std::condition_variable cv;
++    std::deque<Job> q;
++    std::thread th;
++    bool stop = false;
++    ExpertSource* src = nullptr;
++    int64_t n_layers = 0;
++    std::vector<standin::Sums> layer_g, exp_g;     // [layers], [layers * 512]
++    std::unordered_map<uint64_t, standin::Pair> pairs;
++    std::vector<float> table;                      // [layers * 512], 1 until ready
++    std::atomic<uint64_t> version{0};
++    long long seen = 0, queued = 0, dropped = 0, done = 0, failed = 0;   // (under mu)
++    long long req_samples = 0;
++    ~StandinLearner() {
++        {
++            std::lock_guard<std::mutex> lk(mu);
++            stop = true;
++        }
++        cv.notify_all();
++        if (th.joinable()) th.join();
++    }
++    void ensure(int64_t layers) {   // under mu
++        if (n_layers == layers) return;
++        n_layers = layers;
++        layer_g.assign((size_t) layers, standin::Sums{});
++        exp_g.assign((size_t) layers * 512, standin::Sums{});
++        table.assign((size_t) layers * 512, 1.0f);
++        if (!th.joinable()) th = std::thread([this] { loop(); });
++    }
++    bool expert_out(const strata::kernels::cpu::NativeFmt& f, const uint8_t* blob, const float* x, float* y,
++                    std::vector<uint8_t>& act, std::vector<float>& ff, std::vector<uint8_t>& hq) {
++        using namespace strata::kernels::cpu;
++        act.resize(std::max<size_t>(f.act_bytes, 1));
++        ff.resize((size_t) f.n_ff);
++        hq.resize(std::max<size_t>(f.h_bytes, 1));
++        native_quant_act(f, x, act.data());
++        const void* a[1] = {act.data()};
++        float* ffp[1] = {ff.data()};
++        native_gu_rows(f, blob, a, 1, ffp, 0, (int) f.n_ff);
++        native_quant_h(f, ff.data(), hq.data());
++        const void* h[1] = {hq.data()};
++        float* yp[1] = {y};
++        native_down_rows(f, blob, h, 1, yp, 0, (int) f.n_embd);
++        return true;
++    }
++    void loop() {
++        std::vector<uint8_t> be, bs, act, hq;
++        std::vector<float> ff, ye, ys;
++        for (;;) {
++            Job j;
++            ExpertSource* s = nullptr;
++            {
++                std::unique_lock<std::mutex> lk(mu);
++                cv.wait(lk, [&] { return stop || !q.empty(); });
++                if (stop) return;
++                j = std::move(q.front());
++                q.pop_front();
++                s = src;
++            }
++            const auto& lay = strata::kernels::cpu::expert_layout();
++            bool ok = s != nullptr && lay.native && j.layer >= 0 && (size_t) j.layer < lay.fmt.size();
++            if (ok) {
++                const strata::kernels::cpu::NativeFmt& f = lay.fmt[(size_t) j.layer];
++                ok = f.tail_off == 0 && f.n_embd == (int64_t) j.x.size() && f.bytes > 0;
++                if (ok) {
++                    be.resize(f.bytes);
++                    bs.resize(f.bytes);
++                    ye.resize((size_t) f.n_embd);
++                    ys.resize((size_t) f.n_embd);
++                    ok = s->copy_blob(j.layer, j.e, be.data()) && s->copy_blob(j.layer, j.s, bs.data()) &&
++                         expert_out(f, be.data(), j.x.data(), ye.data(), act, ff, hq) &&
++                         expert_out(f, bs.data(), j.x.data(), ys.data(), act, ff, hq);
++                }
++            }
++            double sxy = 0.0, sxx = 0.0, syy = 0.0;
++            if (ok) standin::sample_dots(ys.data(), ye.data(), (int64_t) ys.size(), sxy, sxx, syy);
++            std::lock_guard<std::mutex> lk(mu);
++            if (!ok || !std::isfinite(sxy) || !std::isfinite(sxx) || !std::isfinite(syy)) { ++failed; continue; }
++            const size_t li = (size_t) j.layer, ei = li * 512 + (size_t) j.e;
++            standin::Pair& p = pairs[((uint64_t) j.layer << 40) | ((uint64_t) j.e << 20) | (uint64_t) j.s];
++            standin::add_sample(p, sxy, sxx, syy);
++            standin::add_sample(exp_g[ei], sxy, sxx, syy);
++            standin::add_sample(layer_g[li], sxy, sxx, syy);
++            if (pairs.size() > 200000) pairs.clear();   // (a bound; the groups keep every sample)
++            ++done;
++            ++req_samples;
++            // the (layer, e) scale: an empty pair's pooled estimate is its parent's (the expert group once ready, else the layer's)
++            const standin::Est est = standin::estimate(standin::Pair{}, &exp_g[ei], &layer_g[li]);
++            const float c = est.ready ? (float) est.c : 1.0f;
++            if (table[ei] != c) {
++                table[ei] = c;
++                version.fetch_add(1, std::memory_order_release);
++            }
++        }
++    }
++};
++StandinLearner& standin_learner() {
++    static StandinLearner l;
++    return l;
++}
+ inline bool g_lfuse_gate() { static const bool on = [] { const char* v = std::getenv("STRATA_LFUSE_GATE"); return v == nullptr || v[0] != '0'; }(); return on; }
+ inline bool g_lfuse_pair() { static const bool on = [] { const char* v = std::getenv("STRATA_LFUSE_PAIR"); return v == nullptr || v[0] != '0'; }(); return on; }
+ inline bool g_qdedup() { static const bool on = [] { const char* v = std::getenv("STRATA_VERIFY_QDEDUP"); return v != nullptr && std::atoi(v) != 0; }(); return on; }
+@@ -895,9 +1074,11 @@ Verifier::~Verifier() {
+     if (warm_fork_) cudaEventDestroy(warm_fork_);
+     if (warm_join_) cudaEventDestroy(warm_join_);
+     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
+-                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_pflag_, h_top_};
++                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_pflag_, h_top_,
++                     h_sdyn_, h_gap_, h_top1_, h_orig_, h_sscale_};   // (the last five: LEADS.md HotRod stand-ins)
+     for (void* h : hosts)
+         if (h) cudaFreeHost(h);
++    if (rshift_d_) cudaFree(rshift_d_);
+ }
+ 
+ int Verifier::tap_total() const {
+@@ -1215,6 +1396,36 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+                mapped(64, (void**) &h_top_, (void**) &m_top_));
+     if (!ok) { err = "verify: mapped staging allocation failed " + strata::core::pin_exhausted_hint(); return false; }
+     if (h_top_ != nullptr) *(volatile int32_t*) h_top_ = strata::core::defer_top();   // (as captured, until a window stages it)
++    // LEADS.md HotRod stand-ins (opt-in): the extended stand-in launch's mapped values and buffers (nothing when off)
++    if (standin_cfg().ex && h_sdyn_ == nullptr && g.n_expert == 512 && K == 10) {
++        const StandinCfg& sc = standin_cfg();
++        bool sok = mapped(sizeof(strata::kernels::RouteStandinDyn), &h_sdyn_, &m_sdyn_);
++        if (sok && sc.fragile)
++            sok = cudaMalloc((void**) &rshift_d_, (size_t) T * sizeof(float)) == cudaSuccess &&
++                  cudaMemset(rshift_d_, 0, (size_t) T * sizeof(float)) == cudaSuccess &&
++                  mapped((size_t) T * 4, (void**) &h_gap_, (void**) &m_gap_) &&
++                  mapped((size_t) T * 4, (void**) &h_top1_, (void**) &m_top1_);
++        if (sok && sc.learn_every > 0) sok = mapped((size_t) T * K * 4, (void**) &h_orig_, (void**) &m_orig_);
++        if (sok && sc.apply) {
++            sok = mapped((size_t) g.n_layers * 512 * 4, (void**) &h_sscale_, (void**) &m_sscale_);
++            if (sok)
++                for (int64_t i = 0; i < g.n_layers * 512; ++i) h_sscale_[i] = 1.0f;
++        }
++        if (!sok) {
++            (void) cudaGetLastError();
++            err = "verify: the HotRod stand-ins' buffers could not be allocated " + strata::core::pin_exhausted_hint();
++            return false;
++        }
++        auto* d = (strata::kernels::RouteStandinDyn*) h_sdyn_;
++        d->budget = sc.budget;
++        d->budget_tail = sc.budget_tail;
++        d->hold = 0;
++        d->pad = 0;
++        if (sc.learn_every > 0) {
++            std::lock_guard<std::mutex> lk(standin_learner().mu);
++            standin_learner().ensure(g.n_layers);
++        }
++    }
+     if (const char* wm = std::getenv("STRATA_IC_WARM_MB"); wm != nullptr && std::atoi(wm) > 0 && warm_segs_ == nullptr) {
+         // item 47: per layer, the matrices its window reads before the doorbell (mixer projections, router), as the kernels
+         // read them (the native GGUF copy where there is one)
+@@ -1768,6 +1979,7 @@ const float* Verifier::final_R(int t) const { return R_ + (size_t) t * (size_t)
+ // state), never A's experts, so nothing waits that did not wait before.  Every token's arithmetic is unchanged.
+ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+     using namespace strata::kernels;
++    rr_first_l_ = -1;   // LEADS.md HotRod STRATA_FRAGILE_RECHECK: the first routed layer of this recording zeroes the rows' moves
+     const ModelGeometry& g = *g_;
+     const WeightTable& wt = *wt_;
+     SessionState& ss = *ss_;
+@@ -2970,6 +3182,21 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+         if (route_resident_cfg().margin > 0.0f && NE == 512 && K == 10 && hits_.d_res != nullptr) {
+             // STRATA_ROUTE_RESIDENT: after the router, before the plan/doorbell read ids_/w_ (opt-in, changes the output)
+             try {
++                if (m_sdyn_ != nullptr) {
++                    // LEADS.md HotRod stand-ins (STRATA_ROUTE_BUDGET / _TAIL, STRATA_FRAGILE_RECHECK, STRATA_STANDIN_LEARN / _APPLY):
++                    // the extended launch (the same rule for ranks lo..hi when none of its additions acts)
++                    if (rr_first_l_ < 0) rr_first_l_ = l;
++                    RouteStandinArgs sa;
++                    sa.dyn = (const RouteStandinDyn*) m_sdyn_;
++                    sa.row_base = (int) tb;
++                    sa.row_shift = rshift_d_ != nullptr ? rshift_d_ + tb : nullptr;
++                    sa.zero_shift = l == rr_first_l_ ? 1 : 0;
++                    sa.scale = m_sscale_ != nullptr ? m_sscale_ + l * 512 : nullptr;
++                    sa.orig_out = m_orig_ != nullptr ? m_orig_ + tb * K : nullptr;
++                    native_route_resident_ex(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, hits_.d_res + l * g.n_expert, n,
++                                             route_resident_cfg().margin, route_resident_cfg().lo, route_resident_cfg().hi,
++                                             rr_stats_ != nullptr ? rr_stats_ + (n <= 8 ? 4 : 0) : nullptr, sa, cs);
++                } else
+                 native_route_resident(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, hits_.d_res + l * g.n_expert, n,
+                                       route_resident_cfg().margin, route_resident_cfg().lo, route_resident_cfg().hi,
+                                       rr_stats_ != nullptr ? rr_stats_ + (n <= 8 ? 4 : 0) : nullptr, cs);
+@@ -3598,6 +3825,13 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+         }
+         // #879: whether each row's logits are all finite, beside the pick (read after the window's own sync)
+         if (nan_guard_on()) strata::kernels::logits_nonfinite_rows(head_logits_, T, (int) n_vocab_, m_nf_, cs);
++        // LEADS.md HotRod STRATA_FRAGILE_RECHECK (opt-in): each row's top-1 minus top-2 logit and its top-1 id, read after the
++        // window's own sync (fragile_after_window)
++        if (m_gap_ != nullptr && m_top1_ != nullptr) {
++            try {
++                strata::kernels::logits_margin_rows(head_logits_, T, (int) n_vocab_, m_gap_, m_top1_, cs);
++            } catch (const std::exception& e) { err = "verify fragile re-check margins: " + std::string(e.what()); return false; }
++        }
+     }
+     stamp(g.n_layers, 1, 0);
+     if (tap_on_ && !batch_rec_ && tap_file_ != nullptr) copy_from_mapped(m_tap_, tap_dev_, (int64_t) T * (int64_t) tap_layers_.size() * N, cs);
+@@ -4357,6 +4591,16 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+     }
+     VDBG("captured; staging\n");
+     const Clock::time_point t0 = Clock::now();
++    // LEADS.md HotRod STRATA_STANDIN_APPLY (opt-in): a newer learned scale table into this stage's mapped copy, between windows
++    if (h_sscale_ != nullptr) {
++        StandinLearner& sl = standin_learner();
++        const uint64_t ver = sl.version.load(std::memory_order_acquire);
++        if (ver != sscale_ver_) {
++            std::lock_guard<std::mutex> lk(sl.mu);
++            if (sl.table.size() == (size_t) g.n_layers * 512) std::memcpy(h_sscale_, sl.table.data(), sl.table.size() * sizeof(float));
++            sscale_ver_ = ver;
++        }
++    }
+     if (!pre && !staged_) stage_inputs(T, tokens, pos0);
+     staged_ = false;
+     const bool do_ple = ss.ple.ready() && ple_stage();
+@@ -4585,6 +4829,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
+             sink_.partial = split ? &Verifier::raise_partial : nullptr;
+         }
++        if (h_orig_ != nullptr) standin_learn_sample(l, tb, n);   // LEADS.md HotRod STRATA_STANDIN_LEARN (opt-in)
+         if (pool != nullptr)
+             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
+                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
+@@ -6323,6 +6568,151 @@ int Verifier::batch_poll(PoolMultiFn pool, void* user, std::string& err) {
+ }
+ 
+ // #879: STRATA_NAN_GUARD=0 turns the guard off (no kernel is recorded; the graphs are captured once, so it is read once)
++// ---- LEADS.md "HotRod" stand-in system (see standin_cfg above; every switch opt-in)
++bool Verifier::standin_ex_on() { return standin_cfg().ex; }
++bool Verifier::fragile_on() { return standin_cfg().ex && standin_cfg().fragile; }
++
++void Verifier::standin_dyn_write(float budget, float budget_tail, int hold) {
++    for (Verifier* v = this; v != nullptr; v = v->next_) {
++        if (v->h_sdyn_ == nullptr) continue;
++        auto* d = (volatile strata::kernels::RouteStandinDyn*) v->h_sdyn_;
++        d->budget = budget;
++        d->budget_tail = budget_tail;
++        d->hold = hold;
++    }
++    std::atomic_thread_fence(std::memory_order_seq_cst);
++    strata_store_fence();
++}
++
++namespace {
++// STRATA_FRAGILE_BRAKE: the request's budgets.  A tail budget braked to 0 would fall back to the margin rule (more moves, not
++// fewer), so it stops at 1e-30 (HotRod's exact successor used the same floor).  The margin rule itself is not braked.
++void standin_budgets(const FragileState& s, float& budget, float& tail) {
++    const StandinCfg& sc = standin_cfg();
++    const float k = s.brake_on ? s.req_scale : 1.0f;
++    budget = sc.budget * k;
++    tail = sc.budget_tail > 0.0f ? std::max(sc.budget_tail * k, 1e-30f) : 0.0f;
++}
++}  // namespace
++
++int Verifier::fragile_after_window(int n_rows, bool merged) {
++    if (!fragile_on() || h_sdyn_ == nullptr) return -1;
++    FragileState& s = fragile_state();
++    const Verifier* last = this;
++    while (last->next_ != nullptr) last = last->next_;
++    int cut = -1;
++    if (!merged && last->h_gap_ != nullptr && last->h_top1_ != nullptr && n_rows >= 1) {
++        const volatile float* gp = last->h_gap_;
++        const volatile int32_t* tp = last->h_top1_;
++        // the pending cut's row was this window's row 0, decided with the router's own picks: a flip is a changed top-1 id
++        if (s.pend) (void) fragile_settle(s, tp[0]);
++        const int n = std::min(n_rows, max_t_);
++        std::vector<float> gap((size_t) n), shift((size_t) n, 0.0f), part((size_t) n);
++        for (int r = 0; r < n; ++r) gap[(size_t) r] = gp[r];
++        bool ok = true;
++        for (Verifier* v = this; v != nullptr && ok; v = v->next_) {   // every stage's moves (its layers), summed
++            if (v->rshift_d_ == nullptr) continue;
++            const OnDevice on(v->device_);
++            ok = cudaMemcpyAsync(part.data(), v->rshift_d_, (size_t) n * sizeof(float), cudaMemcpyDeviceToHost, v->cs_) == cudaSuccess &&
++                 cudaStreamSynchronize(v->cs_) == cudaSuccess;
++            if (ok)
++                for (int r = 0; r < n; ++r) shift[(size_t) r] += part[(size_t) r];
++        }
++        if (!ok) {
++            (void) cudaGetLastError();
++        } else {
++            bool explore = false;
++            const int r = fragile_first(s, gap.data(), shift.data(), n, &explore);
++            if (r >= 1 && shift[(size_t) r] > 0.0f) {
++                fragile_cut(s, gap[(size_t) r] / shift[(size_t) r], tp[r], explore);
++                cut = r;
++            }
++        }
++        fragile_window_done(s, cut >= 1 ? cut : n);
++    }
++    float b = 0.0f, bt = 0.0f;
++    standin_budgets(s, b, bt);
++    standin_dyn_write(b, bt, cut >= 1 ? 1 : 0);   // a cut: the next window's row 0 keeps the router's picks
++    return cut;
++}
++
++void Verifier::fragile_request_begin() {
++    if (!fragile_on()) return;
++    FragileState& s = fragile_state();
++    strata::core::fragile_request_begin(s);
++    float b = 0.0f, bt = 0.0f;
++    standin_budgets(s, b, bt);
++    standin_dyn_write(b, bt, 0);
++}
++
++std::string Verifier::standin_request_line() {
++    std::string out;
++    char buf[512];
++    if (standin_cfg().ex && standin_cfg().fragile) {
++        FragileState& s = fragile_state();
++        std::snprintf(buf, sizeof buf,
++                      "strata serve: fragile recheck: %lld windows cut (%lld explore), %lld rows moved by stand-ins, %lld flipped "
++                      "(k %.4f%s, budget scale %.3f, %lld brakes; %lld re-checks, %lld flips since the start)\n",
++                      s.req_cuts, s.req_explores, s.req_moved, s.req_flips, (double) s.k, s.k_set ? "" : ", learning",
++                      (double) (s.brake_on ? s.req_scale : 1.0f), s.req_brakes, s.rechecks, s.flips);
++        out += buf;
++        s.req_cuts = s.req_explores = s.req_moved = s.req_flips = 0;
++    }
++    if (standin_cfg().ex && standin_cfg().learn_every > 0) {
++        StandinLearner& L = standin_learner();
++        std::lock_guard<std::mutex> lk(L.mu);
++        long long ready = 0;
++        for (size_t i = 0; i < L.table.size(); ++i) ready += L.exp_g[i].n >= standin::kReady;
++        std::snprintf(buf, sizeof buf,
++                      "strata serve: stand-in learner: %lld samples this request (%lld in all, %lld queued, %lld dropped, %lld failed; "
++                      "%lld experts ready, scale %s)\n",
++                      L.req_samples, L.done, L.queued, L.dropped, L.failed, ready, standin_cfg().apply ? "applied" : "observed");
++        out += buf;
++        L.req_samples = 0;
++    }
++    return out;
++}
++
++void Verifier::set_standin_source(ExpertSource* src) {
++    StandinLearner& L = standin_learner();
++    std::lock_guard<std::mutex> lk(L.mu);
++    L.src = src;
++}
++
++void Verifier::standin_learn_sample(int64_t layer, int tb, int n) {
++    const StandinCfg& sc = standin_cfg();
++    if (sc.learn_every <= 0 || h_orig_ == nullptr || g_ == nullptr || ss_ == nullptr) return;
++    StandinLearner& L = standin_learner();
++    const int64_t N = g_->n_embd, K = ss_->k;
++    const volatile int32_t* o = h_orig_ + (size_t) tb * (size_t) K;
++    const volatile int32_t* ids = h_ids_ + (size_t) tb * (size_t) K;
++    bool notify = false;
++    {
++        std::lock_guard<std::mutex> lk(L.mu);
++        if (L.src == nullptr) return;
++        for (int t = 0; t < n; ++t)
++            for (int64_t r = 0; r < K; ++r) {
++                const int32_t e = o[(size_t) t * (size_t) K + (size_t) r];
++                if (e < 0 || e >= 512) continue;
++                if (L.seen++ % sc.learn_every != 0) continue;
++                if (L.q.size() >= 64) {
++                    ++L.dropped;
++                    continue;
++                }
++                StandinLearner::Job j;
++                j.layer = (int32_t) layer;
++                j.e = e;
++                j.s = ids[(size_t) t * (size_t) K + (size_t) r];
++                const float* x = h_x_ + (size_t) (tb + t) * (size_t) N;
++                j.x.assign(x, x + N);
++                L.q.push_back(std::move(j));
++                ++L.queued;
++                notify = true;
++            }
++    }
++    if (notify) L.cv.notify_one();
++}
++
+ bool Verifier::nan_guard_on() {
+     static const bool on = [] {
+         const char* v = std::getenv("STRATA_NAN_GUARD");
+@@ -6656,6 +7046,7 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
+             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
+             sink_.partial = split ? &Verifier::raise_partial : nullptr;
+         }
++        if (h_orig_ != nullptr) standin_learn_sample(l, tb, n);   // LEADS.md HotRod STRATA_STANDIN_LEARN (opt-in)
+         if (pool != nullptr)
+             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
+                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
+diff --git a/src/kernels/cuda/native_router.cu b/src/kernels/cuda/native_router.cu
+index 293b9bbbf..d9218ca32 100644
+--- a/src/kernels/cuda/native_router.cu
++++ b/src/kernels/cuda/native_router.cu
+@@ -492,6 +492,155 @@ void native_route_resident(const float* logits, int32_t* ids, float* weights, co
+     const auto error = cudaGetLastError();
+     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+ }
++
++// LEADS.md "HotRod" stand-in system (opt-in, lossy; ported from sangharshadhyeta/Strata-HotRod: route_resident_k's budget rule
++// 024f644789, the per-row move for STRATA_FRAGILE_RECHECK, the stand-in learner's scale 4e0b5d18dd / 9 Nov).  The same scan and
++// tie rules as route_resident_k above (a strictly greater logit wins, the smaller expert breaks ties), then:
++//  - STRATA_ROUTE_BUDGET (dyn->budget > 0): the loop starts at rank 0, and a rank below lo is replaced when w * max(gap, 0) <=
++//    budget (w: the router's renormalised weight on the pick, read before any swap changes the weights; gap: the pick's logit
++//    minus the stand-in's).  Ranks lo..hi keep the margin rule, or with STRATA_ROUTE_BUDGET_TAIL (dyn->budget_tail > 0) the
++//    same w * max(gap, 0) test against their own bound instead of the margin.
++//  - STRATA_FRAGILE_RECHECK: rows row_base + t < dyn->hold keep the router's picks (no move); row_shift[t] gets the sum of
++//    w * max(gap, 0) over this launch's moves (added to the row's earlier layers unless zero_shift).
++//  - STRATA_STANDIN_APPLY: after the softmax over the selected logits, a stand-in's weight is multiplied by scale[replaced expert].
++//  - STRATA_STANDIN_LEARN: orig_out[t][r] = the replaced expert, -1 for a kept pick (host-mapped; the CPU pool's host reads it).
++// One warp per token; lane 0 writes every output.
++__global__ void route_resident_ex_k(const float* __restrict__ logits, int32_t* __restrict__ ids, float* __restrict__ weights,
++                                    const int32_t* __restrict__ res, int n_tok, float margin, int lo, int hi,
++                                    unsigned long long* __restrict__ stats, const RouteStandinDyn* dyn, int row_base,
++                                    float* __restrict__ row_shift, int zero_shift, const float* __restrict__ scale,
++                                    int32_t* __restrict__ orig_out) {
++    const int t = blockIdx.x;
++    if (t >= n_tok) return;
++    const int lane = (int) threadIdx.x;
++    const float* l = logits + (size_t) t * 512;
++    int32_t* id = ids + (size_t) t * 10;
++    const volatile RouteStandinDyn* vd = (const volatile RouteStandinDyn*) dyn;
++    const float budget = vd->budget, budget_tail = vd->budget_tail;
++    const bool held = row_base + t < vd->hold;   // uniform across the warp
++    int32_t my[10], orig[10];
++    for (int r = 0; r < 10; ++r) {
++        my[r] = id[r];
++        orig[r] = -1;
++    }
++    int swaps = 0, tail = 0, before = 0;
++    float shift = 0.0f;
++    if (lane == 0)
++        for (int r = 0; r < 10; ++r) before += res[my[r]] < 0;
++    const bool bud = budget > 0.0f;
++    for (int r = bud ? 0 : lo; r <= hi && r < 10 && !held; ++r) {
++        const int e = my[r];
++        if (res[e] >= 0) continue;                      // already resident: uniform across the warp
++        const bool brank = bud && r < lo;               // uniform
++        const bool trank = budget_tail > 0.0f && r >= lo;
++        if (lane == 0) ++tail;
++        float bv = -INFINITY;
++        int bi = -1;
++        for (int f = lane; f < 512; f += 32) {
++            if (res[f] < 0) continue;
++            bool used = false;
++            for (int q = 0; q < 10; ++q) used |= my[q] == f;
++            if (used) continue;
++            if (l[f] > bv) { bv = l[f]; bi = f; }
++        }
++        #pragma unroll
++        for (int off = 16; off > 0; off >>= 1) {
++            const float ov = __shfl_down_sync(0xffffffffu, bv, off);
++            const int oi = __shfl_down_sync(0xffffffffu, bi, off);
++            if (ov > bv || (ov == bv && oi >= 0 && (bi < 0 || oi < bi))) { bv = ov; bi = oi; }
++        }
++        bv = __shfl_sync(0xffffffffu, bv, 0);           // every lane decides the same way from here
++        bi = __shfl_sync(0xffffffffu, bi, 0);
++        const float gap = l[e] - bv;
++        const float wg = weights[(size_t) t * 10 + r] * fmaxf(gap, 0.0f);   // the weights are still the router's here
++        const bool take = bi >= 0 && (brank ? wg <= budget : trank ? wg <= budget_tail : gap <= margin);
++        if (take) {
++            orig[r] = e;
++            my[r] = bi;
++            ++swaps;
++            shift += wg;
++        }
++    }
++    if (lane == 0) {
++        int after = 0;
++        for (int r = 0; r < 10; ++r) after += res[my[r]] < 0;
++        if (swaps) {
++            float m = -INFINITY;
++            for (int r = 0; r < 10; ++r) m = fmaxf(m, l[my[r]]);
++            float ex[10], sum = 0.0f;
++            for (int r = 0; r < 10; ++r) { ex[r] = expf(l[my[r]] - m); sum += ex[r]; }
++            for (int r = 0; r < 10; ++r) {
++                float w = ex[r] / sum;
++                if (scale != nullptr && orig[r] >= 0) w *= scale[orig[r]];
++                weights[(size_t) t * 10 + r] = w;
++            }
++        }
++        for (int r = 0; r < 10; ++r) id[r] = my[r];
++        if (row_shift != nullptr) row_shift[t] = (zero_shift ? 0.0f : row_shift[t]) + shift;
++        if (orig_out != nullptr)
++            for (int r = 0; r < 10; ++r) orig_out[(size_t) t * 10 + r] = orig[r];
++        if (stats) {
++            atomicAdd(stats + 0, (unsigned long long) tail);
++            atomicAdd(stats + 1, (unsigned long long) swaps);
++            atomicAdd(stats + 2, (unsigned long long) before);
++            atomicAdd(stats + 3, (unsigned long long) after);
++        }
++    }
++}
++void native_route_resident_ex(const float* logits, int32_t* ids, float* weights, const int32_t* res_layer, int n_tok, float margin,
++                              int rank_lo, int rank_hi, unsigned long long* stats, const RouteStandinArgs& a, void* stream) {
++    if (!stream || n_tok < 1 || !res_layer || a.dyn == nullptr) throw std::invalid_argument("native_route_resident_ex: bad arguments");
++    route_resident_ex_k<<<(unsigned) n_tok, 32, 0, static_cast<cudaStream_t>(stream)>>>(
++        logits, ids, weights, res_layer, n_tok, margin, rank_lo, rank_hi, stats, a.dyn, a.row_base, a.row_shift, a.zero_shift,
++        a.scale, a.orig_out);
++    const auto error = cudaGetLastError();
++    if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
++}
++
++namespace {
++// STRATA_FRAGILE_RECHECK (HotRod verify_kernels.cu logits_margin_kernel, 024f644789): one block per row.  Each thread keeps the
++// two largest values of its strided slice (an equal value counts again, as in a sorted list); a tree over the block's (first,
++// second) pairs leaves the row's top two in slot 0.  Shared memory only, so it runs the same on CUDA and HIP.
++constexpr int kMarginThreads = 256;
++__global__ void logits_margin_k(const float* __restrict__ logits, int n, float* gap, int32_t* top1) {
++    __shared__ float s1[kMarginThreads], s2[kMarginThreads];
++    __shared__ int i1[kMarginThreads];
++    const float* l = logits + (size_t) blockIdx.x * (size_t) n;
++    float m1 = -INFINITY, m2 = -INFINITY;
++    int j1 = -1;
++    for (int v = (int) threadIdx.x; v < n; v += kMarginThreads) {
++        const float x = l[v];
++        if (x > m1 || j1 < 0) { m2 = m1; m1 = x; j1 = v; }
++        else if (x > m2) m2 = x;
++    }
++    s1[threadIdx.x] = m1;
++    s2[threadIdx.x] = m2;
++    i1[threadIdx.x] = j1;
++    for (int s = kMarginThreads / 2; s > 0; s >>= 1) {
++        __syncthreads();
++        if ((int) threadIdx.x < s) {
++            const float a1 = s1[threadIdx.x], a2 = s2[threadIdx.x], b1 = s1[threadIdx.x + s], b2 = s2[threadIdx.x + s];
++            const int ai = i1[threadIdx.x], bi = i1[threadIdx.x + s];
++            // the top-1 id: the larger first value; on a tie the smaller id (the same rule in every window)
++            const bool take_b = b1 > a1 || (b1 == a1 && bi >= 0 && (ai < 0 || bi < ai));
++            i1[threadIdx.x] = take_b ? bi : ai;
++            s1[threadIdx.x] = fmaxf(a1, b1);
++            s2[threadIdx.x] = fmaxf(fminf(a1, b1), fmaxf(a2, b2));
++        }
++    }
++    __syncthreads();
++    if (threadIdx.x == 0) {
++        gap[blockIdx.x] = s1[0] - s2[0];
++        top1[blockIdx.x] = i1[0];
++    }
++}
++}  // namespace
++void logits_margin_rows(const float* logits, int n_rows, int n, float* gap, int32_t* top1, void* stream) {
++    if (n_rows <= 0 || n <= 0) return;
++    logits_margin_k<<<dim3((unsigned) n_rows), kMarginThreads, 0, static_cast<cudaStream_t>(stream)>>>(logits, n, gap, top1);
++    const auto error = cudaGetLastError();
++    if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
++}
+ void native_router_top10_publish_res(const float* logits, int32_t* ids, float* weights, int n_tok, const float* x,
+                                      const int32_t* d_res, int n_expert, int64_t n, float* x_out, int32_t* ids_out,
+                                      uint32_t* seq, void* stream) {
+diff --git a/src/prefill/kernels.cu b/src/prefill/kernels.cu
+index 5b1f6cb9d..31e27e5eb 100644
+--- a/src/prefill/kernels.cu
++++ b/src/prefill/kernels.cu
+@@ -3339,6 +3339,71 @@ void gdn_recurrence_state_only(float* state, const float* h, const float* gate,
+     gdn_recurrence_impl(head && !serial ? 1 : 0, state, h, gate, beta, nullptr, nullptr, 0.0f, y, nullptr, T,
+                         stream, 0, /*with_out=*/false);
+ }
++namespace {
++// LEADS.md "HotRod prompt stand-ins" (STRATA_PREFILL_STANDIN=1, opt-in, lossy; sangharshadhyeta/Strata-HotRod src/prefill/kernels.cu
++// standin_route_k, 21 Oct, budgets 024f644789): the decode stand-in rule (native_router.cu route_resident_k) on a prompt chunk's
++// top-10, one warp per token, in place.  A pick at rank r in [lo, hi] that is not resident (res < 0) is replaced by the best-scoring
++// resident expert not already among the ten when its logit is within `margin` of the pick's; with budget > 0 the loop starts at rank
++// 0 and a rank below lo is replaced when w * max(gap, 0) <= budget (w: the router's weight on the pick, read before any swap); with
++// budget_tail > 0 the ranks lo..hi take that test against budget_tail instead of the margin.  Ranks are visited in order (a swap
++// changes the set already picked).  A token with a swap gets its ten weights again as the softmax of the chosen logits; a token
++// without one keeps the router's weights.
++__global__ void standin_route_k(const float* __restrict__ logits, int32_t* __restrict__ ids, float* __restrict__ weights,
++                                const int32_t* __restrict__ res, int n_expert, int lo, int hi, float margin, float budget,
++                                float budget_tail) {
++    const int t = blockIdx.x;
++    const int lane = threadIdx.x;   // one warp
++    const float* l = logits + (size_t) t * n_expert;
++    int32_t* id = ids + (size_t) t * 10;
++    int32_t my[10];
++    for (int r = 0; r < 10; ++r) my[r] = id[r];
++    const bool bud = budget > 0.f;
++    int swaps = 0;
++    for (int r = bud ? 0 : lo; r <= hi && r < 10; ++r) {
++        const int e = my[r];
++        if (res[e] >= 0) continue;   // resident: uniform across the warp
++        const bool brank = bud && r < lo;                  // uniform across the warp
++        const bool trank = budget_tail > 0.f && r >= lo;   // uniform across the warp
++        float bv = -INFINITY;
++        int bi = -1;
++        for (int f = lane; f < n_expert; f += 32) {
++            if (res[f] < 0) continue;
++            bool used = false;
++            for (int q = 0; q < 10; ++q) used |= my[q] == f;
++            if (!used && l[f] > bv) { bv = l[f]; bi = f; }
++        }
++#pragma unroll
++        for (int off = 16; off > 0; off >>= 1) {
++            const float ov = __shfl_down_sync(0xffffffffu, bv, off);
++            const int oi = __shfl_down_sync(0xffffffffu, bi, off);
++            if (ov > bv || (ov == bv && oi >= 0 && (bi < 0 || oi < bi))) { bv = ov; bi = oi; }
++        }
++        bv = __shfl_sync(0xffffffffu, bv, 0);   // every lane decides the same way from here
++        bi = __shfl_sync(0xffffffffu, bi, 0);
++        const float gap = l[e] - bv;
++        const float wg = weights[(size_t) t * 10 + r] * fmaxf(gap, 0.f);
++        const bool take = brank ? wg <= budget : trank ? wg <= budget_tail : gap <= margin;
++        if (bi >= 0 && take) { my[r] = bi; ++swaps; }
++    }
++    if (lane == 0) {
++        if (swaps) {
++            float m = -INFINITY;
++            for (int r = 0; r < 10; ++r) m = fmaxf(m, l[my[r]]);
++            float ex[10], sum = 0.0f;
++            for (int r = 0; r < 10; ++r) { ex[r] = expf(l[my[r]] - m); sum += ex[r]; }
++            for (int r = 0; r < 10; ++r) weights[(size_t) t * 10 + r] = ex[r] / sum;
++        }
++        for (int r = 0; r < 10; ++r) id[r] = my[r];
++    }
++}
++}  // namespace
++void standin_route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, const int32_t* res, int lo,
++                   int hi, float margin, float budget, float budget_tail, void* stream) {
++    if (T <= 0) return;
++    standin_route_k<<<(unsigned) T, 32, 0, (cudaStream_t) stream>>>(logits, ids, weights, res, (int) n_expert, lo, hi, margin,
++                                                                   budget, budget_tail);
++    check("standin_route");
++}
+ void route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, void* stream) {
+     if (n_expert == 512)
+         route_kernel<16><<<(unsigned) ((T + 7) / 8), 256, 0, (cudaStream_t) stream>>>(logits, ids, weights, T);
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index d37e858da..f792d1744 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -3652,6 +3652,65 @@ struct KvaTap {
+ };
+ }  // namespace
+ 
++namespace {
++// LEADS.md "HotRod prompt stand-ins" (STRATA_PREFILL_STANDIN=1, opt-in, lossy; sangharshadhyeta/Strata-HotRod src/prefill/prefill.cpp
++// PrefillStandin, 21 Oct, budgets 024f644789): the decode stand-in rule applied to every prompt chunk's router top-10 before the picks
++// are counted, grouped and dispatched, so the prompt reads fewer non-resident experts.  The same environment as decode: STRATA_STANDIN=1
++// (margin unlimited, ranks 0-9), STRATA_ROUTE_RESIDENT=<margin> (> 0 required), STRATA_ROUTE_RESIDENT_RANKS=lo-hi (default 6-9),
++// STRATA_ROUTE_BUDGET / STRATA_ROUTE_BUDGET_TAIL.  Unset (or 0): nothing here runs.  The residency row is a device buffer of its own
++// (n_layers x n_expert int32), one layer's row uploaded before its stand-ins, freed when the run ends.
++struct PrefillStandin {
++    bool on = false;
++    float margin = 0.0f, budget = 0.0f, budget_tail = 0.0f;
++    int lo = 6, hi = 9;
++    int32_t* res = nullptr;
++    PrefillStandin(int64_t n_layers, int64_t ne, bool residency) {
++        static const bool want = [] {
++            const char* v = std::getenv("STRATA_PREFILL_STANDIN");
++            return v != nullptr && std::atoi(v) != 0;
++        }();
++        if (!want) return;
++        if (const char* v = std::getenv("STRATA_STANDIN"); v != nullptr && std::atoi(v) != 0) { margin = 1e30f; lo = 0; hi = 9; }
++        if (const char* v = std::getenv("STRATA_ROUTE_RESIDENT")) margin = (float) std::atof(v);
++        if (const char* v = std::getenv("STRATA_ROUTE_RESIDENT_RANKS")) std::sscanf(v, "%d-%d", &lo, &hi);
++        if (const char* v = std::getenv("STRATA_ROUTE_BUDGET")) budget = std::max(0.0f, (float) std::atof(v));
++        if (const char* v = std::getenv("STRATA_ROUTE_BUDGET_TAIL")) budget_tail = std::max(0.0f, (float) std::atof(v));
++        static bool said = false;
++        if (!residency || !(margin > 0.0f) || ne != 512) {   // (the prompt path's K is 10)
++            if (!said) {
++                said = true;
++                std::fprintf(stderr, "strata prefill: STRATA_PREFILL_STANDIN needs the expert cache, a 512 x 10 router and "
++                                     "STRATA_ROUTE_RESIDENT=<margin> > 0 (or STRATA_STANDIN=1): off
++");
++            }
++            return;
++        }
++        if (cudaMalloc((void**) &res, (size_t) n_layers * (size_t) ne * sizeof(int32_t)) != cudaSuccess) {
++            (void) cudaGetLastError();
++            res = nullptr;
++            if (!said) {
++                said = true;
++                std::fprintf(stderr, "strata prefill: STRATA_PREFILL_STANDIN: the residency buffer could not be allocated; off
++");
++            }
++            return;
++        }
++        if (!said) {
++            said = true;
++            std::fprintf(stderr, "strata prefill: STRATA_PREFILL_STANDIN (LEADS.md HotRod, lossy): prompt stand-ins, margin %g ranks %d-%d, "
++                                 "budget %g, tail budget %g
++", (double) margin, lo, hi, (double) budget, (double) budget_tail);
++        }
++        on = true;
++    }
++    ~PrefillStandin() {
++        if (res != nullptr) cudaFree(res);
++    }
++    PrefillStandin(const PrefillStandin&) = delete;
++    PrefillStandin& operator=(const PrefillStandin&) = delete;
++};
++}  // namespace
++
+ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
+     err.clear();
+     // force_chunk is for this run only: taken before any early return can leave it to the next one
+@@ -3665,6 +3724,8 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+     core::SessionState& ss = *m.ss;
+     const auto t_start = Clock::now();
+     const int64_t LB = stage_lb_, LE = stage_le_;
++    // LEADS.md HotRod STRATA_PREFILL_STANDIN (opt-in; off = nothing below runs): the stand-ins of each MoE layer's chunk
++    PrefillStandin sa(g.n_layers, g.n_expert, m.host_res != nullptr && m.cache != nullptr);
+     // STRATA_KVA: the approximate-prefix plan of this run, if it qualifies (a cold read of one long prompt, one
+     // stage, no capture).  Positions [0, kva_frontier) are approximated in the layers at and after the split.
+     const KvaConfig& kva = kva_config();
+@@ -5335,6 +5396,12 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                     pt.mark(kPfRouter, cs);
+                     if (!bf16_proj(m.gemm, wr, m.mixed_bf, m.logits, T, v.name("ffn_gate_inp.weight"), err, 0, m.mixed_bf_lo)) return false;
+                     route(m.logits, m.ids, m.w, T, m.g->n_expert, m.cs);
++                    if (sa.on) {   // LEADS.md HotRod STRATA_PREFILL_STANDIN: before anything counts or groups the picks
++                        cudaMemcpyAsync(sa.res + (size_t) l * (size_t) m.g->n_expert, m.host_res + (size_t) l * (size_t) m.g->n_expert,
++                                        (size_t) m.g->n_expert * sizeof(int32_t), cudaMemcpyHostToDevice, m.cs);
++                        standin_route(m.logits, m.ids, m.w, T, m.g->n_expert, sa.res + (size_t) l * (size_t) m.g->n_expert, sa.lo,
++                                      sa.hi, sa.margin, sa.budget, sa.budget_tail, m.cs);
++                    }
+                     // RESEARCH HOOK (141-research, opt-in, never on by default): STRATA_DBG_FEAT=<file> dumps, per MoE layer and chunk,
+                     // the routed ids + weights (and for the layers in STRATA_DBG_FEAT_LAYERS the router-input hidden state, bf16);
+                     // STRATA_DBG_ROUTE_OVERRIDE=<file> replaces the routing of the layers listed in that file with the file's ids + weights.
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index c64acd350..184f52912 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -12682,6 +12682,7 @@ int main(int argc, char** argv) {
+             std::fprintf(stderr, "strata serve: %s\n", err.c_str());
+             return 1;
+         }
++        if (strata::core::Verifier::standin_ex_on()) strata::core::Verifier::set_standin_source(srcp);   // LEADS.md HotRod STRATA_STANDIN_LEARN
+         if (prefill_head_alias_bound) mtp.set_window_R(ver.final_R_all());
+ #if defined(STRATA_HAVE_DFLASH2)
+ #if defined(STRATA_HAVE_DFLASH2)
+@@ -20422,6 +20423,7 @@ int main(int argc, char** argv) {
+             strata::core::MtpDrafter::DraftResult generation;
+             strata::core::gated::Packet proposal; // immutable through the synchronous verifier call
+             bool first_window = true;
++            ver.fragile_request_begin();   // LEADS.md HotRod STRATA_FRAGILE_RECHECK (opt-in): the brake and the counts start over
+             int64_t produced_n = 0, sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0;
+             // STRATA_FOLLOW=<file> (token forcing, measurement only, off by default; tools/force_check.py): one line per request in the order the
+             // engine decodes them, comma-separated token ids (an empty line: that request is not forced).  The serial decode windows below
+@@ -21788,6 +21790,7 @@ int main(int argc, char** argv) {
+                 // greedy prefix rule (+ the HIP stop bound) when it is not merged, no grammar guard and no forced continuation run:
+                 // the verifier may then run the accept and the commit on the GPU right behind the window (commit() checks n_keep)
+                 if (strata::core::Verifier::device_accept_env() && T >= 2 && !merged && !(gguard != nullptr && gguard->on()) &&
++                    !strata::core::Verifier::fragile_on() &&   // LEADS.md HotRod: a fragile cut shortens the accept on the host
+                     fol == nullptr && !gated_proposal && !typ_req.on && !(sr_tau > 0.0)) {   // (TYPICAL_THINK / SPEC_REASON extend the accept)
+ #if defined(STRATA_USE_HIP)
+                     const bool da_bound = stop_bound;
+@@ -21841,6 +21844,14 @@ int main(int argc, char** argv) {
+                 }
+                 int a = merged ? T - 1 : 0;   // a merged window commits every row, as the prompt windows do
+                 while (a < T - 1 && window[(size_t) a + 1] == outv[(size_t) a]) ++a;
++                // LEADS.md HotRod STRATA_FRAGILE_RECHECK (opt-in, sangharshadhyeta/Strata-HotRod 024f644789 / a2ef1638cf): a window whose
++                // stand-ins moved a row r >= 1 with a top-1 minus top-2 gap below k times the move is cut before it: rows 0..r-1 are kept
++                // and the next window re-decides row r as its row 0 with the router's own picks.  Off: -1, nothing changes.
++                int fr_cut = -1;
++                if (strata::core::Verifier::fragile_on()) {
++                    fr_cut = ver.fragile_after_window(a + 1, merged);
++                    if (fr_cut >= 1) a = std::min(a, fr_cut - 1);
++                }
+                 if (rd_observe) rd_rec.observe(window.data(), outv.data(), T);   // STRATA_TOKEN_RECYCLE / HYDRA_TOP2: every row a pair
+                 // LEADS.md section 3 STRATA_TYPICAL_THINK (lossy, sampled requests only): inside the thinking, the first rejected draft
+                 // is kept anyway when the target gives it p > min(eps, alpha e^-H) (Medusa's typical acceptance), and the rule goes on
+@@ -21919,6 +21930,7 @@ int main(int argc, char** argv) {
+                         ++grammar_resamples;
+                     }
+                 }
++                if (fr_cut >= 1) a = std::min(a, fr_cut - 1);   // LEADS.md HotRod: TYPICAL_THINK / SPEC_REASON never keep a cut row
+                 if (fol != nullptr && fol_lp != nullptr) {   // rows 0..a have valid logits (their inputs are the accepted tokens)
+                     std::vector<int32_t> fol_tg((size_t) a + 1, -1);
+                     for (int i = 0; i <= a; ++i) {
+@@ -22758,6 +22770,10 @@ int main(int argc, char** argv) {
+                              100.0 * (double) req_hits / (double) req_look,
+                              (long long) req_hits, (long long) req_look, off);
+             }
++            {   // LEADS.md HotRod STRATA_FRAGILE_RECHECK / STRATA_STANDIN_LEARN (opt-in): this request's lines (empty when off)
++                const std::string sl = strata::core::Verifier::standin_request_line();
++                if (!sl.empty()) std::fputs(sl.c_str(), stderr);
++            }
+             if (drive.d.tail_experts > 0)   // STRATA_ROUTE_TAIL_SKIP, cumulative
+                 std::fprintf(stderr, "strata serve: route tail skip: %lld missed experts skipped (%lld entries) since the "
+                                      "start\n", (long long) drive.d.tail_experts, (long long) drive.d.tail_skipped);
