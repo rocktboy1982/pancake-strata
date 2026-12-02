@@ -440,6 +440,8 @@ struct GpuPlanSink {
     int32_t cpu_jobs = 0;   ///< host only: the distinct experts the pool computes for the layer just published
     float* hit_out_dev = nullptr;   ///< device address of this group's hit_out buffer on the primary GPU (P2P peer scatter)
     bool device_hits_only = false;   ///< STRATA_VERIFY_DEVICE_HITS=1: GPU built its own hit plan; host only marks kind[]
+    uint32_t want_flag = 0;          ///< direct GPU-to-GPU: flag value to signal upon peer completion
+    bool peer_signals_flag = false;  ///< direct GPU-to-GPU: set when peer GPU directly signals the flag over PCIe
     /// pancake STRATA_VERIFY_ECAP=<n> (verify.cpp, opt-in, changes the output; core/verify_ecap.hpp): >= 0 when this call is one
     /// token group of a decode window whose rows from `ecap_first` on are drafts.  Each draft row then reads at most `ecap`
     /// missed experts that the committed row and the earlier rows do not read anyway; the others are skipped like a tail

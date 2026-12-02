@@ -1,29 +1,29 @@
-# pancake-strata: the positives build (Strata v0.2.23 plus measured additions)
+# pancake-strata: Strata v0.2.24 plus measured additions
 
 <p align="center"><img src="docs/media/pancake-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup" width="900"></p>
 
 Fork of Niko1221/Strata (upstream front page: https://github.com/Niko1221/Strata#readme).
 The upstream README text is in git history before this commit.
 
-Every number carries a test id (`T-nnn`, rows of [TEST_LEDGER.md](TEST_LEDGER.md)); a number without an id is not in this file.
-Rows `T-1925` and above are on `dev` until the next ledger sync ("dev ledger"). Hardware of all numbers unless stated:
-RX 7900 XT 20 GB (gfx1100) + Ryzen 5950X, Linux, ROCm 10.0, Qwen3.8-Flash-Next `GSQ-RCO-IQ2_XS`, "box". "Single run" = one engine start per arm.
+Every number carries a test id (`T-nnn`, rows of [TEST_LEDGER.md](TEST_LEDGER.md), rows up to T-2023); a number without an id is not in this file.
+Hardware of all numbers unless stated: RX 7900 XT 20 GB (gfx1100) + Ryzen 5950X, Linux, ROCm 10.0, Qwen3.8-Flash-Next `GSQ-RCO-IQ2_XS`, "box". "Single run" = one engine start per arm.
+**Base change (owner decision 2026-12-02): this line moved from Strata v0.2.23 to v0.2.24.** Speed numbers measured on v0.2.24 are in section 4b (stock v0.2.24 against this build, T-2006, T-2007); the older v0.2.23 numbers (rows below T-2000, section 4c) are kept for reference, they were measured on the v0.2.23 base.
 
 ## 1. What this is
 
-- A performance fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) **v0.2.23** (base: snapshot `2ef633765` = the tree of upstream tag `v0.2.23`, `4560d0379`) for single-user agent serving on an RX 7900 XT 20 GB, Linux/ROCm.
+- A performance fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) **v0.2.24** (base: upstream tag `v0.2.24`, `70ac2f246`, engine 0.1.72; our additions are replayed on it, `git diff v0.2.24 HEAD`) for single-user agent serving on an RX 7900 XT 20 GB, Linux/ROCm. The previous base was v0.2.23 (snapshot `2ef633765`).
   CUDA stays buildable (compile-checked on the PC for sm_75; no CUDA speed work on this base). Upstream's front-page text (install, hardware, licence) is kept in section 7 below; the rest of the old upstream `README.md` is in git history.
-- **Everything added is opt-in (default off) unless listed here.** With no switch set the engine takes upstream's code path. Defaults that differ from upstream v0.2.23:
+- **Everything added is opt-in (default off) unless listed here.** With no switch set the engine takes upstream's code path. Defaults that differ from upstream v0.2.24 (the unconditional fixes of ours that v0.2.24 does not have; checked against the port tracker):
 
 | default that differs | what changes |
 |---|---|
 | expert-arena THP request | `MADV_HUGEPAGE` only when free 2 MiB blocks hold the arena + 2 GiB (was half: engine killed by systemd-oomd while loading); `STRATA_ARENA_THP=1` still forces it |
-| `--lookup-max-t` with `--draft dflash2` | clamped to the drafter's 8 rows (longer ended the request, T-1200..T-1204) |
+| `--lookup-max-t` with `--draft dflash2` | clamped to the drafter's 8 rows (longer ended the request, T-1200..T-1204; v0.2.24 does not clamp) |
 | sampler, `gdn_gate`, other engine fixes | greedy rule (NaN or tiny temperature = argmax); `gdn_gate` covers every token (T-576); `iq_embed_rows` past 65535 rows; KV-stream miss list bounded; `PleReader` re-open cannot hang; `ConversationCache::put` as one transaction (upstream PR #5530); KVA early exits (upstream PR #5273) |
 | server | stdin writes under the write lock, gone pipe = `EngineDied`; engine log over `STRATA_LOG_ROTATE_MIB` (512 MiB) set aside before a start; `/status`, `/pancake`, `/status.json` page; Linux AMD telemetry |
-| build | `strata_kernels_cpu` linked into 4 test targets plain v0.2.23 cannot link on HIP; gfx11 DPP shuffles only with `-DSTRATA_HIP_DPP_SHFL=ON` (default OFF) |
+| build | gfx11 DPP shuffles only with `-DSTRATA_HIP_DPP_SHFL=ON` (default OFF); the `strata_kernels_cpu` link fix is now upstream (v0.2.24 `15a3374a6`) |
 
-(Commits: `git diff 2ef633765 origin/positives`.) No tuned-flags profile is shipped (`terminal/data/tuned-flags.json`: empty `profiles`): plain `strata` start-up arguments are upstream's.
+(Port of the v0.2.23 positives line: 65 commits ported clean, 7 with a resolved conflict, 1 already upstream, 7 document commits dropped; MOD_PLAN.md top. Commits: `git diff v0.2.24 HEAD`.) No tuned-flags profile is shipped (`terminal/data/tuned-flags.json`: empty `profiles`): plain `strata` start-up arguments are upstream's.
 
 ## How pancake-strata works
 
@@ -33,7 +33,7 @@ Sources: `docs/HOW_IT_WORKS.md`, `docs/DETAILS.md`, `MOD_PLAN.md` section 10, `e
 
 **Prompt.** The prompt is cut at turn boundaries and read in chunks (auto up to 32768 tokens); next-layer experts stream over PCIe into a ring while attention runs; GEMMs use hipBLASLt (upstream's gfx1100 table); 64 tokens or fewer use decode windows (`--short-read`).
 
-**Measured bounds (5950X, 7900 XT; dev ledger T-1986, T-1987).** DRAM read tops out at 48.0 GB/s (94% of 51.2), PCIe H2D at 28.4 GB/s; while the CPU pool streams and expert copies run, CPU reads lose 29-34% and copies 40-46% (host DRAM is shared); in decode the GPU is busy only about 52% of the wall, the idle time sits mostly between windows (CPU-expert wait, sync).
+**Measured bounds (5950X, 7900 XT; T-1986, T-1987, T-1996, T-2008).** DRAM read tops out at 48.0 GB/s (94% of 51.2), PCIe H2D at 28.4 GB/s; while the CPU pool streams and expert copies run, CPU reads lose 29-34% and copies 40-46% (host DRAM is shared); in decode the GPU is busy only about 52% of the wall, the idle time sits mostly between windows (CPU-expert wait, sync). **Clock:** under a full-load prefill the GPU holds a median 2400 MHz at the 257 W board cap (maximum allowed 290 W; T-1996, T-1997), so the dense kernel's 74 TFLOPS are 72% of the 103 TFLOPS peak at that clock (T-2010). **Per verify round (stack, T-2008):** period 22.0-22.5 ms = GPU wait 15.4 ms (69%) + exposed CPU pool 2.8 ms (12.4%) + stage 0.6 ms + draft 2.05 ms (9%, serial) + tier adapt (1-2% of the mean); the GPU path itself is the largest part.
 
 **Decode.** Each step is a **verify window**: row 0 is the last committed token (always kept); rows 1..T-1 are draft tokens, committed only if the drafts before them are accepted. Drafts come from the MTP head, DFlash2 (8 rows) or prompt lookup. The GPU runs routers, dense layers and VRAM-hit experts while the CPU pool computes missed experts; the results combine and the agreeing prefix is committed. Lossy switches act on draft rows: ECAP drops CPU experts only a draft row needs; deferral lets CPU rows join half a layer late.
 
@@ -50,24 +50,24 @@ decode: draft -> window [row 0 | drafts] -> GPU dense + VRAM experts || CPU pool
 
 ## Where the documents live
 
-Only these exist (`AGENTS.md`); all on `positives` unless marked.
+Only these exist (`AGENTS.md`); the same files are on `main` and `positives` (base Strata v0.2.24).
 
 | path | content |
 |---|---|
 | `README.md` | this file (front page); `README-PANCAKE.md` is a 3-line stub that points here |
 | `AGENTS.md` | rules: documentation rules, test protocol, branch model |
 | `MOD_PLAN.md` | status, owner decisions, GPU queue, do-not-repeat, architecture facts |
-| `TEST_LEDGER.md` | every test, `T-nnn` (rows above T-1924: `dev` until the next ledger sync) |
+| `TEST_LEDGER.md` | every test, `T-nnn` (rows to T-2023) |
 | `LEADS.md` | ideas not ported, with source and our status |
 | `plan.html` | generated board (`tools/pancake/plan_page.py`) |
 | `docs/` | upstream guides: `HOW_IT_WORKS.md` (tour), `DETAILS.md` (engine, server), `AMD_HIP.md`, `AMD_HIP_PERFORMANCE.md` (HIP, gfx1100), `QUANTS.md` (Unsloth K-quants), `MODELS.md`, `INSTALL.md`, `SETTINGS.md` (switch list), `KVA.md`, `PROMPT_CACHE_TAIL.md`, `MESSAGE_BOUNDARY_CACHE.md`, `BATCHING.md`, `TROUBLESHOOTING.md`, `TERMINAL*.md`, platform pages, `release-notes-*.md`; folders `bench-results/` (community runs), `benchmarks/`, `data/`, `history/` (finished campaigns), `paper/`, `media/`, `lang/`, `monitoring/`, `work/` |
 | `terminal/data/settings-register.json` | switch registry; `docs/SETTINGS.md` is generated from it |
-| `bench/specs/` | A/B specs (154; 302 on `dev`); `bench/quality/`, `bench/tasks/` gate sets |
-| `bench/results/` | raw run output (8 dirs; `dev` has 15, adding `2026-12-02-box`, `-arch`, `-cmp`, ...) |
-| `tools/pancake/`, `configs/pancake/` | harness tools; presets |
+| `bench/specs/` | A/B specs (151 here; 314 on `dev`, which also has the specs of the dev-only switches); `bench/quality/`, `bench/tasks/` gate sets |
+| `bench/results/` | raw run output: NOT in this tree; it lives on `dev` (`2026-12-02-box`, `-arch`, `-cmp`, ...) and in the `archive/*` tags |
+| `tools/pancake/`, `configs/pancake/` | harness tools; presets (`*v0223*` names, measured on v0.2.23 with ROCm 10.0; this tree has no `v0224` variants yet, a to-do; the files are not renamed) |
 | `.github/CONTRIBUTING.md`, `.github/pull_request_template.md` | contribution rules, PR template |
 
-Branches: `main` = `positives` (same tree: v0.2.23 plus the positives, all default off); `dev` = `positives` plus everything coded, untested or negative and its results (a switch moves to `positives` only after a positive box verdict); `archive/*` tags keep every retired branch.
+Branches: `main` = `positives` (same tree: Strata v0.2.24 plus the positives, all default off; since 2026-12-02 night, the earlier v0.2.23 line stays reachable in the history and by the tag `archive/main-backup-2026-12-02h`); `dev` = everything coded, untested or negative and its results, still on the v0.2.23 lineage until the dev cutover (`dev24`, pending); a switch moves to `positives` only after a positive box verdict; `archive/*` tags keep every retired branch.
 
 ## Research and ideas behind it
 
@@ -92,30 +92,35 @@ Citations are only those written in the repo or checked on arXiv / the venue pag
 | **ECAP** | jmnargi (upstream PR #3545 "relaxed MTP"); MoE-Spec is the nearest published relative, not a source. Ours: per draft row, CPU-missed only, lowered gate, gates | `VERIFY_ECAP`, `verify_ecap.hpp` | pos, lossy: edit +45%, short +8.3% (T-1927); token forcing PASS, 9410 tokens (T-1889); task gate 36/36 (T-1896). A gate shows "no measurable loss", not proof |
 | quantisation | ISTA-DASLab GSQ-RCO packs, taken as given, no paper cited; `docs/QUANTS.md` covers Unsloth K-quants; EXL3 / QTIP arXiv 2406.11235 (LEADS Part R); FloE arXiv 2505.05950 | model files | Q2_0 80.6% top-1 vs Q8_0 (T-377); EXL3, FloE np (pack fixed) |
 | BitDecoding-style WMMA attention | LEADS B48 | `STRATA_ATTN_WMMA` (dev only) | flat: kernel 1.7x in micro-benchmark (T-031), end to end neutral, attention about 3% of decode (T-017, T-019). KV: int8 daily; k8v4 (KIVI-class, NeurIPS26 "Length, not bit width") not adopted, prompt -26% (T-1740) |
-| kernel ideas from other projects | nicejunjie (Strata-rdna3); miskahm's hipBLASLt table; hipfire Redline PM4 replay (LEADS Part P) | `COMBINE_CPU`, `WAIT_FUSE`, `ROUTE_PUBLISH`, `PCIE_OFF`, `RDNA_MMVQ_WAVE` | not measured on v0.2.23; old base: bundle 87-101 to about 112 tok/s (T-009), table prompt 1,345 to 1,850-1,920 (T-096); Redline np; `strata-poly`, MMQ left out (section 4) |
+| kernel ideas from other projects | nicejunjie (Strata-rdna3); miskahm's hipBLASLt table; hipfire Redline PM4 replay (LEADS Part P) | `COMBINE_CPU`, `WAIT_FUSE`, `ROUTE_PUBLISH`, `PCIE_OFF`, `RDNA_MMVQ_WAVE` | not measured on this base; old base: bundle 87-101 to about 112 tok/s (T-009), table prompt 1,345 to 1,850-1,920 (T-096); Redline np; `strata-poly`, MMQ left out (section 4) |
 | checkpoint caches for hybrid models | Marconi, vLLM, SGLang (LEADS Z3.1, no ids); `MSG_CKPT_TAIL` Xananthium | `MSG_CKPT_TAIL`, snapshot / park | pos: -37% prompt time on reuse (T-1747); `SNAPSHOT_PIN` inert (T-1954) |
 | grammar; loop guard | basalt (jesdga95); Project Maya (PR #613) | `--grammar on`; `STRATA_LOOP_GUARD` | host tests only; early PLE rows (ours, dev only) rej, section 4 |
 | A/B with regime canary; token-forcing and task gates | ours; "SpecPilot" rate and event rules (`quality_gate.py`); kindi near-tie; "Displacement Is Not Direction", arXiv 2606.19558 (`task_gate.py`) | `abtest.py`, `quality_gate.py`, `task_gate.py` | drift up to 15% between sessions; the 20-request set is INCONCLUSIVE 22% for an identical arm; text identity cannot judge exactness (T-1750) |
+
+| expert redundancy (delta / shared-base storage of experts) | ours, offline on Qwen3.6 Q4 experts (layers 3, 20, 37) | none | rej: cosines about 0, a delta never beats an independent copy at 8 / 6 / 5 / 4 / 3 bits; transcode 8 to 4 bits error 0.083, to 3 bits 0.171 (T-2014) |
+| more expert slots (residency simulation) | ours, offline on recorded routing | none (model, not a build) | +25% slots -37% misses, +50% -64%; with ECAP +5..+14% decode (factor 2 uncertain); two experts per slot needs 1.146 bits per weight: out (T-2013) |
+| mixed precision per expert | LEADS AC52 | none | only after a gate-weight trace; the transcode ladder above is the cost side (T-2014) |
+| dense / expert kernel variants, AMD material | GPUOpen, AITER, CK read; wave-quantization table | dev only | AMD material thin for gfx1100; wave quantization closed; no external kernel to import (T-2010, T-2011) |
 
 Split: verify, offload, deferral, prefetch and cache policies are other people's ideas, re-measured here; ECAP's per-row form and lowered gate, the tier variants, the gates and the harness are ours and unpublished. LEADS.md finds no paper on CPU-expert offload for AMD / ROCm, 512 experts and a GDN hybrid: outside numbers are upper bounds.
 
 ## 2. What is in the build
 
-Registry: `terminal/data/settings-register.json` (31 names added against the base, rows in `docs/SETTINGS.md`). **exact** = same tokens by construction or parity test; **lossy** = changes the output. "Not measured" = no row on this base (older-base rows do not transfer and are not quoted).
+Registry: `terminal/data/settings-register.json` (29 names added against upstream v0.2.24, rows in `docs/SETTINGS.md`; `python tools/settings_register.py --check` passes). **exact** = same tokens by construction or parity test; **lossy** = changes the output. "Not measured" = no row on this base (older-base rows do not transfer and are not quoted); "dev only" = the name is not in this tree.
 All default off (`ECAP_MIN_ROWS` code default 2, `DEFER_CPU_BELOW` 0.1 when deferral is on). "host tests" = unit tests without GPU.
 
 ### Speculative verify and the decode window
 
 | switch | what it does | class | evidence |
 |---|---|---|---|
-| `STRATA_VERIFY_ECAP=n` | each draft row of a verify window (rows 1..T-1, never row 0) may add at most n CPU experts nobody read yet; the rest are skipped (no renormalisation); not in prompt reads, enforced grammar spans, batch or pipelined windows | lossy | edit +45%, longdec32k +5.9%, short +8.3% T-1927 (dev ledger); token-forcing gate PASS T-1889 (9410 tokens); task gate 36/36 in every arm T-1896 |
-| `STRATA_VERIFY_ECAP_MIN_ROWS=N` | the cap acts only in windows of N rows or more (code default 2) | lossy | arm of the rows above (`plus-ecap0-from5`) |
+| `STRATA_VERIFY_ECAP=n` | each draft row of a verify window (rows 1..T-1, never row 0) may add at most n CPU experts nobody read yet; the rest are skipped (no renormalisation); not in prompt reads, enforced grammar spans, batch or pipelined windows | lossy | v0.2.24: edit +92% cold / +40% warm, long3k decode +28%, 32K decode +12% against stock v0.2.24 (T-2007); v0.2.23: edit +45%, longdec32k +5.9%, short +8.3% T-1927; token-forcing gate PASS T-1889 (9410 tokens) and task gate 36/36 in every arm T-1896, both on build `1d6c0aeec` (NOT rerun on v0.2.24) |
+| `STRATA_VERIFY_ECAP_MIN_ROWS=N` | the cap acts only in windows of N rows or more (code default 2) | lossy | arm of the rows above (`plus-ecap0-from5`); MIN_ROWS 4 / 3 are leads, within noise and need gates (T-2006) |
 | `STRATA_VERIFY_DEFER_CPU=1` | CPU rows of layer l join the residual one half-layer late (expert deferral) | lossy | A-B-A-B fast rows: cold edit +12.7%, warm edit +8.4%, longdec32k +10.8% T-1874; gates T-1879, T-1880; nothing on top of ECAP T-1927 |
 | `STRATA_VERIFY_DEFER_CPU_BELOW=w` | deferred layer waits for CPU rows of routing weight >= w (default 0.1 when deferral is on) | lossy | T-1865, T-1874 (default form); all-late loses 9% on longdec32k (MOD_PLAN.md section 'Update 2026-12-02') |
 | `STRATA_VERIFY_DEFER_CPU_TOP=n`, `_FOLD=n` | rank guard (top-n entries stay on time); fold light jobs into one pool pass | lossy | TOP=2 alone passes the gate; TOP=2+FOLD=1 gate INCONCLUSIVE, best warm edit (+15%) T-1881..T-1883 |
-| `STRATA_COMBINE_CPU=1`, `WAIT_FUSE=1`, `ROUTE_PUBLISH=1`, `PCIE_OFF=1`, `LOOKAHEAD_GPU=1` | CPU rows and GPU hit rows combined in one launch with a shared router gate; host-plan wait + copy in one launch; router top-10 and doorbell publish in one launch; with `--pcie-frac 0` the window graph leaves the PCIe path out; next-layer prefetch router on the GPU | exact (COMBINE_CPU by construction) | not measured on v0.2.23 |
-| `STRATA_MMVF_EXACT78=1` | exact 7/8-row BF16 multi-row GEMV instances | exact | not measured on v0.2.23; inert under `STRATA_MMVF_ROWS=1` |
-| `STRATA_RDNA_MMVQ_WAVE=3` | wave32 one-wave-per-row MMVQ for decode GEMVs the packed layouts leave | exact (`rdna_wave_parity`) | not measured on v0.2.23 |
+| `STRATA_COMBINE_CPU=1`, `WAIT_FUSE=1`, `ROUTE_PUBLISH=1`, `PCIE_OFF=1`, `LOOKAHEAD_GPU=1` | CPU rows and GPU hit rows combined in one launch with a shared router gate; host-plan wait + copy in one launch; router top-10 and doorbell publish in one launch; with `--pcie-frac 0` the window graph leaves the PCIe path out; next-layer prefetch router on the GPU | exact (COMBINE_CPU by construction) | not measured on this base |
+| `STRATA_MMVF_EXACT78=1` | exact 7/8-row BF16 multi-row GEMV instances | exact | not measured on this base; inert under `STRATA_MMVF_ROWS=1` |
+| `STRATA_RDNA_MMVQ_WAVE=3` | wave32 one-wave-per-row MMVQ for decode GEMVs the packed layouts leave | exact (`rdna_wave_parity`) | not measured on this base |
 | `STRATA_GR_DOWN_PF=2` (or 3) | staged hyper-connection down projection keeps 2/3 weight tiles in flight | exact (bitwise, parity ctests `gr_parity_down_pf2/3`) | longdec64k +3..+6% in screens T-1702; no difference above noise in the final comparison T-1746 (`=3` unconfirmed) |
 | `STRATA_DQ_FAST=1` | Q6_K / IQ4_XS prompt dequant to FP16/BF16 with 16-byte stores | exact (parity `dequant_wide_parity --fast`) | no speed result |
 
@@ -130,9 +135,9 @@ All default off (`ECAP_MIN_ROWS` code default 2, `DEFER_CPU_BELOW` 0.1 when defe
 | `STRATA_IDLE_ADAPT_DRAIN=1` | lands the in-flight tier round while idle after DONE | exact | host tests T-1884; no speed row |
 | `STRATA_MSG_CKPT_TAIL=N` | prompt read also checkpoints before its last message when it has <= N tokens and the prefix >= 8192 | exact by design; engine check not run (T-1751, T-1750) | replay: -37% prompt time on reusing requests T-1747 |
 | `STRATA_CACHE_STATS=1` | park/restore log lines add bytes and GB/s | exact (log only) | works, no cost T-1734 |
-| `STRATA_SNAPSHOT_PIN=1` | page-locks host segments of a conversation snapshot | exact | forced-arm replay INERT/MUDDY T-1954 (dev ledger) |
+| `STRATA_SNAPSHOT_PIN=1` (DEV ONLY, not in this tree) | page-locks host segments of a conversation snapshot | exact | forced-arm replay INERT/MUDDY T-1954 |
 | `STRATA_HIPBLASLT_DESC_CACHE=1` | keeps hipBLASLt launch descriptors per prompt-GEMM shape | exact | not measured |
-| `STRATA_Q36_REQUANT_DOWN=1` | Qwen3.6 engine only: IQ4_XS down experts to IQ4_NL (lossy, tiny), Q4_K to Q5_K at load | lossy | MUDDY, unproven T-1953 (dev ledger) |
+| `STRATA_Q36_REQUANT_DOWN=1` (DEV ONLY, not in this tree) | Qwen3.6 engine only: IQ4_XS down experts to IQ4_NL (lossy, tiny), Q4_K to Q5_K at load | lossy | MUDDY, unproven T-1953 |
 | `--mtp-draft-vocab` + `terminal/data/draft_vocab_en_code.bin` | code/tool-call draft vocabulary for the MTP drafter; builder `terminal/tools/vocab_corpus.py` | exact | beats an MTP control in two runs, not the DFlash2 preset T-1720, T-1722 |
 
 ### Server and harness
@@ -145,17 +150,19 @@ All default off (`ECAP_MIN_ROWS` code default 2, `DEFER_CPU_BELOW` 0.1 when defe
 | `STRATA_TURN_LOG` (config `turn_log`), `STRATA_AGENT_COUNTERS=1` | per-request JSONL log with agent-loop counters | log only | host tests |
 | `STRATA_SERVER_CPUS=off\|auto\|list` | moves the server's threads off the engine's host cores (Linux) | exact | T-1852 host tests; no speed row |
 
-Rows marked "not measured on v0.2.23" stay default off and carry no claimed gain (also `STRATA_GEN_LINE_CACHE`, the loop guard and the grammar path). Registry notes saying "default on in the fork" describe the old line; here they are off (checked in code).
+Rows marked "not measured on this base" stay default off and carry no claimed gain (also `STRATA_GEN_LINE_CACHE`, the loop guard and the grammar path). Registry notes saying "default on in the fork" describe the old line; here they are off (checked in code).
 
 ## 3. Recommended daily settings (Qwen3.8-Flash-Next IQ2_XS, RX 7900 XT)
 
 Base: preset `configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json` (upstream's arguments: `--spec 4 --spec-min-p 0.5 --mtp`, int8 KV, `--kv-resident 32768`,
-`STRATA_HIPBLASLT_TUNING` = upstream's gfx1100 table). Measured opt-ins, set as environment variables:
+`STRATA_HIPBLASLT_TUNING` = upstream's gfx1100 table; the file name still says v0223 and ROCm core-10.0, the presets were measured on v0.2.23 / v0.2.24 with ROCm 10.0 and there is no `v0224` variant in this tree, a to-do). Measured opt-ins, set as environment variables:
 
 | opt-in | effect (fast-regime rows, box) | class |
 |---|---|---|
 | `STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5` | edit cold about +100%, warm +33..+41%, longdec32k +19..+22%, short +10..+13% (T-1962, T-1963 stack arms; T-1927 alone: edit +45%, longdec32k +5.9%, short +8.3%). Long decode at 64K: no loss; the single -9% of T-1963 (n=1) was not reproduced (T-1975..T-1977): base at 64K ranges 63.3..83.1 tok/s across sessions, the stack 71.1..78.5, same-session pairs about +6% and +13% (n=2). Single runs; gates ran on the consolidated build, not on `positives` | lossy; token-forcing and task gates PASS (T-1889, T-1896) |
 | `STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64`; `STRATA_ADAPT_KMISS=2,4 --adapt-every 1 --adapt-swaps 32`; `STRATA_GR_DOWN_PF=2` | numbers in section 2 (PROMPT_TAIL +4.2 +-3.6%, KMISS +2..+5% over two runs, the adapt arguments alone edit +14%/+9.5% T-1962; GR_DOWN_PF no gain above noise T-1746) | exact; add +2..7% at most, single runs |
+
+**Tuned stack measured on v0.2.24 (tune24, T-2006):** `STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5 STRATA_ADAPT_SWAPS_AUTO=1 STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64 STRATA_ADAPT_KMISS=2,4` with `--adapt-every 1 --adapt-swaps 32`: against the base mean edit +124% cold / +41% warm, 32K decode +22%, 64K +6% (single runs, stack spread at 64K 88-96 tok/s); the v0.2.23 stack carries over unchanged. Leads, not settings: ECAP `MIN_ROWS` 4 / 3 (32K +6% / +3%, within 1-2x noise, lossy, gates needed); removing `SWAPS_AUTO` (fixswaps16) is worse on edit (-19%). The ECAP quality and task gates were NOT rerun on v0.2.24.
 
 Exact members add little on top of ECAP (T-1962: edit +3% cold / -6% warm, longdec32k +2.7%) and are optional. Deferral is +8..+13% alone (T-1874) and adds nothing on top of ECAP (T-1927).
 
@@ -166,57 +173,70 @@ Exact members add little on top of ECAP (T-1962: edit +3% cold / -6% warm, longd
 
 | item | verdict | rows |
 |---|---|---|
-| `STRATA_PLE_EARLY` | no gain: short -2.6%, long32k -0.9%; replay prompt time worse | T-1928..T-1931 (dev ledger) |
+| `STRATA_PLE_EARLY` | no gain: short -2.6%, long32k -0.9%; replay prompt time worse | T-1928..T-1931 |
 | `STRATA_DF2_RING_F16` (lossy), `STRATA_SPEC_ADAPT`, hybrid MTP prefix 1 | no gain (ring f16 longdec32k -6.2%; SPEC_ADAPT edit -1.7%; prefix edit -3%) | T-1935, T-1936, T-1932, T-1938 |
 | `STRATA_PREFILL_RESTORE=2` (restore-2) | MIXED (short +3.2%, long64k -3.9%), dropped | T-1939 |
 | `STRATA_KTUNE_TOPK` / `_SCORES` | below the 3% lossy bar / no gain | T-1940, T-1947 |
 | CPU kernel variants (iq2xs-sctab, iq2xs-gupair, silu-vexp) | flat inside noise | T-1948, T-1949 |
 | `STRATA_CPU_REDUCE_MISS` (X16) | flat on HIP (earlier hung its host test) | T-1952, T-1744 |
-| bandit (`STRATA_BANDIT`) | only a case-dependent gain >= +3% would justify it; screen queued, no result | T-1964 |
-| MTP drafter on this setup (m974) and dual drafter on the plain base | MTP alone -13% warm edit, no long-decode gain; dual-learn = base (longdec64k +1.6%); dual size prior MUDDY; the dualwc replay is pending | T-1961 (dev ledger); earlier MTP +4..+8% long decode, -8% warm edit T-1878 |
+| bandit (`STRATA_BANDIT`) | all arms within +-5%, flat (the static TOP=2 is flat too) | T-1964 |
+| `STRATA_POOL_STATIC_ROWS`, `STRATA_L3_PF` (dev only) | static rows flat; L3 prefetch flat / negative (64K -5..-8%) | T-1991, T-1992 |
+| dual drafter / MTP with a real lookup-12 (dev only, kept by owner decision) | no gain over the stack (edit within +-4%, 64K -1..-3%) | T-1990 |
+| MTP drafter on this setup (m974) and dual drafter on the plain base | MTP alone -13% warm edit, no long-decode gain; dual-learn = base (longdec64k +1.6%); dual size prior MUDDY; see T-1990 (tune3) for the repeat on the fixed build | T-1961; earlier MTP +4..+8% long decode, -8% warm edit T-1878 |
 | `strata-poly` | left out (CUDA-only, not built for gfx1100) | T-376, T-786, T-787, T-794, T-867 |
 | llama.cpp MMQ kernels | left out (upstream removed MMQ in v0.2.16, `3e26b4e15`) | decision of 2026-12-02, T-1942 |
 
 **Measurement rules (AGENTS.md):** paired A/B, never one run; **fast-regime rows only** (cold 32K prefill >= 1780 tok/s); verdict lines are untrusted when a base start was slow; text identity cannot judge exactness on this model (two starts of one build differ in 13..16 of 29 replies, T-1750), so exactness rests on parity ctests and the token-forcing / task gates; base drift up to 15% between sessions; every lossy arm needs a passing gate.
 
-## 4b Compared with stock Strata v0.2.23
+## 4b Compared with stock Strata v0.2.24
 
-Source: bench specs 1010 / 1011, stages cmp1 and cmp2, box 2026-12-02 (raw in `bench/results/2026-12-02-box` after the dev-verify merge). Ledger rows: dev ledger T-1982 (cmp1) and T-1983 (cmp2). The raw stdout of cmp1 / cmp2 is NOT in the repo yet (box only, not archived); the numbers below are copied from the box run.
+Source: bench spec 1080, stage cmp24, box 2026-12-02 (ledger T-2007; tuning screen T-2006). Raw stdout is NOT archived in the repo yet (box results folder `cmp24`); the numbers below are copied from the box run.
 
-Setup: stock = the v0.2.23 tree (tree hash `4fb29329`; its binary prints the upstream version string `strata 0.1.70`); pancake = the `positives` build. Same box (RX 7900 XT, Ryzen 9 5950X, PCIe 4.0) and preset, decode tok/s, fast-regime starts only (slow-disk starts were retried), 1 run per arm plus a late repeat. Cells are cold / warm where two numbers are given.
+Setup: stock = upstream tag `v0.2.24` (tree `aa8263b9`, built as `build-p24s`, prints `strata 0.1.72`); port = this tree (`port/v0224` `ac2797d7d`, `build-p24`). Same box (RX 7900 XT, Ryzen 9 5950X, PCIe 4.0), same preset, decode tok/s, fast-regime starts only, 8 engine starts, single runs. Cells are cold / warm where two numbers are given. The harness verdict was MUDDY (drift above 5% on the small TTFT and prefill items); the text comparison is unusable (even stock against its own repeat differs), so speed, not text, validates the default path.
 
-**Table A, cmp1** (pancake with the lowered ECAP gate, PROMPT_TAIL etc.; lossy):
+| arm | short | edit | long3k decode | 32K decode |
+|---|---|---|---|---|
+| stock v0.2.24 | 110.8 / 114.3 | 89.5 / 143.9 | 52.3 | 70.4 |
+| stock v0.2.24, late repeat | 118.6 / 119.3 | 86.4 / 138.9 | 50.2 | 70.6 |
+| port, defaults (nothing set) | 117.5 / 111.1 | 87.5 / 143.0 | 54.4 | 72.8 |
+| port, exact members | 106.8 / 117.0 | 89.9 / 143.3 | 55.7 | 74.1 |
+| port, ECAP lowered gate | 126.5 / 118.9 | 173.3 / 203.8 | 67.1 | 78.3 |
+| port, ECAP, late repeat | 124.5 / 129.3 | 164.6 / 191.1 | 64.1 | 79.7 |
+| port, full stack (section 3) | 119.6 / 126.4 | 170.3 / 190.2 | 67.0 | 89.4 |
+
+Stock mean against ECAP mean: short cold +9.4%, short warm +6.2%, **edit cold +92.1%, edit warm +39.6%**, long3k decode +28.0%, 32K decode +12.1%; the full stack at 32K +27% (single run). The port with nothing set equals stock within noise (no regression of the default path).
+
+TTFT and prefill (tok/s / ms): warm-edit TTFT 95 ms (stock) against 62 ms (ECAP) (+34.7%); prefill and cold TTFT are unchanged: edit cold prefill 939 (stock) against 955, long3k 1048 against 1060, 32K 2448 against 2443.
+
+## 4c Earlier measurements on Strata v0.2.23 (kept for reference; the base is v0.2.24 now)
+
+Source: bench specs 1010 / 1011, stages cmp1 and cmp2, box 2026-12-02 (ledger T-1982, T-1983; raw stdout not archived). Stock = the v0.2.23 tree (hash `4fb29329`, prints `strata 0.1.70`) against the then `positives` build.
+
+**Table A, cmp1** (lowered ECAP gate, PROMPT_TAIL etc.; lossy):
 
 | arm | short | edit | long3k decode |
 |---|---|---|---|
-| stock | 90.9 / 97.5 | 72.6 / 122.7 | 47.5 |
+| stock v0.2.23 | 90.9 / 97.5 | 72.6 / 122.7 | 47.5 |
 | pancake | 104.8 / 106.0 | 141.2 / 163.4 | 62.3 |
 | pancake-late | 110.0 / 103.3 | 138.3 / 166.3 | 55.9 |
-| stock-late, start 1 | 96.4 / 99.4 | 67.1 / 110.0 | 45.5 (slow) |
-| stock-late, start 2 | 80.2 / 99.1 | 72.3 / 82.3 | 46.7 |
-| stock-late, start 3 | 96.5 / 99.2 | 73.7 / 121.0 | 46.6 |
 
-Prefill 993 (stock) vs 994 (pancake) tok/s: unchanged.
-
-**Table B, cmp2** (pancake exact members only, ECAP off):
+**Table B, cmp2** (exact members only, ECAP off):
 
 | arm | short | edit | long3k decode |
 |---|---|---|---|
-| stock | 95.8 / 82.6 | 69.8 / 110.3 | 49.9 |
-| stock-late (outlier start) | 60.9 / 96.5 | 62.4 / 117.5 | 52.8 |
+| stock v0.2.23 | 95.8 / 82.6 | 69.8 / 110.3 | 49.9 |
 | pancake-exact | 98.9 / 95.7 | 75.5 / 124.7 | 47.4 |
 | pancake-exact-late | 97.9 / 99.8 | 77.6 / 127.2 | 48.5 |
 
-Prefill 993 (stock) vs 992 (pancake-exact) tok/s.
-
-Reading (dev ledger T-1982 / T-1983): with ECAP, edit +95% cold and +33% warm, short +9..+21%, long3k decode +18..+31%; exact members only, edit +8..+15%, short +2..+21%, long3k decode flat (-5..-3%, within noise); so the large edit gain is ECAP (lossy); prefill unchanged. Stock warm edit swings 82..123 between starts (the least settled number); one stock-late start is an outlier. Single runs.
+Reading: with ECAP edit +95% cold and +33% warm; exact members only edit +8..+15%, long3k flat; prefill unchanged (993 / 994 tok/s). Stock warm edit swings 82..123 between starts. Single runs.
 
 ## 5. Validation status of this build
 
-- Box (RX 7900 XT, ROCm 10.0): HIP gfx1100 build rc=0 and `ctest` 402 of 404 on `origin/positives` (`b22caf3a4`; dev ledger T-1973);
-  the two failures are known: `native_grouped_parity` (T-1185) and `ple_parity` (environment).
-- Architecture review 2026-12-02 (dev ledger T-1984 analysis, T-1986 bandwidth kit, T-1987 decode census): edit is at its CPU-free bound; the old "33 GB/s CPU bound" was the Ryzen 7 5700G, the 5950X measures 48.0 GB/s DRAM read (94% of 51.2) and PCIe 28.4 GB/s; the GPU is busy about 52% of the decode wall, so the limit is CPU pool efficiency and sync, not DRAM or GPU kernels (raw files not archived yet).
-- Never run on a GPU on this base: the switches marked "not measured"; loop guard and grammar beyond host tests; the 5-rep final of `positives` against stock with gates (pending; single runs in section 4b); the ECAP gates on `positives` itself (they ran on the consolidated build `1d6c0aeec`).
+- **Port of the positives line to Strata v0.2.24 (this tree).** Box (RX 7900 XT, ROCm 10.0): HIP gfx1100 build OK, 2.5 min, 0 failed targets (T-2003); `ctest` 418 of 421 (T-2004). The three failures: `native_grouped_parity` (known, T-1185) and `ple_parity` (known, environment): both also fail on the previous line; `batch_rows_parity` (**open**: 'sync: unspecified launch failure' on the 8-row cases; it fails identically on this port (two runs) and on the old v0.2.23-era dev build (T-2005), so it is not a port regression; the control on stock v0.2.24 is pending, T-2022; the previous positives build passed it).
+- Comparison with stock v0.2.24 (section 4b, T-2007) and the tuned stack (T-2006) were run on this port. NOT re-run on v0.2.24: the ECAP quality and task gates (they passed on build `1d6c0aeec`, T-1889 / T-1896; rerun is LEADS AC29) and the 5-rep final with gates (pending).
+- Previous line (v0.2.23 `positives` b22caf3a4): build rc=0 and `ctest` 402 of 404 (T-1973), same two known failures.
+- Architecture review 2026-12-02 (T-1984 analysis, T-1986 bandwidth kit, T-1987 decode census, T-2008 per-round split): edit is at its CPU-free bound; the old "33 GB/s CPU bound" was the Ryzen 7 5700G, the 5950X measures 48.0 GB/s DRAM read (94% of 51.2) and PCIe 28.4 GB/s; the GPU is busy about 52% of the decode wall; 69% of a verify round is the GPU path.
+- Never run on a GPU on this base: the switches marked "not measured"; loop guard and grammar beyond host tests.
 
 ## 6. Build, run, test
 
@@ -226,11 +246,11 @@ cmake --build build-hip --target strata strata_tests -j2
 ctest --test-dir build-hip -L cpu --output-on-failure      # also -L gpu (card alone), -L model; python tests: python -m pytest -q tools/pancake/test_<name>.py
 ```
 
-CUDA: `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86-real` (never HIP and CUDA in one build). Start: `run-pancake-v0223.sh` renders the stock preset (`STRATA_DATA`, `MODELS` set the paths). Full suite: `ctest --test-dir build-hip --output-on-failure --timeout 60 -E '^(ple_parity|platform_memory_test)$'`.
+CUDA: `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86-real` (never HIP and CUDA in one build). Start: `run-pancake-v0223.sh` (name kept; it renders the preset named `*v0223*`, measured on v0.2.23 / v0.2.24) renders the stock preset (`STRATA_DATA`, `MODELS` set the paths). Full suite: `ctest --test-dir build-hip --output-on-failure --timeout 60 -E '^(ple_parity|platform_memory_test)$'`.
 
 ## 7. Install and run (from upstream)
 
-Kept from the upstream front page (Strata v0.2.23). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
+Kept from the upstream front page (Strata v0.2.24; installers `Strata-0.2.24-windows-x64-setup.exe`, `Strata-0.2.24-linux-x86_64.AppImage`, `Strata-0.2.24-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
 
 - **Desktop app:** [download Strata for Windows, Linux or Mac](https://github.com/Niko1221/Strata/releases/latest), install, choose a model, chat. On first start the app downloads the engine for your graphics card. [Installer help](docs/INSTALL.md#the-app).
 - **Terminal app:** install, then run `strata launch` (follow the prompts to download and start a model); `strata connect` shows setup for Claude Code, Codex CLI, OpenCode, Hermes Agent, OpenClaw and others (OpenAI- and Anthropic-compatible APIs). [Terminal guide](docs/TERMINAL_LAUNCH.md).
@@ -243,19 +263,20 @@ irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/
 ```
 
 - **Hardware:** NVIDIA GeForce RTX 20 / 30 / 40 / 50 ([setup](docs/INSTALL.md#what-you-need)); AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700 ([setup](docs/AMD_HIP.md)); RX 6800 / 6900 experimental ([setup](docs/AMD_HIP.md#rdna2-gfx1030)); Intel Arc on Linux ([setup](docs/INTEL_ARC.md)); Apple Silicon M1+ ([setup](docs/MAC.md)); AMD Strix Halo ([setup](docs/STRIX_HALO.md)); NVIDIA DGX Spark on Linux ([setup](docs/DGX_SPARK_LINUX.md)).
+- **Models in v0.2.24:** Qwen3.8-Flash-Next, Tencent Hy4-Flash, Qwen3.6-35B-A3B, Ornith-1.5-35B-A3B, Inkling 2 Mini; upstream recommends ISTA-DASLab packs first, then Unsloth ([model guide](docs/MODELS.md)). The pancake numbers here are for Qwen3.8-Flash-Next IQ2_XS only.
 - **Models and guides:** [choose a model for your computer](docs/MODELS.md#pick-by-memory) · [build from source](docs/SOURCE_INSTALL.md) · [Docker](docs/DOCKER.md) · [full install guide](docs/INSTALL.md) · [all guides](docs) · [troubleshooting](docs/TROUBLESHOOTING.md) · [benchmarks](docs/COMMUNITY_BENCHMARKS.md) · [how it works](docs/HOW_IT_WORKS.md) · [contribute](.github/CONTRIBUTING.md).
 - **Upstream support:** [Strata on GitHub Sponsors](https://github.com/sponsors/Niko1221), [Buy Me a Coffee](https://buymeacoffee.com/strataengine); supporters: [SUPPORTERS.md](SUPPORTERS.md). Sponsorships or collaborations with upstream: niko.veit@outlook.com. Translations of the upstream front page: `docs/lang/README.*.md`.
 - **Licence:** MIT, like upstream ([LICENSE](LICENSE)). [Credits and model licenses](docs/HOW_IT_WORKS.md#credits) · [Privacy](docs/SAFETY.md). For AI tools: [AGENTS.md](AGENTS.md) (technical reference), [docs/AI_SETUP.md](docs/AI_SETUP.md).
 
 ## 8. Credits
 
-Licence: MIT, like upstream (`LICENSE`). Credits cover code or ideas in this build or measured here; author numbers per lead are in LEADS.md.
+Licence: MIT, like upstream (`LICENSE`). Credits cover code or ideas in this build or measured here; author numbers per lead are in LEADS.md. Items marked dev-only are credited for ideas measured or coded on `dev`; their code is not in this tree.
 
 **Outside sources (this build)**
 
 | who | what | licence / form |
 |---|---|---|
-| **Niko1221** and the Strata contributors | engine, terminal, app (base v0.2.23); upstream files credit their own contributors (e.g. `amd_community.hpp`: Keoian #4855, elightcap #3343, schmittcn #3924, Vop3p #3073) | MIT |
+| **Niko1221** and the Strata contributors | engine, terminal, app (base v0.2.24); upstream files credit their own contributors (e.g. `amd_community.hpp`: Keoian #4855, elightcap #3343, schmittcn #3924, Vop3p #3073) | MIT |
 | llama.cpp / ggml | fetched at build as upstream pins it | MIT |
 | **nicejunjie** (Junjie Li, Strata-rdna3) | design of `COMBINE_CPU` (`2745ea818`), `WAIT_FUSE` (`297243a5e`), `ROUTE_PUBLISH` (`50ec2ade3`), `PCIE_OFF` (`89da64b93`), `RDNA_MMVQ_WAVE`; re-applied by hand | MIT as a fork of MIT Strata; the fork's licence file not re-checked |
 | **jmnargi** (Strata-V100; PR 3545) | expert cap behind `STRATA_VERIFY_ECAP` (`24894e676b`, `7c5041c358`, `376355453f`) | MIT; per-draft-row CPU-missed form and lowered gate are ours |
@@ -277,7 +298,7 @@ Left out: FastStrata / strata-poly, llama.cpp MMQ (section 4). Credits for code 
 - ECAP per-draft-row adaptation (CPU-missed experts only), the lowered gate and its method: token-forcing quality gate then task gate (`quality_gate.py`, `task_gate.py`).
 - Measurement harness and rules: `abtest.py`, `spec_lint.py`, `replay_turns.py`, fast-regime judging, shared engine start, `flag_diag`, `host_tune.sh`, `pcie_link.py`, `os_tune.sh`, `proof_check.py`.
 - Adaptive tier: `ADAPT_SWAPS_AUTO`, `ADAPT_KMISS`, `PROMPT_TAIL`, `ADAPT_PERSIST`, `IDLE_ADAPT_DRAIN`, `REQ_TIMELINE`.
-- On `dev`, not in this build: dual drafter launcher and route rule, context-length gates (`ctx_gate.hpp`).
+- On `dev`, not in this build: dual drafter launcher and route rule, context-length gates (`ctx_gate.hpp`), the window-split instrument (`STRATA_WINDOW_SPLIT`, `window_split.py`), the bandwidth kit and the decode census analyzers, the ROCm 10.2 A/B kit.
 - Settings register and docs tooling, the three-document system and `plan.html`, test fixes, consolidation tooling (`positives_check.py`, `dev_merge.py`, `branch_cleanup.py`, `drafter_probe.py`), status page, tuned-flags loader, per-turn log.
 
 **Model and pack sources used for the tests:** ISTA-DASLab Qwen3.8-Flash-Next GSQ-RCO IQ2_XS GGUF packs (the provider upstream's README recommends first), with upstream's MTP drafter weights.
