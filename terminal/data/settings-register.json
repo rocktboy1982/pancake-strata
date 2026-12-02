@@ -15135,6 +15135,93 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_GPU_DPP_SHFL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/iq_kernels.cu",
+     "line": 6624,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless 1 (code lead J, spec 1138): the lane-xor reductions of the mode-8 gate/up and LDS down kernels (row_dot2_80_sub16, row_dot_40_sub8, row_dot_20_sub8, the SwiGLU / q8_1 epilogue) as DPP row moves (row_xmask 1/2/4/8, v_permlanex16 for 16) instead of ds_bpermute's LDS round trip (190 / 160 ds_bpermute in the two kernels' ISA). A register move of the word the xor shuffle reads, all 32 lanes active: the same bits. The build option STRATA_HIP_DPP_SHFL does this for every kernel at compile time (hip_compat/intrinsics.hpp, never measured alone); this is the per-launch form for these two kernels. AMD gfx11 only (a CUDA build logs and ignores it). Startup proof line and a counter line at exit. Not run on a GPU yet.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_GPU_GLOBAL_WEIGHTS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/iq_kernels.cu",
+     "line": 6623,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless 1 (code lead J, spec 1138): the mode-8 gate/up + SwiGLU kernel (native_gu_fused_kernel) and the LDS down kernel (native_down_lds_kernel) read the EXPERT WEIGHTS through a global-address-space pointer (global_load) instead of the generic pointer grp_ptr[g] gives (flat_load). On RDNA3 a flat load counts against vmcnt AND lgkmcnt, so each LDS wait of these kernels also waited for the weight loads in flight (ISA of the base: 120 flat / 2 global loads in native_gu_fused<22>, 48 flat of 49 in native_down_lds<42>). Per-launch form of the build macro STRATA_HIP_GLOBAL_WEIGHTS (T-050, compile only, GPU A/B never run). Loads only: the same bytes, so the same bits (native_expert_parity 'gpu mode-8 variants' check, ctest native_expert_parity_moevar_*). AMD builds only (a CUDA build logs and ignores it); gate/up types 16 17 18 21 22 23 29, down types 18 20 21 23 42. Startup proof line and a counter line at exit. Not run on a GPU yet.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_GPU_MOE_WAVES",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/iq_kernels.cu",
+     "line": 6625,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": "off",
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless 12 (code lead J, spec 1138): the mode-8 gate/up and LDS down kernels compiled for 12 waves per execution unit (__launch_bounds__(256, 12): at most 128 vector registers where the default kernels take 127..135 and run 10 waves per SIMD). Register allocation only, never an operation: the same bits. A related fork attempt (dardeaw/strata-mxfp4-rdna fbb22b8b5c, waves_per_eu cap on gfx11) was reverted by its author. AMD builds only; any other value is ignored with a log line. Startup proof line and a counter line at exit. Not run on a GPU yet.",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_GPU_NT_LOADS",
    "backends": [
     "cuda-hip"

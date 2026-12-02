@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (713)
+## Switches you can turn on (716)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -172,6 +172,9 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_GFX12_RING` | on / off | AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_GFX906_ATTN_QUERY_SWIZZLE` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-08-gfx906-qsa-query-swizzle/README.md) |
 | `STRATA_GFX906_ATTN_REDUCE12` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md) |
+| `STRATA_GPU_DPP_SHFL` | on / off | NVIDIA and AMD | - |
+| `STRATA_GPU_GLOBAL_WEIGHTS` | on / off | NVIDIA and AMD | - |
+| `STRATA_GPU_MOE_WAVES` | number | NVIDIA and AMD | - |
 | `STRATA_GPU_NT_LOADS` | on / off | NVIDIA and AMD | - |
 | `STRATA_GRAPH_LINEAR` | on / off | NVIDIA and AMD | - |
 | `STRATA_GRAPH_PRIO` | number | NVIDIA | [DETAILS.md](DETAILS.md) |

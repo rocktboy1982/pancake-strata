@@ -1204,6 +1204,21 @@ if(STRATA_NATIVE_EXPERTS)
       add_test(NAME native_expert_parity_nt_env_iq3_s_${_dn} COMMAND native_expert_parity --synthetic iq3_s/${_dn})
       set_tests_properties(native_expert_parity_nt_env_iq3_s_${_dn} PROPERTIES TIMEOUT 300 ENVIRONMENT "STRATA_GPU_NT_LOADS=1")
     endforeach()
+    # STRATA_GPU_GLOBAL_WEIGHTS / STRATA_GPU_DPP_SHFL / STRATA_GPU_MOE_WAVES (code lead J, spec 1138): the mode-8 gate/up and LDS down kernels with global_load weights, DPP
+    # lane reductions and the 12-waves launch bounds, each alone and together, against the default kernels bit for bit (native_expert_parity's "gpu mode-8 variants" check,
+    # which also runs in every native_expert_parity_new_* test above).  The pairs are the IQ2_XS pack's (iq2_s / iq2_xxs / iq1_m gate/up over Q2_0 down) and the IQ3_S pack's
+    # (iq3_s / iq3_xxs / iq4_xs over IQ4_NL); the _env tests run the engine's own env path with all three switches on.  On a gfx11 device the variant kernels must have run.
+    foreach(_pair iq2_s/q2_0 iq2_xxs/q2_0 iq2_xs/q2_0 iq1_m/q2_0 iq3_s/iq4_nl iq3_xxs/iq4_nl iq4_xs/iq4_nl iq3_s/q5_0)
+      string(REPLACE "/" "_" _name "${_pair}")
+      add_test(NAME native_expert_parity_moevar_${_name} COMMAND native_expert_parity --synthetic ${_pair})
+      set_tests_properties(native_expert_parity_moevar_${_name} PROPERTIES TIMEOUT 300)
+    endforeach()
+    foreach(_pair iq2_s/q2_0 iq3_s/iq4_nl)
+      string(REPLACE "/" "_" _name "${_pair}")
+      add_test(NAME native_expert_parity_moevar_env_${_name} COMMAND native_expert_parity --synthetic ${_pair})
+      set_tests_properties(native_expert_parity_moevar_env_${_name} PROPERTIES TIMEOUT 300
+                           ENVIRONMENT "STRATA_GPU_GLOBAL_WEIGHTS=1;STRATA_GPU_DPP_SHFL=1;STRATA_GPU_MOE_WAVES=12")
+    endforeach()
     add_executable(native_dense_types_parity src/kernels/native_dense_types_parity.cpp)
     target_include_directories(native_dense_types_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(native_dense_types_parity PRIVATE strata_kernels strata_kernels_cpu ${_strata_gpu_runtime_target})

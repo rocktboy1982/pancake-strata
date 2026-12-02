@@ -200,5 +200,11 @@ void iq_set_old_kernels(bool old);
 bool iq_old_kernels();
 /// STRATA_GPU_NT_LOADS for a test: -1 the environment (the default), 0 / 1 force the IQ3_S gate/up weight loads plain / non-temporal (HIP builds; a no-op elsewhere).
 void gpu_nt_loads_set(int v);
+/// STRATA_GPU_GLOBAL_WEIGHTS / STRATA_GPU_DPP_SHFL / STRATA_GPU_MOE_WAVES for a test: each -1 the environment (the default); gw / dpp 0 / 1 force the global-address-space weight
+/// loads / the DPP lane-xor reductions of the mode-8 gate/up and LDS down kernels off / on; waves 0 none, 12 twelve waves per execution unit (HIP builds; a no-op elsewhere).
+/// Every setting is bit-exact against the default kernels.
+void gpu_moe_variants_set(int gw, int dpp, int waves);
+/// Mode-8 gate/up + LDS down launches that took a variant kernel so far (0 where none exists), for the parity test.
+long long gpu_moe_variant_launches();
 
 }  // namespace strata::kernels
