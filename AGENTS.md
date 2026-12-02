@@ -265,6 +265,9 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
    Strata-rdna3), the arm starts from that config exactly (all env and args, their values, their sampling); only what
    they do not set is added. Where our value differs it runs as a separate arm. Substitutions forced by a model file
    (IQ2_XS instead of IQ3_S, `--mtp-q4 proj` for a small head) are logged as `CONFIG SUBST` with the reason.
+   For this fork's `main`/`positives` copy: the fork's setup applies the exact pancake profile by default (opt out: `--profile stock`;
+   a stock arm is the preset `flashnext-iq2_xs-v0223-stock-hip.json` or setup with `--profile stock`); the stock Strata setup of upstream
+   is untouched; lossy switches stay opt-in.
 8. **Stock Strata appears only in the final comparison** (5 reps, `--block 3 --warmup 1 --outlier robust
    --reclaim-max 3`, exact and lossy, short / edit and long 10K / 32K / 64K / 100K, with the quality gate). No stock arm
    inside flag screens. Strata-rdna3 tests are stopped (owner, 2026-11-20); its branch stays published, paused.
@@ -314,8 +317,7 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
 ## Switches, presets and credits
 
 - New features are opt-in; the unset/default path must stay byte-identical, and say how you checked. Change a
-  default only with a paired measurement. This fork's `main`/`positives` copy: the fork's setup applies the exact pancake
-  profile by default (opt out: `--profile stock`); the stock Strata setup of upstream is untouched; lossy switches stay opt-in.
+  default only with a paired measurement.
 - Every new `STRATA_*` name that affects engine state or cache must be classified in
   `src/core/conversation_disk_env.def` (`KeyIfSet`, `InConfig`, `Speed`, ...). A missing entry breaks `ctest -L cpu`
   and can reuse a disk-cache image made under different routing/KV settings. Check with
