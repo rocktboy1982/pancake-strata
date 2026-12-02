@@ -60345,6 +60345,45 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_RESIDENT_SPARE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4580,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4581,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set (2026-12-03, code lead E, dev24-iq3-j2; journal phase 2): auto | <GiB> | <n>n. Spare slots at the end of the resident RAM copy, allocated beside the STRATA_RESIDENT_DUP slots (same spare-RAM rule: free RAM after the copy and the duplicates less a 4 GiB reserve, STRATA_RESIDENT_DUP_RESERVE_GIB shared; auto: at most 12 GiB; not with STRATA_EXCHANGE_ROTATE=1). An adaptive swap whose evicted expert has no RAM slot copies it straight from its GPU slot into a spare slot (D2H, no exchange buffer; the CPU reads it from there through the override table until the swap lands); the commit only assigns the slot (no host memcpy) and the swapped-in expert keeps its own slot, so it is clean from then on: the clean set grows by one per such swap until the spare slots are used up; engine log \"resident spare (STRATA_RESIDENT_SPARE=...\" and the \"resident spare:\" counters line; ctest resident_spare_test; box spec 1134",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
    "name": "STRATA_RESIDENT_THP",
    "backends": [
     "cuda-hip"

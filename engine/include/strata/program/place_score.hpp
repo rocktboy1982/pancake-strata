@@ -72,6 +72,7 @@ struct Item {
     double cpu_us_c = 0, cpu_us_v = 0; // host us of one CPU evaluation of each
     double h2d_us = 0, d2h_us = 0, commit_us = 0;
     bool clean = false;                // the victim has a RAM copy already: no copy back, no commit
+    bool spare = false;                // an unclean victim with a spare RAM slot free (STRATA_RESIDENT_SPARE): D2H into it, no commit memcpy
 };
 
 struct Verdict {
@@ -81,7 +82,7 @@ struct Verdict {
     double cost_us = 0;
 };
 
-inline double swap_cost_us(const Item& it) { return it.h2d_us + (it.clean ? 0.0 : it.d2h_us + it.commit_us); }
+inline double swap_cost_us(const Item& it) { return it.h2d_us + (it.clean ? 0.0 : it.d2h_us + (it.spare ? 0.0 : it.commit_us)); }
 
 inline Verdict judge(const Cfg& c, const Item& it) {
     Verdict v;
@@ -144,8 +145,11 @@ inline std::vector<size_t> rank(const Cfg& c, const std::vector<Item>& items, St
 /// `layer`, `in`, `out`; `usage` is the decayed per-(layer, expert) count the rule used; `rate_scale` turns a count into hits per window
 /// ((1 - decay) / adapt_every); `clean(layer, out)` the victim predicate; `blob_bytes(layer)` the slot size.  Rewrites `swaps` in place to the
 /// admitted, ranked list and adds to `tot`.  Not called when the switch is off.
-template <class V, class Clean, class Bytes>
-inline void apply(const Cfg& c, V& swaps, const float* usage, int64_t n_expert, double rate_scale, Clean clean, Bytes blob_bytes, Stats& tot) {
+struct NoSpare { bool operator()(int64_t) const { return false; } };
+/// `spare(layer)`: a spare RAM slot of that layer's blob size is free (STRATA_RESIDENT_SPARE).  An unclean victim then costs H2D + D2H only.
+template <class V, class Clean, class Bytes, class Spare = NoSpare>
+inline void apply(const Cfg& c, V& swaps, const float* usage, int64_t n_expert, double rate_scale, Clean clean, Bytes blob_bytes, Stats& tot,
+                  Spare spare = Spare()) {
     std::vector<Item> items;
     items.reserve(swaps.size());
     for (const auto& s : swaps) {
@@ -158,6 +162,7 @@ inline void apply(const Cfg& c, V& swaps, const float* usage, int64_t n_expert, 
         it.d2h_us = c.d2h_us * k;
         it.commit_us = c.commit_us * k;
         it.clean = clean((int64_t) s.layer, (int64_t) s.out);
+        it.spare = !it.clean && spare((int64_t) s.layer);
         items.push_back(it);
     }
     Stats st;

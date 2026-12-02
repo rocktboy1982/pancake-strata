@@ -169,6 +169,28 @@ int main() {
         pl::apply(c, none, u.data(), 8, rs, [](int64_t, int64_t) { return true; }, [](int64_t) { return 2.05e6; }, tot);
         CHECK(none.empty() && tot.candidates == 6);
     }
+    {   // 8. STRATA_RESIDENT_SPARE: an unclean victim with a spare RAM slot free costs H2D + D2H (no commit memcpy)
+        pl::Item sp = mk(0.05, 0, false);
+        sp.spare = true;
+        CHECK(pl::swap_cost_us(sp) == 170.0);
+        CHECK(pl::swap_cost_us(mk(0, 0, false)) == 340.0 && pl::swap_cost_us(mk(0, 0, true)) == 85.0);
+        // benefit 320 us: pays 170 (spare), not 340 (copy back through the exchange buffer)
+        CHECK(pl::judge(c, sp).admit && !pl::judge(c, mk(0.05, 0, false)).admit);
+        sp.clean = true;   // a clean victim stays the cheapest whatever the spare flag says
+        CHECK(pl::swap_cost_us(sp) == 85.0);
+        // apply(): the spare predicate reaches the cost (layer 1 has a spare slot, layer 0 none); the 8-argument form is unchanged
+        std::vector<float> u(2 * 8, 0.0f);
+        u[0 * 8 + 1] = 100.0f;   // layer 0: candidate 1, victim 2
+        u[1 * 8 + 1] = 100.0f;   // layer 1: the same
+        const double rs = 0.0005;   // 100 counts -> 0.05 hits per window: benefit 320 us
+        std::vector<Sw> a = {{1, 0, 1, 2}, {1, 1, 1, 2}}, b = a;
+        pl::Stats t1, t2;
+        pl::apply(c, a, u.data(), 8, rs, [](int64_t, int64_t) { return false; }, [](int64_t) { return 2.05e6; }, t1,
+                  [](int64_t l) { return l == 1; });
+        pl::apply(c, b, u.data(), 8, rs, [](int64_t, int64_t) { return false; }, [](int64_t) { return 2.05e6; }, t2);
+        CHECK(a.size() == 1 && a[0].layer == 1 && t1.admitted == 1 && t1.dropped == 1);
+        CHECK(b.empty() && t2.dropped == 2);
+    }
     if (failed == 0) std::printf("place_score_test: all passed\n");
     return failed == 0 ? 0 : 1;
 }

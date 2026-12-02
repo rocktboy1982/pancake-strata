@@ -925,6 +925,7 @@ STRATA_ENV("STRATA_RESIDENT_DUP", Speed, "placement/tiering of experts (same mat
 STRATA_ENV("STRATA_RESIDENT_DUP_RESERVE_GIB", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
 STRATA_ENV("STRATA_RESIDENT_HEADROOM_GIB", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
 STRATA_ENV("STRATA_RESIDENT_PIN", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+STRATA_ENV("STRATA_RESIDENT_SPARE", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
 STRATA_ENV("STRATA_RESIDENT_THP", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
 STRATA_ENV("STRATA_RING_BYTES", Speed, "staging ring size")
 STRATA_ENV("STRATA_ROUTE_FAST", Speed, "bitwise by design: every id and weight is route_multi's (native_router.cu:223), native_multi_parity passed (kern-hip.md)")
