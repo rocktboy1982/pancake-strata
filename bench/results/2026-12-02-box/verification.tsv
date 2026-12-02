@@ -1,0 +1,540 @@
+doc	row	claim	claimed	raw	ref	match	note
+ledger	T-1927	base edit cold	77.9	77.90	fast/raw	yes	
+ledger	T-1927	base edit warm	124.3	124.30	fast/raw	yes	
+ledger	T-1927	base edit mean (101)	101	101.10	table	yes	
+ledger	T-1927	sc1 base longdec32k value	61.2	61.20	fast/raw	yes	
+ledger	T-1927	base short mean (92.7)	92.7	92.70	table	yes	
+ledger	T-1927	ECAP edit % (harness table +44.8)	+45	44.76	fast/base	yes	
+MOD_PLAN	results-table(sc1)	ECAP edit % (harness table +44.8)	+45	44.76	fast/base	yes	
+ledger	T-1927	ECAP edit cold	137.4	137.40	fast/raw	yes	
+ledger	T-1927	ECAP edit warm	155.3	155.30	fast/raw	yes	
+ledger	T-1927	sc1 plus-ecap0-from5 longdec32k %	+5.9	5.88	fast/base	yes	
+MOD_PLAN	results-table(sc1)	sc1 plus-ecap0-from5 longdec32k %	+5.9	5.88	fast/base	yes	
+ledger	T-1927	sc1 plus-ecap0-from5 short %	+8.3	8.31	fast/base	yes	
+MOD_PLAN	results-table(sc1)	sc1 plus-ecap0-from5 short %	+8.3	8.31	fast/base	yes	
+ledger	T-1927	deferral alone edit %	-3.5	-3.46	fast/base	yes	
+MOD_PLAN	results-table(sc1)	deferral alone edit %	-3.5	-3.46	fast/base	yes	
+ledger	T-1927	combo edit % (harness table; the fast row is lower)	+52	51.90	table	yes	the +52% is the harness table (mean of a slow and a fast start); fast row is +47.1%; agrees with table only
+MOD_PLAN	results-table(sc1)	combo edit % (harness table; the fast row is lower)	+52	51.90	table	yes	the +52% is the harness table (mean of a slow and a fast start); fast row is +47.1%; agrees with table only
+ledger	T-1927	combo longdec32k % on the fast row	+6.9	6.86	fast/base	yes	
+MOD_PLAN	results-table(sc1)	combo longdec32k % on the fast row	+6.9	6.86	fast/base	yes	
+ledger	T-1927	combo longdec32k -20.8% in the harness table	-20.8	-20.80	table	yes	
+MOD_PLAN	results-table(sc1)	combo longdec32k -20.8% in the harness table	-20.8	-20.80	table	yes	
+ledger	T-1927	combo fast longdec32k row	65.4	65.40	fast/raw	yes	
+ledger	T-1928	ple-early prompt time %	+8.9	8.90	replay verdict	yes	
+ledger	T-1928	cache-1g prompt time %	-12.6	-12.60	replay verdict	yes	
+ledger	T-1931	ple-early prompt time %	+17.1	17.10	replay verdict	yes	
+ledger	T-1931	cache-1g prompt time %	+6.9	6.90	replay verdict	yes	
+ledger	T-1929	s753b plus-ple-early short %	-13.9	-13.90	verdict	yes	
+ledger	T-1929	ple-early long32k first-start prefill row (slow)	1437	1437.00	raw prefill	yes	
+ledger	T-1929	s753b plus-ple-early-cache-1g short %	+0.5	0.50	verdict	yes	agrees with verdict only
+ledger	T-1929	s753b plus-ple-early-cache-1g long32k %	-0.8	-0.80	verdict	yes	agrees with verdict only
+ledger	T-1930	s753c plus-ple-early short %	-2.6	-2.60	verdict	yes	stage is s753c in the raw archive (docs say s753r)
+MOD_PLAN	results-table(s753r)	s753c plus-ple-early short %	-2.6	-2.60	verdict	yes	stage is s753c in the raw archive (docs say s753r)
+ledger	T-1930	s753c plus-ple-early long32k %	-0.9	-0.90	verdict	yes	
+MOD_PLAN	results-table(s753r)	s753c plus-ple-early long32k %	-0.9	-0.90	verdict	yes	
+ledger	T-1930	s753c plus-ple-early-cache-1g short %	-3.1	-3.10	verdict	yes	
+MOD_PLAN	results-table(s753r)	s753c plus-ple-early-cache-1g short %	-3.1	-3.10	verdict	yes	
+ledger	T-1930	s753c plus-ple-early-cache-1g long32k %	-0.9	-0.90	verdict	yes	
+MOD_PLAN	results-table(s753r)	s753c plus-ple-early-cache-1g long32k %	-0.9	-0.90	verdict	yes	
+ledger	T-1930	fast rows 2086 (min of the prefill)	2086	2086.00	raw prefill	yes	
+ledger	T-1930	fast rows 2107 (max of the prefill)	2107	2107.00	raw prefill	yes	
+ledger	T-1932	s522 plus-spec-adapt edit %	-1.7	-1.70	verdict	yes	
+MOD_PLAN	results-table(s522)	s522 plus-spec-adapt edit %	-1.7	-1.70	verdict	yes	
+ledger	T-1932	s522 plus-spec-adapt short %	+9.8	9.80	verdict	yes	
+MOD_PLAN	results-table(s522)	s522 plus-spec-adapt short %	+9.8	9.80	verdict	yes	
+ledger	T-1932	s522 plus-spec-adapt longdec32k %	-3.9	-3.90	verdict	yes	
+MOD_PLAN	results-table(s522)	s522 plus-spec-adapt longdec32k %	-3.9	-3.90	verdict	yes	
+ledger	T-1933	s512 plus-tail-auto edit %	+8.6	8.64	fast/base	yes	
+MOD_PLAN	results-table(s512)	s512 plus-tail-auto edit %	+8.6	8.64	fast/base	yes	
+ledger	T-1933	s512 plus-tail-auto long64k %	-0.8	-0.80	table	yes	agrees with table only
+MOD_PLAN	results-table(s512)	s512 plus-tail-auto long64k %	-0.8	-0.80	table	yes	agrees with table only
+ledger	T-1933	s512 plus-tail-auto longdec32k %	-2.5	-2.50	verdict	yes	fast row is -4.6% against base and -0.2% against base-late; -2.5 is the harness verdict; agrees with verdict only
+MOD_PLAN	results-table(s512)	s512 plus-tail-auto longdec32k %	-2.5	-2.50	verdict	yes	fast row is -4.6% against base and -0.2% against base-late; -2.5 is the harness verdict; agrees with verdict only
+ledger	T-1933	base drift longdec32k -4.5	-4.5	-4.50	verdict drift	yes	
+MOD_PLAN	results-table(s512)	base drift longdec32k -4.5	-4.5	-4.50	verdict drift	yes	
+ledger	T-1934	tail-auto edit % (STILL-SLOW arm)	+2.4	2.36	fast/base	yes	
+MOD_PLAN	results-table(s512c)	tail-auto edit % (STILL-SLOW arm)	+2.4	2.36	fast/base	yes	
+ledger	T-1934	s512c plus-tail-auto-clock edit %	+7.0	6.99	fast/base	yes	
+MOD_PLAN	results-table(s512c)	s512c plus-tail-auto-clock edit %	+7.0	6.99	fast/base	yes	
+ledger	T-1934	s512c plus-tail-auto-clock long64k %	-1.9	-1.88	fast/base	yes	
+MOD_PLAN	results-table(s512c)	s512c plus-tail-auto-clock long64k %	-1.9	-1.88	fast/base	yes	
+ledger	T-1934	s512c plus-tail-auto-clock longdec32k %	-2.0	-2.03	fast/base	yes	
+MOD_PLAN	results-table(s512c)	s512c plus-tail-auto-clock longdec32k %	-2.0	-2.03	fast/base	yes	
+ledger	T-1934	tail-auto arm STILL-SLOW (no fast start)	1	1.00	raw regime	yes	
+ledger	T-1935	harness edit %	+12	12.40	verdict	yes	harness verdict +12.4
+ledger	T-1935	s525 plus-df2-ring-f16 short %	+18	17.90	verdict	yes	
+ledger	T-1935	s525 plus-df2-ring-f16 longdec32k %	+23	22.60	verdict	yes	
+ledger	T-1936	s525c plus-df2-ring-f16 edit %	-1.6	-1.60	fast/base	yes	
+MOD_PLAN	results-table(s525c)	s525c plus-df2-ring-f16 edit %	-1.6	-1.60	fast/base	yes	
+ledger	T-1936	s525c plus-df2-ring-f16 short %	+0.3	0.28	fast/base	yes	
+MOD_PLAN	results-table(s525c)	s525c plus-df2-ring-f16 short %	+0.3	0.28	fast/base	yes	
+ledger	T-1936	s525c plus-df2-ring-f16 longdec32k %	-6.2	-6.16	fast/base	yes	
+MOD_PLAN	results-table(s525c)	s525c plus-df2-ring-f16 longdec32k %	-6.2	-6.16	fast/base	yes	
+ledger	T-1936	longdec32k against base-late %	+7	7.02	fast/late	yes	
+ledger	T-1937	s523 plus-df2-gemm-ncols edit %	+0.9	0.90	verdict	yes	
+MOD_PLAN	results-table(s523)	s523 plus-df2-gemm-ncols edit %	+0.9	0.90	verdict	yes	
+ledger	T-1937	s523 plus-df2-gemm-ncols longdec32k %	+0.4	0.40	verdict	yes	
+MOD_PLAN	results-table(s523)	s523 plus-df2-gemm-ncols longdec32k %	+0.4	0.40	verdict	yes	
+ledger	T-1937	base drift edit 4-5% (4.7)	4.7	4.70	verdict drift	yes	doc says 4-5%
+MOD_PLAN	results-table(s523)	base drift edit 4-5% (4.7)	4.7	4.70	verdict drift	yes	doc says 4-5%
+ledger	T-1937	base drift longdec32k (4.0)	4.0	4.00	verdict drift	yes	
+MOD_PLAN	results-table(s523)	base drift longdec32k (4.0)	4.0	4.00	verdict drift	yes	
+ledger	T-1938	s524b plus-prefix-1 edit %	-3	-3.65	fast/late	approx	fast row against base-late -3.7%; against base -0.5%
+MOD_PLAN	results-table(s524b)	s524b plus-prefix-1 edit %	-3	-3.65	fast/late	approx	fast row against base-late -3.7%; against base -0.5%
+ledger	T-1938	s524b plus-prefix-1 longdec32k %	-0.8	-0.84	fast/late	yes	
+MOD_PLAN	results-table(s524b)	s524b plus-prefix-1 longdec32k %	-0.8	-0.84	fast/late	yes	
+ledger	T-1939	s610 plus-restore-2 short %	+3.2	3.20	verdict	yes	
+MOD_PLAN	results-table(s610)	s610 plus-restore-2 short %	+3.2	3.20	verdict	yes	
+ledger	T-1939	s610 plus-restore-2 long64k %	-3.9	-3.90	verdict	yes	
+MOD_PLAN	results-table(s610)	s610 plus-restore-2 long64k %	-3.9	-3.90	verdict	yes	
+ledger	T-1939	s610 plus-restore-2 long100k %	+3.4	3.40	verdict	yes	
+MOD_PLAN	results-table(s610)	s610 plus-restore-2 long100k %	+3.4	3.40	verdict	yes	
+ledger	T-1940	short cold %	+0.6	0.63	fast/base	yes	doc says 'two arms': there is one arm, the two numbers are cold / warm
+MOD_PLAN	results-table(s950)	short cold %	+0.6	0.63	fast/base	yes	doc says 'two arms': there is one arm, the two numbers are cold / warm
+ledger	T-1940	short warm %	+2.8	2.81	fast/base	yes	
+MOD_PLAN	results-table(s950)	short warm %	+2.8	2.81	fast/base	yes	
+ledger	T-1940	long64k prefill %	+0.5	0.53	fast/base	yes	
+MOD_PLAN	results-table(s950)	long64k prefill %	+0.5	0.53	fast/base	yes	
+ledger	T-1941	prefill 25.4%	25.4	25.40	gpuprof prefill64k	yes	
+MOD_PLAN	results-table(gpuprof)	prefill 25.4%	25.4	25.40	gpuprof prefill64k	yes	
+ledger	T-1941	prefill::fused 23.7%	23.7	23.70	gpuprof prefill64k	yes	
+MOD_PLAN	results-table(gpuprof)	prefill::fused 23.7%	23.7	23.70	gpuprof prefill64k	yes	
+ledger	T-1941	kernels 21.5%	21.5	21.50	gpuprof prefill64k	yes	
+MOD_PLAN	results-table(gpuprof)	kernels 21.5%	21.5	21.50	gpuprof prefill64k	yes	
+ledger	T-1941	pfg::kernel_bk64 21.1%	21.1	21.10	gpuprof prefill64k	yes	
+MOD_PLAN	results-table(gpuprof)	pfg::kernel_bk64 21.1%	21.1	21.10	gpuprof prefill64k	yes	
+ledger	T-1941	hipBLASLt MT96x96x32 5.4%	5.4	5.40	gpuprof prefill64k	yes	
+MOD_PLAN	results-table(gpuprof)	hipBLASLt MT96x96x32 5.4%	5.4	5.40	gpuprof prefill64k	yes	
+ledger	T-1947	s951 plus-ktune-scores edit %	-7.4	-7.40	verdict	yes	
+MOD_PLAN	results-table(s951)	s951 plus-ktune-scores edit %	-7.4	-7.40	verdict	yes	
+ledger	T-1947	s951 plus-ktune-scores longdec32k %	-1.7	-1.70	verdict	yes	
+MOD_PLAN	results-table(s951)	s951 plus-ktune-scores longdec32k %	-1.7	-1.70	verdict	yes	
+ledger	T-1947	base-late slow starts prompt tok/s low 1240	1240	1240.00	raw prefill	yes	
+ledger	T-1947	base-late slow starts prompt tok/s high 1451	1451	1610.00	raw prefill	no	
+ledger	T-1948	cpk1 base edit value	74.2	74.20	fast/raw	yes	
+ledger	T-1948	cpk1 base edit value	119.6	119.60	fast/raw	yes	
+ledger	T-1948	cpk1 base longdec32k value	57.3	57.30	fast/raw	yes	
+ledger	T-1948	plus-iq2xs-sctab edit cold %	+0.1	0.13	fast/base	yes	
+ledger	T-1948	plus-iq2xs-sctab edit warm %	+0.6	0.59	fast/base	yes	
+ledger	T-1948	plus-iq2xs-sctab longdec32k %	+2.4	2.44	fast/base	yes	
+ledger	T-1948	plus-iq2xs-gupair edit cold %	+0.3	0.27	fast/base	yes	
+ledger	T-1948	plus-iq2xs-gupair edit warm %	+2.2	2.17	fast/base	yes	
+ledger	T-1948	plus-iq2xs-gupair longdec32k %	+5.4	5.41	fast/base	yes	
+ledger	T-1948	plus-silu-vexp edit cold %	+0.3	0.27	fast/base	yes	
+ledger	T-1948	plus-silu-vexp edit warm %	+1.2	1.17	fast/base	yes	
+ledger	T-1948	plus-silu-vexp longdec32k %	+3.0	2.97	fast/base	yes	
+ledger	T-1948	gupair longdec32k against base-late %	+1.5	1.51	fast/late	yes	
+ledger	T-1948	base-late longdec32k	59.5	59.50	fast/raw	yes	
+ledger	T-1948	drift longdec32k +31.6 (slow early base)	31.6	31.60	verdict drift	yes	
+ledger	T-1949	cpk1c base edit value	76.7	76.70	fast/raw	yes	
+ledger	T-1949	cpk1c base edit value	123.5	123.50	fast/raw	yes	
+ledger	T-1949	cpk1c base longdec32k value	57.8	57.80	fast/raw	yes	
+ledger	T-1949	plus-iq2xs-sctab edit cold %	-1.0	-1.04	fast/base	yes	
+ledger	T-1949	plus-iq2xs-sctab edit warm %	-0.6	-0.57	fast/base	yes	
+ledger	T-1949	plus-iq2xs-sctab longdec32k %	+1.7	1.73	fast/base	yes	
+ledger	T-1949	plus-iq2xs-gupair edit cold %	-4.8	-4.82	fast/base	yes	
+ledger	T-1949	plus-iq2xs-gupair edit warm %	-1.5	-1.54	fast/base	yes	
+ledger	T-1949	plus-iq2xs-gupair longdec32k %	+1.7	1.73	fast/base	yes	
+ledger	T-1949	plus-silu-vexp edit cold %	-3.1	-3.13	fast/base	yes	
+ledger	T-1949	plus-silu-vexp edit warm %	+1.5	1.54	fast/base	yes	
+ledger	T-1949	plus-silu-vexp longdec32k %	-1.4	-1.38	fast/base	yes	
+ledger	T-1949	drift edit -19% (slow base-late)	-19.2	-19.20	verdict drift	yes	doc says -19%
+ledger	T-1949	base prefill 2113	2113	2113.00	raw prefill	yes	
+ledger	T-1950	s537 plus-kmiss-2-4 edit value	88.5	88.50	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 plus-kmiss-2-4 edit value	88.5	88.50	fast/raw	yes	
+ledger	T-1950	s537 plus-kmiss-2-4 edit value	124.7	124.70	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 plus-kmiss-2-4 edit value	124.7	124.70	fast/raw	yes	
+ledger	T-1950	s537 base edit value	82.7	82.70	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 base edit value	82.7	82.70	fast/raw	yes	
+ledger	T-1950	s537 base edit value	127.2	127.20	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 base edit value	127.2	127.20	fast/raw	yes	
+ledger	T-1950	edit cold %	+7	7.01	fast/base	yes	
+MOD_PLAN	results-table(s537)	edit cold %	+7	7.01	fast/base	yes	
+ledger	T-1950	edit warm %	-2	-1.97	fast/base	yes	
+MOD_PLAN	results-table(s537)	edit warm %	-2	-1.97	fast/base	yes	
+ledger	T-1950	s537 plus-kmiss-2-4 longdec32k value	65.9	65.90	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 plus-kmiss-2-4 longdec32k value	65.9	65.90	fast/raw	yes	
+ledger	T-1950	s537 base longdec32k value	59.0	59.00	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 base longdec32k value	59.0	59.00	fast/raw	yes	
+ledger	T-1950	s537 plus-kmiss-2-4 longdec32k %	+11.7	11.69	fast/base	yes	
+MOD_PLAN	results-table(s537)	s537 plus-kmiss-2-4 longdec32k %	+11.7	11.69	fast/base	yes	
+ledger	T-1950	longdec32k against base-late %	+15	15.41	fast/late	yes	
+MOD_PLAN	results-table(s537)	longdec32k against base-late %	+15	15.41	fast/late	yes	
+ledger	T-1950	s537 base-late longdec32k value	57.1	57.10	fast/raw	yes	
+MOD_PLAN	results-table(s537)	s537 base-late longdec32k value	57.1	57.10	fast/raw	yes	
+ledger	T-1950	first start slow prefill 1612	1612	1612.00	raw prefill	yes	
+ledger	T-1950	recovered start prefill 2018	2018	2018.00	raw prefill	yes	
+ledger	T-1951	s537c plus-kmiss-2-4 edit %	+4.1	4.14	fast/base	yes	
+MOD_PLAN	results-table(s537c)	s537c plus-kmiss-2-4 edit %	+4.1	4.14	fast/base	yes	
+ledger	T-1951	s537c plus-kmiss-2-4 longdec32k %	+2.3	2.26	fast/base	yes	
+MOD_PLAN	results-table(s537c)	s537c plus-kmiss-2-4 longdec32k %	+2.3	2.26	fast/base	yes	
+ledger	T-1951	longdec32k against base-late %	+7.8	7.84	fast/late	yes	
+MOD_PLAN	results-table(s537c)	longdec32k against base-late %	+7.8	7.84	fast/late	yes	
+ledger	T-1951	harness edit +3.8	+3.8	3.80	verdict	yes	
+ledger	T-1951	harness longdec32k +5.0	+5.0	5.00	verdict	yes	
+ledger	T-1951	drift edit +0.7	+0.7	0.70	verdict drift	yes	
+ledger	T-1951	drift longdec32k -5.2	-5.2	-5.20	verdict drift	yes	
+ledger	T-1952	s504 plus-cpu-reduce-miss edit %	+1.7	1.70	verdict	yes	harness verdict; the fast row is -8.2% against base
+MOD_PLAN	results-table(s504)	s504 plus-cpu-reduce-miss edit %	+1.7	1.70	verdict	yes	harness verdict; the fast row is -8.2% against base
+ledger	T-1952	s504 plus-cpu-reduce-miss longdec32k %	-3.8	-3.80	verdict	yes	
+MOD_PLAN	results-table(s504)	s504 plus-cpu-reduce-miss longdec32k %	-3.8	-3.80	verdict	yes	
+ledger	T-1952	drift edit -0.7	-0.7	-0.70	verdict drift	yes	
+ledger	T-1952	drift longdec32k -3.9	-3.9	-3.90	verdict drift	yes	
+ledger	T-1953	s500 plus-q36-requant-down edit %	+3.7	3.70	verdict	yes	
+MOD_PLAN	results-table(s500)	s500 plus-q36-requant-down edit %	+3.7	3.70	verdict	yes	
+ledger	T-1953	s500 plus-q36-requant-down short %	+1.7	1.70	verdict	yes	
+MOD_PLAN	results-table(s500)	s500 plus-q36-requant-down short %	+1.7	1.70	verdict	yes	
+ledger	T-1953	foreign CPU min 16%	16	16.00	raw foreign CPU	yes	
+ledger	T-1953	foreign CPU max 20%	20	20.00	raw foreign CPU	yes	
+ledger	T-1954	prompt time %	+45.8	45.80	replay verdict	yes	
+ledger	T-1961	base short cold	99.2	99.20	fast/raw	yes	
+MOD_PLAN	results-table(m974)	base short cold	99.2	99.20	fast/raw	yes	
+ledger	T-1961	base short warm	95.7	95.70	fast/raw	yes	
+MOD_PLAN	results-table(m974)	base short warm	95.7	95.70	fast/raw	yes	
+ledger	T-1961	base edit cold	76.1	76.10	fast/raw	yes	
+MOD_PLAN	results-table(m974)	base edit cold	76.1	76.10	fast/raw	yes	
+ledger	T-1961	base edit warm	127.4	127.40	fast/raw	yes	
+MOD_PLAN	results-table(m974)	base edit warm	127.4	127.40	fast/raw	yes	
+ledger	T-1961	plus-mtp-drafting short cold	99.3	99.30	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-mtp-drafting short cold	99.3	99.30	fast/raw	yes	
+ledger	T-1961	plus-mtp-drafting short warm	91.2	91.20	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-mtp-drafting short warm	91.2	91.20	fast/raw	yes	
+ledger	T-1961	plus-mtp-drafting edit cold	79.7	79.70	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-mtp-drafting edit cold	79.7	79.70	fast/raw	yes	
+ledger	T-1961	plus-mtp-drafting edit warm	111.0	111.00	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-mtp-drafting edit warm	111.0	111.00	fast/raw	yes	
+ledger	T-1961	plus-dual-learn short cold	98.7	98.70	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-dual-learn short cold	98.7	98.70	fast/raw	yes	
+ledger	T-1961	plus-dual-learn short warm	96.0	96.00	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-dual-learn short warm	96.0	96.00	fast/raw	yes	
+ledger	T-1961	plus-dual-learn edit cold	76.0	76.00	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-dual-learn edit cold	76.0	76.00	fast/raw	yes	
+ledger	T-1961	plus-dual-learn edit warm	124.9	124.90	fast/raw	yes	
+MOD_PLAN	results-table(m974)	plus-dual-learn edit warm	124.9	124.90	fast/raw	yes	
+ledger	T-1961	m974 base longdec32k value	58.9	58.90	fast/raw	yes	
+MOD_PLAN	results-table(m974)	m974 base longdec32k value	58.9	58.90	fast/raw	yes	
+ledger	T-1961	m974 base longdec64k value	79.9	79.90	fast/raw	yes	
+MOD_PLAN	results-table(m974)	m974 base longdec64k value	79.9	79.90	fast/raw	yes	
+ledger	T-1961	m974 plus-mtp-drafting longdec32k value	57.4	57.40	fast/raw	yes	
+MOD_PLAN	results-table(m974)	m974 plus-mtp-drafting longdec32k value	57.4	57.40	fast/raw	yes	
+ledger	T-1961	m974 plus-mtp-drafting longdec64k value	75.8	75.80	fast/raw	yes	
+MOD_PLAN	results-table(m974)	m974 plus-mtp-drafting longdec64k value	75.8	75.80	fast/raw	yes	
+ledger	T-1961	m974 plus-dual-learn longdec32k value	58.3	58.30	fast/raw	yes	
+MOD_PLAN	results-table(m974)	m974 plus-dual-learn longdec32k value	58.3	58.30	fast/raw	yes	
+ledger	T-1961	m974 plus-dual-learn longdec64k value	81.2	81.20	fast/raw	yes	
+MOD_PLAN	results-table(m974)	m974 plus-dual-learn longdec64k value	81.2	81.20	fast/raw	yes	
+ledger	T-1961	MTP warm edit %	-13	-12.87	fast/base	yes	
+MOD_PLAN	results-table(m974)	MTP warm edit %	-13	-12.87	fast/base	yes	
+ledger	T-1961	m974 plus-mtp-drafting longdec32k %	-2.5	-2.55	fast/base	yes	
+MOD_PLAN	results-table(m974)	m974 plus-mtp-drafting longdec32k %	-2.5	-2.55	fast/base	yes	
+ledger	T-1961	m974 plus-mtp-drafting longdec64k %	-5	-5.13	fast/base	yes	
+MOD_PLAN	results-table(m974)	m974 plus-mtp-drafting longdec64k %	-5	-5.13	fast/base	yes	
+ledger	T-1961	m974 plus-dual-learn longdec64k %	+1.6	1.63	fast/base	yes	
+MOD_PLAN	results-table(m974)	m974 plus-dual-learn longdec64k %	+1.6	1.63	fast/base	yes	
+ledger	T-1961	base-late short cold 96.1	96.1	96.10	raw	yes	
+ledger	T-1961	base-late short warm 100.4	100.4	100.40	raw	yes	
+ledger	T-1961	base-late edit cold 73.5	73.5	73.50	raw	yes	
+ledger	T-1961	base-late edit warm 124.6	124.6	124.60	raw	yes	
+ledger	T-1961	base-late longdec32k low 57.9	57.9	57.90	raw	yes	
+ledger	T-1961	base-late longdec32k high 59.4	59.4	59.40	raw	yes	
+ledger	T-1961	base-late longdec64k low 77.3	77.3	77.30	raw	yes	
+ledger	T-1961	base-late longdec64k high 81.0	81.0	81.00	raw	yes	
+ledger	T-1961	dual slow starts prefill low 1530	1530	1530.00	raw prefill	yes	
+ledger	T-1961	dual slow starts prefill high 1599	1599	1599.00	raw prefill	yes	
+ledger	T-1961	MTP start prefill 2024	2024	2024.00	raw prefill	yes	
+ledger	T-1961	dual-learn start prefill 1996	1996	1996.00	raw prefill	yes	
+ledger	T-1962	base short cold	103.3	103.30	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	base short cold	103.3	103.30	fast/raw	yes	
+ledger	T-1962	base short warm	90.4	90.40	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	base short warm	90.4	90.40	fast/raw	yes	
+ledger	T-1962	base edit cold	73.7	73.70	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	base edit cold	73.7	73.70	fast/raw	yes	
+ledger	T-1962	base edit warm	119.9	119.90	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	base edit warm	119.9	119.90	fast/raw	yes	
+ledger	T-1962	plus-ecap edit cold	143.1	143.10	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap edit cold	143.1	143.10	fast/raw	yes	
+ledger	T-1962	plus-ecap edit warm	168.5	168.50	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap edit warm	168.5	168.50	fast/raw	yes	
+ledger	T-1962	plus-adapt-1-32 edit cold	84.3	84.30	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 edit cold	84.3	84.30	fast/raw	yes	
+ledger	T-1962	plus-adapt-1-32 edit warm	131.3	131.30	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 edit warm	131.3	131.30	fast/raw	yes	
+ledger	T-1962	plus-exact-stack edit cold	103.5	103.50	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack edit cold	103.5	103.50	fast/raw	yes	
+ledger	T-1962	plus-exact-stack edit warm	124.4	124.40	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack edit warm	124.4	124.40	fast/raw	yes	
+ledger	T-1962	plus-all edit cold	147.6	147.60	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-all edit cold	147.6	147.60	fast/raw	yes	
+ledger	T-1962	plus-all edit warm	157.8	157.80	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	plus-all edit warm	157.8	157.80	fast/raw	yes	
+ledger	T-1962	base long3k decode 97.3	97.3	97.30	raw first number of the long3k case (decode)	yes	the long3k figures of the row are the DECODE tok/s during the 3K request; the harness metric for long3k is prompt tok/s (+1.2/-0.7/+1.8%)
+MOD_PLAN	results-table(tune1d)	base long3k decode 97.3	97.3	97.30	raw first number of the long3k case (decode)	yes	the long3k figures of the row are the DECODE tok/s during the 3K request; the harness metric for long3k is prompt tok/s (+1.2/-0.7/+1.8%)
+ledger	T-1962	tune1d base longdec32k value	55.4	55.40	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	tune1d base longdec32k value	55.4	55.40	fast/raw	yes	
+ledger	T-1962	tune1d plus-ecap longdec32k value	66.0	66.00	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	tune1d plus-ecap longdec32k value	66.0	66.00	fast/raw	yes	
+ledger	T-1962	tune1d plus-exact-stack longdec32k value	64.3	64.30	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	tune1d plus-exact-stack longdec32k value	64.3	64.30	fast/raw	yes	
+ledger	T-1962	tune1d plus-all longdec32k value	67.8	67.80	fast/raw	yes	
+MOD_PLAN	results-table(tune1d)	tune1d plus-all longdec32k value	67.8	67.80	fast/raw	yes	
+ledger	T-1962	plus-ecap edit cold %	+94	94.17	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap edit cold %	+94	94.17	fast/base	yes	
+ledger	T-1962	plus-ecap edit warm %	+41	40.53	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap edit warm %	+41	40.53	fast/base	yes	
+ledger	T-1962	plus-ecap longdec32k %	+19	19.13	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap longdec32k %	+19	19.13	fast/base	yes	
+ledger	T-1962	plus-ecap short cold %	+2	2.13	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap short cold %	+2	2.13	fast/base	yes	
+ledger	T-1962	plus-ecap short warm %	+17	17.26	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap short warm %	+17	17.26	fast/base	yes	
+ledger	T-1962	plus-ecap long3k decode %	+2	2.16	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-ecap long3k decode %	+2	2.16	fast/base	yes	
+ledger	T-1962	plus-adapt-1-32 edit cold %	+14	14.38	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 edit cold %	+14	14.38	fast/base	yes	
+ledger	T-1962	plus-adapt-1-32 edit warm %	+9.5	9.51	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 edit warm %	+9.5	9.51	fast/base	yes	
+ledger	T-1962	plus-adapt-1-32 longdec32k %	+4	4.33	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 longdec32k %	+4	4.33	fast/base	yes	
+ledger	T-1962	plus-adapt-1-32 short cold %	-12	-12.00	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 short cold %	-12	-12.00	fast/base	yes	
+ledger	T-1962	plus-adapt-1-32 short warm %	+8	8.30	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-adapt-1-32 short warm %	+8	8.30	fast/base	yes	
+ledger	T-1962	plus-exact-stack edit cold %	+40	40.43	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack edit cold %	+40	40.43	fast/base	yes	
+ledger	T-1962	plus-exact-stack edit warm %	+4	3.75	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack edit warm %	+4	3.75	fast/base	yes	
+ledger	T-1962	plus-exact-stack longdec32k %	+16	16.06	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack longdec32k %	+16	16.06	fast/base	yes	
+ledger	T-1962	plus-exact-stack short cold %	-4	-3.68	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack short cold %	-4	-3.68	fast/base	yes	
+ledger	T-1962	plus-exact-stack short warm %	+14	13.94	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack short warm %	+14	13.94	fast/base	yes	
+ledger	T-1962	plus-exact-stack long3k decode %	-3	-2.88	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-exact-stack long3k decode %	-3	-2.88	fast/base	yes	
+ledger	T-1962	plus-all edit cold %	+100	100.27	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-all edit cold %	+100	100.27	fast/base	yes	
+ledger	T-1962	plus-all edit warm %	+32	31.61	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-all edit warm %	+32	31.61	fast/base	yes	
+ledger	T-1962	plus-all longdec32k %	+22	22.38	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-all longdec32k %	+22	22.38	fast/base	yes	
+ledger	T-1962	plus-all short cold %	0	-0.10	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-all short cold %	0	-0.10	fast/base	yes	
+ledger	T-1962	plus-all short warm %	+19	19.14	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-all short warm %	+19	19.14	fast/base	yes	
+ledger	T-1962	plus-all long3k decode %	+1.7	1.75	fast/base	yes	
+MOD_PLAN	results-table(tune1d)	plus-all long3k decode %	+1.7	1.75	fast/base	yes	
+ledger	T-1962	plus-all vs plus-ecap edit cold +3%	+3	3.14	fast	yes	
+ledger	T-1962	plus-all vs plus-ecap edit warm -6%	-6	-6.35	fast	yes	
+ledger	T-1962	plus-all vs plus-ecap longdec32k +2.7%	+2.7	2.73	fast	yes	
+ledger	T-1962	base prefill 2076	2076	2076.00	raw prefill	yes	
+ledger	T-1962	plus-ecap prefill 2088	2088	2088.00	raw prefill	yes	
+ledger	T-1962	plus-adapt-1-32 prefill 2108	2108	2108.00	raw prefill	yes	
+ledger	T-1962	plus-exact-stack prefill 2066	2066	2066.00	raw prefill	yes	
+ledger	T-1962	plus-all prefill 2022	2022	2022.00	raw prefill	yes	
+ledger	T-1962	foreign CPU 11-16% on every start (min)	11	11.00	raw foreign CPU, all tune1d starts	yes	doc says 11-16% on every start
+ledger	T-1967	foreign CPU 11-16% on every start (min)	11	11.00	raw foreign CPU, all tune1d starts	yes	doc says 11-16% on every start
+ledger	T-1962	foreign CPU 11-16% on every start (max)	16	16.00	raw foreign CPU, all tune1d starts	yes	
+ledger	T-1967	foreign CPU 11-16% on every start (max)	16	16.00	raw foreign CPU, all tune1d starts	yes	
+ledger	T-1962	late arms slow prefill low 1395	1395	1395.00	raw prefill	yes	
+ledger	T-1962	late arms slow prefill high 1740	1740	1740.00	raw prefill	yes	doc: 1395-1740; plus-all-late max is 1709, base-late max 1740
+ledger	T-1963	base short cold	95.5	95.50	raw fast	yes	
+MOD_PLAN	results-table(tune2)	base short cold	95.5	95.50	raw fast	yes	
+ledger	T-1963	base short warm	99.1	99.10	raw fast	yes	
+MOD_PLAN	results-table(tune2)	base short warm	99.1	99.10	raw fast	yes	
+ledger	T-1963	base edit cold	70.9	70.90	raw fast	yes	
+MOD_PLAN	results-table(tune2)	base edit cold	70.9	70.90	raw fast	yes	
+ledger	T-1963	base edit warm	125.1	125.10	raw fast	yes	
+MOD_PLAN	results-table(tune2)	base edit warm	125.1	125.10	raw fast	yes	
+ledger	T-1963	base longdec32k 	58.7	58.70	raw fast	yes	
+MOD_PLAN	results-table(tune2)	base longdec32k 	58.7	58.70	raw fast	yes	
+ledger	T-1963	base longdec64k 	83.1	83.10	raw fast	yes	
+MOD_PLAN	results-table(tune2)	base longdec64k 	83.1	83.10	raw fast	yes	
+ledger	T-1963	DFlash2 stack (plus-all + late) short cold	107.7	107.65	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	DFlash2 stack (plus-all + late) short cold	107.7	107.65	raw fast mean	yes	
+ledger	T-1963	DFlash2 stack (plus-all + late) short warm	108.9	108.90	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	DFlash2 stack (plus-all + late) short warm	108.9	108.90	raw fast mean	yes	
+ledger	T-1963	DFlash2 stack (plus-all + late) edit cold	154.0	154.00	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	DFlash2 stack (plus-all + late) edit cold	154.0	154.00	raw fast mean	yes	
+ledger	T-1963	DFlash2 stack (plus-all + late) edit warm	166.7	166.65	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	DFlash2 stack (plus-all + late) edit warm	166.7	166.65	raw fast mean	yes	
+ledger	T-1963	DFlash2 stack (plus-all + late) longdec32k 	69.2	69.15	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	DFlash2 stack (plus-all + late) longdec32k 	69.2	69.15	raw fast mean	yes	
+ledger	T-1963	DFlash2 stack (plus-all + late) longdec64k 	75.9	75.90	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	DFlash2 stack (plus-all + late) longdec64k 	75.9	75.90	raw fast mean	yes	
+ledger	T-1963	dual learn (plus-all-dual + late) short cold	99.2	99.20	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual learn (plus-all-dual + late) short cold	99.2	99.20	raw fast mean	yes	
+ledger	T-1963	dual learn (plus-all-dual + late) short warm	105.9	105.90	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual learn (plus-all-dual + late) short warm	105.9	105.90	raw fast mean	yes	
+ledger	T-1963	dual learn (plus-all-dual + late) edit cold	150.8	150.75	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual learn (plus-all-dual + late) edit cold	150.8	150.75	raw fast mean	yes	
+ledger	T-1963	dual learn (plus-all-dual + late) edit warm	172.2	172.20	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual learn (plus-all-dual + late) edit warm	172.2	172.20	raw fast mean	yes	
+ledger	T-1963	dual learn (plus-all-dual + late) longdec32k 	70.4	70.35	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual learn (plus-all-dual + late) longdec32k 	70.4	70.35	raw fast mean	yes	
+ledger	T-1963	dual learn (plus-all-dual + late) longdec64k 	78.3	78.30	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual learn (plus-all-dual + late) longdec64k 	78.3	78.30	raw fast mean	yes	
+ledger	T-1963	dual size prior (plus-all-dual-route) short cold	103.6	103.60	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual size prior (plus-all-dual-route) short cold	103.6	103.60	raw fast mean	yes	
+ledger	T-1963	dual size prior (plus-all-dual-route) short warm	107.5	107.50	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual size prior (plus-all-dual-route) short warm	107.5	107.50	raw fast mean	yes	
+ledger	T-1963	dual size prior (plus-all-dual-route) edit cold	148.3	148.30	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual size prior (plus-all-dual-route) edit cold	148.3	148.30	raw fast mean	yes	
+ledger	T-1963	dual size prior (plus-all-dual-route) edit warm	155.6	155.60	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual size prior (plus-all-dual-route) edit warm	155.6	155.60	raw fast mean	yes	
+ledger	T-1963	dual size prior (plus-all-dual-route) longdec32k 	72.3	72.30	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual size prior (plus-all-dual-route) longdec32k 	72.3	72.30	raw fast mean	yes	
+ledger	T-1963	dual size prior (plus-all-dual-route) longdec64k 	63.2	63.20	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual size prior (plus-all-dual-route) longdec64k 	63.2	63.20	raw fast mean	yes	
+ledger	T-1963	MTP + lookup-12 short cold	102.7	102.70	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 short cold	102.7	102.70	raw fast mean	yes	
+ledger	T-1963	MTP + lookup-12 short warm	107.2	107.20	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 short warm	107.2	107.20	raw fast mean	yes	
+ledger	T-1963	MTP + lookup-12 edit cold	143.7	143.70	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 edit cold	143.7	143.70	raw fast mean	yes	
+ledger	T-1963	MTP + lookup-12 edit warm	149.0	149.00	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 edit warm	149.0	149.00	raw fast mean	yes	
+ledger	T-1963	MTP + lookup-12 longdec32k 	73.5	73.50	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 longdec32k 	73.5	73.50	raw fast mean	yes	
+ledger	T-1963	MTP + lookup-12 longdec64k 	85.6	85.60	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 longdec64k 	85.6	85.60	raw fast mean	yes	
+ledger	T-1963	dual + lookup-12 short cold	102.4	102.40	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual + lookup-12 short cold	102.4	102.40	raw fast mean	yes	
+ledger	T-1963	dual + lookup-12 short warm	105.9	105.90	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual + lookup-12 short warm	105.9	105.90	raw fast mean	yes	
+ledger	T-1963	dual + lookup-12 edit cold	149.3	149.30	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual + lookup-12 edit cold	149.3	149.30	raw fast mean	yes	
+ledger	T-1963	dual + lookup-12 edit warm	157.7	157.70	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual + lookup-12 edit warm	157.7	157.70	raw fast mean	yes	
+ledger	T-1963	dual + lookup-12 longdec32k 	69.5	69.50	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual + lookup-12 longdec32k 	69.5	69.50	raw fast mean	yes	
+ledger	T-1963	dual + lookup-12 longdec64k 	77.6	77.60	raw fast mean	yes	
+MOD_PLAN	results-table(tune2)	dual + lookup-12 longdec64k 	77.6	77.60	raw fast mean	yes	
+ledger	T-1963	plus-all short cold % against base	+13	12.72	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all short cold % against base	+13	12.72	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all short warm % against base	+10	9.89	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all short warm % against base	+10	9.89	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all edit cold % against base	+117	117.21	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all edit cold % against base	+117	117.21	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all edit warm % against base	+33	33.21	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all edit warm % against base	+33	33.21	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all longdec32k  % against base	+18	17.80	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all longdec32k  % against base	+18	17.80	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all longdec64k  % against base	-9	-8.66	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all longdec64k  % against base	-9	-8.66	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual short cold % against base	+4	3.87	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual short cold % against base	+4	3.87	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual short warm % against base	+7	6.86	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual short warm % against base	+7	6.86	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual edit cold % against base	+113	112.62	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual edit cold % against base	+113	112.62	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual edit warm % against base	+38	37.65	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual edit warm % against base	+38	37.65	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual longdec32k  % against base	+20	19.85	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual longdec32k  % against base	+20	19.85	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual longdec64k  % against base	-6	-5.78	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual longdec64k  % against base	-6	-5.78	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-dual-route longdec64k  % against base	-24	-23.95	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-dual-route longdec64k  % against base	-24	-23.95	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-mtp-lookup12 longdec32k  % against base	+25	25.21	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-mtp-lookup12 longdec32k  % against base	+25	25.21	raw fast mean / base fast	yes	
+ledger	T-1963	plus-all-mtp-lookup12 longdec64k  % against base	+3	3.01	raw fast mean / base fast	yes	
+MOD_PLAN	results-table(tune2)	plus-all-mtp-lookup12 longdec64k  % against base	+3	3.01	raw fast mean / base fast	yes	
+ledger	T-1963	MTP + lookup-12 longdec64k +13% above the DFlash2 stack	+13	12.78	raw	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 longdec64k +13% above the DFlash2 stack	+13	12.78	raw	yes	
+ledger	T-1963	MTP + lookup-12 edit cold about 7% below the DFlash2 stack	-7	-6.69	raw	yes	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 edit cold about 7% below the DFlash2 stack	-7	-6.69	raw	yes	
+ledger	T-1963	MTP + lookup-12 edit warm about 10% below the DFlash2 stack	-10	-10.59	raw	approx	
+MOD_PLAN	results-table(tune2)	MTP + lookup-12 edit warm about 10% below the DFlash2 stack	-10	-10.59	raw	approx	
+ledger	T-1963	late runs foreign CPU 3-6% (min of plus-all-late, dual-late (fast and slow), base-late)	3	3.00	raw	yes	
+MOD_PLAN	results-table(tune2)	late runs foreign CPU 3-6% (min of plus-all-late, dual-late (fast and slow), base-late)	3	3.00	raw	yes	
+ledger	T-1963	late runs foreign CPU 3-6% (max)	6	6.00	raw	yes	
+MOD_PLAN	results-table(tune2)	late runs foreign CPU 3-6% (max)	6	6.00	raw	yes	
+ledger	T-1967	late tune2 runs 3-6% foreign CPU (max)	6	6.00	raw	yes	
+ledger	T-1967	tune2 early starts foreign CPU (doc: 11-16% with tune1d): min	11	10.00	raw tune2 early starts	approx	tune2 starts before the kill ran at 10-13%; 11-16% holds for tune1d + tune2 together only if 10 is read as 11
+ledger	T-1963	base-late repeat has NO fast start ('slow regime, unusable, rerun in progress'): fast base-late starts in the final log	0	1.00	raw	no	the rerun finished: base-late fast row short 94.6 / 98.6, edit 73.6 / 126.1, longdec32k 47.6 (odd), longdec64k 76.0
+MOD_PLAN	results-table(tune2)	base-late repeat has NO fast start ('slow regime, unusable, rerun in progress'): fast base-late starts in the final log	0	1.00	raw	no	the rerun finished: base-late fast row short 94.6 / 98.6, edit 73.6 / 126.1, longdec32k 47.6 (odd), longdec64k 76.0
+ledger	T-1926	devctest pass count 414	414	414.00	raw ctest-dev.log	yes	
+MOD_PLAN	results-table(devctest)	devctest pass count 414	414	414.00	raw ctest-dev.log	yes	
+ledger	T-1926	devctest total 420	420	420.00	raw ctest-dev.log	yes	
+MOD_PLAN	results-table(devctest)	devctest total 420	420	420.00	raw ctest-dev.log	yes	
+ledger	T-1926	devctest failure causes: 6 named tests	6	6.00	raw failing.txt	yes	
+ledger	T-1958	mrgtests total 513	513	513.00	raw	yes	
+ledger	T-1958	mrgtests failed 11	11	11.00	raw	yes	
+MOD_PLAN	results-table(mrgtests)	mrgtests failed 11	11	11.00	raw	yes	
+ledger	T-1960	mrgtests2 8 of 8 pass	8	8.00	raw	yes	
+ledger	T-1945	postests pass count 399	399	399.00	raw	yes	
+MOD_PLAN	results-table(postests)	postests pass count 399	399	399.00	raw	yes	
+ledger	T-1945	postests total 403	403	403.00	raw	yes	
+MOD_PLAN	results-table(postests)	postests total 403	403	403.00	raw	yes	
+ledger	T-1945	postests 4 failures	4	4.00	raw	yes	
+ledger	T-1969(new)	pos2tests pass 402 of 404	402	402.00	raw	yes	
+ledger	T-1973(new)	pos4tests pass 402 of 404	402	402.00	raw	yes	
+ledger	T-1926	devctest failing test names equal the ledger list (6)	6	6.00	raw failing.txt	yes	
+ledger	T-1945	postests failing test names equal the ledger list (4)	4	4.00	raw failing.txt	yes	
+ledger	T-1958	mrgtests failing test names equal the ledger list (11)	11	11.00	raw failing.txt	yes	
+ledger	T-1944	posmake rc=0	0	0.00	raw BUILD_RC	yes	
+ledger	T-1944	posmake failed targets 0	0	0.00	raw	yes	
+ledger	T-1957	mrgmake rc=0	0	0.00	raw BUILD_RC	yes	
+ledger	T-1957	mrgmake failed targets 0	0	0.00	raw	yes	
+ledger	T-1960	mrgmake2 rc=0	0	0.00	raw BUILD_RC	yes	
+ledger	T-1960	mrgmake2 failed targets 0	0	0.00	raw	yes	
+ledger	T-1944	posmake duration 169 s	169	169.00	raw	yes	
+MOD_PLAN	results-table(posmake)	posmake duration 169 s	169	169.00	raw	yes	
+ledger	T-1957	build-mrg/strata 47.4 MB, 4 s	4	4.00	raw	yes	
+ledger	T-1957	build-mrg/strata 47.4 MB	47.4	47.42	raw bytes/1e6	yes	
+ledger	T-1955	x22 refused (stdout has the REFUSED line)	1	1.00	raw	yes	the raw file shows ONE refusal; the other two are not in the pulled file
+ledger	T-1956	x16test RC=0	0	0.00	raw	yes	
+ledger	T-1953	X23 switch acted (doc: MUDDY, 'proof stage only, no stdout'): proof lines with a count above 0	1	0.00	raw s500-proof.txt: 0 of 2 proof lines (INERT)	no	MATERIAL: s500-proof.txt prints 0 lines for STRATA_Q36_REQUANT_DOWN=1 and for the route census = INERT; the s500 numbers measure noise
+ledger	T-1946	main merge commit 8f56d6496 tree == positives tree 30d3de431	2ef306956	2ef306956	git	yes	
+ledger	T-1946	8f56d6496 parents = cb1f6b72b + 30d3de431	cb1f6b72b 30d3de431	cb1f6b72b 30d3de431	git	yes	
+ledger	T-1946	tag archive/main-backup-2026-12-02 -> cb1f6b72b	cb1f6b72b	cb1f6b72b	git	yes	
+MOD_PLAN	top-block (WHERE IS WHAT main row)	origin/main head is 8f56d6496 (as the docs say today)	8f56d6496	2485f6ad2	git	no	STALE: main was pushed again (2485f6ad2, k-miss + ctest fixes); 8f56d6496 is the first push, backed up by tag archive/main-backup-2026-12-02b
+MOD_PLAN	owner-decision 1	origin/main head is 8f56d6496 (as the docs say today)	8f56d6496	2485f6ad2	git	no	STALE: main was pushed again (2485f6ad2, k-miss + ctest fixes); 8f56d6496 is the first push, backed up by tag archive/main-backup-2026-12-02b
+ledger	T-1946	origin/main head is 8f56d6496 (as the docs say today)	8f56d6496	2485f6ad2	git	no	STALE: main was pushed again (2485f6ad2, k-miss + ctest fixes); 8f56d6496 is the first push, backed up by tag archive/main-backup-2026-12-02b
+MOD_PLAN	top-block (WHERE IS WHAT positives row)	origin/positives head is 30d3de431 (as the docs say today)	30d3de431	b22caf3a4	git	no	STALE: positives advanced to b22caf3a4 (k-miss, ctest fixes)
+ledger	T-1974(new)	tag archive/main-backup-2026-12-02b -> 8f56d6496	8f56d6496	8f56d6496	git	yes	
+ledger	T-1974(new)	main 2485f6ad2 first parent is 8f56d6496, second b22caf3a4	8f56d6496 b22caf3a4	8f56d6496 b22caf3a4	git	yes	
+ledger	T-1974(new)	tree(main) == tree(positives)	89cea2c24	89cea2c24	git	yes	
+ledger	T-1959	commit 847ff9efb is in origin/dev	1	1	git	yes	
+ledger	T-1965	commit 100966a39 is in origin/dev	1	1	git	yes	
+ledger	T-1965	commit eddedbe6d is in origin/dev	1	1	git	yes	
+ledger	T-1942	commit b0c8dc731 is in origin/dev	1	1	git	yes	
+ledger	T-1958	commit d5d28469e is in origin/dev	1	1	git	yes	
+ledger	T-1926	commit 635613163 is in origin/dev	1	1	git	yes	
+ledger	T-1925	commit c82218c9d is in origin/dev	1	1	git	yes	
+ledger	T-1925	box-side commit 92a238419 is not in the PC repository	0	0	git	yes	
+MOD_PLAN	top-block (deleted from origin row)	157 archive/* tags on origin	157	121	git	no	STALE count: 121 unique archive tags on origin now
+LEADS	line 2510 (via T-1927)	ECAP edit % (harness table +44.8)	+45	44.76	fast/base	yes	
+LEADS	line 2510 (via T-1927)	sc1 plus-ecap0-from5 longdec32k %	+5.9	5.88	fast/base	yes	
+LEADS	line 2510 (via T-1927)	sc1 plus-ecap0-from5 short %	+8.3	8.31	fast/base	yes	
+LEADS	line 2512 (via T-1931)	ple-early prompt time %	+17.1	17.10	replay verdict	yes	
+LEADS	line 2512 (via T-1931)	cache-1g prompt time %	+6.9	6.90	replay verdict	yes	
+LEADS	line 19 (via T-1932)	s522 plus-spec-adapt edit %	-1.7	-1.70	verdict	yes	
+LEADS	line 19 (via T-1932)	s522 plus-spec-adapt short %	+9.8	9.80	verdict	yes	
+LEADS	line 19 (via T-1932)	s522 plus-spec-adapt longdec32k %	-3.9	-3.90	verdict	yes	
+LEADS	line 23 (via T-1933)	s512 plus-tail-auto edit %	+8.6	8.64	fast/base	yes	
+LEADS	line 23 (via T-1933)	s512 plus-tail-auto long64k %	-0.8	-0.80	table	yes	agrees with table only
+LEADS	line 23 (via T-1933)	s512 plus-tail-auto longdec32k %	-2.5	-2.50	verdict	yes	fast row is -4.6% against base and -0.2% against base-late; -2.5 is the harness verdict; agrees with verdict only
+LEADS	line 23 (via T-1934)	s512c plus-tail-auto-clock edit %	+7.0	6.99	fast/base	yes	
+LEADS	line 20 (via T-1935)	harness edit %	+12	12.40	verdict	yes	harness verdict +12.4
+LEADS	line 20 (via T-1935)	s525 plus-df2-ring-f16 longdec32k %	+23	22.60	verdict	yes	
+LEADS	line 20 (via T-1936)	s525c plus-df2-ring-f16 edit %	-1.6	-1.60	fast/base	yes	
+LEADS	line 20 (via T-1936)	s525c plus-df2-ring-f16 longdec32k %	-6.2	-6.16	fast/base	yes	
+LEADS	line 20 (via T-1937)	s523 plus-df2-gemm-ncols edit %	+0.9	0.90	verdict	yes	
+LEADS	line 20 (via T-1937)	s523 plus-df2-gemm-ncols longdec32k %	+0.4	0.40	verdict	yes	
+LEADS	line 21 (via T-1938)	s524b plus-prefix-1 edit %	-3	-3.65	fast/late	approx	fast row against base-late -3.7%; against base -0.5%
+LEADS	line 21 (via T-1938)	s524b plus-prefix-1 longdec32k %	-0.8	-0.84	fast/late	yes	
+LEADS	line 24 (via T-1939)	s610 plus-restore-2 short %	+3.2	3.20	verdict	yes	
+LEADS	line 24 (via T-1939)	s610 plus-restore-2 long64k %	-3.9	-3.90	verdict	yes	
+LEADS	line 24 (via T-1939)	s610 plus-restore-2 long100k %	+3.4	3.40	verdict	yes	
+LEADS	line 2475 (via T-1961)	m974 plus-dual-learn longdec64k %	+1.6	1.63	fast/base	yes	
+LEADS	line 2476 (via T-1963)	plus-all-dual edit cold % against base	+113	112.62	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	plus-all-dual edit warm % against base	+38	37.65	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	plus-all-dual longdec32k  % against base	+20	19.85	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	plus-all-dual longdec64k  % against base	-6	-5.78	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	plus-all-dual-route longdec64k  % against base	-24	-23.95	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	plus-all-mtp-lookup12 longdec32k  % against base	+25	25.21	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	plus-all-mtp-lookup12 longdec64k  % against base	+3	3.01	raw fast mean / base fast	yes	
+LEADS	line 2476 (via T-1963)	late runs foreign CPU 3-6% (min of plus-all-late, dual-late (fast and slow), base-late)	3	3.00	raw	yes	
+LEADS	line 2476 (via T-1963)	late runs foreign CPU 3-6% (max)	6	6.00	raw	yes	
