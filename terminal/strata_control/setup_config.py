@@ -588,8 +588,9 @@ def config_for(inp: SetupInputs, lib) -> SetupConfig:
             warn(line)
         for line in two_socket_note(cpu_sockets()):    # bench tips: text only, the config is not touched
             say("  " + line)
-    from strata_control import pancake_profile         # opt-in --profile pancake-exact|pancake: the measured pancake settings; stock (default) changes nothing
-    pancake_profile.apply(cfg, getattr(a, "profile", None), lib.ROOT, hip=bool(hip), say=lib.ok, warn=lib.warn)
+    from strata_control import pancake_profile         # --profile stock|pancake-exact|pancake: the default is pancake-exact, only on HIP + gfx1100 + Flash-Next IQ2_XS (one card); stock changes nothing
+    pancake_profile.apply(cfg, getattr(a, "profile", None), lib.ROOT, hip=bool(hip), say=lib.ok, warn=lib.warn,
+                          arch=(gpu or {}).get("arch"), family=family, model=model, multi=multi)
     for line in bench_tips(cfg["args"], cfg.get("env"), ram, MODELS[model]["ram_gb"], gpu.get("vram_gb", 0.0), vision, WIN, gpu):
         if apu_hides_chunk_tip(gpu, line):
             continue
