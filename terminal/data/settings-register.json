@@ -12345,6 +12345,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_GDN_WMMA_PREFILL",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/kernels.cu",
+     "line": 2224,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/kernels",
+   "note": "off unless 1 (LEADS.md Part S S5, origin cc116ef17; untested, ported into dev-port-b2): chunk-32 gfx11 WMMA gated-delta-net prefill scan, lossy-class (fp16, within the chunk-16 kernels' bounds). Tests: gdn_wmma_ck_test (CPU, PASS), hip_gdn_chunked_ck (GPU); spec 280.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_GDN_XE",
    "backends": [
     "sycl"
@@ -36067,6 +36095,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PARK_TTL_S",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14102,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "off unless a positive number of seconds (A15, origin 6c86b4d1f; untested - T-638 side-effect screen only, no cost - ported into dev-port-b2): park TTL for parked conversations: an idle sub-agent branch is evicted before the main agent's conversation, a tool-pending one is held (STRATA_PARK_TTL_HOLD_S, _SHARE, _SUB_RATIO); eviction order only, exact. Test: conversation_cache_test (48 new checks); spec 24.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PARK_VRAM_MIB",
    "backends": [
     "cuda-hip"
@@ -44408,6 +44464,34 @@
    "status": "opt-in",
    "owner": "prefill",
    "note": "[auto] documented for users (docs/DETAILS.md:1137)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PREFILL_STANDIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4228,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "off unless 1 (HotRod prompt stand-ins, origin 90f76ffb1; untested - T-814 screen +2.4% short, identical text - ported into dev-port-b2): the decode stand-in rule on every prompt chunk's router top-10; lossy by design. Needs the expert cache, a 512 x 10 router and STRATA_ROUTE_RESIDENT=<margin> > 0 (STRATA_STANDIN / STRATA_ROUTE_BUDGET are not on dev).",
    "retire_after": "",
    "retired_in": ""
   },
