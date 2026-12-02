@@ -100,6 +100,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/rdna_mmvq.cu
                           src/kernels/cuda/megakernel_gdn.cu
                           src/kernels/cuda/vhead_bitplane.cu
+                          src/kernels/cuda/head_shortlist.cu
                           src/kernels/cuda/dense_i8_tc.cu
                           src/kernels/ngram.cpp
                           src/ngram/ple_reader.cpp

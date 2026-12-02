@@ -14,6 +14,8 @@
 #include "strata/core/verify.hpp"
 #include "strata/core/pending_cuda_error.hpp"
 #include "strata/program/fork_bugfix_rules.hpp"   // STRATA_CAPTURE_BEAT, STRATA_WINDOW_EVICT_LONG
+#include "strata/kernels/head_shortlist.hpp"   // STRATA_HEAD_SHORTLIST
+#include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
@@ -623,6 +625,18 @@ bool native_of(const WeightRef* w, const std::string& name, std::string& err) {
 }  // namespace
 
 namespace {
+// MOD_PLAN.md section 6 item 38, STRATA_HEAD_SHORTLIST=<file.shl> (opt-in, LOSSY, read once): the greedy pick (and any sample) is
+// taken over the rows of the best clusters only (head_shortlist.hpp): the REFERENCE form (full head GEMV, then the logits outside
+// the kept clusters set to -inf).  STRATA_HEAD_SHORTLIST_GATHER (the gathered IQ4_XS head) needs the head_fmt kernels, which are not on dev.
+inline const char* head_shortlist_path() {
+    static const char* v = [] { const char* e = std::getenv("STRATA_HEAD_SHORTLIST"); return (e != nullptr && e[0] != '\0') ? e : nullptr; }();
+    return v;
+}
+struct HeadShortlistDev {   // the table on the device, made once by the last stage's verifier
+    int32_t* cluster = nullptr; float* centre = nullptr; float* scratch = nullptr;
+    int k = 0, n_keep = 0; bool ready = false, failed = false;
+};
+HeadShortlistDev g_shl;
 std::atomic<const Verifier*> g_diag_verifier{nullptr};
 void diag_active_verifier(std::FILE* f) {
     if (const Verifier* v = g_diag_verifier.load()) v->diag(f);
@@ -1160,6 +1174,34 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         defer_finite_ = defer_ && f != nullptr && std::strcmp(f, "1") == 0;
         if (!defer_ && f != nullptr && f[0] != '\0' && std::strcmp(f, "0") != 0)
             std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CHECK=%s ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check)\n", f);
+    }
+
+    // STRATA_HEAD_SHORTLIST: the table to the device (this verifier has the head; a failure leaves the switch off)
+    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_shortlist_path() != nullptr && !g_shl.ready && !g_shl.failed) {
+        strata::program::ShortlistTable tb;
+        std::string terr;
+        const int cols = (int) std::min<int64_t>((int64_t) T, strata::kernels::kHeadShortlistMaxCols);
+        if (!strata::program::shortlist_load(head_shortlist_path(), tb, terr) || tb.vocab != (uint32_t) n_vocab_ ||
+            tb.n_embd != (uint32_t) N || tb.k > (uint32_t) strata::kernels::kHeadShortlistMaxK) {
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST %s: %s (switch off)\n", head_shortlist_path(),
+                         terr.empty() ? "vocab, n_embd or cluster count does not fit this head" : terr.c_str());
+            g_shl.failed = true;
+        } else if (cudaMalloc((void**) &g_shl.cluster, (size_t) tb.vocab * 4) != cudaSuccess ||
+                   cudaMalloc((void**) &g_shl.centre, tb.centre.size() * 4) != cudaSuccess ||
+                   cudaMalloc((void**) &g_shl.scratch, strata::kernels::head_shortlist_scratch_bytes(cols, (int) tb.k)) != cudaSuccess ||
+                   cudaMemcpy(g_shl.cluster, tb.cluster.data(), (size_t) tb.vocab * 4, cudaMemcpyHostToDevice) != cudaSuccess ||
+                   cudaMemcpy(g_shl.centre, tb.centre.data(), tb.centre.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
+            (void) cudaGetLastError();
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST: device allocation failed (switch off)\n");
+            g_shl.failed = true;
+        } else {
+            g_shl.k = (int) tb.k;
+            g_shl.n_keep = strata::program::shortlist_clusters_scored_from_env(g_shl.k);
+            g_shl.ready = true;
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST=%s (LOSSY): %d clusters, the best %d scored; REFERENCE form "
+                                 "(full head GEMV, then the logits outside the kept clusters set to -inf: no speed gain)\n",
+                         head_shortlist_path(), g_shl.k, g_shl.n_keep);
+        }
     }
 
     // ---- mapped staging
@@ -3519,6 +3561,23 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             }
         }
       }   // the head's column chunks
+        // STRATA_HEAD_SHORTLIST (opt-in, LOSSY): the window's logits outside each column's best clusters become -inf, so the pick
+        // and the margins below read the shortlist; head_mixed_ is the head's input.  Only where the logits are materialized
+        // (not the bit-plane or the split head, whose picks never write them).
+        if (g_shl.ready && head_ != nullptr && head_->loaded() && !head_bitplane_used_ &&
+            !(head_->is_split() && T <= head_->max_split_t())) {
+            try {
+                for (int c0 = 0; c0 < T; c0 += strata::kernels::kHeadShortlistMaxCols) {
+                    const int cn = std::min(T - c0, (int) strata::kernels::kHeadShortlistMaxCols);
+                    strata::kernels::head_shortlist_mask(head_mixed_ + (size_t) c0 * N, g_shl.centre, g_shl.cluster,
+                                                         head_logits_ + (size_t) c0 * (size_t) n_vocab_, (int) N, (int) n_vocab_,
+                                                         g_shl.k, g_shl.n_keep, cn, g_shl.scratch, cs);
+                }
+            } catch (const std::exception& e) {
+                err = std::string("verify head shortlist: ") + e.what();
+                return false;
+            }
+        }
         // Greedy, the default, is recorded here as before (no extra launch or sync per window). A request that
         // samples or penalizes is sampled again host-side after the replay (run()) with its own parameters and a
         // fresh draw counter: a captured sampler would bake them in and replay the same draws forever.
