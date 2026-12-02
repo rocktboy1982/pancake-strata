@@ -14985,6 +14985,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HEAD_DUMP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 4827,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "path, off unless set (MOD_PLAN.md section 6 item 46, old commit 4f6f07047; untested diagnostic, stage s_untested_c_headdump): writes the window's final hidden rows (head_mixed_) for tools/pancake/head_bound.py (exact norm-bound head pruning, offline half; the pruning kernel is not coded).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HEAD_DUMP_MAX_ROWS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 4831,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "number, default 20000 (untested): stops STRATA_HEAD_DUMP after this many rows; sub-knob of STRATA_HEAD_DUMP.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HEAD_HOST",
    "backends": [
     "cuda-hip"
@@ -15160,6 +15216,62 @@
    "status": "research",
    "owner": "core",
    "note": "[reviewed] Part of PR off-switch set measured on AMD; no explicit verdict for this switch. [phaseA-tests/pr-priorities/RESULTS-AMD.md:57]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HEAD_SHORTLIST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 137,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "path of a .shl table, off unless set (MOD_PLAN.md section 6 item 38, old commit cfe8fbc41; LOSSY, untested: spec 130 / 131 not measured, T-692 host rule only, T-694 syntax only; stage s_untested_c_shortlist): the greedy pick is taken over the rows of the best vocabulary clusters only. Reference form: full head GEMV, then the logits outside the kept clusters set to -inf, no speed gain; the wide head pick is off while it is set. Table made by tools/pancake/head_cluster.py (not ported here).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HEAD_SHORTLIST_CLUSTERS_SCORED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/head_shortlist.hpp",
+     "line": 64,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "number, default ceil(0.13 K) (untested, LOSSY): how many clusters STRATA_HEAD_SHORTLIST keeps (head_shortlist.hpp shortlist_clusters_scored_from_env); sub-knob of STRATA_HEAD_SHORTLIST.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -51180,6 +51292,62 @@
    "status": "research",
    "owner": "core",
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SESSION_STREAMED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 533,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (ElXreno/Strata 9c18aed118, old commit e7d05ec08; screened with no resolved gain in the 11-09 replay, T-818, kept as the dependency of STRATA_SESSION_TWO_PASS): a session restore reads the file in two passes and copies the K/V into the pools 16 MiB at a time, so it is never held in RAM. Same bytes. Stage s_untested_c_session.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SESSION_TWO_PASS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 542,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1, implies STRATA_SESSION_STREAMED (ElXreno/Strata 7efef35d0d, old commit c56e9138e; untested, stage s_untested_c_session): session save and restore also stream the running state and the checkpoints; the save preflight asks for less host memory. Same file format and bytes.",
    "retire_after": "",
    "retired_in": ""
   },

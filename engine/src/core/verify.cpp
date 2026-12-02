@@ -12,6 +12,8 @@
 #include "strata/core/device_hits_plan.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/head_wide.hpp"
+#include "strata/kernels/head_shortlist.hpp"
+#include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify.hpp"
 #include "strata/core/pending_cuda_error.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
@@ -129,6 +131,17 @@ constexpr float EPS = 1e-6f;
 using Clock = std::chrono::steady_clock;
 double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
 const bool g_dbg = std::getenv("STRATA_VERIFY_DEBUG") != nullptr;
+// MOD_PLAN.md section 6 item 38, STRATA_HEAD_SHORTLIST=<file.shl> (opt-in, LOSSY, read once): the greedy pick (and any sample) is
+// taken over the rows of the best clusters only (head_shortlist.hpp); the wide head pick is off while it is set.
+inline const char* head_shortlist_path() {
+    static const char* v = [] { const char* e = std::getenv("STRATA_HEAD_SHORTLIST"); return (e != nullptr && e[0] != 0) ? e : nullptr; }();
+    return v;
+}
+struct HeadShortlistDev {   // the table on the device, made once by the last stage's verifier
+    int32_t* cluster = nullptr; float* centre = nullptr; float* scratch = nullptr;
+    int k = 0, n_keep = 0; bool ready = false, failed = false;
+};
+static HeadShortlistDev g_shl;
 inline bool g_lfuse() { static const bool on = [] { const char* v = std::getenv("STRATA_LFUSE"); return v != nullptr && v[0] == '1'; }(); return on; }
 // STRATA_ROUTE_RESIDENT=<margin logits> (+ STRATA_ROUTE_RESIDENT_RANKS=lo-hi, default 6-9): residency-biased routing.
 struct RouteResidentCfg;
@@ -1322,9 +1335,36 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         return false;
     }
     cudaMemset(arena_, 0, count.used);
+    // STRATA_HEAD_SHORTLIST: the table to the device (this verifier has the head; a failure leaves the switch off)
+    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_shortlist_path() != nullptr && !g_shl.ready && !g_shl.failed) {
+        strata::program::ShortlistTable tb;
+        std::string terr;
+        const int cols = (int) std::min<int64_t>((int64_t) T, strata::kernels::kHeadShortlistMaxCols);
+        if (!strata::program::shortlist_load(head_shortlist_path(), tb, terr) || tb.vocab != (uint32_t) n_vocab_ ||
+            tb.n_embd != (uint32_t) N || tb.k > (uint32_t) strata::kernels::kHeadShortlistMaxK) {
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST %s: %s (switch off)\n", head_shortlist_path(),
+                         terr.empty() ? "vocab, n_embd or cluster count does not fit this head" : terr.c_str());
+            g_shl.failed = true;
+        } else if (cudaMalloc((void**) &g_shl.cluster, (size_t) tb.vocab * 4) != cudaSuccess ||
+                   cudaMalloc((void**) &g_shl.centre, tb.centre.size() * 4) != cudaSuccess ||
+                   cudaMalloc((void**) &g_shl.scratch, strata::kernels::head_shortlist_scratch_bytes(cols, (int) tb.k)) != cudaSuccess ||
+                   cudaMemcpy(g_shl.cluster, tb.cluster.data(), (size_t) tb.vocab * 4, cudaMemcpyHostToDevice) != cudaSuccess ||
+                   cudaMemcpy(g_shl.centre, tb.centre.data(), tb.centre.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
+            (void) cudaGetLastError();
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST: device allocation failed (switch off)\n");
+            g_shl.failed = true;
+        } else {
+            g_shl.k = (int) tb.k;
+            g_shl.n_keep = strata::program::shortlist_clusters_scored_from_env(g_shl.k);
+            g_shl.ready = true;
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST=%s (LOSSY): %d clusters, the best %d scored; REFERENCE form "
+                                 "(full head GEMV, then the logits outside the kept clusters set to -inf: no speed gain)\n",
+                         head_shortlist_path(), g_shl.k, g_shl.n_keep);
+        }
+    }
     // STRATA_HEAD_WIDE=1 (opt-in, the last stage only; jstamagal/Strata-gfx1030 ef00764552): its own small allocation, so the
     // arena above is the same bytes with it off.  A failed allocation leaves the switch off for this verifier.
-    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_wide_scratch_ == nullptr &&
+    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_wide_scratch_ == nullptr && head_shortlist_path() == nullptr &&
         strata::kernels::head_wide_enabled() && strata::kernels::head_wide_supported(head_->type(), (int) N, (int) n_vocab_, 1)) {
         if (cudaMalloc(&head_wide_scratch_, strata::kernels::head_wide_scratch_bytes()) != cudaSuccess) {
             (void) cudaGetLastError();
@@ -3482,6 +3522,21 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             }
         }
       }   // the head's column chunks
+        // STRATA_HEAD_SHORTLIST (opt-in, LOSSY): the window's logits outside each column's best clusters become -inf, so the pick
+        // and the margins below read the shortlist; head_mixed_ is the head's input (the wide pick is off with it)
+        if (g_shl.ready && head_ != nullptr && head_->loaded() && !head_wide_win) {
+            try {
+                for (int c0 = 0; c0 < T; c0 += strata::kernels::kHeadShortlistMaxCols) {
+                    const int cn = std::min(T - c0, (int) strata::kernels::kHeadShortlistMaxCols);
+                    strata::kernels::head_shortlist_mask(head_mixed_ + (size_t) c0 * N, g_shl.centre, g_shl.cluster,
+                                                         head_logits_ + (size_t) c0 * (size_t) n_vocab_, (int) N, (int) n_vocab_,
+                                                         g_shl.k, g_shl.n_keep, cn, g_shl.scratch, cs);
+                }
+            } catch (const std::exception& e) {
+                err = std::string("verify head shortlist: ") + e.what();
+                return false;
+            }
+        }
         // Greedy, the default, is recorded here as before (no extra launch or sync per window). A request that
         // samples or penalizes is sampled again host-side after the replay (run()) with its own parameters and a
         // fresh draw counter: a captured sampler would bake them in and replay the same draws forever.
@@ -4760,6 +4815,42 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
                     said = true;
                     std::fprintf(stderr, "strata verify: STRATA_LOGITS_DUMP copy failed: %s\n", cudaGetErrorString(le));
                     (void) cudaGetLastError();
+                }
+            }
+        }
+    }
+    // STRATA_HEAD_DUMP=<path> (debug tap, off by default, MOD_PLAN section 6 item 46): the window's final hidden rows (the
+    // head's input, head_mixed_, T rows of n_embd floats) after the window, for tools/pancake/head_bound.py.  Written like
+    // STRATA_LOGITS_DUMP (the stream is synchronised above): "HDMP", u32 version 1, u32 n_embd, u32 n_vocab, then per window
+    // {u32 T, i64 pos0, T * n_embd f32}.  STRATA_HEAD_DUMP_MAX_ROWS=<n> (default 20000) stops it after n rows.  Nothing
+    // else changes: a plain copy after the picks, no effect on the output.
+    static const char* const g_head_dump = std::getenv("STRATA_HEAD_DUMP");
+    if (g_head_dump != nullptr && g_head_dump[0] != '\0' && head_mixed_ != nullptr && head_sampling_) {
+        static std::FILE* hf = std::fopen(g_head_dump, "wb");
+        static int64_t hrows = 0;
+        static const int64_t hmax = [] { const char* e = std::getenv("STRATA_HEAD_DUMP_MAX_ROWS"); const long long n = e != nullptr ? std::atoll(e) : 0; return n > 0 ? (int64_t) n : (int64_t) 20000; }();
+        const int64_t hn = g_->n_embd;
+        if (hf != nullptr && hrows < hmax) {
+            static bool hdr = false;
+            if (!hdr) {
+                const uint32_t h4[4] = {0x504D4448u /*"HDMP"*/, 1u, (uint32_t) hn, (uint32_t) n_vocab_};
+                std::fwrite(h4, sizeof h4, 1, hf);
+                hdr = true;
+            }
+            std::vector<float> hh((size_t) T * (size_t) hn);
+            if (cudaMemcpy(hh.data(), head_mixed_, hh.size() * sizeof(float), cudaMemcpyDeviceToHost) == cudaSuccess) {
+                const uint32_t tt = (uint32_t) T;
+                const int64_t hpos = pos0;
+                std::fwrite(&tt, sizeof tt, 1, hf);
+                std::fwrite(&hpos, sizeof hpos, 1, hf);
+                std::fwrite(hh.data(), sizeof(float), hh.size(), hf);
+                std::fflush(hf);
+                hrows += T;
+            } else {
+                static bool said = false;
+                if (!said) {
+                    said = true;
+                    std::fprintf(stderr, "strata verify: STRATA_HEAD_DUMP copy failed: %s\n", cudaGetErrorString(cudaGetLastError()));
                 }
             }
         }
