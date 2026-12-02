@@ -1,5 +1,7 @@
 # pancake-strata: the positives build (Strata v0.2.23 plus measured additions)
 
+<p align="center"><img src="docs/media/pancake-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup" width="900"></p>
+
 Fork of Niko1221/Strata (upstream front page: https://github.com/Niko1221/Strata#readme).
 The upstream README text is in git history before this commit.
 
