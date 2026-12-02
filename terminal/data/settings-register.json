@@ -55644,6 +55644,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PROFILE_PRIOR",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15663,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless a positive number (2026-12-03, code lead H, dev24-iq3-clean; move-strategies simulator idea S3, +2.0% +-0.8 at B=32, flat over strengths 1-64): <strength>. At the start of a request that does not continue the session's conversation (the group-E3 seeder's rule) the adaptive tier's usage counters, which otherwise persist across requests and only decay, are replaced by a prior from the loaded profile's rank: strength x 0.6 x (rank+1)^-0.7 / (1 - decay) (profile_prior.hpp; unranked pairs 0); placement only, output unchanged; one engine line per request \"STRATA_PROFILE_PRIOR=...: usage counters seeded\"; ctest profile_prior_test; box spec 1136",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
    "name": "STRATA_PROFILE_PRIOR_ENTRIES",
    "backends": [
     "sycl"
@@ -60164,6 +60197,117 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_RESIDENT_CLEAN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16152,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16793,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4584,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set (2026-12-03, code lead H, dev24-iq3-clean; move-strategies simulator idea S4 write-behind cleaner): <n> | auto (n = 4). Resident RAM mode, one GPU, the blocking tier, a page-locked copy: in a window where the tier posts no swaps (and none is in flight) up to n of the coldest (usage count, profile rank breaks ties) GPU-cached experts that have no RAM slot are copied D2H into spare slots on a dedicated low-priority stream; at the next window start (before any tier round) the copies are waited for and the slots assigned to the experts, so a later eviction of them is a clean drop (one H2D, nothing copied back, no commit memcpy). The spare slots are STRATA_RESIDENT_SPARE's pool, or with that off a pool of STRATA_RESIDENT_CLEAN_SLOTS slots of its own (same spare-RAM rule, reserve >= 4 GiB); engine log \"STRATA_RESIDENT_CLEAN=...\" and the per-request \"resident clean: N slots, C cleans, D drops of cleaned victims, S skipped (busy)\" line; ctest resident_clean_test; box spec 1136",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_CLEAN_OVERLAP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16153,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (2026-12-03, code lead H, dev24-iq3-clean): STRATA_RESIDENT_CLEAN also cleans in windows that carry a tier round. The tier posts its round after the window, so the clean copies (started at the window start, about 0.3 ms) are long done before its burst; the round's job waits for the clean event before its first copy (a candidate is a likely victim: its GPU slot must not be overwritten while it is read), and a clean whose expert the round evicted is cancelled at the next window start. Without it a tier that posts a round every window (--adapt-every 1) never gets a window to clean in; only read with STRATA_RESIDENT_CLEAN set",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_CLEAN_SLOTS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4585,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "1500 (2026-12-03, code lead H, dev24-iq3-clean): the cleaner's budget in spare slots, taken for good (a cleaned expert keeps its slot); with STRATA_RESIDENT_SPARE off the RAM copy gets its own pool of this many slots (same spare-RAM rule: free RAM after the copy less a 4 GiB reserve, STRATA_RESIDENT_DUP_RESERVE_GIB shared). The simulator: 1,000-2,000 slots gain 4-7%, 4,000-6,000 lose. Only read with STRATA_RESIDENT_CLEAN set",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
    "name": "STRATA_RESIDENT_COMMIT_LOG",
    "backends": [
     "cuda-hip"
@@ -60472,13 +60616,7 @@
    "reads": [
     {
      "file": "engine/src/core/expert_source.cpp",
-     "line": 4580,
-     "backend": "cuda-hip",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/src/core/expert_source.cpp",
-     "line": 4581,
+     "line": 4586,
      "backend": "cuda-hip",
      "fn": "getenv"
     }

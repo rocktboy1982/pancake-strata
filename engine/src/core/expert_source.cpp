@@ -1726,6 +1726,8 @@ void FileExpertSource::close() {
     spare_pool_.clear();
     spare_slots_ = 0;
     spare_bytes_ = 0;
+    cleans_done_ = clean_drops_ = clean_budget_ = 0;
+    cleaned_.clear();
     exchange_storage_.clear();
     exchanges_ = 0;
     file_reads_.store(0);
@@ -4577,8 +4579,13 @@ bool FileExpertSource::pin_cache_complement(
     // moves buffer ownership instead).
     std::vector<strata::core::ResidentSpareSlot> spare_plan;
     uint64_t spare_taken = 0;
-    if (const strata::core::ResidentDupSpec sp = strata::core::parse_resident_spare(std::getenv("STRATA_RESIDENT_SPARE")); sp.on) {
-        const char* sw = std::getenv("STRATA_RESIDENT_SPARE");
+    // STRATA_RESIDENT_CLEAN (resident_clean.hpp): with the spare switch off the cleaner gets its own pool of STRATA_RESIDENT_CLEAN_SLOTS slots by the
+    // same rule below (spare-RAM, reserve >= 4 GiB); with it on the cleaner takes from the same pool (at most that many slots for good).
+    const strata::core::ResidentCleanSpec clean_sp = strata::core::parse_resident_clean(std::getenv("STRATA_RESIDENT_CLEAN"));
+    const uint64_t clean_slots_ask = strata::core::parse_resident_clean_slots(std::getenv("STRATA_RESIDENT_CLEAN_SLOTS"));
+    const char* const spare_env = std::getenv("STRATA_RESIDENT_SPARE");
+    if (const strata::core::ResidentDupSpec sp = strata::core::resident_spare_spec_with_clean(spare_env, clean_sp, clean_slots_ask); sp.on) {
+        const char* sw = spare_env != nullptr && spare_env[0] != '\0' ? spare_env : "(STRATA_RESIDENT_CLEAN's pool)";
         const char* rot = std::getenv("STRATA_EXCHANGE_ROTATE");
         uint64_t physical = 0, commit = std::numeric_limits<uint64_t>::max();
         std::string sp_why;
@@ -5117,6 +5124,9 @@ bool FileExpertSource::pin_cache_complement(
     for (const auto& sl : spare_plan) spare_pool_.add(sl.bytes, sl.offset);
     spare_slots_ = (int64_t) spare_plan.size();
     spare_bytes_ = spare_taken;
+    cleaned_.assign(clean_sp.on && !spare_plan.empty() ? (size_t) blobs_ : 0, 0);
+    clean_budget_ = clean_sp.on ? (int64_t) std::min<uint64_t>(clean_slots_ask, (uint64_t) spare_plan.size()) : 0;   // STRATA_RESIDENT_CLEAN_SLOTS cut to the pool
+    cleans_done_ = clean_drops_ = 0;
     complement_ready_ = true;
     std::fprintf(stderr, "FileExpertSource: %s cache complement ready: resident %.2f GiB, pinned %.2f GiB in %.0f s%s%s\n",
                  complement_pinned_ ? "mapped pinned" : pin ? "locked resident" : "pageable resident",
@@ -5303,6 +5313,41 @@ bool FileExpertSource::stage_spare(int64_t layer, int64_t in, int64_t out, uint8
     override_[i_out] = spare;   // `out` is read from its spare slot from now on (the same bytes as its GPU slot, whose copy has landed)
     staged_.push_back({i_in, i_out, -1, b, at});
     return true;
+}
+
+bool FileExpertSource::spare_pinned(int64_t layer, const uint8_t* spare) const {
+    if (spare == nullptr || !complement_pinned_ || complement_host_ == nullptr || layer < 0 || layer >= n_layers_ ||
+        spare < (const uint8_t*) complement_host_) return false;
+    const uint64_t at = (uint64_t) (spare - (const uint8_t*) complement_host_);
+    return !complement_partial_ || at + layer_blob_bytes_[(size_t) layer] <= complement_pin_limit_;
+}
+
+// STRATA_RESIDENT_CLEAN: the cleaner's commit.  The bytes of `expert` (a GPU-cached expert with no slot) are in `spare` already (the D2H landed,
+// the caller waited for its event); the expert takes the slot exactly as a spare swap's `out` does at the commit, but there is no `in`.  Only
+// between tier rounds: nothing staged (an exchange in flight would be judged against an ownership table that moves under it), no override,
+// no soft table entry.  On false the slot is untouched (still reserved): the caller cancels it.
+bool FileExpertSource::clean_assign(int64_t layer, int64_t expert, uint8_t* spare) {
+    if (spare == nullptr || complement_host_ == nullptr || !complement_ready_ || exchange_storage_.active() || !staged_.empty() ||
+        layer < 0 || layer >= n_layers_ || expert < 0 || expert >= n_expert_ || spare < complement_host_ || has_resident(layer, expert)) return false;
+    const uint64_t at = (uint64_t) (spare - complement_host_);
+    const uint64_t b = layer_blob_bytes_[(size_t) layer];
+    if (at > complement_bytes_ || b > complement_bytes_ - at) return false;
+    const size_t idx = (size_t) layer * (size_t) n_expert_ + (size_t) expert;
+    if (!override_.empty() && override_[idx] != nullptr) return false;
+    if (!soft_spare_.empty() && soft_spare_[idx] != kNoComplement) return false;
+    if (!soft_in_.empty() && soft_in_[idx] != SIZE_MAX) return false;
+    if (!strata::core::assign_spare_slot(complement_offsets_, idx, at)) return false;
+    if (cleaned_.size() == (size_t) blobs_) cleaned_[idx] = 1;
+    ++cleans_done_;
+    return true;
+}
+
+void FileExpertSource::note_clean_drop(int64_t layer, int64_t expert) {
+    if (cleaned_.empty() || layer < 0 || layer >= n_layers_ || expert < 0 || expert >= n_expert_) return;
+    const size_t idx = (size_t) layer * (size_t) n_expert_ + (size_t) expert;
+    if (cleaned_[idx] == 0) return;
+    cleaned_[idx] = 0;
+    ++clean_drops_;
 }
 
 bool FileExpertSource::soft_commit_exchanges() {

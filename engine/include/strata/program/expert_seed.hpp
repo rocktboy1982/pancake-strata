@@ -87,6 +87,13 @@ public:
         return what;
     }
 
+    /// True when `prompt` continues the conversation `outgoing` (its next turn): the same rule begin_request applies (also used by
+    /// STRATA_PROFILE_PRIOR, profile_prior.hpp).  An empty `outgoing` is no conversation.
+    template<class A, class B>
+    static bool continues(const std::vector<A>& outgoing, const std::vector<B>& prompt) {
+        return !outgoing.empty() && same_conversation(outgoing, prompt);
+    }
+
     /// Right before the tier chooses a round's swaps: a held domain seed is laid under the counts again.
     void round_begin(std::vector<float>& usage) {
         if (usage.size() != (size_t) (nl_ * ne_)) return;

@@ -26,6 +26,7 @@
 #include "strata/core/exchange_storage.hpp"
 #include "strata/core/hit_hook.hpp"
 #include "strata/core/resident_dup.hpp"   // STRATA_RESIDENT_SPARE (the spare-slot pool)
+#include "strata/core/resident_clean.hpp"   // STRATA_RESIDENT_CLEAN (the cleaner's switches)
 #include "strata/kernels/cpu/pool.hpp"
 #include "strata/program/lookahead_ctrl.hpp"   // STRATA_LOOKAHEAD_CTRL (MOD_PLAN.md section 6 (the BigMoeOnEdge switches, LEADS.md Part I))
 
@@ -951,6 +952,24 @@ public:
     bool stage_spare(int64_t layer, int64_t in, int64_t out, uint8_t* spare);
     void count_resident_spare(int64_t n) { swaps_spare_.fetch_add(n, std::memory_order_relaxed); }
     int64_t swaps_spare() const { return swaps_spare_.load(std::memory_order_relaxed); }
+    // ---- STRATA_RESIDENT_CLEAN (resident_clean.hpp, default off): the write-behind cleaner.  `spare_reserve` takes the slot, the caller copies a
+    // GPU-cached expert without a RAM slot into it (D2H, waits for the copy) and `clean_assign`s it: the expert owns the slot from then on (no
+    // in/out swap, no staging): a later eviction of it is a clean drop.  False: nothing assigned, the slot is still reserved (`spare_cancel`).
+    // Only between tier rounds (nothing staged), on the caller's thread.
+    bool clean_assign(int64_t layer, int64_t expert, uint8_t* spare);
+    /// The slot `spare` (from spare_reserve) lies in page-locked memory (a D2H into it is a true async copy); false for a pageable copy or the
+    /// part of a partly registered one beyond its pinned prefix.
+    bool spare_pinned(int64_t layer, const uint8_t* spare) const;
+    /// resident_stage_swaps' Drop case: `out` was a clean victim; counts it when the cleaner made it clean (and forgets the mark: it is an
+    /// ordinary RAM expert now).
+    void note_clean_drop(int64_t layer, int64_t expert);
+    int64_t cleans_done() const { return cleans_done_; }
+    int64_t clean_drops() const { return clean_drops_; }
+    /// The cleaner's budget in slots (STRATA_RESIDENT_CLEAN_SLOTS cut to the pool) and what is still free in the pool.
+    void set_clean_budget(int64_t slots) { clean_budget_ = slots; }
+    int64_t clean_budget() const { return clean_budget_; }
+    /// A tier round has exchanges staged (the cleaner waits).
+    bool exchanges_staged() const { return !staged_.empty(); }
 
     // ---- the resident RAM mode and the adaptive tier.  A swap puts `in` (held here) into a GPU slot and evicts
     // `out` (held only by that slot).  Before the slot is overwritten the caller copies it back into an exchange
@@ -1429,6 +1448,8 @@ private:
     int64_t spare_slots_ = 0;
     uint64_t spare_bytes_ = 0;
     std::atomic<int64_t> swaps_spare_{0};
+    int64_t cleans_done_ = 0, clean_drops_ = 0, clean_budget_ = 0;   ///< STRATA_RESIDENT_CLEAN (caller's thread only)
+    std::vector<uint8_t> cleaned_;                                    ///< per expert index: the cleaner gave it its slot (and no drop has been counted yet)
     std::vector<std::vector<std::pair<int32_t, int32_t>>> stage_lend_regions_;  ///< a split: each stage's lend region
     bool budget_automatic_ = false;           ///< budget_is_automatic
     std::vector<const uint8_t*> override_;   ///< staged exchanges: an evicted expert read from its exchange buffer
