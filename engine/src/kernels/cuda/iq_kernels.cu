@@ -71,6 +71,28 @@ __device__ __forceinline__ int get_int_b2(const void* x, const int& i32) {
     return x32;
 }
 __device__ __forceinline__ int get_int_b4(const void* x, const int& i32) { return ((const int*) x)[i32]; }
+// STRATA_GPU_NT_LOADS=1 (default off): the weight loads of the IQ3_S gate/up decode kernel (Split<21>::load<..., NT>) as non-temporal loads, so
+// the expert weights streamed once per token do not evict the KV and the dense weights from the Infinity Cache.  Loads only: the same bytes,
+// so the same bits.  Weights only: the activation rows (q8_1) are never read this way.  CUDA builds read plainly (as STRATA_NT_LOAD below).
+// Idea from pengin0503/Strata 2f3de354dc (__builtin_nontemporal_load in the IQ3_S w13 kernel, gfx1101).
+#if defined(__HIPCC__)
+#define STRATA_WNT_LOAD(p) __builtin_nontemporal_load(p)
+#else
+#define STRATA_WNT_LOAD(p) (*(p))
+#endif
+template<bool NT> __device__ __forceinline__ uint32_t ld_w16(const uint16_t* p) {
+    if constexpr (NT) return (uint32_t) STRATA_WNT_LOAD(p); else return (uint32_t) *p;
+}
+template<bool NT> __device__ __forceinline__ uint32_t ld_w8(const uint8_t* p) {
+    if constexpr (NT) return (uint32_t) STRATA_WNT_LOAD(p); else return (uint32_t) *p;
+}
+// get_int_b2 with the two 16-bit loads made non-temporal
+template<bool NT> __device__ __forceinline__ int get_int_b2_w(const void* x, const int& i32) {
+    const uint16_t* x16 = (const uint16_t*) x;
+    int x32 = (int) (ld_w16<NT>(x16 + 2 * i32 + 0) << 0);
+    x32 |= (int) (ld_w16<NT>(x16 + 2 * i32 + 1) << 16);
+    return x32;
+}
 __device__ __forceinline__ uint32_t unpack_ksigns(const uint8_t v) {
     const uint32_t p = __popc(v) & 1;
     const uint32_t s = v ^ p << 7;
@@ -1206,13 +1228,13 @@ template<> struct Split<18> {   // IQ3_XXS
 template<> inline constexpr bool kSplit<21> = true;
 template<> struct Split<21> {   // IQ3_S
     struct W { int g[8]; int ls; float dw; };
-    template<bool STAGE_GRID = false, bool SF = false>   // (SF: the global-grid path only, as Split<18>)
+    template<bool STAGE_GRID = false, bool SF = false, bool NT = false>   // (SF: the global-grid path only, as Split<18>; NT: the weight loads non-temporal)
     __device__ static W load(const void* __restrict__ vbq, int kbx, int iqs, const uint32_t* __restrict__ s_grid = nullptr) {
         const block_iq3_s* bq3 = (const block_iq3_s*) vbq + kbx;
-        const int2 qs_packed = make_int2(get_int_b2(bq3->qs, iqs + 0), get_int_b2(bq3->qs, iqs + 1));
+        const int2 qs_packed = make_int2(get_int_b2_w<NT>(bq3->qs, iqs + 0), get_int_b2_w<NT>(bq3->qs, iqs + 1));
         const uint8_t* qs = (const uint8_t*) &qs_packed;
-        const int qh = bq3->qh[iqs / 2];
-        const int signs_packed_32 = get_int_b2(bq3->signs, iqs / 2);
+        const int qh = (int) ld_w8<NT>(bq3->qh + iqs / 2);
+        const int signs_packed_32 = get_int_b2_w<NT>(bq3->signs, iqs / 2);
         const uint8_t* signs_packed_8 = (const uint8_t*) &signs_packed_32;
         const uint32_t* grid = STAGE_GRID ? s_grid : iq3s_grid;
         W r;
@@ -1231,8 +1253,9 @@ template<> struct Split<21> {   // IQ3_S
                 r.g[l0 + 1] = iq_signed<SF>(grid_pos.y, ((signs_packed_8[l0 / 2] & 0x30) << 3) | ((signs_packed_8[l0 / 2] & 0xC0) << 17));
             }
         }
-        r.ls = 1 + 2 * ((bq3->scales[iqs / 4] >> ((iqs << 1) & 0x04)) & 0x0F);
-        r.dw = __half2float(bq3->d);
+        r.ls = 1 + 2 * ((int) (ld_w8<NT>(bq3->scales + iqs / 4) >> ((iqs << 1) & 0x04)) & 0x0F);
+        if constexpr (NT) r.dw = __half2float(__ushort_as_half((unsigned short) ld_w16<true>(reinterpret_cast<const uint16_t*>(&bq3->d))));
+        else r.dw = __half2float(bq3->d);
         return r;
     }
     __device__ static float apply(const W& r, const block_q8_1* __restrict__ bq8_1, int iqs) {
@@ -1868,16 +1891,19 @@ __device__ __forceinline__ void row_dot_20_sub16(const uint8_t* row, const block
 
 // 16-lane sub-warp row dot for K = nb * ipb == 80 (all kSplit gate/up formats with n_embd == 2560):
 // 2 rows per warp (16 rows per 256-thread block), 100% active lanes, bitwise identical addition tree to row_dot_multi.
-template<int TY, int NC, bool EXACT_N = false, bool STAGE_GRID = false>
+template<int TY, int NC, bool EXACT_N = false, bool STAGE_GRID = false, bool NT = false>   // NT: IQ3_S (21) only, STRATA_GPU_NT_LOADS
 __device__ __forceinline__ void row_dot_80_sub16(const uint8_t* row, const block_q8_1* x, const int (&off)[NC], int n,
                                                  int t, float (&s)[NC], const uint32_t* __restrict__ s_grid = nullptr) {
     using F = Fmt<TY>;
     using S = Split<TY>;
+    static_assert(!NT || TY == 21, "STRATA_GPU_NT_LOADS: the IQ3_S gate/up kernel only");
 #pragma unroll
     for (int c = 0; c < NC; ++c) s[c] = 0.0f;
     for (int k = t; k < 80; k += 32) {
         const int kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
-        const typename S::W w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
+        typename S::W w;
+        if constexpr (NT) w = S::template load<STAGE_GRID, false, true>(row, kbx, iqs, s_grid);
+        else w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
 #pragma unroll
         for (int c = 0; c < NC; ++c)
             if (EXACT_N || c < n) s[c] += S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
@@ -1887,7 +1913,9 @@ __device__ __forceinline__ void row_dot_80_sub16(const uint8_t* row, const block
     for (int c = 0; c < NC; ++c) s16[c] = 0.0f;
     for (int k = t + 16; k < 64; k += 32) {
         const int kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
-        const typename S::W w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
+        typename S::W w;
+        if constexpr (NT) w = S::template load<STAGE_GRID, false, true>(row, kbx, iqs, s_grid);
+        else w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
 #pragma unroll
         for (int c = 0; c < NC; ++c)
             if (EXACT_N || c < n) s16[c] += S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
@@ -2174,7 +2202,7 @@ __global__ void __launch_bounds__(256) native_gu_kernel(const unsigned long long
 // has halves of <= 4), so 4 takes such windows in one pass; 8 would take ~64-80 registers against ~48 (ptxas -v).
 constexpr int GRP_NC = 4;
 
-template<int TG, bool STAGE_GRID = kStageIqGrid<TG>, bool SUB16 = true>
+template<int TG, bool STAGE_GRID = kStageIqGrid<TG>, bool SUB16 = true, bool NT = false>   // NT: STRATA_GPU_NT_LOADS, IQ3_S sub-16 rows only
 __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned long long* __restrict__ grp_ptr,
                                                               const int32_t* __restrict__ grp_start,
                                                               const int32_t* __restrict__ n_groups,
@@ -2249,22 +2277,22 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
                     if (n == 1) {
                         const int off1[1] = { ent_tok[e] * 80 };
                         float s1[1];
-                        row_dot_80_sub16<TG, 1, true, STAGE_GRID>(wr, xq, off1, 1, t, s1, s_grid);
+                        row_dot_80_sub16<TG, 1, true, STAGE_GRID, NT>(wr, xq, off1, 1, t, s1, s_grid);
                         if (t == 0) dst[(size_t) e * L.n_ff + r] = s1[0] * sc;
                     } else if (n == 2) {
                         const int off2[2] = { ent_tok[e] * 80, ent_tok[e + 1] * 80 };
                         float s2[2];
-                        row_dot_80_sub16<TG, 2, true, STAGE_GRID>(wr, xq, off2, 2, t, s2, s_grid);
+                        row_dot_80_sub16<TG, 2, true, STAGE_GRID, NT>(wr, xq, off2, 2, t, s2, s_grid);
                         if (t < 2) dst[(size_t) (e + t) * L.n_ff + r] = s2[t] * sc;
                     } else if (n == 3) {
                         const int off3[3] = { ent_tok[e] * 80, ent_tok[e + 1] * 80, ent_tok[e + 2] * 80 };
                         float s3[3];
-                        row_dot_80_sub16<TG, 3, true, STAGE_GRID>(wr, xq, off3, 3, t, s3, s_grid);
+                        row_dot_80_sub16<TG, 3, true, STAGE_GRID, NT>(wr, xq, off3, 3, t, s3, s_grid);
                         if (t < 3) dst[(size_t) (e + t) * L.n_ff + r] = s3[t] * sc;
                     } else {
                         const int off4[4] = { ent_tok[e] * 80, ent_tok[e + 1] * 80, ent_tok[e + 2] * 80, ent_tok[e + 3] * 80 };
                         float s4[4];
-                        row_dot_80_sub16<TG, 4, true, STAGE_GRID>(wr, xq, off4, 4, t, s4, s_grid);
+                        row_dot_80_sub16<TG, 4, true, STAGE_GRID, NT>(wr, xq, off4, 4, t, s4, s_grid);
                         if (t < 4) dst[(size_t) (e + t) * L.n_ff + r] = s4[t] * sc;
                     }
                 }
@@ -4615,6 +4643,36 @@ bool sm86_down_ws(const NativeExpertLayout& L, int64_t gy, int64_t cap_groups, c
     return true;
 }
 
+// STRATA_GPU_NT_LOADS=1 (default off): the IQ3_S gate/up kernel's weight loads non-temporal (Split<21>::load NT), only on the 16-lane rows
+// (n_embd 2560) and only for the IQ3_S gate/up of native_gu_multi_kernel; bit-exact (loads only).  Startup proof line once, counter line at exit.
+struct NtLoadsCount {
+    std::atomic<long long> launches{0}, plain{0};
+    ~NtLoadsCount() {
+        if (launches.load() + plain.load() > 0)
+            std::fprintf(stderr, "strata: STRATA_GPU_NT_LOADS counters: IQ3_S gate/up launches %lld with non-temporal weight loads, %lld plain "
+                                 "(other shapes / formats; graph replays are not counted)\n", launches.load(), plain.load());
+    }
+};
+NtLoadsCount g_nt_loads_count;
+int g_nt_override = -1;   // gpu_nt_loads_set (the parity test): -1 the environment, 0 / 1 forced
+bool gpu_nt_loads_on() {
+#if defined(__HIPCC__)
+    if (g_nt_override >= 0) return g_nt_override != 0;
+#endif
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_GPU_NT_LOADS");
+        const bool o = v != nullptr && v[0] == '1' && v[1] == '\0';
+#if defined(__HIPCC__)
+        if (o) std::fprintf(stderr, "strata: STRATA_GPU_NT_LOADS=1: the IQ3_S gate/up decode kernel reads its weights with non-temporal loads (loads only, the results are bit-exact)\n");
+#else
+        if (o) std::fprintf(stderr, "strata: STRATA_GPU_NT_LOADS=1: ignored on a CUDA build (the loads stay plain)\n");
+        return false;
+#endif
+        return o;
+    }();
+    return on;
+}
+
 template<int TG>
 void launch_gu(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, const int32_t* grp_start,
                const int32_t* n_groups, const int32_t* ent_tok, const block_q8_1* X, const NativeExpertLayout& L,
@@ -4632,6 +4690,18 @@ void launch_gu(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, con
                 native_gu_multi_kernel<TG, true, true><<<g8, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
                 return;
             }
+        }
+        if constexpr (TG == 21) {   // STRATA_GPU_NT_LOADS: the 16-lane rows (the only shape with the non-temporal loads)
+            if (gpu_nt_loads_on() && !g_no_sub16_gu && L.n_embd == 2560) {
+                const bool staged = g_stage_grid && stage_tables_on();
+                if (g_nt_loads_count.launches.fetch_add(1, std::memory_order_relaxed) == 0)
+                    std::fprintf(stderr, "strata: STRATA_GPU_NT_LOADS: the first IQ3_S gate/up launch with non-temporal weight loads (%s rows, n_embd %d)\n",
+                                 staged ? "staged-grid" : "plain-grid", (int) L.n_embd);
+                if (staged) native_gu_multi_kernel<TG, true, true, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
+                else native_gu_multi_kernel<TG, false, true, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
+                return;
+            }
+            if (gpu_nt_loads_on()) g_nt_loads_count.plain.fetch_add(1, std::memory_order_relaxed);
         }
         if (!g_stage_grid || ((TG == 18 || TG == 21) && !stage_tables_on()) || (kTqType<TG> && !tq_stage_on())) {
             if (g_no_sub16_gu) native_gu_multi_kernel<TG, false, false><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
@@ -5722,6 +5792,7 @@ constexpr bool nib_layout(const NativeExpertLayout& L) {
 }  // namespace
 
 void iq_set_old_kernels(bool old) { g_old_kernels = old; }
+void gpu_nt_loads_set(int v) { g_nt_override = v; }
 bool iq_old_kernels() { return g_old_kernels; }
 
 bool iq_supported(int t) noexcept { return is_iq(t); }

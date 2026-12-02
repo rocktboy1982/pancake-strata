@@ -6565,6 +6565,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_CPU_PIN_TOPO",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/pool.cpp",
+     "line": 51,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (code lead G, G1): the CPU expert pool's worker order by physical core and L3 (CCD): one worker per physical core (SMT siblings skipped, as the pool already does), the cores sorted by (L3 id, package, core id) from /sys/devices/system/cpu/cpu*/topology and cache/index3/id, so a pool smaller than the CPU fills one CCD before the next whatever the BIOS numbering is. Linux sysfs only: a no-op with one log line on Windows and on a hybrid CPU, and when a topology file is missing the pool keeps its own placement. Placement only: outputs unchanged. Startup line 'STRATA_CPU_PIN_TOPO=1: N physical cores, S SMT siblings skipped, G L3 groups, worker order ...', counter line 'expert pool topo pin: on, workers per L3: ...' in the pool diag. pool_topo_test covers the parsing on synthetic sysfs trees. Idea from RandoTeam/4gbVramStrata be70f13314 and MAHDI-AQ/Strata-AGX 167a4b159c. [engine/include/strata/kernels/cpu/pool_topo.hpp, engine/src/kernels/cpu/pool.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_CPU_REDUCE_MISS",
    "backends": [
     "cuda-hip"
@@ -15071,6 +15100,35 @@
    "note": "[auto] off unless set, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_GPU_NT_LOADS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/iq_kernels.cu",
+     "line": 4663,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless 1 (code lead G, G2): the IQ3_S gate/up decode kernel (native_gu_multi_kernel, 16-lane rows, n_embd 2560) reads its WEIGHTS with __builtin_nontemporal_load (Split<21>::load NT: qs, qh, signs, scales, d) so the expert weights streamed once per token do not evict the KV and dense weights from the Infinity Cache. Loads only, never the q8_1 activations or KV: the results are bit-exact. AMD (HIP) builds only; a CUDA build ignores it with one log line. Startup line 'STRATA_GPU_NT_LOADS=1: ...', counter line at exit 'IQ3_S gate/up launches N with non-temporal weight loads, M plain'. Idea from pengin0503/Strata 2f3de354dc. [engine/src/kernels/cuda/iq_kernels.cu]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_GRAPH_LINEAR",
@@ -52124,6 +52182,35 @@
    "note": "the CPU pool's per-expert dependency queue (a layer's down rows start when its gate/up rows are done); bit-exact, window -2.9% on an RTX 5090 + EPYC box (RESULTS-BW-G.md); =0 is the way back",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_POOL_IDLE_LOG",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/pool.cpp",
+     "line": 801,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (code lead G, G3): per request, the CPU expert pool's layer calls' wall time against the threads' summed busy time. Turns on the STRATA_DIAG_POOL counters (not its prints); a request ends where the next layer call starts 1 s or more after the last, or at pool destruction. Lines 'strata pool-idle (request N): layer calls, cpu wall ms, threads, thread busy ms of capacity, idle share %, worker wake %, single-barrier batches, two-phase batches' and the idle share by experts per call (1, 2, 3, 4, 5-6, 7-8, 9+). The pool already runs a layer as one batch (STRATA_POOL_DEP, default on), so this decides whether any further barrier removal is worth coding (under 3% idle: no). A task's busy time includes its wait for an expert's gate/up rows. Measurement only. [engine/src/kernels/cpu/pool.cpp, engine/include/strata/kernels/cpu/pool.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_POOL_MICRO_Q2FMA2",

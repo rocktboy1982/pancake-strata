@@ -1186,6 +1186,15 @@ if(STRATA_NATIVE_EXPERTS)
         set_tests_properties(native_expert_parity_new_${_g}_${_d} PROPERTIES TIMEOUT 300)
       endforeach()
     endforeach()
+    # STRATA_GPU_NT_LOADS (code lead G, G2): IQ3_S gate/up.  The parity run also runs the kernel with plain and with non-temporal weight loads
+    # and compares the outputs bit for bit ("non-temporal weight loads vs plain loads"); the _env tests run the engine's own env path (switch on).
+    foreach(_dn iq4_nl q5_0)
+      add_test(NAME native_expert_parity_nt_iq3_s_${_dn} COMMAND native_expert_parity --synthetic iq3_s/${_dn})
+      set_tests_properties(native_expert_parity_nt_iq3_s_${_dn} PROPERTIES TIMEOUT 300
+                           PASS_REGULAR_EXPRESSION "non-temporal weight loads vs plain loads .IQ3_S gate/up.: bitwise equal")
+      add_test(NAME native_expert_parity_nt_env_iq3_s_${_dn} COMMAND native_expert_parity --synthetic iq3_s/${_dn})
+      set_tests_properties(native_expert_parity_nt_env_iq3_s_${_dn} PROPERTIES TIMEOUT 300 ENVIRONMENT "STRATA_GPU_NT_LOADS=1")
+    endforeach()
     add_executable(native_dense_types_parity src/kernels/native_dense_types_parity.cpp)
     target_include_directories(native_dense_types_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(native_dense_types_parity PRIVATE strata_kernels strata_kernels_cpu ${_strata_gpu_runtime_target})

@@ -453,6 +453,22 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
             std::printf("          gpu decode-once vs per-entry kernels: %s\n", same ? "bitwise equal" : "MISMATCH");
             if (!same) ++failures;
         }
+        if (f.gu_type == 21) {   // STRATA_GPU_NT_LOADS (code lead G, G2): the IQ3_S gate/up weights read non-temporal against plain: loads only, so the same bits
+            std::vector<float> out_v[2];
+            for (int v = 0; v < 2; ++v) {
+                out_v[v].assign(got_g.size(), 0.f);
+                strata::kernels::gpu_nt_loads_set(v);
+                cudaMemset(dout, 0xFF, got_g.size() * 4);
+                strata::kernels::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, dout, s);
+                cudaStreamSynchronize(s);
+                cudaMemcpy(out_v[v].data(), dout, out_v[v].size() * 4, cudaMemcpyDeviceToHost);
+            }
+            strata::kernels::gpu_nt_loads_set(-1);
+            const bool same = std::memcmp(out_v[0].data(), out_v[1].data(), out_v[0].size() * 4) == 0 &&
+                              std::memcmp(out_v[0].data(), got_g.data(), got_g.size() * 4) == 0;
+            std::printf("          gpu non-temporal weight loads vs plain loads (IQ3_S gate/up): %s\n", same ? "bitwise equal" : "MISMATCH");
+            if (!same) ++failures;
+        }
         {   // (d) the GPU dequantizers (prompt path: iq_dequant_f32/_f16; embedding: iq_embed_rows) against to_float
             float* dq = nullptr;
             uint16_t* dh = nullptr;

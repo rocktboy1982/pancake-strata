@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (704)
+## Switches you can turn on (708)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -104,6 +104,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_COPY_ENGINE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_COPY_HIP_PRIO` | number | NVIDIA and AMD | - |
 | `STRATA_CPU_IQ3S_MULTIROW` | text | NVIDIA and AMD | - |
+| `STRATA_CPU_PIN_TOPO` | on / off | CPU | - |
 | `STRATA_CPU_REDUCE_MISS` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CPU_REDUCE_WAIT_MS` | number | NVIDIA and AMD | - |
 | `STRATA_CUDA_PEER_P2P` | number | NVIDIA and AMD | - |
@@ -170,6 +171,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_GFX12_RING` | on / off | AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_GFX906_ATTN_QUERY_SWIZZLE` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-08-gfx906-qsa-query-swizzle/README.md) |
 | `STRATA_GFX906_ATTN_REDUCE12` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md) |
+| `STRATA_GPU_NT_LOADS` | on / off | NVIDIA and AMD | - |
 | `STRATA_GRAPH_LINEAR` | on / off | NVIDIA and AMD | - |
 | `STRATA_GRAPH_PRIO` | number | NVIDIA | [DETAILS.md](DETAILS.md) |
 | `STRATA_GR_DOWN_PF` | number | NVIDIA and AMD | - |
@@ -515,6 +517,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PLE_WARM` | on / off | NVIDIA and AMD | - |
 | `STRATA_POOL_ADAPTIVE_SPIN` | text | CPU | - |
 | `STRATA_POOL_CORES` | on / off | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md), [release-notes-0.2.2.md](release-notes-0.2.2.md) |
+| `STRATA_POOL_IDLE_LOG` | on / off | CPU | - |
 | `STRATA_POOL_MICRO_Q2FMA2` | on / off | CPU | - |
 | `STRATA_POOL_MICRO_SWIGLU` | on / off | CPU | - |
 | `STRATA_POOL_PREREAD` | on / off | NVIDIA and AMD, CPU | - |
