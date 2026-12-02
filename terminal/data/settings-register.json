@@ -1286,6 +1286,35 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_PLACE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 58,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1 or 2 (code lead C, IQ3_S): a cost-weighted admission rule over the swaps the adaptive tier chose. score(expert) = hits per window x host us of one CPU evaluation; a swap is kept only when (score(candidate) - score(victim)) x STRATA_PLACE_HORIZON windows beats its copy cost (H2D, plus D2H and commit when the victim has no RAM copy) and score(candidate) > STRATA_PLACE_HYST x score(victim); admitted swaps are ranked by benefit with clean victims first among equals; the cost guard's cap follows. 1: resident RAM mode only; 2: every mode. Placement only: outputs unchanged. One line per request: 'placement: candidates N, admitted A, dropped D (net negative), clean victims C'. [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ADAPT_SIEVE",
    "backends": [
     "cuda-hip"
@@ -51218,6 +51247,180 @@
    "note": "[auto] off unless set, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_PLACE_COMMIT_US",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 62,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "microseconds of the host memcpy commit of an evicted expert without a RAM copy, for a 2.05 MB slot (default 170; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PLACE_CPU_US",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 63,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "microseconds of one CPU evaluation of an expert, for a 2.05 MB slot (default 100; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PLACE_D2H_US",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 61,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "microseconds of the device-to-host copy back of an evicted expert without a RAM copy, for a 2.05 MB slot (default 85; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PLACE_H2D_US",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 60,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "microseconds of the host-to-device copy of one expert, for a 2.05 MB slot (default 85; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PLACE_HORIZON",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 64,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "windows a swap is credited for under STRATA_ADAPT_PLACE (default 64; a value outside [1, 1e6] is the default). [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_PLACE_HYST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/place_score.hpp",
+     "line": 65,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "factor by which the candidate's score must beat the victim's under STRATA_ADAPT_PLACE (default 1.3, as llama.cpp PR #26563; a value outside [1, 100] is the default). [engine/include/strata/program/place_score.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_PLE_AUTO_MMAP",

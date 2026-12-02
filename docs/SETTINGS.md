@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (696)
+## Switches you can turn on (703)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -28,6 +28,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ADAPT_LONG_CTX_SWAPS` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_OVERLAP` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_ADAPT_PERSIST` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_PLACE` | text | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SIEVE` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SIEVE_SMALL` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SPEC_CONF` | number | NVIDIA and AMD | - |
@@ -501,6 +502,12 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PIPELINE_DEBUG` | on / off | NVIDIA and AMD, Intel Arc | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_PIPE_ADAPT_EVERY` | text | NVIDIA and AMD | [BATCHING.md](BATCHING.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_PIPE_BYIELD_NODRAIN` | on / off | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
+| `STRATA_PLACE_COMMIT_US` | number | NVIDIA and AMD | - |
+| `STRATA_PLACE_CPU_US` | number | NVIDIA and AMD | - |
+| `STRATA_PLACE_D2H_US` | number | NVIDIA and AMD | - |
+| `STRATA_PLACE_H2D_US` | number | NVIDIA and AMD | - |
+| `STRATA_PLACE_HORIZON` | number | NVIDIA and AMD | - |
+| `STRATA_PLACE_HYST` | number | NVIDIA and AMD | - |
 | `STRATA_PLE_COMPACT` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_COPY_STREAM` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_EARLY` | on / off | NVIDIA and AMD | - |
