@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="pancake-strata: a stack of pancakes with butter and syrup">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1230"/><stop offset="1" stop-color="#3a1d4a"/></linearGradient>
+    <linearGradient id="cake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c777"/><stop offset="1" stop-color="#d98f3c"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a94f"/><stop offset="1" stop-color="#b9712a"/></linearGradient>
+    <linearGradient id="syrup" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b5541a"/><stop offset="1" stop-color="#7a3010"/></linearGradient>
+  </defs>
+  <rect width="1200" height="320" fill="url(#bg)"/>
+  <g opacity=".12" fill="none" stroke="#fff"><path d="M0 250 Q300 220 600 250 T1200 250"/><path d="M0 275 Q300 245 600 275 T1200 275"/><path d="M0 300 Q300 270 600 300 T1200 300"/></g>
+  <ellipse cx="260" cy="282" rx="190" ry="20" fill="#000" opacity=".35"/>
+  <g>
+    <path d="M85 235 v28 a175 26 0 0 0 350 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="235" rx="175" ry="26" fill="url(#cake)"/>
+    <path d="M95 190 v28 a165 24 0 0 0 330 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="190" rx="165" ry="24" fill="url(#cake)"/>
+    <path d="M105 146 v28 a155 23 0 0 0 310 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="146" rx="155" ry="23" fill="url(#cake)"/>
+    <path d="M115 103 v28 a145 22 0 0 0 290 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="103" rx="145" ry="22" fill="#f8d089"/>
+    <path d="M150 103 q10 55 30 40 q10 -10 18 20 q10 25 28 -5 q8 -30 34 -8 q22 25 40 -12 q12 -30 28 -5 q18 20 30 -15 q10 -25 26 -20 q-60 -28 -234 5z" fill="url(#syrup)" opacity=".92"/>
+    <ellipse cx="260" cy="92" rx="150" ry="19" fill="none"/>
+    <path d="M232 70 l46 -6 l8 22 l-44 8z" fill="#ffe27a"/><path d="M232 70 l46 -6 l3 8 l-46 7z" fill="#fff0a8"/>
+  </g>
+  <text x="520" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#ffd98a">pancake-strata</text>
+  <text x="524" y="200" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#f3e6ff">Strata v0.2.23, plus measured additions</text>
+  <text x="524" y="238" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#c9b3e6">Single-user agent serving on an RX 7900 XT · every switch off until set</text>
+</svg>
