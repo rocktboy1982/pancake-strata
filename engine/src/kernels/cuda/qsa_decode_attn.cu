@@ -1231,7 +1231,24 @@ bool pre75_attn() {
 }
 // `PRE` picks PR #540's kernel; the environment's choice is STRATA_ATTN_CHUNK.
 #if defined(__HIPCC__)
-#define STRATA_ATTN_CHUNK_SEL(M, PRE) ((PRE) ? attn_chunk_kernel_pre75<M, 8, true> : attn_chunk_kernel<M>)
+// STRATA_ATTN_PRE75_NC=1 / 2 / 4 (test knob, android-imdad caa9b00115; bitwise; opt-in, default off): PR #540's kernel with that
+// many cells a step instead of 8 - fewer registers, more waves.  Every cell's dot product and reduce12 are the same expression
+// in the grouped and the one-cell path, so the scores and partials are bit for bit the same.  Read once; unset or any
+// other value keeps 8 (the kernel this file always ran).  Only acts where PR #540's kernel runs (gfx103x, or
+// STRATA_ATTN_PRE75=1).
+int pre75_nc() {
+    static const int nc = [] {
+        const char* v = std::getenv("STRATA_ATTN_PRE75_NC");
+        const int n = v ? std::atoi(v) : 8;
+        return n == 1 || n == 2 || n == 4 ? n : 8;
+    }();
+    return nc;
+}
+#define STRATA_ATTN_CHUNK_SEL(M, PRE) (!(PRE) ? attn_chunk_kernel<M>                                              \
+                                       : pre75_nc() == 4 ? attn_chunk_kernel_pre75<M, 4, true>                  \
+                                       : pre75_nc() == 2 ? attn_chunk_kernel_pre75<M, 2, true>                  \
+                                       : pre75_nc() == 1 ? attn_chunk_kernel_pre75<M, 1, true>                  \
+                                                         : attn_chunk_kernel_pre75<M, 8, true>)
 #else
 #define STRATA_ATTN_CHUNK_SEL(M, PRE) ((PRE) ? attn_chunk_kernel_pre75<M> : attn_chunk_kernel<M>)
 #endif
