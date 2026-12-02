@@ -2,6 +2,7 @@
 #include "strata/prefill/gemm.hpp"
 #include "strata/kernels/dequant_bf16.hpp"
 #include "strata/core/arch_defaults.hpp"   // prompt_f16_resolve (inline)
+#include "strata/core/emulate.hpp"
 #if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
 #include "strata/prefill/mmq_ids_margin.hpp"
 #include "strata/prefill/moe_mmq.hpp"
@@ -14,6 +15,12 @@
 #include <cublas_v2.h>
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
+#if !defined(__HIPCC__)
+#include "strata/prefill/dense_fp4_tc.hpp"
+#endif
+#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#include "gemm_mxfp8.cuh"
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -40,6 +47,7 @@
 
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
 #include "hipblaslt_tuning.hpp"
+#include <filesystem>
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -55,6 +63,7 @@
 #include <hipblaslt/hipblaslt.h>
 #include <hipblaslt/hipblaslt-ext.hpp>
 #include <map>
+#include <mutex>
 #include <set>
 #include <tuple>
 #endif
@@ -199,6 +208,51 @@ struct HipLtCachedAlgo {
     size_t workspace_bytes = 0;
 };
 
+struct HipLtDescriptors;
+struct HipLtCachedDesc;
+
+// pancake STRATA_HIPBLASLT_DESC_CACHE (opt-in, exact; fork ca2f1eecc, MOD_PLAN.md section 3 item 80): the launch descriptors
+// (op + the A/B/C layouts) of one call shape, kept instead of created and destroyed on every hipBLASLt GEMM (four creates,
+// two attribute sets and four destroys per call, on the host).  The key is everything the descriptors encode: dtype, T, N,
+// K, ldy and the activation stride ldb (max(ldx, K), as HipLtDescriptors::init takes it); beta is a launch scalar, not part
+// of a descriptor.  The algorithm still comes from resolve_hipblaslt_algo, unchanged, so a cached set runs the same solution
+// with the same descriptor contents as the per-call set it replaces.  Unset: the per-call descriptors, as upstream.
+struct HipLtDescKey {
+    strata::prefill::hipblaslt::InputType type;
+    int t;
+    int n;
+    int k;
+    int ldy;
+    int ldb;
+
+    bool operator<(const HipLtDescKey& other) const {
+        return std::tie(type, n, k, ldy, ldb, t) < std::tie(other.type, other.n, other.k, other.ldy, other.ldb, other.t);
+    }
+};
+
+struct HipLtDescEntry {
+    std::shared_ptr<HipLtCachedDesc> desc;   // shared: an entry evicted while a launch still holds it stays alive
+    uint64_t last_use = 0;
+};
+
+// STRATA_HIPBLASLT_DESC_CACHE: unset, empty, 0, off, false or no = off (the per-call descriptors); 1, on, true or yes = on
+// with kHipLtDescCacheDefault shapes; N >= 2 = on with at most N shapes (capped at 65536).  Anything else: off, said once.
+constexpr size_t kHipLtDescCacheDefault = 256;
+size_t hipblaslt_desc_cache_cap() {
+    const char* v = std::getenv("STRATA_HIPBLASLT_DESC_CACHE");
+    if (v == nullptr || *v == 0) return 0;
+    if (std::strcmp(v, "off") == 0 || std::strcmp(v, "false") == 0 || std::strcmp(v, "no") == 0) return 0;
+    if (std::strcmp(v, "on") == 0 || std::strcmp(v, "true") == 0 || std::strcmp(v, "yes") == 0) return kHipLtDescCacheDefault;
+    char* end = nullptr;
+    const long long n = std::strtoll(v, &end, 10);
+    if (end == v || *end != 0 || n < 0) {
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_DESC_CACHE=%s is not a number or on/off; the cache stays off\n", v);
+        return 0;
+    }
+    if (n == 1) return kHipLtDescCacheDefault;
+    return (size_t) std::min<long long>(n, 1 << 16);
+}
+
 struct HipLtState {
     hipblasLtHandle_t handle = nullptr;
     void* workspace = nullptr;
@@ -208,11 +262,22 @@ struct HipLtState {
     uint64_t lt_launches = 0;
     uint64_t fallbacks = 0;
     std::set<std::tuple<strata::prefill::hipblaslt::InputType, int, int, int, int>> fallback_shapes;
+    // pancake STRATA_HIPBLASLT_DESC_CACHE (0: off).  desc_mu guards the descriptor cache and its counters: a Gemm may be
+    // reached from more than one host thread.  The launch itself runs outside it.
+    size_t desc_cap = 0;
+    std::mutex desc_mu;
+    std::map<HipLtDescKey, HipLtDescEntry> desc_cache;
+    uint64_t desc_tick = 0, desc_hits = 0, desc_misses = 0, desc_evictions = 0;
 
     ~HipLtState() {
         if (std::getenv("STRATA_HIPBLASLT_VERBOSE")) {
             std::fprintf(stderr, "prefill gemm: hipBLASLt summary launches=%llu fallbacks=%llu unique_fallback_shapes=%zu\n",
                          (unsigned long long) lt_launches, (unsigned long long) fallbacks, fallback_shapes.size());
+            if (desc_cap > 0)
+                std::fprintf(stderr,
+                             "prefill gemm: hipBLASLt descriptor cache cap=%zu shapes=%zu hits=%llu misses=%llu evictions=%llu\n",
+                             desc_cap, desc_cache.size(), (unsigned long long) desc_hits, (unsigned long long) desc_misses,
+                             (unsigned long long) desc_evictions);
             for (const auto& shape : fallback_shapes) {
                 const auto type = std::get<0>(shape);
                 std::fprintf(stderr, "prefill gemm: fallback shape dtype=%s T=%d N=%d K=%d ldy=%d\n",
@@ -220,6 +285,7 @@ struct HipLtState {
                              std::get<1>(shape), std::get<2>(shape), std::get<3>(shape), std::get<4>(shape));
             }
         }
+        desc_cache.clear();   // (pancake) the cached descriptors go before the handle
         if (handle) hipblasLtDestroy(handle);
     }
 };
@@ -253,6 +319,40 @@ struct HipLtDescriptors {
         return true;
     }
 };
+
+// pancake STRATA_HIPBLASLT_DESC_CACHE: one cached descriptor set, shared by the calls of its shape
+struct HipLtCachedDesc {
+    HipLtDescriptors d;
+    std::mutex launch_mu;   // a cached set is shared: one hipblasLtMatmul at a time on it (uncontended in practice)
+};
+
+// The cached set for this call shape (made on first use), or nullptr when hipBLASLt refuses to create it (not cached:
+// the next call tries again and falls back the same way).  `ldx` as try_hipblaslt casts it for the per-call set.
+std::shared_ptr<HipLtCachedDesc> hipblaslt_cached_descriptors(HipLtState& state, strata::prefill::hipblaslt::InputType type,
+                                                              int t, int n, int k, int ldy, int ldx) {
+    const hipDataType input_type = type == strata::prefill::hipblaslt::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+    const int ldb = ldx > k ? ldx : k;   // what init does with its ldb: the key holds the stride the layout gets
+    const HipLtDescKey key{type, t, n, k, ldy, ldb};
+    std::lock_guard<std::mutex> lock(state.desc_mu);
+    const uint64_t now = ++state.desc_tick;
+    if (const auto it = state.desc_cache.find(key); it != state.desc_cache.end()) {
+        it->second.last_use = now;
+        ++state.desc_hits;
+        return it->second.desc;
+    }
+    ++state.desc_misses;
+    auto d = std::make_shared<HipLtCachedDesc>();
+    if (!d->d.init(input_type, t, n, k, ldy, ldb)) return nullptr;
+    if (state.desc_cache.size() >= state.desc_cap) {   // bounded: drop the least recently used shape (a scan, misses only)
+        auto victim = state.desc_cache.begin();
+        for (auto it = state.desc_cache.begin(); it != state.desc_cache.end(); ++it)
+            if (it->second.last_use < victim->second.last_use) victim = it;
+        state.desc_cache.erase(victim);
+        ++state.desc_evictions;
+    }
+    state.desc_cache.emplace(key, HipLtDescEntry{d, now});
+    return d;
+}
 
 // The engine package's own tuning folder (<engine folder>/tuning), for a start that did not come through the launcher (a hand-made
 // config, a CLI run): without a table the prompt GEMMs fall back to plain hipBLAS and a Strix Halo reads prompts at half speed
@@ -294,7 +394,8 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
 
     auto state = std::make_unique<HipLtState>();
     state->workspace = workspace;
-    state->workspace_bytes = workspace_bytes;
+    // ROCm 10.2.0 Known Issue: hipBLASLt 1.5.0 workspace sizes > UINT32_MAX trigger 32-bit internal overflow / UB.
+    state->workspace_bytes = std::min<size_t>(workspace_bytes, static_cast<size_t>(UINT32_MAX));
     if (hipblasLtCreate(&state->handle) != HIPBLAS_STATUS_SUCCESS) {
         std::fprintf(stderr, "prefill gemm: hipBLASLt handle creation failed; using hipBLASEx\n");
         return nullptr;
@@ -315,18 +416,70 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     const auto suffix = arch.find(':');
     if (suffix != std::string::npos) arch.resize(suffix);
 
+    bool cwsr_safe = true;
+#if defined(__linux__)
+    if (arch == "gfx1103") {
+        auto read_small = [](const char* file) -> std::string {
+            std::ifstream in(file);
+            if (!in) return {};
+            std::ostringstream os;
+            os << in.rdbuf();
+            return os.str();
+        };
+        const int cwsr_val = strata::prefill::hipblaslt::parse_cwsr_enable_value(
+            read_small("/sys/module/amdgpu/parameters/cwsr_enable"));
+        const bool cmd_off = strata::prefill::hipblaslt::cmdline_has_cwsr_disabled(read_small("/proc/cmdline"));
+        cwsr_safe = strata::prefill::hipblaslt::gfx1103_hipblaslt_cwsr_safe(arch, true, cwsr_val, cmd_off);
+    }
+#endif
+
     if (from_package) {
-        // Unset or "auto": only Strix Halo (gfx1151) takes the packaged table by itself, the owner's decision of 2026-10-19 (the same
-        // rule as AUTO_ARCHS in strata_control/hipblaslt_tuning.py): on other cards the table changes the answers' last digits for ~1%
-        // (gfx1201), so they take it with STRATA_HIPBLASLT_TABLE=on only.
-        if (!table_forced && arch != "gfx1151") return nullptr;
+        // Unset or "auto": gfx11 matrix-core parts (RX 7000 discrete RDNA3 + Strix Halo / 780M / 890M gfx1150) take a matching
+        // packaged tuning table automatically unless STRATA_GFX11_DEFAULTS=0 (on RX 7900 XTX, 128K prompt +82%: 926 -> 1,687 tok/s);
+        // gfx12 parts keep the opt-in STRATA_HIPBLASLT_TABLE=on rule.
+        const char* off11 = std::getenv("STRATA_GFX11_DEFAULTS");
+        const bool g11_auto = !(off11 != nullptr && off11[0] == '0') && strata::kernels::gfx_arch_is_gfx11_wmma(arch.c_str());
+        if (!table_forced && arch != "gfx1151" && !g11_auto) return nullptr;
+        if (!table_forced && !cwsr_safe) {
+            std::fprintf(stderr, "prefill gemm: gfx1103 hipBLASLt tuning table skipped because amdgpu.cwsr_enable is not 0 "
+                                 "(#6132/#6574); add amdgpu.cwsr_enable=0 to kernel cmdline or set STRATA_HIPBLASLT_TABLE=on "
+                                 "to force; using hipBLASEx\n");
+            return nullptr;
+        }
         const std::string dir = own_tuning_dir();
         if (dir.empty()) return nullptr;
         path_own = dir + arch + "-hipblaslt-" + std::to_string(version) + ".txt";
         std::FILE* f = std::fopen(path_own.c_str(), "rb");
-        if (f == nullptr) return nullptr;       // no table for this card and hipBLASLt version beside the engine: plain hipBLAS as before
-        std::fclose(f);
+        if (f != nullptr) {
+            std::fclose(f);
+        } else {
+            // ROCm 10.2+ (hipBLASLt >= 100500): allow a V2 kernel-name table calibrated on >= 100500 when no exact version file exists.
+            path_own.clear();
+            int best_v = -1;
+            const std::string prefix = arch + "-hipblaslt-";
+            std::error_code ec;
+            if (version >= 100500) {
+                for (const auto& ent : std::filesystem::directory_iterator(dir, ec)) {
+                    if (!ent.is_regular_file(ec)) continue;
+                    const std::string nm = ent.path().filename().string();
+                    if (nm.rfind(prefix, 0) != 0 || nm.size() <= prefix.size() + 4 || nm.substr(nm.size() - 4) != ".txt") continue;
+                    const int fv = std::atoi(nm.c_str() + prefix.size());
+                    if (fv < 100500 || fv <= best_v) continue;
+                    strata::prefill::hipblaslt::TuningTable probe;
+                    std::string perr;
+                    if (probe.load(ent.path().string(), arch, version, perr) && probe.format_version() == 2) {
+                        best_v = fv;
+                        path_own = ent.path().string();
+                    }
+                }
+            }
+            if (path_own.empty()) return nullptr;
+        }
         path = path_own.c_str();
+    }
+    if (!cwsr_safe) {
+        std::fprintf(stderr, "prefill gemm: WARNING: loading hipBLASLt tuning table on gfx1103 while amdgpu.cwsr_enable is not 0 "
+                             "(#6132/#6574); if warm-up resets the GPU, add amdgpu.cwsr_enable=0 to kernel cmdline\n");
     }
     std::string error;
     if (!state->table.load(path, arch, version, error)) {
@@ -335,6 +488,10 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     }
     std::fprintf(stderr, "prefill gemm: hipBLASLt tuning enabled (%zu rows, %s, version %d)\n",
                  state->table.rows().size(), arch.c_str(), version);
+    state->desc_cap = hipblaslt_desc_cache_cap();   // pancake STRATA_HIPBLASLT_DESC_CACHE (unset: 0, off)
+    if (state->desc_cap > 0)
+        std::fprintf(stderr, "prefill gemm: hipBLASLt descriptor cache on, at most %zu shapes (STRATA_HIPBLASLT_DESC_CACHE)\n",
+                     state->desc_cap);
     return state;
 }
 
@@ -366,7 +523,7 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
 
     std::vector<int> solution_ids{row->solution_id};
     std::vector<hipblasLtMatmulHeuristicResult_t> candidates;
-    if (hipblaslt_ext::getAlgosFromIndex(state.handle, solution_ids, candidates) != HIPBLAS_STATUS_SUCCESS ||
+        if (hipblaslt_ext::getAlgosFromIndex(state.handle, solution_ids, candidates) != HIPBLAS_STATUS_SUCCESS ||
         candidates.empty() || candidates.front().state != HIPBLAS_STATUS_SUCCESS ||
         hipblaslt_ext::getIndexFromAlgo(candidates.front().algo) != row->solution_id) {
         if (verbose) {
@@ -376,9 +533,22 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
         return state.cache.emplace(key, resolved).first->second;
     }
 
+    auto algo = candidates.front().algo;
+#if defined(HIPBLASLT_VERSION_MAJOR) && (HIPBLASLT_VERSION_MAJOR * 100000 + HIPBLASLT_VERSION_MINOR * 100 + HIPBLASLT_VERSION_PATCH >= 100500)
+    if (!row->kernel_name.empty()) {
+        const std::string actual_name = hipblaslt_ext::getKernelNameFromAlgo(state.handle, algo);
+        if (!actual_name.empty() && actual_name != row->kernel_name) {
+            if (verbose) {
+                std::fprintf(stderr, "prefill gemm: Lt fallback; solution %d kernel '%s' != V2 expected '%s'\n",
+                             row->solution_id, actual_name.c_str(), row->kernel_name.c_str());
+            }
+            return state.cache.emplace(key, resolved).first->second;
+        }
+    }
+#endif
+
     const float alpha = 1.0f;
     size_t required_workspace = 0;
-    auto algo = candidates.front().algo;
     if (hipblaslt_ext::matmulIsAlgoSupported(state.handle, desc.op, &alpha, desc.a, desc.b, &beta, desc.c, desc.c,
                                              algo, required_workspace) != HIPBLAS_STATUS_SUCCESS) {
         if (verbose) {
@@ -435,20 +605,32 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
         return false;
     }
 
+    const float alpha = 1.0f;
+    hipblasStatus_t status;
+    if (state->desc_cap > 0) {   // pancake STRATA_HIPBLASLT_DESC_CACHE: the shape's cached set, the same contents as below
+        const std::shared_ptr<HipLtCachedDesc> cd =
+            hipblaslt_cached_descriptors(*state, type, (int) t, (int) n, (int) k, (int) ldy, (int) ldx);
+        if (!cd) return false;
+        std::lock_guard<std::mutex> launch(cd->launch_mu);
+        status = hipblasLtMatmul(state->handle, cd->d.op, &alpha, w, cd->d.a, x, cd->d.b, &beta, y, cd->d.c, y, cd->d.c,
+                                 &resolved.algo, state->workspace, state->workspace_bytes, (hipStream_t) stream);
+    } else {
     HipLtDescriptors desc;
     const hipDataType input_type = type == strata::prefill::hipblaslt::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
     if (!desc.init(input_type, (int) t, (int) n, (int) k, (int) ldy, (int) ldx)) return false;
-    const float alpha = 1.0f;
-    const hipblasStatus_t status = hipblasLtMatmul(state->handle, desc.op, &alpha, w, desc.a, x, desc.b, &beta, y,
-                                                   desc.c, y, desc.c, &resolved.algo, state->workspace,
-                                                   state->workspace_bytes, (hipStream_t) stream);
+    status = hipblasLtMatmul(state->handle, desc.op, &alpha, w, desc.a, x, desc.b, &beta, y,
+                             desc.c, y, desc.c, &resolved.algo, state->workspace,
+                             state->workspace_bytes, (hipStream_t) stream);
+    }
     if (status == HIPBLAS_STATUS_SUCCESS) {
         ++state->lt_launches;
         return true;
     }
 
-    std::fprintf(stderr, "prefill gemm: hipBLASLt launch failed with status %d\n", (int) status);
-    if (beta != 0.0f) {
+    std::fprintf(stderr, "prefill gemm: hipBLASLt launch failed with status %d for T=%lld N=%lld K=%lld ldy=%lld; "
+                         "dropping shape and falling back to hipBLASEx\n",
+                 (int) status, (long long) t, (long long) n, (long long) k, (long long) ldy);
+    if (beta != 0.0f && !strata::prefill::hipblaslt::hipblaslt_prelaunch_error((int) status)) {
         std::fprintf(stderr, "prefill gemm: refusing a fallback after hipBLASLt failed with nonzero beta\n");
         std::exit(1);
     }
@@ -684,6 +866,9 @@ Gemm::~Gemm() {
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     delete static_cast<RocBlasState*>(rocblas_state_);
 #endif
+#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+    delete static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
+#endif
     if (handle_) cublasDestroy((cublasHandle_t) handle_);
     if (tc_w_) cudaFree(tc_w_);
     if (tc_x_) cudaFree(tc_x_);
@@ -706,6 +891,7 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
     external_ = true;
     note(cublasSetStream(h, (cudaStream_t) stream), "cublasSetStream");
     workspace_ = workspace;
+    ws_bytes_ = ws_bytes;
     note(cublasSetWorkspace(h, workspace_, ws_bytes), "cublasSetWorkspace");
     note(cublasSetMathMode(h, CUBLAS_DEFAULT_MATH), "cublasSetMathMode");
     scratch_ = scratch;
@@ -723,12 +909,18 @@ void Gemm::rebind(uint16_t* scratch, int64_t scratch_elems, void* workspace, siz
     scratch_ = scratch;
     scratch_elems_ = scratch_elems;
     workspace_ = workspace;
+    ws_bytes_ = ws_bytes;
     cublasSetWorkspace((cublasHandle_t) handle_, workspace_, ws_bytes);
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
     if (hipblaslt_state_) {
         auto* state = static_cast<HipLtState*>(hipblaslt_state_);
         state->workspace = workspace_;
         state->workspace_bytes = ws_bytes;
+    }
+#endif
+#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+    if (mxfp8_state_) {
+        static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_)->rebind_ws(workspace_, ws_bytes);
     }
 #endif
 }
@@ -781,6 +973,7 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
         err = std::string("prefill gemm: workspace of 32 MiB: ") + cudaGetErrorString(e);
         return false;
     }
+    ws_bytes_ = ws;
     note(cublasSetWorkspace(h, workspace_, ws), "cublasSetWorkspace");
     note(cublasSetMathMode(h, CUBLAS_DEFAULT_MATH), "cublasSetMathMode");
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
@@ -852,7 +1045,7 @@ int current_cc() {
             cudaGetLastError();
             return 0;
         }
-        v = 10 * major + minor;
+        v = strata::cc_of(major, minor);
         cc[dev].store(v, std::memory_order_relaxed);
     }
     return v;
@@ -1184,6 +1377,27 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         return;
     }
 #endif
+#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+    if ((ldx == 0 || ldx == K) && T >= 128 && N >= 128 && K >= 128 && (N & 15) == 0 && (K & 31) == 0 &&
+        strata::prefill::mxfp8::enabled()) {
+        auto* ms = static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
+        if (ms == nullptr) {
+            ms = new strata::prefill::mxfp8::State();
+            mxfp8_state_ = ms;
+        }
+        if (ms->init(workspace_, ws_bytes_) &&
+            ms->run_16(X, !x_f16, W, -2, W, true, Y, T, N, K, ldy, beta, (cudaStream_t) stream_, nullptr, nullptr,
+                       nullptr)) {
+            const int64_t T_al = T & ~15ll;
+            const int64_t T_rem = T - T_al;
+            if (T_rem > 0) {
+                const int64_t ldy_eff = ldy > 0 ? ldy : N;
+                bf16(X + T_al * K, W, Y + T_al * ldy_eff, T_rem, N, K, ldy, beta, ldx, x_f16);
+            }
+            return;
+        }
+    }
+#endif
     // Column-major view: Y^T[N, T] = W[N, K] (stored K x N col-major, transposed) . X^T[K, T].
     ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &alpha, W,
                     CUDA_R_16BF, (int) K, X, CUDA_R_16BF, (int) (ldx ? ldx : K), &beta, Y, CUDA_R_32F, (int) ldy,
@@ -1427,6 +1641,54 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
 #if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
     if (beta == 0.0f && (ldx == 0 || ldx == K) && native_mmq(X, ggml_type, W_blocks, Y, T, N, K, ldy)) return;
+#endif
+#if !defined(__HIPCC__)
+    if (ggml_type == 40 && (ldx == 0 || ldx == K) &&
+        strata::prefill::dense_fp4_tc::gemm_f16_nvfp4(X, W_blocks, Y, T, N, K, ldy, beta, stream_)) {
+        return;
+    }
+#endif
+#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+    if ((ldx == 0 || ldx == K) && T >= 128 && N >= 128 && K >= 128 && (N & 15) == 0 && (K & 31) == 0 &&
+        N * K <= scratch_elems_ && strata::prefill::mxfp8::enabled()) {
+        auto* ms = static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
+        if (ms == nullptr) {
+            ms = new strata::prefill::mxfp8::State();
+            mxfp8_state_ = ms;
+        }
+        struct DeqCtx {
+            int type;
+            const void* w;
+            int64_t n, k;
+            void* st;
+            void* side_ready;
+            void* side_free;
+            bool used_scratch = false;
+        } dctx{ggml_type, W_blocks, N, K, stream_, side_scratch_ ? side_ready_[0] : nullptr,
+               side_scratch_ ? side_free_[0] : nullptr, false};
+        auto deq_fn = [](void* p, uint16_t* dst) -> bool {
+            auto* c = static_cast<DeqCtx*>(p);
+            if (c->side_ready) (void) cudaStreamWaitEvent((cudaStream_t) c->st, (cudaEvent_t) c->side_ready, 0);
+            strata::kernels::dequant_f16(c->type, c->w, 0, c->n, c->k, dst, c->st);
+            c->used_scratch = true;
+            return true;
+        };
+        if (ms->init(workspace_, ws_bytes_) &&
+            ms->run_16(X, false, W_blocks, ggml_type, nullptr, false, Y, T, N, K, ldy, beta, (cudaStream_t) stream_,
+                       deq_fn, &dctx, scratch_)) {
+            if (dctx.used_scratch && dctx.side_free)
+                (void) cudaEventRecord((cudaEvent_t) dctx.side_free, (cudaStream_t) stream_);
+            const int64_t T_al = T & ~15ll;
+            const int64_t T_rem = T - T_al;
+            if (T_rem > 0) {
+                const int64_t ldy_eff = ldy > 0 ? ldy : N;
+                native(X + T_al * K, ggml_type, W_blocks, Y + T_al * ldy_eff, T_rem, N, K, ldy, beta, ldx);
+            }
+            return;
+        }
+        if (dctx.used_scratch && dctx.side_free)
+            (void) cudaEventRecord((cudaEvent_t) dctx.side_free, (cudaStream_t) stream_);
+    }
 #endif
 #ifndef STRATA_USE_HIP
     // The FP16 weight kept on the device after its first dequant.  NOT bit-exact against the uncached sliced form on every

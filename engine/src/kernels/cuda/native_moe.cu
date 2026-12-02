@@ -22,7 +22,7 @@
 // SOFTWARE.
 #include "strata/kernels/native_moe.hpp"
 #include "strata/kernels/verify_kernels.hpp"
-#include "strata/kernels/dp4a.hpp"
+#include "strata/kernels/dp4a.hpp"   // strata_spin_pause (pancake STRATA_WAIT_FUSE's wait in combine_cpu_k10_vec4)
 #include "strata/core/geometry.hpp"
 #include <cuda_runtime.h>
 #include <atomic>
@@ -59,9 +59,15 @@ __global__ void combine(const float* __restrict__ parts, const float* __restrict
     }
     if constexpr (GATED) {
         // contraction off in this block only: the product is rounded on its own (scale_rows' store), then added
+#if defined(__HIPCC__)
 #pragma clang fp contract(off)
+#endif
         const float g = __fdividef(1.0f, 1.0f + __expf(-sg[tk]));
+#if defined(__HIPCC__)
         const float sh = shared[col] * g;
+#else
+        const float sh = __fmul_rn(shared[col], g);   // nvcc ignores the clang pragma and fuses the product into the add (#5100): a rounded multiply by hand
+#endif
         sum += sh;
     } else {
         if (shared) sum += shared[col];
@@ -152,8 +158,23 @@ __global__ void combine_cpu_k10_vec4(const volatile float4* cpu4, const float4* 
                                      const volatile uint32_t* flag, uint32_t value) {
     const int64_t tk = blockIdx.y;
     __shared__ int hit[10];
-    if (flag != nullptr && threadIdx.x == 0) {   // STRATA_WAIT_FUSE: the CPU-share wait in every block
+    if (flag != nullptr && threadIdx.x == 0) {   // pancake STRATA_WAIT_FUSE: the CPU-share wait in every block
+#if defined(__HIPCC__) && defined(_WIN32)
+        // as wait_flag_ge_kernel (verify_kernels.cu): Windows WDDM's 2 s TdrDelay, one spin capped at 1.2 s
+#if defined(STRATA_HIP_GFX906)
+        constexpr unsigned long long kTicksPerNs = 40ull;   // (strata_now_ns: wall_clock64 * 40 on gfx906, * 10 elsewhere)
+#else
+        constexpr unsigned long long kTicksPerNs = 10ull;
+#endif
+        const unsigned long long t0 = wall_clock64();
+        uint32_t iter = 0;
+        while (*flag < value) {
+            strata_spin_pause();
+            if ((++iter & 255u) == 0u && (wall_clock64() - t0) * kTicksPerNs > 1'200'000'000ull) break;
+        }
+#else
         while (*flag < value) strata_spin_pause();
+#endif
         __threadfence_system();
     }
     if (threadIdx.x < 10) {
@@ -190,9 +211,17 @@ __global__ void combine_cpu_k10_vec4(const volatile float4* cpu4, const float4* 
     }
     float4 sh = shared4[tk * n4 + c4];
     if constexpr (GATED) {
+        // as combine<.., GATED> above: the product rounded on its own (scale_rows' store), then added
+#if defined(__HIPCC__)
 #pragma clang fp contract(off)
+#endif
         const float g = __fdividef(1.0f, 1.0f + __expf(-sg[tk]));
+#if defined(__HIPCC__)
         sh.x *= g; sh.y *= g; sh.z *= g; sh.w *= g;
+#else
+        // nvcc ignores the clang pragma and would fuse the product into the add (#5100): rounded multiplies by hand
+        sh.x = __fmul_rn(sh.x, g); sh.y = __fmul_rn(sh.y, g); sh.z = __fmul_rn(sh.z, g); sh.w = __fmul_rn(sh.w, g);
+#endif
         sum.x += sh.x; sum.y += sh.y; sum.z += sh.z; sum.w += sh.w;
     } else {
         sum.x += sh.x; sum.y += sh.y; sum.z += sh.z; sum.w += sh.w;

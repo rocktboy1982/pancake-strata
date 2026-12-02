@@ -1,6 +1,7 @@
 // src/ngram/ple_reader.cpp - see include/strata/ngram/ple_reader.hpp.
 #include "strata/ngram/ple_reader.hpp"
 #include "strata/platform/aux_cpus.hpp"
+#include "strata/core/progress.hpp"   // #4682: a completed table read is progress for the serve watchdog
 
 #include <algorithm>
 #include <chrono>
@@ -234,6 +235,7 @@ struct PleReader::Impl {
             free_slots.push_back(s);
             return false;
         }
+        strata::core::progress_beat();   // #4682: a slow drive that still returns rows is not a stopped engine (--ple-io direct: random 4 KiB reads, 16 a token)
         record_latency(now_us() - j.issued_us);
         stats.bytes += c.bytes;
         const uint8_t* buf = slot_buf(s);
@@ -356,12 +358,13 @@ bool PleReader::open(const std::string& path, uint64_t table_offset, uint64_t n_
     }
     impl_->table_offset = table_offset;
     impl_->n_rows = n_rows;
-    impl_->max_inflight = max_inflight;
     impl_->slab = (uint8_t*) DirectFile::alloc_aligned((size_t) max_inflight * 2 * PAGE);
     if (impl_->slab == nullptr) { err = "PleReader: cannot allocate read buffers"; close(); return false; }
     impl_->inflight.assign(max_inflight, Job{});
     impl_->free_slots.clear();
     for (uint32_t s = max_inflight; s-- > 0;) impl_->free_slots.push_back(s);
+    // set once every slot is free: close() drains until max_inflight slots are back, so a failure above must find 0 here
+    impl_->max_inflight = max_inflight;
     impl_->cache.init(cache_rows, row_bytes);
     impl_->error.clear();
     impl_->keep_us = 0;
@@ -418,6 +421,7 @@ void PleReader::close() {
     m.delayed.clear();
     m.inflight.clear();
     m.free_slots.clear();
+    m.max_inflight = 0;   // a later open that fails before its reads are set up has none to drain (basalt edd09ff3f)
     m.cache.init(0);
     m.threaded = false;
     m.stop = false;

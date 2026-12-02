@@ -1,6 +1,6 @@
 """The project status page: GET /status for a browser (Accept: text/html, or ?html=1), GET /pancake (always the page) and
-GET /status.json (the same data as JSON).  Ported from pancake-strata (port/rdna3-decode 214c8cd31, 19ffe37ab) and
-extended for this branch: besides the engine's counters it shows the project's state.
+GET /status.json (the same data as JSON).  From pancake-strata (port/rdna3-decode 214c8cd31, 19ffe37ab, 5de6da431, as
+rewritten on updated-strata): besides the engine's counters it shows the project's state.
 
 What the page shows, all read-only (GET only; nothing here starts, stops, measures or writes anything):
 
@@ -9,10 +9,14 @@ What the page shows, all read-only (GET only; nothing here starts, stops, measur
 * the detected hardware: gfx architecture, ROCm version, VRAM, PCIe link, CPU, RAM, read by the tuned-flags code's own
   read-only detection (terminal/strata_control/tuned_flags.py: rocminfo, /opt/rocm*/.info/version, sysfs, /proc; no
   privileges), once, in the background;
-* the tuned flags: the profile of terminal/strata_control/tuned_flags.py that matches this machine (the user file
+* the tuned flags, when this build has terminal/strata_control/tuned_flags.py (without it the page says so and has no
+  hardware detection either): the profile that matches this machine (the user file
   $STRATA_TUNED_FLAGS_FILE or ~/.strata/tuned-flags.json first, then the shipped terminal/data/tuned-flags.json), and for
   each flag whether it was applied at start, overridden by the user (config or environment) or changed by a saved tuning;
-* the user's own settings (the run config's env and args, the STRATA_ / HIP_ / HSA_ variables of the environment);
+* the user's own settings (the run config's env and args, the STRATA_ / MAYA_ / HIP_ / HSA_ variables of the
+  environment); a value whose name says it is a key, token, password or other secret prints as <set>;
+* the server's own switches (loop guard and its counts, the thinking budget's grace, the turn log, the agent counters)
+  and the last turns' numbers (from the history, or the turn log's tail after a restart);
 * the flag diagnostics' verdicts when a verdicts file is present ($STRATA_FLAG_DIAG_VERDICTS, or
   ~/.strata/flag-diag/verdicts.json: what tools/pancake/flag_diag.sh run writes into its OUT_DIR);
 * the live counters: decode / prompt tok/s (now, run average, last request), prefix reuse, expert cache hit rate, PCIe
@@ -28,6 +32,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import statistics
 import sys
 import threading
@@ -36,7 +41,11 @@ from pathlib import Path
 from typing import Any
 
 DASH = "—"
-PROJECT = "updated-strata"
+PROJECT = "pancake-strata"
+# a setting whose name says its value is a secret: shown as <set>, never as itself
+SECRET_NAME = re.compile(r"(?i)(?:^|[_.-])(?:api[_-]?keys?|key|secret|password|passwd|pass|auth|token|credentials?)(?:$|[_.=-])")
+SECRET_SHOWN = "<set>"
+TURNS_SHOWN = 15
 SERVE = Path(__file__).resolve().parent
 TERMINAL = SERVE.parent
 REPO = TERMINAL.parent
@@ -44,13 +53,20 @@ TEMPLATE = SERVE / "web" / "status.html"
 MARK = "<!--status-sections-->"
 # the process environment as the user started the server, before anything of the server's own start is added
 START_ENV = dict(os.environ)
-USER_ENV_PREFIXES = ("STRATA_", "HIP_", "HSA_", "ROCR_", "ROCBLAS_", "HIPBLASLT_", "MIOPEN_")
+USER_ENV_PREFIXES = ("STRATA_", "MAYA_", "HIP_", "HSA_", "ROCR_", "ROCBLAS_", "HIPBLASLT_", "MIOPEN_")
 
 
 def verdict_files(env: dict | None = None) -> list[Path]:
     env = START_ENV if env is None else env
     own = env.get("STRATA_FLAG_DIAG_VERDICTS")
     return [Path(own).expanduser()] if own else [Path.home() / ".strata" / "flag-diag" / "verdicts.json"]
+
+
+def shown(name, value):
+    """`value` as the page may print it: <set> when `name` says it is a secret and there is one."""
+    if value is None or value == "" or not SECRET_NAME.search(str(name)):
+        return value
+    return SECRET_SHOWN
 
 
 # --------------------------------------------------------------------------- formatting
@@ -220,15 +236,28 @@ def hardware(svc) -> tuple[str, dict | None]:
 
 # --------------------------------------------------------------------------- tuned flags
 
+def tuned_flags_module():
+    """terminal/strata_control/tuned_flags.py, or None in a build without it."""
+    try:
+        from strata_control import tuned_flags
+    except ImportError:
+        return None
+    return tuned_flags
+
+
 def tuned_flags_report(svc, hw: dict | None, hw_state: str = "read", env: dict | None = None,
                        argv: list | None = None) -> dict:
     """The profile of terminal/strata_control/tuned_flags.py for this machine and each flag's state at start."""
-    from strata_control import tuned_flags as tf
     env = START_ENV if env is None else env
     argv = sys.argv if argv is None else argv
-    rep: dict[str, Any] = {"enabled": not tf.disabled(env, argv), "file": None, "source": None, "match": None,
+    rep: dict[str, Any] = {"enabled": False, "file": None, "source": None, "match": None,
                            "flags": [], "state": "", "rule": "a measured GAIN only: exact >= 2 % end to end, or lossy "
                            "with a passing quality gate >= 3 %; your own setting always wins"}
+    tf = tuned_flags_module()
+    if tf is None:
+        rep.update(state="this build has no tuned flags: your run config and the engine's defaults", rule=None)
+        return rep
+    rep["enabled"] = not tf.disabled(env, argv)
     if not rep["enabled"]:
         rep["state"] = "off (STRATA_TUNED_FLAGS=0 or --no-tuned-flags): plain upstream defaults"
         return rep
@@ -273,6 +302,7 @@ def tuned_flags_report(svc, hw: dict | None, hw_state: str = "read", env: dict |
             else:
                 status, now = "not applied", None
         applied += status == "applied"
+        value, now = shown(name, value), shown(name, now)
         rep["flags"].append({"kind": kind, "name": name, "value": value, "status": status, "in_effect": now,
                              "exact": f.get("exact"), "gain_pct": f.get("gain_pct"),
                              "quality_gate": f.get("quality_gate"), "ledger": f.get("ledger")})
@@ -297,7 +327,7 @@ def user_settings(svc, env: dict | None = None) -> list[dict]:
         out.append({"name": name, "value": value, "from": "run config args"})
         i += 1
     out += [{"name": k, "value": v, "from": "environment"} for k, v in sorted(env.items()) if k.startswith(USER_ENV_PREFIXES)]
-    return out
+    return [dict(row, value=shown(row["name"], row["value"])) for row in out]
 
 
 def flag_verdicts(env: dict | None = None) -> dict | None:
@@ -378,6 +408,66 @@ def hardware_now(svc) -> dict:
             "ram_used_mib": mib(now.get("ram_used")), "ram_total_mib": mib(now.get("ram_total")), "cpu_pct": now.get("cpu")}
 
 
+# --------------------------------------------------------------------------- the server's switches and the last turns
+
+def server_switches(svc) -> dict:
+    with svc.status_lock:
+        guard = svc.loop_guard_view() if hasattr(svc, "loop_guard_view") else None
+        counted = dict(getattr(svc, "agent_loop_counts", {}) or {})
+    agent = getattr(svc, "agent_loop", None)
+    return {"loop_guard": guard, "reasoning_budget_tokens": getattr(svc, "reasoning_budget_tokens", None),
+            "reasoning_budget_grace": getattr(svc, "reasoning_budget_grace", None),
+            "turn_log": getattr(svc, "turn_log", None),
+            "agent_counters": bool(getattr(agent, "counters", False)), "agent_counted": counted.get("counted")}
+
+
+def log_tail(path, lines: int, block: int = 1 << 16) -> list[dict]:
+    """The last `lines` records of a JSONL file, read from its end (a long log is never read whole)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            data, at = b"", size
+            while at > 0 and data.count(b"\n") <= lines:
+                step = min(block, at)
+                at -= step
+                f.seek(at)
+                data = f.read(step) + data
+    except (OSError, TypeError):
+        return []
+    out = []
+    for raw in data.split(b"\n")[-lines - 1:]:
+        try:
+            rec = json.loads(raw)
+        except ValueError:                      # (an empty line, or the first one cut where the read began)
+            continue
+        if isinstance(rec, dict):
+            out.append(rec)
+    return out[-lines:]
+
+
+TURN_KEYS = ("prompt_tokens", "reused", "prompt_read", "output_tokens", "reasoning_tokens", "effort", "prompt_ms",
+             "decode_ms", "decode_tok_s", "hit_rate", "drafts_offered", "drafts_accepted", "finish")
+
+
+def recent_turns(svc, now: float | None = None) -> list[dict]:
+    """The last turns, newest first, from the server's history - or the turn log's tail when the history is empty (a
+    server that just came back up).  Numbers only, the keys named here and no others."""
+    now = time.time() if now is None else now
+    with svc.status_lock:
+        hist = list(svc.history)[-TURNS_SHOWN:]
+    if not hist and getattr(svc, "turn_log", None):
+        hist = log_tail(svc.turn_log, TURNS_SHOWN)
+    turns = []
+    for h in reversed(hist):
+        when, ttft = h.get("time"), h.get("first_engine_token_s")
+        row = {k: h.get(k) for k in TURN_KEYS}
+        row.update(time=when, age_s=round(now - when, 1) if isinstance(when, (int, float)) else None,
+                   ttft_ms=round(ttft * 1000) if isinstance(ttft, (int, float)) else None)
+        turns.append(row)
+    return turns
+
+
 # --------------------------------------------------------------------------- the whole status
 
 def build(svc) -> dict:
@@ -400,6 +490,7 @@ def build(svc) -> dict:
     data = {"project": project, "hardware": {"state": hw_state, "detected": hw},
             "tuned_flags": tuned_flags_report(svc, hw, hw_state), "settings": user_settings(svc),
             "verdicts": flag_verdicts(), "live": live_counters(svc), "engine_facts": facts,
+            "server": server_switches(svc), "turns": recent_turns(svc),
             "hardware_now": hardware_now(svc), "time": time.time()}
     data["view"] = view(data)
     return data
@@ -424,7 +515,8 @@ def view(d: dict) -> list[dict]:
         ["Context", fmt(p["max_context"], unit="tokens")], ["Run config", fmt(p["config_path"])],
         ["Server started", fmt(started)], ["Uptime", duration(p["uptime_s"])]])]
     hw_note = "being read (rocminfo, sysfs)" if d["hardware"]["state"] == "reading" else \
-        "read-only detection of strata_control/tuned_flags.py" if hw else "no AMD card read here (rocminfo, sysfs)"
+        "read-only detection of strata_control/tuned_flags.py" if hw else \
+        "no detection here (no AMD card read, or this build has no tuned_flags.py); the live readings are below"
     out.append(_kv("hardware", "Hardware", hw_note, [
         ["GPU", fmt(now.get("gpu_name"))], ["Graphics architecture", fmt(hw.get("gfx"))], ["ROCm", fmt(hw.get("rocm"))],
         ["VRAM (largest card)", fmt(hw.get("vram_gib") or None, unit="GiB")], ["PCIe link", fmt(hw.get("pcie_link"))],
@@ -440,6 +532,17 @@ def view(d: dict) -> list[dict]:
     out.append(_table("settings", "Your settings", "the run config and the environment; yours always win",
                       ["Name", "Value", "From"], [[fmt(s["name"]), fmt(s["value"]), fmt(s["from"])] for s in d["settings"]],
                       "None"))
+    sw = d["server"]
+    g = sw["loop_guard"] or {}
+    b = g.get("behaviour") or {}
+    out.append(_kv("server", "Server switches", "what this server does with a request", [
+        ["Loop guard", DASH if not g else "on" if g.get("on") else "off"],
+        ["Loops broken / answers ended", DASH if not g else f"{fmt(g.get('detected'))} / {fmt(g.get('stopped'))}"],
+        ["Tool repeats noted / blocked", DASH if not g else f"{fmt(g.get('tool_repeats'))} / {fmt(g.get('tool_blocked'))}"],
+        ["Behaviour counters", fmt(b.get("mode"))],
+        ["Thinking budget", fmt(sw["reasoning_budget_tokens"] or None, unit="tokens")],
+        ["Budget grace", fmt(sw["reasoning_budget_grace"] or None, unit="tokens")],
+        ["Turn log", fmt(sw["turn_log"])], ["Agent counters", fmt(sw["agent_counters"])]]))
     v = d["verdicts"]
     if v:
         written = time.strftime("%Y-%m-%d %H:%M", time.localtime(v["written"])) if v.get("written") else None
@@ -467,6 +570,13 @@ def view(d: dict) -> list[dict]:
         ["PCIe share, last request", pct(lv["pcie_share_pct_last"])], ["Drafts accepted", drafts],
         ["Conversations parked now", fmt(cc.get("parked"))], ["Conversation parks", fmt(cc.get("parks"))],
         ["Conversation restores", fmt(cc.get("restores"))], ["Conversation evictions", fmt(cc.get("evictions"))]]))
+    out.append(_table("turns", "Last turns", "newest first; numbers only",
+                      ["Age", "Prompt", "Reused", "Output", "Thinking", "Effort", "First token", "Decode tok/s",
+                       "Expert hit", "Finish"],
+                      [[duration(t["age_s"]), fmt(t["prompt_tokens"]), fmt(t["reused"]), fmt(t["output_tokens"]),
+                        fmt(t["reasoning_tokens"]), fmt(t["effort"]), fmt(t["ttft_ms"], unit="ms"), fmt(t["decode_tok_s"]),
+                        pct(None if not isinstance(t["hit_rate"], (int, float)) else 100 * t["hit_rate"]),
+                        fmt(t["finish"])] for t in d["turns"]], "No turn yet"))
     out.append(_table("facts", "Engine facts", "what the engine reported at start (INFO lines: expert slots, windows, ...)",
                       ["Name", "Value"], [[fmt(k), fmt(x)] for k, x in d["engine_facts"].items()], "None reported"))
     out.append(_kv("hardware-now", "Hardware now", "live readings", [

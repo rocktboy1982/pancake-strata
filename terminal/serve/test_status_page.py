@@ -1,7 +1,7 @@
-"""The project status page (serve/status_page.py): GET /status for a browser, GET /pancake, GET /status.json.  Ported from
-pancake-strata (214c8cd31, 19ffe37ab) and extended with this project's state: branch / head, engine build, the tuned flags
-of terminal/strata_control/tuned_flags.py and their state at start, the user's settings, the hardware, the flag-diagnostics
-verdicts and the live counters.  Mock engine, no GPU, no network.
+"""The project status page (serve/status_page.py): GET /status for a browser, GET /pancake, GET /status.json.  The project's
+state: branch / head, engine build, the tuned flags (where the build has terminal/strata_control/tuned_flags.py) and their
+state at start, the user's settings (secrets shown as <set>), the server's switches, the hardware, the flag-diagnostics
+verdicts, the live counters and the last turns.  Mock engine, no GPU, no network.
 
     python -m pytest terminal/serve/test_status_page.py -v
 """
@@ -22,6 +22,7 @@ from serve.frontend import ChatTemplate  # noqa: E402
 from serve.server import ByteTokenizer, MockEngine, Service, serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+NO_TUNED = status_page.tuned_flags_module() is None
 DASH = "—"
 HW = {"gfx": "gfx1100", "rocm": "10.0.1", "vram_gib": 24.0, "pcie_link": "16.0 GT/s PCIe x16", "cpu": "Test CPU",
       "ram_gib": 62.7}
@@ -85,12 +86,12 @@ class Routes(unittest.TestCase):
         self.assertTrue(headers["Content-Type"].startswith("application/json"))
         d = json.loads(raw)
         for key in ("project", "hardware", "tuned_flags", "settings", "verdicts", "live", "engine_facts", "hardware_now",
-                    "view", "time"):
+                    "server", "turns", "view", "time"):
             self.assertIn(key, d)
-        self.assertEqual(d["project"]["name"], "updated-strata")
+        self.assertEqual(d["project"]["name"], "pancake-strata")
         self.assertEqual([s["id"] for s in d["view"]],
-                         ["project", "hardware", "tuned-state", "tuned-flags", "settings", "verdicts", "speed", "caches",
-                          "facts", "hardware-now"])
+                         ["project", "hardware", "tuned-state", "tuned-flags", "settings", "server", "verdicts", "speed",
+                          "caches", "turns", "facts", "hardware-now"])
         for s in d["view"]:                                   # every cell is text
             for row in s["rows"]:
                 self.assertTrue(all(isinstance(c, str) for c in row), (s["id"], row))
@@ -145,6 +146,68 @@ class Routes(unittest.TestCase):
         self.assertIn('id="s-project"', page)
         self.assertEqual(get(self.base + "/status.json", {"Authorization": "Bearer sekrit"})[0], 200)
 
+    def test_turns_and_switches(self):
+        self.svc.reasoning_budget_grace = 512
+        self.chat()
+        d = json.loads(get(self.base + "/status.json")[2])
+        self.assertEqual(len(d["turns"]), 1)
+        self.assertGreater(d["turns"][0]["prompt_tokens"], 0)
+        self.assertIn("reasoning_tokens", d["turns"][0])
+        switches = kv(d["view"], "server")
+        self.assertEqual((switches["Loop guard"], switches["Budget grace"], switches["Turn log"]),
+                         ("on", "512 tokens", DASH))
+        self.assertEqual(len(section(d["view"], "turns")["rows"]), 1)
+
+    def test_turns_come_from_the_log_after_a_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "turns.jsonl"
+            lines = [json.dumps({"time": 1000.0 + i, "prompt_tokens": i, "finish": "stop", "reasoning_tokens": 3,
+                                 "extra": "not shown"}) for i in range(3000)]
+            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self.svc.turn_log = str(log)
+            d = json.loads(get(self.base + "/status.json")[2])
+        self.assertEqual([t["prompt_tokens"] for t in d["turns"]], list(range(2999, 2999 - status_page.TURNS_SHOWN, -1)))
+        self.assertNotIn("extra", d["turns"][0])
+
+    def test_secrets_are_never_echoed(self):
+        env = {"STRATA_API_KEY": "s3cr3t-a", "STRATA_OWNER_ATTEST_KEY": "s3cr3t-b", "STRATA_TELEMETRY_KEY": "s3cr3t-c",
+               "STRATA_HF_TOKEN": "s3cr3t-d", "STRATA_PIN_PARK_TOKENS": "2048", "STRATA_TURN_LOG": "/tmp/t.jsonl"}
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "run.json"
+            run.write_text(json.dumps({"env": {"HF_TOKEN": "s3cr3t-e", "DB_PASSWORD": "s3cr3t-f"},
+                                       "args": ["--api-key", "s3cr3t-g", "--auth=s3cr3t-h", "--ctx", "4096"]}),
+                           encoding="utf-8")
+            self.svc.config_path = str(run)
+            with mock.patch.dict(status_page.START_ENV, env, clear=True):
+                raw = get(self.base + "/status.json")[2].decode("utf-8")
+                page = get(self.base + "/pancake")[2].decode("utf-8")
+        self.assertNotIn("s3cr3t", raw)
+        self.assertNotIn("s3cr3t", page)
+        rows = {s["name"]: s["value"] for s in json.loads(raw)["settings"]}
+        self.assertEqual((rows["STRATA_API_KEY"], rows["HF_TOKEN"], rows["--api-key"], rows["--auth"]),
+                         ("<set>",) * 4)
+        self.assertEqual((rows["STRATA_PIN_PARK_TOKENS"], rows["STRATA_TURN_LOG"], rows["--ctx"]),
+                         ("2048", "/tmp/t.jsonl", "4096"))
+
+    def test_the_portal_answers_only_its_own_origin(self):
+        """Without an API key: a foreign Host (DNS rebinding) and another web page's Origin get 403 and no values."""
+        for path in ("/pancake", "/status.json", "/status?html=1"):
+            for headers in ({"Host": "evil.example.com"}, {"Origin": "https://evil.example.com"}, {"Origin": ""}):
+                with self.subTest(path=path, headers=headers):
+                    with self.assertRaises(urllib.error.HTTPError) as e:
+                        get(self.base + path, headers)
+                    self.assertEqual(e.exception.code, 403)
+                    self.assertNotIn(b"engine_facts", e.exception.read())
+            self.assertEqual(get(self.base + path, {"Origin": self.base})[0], 200)
+        _, headers, _ = get(self.base + "/status.json")
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+
+    def test_without_tuned_flags_the_page_still_works(self):
+        with mock.patch.object(status_page, "tuned_flags_module", lambda: None):
+            d = json.loads(get(self.base + "/status.json")[2])
+        self.assertIn("no tuned flags", d["tuned_flags"]["state"])
+        self.assertEqual(d["tuned_flags"]["flags"], [])
+
     def test_get_only(self):
         req = urllib.request.Request(self.base + "/status.json", data=b"{}", method="POST",
                                      headers={"Content-Type": "application/json"})
@@ -161,6 +224,7 @@ class FakeEngine:
         self.info = {"version": "0.2.16", "expert_slots": 512, "windows": 3}
 
 
+@unittest.skipIf(NO_TUNED, "this build has no strata_control/tuned_flags.py")
 class TunedFlags(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

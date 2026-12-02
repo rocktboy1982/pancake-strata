@@ -8,10 +8,15 @@ run configuration, with these rules:
 * an explicit user setting always wins: a variable already in the configuration's `env` or in the process environment, an
   argument already in the configuration's `args`, is left alone;
 * `STRATA_TUNED_FLAGS=0` in the environment, or `--no-tuned-flags` on the command line, gives plain upstream behaviour;
+* upstream's own settings win: a profile only adds what upstream does not set.  The engine's per-card defaults are not visible
+  here, so the rule is kept in the file (a test refuses a shipped flag that upstream's discrete-RDNA3 tables set);
+* a start where no file holds any profile is left exactly as it was: no hardware probe, no line;
 * only a flag with a measured GAIN enters a profile: exact (bitwise parity) and >= 2 % end to end, or lossy with a passing
   quality gate and >= 3 %.  `accepted` is the one rule; a record that fails it is dropped when the file is read, so a hand-edited
   file cannot smuggle an UNSUPPORTED or NO-GAIN flag in;
 * an unknown machine (no profile matches, or no hardware could be read) keeps the plain defaults and says so in one line.
+
+The shipped file holds no profile yet: no flag is measured on this base (upstream v0.2.23).
 
 File format (`strata.tuned-flags/1`), shipped default `terminal/data/tuned-flags.json`, user file `$STRATA_TUNED_FLAGS_FILE` or
 `~/.strata/tuned-flags.json` (read first):
@@ -187,11 +192,14 @@ def apply(cfg: dict[str, Any], *, env: dict[str, str] | None = None, argv: list[
     if disabled(penv, argv):
         return cfg
     try:
+        files = files if files is not None else candidate_files(penv)
+        if not any(load_profiles(p) for p in files):   # nothing to apply anywhere: the start is exactly as without this file
+            return cfg
         hw = hw if hw is not None else detect_hardware(root)
         if hw is None:
             say("[strata] tuned flags: no supported graphics card read here, plain defaults")
             return cfg
-        prof, path = select(hw, files if files is not None else candidate_files(penv))
+        prof, path = select(hw, files)
         if prof is None:
             say(f"[strata] tuned flags: no measured profile for {hw['gfx']} / ROCm {hw['rocm'] or '?'} / "
                 f"{hw['vram_gib']} GiB, plain defaults")

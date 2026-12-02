@@ -1,21 +1,23 @@
-// src/kernels/rdna_gr_parity.cpp - the RDNA3 hyper-connection read (rdna_gr.cu, STRATA_GR_RDNA=1) against the default
-// multi read (fused_gr_read_multi).  
+// src/kernels/rdna_gr_parity.cpp - upstream's RDNA3 hyper-connection read (rdna_gr.cu: rdna_gr_read_multi, which
+// fused_gr_read_multi takes with STRATA_GR_RDNA=1 or the gfx11 default STRATA_HIP_FAST_DEC=1) against the default multi read
+// (fused_gr_read_multi with the RDNA read off).  Re-targeted from the pancake test (BF16 and its own int8 + fp16-scale copies)
+// to the v0.2.23 arguments: BF16 rows, or int8 codes with one fp32 scale per 32 (FusedGrArgs::s_down / s_up, the
+// STRATA_HC_REQ8 layout upstream's int8 RDNA read takes; it always quantizes the activations to int8 too).
 //
-// Real geometry (n_embd 2560, hc 4, hc_lr 320), every T = 1..8, the pending write applied and the inject rows on, as
-// the verifier calls it.  The RDNA read sums in another order, so it is bounded, not bitwise: every output (mixed, the
-// inject outputs, the written R) must be finite and within a tolerance of the default read relative to its largest
-// magnitude, and two runs of the RDNA read must agree bit for bit.
+// Real geometry (n_embd 2560, hc 4, hc_lr 320), every T = 1..8, the pending write applied and the inject rows on, as the
+// verifier calls it.  The RDNA read sums in another order, so it is bounded, not bitwise: every output (mixed, the inject
+// outputs, the written R) must be finite and within a tolerance of the default read relative to its largest magnitude,
+// and two runs of the RDNA read must agree bit for bit.
 //
-//   (no argument)  the BF16 read (w_down / w_up); tolerance 1e-4
-//   --q8           STRATA_GR_RDNA_Q8: int8 codes + fp16 scales (rdna_gr.cu layout).  The scales are powers of two, so
-//                  the BF16 image the reference reads (q * s) is exact and the 1e-4 bound still holds.  With
-//                  STRATA_GR_RDNA_A8=1 the activations are int8 too: the bound is --tol (ctest passes 3e-2).
+//   (no argument)  BF16 rows; tolerance 1e-4
+//   --q8           int8 rows + fp32 scales on both sides; the RDNA read also takes int8 activations, the default read keeps
+//                  fp32 ones, so the bound is --tol (ctest passes 3e-2).  With STRATA_GR_FUSED=1 the read asks for the one-launch
+//                  grid-barrier form (ctest rdna_gr_parity_q8_fused; whether the card's grid plan allowed it is not visible here)
 //   --tol X        override the tolerance
 //
-// The kernel variants are chosen by the environment (read once per process): STRATA_GR_RDNA_A8, STRATA_GR_INJ_UP,
-// STRATA_GR_FUSED; cmake/strata_gpu_engine.cmake registers one test per variant.
-// Exit 77 (skip): no device, or a wave64 device (the RDNA kernels are wave32 only), or a CUDA / gfx906 build (the read is
-// a stub there and writes nothing).  GPU, synthetic, no model.
+// The reference must be the default read: ctest sets STRATA_GR_RDNA=0 and STRATA_HIP_FAST_DEC=0 (rdna_gr_enabled() reads them
+// once); the program refuses to run when the RDNA read is on.  Exit 77 (skip): no device, a wave64 device, or a CUDA / gfx906
+// build (the read is a stub there).  GPU, synthetic, no model.
 #include "strata/kernels/fused_gr.hpp"
 
 #include <cuda_runtime.h>
@@ -28,9 +30,10 @@
 #include <random>
 #include <vector>
 
-#if defined(_WIN32)   // MSVC has no setenv / unsetenv
-#define unsetenv(k) _putenv_s((k), "")
-#endif
+namespace strata::kernels {   // rdna_gr.cu (declared there and in fused_gr.cu, not in a header)
+bool rdna_gr_enabled();
+void rdna_gr_read_multi(const FusedGrArgs* a, int n_tok, float* scratch, void* stream, unsigned long long* sb, int si);
+}  // namespace strata::kernels
 
 namespace k = strata::kernels;
 
@@ -47,10 +50,6 @@ uint16_t bf16(float x) {
     std::memcpy(&u, &x, 4);
     return (uint16_t) ((u + 0x7fff + ((u >> 16) & 1)) >> 16);
 }
-uint16_t f16_pow2(int e) {   // fp16 bits of 2^e, e in [-14, 15]
-    return (uint16_t) ((e + 15) << 10);
-}
-float pow2(int e) { return std::ldexp(1.0f, e); }
 template <typename T>
 T* up(const std::vector<T>& h) {
     void* p = nullptr;
@@ -64,22 +63,16 @@ T* dev(size_t n) {
     ck(cudaMalloc(&p, n * sizeof(T)), "malloc");
     return (T*) p;
 }
-// rdna_gr.cu's int8 layout: n codes, then (from offset n rounded up to 256) one fp16 scale per 32 contiguous codes.
-// Fills `r8` and the exact BF16 image of q * s into `img`.
-void make_r8(std::mt19937& rng, size_t n, int e_lo, int e_hi, std::vector<uint8_t>& r8, std::vector<uint16_t>& img) {
-    const size_t soff = (n + 255) / 256 * 256;
-    r8.assign(soff + n / 32 * 2, 0);
-    img.resize(n);
-    std::uniform_int_distribution<int> qd(-127, 127), ed(e_lo, e_hi);
+// the STRATA_HC_REQ8 layout (fused_gr.hpp): n int8 codes [row][col], one fp32 scale per 32 contiguous codes [row][col / 32].
+// |w| = |q| * s up to about `amax`, like the BF16 case's sigma.
+void make_q8(std::mt19937& rng, size_t n, float amax, std::vector<int8_t>& q, std::vector<float>& s) {
+    q.resize(n);
+    s.resize(n / 32);
+    std::uniform_int_distribution<int> qd(-127, 127);
+    std::uniform_real_distribution<float> sd(0.25f, 1.0f);
     for (size_t b = 0; b < n / 32; ++b) {
-        const int e = ed(rng);
-        const uint16_t s = f16_pow2(e);
-        std::memcpy(r8.data() + soff + b * 2, &s, 2);
-        for (size_t i = b * 32; i < b * 32 + 32; ++i) {
-            const int q = qd(rng);
-            r8[i] = (uint8_t) (int8_t) q;
-            img[i] = bf16((float) q * pow2(e));   // |q| <= 127 fits bf16's 8-bit significand: exact
-        }
+        s[b] = amax / 127.0f * sd(rng);
+        for (size_t i = b * 32; i < b * 32 + 32; ++i) q[i] = (int8_t) qd(rng);
     }
 }
 }  // namespace
@@ -91,8 +84,6 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--q8") == 0) q8 = true;
         else if (std::strcmp(argv[i], "--tol") == 0 && i + 1 < argc) tol = std::atof(argv[++i]);
     }
-    // the reference must be the default read: STRATA_GR_RDNA=1 would route fused_gr_read_multi to rdna_gr.cu itself
-    unsetenv("STRATA_GR_RDNA");
     int ndev = 0;
     if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) {
         std::printf("SKIP: no GPU\n");
@@ -108,11 +99,14 @@ int main(int argc, char** argv) {
     std::printf("SKIP: the RDNA read is not built here (CUDA or gfx906)\n");
     return 77;
 #endif
-    k::fused_gr_check();
-    if (q8 && !k::rdna_r8_scratch_init((long long) LR * D)) {   // also the STRATA_GR_FUSED barrier words
-        std::fprintf(stderr, "rdna_r8_scratch_init failed\n");
-        return 2;
+    if (k::rdna_gr_enabled()) {   // fused_gr_read_multi would route the reference to rdna_gr.cu itself
+        std::printf("the RDNA read is on (STRATA_GR_RDNA / STRATA_HIP_FAST_DEC): the reference would not be the default read; "
+                    "run with STRATA_GR_RDNA=0  FAIL\n");
+        return 1;
     }
+    k::fused_gr_check();   // the default read's variant for this card, and (STRATA_GR_FUSED=1) the fused read's barrier word
+    cudaStream_t st = nullptr;
+    ck(cudaStreamCreate(&st), "stream");
 
     std::mt19937 rng(11);
     std::normal_distribution<float> nd(0.f, 1.f);
@@ -122,10 +116,11 @@ int main(int argc, char** argv) {
     for (auto& x : inj) x = nd(rng);
     for (auto& x : wn) x = 1.f + 0.3f * nd(rng);
     std::vector<uint16_t> wd((size_t) LR * D), wu((size_t) D * LR), wi((size_t) HC * D);
-    std::vector<uint8_t> r8d, r8u;
+    std::vector<int8_t> qd, qu;
+    std::vector<float> sdn, sup;
     if (q8) {
-        make_r8(rng, wd.size(), -14, -12, r8d, wd);   // |w| up to ~0.03, like the BF16 case's 0.02 sigma
-        make_r8(rng, wu.size(), -13, -11, r8u, wu);
+        make_q8(rng, wd.size(), 0.06f, qd, sdn);   // |w| up to ~0.06, like the BF16 case's 0.02 sigma
+        make_q8(rng, wu.size(), 0.15f, qu, sup);
     } else {
         for (auto& x : wd) x = bf16(0.02f * nd(rng));
         for (auto& x : wu) x = bf16(0.05f * nd(rng));
@@ -135,11 +130,12 @@ int main(int argc, char** argv) {
     float* dbo = up(bo);
     float* dinj = up(inj);
     float* dwn = up(wn);
-    uint16_t* dwd = up(wd);
-    uint16_t* dwu = up(wu);
+    // int8 codes travel in the bf16 pointer fields (fused_gr.hpp: "w_down / w_up hold int8 codes")
+    const uint16_t* dwd = q8 ? (const uint16_t*) up(qd) : up(wd);
+    const uint16_t* dwu = q8 ? (const uint16_t*) up(qu) : up(wu);
+    const float* dsd = q8 ? up(sdn) : nullptr;
+    const float* dsu = q8 ? up(sup) : nullptr;
     uint16_t* dwi = up(wi);
-    const int8_t* dr8d = q8 ? (const int8_t*) up(r8d) : nullptr;
-    const int8_t* dr8u = q8 ? (const int8_t*) up(r8u) : nullptr;
     float* dxn = dev<float>((size_t) TM * D);   // the default read's xn scratch; the RDNA read needs far less
     float* dlo = dev<float>((size_t) TM * LR);
     float* drs = dev<float>((size_t) TM * HC);
@@ -148,7 +144,7 @@ int main(int argc, char** argv) {
 
     int bad = 0;
     for (int T = 1; T <= TM; ++T) {
-        k::FusedGrArgs a[TM], ar[TM];
+        k::FusedGrArgs a[TM];
         for (int t = 0; t < T; ++t) {
             a[t] = k::FusedGrArgs{};
             a[t].R = dR + (size_t) t * D;
@@ -165,9 +161,8 @@ int main(int argc, char** argv) {
             a[t].rs = drs + (size_t) t * HC;
             a[t].inject_out = dio + (size_t) t * HC;
             a[t].mixed = dmix + (size_t) t * N;
-            ar[t] = a[t];
-            ar[t].r8_down = dr8d;
-            ar[t].r8_up = dr8u;
+            a[t].s_down = dsd;
+            a[t].s_up = dsu;
         }
         // 0: the default read, 1 and 2: the RDNA read twice; each output is mixed | inject | R
         std::vector<float> out[3];
@@ -176,10 +171,10 @@ int main(int argc, char** argv) {
             ck(cudaMemset(dmix, 0xff, (size_t) TM * N * 4), "mix");   // NaN: an output never written fails
             ck(cudaMemset(dio, 0xff, (size_t) TM * HC * 4), "io");
             ck(cudaDeviceSynchronize(), "sync");
-            if (w == 0) k::fused_gr_read_multi(a, T, dxn, nullptr);
-            else k::rdna_gr_read_multi(ar, T, dxn, nullptr);
+            if (w == 0) k::fused_gr_read_multi(a, T, dxn, st);
+            else k::rdna_gr_read_multi(a, T, dxn, st, nullptr, 0);
             ck(cudaGetLastError(), "launch");
-            ck(cudaDeviceSynchronize(), "read");
+            ck(cudaStreamSynchronize(st), "read");
             out[w].resize((size_t) T * (N + HC + D));
             ck(cudaMemcpy(out[w].data(), dmix, (size_t) T * N * 4, cudaMemcpyDeviceToHost), "d2h mix");
             ck(cudaMemcpy(out[w].data() + (size_t) T * N, dio, (size_t) T * HC * 4, cudaMemcpyDeviceToHost), "d2h io");
@@ -187,7 +182,8 @@ int main(int argc, char** argv) {
         }
         // per output kind (mixed, inject, R): max |diff| relative to that kind's largest reference magnitude
         const size_t seg[4] = {0, (size_t) T * N, (size_t) T * (N + HC), (size_t) T * (N + HC + D)};
-        double rel = 0.0;
+        const char* kind[3] = {"mixed", "inject", "R"};
+        double rel[3] = {0.0, 0.0, 0.0};
         bool finite = true;
         for (int s = 0; s < 3; ++s) {
             double mref = 0.0, md = 0.0;
@@ -196,14 +192,17 @@ int main(int argc, char** argv) {
                 mref = std::fmax(mref, std::fabs((double) out[0][i]));
                 md = std::fmax(md, std::fabs((double) out[1][i] - out[0][i]));
             }
-            rel = std::fmax(rel, md / (mref > 0 ? mref : 1.0));
+            rel[s] = md / (mref > 0 ? mref : 1.0);
         }
+        const double worst = std::fmax(rel[0], std::fmax(rel[1], rel[2]));
         const bool same = std::memcmp(out[1].data(), out[2].data(), out[1].size() * 4) == 0;
-        const bool ok = finite && rel < tol && same;
-        std::printf("T=%d: max relative difference %.3g against the default read (bound %.3g), %s, two runs %s  %s\n", T, rel,
-                    tol, finite ? "finite" : "NON-FINITE", same ? "bitwise equal" : "DIFFER", ok ? "ok" : "FAIL");
+        const bool ok = finite && worst < tol && same;
+        std::printf("T=%d: max relative difference against the default read %s %.3g, %s %.3g, %s %.3g (bound %.3g), %s, two runs %s  %s\n",
+                    T, kind[0], rel[0], kind[1], rel[1], kind[2], rel[2], tol, finite ? "finite" : "NON-FINITE",
+                    same ? "bitwise equal" : "DIFFER", ok ? "ok" : "FAIL");
         if (!ok) ++bad;
     }
-    std::printf("%s: rdna_gr %s read, T = 1..%d\n", bad ? "FAIL" : "PASS", q8 ? "int8" : "bf16", TM);
+    ck(cudaStreamDestroy(st), "stream destroy");
+    std::printf("%s: rdna_gr %s read, T = 1..%d\n", bad ? "FAIL" : "PASS", q8 ? "int8 (A8)" : "bf16", TM);
     return bad ? 1 : 0;
 }
