@@ -1,0 +1,79 @@
+From 614459091f3cf25bd60ef8e7a5818c4fe596d9a3 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:55:27 +0200
+Subject: [PATCH] [Engine] upstream #5561 sequential read-ahead on mapped
+ experts: STRATA_EXPERTS_SEQ_READAHEAD (opt-in)
+
+MADV_SEQUENTIAL on experts.bin / GGUF shards at map time (Linux). Port of njy1991's PR #5561 (7c28d4e61c). Lead: LEADS.md Part B B52, Part F #5561.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/expert_source.cpp         | 28 ++++++++++++++++++++++++++++
+ 2 files changed, 29 insertions(+)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 3d980565b..9734fbb04 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -411,6 +411,7 @@ STRATA_ENV("STRATA_EXPDEC_RB", Speed, "bitwise: documented (docs/README/code com
+ STRATA_ENV("STRATA_EXPERT_SLOTS_MAX", Speed, "placement/tiering of experts (same math, GPU vs CPU); test cap on the expert cache slots")
+ STRATA_ENV("STRATA_EXPERT_V2", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_EXPERT_V2K", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_EXPERTS_SEQ_READAHEAD", Speed, "MADV_SEQUENTIAL on the mapped expert files (upstream #5561): kernel read-ahead only, same bytes read, timing only")
+ STRATA_ENV("STRATA_FETCH_ADMIT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FETCH_PVM", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FETCH_THREADS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 78fab0da1..56e46cc1a 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -1027,6 +1027,32 @@ bool file_tier_unbuffered(const std::vector<std::string>& paths, uint64_t arena_
+ 
+ FileExpertSource::~FileExpertSource() { close(); }
+ 
++#if !defined(_WIN32)
++namespace {
++// STRATA_EXPERTS_SEQ_READAHEAD=1 (Linux, opt-in, read once): the mapped expert files - a pack's experts.bin, or each
++// GGUF shard in place - are marked MADV_SEQUENTIAL when they are mapped, so a page fault reads the drive's read-ahead
++// window instead of one 4 KiB page once the file cache thrashes.  Only the kernel's read-ahead changes: the bytes read,
++// and so the products, are the same.  Set once at map time, not per prompt.  Unset: nothing here runs.
++// Port of upstream Strata PR #5561 (njy1991, head 7c28d4e61c); lead in LEADS.md (Part B B52, Part F #5561).
++void advise_mapped_experts(void* view, size_t bytes, const std::string& path) {
++#if defined(__linux__)
++    static const bool on = [] {
++        const char* v = std::getenv("STRATA_EXPERTS_SEQ_READAHEAD");
++        return v != nullptr && v[0] == '1';
++    }();
++    if (!on) return;
++    const int rc = madvise(view, bytes, MADV_SEQUENTIAL);
++    std::fprintf(stderr, "FileExpertSource: STRATA_EXPERTS_SEQ_READAHEAD=1: %s is read with sequential read-ahead%s\n",
++                 path.c_str(), rc == 0 ? "" : " (madvise failed: the default read-ahead stays)");
++#else
++    (void) view;
++    (void) bytes;
++    (void) path;
++#endif
++}
++}   // namespace
++#endif
++
+ #if defined(__linux__)
+ namespace {
+ /// Bytes of [p, p + n) whose pages are in the page cache (mincore, page-granular); 0 when the call fails.
+@@ -1598,6 +1624,7 @@ bool FileExpertSource::open(const std::string& pack_dir, int64_t n_layers, int64
+     }
+     void* view = mmap(nullptr, (size_t) want, PROT_READ, MAP_SHARED, fd, 0);
+     if (view == MAP_FAILED) { ::close(fd); err = "FileExpertSource: mmap failed on " + path; return false; }
++    advise_mapped_experts(view, (size_t) want, path);
+     fd_ = fd;
+     base_ = (const uint8_t*) view;
+     paths_.assign(1, path);   // #286: open_direct opens it again with O_DIRECT
+@@ -1799,6 +1826,7 @@ bool FileExpertSource::open_gguf(std::string& err) {
+                 }
+                 void* view = mmap(nullptr, (size_t) st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+                 if (view == MAP_FAILED) { ::close(fd); err = "FileExpertSource: cannot map " + path; return false; }
++                advise_mapped_experts(view, (size_t) st.st_size, path);
+                 m.fd = fd;
+                 m.bytes = (uint64_t) st.st_size;
+                 m.base = (const uint8_t*) view;
