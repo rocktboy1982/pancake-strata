@@ -577,7 +577,17 @@ bool ExpertCache::shrink(int64_t keep_bytes, std::string& err) {
             return false;
         }
         const uint64_t g = vmm_granularity();
+        // the tests' refusal hook (strata/core/expert_cache_refuse.hpp), as the cuMem* branch below honours it; null in the engine.
+        // VmmRange's unmap / free cannot fail, so a refused "release" still returns the physical memory: no handle is kept.
+        auto refused = [](const char* call, int64_t seg) {
+            return ec_test::refuse_segment_call != nullptr && ec_test::refuse_segment_call(call, seg);
+        };
         for (int64_t i = mapped_segs_ - 1; i >= keep; --i) {
+            if (refused("unmap", i)) {
+                err = "the driver refused to release an expert-cache segment";
+                live_slots_ = slots_within(mapped_bytes());   // segment i is still mapped: [0, i] stay
+                return false;
+            }
             const int64_t lo = (int64_t) ((uint64_t) i * (uint64_t) seg_ / g), hi = lo + (int64_t) ((uint64_t) seg_size_[(size_t) i] / g);
             for (int64_t c = lo; c < hi; ++c) {
                 const VmmChunk h = seg_vmm_->unmap(c);
@@ -585,6 +595,11 @@ bool ExpertCache::shrink(int64_t keep_bytes, std::string& err) {
             }
             segs_[(size_t) i] = 0;
             mapped_segs_ = i;
+            if (refused("release", i)) {
+                err = "the driver refused to release an expert-cache segment";
+                live_slots_ = slots_within(mapped_bytes());   // segment i is unmapped: its slots are gone
+                return false;
+            }
         }
         live_slots_ = slots_within(mapped_bytes());
         return true;

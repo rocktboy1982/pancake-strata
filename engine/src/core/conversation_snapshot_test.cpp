@@ -482,7 +482,10 @@ void full_session(int fmt, int mode, int experts) {
                   save.checkpoints[0]==&checkpoints[0] && save.kv.size()==b.kv.size(),"nothing captured on the host");
             const std::string p3=(dir/"stream-all.bin").string();
             size_t n3=0;
-            check(session_file_write(p3,save,id,n3,err) && slurp(p3)==slurp(p2),"stream-all file equals the captured file");
+            // p2 now holds the no-MTP image (no draft layer): the stream carries the draft, so compare with B's own image
+            size_t n2b=0;
+            check(session_file_write(p2,b,id,n2b,err),"captured session write (B, second pass)");
+            check(session_file_write(p3,save,id,n3,err) && slurp(p3)==slurp(p2),"stream-all file equals the captured file (second pass)");
             fill(201);
             SavedConversation smeta;
             SessionStreamLayout layout;
