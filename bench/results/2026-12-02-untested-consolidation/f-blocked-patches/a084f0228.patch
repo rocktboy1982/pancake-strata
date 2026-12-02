@@ -1,0 +1,49 @@
+From a084f0228b71f80212c1aed37cde9046be5673cc Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:09:09 +0200
+Subject: [PATCH] [Engine] Link-probe defaults: STRATA_LINK_DEFAULTS (opt-in)
+
+LEADS.md Part D item 61. A probed host link below G GB/s (no --pcie-frac)
+starts at pcie_frac 0 with auto refinement off; unset = probe rule as
+before. Slot-cap emulation is the existing STRATA_EXPERT_SLOTS_MAX.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/program/generate.cpp           | 11 +++++++++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 901a19624..f3addaed2 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -506,6 +506,7 @@ STRATA_ENV("STRATA_KV_RING_OFF", Speed, "KV placement/growth")
+ STRATA_ENV("STRATA_KV_STAGE_OWN", Speed, "KV placement/growth")
+ STRATA_ENV("STRATA_KV_STAGE_REQ", Speed, "KV placement/growth (streamed K/V staging pool sized by the request, not --max-context: loan and auto chunk sizing; Speedy 0ccf9811532b)")
+ STRATA_ENV("STRATA_LAUNCH_PROBE", Speed, "graph/stream/doorbell plumbing")
++STRATA_ENV("STRATA_LINK_DEFAULTS", Speed, "placement: a probed link below G GB/s starts at pcie_frac 0 (LEADS.md Part D item 61)")
+ STRATA_ENV("STRATA_LAYER_SPLIT_GATE", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
+ STRATA_ENV("STRATA_LAYER_SPLIT_PROBE", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
+ STRATA_ENV("STRATA_LFUSE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 43abb0f2f..935ee91be 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -5218,6 +5218,17 @@ int main(int argc, char** argv) {
+             o.pcie_frac_auto = (o.layer_split.empty() || pcie_auto_split_ok()) && !pf_old &&
+                                (decode_defaults_arch_ok() || pcie_auto_fork_arch_ok());
+             o.pcie_probe_gbps = bw;
++            // STRATA_LINK_DEFAULTS=G (opt-in; unset = the probe rule above, unchanged): a probed link below G GB/s (no
++            // --pcie-frac given) starts at pcie_frac 0 with the auto refinement off - every miss on the CPU pool.  Lead:
++            // LEADS.md Part D item 61 "defaults by VRAM size and link probe" (on the Gen3 box --pcie-frac 0 beat the
++            // auto share; numbers in TEST_LEDGER.md).  Placement only.
++            static const double link_def = [] { const char* e = std::getenv("STRATA_LINK_DEFAULTS"); return e ? std::atof(e) : 0.0; }();
++            if (link_def > 0.0 && bw < link_def) {
++                o.pcie_frac = 0.0;
++                o.pcie_frac_auto = false;
++                std::fprintf(stderr, "strata generate: STRATA_LINK_DEFAULTS=%.1f: link %.1f GB/s is below it -> pcie_frac 0, "
++                                     "auto refinement off\n", link_def, bw);
++            }
+         } else {
+             o.pcie_frac = base;
+             std::fprintf(stderr, "strata generate: PCIe probe failed -> pcie_frac default %.2f\n", base);
