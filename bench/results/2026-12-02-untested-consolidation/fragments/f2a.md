@@ -11,7 +11,7 @@ Wiring mapped by hand: `serve/*` -> `terminal/serve/*`, `src/program/generate.cp
 
 Caller-requested serve test fixes (the two test files belong to patches of the second half, F2b: f63e1bcbb and 961cc9815; the serve side was wired here, the engine side of
 f63e1bcbb (fork_checkpoint_points in message_boundary.hpp + generate.cpp) is left to F2b): test_idle_sleep 4 pass (B74 sleep/wake in server.py + engine SLEEP/WAKE lines, commit 4b0c97042),
-test_trailing_reminder 2 pass (STRATA_TRAILING_REMINDER, commit 4b0c97042), test_tool_snip 4 pass, test_conv_router 11 pass.
+test_trailing_reminder 2 pass (STRATA_TRAILING_REMINDER, commit 2d6335e0f), test_tool_snip 4 pass, test_conv_router 11 pass.
 
 ## Counts (66 patches)
 - ported (fully or in part): 7
