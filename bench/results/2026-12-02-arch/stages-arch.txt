@@ -1,0 +1,36 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-arch, NOT RUN)
+#
+# ARCHITECTURE REVIEW TESTS (2026-12-02), on the merged dev build (build-mrg, worktree mrgwt, env-mrg.sh).  Install: copy the lines into the box stages.txt; the
+# files come with the dev checkout (tar xmf, mtimes reset; the helper scripts are read from $D/mrgwt/bench/results/2026-12-02-arch/ and $D/mrgwt/tools/pancake/).
+# Stack = spec 1022 plus-all: env STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5 STRATA_ADAPT_SWAPS_AUTO=1 STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64
+# STRATA_ADAPT_KMISS=2,4 STRATA_DF2_GEMM_NCOLS=1, args --adapt-every 1 --adapt-swaps 32.  Base = stock preset flashnext-iq2_xs-v0223-stock-hip.json.
+#
+# INTENDED ORDER (owner priority 2026-12-02: the first two matter most):
+#   1. bwkit   (then bwkit-an)  MUST RUN ALONE on an idle box (no engine, no build, no other job), 15-25 min (the kit refuses to run beside a strata process).
+#   2. gpuprof2   idle box, about 25 min (two engine loads: stack, then stock control).
+#   3. sr1040    4. l3pf1041     decode screens on the stack (about 1 h each).
+#   5. pleio     6. pciefrac     (appended by the second push of this branch)
+#
+# WHAT EACH ANSWERS, EXPECTED GAIN / UNCERTAINTY (from the review):
+#  bwkit     Is the CPU memory bound (33 GB/s measured on the old 5700G, never on this 5950X) real here?  Per path: achieved GB/s vs the ceiling (DRAM 51.2 GB/s for
+#            dual-channel DDR4-3200, PCIe 4.0 x16 ~28 GB/s practical), the knee thread count, the best prefetch distance (STRATA_IQ_PREFETCH sweep 0..16384), static vs
+#            dynamic row slices of the IQ2_XS kernel, SDMA on/off, hipMemcpyBatchAsync variants, CPU+H2D combined.  Output: results/bwkit/summary.txt (the kit's own)
+#            and results/bwkit/analysis.txt (stage bwkit-an).  No speed number by itself: it sizes the headroom for 1040 / 1041 and for STRATA_IQ_PREFETCH (spec 653).
+#            Uncertainty: none on the numbers; large on what they imply for tok/s.  If the pool is already at >90% of the DRAM wall, 1040 / 1041 should read 0.
+#  gpuprof2  Where do the 18-24 ms of a GPU decode window go against the ~8-11 ms memory floor?  Per decode window (short and 32K) kernel busy vs GPU gap, launches
+#            per window, gap histogram (launch latency vs syncs / CPU wait), top kernels, on the STACK (and the stock preset as control).  See the header of
+#            gpuprof2.v1.sh for how to read results/gpuprof2/p1-stack/census.txt.  A diagnostic: it prices the launch / sync loss; the fix (graph capture, fusion) is a
+#            separate decision.  Uncertainty: window segmentation by idle gap (checked at 3 thresholds); per layer values are window averages (no layer markers).
+#  sr1040    STRATA_POOL_STATIC_ROWS 1 / 2 / 3 ON the stack (spec 1040; spec 650 measured it on the plain base).  Exact (bitwise).  Expectation: 0 to +5% on edit and
+#            longdec (the CPU share of a window is 21% short / 47% edit); the more CPU-bound the case, the larger.  Uncertain: never ran on the box.
+#  l3pf1041  STRATA_L3_PF=1 (top 4) and top 8 ON the stack (spec 1041).  Exact.  Expectation 0 to +5%, a loss is plausible if the pool is near the DRAM wall.
+#  pleio     STRATA_IO_THREADS 16 (default) / 64 / 4 on the PLE reader, replay followups with iostat (spec 1042).  Exact.  Expectation 0 on warm turns, a gain only on the
+#            disk-stall outliers (PLE is 76-93% of a pass there).
+#  pciefrac  --pcie-frac 0 / 0.15 / 0.3 vs the auto share on the stack (spec 1043).  Exact (placement).  Expectation: a few percent, case dependent.
+#
+# Stage lines:
+bwkit|5|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/bwkit && bash /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/tools/pancake/bw_kit/run_bw_kit.sh /home/dan/clone-of-d/pancake-box/leads-test/results/bwkit /home/dan/clone-of-d/pancake-box/leads-test/build-mrg > /home/dan/clone-of-d/pancake-box/leads-test/results/bwkit/run.log 2>&1
+bwkit-an|1|python3 /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/tools/pancake/bw_kit/analyze_bw.py /home/dan/clone-of-d/pancake-box/leads-test/results/bwkit > /home/dan/clone-of-d/pancake-box/leads-test/results/bwkit/analysis.txt 2>&1
+gpuprof2|5|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/gpuprof2 && EXE=/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata OUT=/home/dan/clone-of-d/pancake-box/leads-test/results/gpuprof2 sh /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/gpuprof2.v1.sh > /home/dan/clone-of-d/pancake-box/leads-test/results/gpuprof2.stdout 2>&1
+sr1040|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 sr1040 1040-v0223-pool-static-rows-stack short,longdec32k,longdec64k,edit plus-stack,plus-stack-static-rows-1,plus-stack-static-rows-2,plus-stack-static-rows-3,plus-stack-late
+l3pf1041|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 l3pf1041 1041-v0223-l3-prefetch-stack short,longdec32k,longdec64k,edit plus-stack,plus-stack-l3-pf,plus-stack-l3-pf-top8,plus-stack-late
