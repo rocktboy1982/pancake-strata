@@ -2470,6 +2470,14 @@ What was added, all default off:
 - Not done: a classifier for "edit-like" requests (the answer copies a long block of the prompt) and the engine's acceptance statistics as the signal.  The edit workload favours the MTP only with the lookup windows (`--lookup-max-t`, which the owner removed from the preset), so there is no first guess for it from the data; the learning is the signal until a measurement says otherwise.
 - Spec 974 (abtest, short / edit / longdec32k / longdec64k; arms base, plus-mtp-drafting, plus-dual, plus-dual-learn, base-late).  Its few requests per case run only the first guess by size; the learning needs a replay with many turns.
 
+STATUS 2026-12-02 (box rows, fast regime; numbers in the ledger rows):
+- KEPT BY OWNER DECISION ('i like the dual approach, lets keep it, it was a different setup'): default OFF, the MTP itself default OFF; the code is not dropped on negative numbers.
+- Spec 974 on the plain base (T-1961): dual-learn = base (longdec64k +1.6%), MTP alone has no long-decode gain and loses about 13% on warm edit, the dual size-prior arm was MUDDY (slow starts; rerun m974c queued).
+- On the ECAP stack (T-1963, spec 1022): dual learn ties the DFlash2 stack (edit +113% / +38%, longdec32k +20%, longdec64k -6%), the size-prior dual is -24% at 64K, and MTP + lookup-12 is the best long decode (+25% at 32K, +3% at 64K, one run).
+- LOOKUP CLAMP (T-1965): with `--draft auto` the engine clamped `--lookup-max-t 12` to 8, so the earlier dual arms with lookup-12 ran lookup 8; fixed in 100966a39 (`STRATA_DUAL_LOOKUP_T`, `STRATA_DRAFT_ROUTE_MTP_MIN`), needs a box rebuild; tune3 (spec 1023) and dualwc2 (spec 1024) retest it.
+- Dual-flag analysis (T-1964): only the drafter pair is a real dual; routing on (size class, warm or cold) and a profile router or bandit are later steps, only if a case-dependent gain >= +3% survives a confirm.
+- New candidates from the box (T-1950 / T-1951 CPU adaptive k-miss 2-4, exact, +2..+5% on two runs; T-1937 GEMM_NCOLS low, inside noise; T-1933 / T-1934 tail-auto) are in MOD_PLAN.md section 'Standing results table'; they exist only on `dev`. Tested and dropped (T-1947 .. T-1949, T-1952): KTUNE scores, CPU kernel variants, X16 CPU reduce-miss. PF_AHEAD and the other blocked wiring names are unchanged (no new result).
+
 ## Part AC: untested switches consolidated into `dev` (owner order 2026-12-02; branch `dev-untested`; ledger T-1915 .. T-1924; status as of the push)
 
 Status words: PORTED (branch `dev`, ledger row), NOT PORTED (reason, and the branch + commit where the code still lives), NO CODE (idea only). Source of the name list: `bench/results/2026-12-02-untested-consolidation/missing-names-table.tsv` (verdict `untested`, upstream snapshot 0e2d9f2b7 ignored). Full tracker with BAD / MUDDY / scaffolding names: MOD_PLAN.md "Port tracker".
