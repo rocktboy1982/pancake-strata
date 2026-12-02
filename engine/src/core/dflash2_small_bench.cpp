@@ -24,6 +24,7 @@ static float* dev(size_t n, float v = 0.5f) {
 }
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);   // line-buffered: a fault mid-run must not lose the rows printed so far
     const int iters = argc > 1 ? std::atoi(argv[1]) : 200;
     const int N = 2560, B = 8, I = 7680;
     float *h = dev(B * N), *xn = dev(B * N), *o = dev(B * N), *dyn = dev(B * 640), *base = dev(4 * N), *gamma = dev(I), *gate = dev(B * I), *up = dev(B * I);
@@ -74,6 +75,12 @@ int main(int argc, char** argv) {
     time("kv_ring (3 rows)", [&] { df2_kv_ring(k, k, gamma, pos, tab, kr, vr, 2064, 3, 8, 1e-6f, nullptr); });
     time("rope_table (8)", [&] { df2_rope_table(pos, 8, 10000.0f, tab, nullptr); });
     time("topk (7 x 106299)", [&] { df2_topk(lg, 106299, nullptr, 7, reinterpret_cast<uint32_t*>(scr), tv, tok, nullptr); });
+    {   // the topk row above leaves vocabulary ids (up to 106298) in tok, but the selector indexes its codebooks (1000 rows here) by them, and by tok[0] as the anchor: read past the
+        // codebook allocation, an illegal memory access (reported by the next df2_select's check).  Valid codebook rows for the select rows.
+        std::vector<int32_t> ht(7 * 16);
+        for (size_t i = 0; i < ht.size(); ++i) ht[i] = (int32_t) ((i * 37 + 5) % 1000);
+        cudaMemcpy(tok, ht.data(), ht.size() * 4, cudaMemcpyHostToDevice);
+    }
     time("select (7 rows)", [&] { df2_select(hp, tv, tok, cb, cb, 256, 7, tok, outt, outp, nullptr); });
     time("conv (resid)", [&] { df2_conv(o, dyn, 640, base, h, h, B, N, 16, nullptr); });
     time("attention merge+quant only", [&] { df2_attention(q, kr, vr, kr, vr, pos, 2064, 2048, part, xq, xd, nullptr); });
