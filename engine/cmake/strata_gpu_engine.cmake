@@ -683,7 +683,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_gdn_chunked COMMAND hip_gdn_chunked)
     add_test(NAME hip_gdn_chunked_off COMMAND hip_gdn_chunked --off)
     add_test(NAME hip_gdn_chunked_default COMMAND hip_gdn_chunked --default)
-    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default)
+    # LEADS.md Part S S5: the chunk-32 WMMA kernels (STRATA_GDN_WMMA_PREFILL=1, gfx11), parity against the FP32 recurrence within the bounds of the
+    # chunk-16 kernels; the off / default runs above assert that the new kernels never launched (hip_gdn_chunked_ck prints the launch count).
+    add_test(NAME hip_gdn_chunked_ck COMMAND hip_gdn_chunked --ck)
+    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default hip_gdn_chunked_ck)
     # GDN prompt stage bench (gates + conv + recurrence, per-piece times and output/state hashes at 4K/16K/32K); a measurement
     # tool, run by hand with the STRATA_GDN_* knobs under test - no add_test
     add_executable(hip_gdn_stage_bench tests/hip/gdn_stage_bench.cpp)
