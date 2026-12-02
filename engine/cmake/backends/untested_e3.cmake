@@ -23,6 +23,22 @@ if(STRATA_BUILD_TESTS)
   set_tests_properties(conversation_disk_tier_test PROPERTIES TIMEOUT 60)
   # (the key audit conversation_disk_env_test is NOT ported: the table engine/src/core/conversation_disk_env.def is the old line's and does not
   #  classify the names v0.2.23 added; classify them before this tier is wired into the serve loop - see fragments/e3.md)
+  # "strata switch: NAME acted / will not act" lines (core/switch_report.hpp; tools/pancake/switch_report.py reads them)
+  find_package(Threads REQUIRED)
+  strata_untested_e3_test(switch_report_test tests/core/switch_report_test.cpp)
+  target_link_libraries(switch_report_test PRIVATE Threads::Threads)
+  # F14 (STRATA_EXP_MODE=9 / 10, STRATA_EXP9_DOWN): host proof that the Q2_0 down row on 4 lanes keeps its bits, plus a guard that the arithmetic it
+  # transcribes is still in iq_kernels.cu
+  strata_untested_e3_test(gpu_rewrite_parity_test tests/core/gpu_rewrite_parity_test.cpp)
+  target_compile_definitions(gpu_rewrite_parity_test PRIVATE STRATA_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   # STRATA_DOMAIN_PROFILES / STRATA_SEED_SCALE / STRATA_SEED_HOLD (the conversation work-set half was tested non-positive: left out)
   strata_untested_e3_test(expert_seed_test tests/program/expert_seed_test.cpp)
+endif()
+# F21 STRATA_WAIT_COPY256 (verify_kernels.cu, opt-in): the plan copy after a host flag, with the default kernels and with the 16-byte kernel
+if(STRATA_ENABLE_HIP AND STRATA_BUILD_TESTS AND TARGET strata_kernels AND TARGET strata_hip_runtime)
+  add_executable(hip_wait_copy tests/hip/wait_copy.cpp)
+  target_link_libraries(hip_wait_copy PRIVATE strata_kernels strata_hip_runtime)
+  add_test(NAME hip_wait_copy COMMAND hip_wait_copy)
+  add_test(NAME hip_wait_copy_256 COMMAND hip_wait_copy)
+  set_tests_properties(hip_wait_copy_256 PROPERTIES ENVIRONMENT "STRATA_WAIT_COPY256=1")
 endif()
