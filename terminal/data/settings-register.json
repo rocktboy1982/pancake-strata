@@ -17341,6 +17341,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HC_WN4",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/kernels.cu",
+     "line": 3194,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": null,
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 (nicejunjie/Strata-rdna3 3dbb40516, T-626 spec 94 hc-wn4 -2.1/-22.2 on the old line; never run on the merged dev build): prompt HC write + next-half norm (gr_write_norm_rs) through gr_write_norm_rs4, 16-byte accesses and no per-row layout branch; falls back to the scalar-path kernel when ldx % 4 != 0 or a pointer is misaligned; the same bits (memcmp test hip_prefill_gr_wn4_parity). Prints one proof line at the first call. Stage wn4-ctest, spec 1064.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HEAD_ALIAS_TEST_MOVE",
    "backends": [
     "cuda-hip"

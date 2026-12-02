@@ -33,6 +33,13 @@ bool gr_upmix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const 
 void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
                       float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo = nullptr,
                       int64_t ldx = 0, bool f16img = false);
+/// STRATA_HC_WN4 (default off; nicejunjie/Strata-rdna3 3dbb40516): gr_write_norm_rs with 16-byte accesses and no per-row layout branch; the
+/// same bits as gr_write_norm_rs (R, rs, the BF16 image, xn16_lo, the FP16 image).  Returns false, launching nothing, when T <= 0 or a
+/// pointer / ldx breaks its alignment (R, bo, w 16 bytes; xn16, xn16_lo 8 bytes; ldx % 4 == 0): the caller then runs gr_write_norm_rs.
+/// HIP and CUDA (src/prefill/kernels.cu) only.
+bool gr_write_norm_rs4(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
+                       float* rs, uint16_t* xn16, int64_t T, void* stream, int64_t ldx = 0, uint16_t* xn16_lo = nullptr,
+                       bool f16img = false);
 /// S23 (STRATA_CVEC_FUSE=1): gr_write, then the control vector (v_l = layer l's direction row, *s_l its scale,
 /// *on the request flag, mode 0 project / 1 add; cvec_kernel's arithmetic), then gr_norm_rs with the next half's
 /// norm - one pass over R, the same bits as the three kernels.
