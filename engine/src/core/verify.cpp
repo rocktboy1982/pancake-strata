@@ -21,6 +21,7 @@
 #include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
+#include "strata/core/epoch_bandit.hpp"   // MOD_PLAN A44: bandit_requested
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
 #include "strata/core/cu_mask.hpp"        // STRATA_AUX_CU_MASK (LEADS.md Part T T17)
 #include "strata/core/window_evict.hpp"
@@ -639,18 +640,6 @@ bool native_of(const WeightRef* w, const std::string& name, std::string& err) {
 }  // namespace
 
 namespace {
-// MOD_PLAN.md section 6 item 38, STRATA_HEAD_SHORTLIST=<file.shl> (opt-in, LOSSY, read once): the greedy pick (and any sample) is
-// taken over the rows of the best clusters only (head_shortlist.hpp): the REFERENCE form (full head GEMV, then the logits outside
-// the kept clusters set to -inf).  STRATA_HEAD_SHORTLIST_GATHER (the gathered IQ4_XS head) needs the head_fmt kernels, which are not on dev.
-inline const char* head_shortlist_path() {
-    static const char* v = [] { const char* e = std::getenv("STRATA_HEAD_SHORTLIST"); return (e != nullptr && e[0] != '\0') ? e : nullptr; }();
-    return v;
-}
-struct HeadShortlistDev {   // the table on the device, made once by the last stage's verifier
-    int32_t* cluster = nullptr; float* centre = nullptr; float* scratch = nullptr;
-    int k = 0, n_keep = 0; bool ready = false, failed = false;
-};
-HeadShortlistDev g_shl;
 std::atomic<const Verifier*> g_diag_verifier{nullptr};
 void diag_active_verifier(std::FILE* f) {
     if (const Verifier* v = g_diag_verifier.load()) v->diag(f);
@@ -883,7 +872,7 @@ Verifier::~Verifier() {
     if (mk_counters_) cudaFree(mk_counters_);
     if (hcount_d_) cudaFree(hcount_d_);
     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
-                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_, h_ysum_, h_xflag_, h_xfell_};
+                     h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_, h_top_, h_ysum_, h_xflag_, h_xfell_};
     for (void* h : hosts)
         if (h) cudaFreeHost(h);
 }
@@ -1240,10 +1229,14 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
               mapped(T * K * N * 4, (void**) &h_ymiss_, (void**) &m_ymiss_) &&
               (!defer_finite_ || mapped(64, (void**) &h_dfin_, (void**) &m_dfin_)) &&   // STRATA_VERIFY_DEFER_CHECK=1 only
               (defer_heavy_ <= 0.0f || mapped(64, (void**) &h_pflag_, (void**) &m_pflag_)) &&   // STRATA_VERIFY_DEFER_CPU_BELOW only
+              // MOD_PLAN A44: the rank guard's mapped word, only when STRATA_BANDIT may move it
+              (defer_heavy_ <= 0.0f || strata::core::defer_top() <= 0 || !strata::core::bandit_requested(strata::core::kBanditTop) ||
+               mapped(64, (void**) &h_top_, (void**) &m_top_)) &&
               (!xr_env_on() || (mapped(T * N * 4, (void**) &h_ysum_, (void**) &m_ysum_) && mapped(64, (void**) &h_xflag_, (void**) &m_xflag_) &&
                                 mapped(64, (void**) &h_xfell_, (void**) &m_xfell_)));
     if (!ok) { err = "verify: mapped staging allocation failed " + strata::core::pin_exhausted_hint(); return false; }
     if (h_mk_stall_ != nullptr) *h_mk_stall_ = 0u;
+    if (h_top_ != nullptr) *(volatile int32_t*) h_top_ = strata::core::defer_top();   // (A44: as captured, until a window stages it)
     if (g_megakernel() && mk_counters_ == nullptr) mk_counters_ = strata::kernels::mk_counters_alloc();
     // DFlash2 taps: set_taps (the drafter) or STRATA_TAP_FILE (the research dump); off, and nothing is allocated or captured, otherwise
     const char* tap_path = std::getenv("STRATA_TAP_FILE");
@@ -1425,33 +1418,6 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         return false;
     }
     cudaMemset(arena_, 0, count.used);
-    // STRATA_HEAD_SHORTLIST: the table to the device (this verifier has the head; a failure leaves the switch off)
-    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_shortlist_path() != nullptr && !g_shl.ready && !g_shl.failed) {
-        strata::program::ShortlistTable tb;
-        std::string terr;
-        const int cols = (int) std::min<int64_t>((int64_t) T, strata::kernels::kHeadShortlistMaxCols);
-        if (!strata::program::shortlist_load(head_shortlist_path(), tb, terr) || tb.vocab != (uint32_t) n_vocab_ ||
-            tb.n_embd != (uint32_t) N || tb.k > (uint32_t) strata::kernels::kHeadShortlistMaxK) {
-            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST %s: %s (switch off)\n", head_shortlist_path(),
-                         terr.empty() ? "vocab, n_embd or cluster count does not fit this head" : terr.c_str());
-            g_shl.failed = true;
-        } else if (cudaMalloc((void**) &g_shl.cluster, (size_t) tb.vocab * 4) != cudaSuccess ||
-                   cudaMalloc((void**) &g_shl.centre, tb.centre.size() * 4) != cudaSuccess ||
-                   cudaMalloc((void**) &g_shl.scratch, strata::kernels::head_shortlist_scratch_bytes(cols, (int) tb.k)) != cudaSuccess ||
-                   cudaMemcpy(g_shl.cluster, tb.cluster.data(), (size_t) tb.vocab * 4, cudaMemcpyHostToDevice) != cudaSuccess ||
-                   cudaMemcpy(g_shl.centre, tb.centre.data(), tb.centre.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
-            (void) cudaGetLastError();
-            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST: device allocation failed (switch off)\n");
-            g_shl.failed = true;
-        } else {
-            g_shl.k = (int) tb.k;
-            g_shl.n_keep = strata::program::shortlist_clusters_scored_from_env(g_shl.k);
-            g_shl.ready = true;
-            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST=%s (LOSSY): %d clusters, the best %d scored; REFERENCE form "
-                                 "(full head GEMV, then the logits outside the kept clusters set to -inf: no speed gain)\n",
-                         head_shortlist_path(), g_shl.k, g_shl.n_keep);
-        }
-    }
     // STRATA_HEAD_WIDE=1 (opt-in, the last stage only; jstamagal/Strata-gfx1030 ef00764552): its own small allocation, so the
     // arena above is the same bytes with it off.  A failed allocation leaves the switch off for this verifier.
     if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_wide_scratch_ == nullptr && head_shortlist_path() == nullptr &&
@@ -1714,6 +1680,12 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
     else if (strata::core::defer_top() > 0)
         std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_TOP=%d ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check with a "
                              "weight below 1)\n", strata::core::defer_top());
+    if (h_top_ != nullptr) {   // MOD_PLAN A44: the serve loop's epoch bandit may turn the rank guard on or off between windows
+        strata::core::live_knobs().top_word.store(true, std::memory_order_relaxed);
+        std::fprintf(stderr, "strata verify: STRATA_BANDIT=top: the window graphs read the rank guard from a mapped word staged with "
+                             "each window (lossy, small: the bandit decides which windows keep top %d on time)\n",
+                     strata::core::defer_top());
+    }
     if (defer_ && defer_heavy_ > 0.0f && strata::core::defer_fold_width() > 0)
         std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CPU_FOLD=%d: a layer with heavy CPU rows and at most %d light expert(s) "
                              "runs them in one pool pass (the same rows join late)\n", strata::core::defer_fold_width(), strata::core::defer_fold_width());
@@ -1830,7 +1802,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #if !defined(STRATA_GPU_METAL)
         if (heavy)   // the light rows (the heavy ones are in layer dl's combine already)
             copy_rows_by_weight(def_parts_, ym, (int64_t) n * K, N, pl + 4 + MT * K + 1, pl + 1, w_ + tb * K, defer_heavy_, false, cs,
-                                (int) K, heavy_top);
+                                (int) K, heavy_top, m_top_);
         else
 #endif
         copy_rows_from_mapped(def_parts_, ym, (int64_t) n * K, N, pl + 4 + MT * K + 1, pl + 1, cs);
@@ -3352,7 +3324,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #if !defined(STRATA_GPU_METAL)
                 if (heavy)
                     copy_rows_by_weight(parts_out, m_ymiss_ + (size_t) tb * K * N, (int64_t) n * K, N, p_dst, p_counts + 1, w_ + tb * K,
-                                        defer_heavy_, true, cs, (int) K, heavy_top);
+                                        defer_heavy_, true, cs, (int) K, heavy_top, m_top_);
                 else
                     fill_zero(parts_out, (long long) n * K * N, cs);
 #endif
@@ -4189,6 +4161,11 @@ void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
     if (herr_h_ != nullptr) *(volatile uint32_t*) herr_h_ = 0;
     if (hdrop_h_ != nullptr) *(volatile uint32_t*) hdrop_h_ = (g_test_drop > 0 && windows + 1 == g_test_drop) ? 1u : 0u;
     if (h_pflag_ != nullptr) *(volatile uint32_t*) h_pflag_ = 0;   // STRATA_VERIFY_DEFER_CPU_BELOW: the partial flag starts the window at 0
+    if (h_top_ != nullptr) {   // MOD_PLAN A44 (STRATA_BANDIT=top): this window's rank guard, one value for the GPU and the pool
+        const int top = strata::core::defer_top_now();
+        *(volatile int32_t*) h_top_ = top;
+        sink_.top = top;
+    }
     if (h_dfin_ != nullptr)   // STRATA_VERIFY_DEFER_CHECK=1: the window's record starts empty (the graph copies it to the card first)
         for (int i = 0; i < strata::core::defer_fold::kFinWords; ++i) ((volatile int32_t*) h_dfin_)[i] = 0;
     std::atomic_thread_fence(std::memory_order_seq_cst);

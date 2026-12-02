@@ -29,6 +29,8 @@
 #include "strata/kernels/cpu/kq_avx1.hpp"
 #include "strata/kernels/cpu/kq_avx2.hpp"
 #include "strata/kernels/cpu/pool.hpp"
+#include "strata/core/live_knobs.hpp"
+#include "strata/core/shadow_miss_gate.hpp"
 
 #include <cuda_runtime.h>
 #ifndef _WIN32
@@ -5615,9 +5617,9 @@ namespace {
 // GPU tier keeps the model's own experts.  A layer missing from the shadow, a Hadamard-folded layer, or one whose shadow
 // format needs other activations keeps the model's rows.  The shadow file is mapped (page cache), never copied.  Unset:
 // nothing is opened.
-// Port-F2a (v0.2.23, untested): the ungated form only.  STRATA_SHADOW_MISS_W=<share> (gate by the entry's router share) needs
-// the verifier to publish the window's routing weights to the pool (GpuPlanSink::skip_w, the MISS_SKIP_W / pool_weights_wanted
-// machinery of the old line), which v0.2.23 does not have: with _W set no miss reads the shadow (said once at the open).
+// STRATA_SHADOW_MISS_W=<share> in (0, 1) gates it (old commit 4acc14d84, group J): only an entry whose router weight share is
+// under it reads the shadow.  The shares come from the verifier's weight sink (GpuPlanSink::skip_w, published when
+// pool_weights_wanted() says so - shadow_miss_weights_on() is one of its reasons); a window with no weights reads no shadow.
 struct ShadowMiss {
     bool on = false;
     float w_share = 0.0f;
@@ -5631,10 +5633,7 @@ ShadowMiss& shadow_miss() {
         auto* m = new ShadowMiss;
         const char* p = std::getenv("STRATA_SHADOW_MISS");
         if (p == nullptr || p[0] == '\0' || std::string(p) == "0") return m;
-        if (const char* w = std::getenv("STRATA_SHADOW_MISS_W"); w != nullptr && w[0] != '\0') {
-            const float v = (float) std::atof(w);
-            m->w_share = v > 0.0f && v < 1.0f ? v : 0.0f;
-        }
+        m->w_share = strata::core::shadow_miss_share_parse(std::getenv("STRATA_SHADOW_MISS_W"));
         try {
             m->file = std::make_unique<strata::GgufFile>(p);
         } catch (const std::exception& ex) {
@@ -5665,7 +5664,7 @@ ShadowMiss& shadow_miss() {
         }
         m->on = found > 0;
         std::fprintf(stderr, "strata: STRATA_SHADOW_MISS=%s: %d shadow layers (CPU misses read their gate/up there%s)\n", p,
-                     found, m->w_share > 0.0f ? "; STRATA_SHADOW_MISS_W needs the routing-weight publication this build lacks: no miss reads the shadow" : "");
+                     found, m->w_share > 0.0f ? "; only entries under STRATA_SHADOW_MISS_W's router share" : "");
         return m;
     }();
     return *s;
@@ -5696,6 +5695,8 @@ bool shadow_fmt(int64_t layer, int64_t expert, const uint8_t* blob, const strata
     return true;
 }
 }  // namespace
+// STRATA_SHADOW_MISS with STRATA_SHADOW_MISS_W: the verifier must publish the window's routing weights to the pool (skip_w)
+bool shadow_miss_weights_on() { return shadow_miss().on && shadow_miss().w_share > 0.0f; }
 namespace {
 // STRATA_MISS_BUDGET=<weight share> (opt-in, lossy; core/miss_budget.hpp, MOD_PLAN.md section 6 item 20): read once, 0 off.
 float miss_budget_b() { static const float b = strata::core::miss_budget_parse(std::getenv("STRATA_MISS_BUDGET")); return b; }
@@ -5780,7 +5781,7 @@ int ser_kmin_layer(int64_t layer) {
     return table[(size_t) layer];
 }
 }  // namespace
-bool pool_weights_wanted() { return miss_budget_b() > 0.0f || ser_on(); }
+bool pool_weights_wanted() { return miss_budget_b() > 0.0f || ser_on() || shadow_miss_weights_on(); }
 
 
 namespace {
@@ -6408,12 +6409,17 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                     f.down_off = (size_t) ((uintptr_t) zp[2] - (uintptr_t) zp[0]);   // in the file does not matter
                     nj.fmt = &f;
                     ++d.cold_zc;
-                } else if (native && shadow_miss().on && shadow_miss().w_share <= 0.0f) {   // STRATA_SHADOW_MISS (opt-in, lossy; LEADS.md A27)
-                    if (d.zc_fmt.size() < d.jobs_multi.size()) d.zc_fmt.resize(d.jobs_multi.size());
-                    const uint8_t* g = nullptr;
-                    if (shadow_fmt(d.layers, e, b, lay.fmt[(size_t) d.layers], d.zc_fmt[(size_t) jo], g)) {
-                        nj.blob = g;
-                        nj.fmt = &d.zc_fmt[(size_t) jo];
+                } else if (native && shadow_miss().on) {   // STRATA_SHADOW_MISS (opt-in, lossy; LEADS.md A27)
+                    // the gate (STRATA_SHADOW_MISS_W): the router share of the entry that opens the job (its first token)
+                    const bool want = strata::core::shadow_miss_gate_open(d.plan != nullptr ? d.plan->skip_w : nullptr, i, k,
+                                                                          shadow_miss().w_share);   // (core/shadow_miss_gate.hpp)
+                    if (want) {
+                        if (d.zc_fmt.size() < d.jobs_multi.size()) d.zc_fmt.resize(d.jobs_multi.size());
+                        const uint8_t* g = nullptr;
+                        if (shadow_fmt(d.layers, e, b, lay.fmt[(size_t) d.layers], d.zc_fmt[(size_t) jo], g)) {
+                            nj.blob = g;
+                            nj.fmt = &d.zc_fmt[(size_t) jo];
+                        }
                     }
                 }
             }
@@ -6505,8 +6511,9 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
     int nfirst = njobs;
     if (split && njobs > 0) {
         bool heavy_job[kMaxWindowEntries] = {};
+        const int top = ps->top >= 0 ? ps->top : strata::core::defer_top();   // A44: the window's staged rank guard
         for (int64_t i = 0; i < n; ++i)
-            if (kind[i] == -1 && strata::core::defer_heavy_entry(ps->weights, i, (int) k, ps->heavy, strata::core::defer_top()))
+            if (kind[i] == -1 && strata::core::defer_heavy_entry(ps->weights, i, (int) k, ps->heavy, top))
                 heavy_job[d.job_of[(size_t) ids[i]]] = true;
         static thread_local std::vector<ExpertJobMulti> order;
         order.clear();
@@ -7553,6 +7560,27 @@ void ArenaExpertSource::close() {
     base_ = nullptr;
     blobs_ = 0;
     n_expert_ = 0;
+}
+
+// pancake-strata STRATA_POOL_PREREAD: the lookahead's predicted CPU experts of the next layer are posted to the parked
+// pool workers, which read them until the next real job.  Data movement only (bitwise exact).  MOD_PLAN A44
+// (STRATA_BANDIT=preread) can turn the posts off for a window through live_knobs().preread_off.
+void ArenaExpertSource::warm(int64_t layer, const int64_t* experts, int64_t n) {
+#if defined(__x86_64__) || defined(_M_X64)
+    if (!preread_ || base_ == nullptr || layer < 0) return;
+    if (strata::core::live_knobs().preread_off.load(std::memory_order_relaxed)) return;
+    const auto& lay = strata::kernels::cpu::expert_layout();
+    const uint64_t bytes = lay.blob_bytes(layer);
+    if (strata::kernels::cpu::ExpertPool* pool = strata::kernels::cpu::ExpertPool::preread_pool()) {
+        const uint8_t* ptrs[strata::kernels::cpu::ExpertPool::kPrereadMax];
+        int m = 0;
+        for (int64_t i = 0; i < n && m < strata::kernels::cpu::ExpertPool::kPrereadMax; ++i)
+            if (experts[i] >= 0 && experts[i] < n_expert_) ptrs[m++] = blob_at(layer, experts[i]);
+        pool->post_preread(ptrs, m, (size_t) bytes);
+    }
+#else
+    (void) layer; (void) experts; (void) n;
+#endif
 }
 
 void ArenaExpertSource::prefetch(int64_t layer, int64_t expert) {

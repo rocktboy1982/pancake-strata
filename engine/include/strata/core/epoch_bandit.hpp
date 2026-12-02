@@ -104,12 +104,12 @@ struct BanditConfig {
 /// The STRATA_BANDIT* variables through `get` (a getenv), the bandit's switches limited to `available` (the ones whose
 /// own env var is on and that this engine can toggle).  `msg` (may be null) collects what was dropped and why.
 template <class Get>
-BanditConfig bandit_config(Get get, uint32_t available, std::string* msg) {
+BanditConfig bandit_config(Get env_get, uint32_t available, std::string* msg) {
     BanditConfig c;
     auto say = [&](const std::string& s) {
         if (msg != nullptr) *msg += (msg->empty() ? "" : "; ") + s;
     };
-    const char* v = get("STRATA_BANDIT");
+    const char* v = env_get("STRATA_BANDIT");
     if (v == nullptr || v[0] == '\0') return c;
     {
         std::string list(v);
@@ -126,7 +126,7 @@ BanditConfig bandit_config(Get get, uint32_t available, std::string* msg) {
             at = comma + 1;
         }
     }
-    if (const char* e = get("STRATA_BANDIT_EXACT")) c.exact = std::atoi(e) >= 2 ? 2 : std::atoi(e) >= 1 ? 1 : 0;
+    if (const char* e = env_get("STRATA_BANDIT_EXACT")) c.exact = std::atoi(e) >= 2 ? 2 : std::atoi(e) >= 1 ? 1 : 0;
     uint32_t s = c.requested;
     for (uint32_t b = 1; b <= kBanditPreread; b <<= 1) {
         if (!(s & b)) continue;
@@ -140,18 +140,18 @@ BanditConfig bandit_config(Get get, uint32_t available, std::string* msg) {
         }
     }
     c.switches = s;
-    if (const char* e = get("STRATA_BANDIT_EPOCH")) {
+    if (const char* e = env_get("STRATA_BANDIT_EPOCH")) {
         const int n = std::atoi(e);
         if (n >= 2 && n <= 4096) c.epoch = n;
         else say("STRATA_BANDIT_EPOCH=" + std::string(e) + " is not 2..4096: 16");
     }
-    if (const char* e = get("STRATA_BANDIT_SKIP")) {
+    if (const char* e = env_get("STRATA_BANDIT_SKIP")) {
         const int n = std::atoi(e);
         if (n >= 0 && n <= c.epoch) c.skip = n;
         else say("STRATA_BANDIT_SKIP=" + std::string(e) + " is not 0..epoch: 2");
     }
     if (c.skip > c.epoch) c.skip = c.epoch;
-    if (const char* e = get("STRATA_BANDIT_RULE")) {
+    if (const char* e = env_get("STRATA_BANDIT_RULE")) {
         const char* colon = std::strchr(e, ':');
         const double x = colon != nullptr ? std::atof(colon + 1) : -1.0;
         if (std::strncmp(e, "ucb", 3) == 0) {
@@ -163,19 +163,19 @@ BanditConfig bandit_config(Get get, uint32_t available, std::string* msg) {
             say("STRATA_BANDIT_RULE=" + std::string(e) + " is not eps[:e] or ucb[:c]: eps:0.1");
         }
     }
-    if (const char* e = get("STRATA_BANDIT_DECAY")) {
+    if (const char* e = env_get("STRATA_BANDIT_DECAY")) {
         const double d = std::atof(e);
         if (d > 0.0 && d <= 1.0) c.decay = d;
         else say("STRATA_BANDIT_DECAY=" + std::string(e) + " is not in (0, 1]: 0.9");
     }
-    if (const char* e = get("STRATA_BANDIT_MARGIN")) {
+    if (const char* e = env_get("STRATA_BANDIT_MARGIN")) {
         char* end = nullptr;
         const double d = std::strtod(e, &end);
         if (end != e && *end == '\0' && d >= 0.0 && d <= 0.5) c.margin = d;
         else say("STRATA_BANDIT_MARGIN=" + std::string(e) + " is not in [0, 0.5]: 0.02");
     }
-    if (const char* e = get("STRATA_BANDIT_SEED")) c.seed = std::strtoull(e, nullptr, 10);
-    if (const char* e = get("STRATA_BANDIT_TYPE")) {
+    if (const char* e = env_get("STRATA_BANDIT_SEED")) c.seed = std::strtoull(e, nullptr, 10);
+    if (const char* e = env_get("STRATA_BANDIT_TYPE")) {
         const char* colon = std::strchr(e, ':');
         const std::string m(e, colon != nullptr ? (size_t) (colon - e) : std::strlen(e));
         const double x = colon != nullptr ? std::atof(colon + 1) : -1.0;
@@ -186,8 +186,8 @@ BanditConfig bandit_config(Get get, uint32_t available, std::string* msg) {
         else if (m == "ctx") { c.type_mode = kTypeCtx; c.type_arg = x >= 1.0 ? x : 4096.0; }
         else say("STRATA_BANDIT_TYPE=" + std::string(e) + " is not one, src, size[:N], req[:P] or ctx[:N]: req:30");
     }
-    if (const char* e = get("STRATA_BANDIT_LOG")) c.log = e[0] == '1';
-    if (const char* e = get("STRATA_BANDIT_CORRECT")) c.correct = e[0] == '1';
+    if (const char* e = env_get("STRATA_BANDIT_LOG")) c.log = e[0] == '1';
+    if (const char* e = env_get("STRATA_BANDIT_CORRECT")) c.correct = e[0] == '1';
     return c;
 }
 

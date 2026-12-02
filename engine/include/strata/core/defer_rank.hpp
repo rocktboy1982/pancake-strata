@@ -9,9 +9,12 @@
 // lower index.  Host-only reference and the knob parsers; no GPU, no engine state.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+
+#include "strata/core/live_knobs.hpp"
 
 namespace strata::core {
 
@@ -25,6 +28,16 @@ inline int defer_top_parse(const char* v) {
 inline int defer_top() {
     static const int top = defer_top_parse(std::getenv("STRATA_VERIFY_DEFER_CPU_TOP"));
     return top;
+}
+
+// MOD_PLAN A44 (STRATA_BANDIT=top, core/epoch_bandit.hpp): the rank guard of the window being staged - defer_top(), unless the
+// epoch bandit set it for the next windows (live_knobs().top >= 0: 0 = off, n = on with top n).  Read at a window's staging only
+// (Verifier::stage_inputs copies it to the window's mapped word, which its graph's row copy reads, and to the plan sink, which the
+// host pool reads), so the GPU and the host agree within a window.  LOSSY (small) when it moves: it changes which CPU rows join one
+// layer late.
+inline int defer_top_now() {
+    const int live = live_knobs().top.load(std::memory_order_relaxed);
+    return live < 0 ? defer_top() : live;
 }
 
 /// The rule.  w: the routing weights of the window's entries (token t's k entries at w[t*k .. t*k+k)); i: the entry; heavy: the weight

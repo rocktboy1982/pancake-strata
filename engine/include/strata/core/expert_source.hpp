@@ -487,6 +487,9 @@ struct GpuPlanSink {
     /// (weight >= heavy, or top-N by weight) first and calls partial(ctx) before the others.  Null / 0: one pass, as always.
     const float* weights = nullptr;
     float heavy = 0.0f;
+    /// MOD_PLAN A44 (STRATA_BANDIT=top): the rank guard of this window as its graph's row copy reads it (the verifier stages both
+    /// at once, defer_rank.hpp defer_top_now()); -1 (the default, the bandit not owning it): defer_top().
+    int top = -1;
     void (*partial)(void* ctx) = nullptr;
 };
 
@@ -1443,6 +1446,10 @@ public:
     bool pcie_layer(int64_t layer) const override;
     void prefetch(int64_t layer, int64_t expert) override;
     uint64_t release(int64_t layer, int64_t expert) override;
+    /// pancake-strata STRATA_POOL_PREREAD=1 (opt-in): the router lookahead's predicted CPU experts of the next layer are
+    /// posted to the parked pool workers, which read them ahead.  Only moves data; the arithmetic is unchanged.
+    bool warms() const override { return preread_; }
+    void warm(int64_t layer, const int64_t* experts, int64_t n) override;
 
     /// Pin by need (STRATA_PIN_BY_NEED=1): BEFORE open(), the (layer, expert) pairs worth pinning, by decreasing
     /// priority - the profile's ranked pairs the GPU cache will NOT hold, then the unranked ones.  open() merges
@@ -1501,6 +1508,7 @@ private:
     int64_t blobs_ = 0;
     int64_t n_expert_ = 0;
     std::atomic<int64_t> reads_{0};   ///< (a counter only; two threads can read blobs at once)
+    const bool preread_ = [] { const char* v = std::getenv("STRATA_POOL_PREREAD"); return v != nullptr && v[0] == '1'; }();   ///< STRATA_POOL_PREREAD: warm() posts to the pool
     std::string note_;
     std::string ram_warning_;
     bool ram_short_ = false;

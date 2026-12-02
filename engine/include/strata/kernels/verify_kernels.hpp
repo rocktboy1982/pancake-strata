@@ -174,9 +174,12 @@ void fill_zero(float* dst, long long n, void* stream);
 /// STRATA_VERIFY_DEFER_CPU_BELOW: copy_rows_from_mapped's CPU rows split by routing weight - row i (rows = tokens * k) is copied when it is
 /// not one of the plan's GPU rows hit_rows[0, *count) and (heavy(i)) == take_heavy, and is +0.0 otherwise, where heavy(i) = w[i] >= heavy or,
 /// with top > 0 (STRATA_VERIFY_DEFER_CPU_TOP, k entries per token), the entry is among its token's top `top` by weight (core/defer_rank.hpp).
+/// MOD_PLAN A44: `top_live` (device-visible, e.g. a mapped host word; null = off) replaces `top` with the value it holds when the
+/// kernel runs, so a captured graph follows a rank guard the host changes between windows (STRATA_BANDIT=top).
 /// width a multiple of 4, both pointers 16-byte aligned.  Graph-capturable.
 void copy_rows_by_weight(float* dst, const float* src, int64_t rows, int64_t width, const int32_t* hit_rows,
-                         const int32_t* count, const float* w, float heavy, bool take_heavy, void* stream, int k = 0, int top = 0);
+                         const int32_t* count, const float* w, float heavy, bool take_heavy, void* stream, int k = 0, int top = 0,
+                         const int32_t* top_live = nullptr);
 
 /// Rows of the S2/S4/S8 embedding for T token ids read from DEVICE memory; out (T, n).  Bitwise `embedding_gather`.
 void embedding_gather_dev(const uint8_t* codes, const float* scales, const float* offsets, const int32_t* tokens,

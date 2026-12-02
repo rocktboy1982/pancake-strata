@@ -849,6 +849,9 @@ private:
     float defer_heavy_ = 0.0f;             ///< the weight in use; 0: no split
     bool defer_below_given_ = false;       ///< STRATA_VERIFY_DEFER_CPU_BELOW was set (the start-up line says so)
     uint32_t* h_pflag_ = nullptr; uint32_t* m_pflag_ = nullptr;   ///< the pool has written the heavy CPU rows (partial flag)
+    // MOD_PLAN A44 (STRATA_BANDIT=top with STRATA_VERIFY_DEFER_CPU_TOP and the heavy split): the window's rank guard, staged by
+    // stage_inputs (defer_top_now()) and read by the graph's copy_rows_by_weight at run time; null otherwise
+    int32_t* h_top_ = nullptr; int32_t* m_top_ = nullptr;
     static void raise_partial(void* ctx);  ///< the pool's partial hook
     bool heavy_layer(int T, int64_t l) const;   ///< post(l) waits for the partial flag (the host's side of record_window's `heavy && deferred(l)`)
     bool defer_ok(int T, std::string* why) const;   ///< the T-token window may be captured with deferral
