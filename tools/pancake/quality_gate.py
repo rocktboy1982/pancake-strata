@@ -63,7 +63,17 @@ def near_tie_columns(ref, cand, margin=NEAR_TIE_MARGIN, agree_pct=NEAR_TIE_AGREE
     agree = 100.0 * (tokens - diffs) / tokens if tokens else 0.0
     return {"tokens": tokens, "differences": diffs, "near_ties": near, "not_near_ties": diffs - near,
             "top1_agreement_pct": round(agree, 3), "margin": margin,
-            "gate": "PASS" if tokens and agree >= agree_pct and diffs == near else "FAIL"}
+            "gate": "PASS" if tokens and agree >= agree_pct and diffs == near else "FAIL",
+            "advisory": True}    # the field `gate` stays for compatibility; it is NOT a verdict (T-1180: stock against stock fails it)
+
+
+def near_tie_line(nt, stock_vs_stock=None):
+    """The printed near-tie line.  The column is ADVISORY: stock b against stock a already fails it (98.587%, 16 of 133
+    differences outside near-ties, T-1180), so it is never a verdict (AGENTS.md rule: PASS = rate rule and event rule).
+    `stock_vs_stock` (the same column for the two stock scorings) goes on the same line when it exists."""
+    ref = f", stock-vs-stock {stock_vs_stock['top1_agreement_pct']}%" if stock_vs_stock else ""
+    return (f"near-tie: top-1 agreement {nt['top1_agreement_pct']}%{ref}: ADVISORY (not a verdict; AGENTS.md rule: PASS = rate rule and event rule); "
+            f"{nt['differences']} differences, {nt['near_ties']} near-ties (margin <= {nt['margin']}), gate field {nt['gate']}")
 
 
 # ------------------------------------------------------------------------------------------------ the set (pure)
@@ -255,9 +265,11 @@ def main():
             sys.path.insert(0, str((ROOT / FORCE_CHECK).parent))
             import force_check  # noqa: E402
             nt = near_tie_columns(force_check.load_arm(stock[0]), force_check.load_arm(tsv[arm][0]))
+            ss = near_tie_columns(force_check.load_arm(stock[0]), force_check.load_arm(stock[1])) if len(stock) >= 2 else None
+            if ss:
+                nt["stock_vs_stock"] = ss
             json.dump(nt, open(out / f"{arm}.neartie.json", "w"), indent=1)
-            print(f"    near-tie: top-1 agreement {nt['top1_agreement_pct']}%, {nt['differences']} differences, "
-                  f"{nt['near_ties']} near-ties (margin <= {nt['margin']}): {nt['gate']}", flush=True)
+            print("    " + near_tie_line(nt, ss), flush=True)
     json.dump(verdicts, open(out / "verdicts.json", "w"), indent=1)
     return 0
 
