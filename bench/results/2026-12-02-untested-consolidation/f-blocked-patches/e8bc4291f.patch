@@ -1,0 +1,515 @@
+From e8bc4291fa5c63ff3d7d2a03a4802d6601b944c3 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 21:09:58 +0200
+Subject: [PATCH] [Engine] Port android-imdad caa9b00115:
+ STRATA_DMA_FLAG_WRITE, STRATA_PCIE_FORK, STRATA_ADAPT_COPY2,
+ STRATA_ADAPT_LAYERWAIT (opt-in)
+
+Four default-off switches from android-imdad/Strata-7900xtx caa9b00115 (LEADS.md), each read once
+(static cached) and enabled only on =1; the unset path is unchanged.
+
+- STRATA_DMA_FLAG_WRITE (HIP; verify.cpp): with PCIe copies queued, raise_flag_b_ordered has the copy
+  stream write flag B with hipStreamWriteValue32 instead of a host function (same stream position,
+  same values). A failed write falls back to the host function. release_gpu_waits re-stores
+  UINT32_MAX after its drain; stage_inputs / stage_batch sync a still-queued copy stream first.
+- STRATA_PCIE_FORK (verify.cpp/.hpp): a layer's PCIe pass (flag-B wait + PCIe groups) runs on its own
+  stream, forked after the plan copy and joined before anything reads hit_out. Native layouts,
+  plain flag-B wait only (no device plan, PCIe balance, mapped staging copy, profile, --pcie-frac 0).
+- STRATA_ADAPT_COPY2 (generate.cpp, serve adaptive tier): every second swap copy goes on a second
+  stream; adapt_stream waits for it before adapt_ev. Not with STRATA_ADAPT_OVERLAP, layer split,
+  batched copies or resident RAM mode.
+- STRATA_ADAPT_LAYERWAIT (generate.cpp): a round's copies in layer order with a per-layer event; the
+  next decode window takes the swaps without waiting and the pool waits for a layer's event before
+  planning it (Drive::layer_wait). Serial single-GPU decode only (conditions in the code).
+
+STRATA_ROUTE_PUB and STRATA_WAIT_COMBINE are not ported: our tree already has their mechanisms
+(STRATA_ROUTE_PUBLISH + STRATA_ROUTE_FAST; STRATA_COMBINE_CPU + STRATA_WAIT_FUSE). All four new
+names classified Speed in conversation_disk_env.def. Not compiled here (Windows, no ROCm).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/verify.hpp     |   6 ++
+ src/core/conversation_disk_env.def |   4 +
+ src/core/verify.cpp                |  88 ++++++++++++++++++--
+ src/program/generate.cpp           | 129 ++++++++++++++++++++++++++++-
+ 4 files changed, 219 insertions(+), 8 deletions(-)
+
+diff --git a/include/strata/core/verify.hpp b/include/strata/core/verify.hpp
+index 3c727a400..9236bf342 100644
+--- a/include/strata/core/verify.hpp
++++ b/include/strata/core/verify.hpp
+@@ -376,6 +376,8 @@ public:
+     void set_lookahead_out(int32_t* out, int64_t stride) { la_out_ = out; la_stride_ = stride; }
+     /// 0.1.43: the adaptive tier's overlap gate (see AdaptGate).  Refused (false) with the device-planned layers (E-6),
+     /// which never ask the host.  The pointer must outlive the verifier's windows.
++    /// E-6: the resident-only layers are planned on the device (STRATA_VERIFY_DEVICE_PLAN; STRATA_ADAPT_LAYERWAIT reads it)
++    bool device_planned() const { return device_plan_; }
+     bool set_adapt_gate(AdaptGate* g) {
+         if (g != nullptr && device_plan_) return false;
+         adapt_gate_ = g;
+@@ -683,6 +685,10 @@ private:
+     cudaStream_t cs_ = nullptr;
+     cudaStream_t sh_cs_ = nullptr;
+     cudaEvent_t ev_fork_ = nullptr, ev_join_ = nullptr;
++    // STRATA_PCIE_FORK (android-imdad caa9b00115): a layer's PCIe pass (flag B, then its experts) on its own stream,
++    // forked once the plan is copied and joined before the hit add / combine (null: not created, the switch is off)
++    cudaStream_t pf_cs_ = nullptr;
++    cudaEvent_t ev_pplan_ = nullptr, ev_pjoin_ = nullptr;
+     // item 47 (STRATA_IC_WARM_MB): the next layer's pre-doorbell weights read on warm_ during the CPU wait
+     cudaStream_t warm_ = nullptr;
+     cudaEvent_t warm_fork_ = nullptr, warm_join_ = nullptr;
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index aaf83277d..ef14228bb 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -279,6 +279,7 @@ STRATA_ENV("STRATA_ADAPT_ASYNC_BATCH", Speed, "placement/tiering of experts (sam
+ STRATA_ENV("STRATA_ADAPT_ASYNC_WAIT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_CALLBACK_WARMUP", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_CHECKRES", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_ADAPT_COPY2", Speed, "copy batching: the swaps' copies over two streams, the same bytes into the same slots (android-imdad caa9b00115)")
+ STRATA_ENV("STRATA_ADAPT_EVICT_SYNC", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_FETCH", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_FETCH_MARGIN", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+@@ -286,6 +287,7 @@ STRATA_ENV("STRATA_ADAPT_FETCH_MIN", Speed, "placement/tiering of experts (same
+ STRATA_ENV("STRATA_ADAPT_JOB_CPU", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_KMISS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_LAG", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_ADAPT_LAYERWAIT", Speed, "bitwise: the same swaps from the same bytes, only when the pool waits for their copies (android-imdad caa9b00115)")
+ STRATA_ENV("STRATA_ADAPT_NOWAIT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_OVERLAP", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_OVERLAP_RESIDENT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+@@ -376,6 +378,7 @@ STRATA_ENV("STRATA_DF_QB_Q4", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DISCO", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_DISJOINT_ADAPT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_DMA_BATCH", Speed, "copy batching")
++STRATA_ENV("STRATA_DMA_FLAG_WRITE", Speed, "graph/stream/doorbell plumbing: flag B written by the copy stream, same values in stream order (android-imdad caa9b00115)")
+ STRATA_ENV("STRATA_DOMAIN_PROFILES", Speed, "expert seeding (placement)")
+ STRATA_ENV("STRATA_DOORBELL_STORE", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DOWN_WS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+@@ -547,6 +550,7 @@ STRATA_ENV("STRATA_PA_V1_PREFETCH", Speed, "bitwise: documented (docs/README/cod
+ STRATA_ENV("STRATA_PCIE_AUTO_CANON", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_PCIE_AUTO_SPLIT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_PCIE_BALANCE", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_PCIE_FORK", Speed, "graph/stream/doorbell plumbing: the PCIe pass on a side stream, the same kernels on the same inputs (android-imdad caa9b00115)")
+ STRATA_ENV("STRATA_PCIE_FRAC_DEFAULT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_PCIE_K_RULE", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_PCIE_MIN1", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index a31e548d2..c9370525f 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -320,7 +320,21 @@ bool env_on(const char* name) {
+ #if defined(STRATA_USE_HIP)
+ const bool g_coherent = env_on("STRATA_VERIFY_COHERENT");
+ const bool g_doorbell_store = env_on("STRATA_DOORBELL_STORE");
++// STRATA_DMA_FLAG_WRITE=1 (opt-in; after android-imdad caa9b00115, LEADS.md): the copy stream writes flag B itself
++// (hipStreamWriteValue32) once a layer's PCIe uploads have landed, instead of a host function the HIP runtime wakes a
++// thread for.  The same mapped flag, the same values, in the same stream order; only when the GPU sees it changes.
++bool dma_flag_write_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_DMA_FLAG_WRITE"); return v != nullptr && v[0] == '1'; }();
++    return on;
++}
+ #endif
++// STRATA_PCIE_FORK=1 (opt-in; after android-imdad caa9b00115, LEADS.md): a layer's PCIe pass (the wait for flag B and
++// the PCIe groups' experts) on a side stream forked once the plan is copied and joined before the hit add / combine,
++// beside the VRAM groups.  It writes only its own entries' scratch and rows: the same kernels on the same inputs.
++bool pcie_fork_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_PCIE_FORK"); return v != nullptr && v[0] == '1'; }();
++    return on;
++}
+ const bool g_trace = env_on("STRATA_VERIFY_TRACE");
+ // STRATA_LAUNCH_PROBE (STRIX-TDR): process start, and the first windows' launch timing
+ const Clock::time_point g_proc_t0 = Clock::now();
+@@ -631,6 +645,11 @@ bool Verifier::release_gpu_waits(int timeout_ms) {
+             std::this_thread::sleep_for(std::chrono::milliseconds(1));
+         }
+     }
++#if defined(STRATA_USE_HIP)
++    // STRATA_DMA_FLAG_WRITE: a stream write is a plain store, so one that landed during the drain may have lowered flag
++    // B below UINT32_MAX; copy_ is drained now, so the release store stays
++    if (dma_flag_write_on() && h_flagB_ != nullptr) *(volatile uint32_t*) h_flagB_ = UINT32_MAX;
++#endif
+     trace_ev("RELEASE-DRAINED", -1, -1, (int64_t) ms_since(t0));   // aux: ms the GPU took to finish once released
+     return true;
+ }
+@@ -720,6 +739,7 @@ Verifier::~Verifier() {
+     }
+     if (cs_) cudaStreamSynchronize(cs_);
+     if (sh_cs_) cudaStreamSynchronize(sh_cs_);
++    if (pf_cs_) cudaStreamSynchronize(pf_cs_);   // STRATA_PCIE_FORK
+     for (auto& row : exec_)
+         for (auto& e : row)
+             if (e) cudaGraphExecDestroy(e);
+@@ -752,6 +772,9 @@ Verifier::~Verifier() {
+     if (slot_hist_d_) cudaFree(slot_hist_d_);
+     if (cs_ && cs_ != ext_stream_) cudaStreamDestroy(cs_);   // set_stream: the stage's stream, shared, not ours
+     if (sh_cs_) cudaStreamDestroy(sh_cs_);
++    if (pf_cs_) cudaStreamDestroy(pf_cs_);   // STRATA_PCIE_FORK
++    for (cudaEvent_t e : {ev_pplan_, ev_pjoin_})
++        if (e) cudaEventDestroy(e);
+     if (copy_) { cudaStreamSynchronize(copy_); cudaStreamDestroy(copy_); }
+     if (side_) cudaStreamDestroy(side_);
+     if (side2_) cudaStreamDestroy(side2_);
+@@ -1401,6 +1424,15 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         err = "verify: event create failed";
+         return false;
+     }
++    // STRATA_PCIE_FORK=1: the PCIe pass's stream and events (a failure leaves the pass on cs, as without the switch)
++    if (pcie_fork_on() && pf_cs_ == nullptr &&
++        (make_stream(&pf_cs_) != cudaSuccess ||
++         cudaEventCreateWithFlags(&ev_pplan_, cudaEventDisableTiming) != cudaSuccess ||
++         cudaEventCreateWithFlags(&ev_pjoin_, cudaEventDisableTiming) != cudaSuccess)) {
++        (void) cudaGetLastError();
++        if (pf_cs_) cudaStreamDestroy(pf_cs_);
++        pf_cs_ = nullptr;
++    }
+     {   // STRATA_DF_BRANCH=1 (opt-in): the mixer's side branches.  Off by default: on Linux (open modules, GSP) a
+         // stage's window with the branches stopped inside its graph when an NVML query (nvidia-smi) came between
+         // requests (2x RTX 3090 and 2x RTX 2080 Ti, #905); never seen on Windows.  0 / unset: one stream, as before
+@@ -2798,8 +2830,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+         // `gy`: the native launch's groups side by side (0: cap, one block row per possible group).
+         // `vram`: the groups point into this GPU's expert slots - a layer STRATA_EXPERT_NIBBLE converted holds its
+         // gate/up there as 4-bit codes (expert_nibble.hpp); the PCIe share's blobs (host memory, staging) never do.
++        // `gst`: the stream (null: cs; STRATA_PCIE_FORK's PCIe pass passes pf_cs_)
+         auto grouped = [&](const unsigned long long* gp, const int32_t* gs, const int32_t* gn, int64_t gy, float* dst_buf,
+-                           bool vram) {
++                           bool vram, cudaStream_t gst = nullptr) {
++            const cudaStream_t gcs = gst != nullptr ? gst : cs;
+             if (lay.native) {
+                 // the layer's GGUF formats (i-quant gate/up, Q2_0 / IQ4_NL down)
+                 const auto& f = lay.fmt[(size_t) l];
+@@ -2813,12 +2847,18 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+ #endif
+                 if (f.had_d) { L.had_block = f.had_block; L.d_signs = had_sh_; }   // APR: h is rotated in there
+                 native_expert_grouped(L, gp, gs, gn, p_dst, p_tok, cap, cap,
+-                                      nat_xq_ + (size_t) tb * (N / 32) * 36, hit_scratch_, dst_buf, cs, gy);
++                                      nat_xq_ + (size_t) tb * (N / 32) * 36, hit_scratch_, dst_buf, gcs, gy);
+             } else {
+                 moe_grouped_s2_window(gp, gs, gn, p_dst, p_tok, cap, cap, hit_xq_ + (size_t) tb * (N / 32) * 34,
+-                                      hit_xs_ + (size_t) tb * (N / 32), hit_scratch_, dst_buf, cs, n);   // (a group holds <= n entries)
++                                      hit_xs_ + (size_t) tb * (N / 32), hit_scratch_, dst_buf, gcs, n);   // (a group holds <= n entries)
+             }
+         };
++        // STRATA_PCIE_FORK (android-imdad caa9b00115): the native layouts only (their scratch is per entry: the PCIe
++        // entries follow the VRAM ones), the plain flag-B wait only (not the device plan's, the balance's stamped one, the
++        // mapped mode's staging copy), no stage profile; never with --pcie-frac 0 (no PCIe pass at all)
++        const bool pcie_fork = pcie_fork_on() && pf_cs_ != nullptr && ev_pplan_ != nullptr && ev_pjoin_ != nullptr &&
++                               !pcie_off_ && !prof_on_ && !ar_on() && !device_plan_ && m_bal_ == nullptr &&
++                               sink_.pcie_mode != 2 && lay.native;
+         bool hits_in_combine = false;
+         if (ar_on()) {
+             strata::dispatch::note("experts layer: all-resident device plan, grouped experts straight into the parts (no doorbell, no CPU rows)");
+@@ -2853,9 +2893,16 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 }
+             }
+             stamp(l, 19, grp);
++            if (pcie_fork) {   // STRATA_PCIE_FORK: the PCIe pass forks off here: it needs the plan copy, nothing of the VRAM groups
++                cudaEventRecord(ev_pplan_, cs);
++                cudaStreamWaitEvent(pf_cs_, ev_pplan_, 0);
++                wait_flag_ge(m_flagB_, ring, pf_cs_);              // the PCIe share is in staging (DMA) or mapped
++                grouped(p_ptr2, p_start2, p_counts + 2, kPcieGroupRows, hit_out, false, pf_cs_);
++                cudaEventRecord(ev_pjoin_, pf_cs_);
++            }
+             grouped(p_ptr, p_start, p_counts, 0, hit_out, true);
+             stamp(l, 20, grp);
+-            if (!pcie_off_) {   // with --pcie-frac 0 there is never a PCIe share: no flag-B wait, no empty launches
++            if (!pcie_off_ && !pcie_fork) {   // with --pcie-frac 0 there is never a PCIe share: no flag-B wait, no empty launches
+             if (device_plan_) wait_flag_ge_or(m_flagB_, ring, skip_ + grp, cs);
+             else if (m_bal_ != nullptr)   // set_pcie_balance: the PCIe part starts
+                 wait_flag_ge_stamped(m_flagB_, ring, m_bal_ + ((l - lb_) * 2 + grp) * 4 + 1, nullptr, cs);
+@@ -2871,7 +2918,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             stamp(l, 21, grp);
+             // the PCIe share is pcie_frac of the misses: a few groups when the cache is cold, usually none (always none at
+             // pcie_frac 0), so its launch is kPcieGroupRows block rows striding over the groups, not cap of them
+-            if (!pcie_off_) grouped(p_ptr2, p_start2, p_counts + 2, kPcieGroupRows, hit_out, false);
++            if (!pcie_off_ && !pcie_fork) grouped(p_ptr2, p_start2, p_counts + 2, kPcieGroupRows, hit_out, false);
+             stamp(l, 22, grp);
+             // STRATA_VERIFY_DEFER_CPU: no wait, no CPU rows now (late_add adds them later): zeros, plus the hits
+             if (deferred(l)) {
+@@ -2913,6 +2960,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 else
+                     copy_from_mapped(parts_out, m_ymiss_ + (size_t) tb * K * N, (int64_t) n * K * N, cs);
+             }
++            // STRATA_PCIE_FORK: the PCIe groups' rows (hit_out) are joined before anything reads hit_out (the hit add or the
++            // combine below); the CPU-row wait and copy above ran beside the pass
++            if (pcie_fork) cudaStreamWaitEvent(cs, ev_pjoin_, 0);
+             // 143-amdk: the add of the GPU's hit rows is done by the combine that follows (one launch fewer);
+             // STRATA_COMBINE_CPU (Strata-rdna3): the fused CPU-row combine below reads the hit rows itself
+             hits_in_combine = !cfuse_on(n) && fuse_hits_on() && !prof_on_ && !remote_opt_ && !sg_gated_[grp] && dec_batch && n > 1 &&
+@@ -3643,6 +3693,14 @@ void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
+     *(volatile uint32_t*) h_seq_ = 0;
+     *(volatile uint32_t*) h_flag_ = 0;
+     *(volatile uint32_t*) h_flagA_ = 0;
++#if defined(STRATA_USE_HIP)
++    // STRATA_DMA_FLAG_WRITE: a stream write of an earlier window still queued (a window that ended early) must land
++    // before the reset, not after it
++    if (dma_flag_write_on() && copy_used_ && copy_ != nullptr) {
++        cudaStreamSynchronize(copy_);
++        copy_used_ = false;
++    }
++#endif
+     *(volatile uint32_t*) h_flagB_ = 0;
+     // the overlapped split: the next stage's graph is launched after this, and must see THIS window's raise
+     if (hflag_out_h_ != nullptr) *(volatile uint32_t*) hflag_out_h_ = 0;
+@@ -4383,6 +4441,18 @@ void Verifier::raise_flag(uint32_t* flag, uint32_t value) { strata::core::flag_r
+ // rises and the graph waits for "flag B >= layer + 1", so raising it on the spot for a layer with nothing to copy
+ // releases an earlier layer (or the other token group of a split window) whose uploads are still in flight.
+ void Verifier::raise_flag_b_ordered(uint32_t want) {
++#if defined(STRATA_USE_HIP)
++    // STRATA_DMA_FLAG_WRITE (android-imdad caa9b00115): with copies queued, the copy stream writes the flag itself
++    // instead of running a host function - the same place in stream order, so it still lands after every copy queued
++    // before it.  A stream write is a plain store, not flag_raise_max: every raise of this window after the first
++    // queued copy goes through the stream (copy_used_ stays set until copy_ is synchronized), so the values land in
++    // issue order and none lowers the flag; release_gpu_waits stores UINT32_MAX again after its drain.  Nothing queued:
++    // the direct raise below, as before.  A failed write falls back to the host function.
++    if (dma_flag_write_on() && copy_used_ && copy_ != nullptr && m_flagB_ != nullptr) {
++        if (hipStreamWriteValue32(copy_, (void*) m_flagB_, want, 0) == hipSuccess) return;
++        (void) hipGetLastError();   // (the host function below)
++    }
++#endif
+     FlagSet& fs = flag_sets_[(want - 1) % (sizeof flag_sets_ / sizeof flag_sets_[0])];
+     const cudaError_t e = strata::core::raise_flag_b_ordered(copy_used_, copy_, &fs, h_flagB_, want);
+     if (e != cudaSuccess) {
+@@ -5308,6 +5378,14 @@ bool Verifier::stage_batch(const int* rows, int S, int hbase, const int32_t* tok
+     *(volatile uint32_t*) h_seq_ = 0;
+     *(volatile uint32_t*) h_flag_ = 0;
+     *(volatile uint32_t*) h_flagA_ = 0;
++#if defined(STRATA_USE_HIP)
++    // STRATA_DMA_FLAG_WRITE: a stream write of an earlier window still queued (a window that ended early) must land
++    // before the reset, not after it
++    if (dma_flag_write_on() && copy_used_ && copy_ != nullptr) {
++        cudaStreamSynchronize(copy_);
++        copy_used_ = false;
++    }
++#endif
+     *(volatile uint32_t*) h_flagB_ = 0;
+     std::atomic_thread_fence(std::memory_order_seq_cst);
+     last_t_ = S;
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 40da027c3..2ebc65823 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -1432,6 +1432,10 @@ struct Drive {
+     strata::core::ExpertDispatch d;
+     double cpu_ms = 0;
+     int64_t calls = 0;
++    /// STRATA_ADAPT_LAYERWAIT (android-imdad caa9b00115): per layer, the adaptive tier's copy event the pool waits for
++    /// before it plans that layer (null: none; empty unless the switch is on)
++    std::vector<cudaEvent_t> layer_wait;
++    double layer_wait_ms = 0;   ///< the time those waits blocked (STRATA_DECODE_TIMING)
+     /// THE ROUTING TRACE, which is P0.S8 and a stated prerequisite of Phase 3.  `drive_pool` is called once
+     /// per layer from the main loop - the workers live inside `expert_pool_dispatch` - so a single FILE* here
+     /// needs no locking.  `d.layers` is the CURRENT layer on entry (the adapter increments it as it walks the
+@@ -1473,6 +1477,13 @@ void drive_pool_multi_impl(void* user, const float* x_f, const int32_t* ids, int
+                            int64_t layer, strata::kernels::cpu::NativeArithmetic arithmetic) {
+     Drive* t = (Drive*) user;
+     t->d.layers = layer;
++    // STRATA_ADAPT_LAYERWAIT: this layer's swapped-in experts are planned for the GPU only once their copies landed
++    if (layer >= 0 && (size_t) layer < t->layer_wait.size() && t->layer_wait[(size_t) layer] != nullptr) {
++        const Clock::time_point w0 = Clock::now();
++        cudaEventSynchronize(t->layer_wait[(size_t) layer]);
++        t->layer_wait[(size_t) layer] = nullptr;
++        t->layer_wait_ms += std::chrono::duration<double, std::milli>(Clock::now() - w0).count();
++    }
+     const Clock::time_point a = Clock::now();
+     strata::core::expert_pool_dispatch_multi(t->d, x_f, ids, n_tok, k, out, arithmetic);
+     t->cpu_ms += std::chrono::duration<double, std::milli>(Clock::now() - a).count();
+@@ -13818,6 +13829,35 @@ int main(int argc, char** argv) {
+         std::vector<void*> pin_live;   // the swaps' locked arena pages (pin_blob), unlocked once they have landed
+         cudaEvent_t adapt_ev = nullptr;
+         cudaEventCreateWithFlags(&adapt_ev, cudaEventDisableTiming);
++        // STRATA_ADAPT_COPY2=1 (opt-in; after android-imdad caa9b00115, LEADS.md): a round's copies alternate over two
++        // streams - the card's two DMA engines, as the prompt path's STRATA_PF_COPY2 - and adapt_stream waits for the
++        // second before adapt_ev, so every wait on adapt_ev covers both.  The same bytes into the same slots; only the
++        // copies' timing changes (bitwise).  Not with STRATA_ADAPT_OVERLAP's per-layer landing signals (they ride on
++        // adapt_stream), batched copies, a layer split, or the resident RAM mode's copies back (they share adapt_stream).
++        static const bool adapt_copy2_on = [] { const char* v = std::getenv("STRATA_ADAPT_COPY2"); return v != nullptr && v[0] == '1'; }();
++        cudaStream_t adapt_stream2 = nullptr;
++        cudaEvent_t adapt_ev2 = nullptr;
++        if (adapt_copy2_on && (cudaStreamCreateWithFlags(&adapt_stream2, cudaStreamNonBlocking) != cudaSuccess ||
++                               cudaEventCreateWithFlags(&adapt_ev2, cudaEventDisableTiming) != cudaSuccess)) {
++            (void) cudaGetLastError();
++            adapt_stream2 = nullptr;
++        }
++        // STRATA_ADAPT_LAYERWAIT=1 (opt-in; after android-imdad caa9b00115, LEADS.md; default: the window waits for every
++        // copy of the round first, #463): a round's copies go out in layer order with an event after each layer's last
++        // one; the next window takes the swapped-in experts into the residency tables at its start, as before, without
++        // waiting for the copies, and the pool waits for a layer's event before it plans that layer - the GPU reads a
++        // swapped-in expert's slot only through that plan.  The same window computes each swapped-in expert on the GPU
++        // from the same bytes, so the output is unchanged (bitwise); the copies run under the window's first layers.  The
++        // serial single-GPU decode loop only: no peer / remote tier, no layer split, no batch or pipelined windows, no
++        // STRATA_ADAPT_OVERLAP (its own per-layer gate), unbatched unpinned copies, the whole expert set in RAM, no
++        // device-planned layers, no lagging tier (STRATA_ADAPT_LAG / _NOWAIT / _FETCH / the eviction sync).
++        static const bool layer_wait_on = [] { const char* v = std::getenv("STRATA_ADAPT_LAYERWAIT"); return v != nullptr && v[0] == '1'; }();
++        std::vector<cudaEvent_t> layer_ev((size_t) g.n_layers, nullptr);
++        std::vector<uint8_t> layer_has((size_t) g.n_layers, 0);
++        bool round_layered = false;               // the pending round's copies carry per-layer events
++        std::vector<int32_t> deferred_release;    // swapped-in experts whose RAM is released once the round has landed
++        bool deferred_finalize = false;
++        if (layer_wait_on) drive.layer_wait.assign((size_t) g.n_layers, nullptr);
+         // 0.1.43 STRATA_ADAPT_OVERLAP=1 (adapt_overlap above): the single-GPU, plain-RAM-arena decode loop only
+         strata::core::AdaptGate agate;
+         bool aflipped = false;   // the pending swaps are in the tables and their copies may still be landing
+@@ -13902,7 +13942,26 @@ int main(int argc, char** argv) {
+             }
+             return r;
+         };
++        // STRATA_ADAPT_LAYERWAIT: a layered round's deferred work - every layer has waited for its copies by now (or the
++        // sync does it here): the RAM copies released, the in-flight marks cleared, no layer waits any more
++        auto finalize_layered = [&]() {
++            if (!deferred_finalize) return;
++            cudaEventSynchronize(adapt_ev);
++            src.commit_exchanges();
++            for (const int32_t i : deferred_release) {
++                srcp->release((int64_t) i / g.n_expert, (int64_t) i % g.n_expert);
++                if (!drive.d.in_flight.empty()) drive.d.in_flight[(size_t) i] = 0;
++            }
++            deferred_release.clear();
++            std::fill(drive.layer_wait.begin(), drive.layer_wait.end(), nullptr);
++            deferred_finalize = false;
++        };
+         auto apply_pending = [&](bool wait) {
++            finalize_layered();   // STRATA_ADAPT_LAYERWAIT (nothing to do when it is off)
++            if (round_layered) {   // (a layered round taken with the wait: its events are not used)
++                std::fill(layer_has.begin(), layer_has.end(), (uint8_t) 0);
++                round_layered = false;
++            }
+             if (peer.valid()) peer.apply_pending(wait);
+             if (pending.empty()) {
+                 // a round where only the peer swapped: its copies have landed (or, without the wait, are still in
+@@ -13941,6 +14000,28 @@ int main(int argc, char** argv) {
+                 drive.d.res_dirty_idx.clear();
+             }
+         };
++        // STRATA_ADAPT_LAYERWAIT: the pending (layered) round taken at a window's start without waiting for its copies;
++        // the pool waits per layer (drive.layer_wait), finalize_layered does the rest once the window is done
++        auto apply_pending_layered = [&]() {
++            finalize_layered();
++            if (pending.empty()) return;
++            for (const auto& [i, slot] : pending) {
++                host_res[(size_t) i] = slot;
++                deferred_release.push_back(i);
++            }
++            pending.clear();
++            pending_age = 0;
++            if (res_upload() == cudaSuccess) {   // (as apply_pending)
++                drive.d.res_dirty = false;
++                drive.d.res_dirty_idx.clear();
++            }
++            for (size_t l = 0; l < layer_has.size(); ++l) {
++                drive.layer_wait[l] = layer_has[l] ? layer_ev[l] : nullptr;
++                layer_has[l] = 0;
++            }
++            deferred_finalize = true;
++            round_layered = false;
++        };
+         // Where the tier does not wait for its copies (STRATA_ADAPT_NOWAIT=1, STRATA_ADAPT_LAG > 1), its evictions reach
+         // the device's tables before the next window: adapt() marks them non-resident at once, apply_pending uploads
+         // only when the round's copies land - a window or more later, and until then doorbell_publish_res skips the
+@@ -14113,6 +14194,16 @@ int main(int argc, char** argv) {
+                 agate.peer_has.assign((size_t) g.n_layers, 0);
+                 agate.peer_last = -1;
+             }
++            // STRATA_ADAPT_LAYERWAIT: the same swaps, issued layer by layer (the copies' order changes nothing else)
++            const bool layered = layer_wait_on && !aov && !multi_gpu && stages.empty() && !peer.valid() && !remote_opt &&
++                                 strata::core::dma_batch_mode() == 0 && !adapt_fence && !pin_blobs_on() &&
++                                 !src.complement_ready() && serial_windows && o.batch == 0 && !o.adapt_async &&
++                                 adapt_lag() == 1 && !adapt_nowait() && !drive.d.evict_sync && drive.d.fetch_admit == 0 &&
++                                 !ver.device_planned() && drive.layer_wait.size() == (size_t) g.n_layers &&
++                                 pending.empty();   // (an earlier round's copies would carry no layer event)
++            bool round_layered_bad = false;   // a layer's event could not be recorded
++            if (layered)
++                std::stable_sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.layer < b.layer; });
+             // the copies back read the cache of the card that owns each layer (see resident_stage_swaps)
+             auto home_of = [&](int64_t layer) -> SwapHome {
+                 const int stn = multi_gpu ? stage_of(layer) : 0;
+@@ -14152,6 +14243,11 @@ int main(int argc, char** argv) {
+             std::vector<void*> cp_dst;
+             std::vector<const void*> cp_src;
+             std::vector<size_t> cp_bytes;
++            // STRATA_ADAPT_COPY2: the main card's copies over two streams (see adapt_stream2)
++            const bool copy2 = adapt_stream2 != nullptr && !aov && !layered && !multi_gpu && stages.empty() && dma_mode == 0 &&
++                               !src.complement_ready();
++            size_t n_main = 0;
++            bool used2 = false;
+             for (size_t si = 0; si < swaps.size(); ++si) {
+                 const Swap& s = swaps[si];
+                 if (aov && (si == 0 || swaps[si - 1].layer != s.layer)) {
+@@ -14179,10 +14275,14 @@ int main(int argc, char** argv) {
+                     if (!drive.d.in_flight.empty()) drive.d.in_flight[in] = 1;   // STRATA_ADAPT_FETCH leaves it alone
+                     continue;
+                 }
++                cudaStream_t cst = gs ? gs->adapt_stream : adapt_stream;
++                if (!gs && copy2 && slot >= 0 && b != nullptr && (n_main++ & 1)) {   // STRATA_ADAPT_COPY2: every second copy
++                    cst = adapt_stream2;
++                    used2 = true;
++                }
+                 if (slot < 0 || b == nullptr ||
+                     adapt_copy_h2d(gs ? gs->cache.device_slot(slot) : xcache.device_slot(slot), b,
+-                                   (size_t) strata::kernels::cpu::expert_layout().blob_bytes(s.layer),
+-                                   gs ? gs->adapt_stream : adapt_stream) != cudaSuccess) {
++                                   (size_t) strata::kernels::cpu::expert_layout().blob_bytes(s.layer), cst) != cudaSuccess) {
+                     std::fprintf(stderr, "strata serve: adaptive swap copy failed (layer %d, slot %d, pinned %d): %s\n",
+                                  (int) s.layer, (int) slot, pin_live.empty() ? 0 : 1, cudaGetErrorString(cudaGetLastError()));
+                     return false;
+@@ -14192,6 +14292,15 @@ int main(int argc, char** argv) {
+                 host_res[out] = strata::core::kNotResident;   // evicted now: the CPU computes it meanwhile
+                 srcp->prefetch(s.layer, s.out);   // a file-backed arena released its pages: read them back ahead
+                 pending.emplace_back((int32_t) in, slot);      // resident once the copy has landed
++                if (layered && (si + 1 == swaps.size() || swaps[si + 1].layer != s.layer)) {   // STRATA_ADAPT_LAYERWAIT
++                    cudaEvent_t& ev = layer_ev[(size_t) s.layer];
++                    if (ev == nullptr && cudaEventCreateWithFlags(&ev, cudaEventDisableTiming) != cudaSuccess) {
++                        (void) cudaGetLastError();
++                        ev = nullptr;
++                    }
++                    if (ev != nullptr && cudaEventRecord(ev, adapt_stream) == cudaSuccess) layer_has[(size_t) s.layer] = 1;
++                    else round_layered_bad = true;   // (no event: the round is taken with the plain wait)
++                }
+                 if (aov && (si + 1 == swaps.size() || swaps[si + 1].layer != s.layer) &&
+                     (agate.hland != nullptr
+                          ? cudaMemcpyAsync((void*) agate.hland, agate.dvals + s.layer, 4, cudaMemcpyDeviceToHost, adapt_stream)
+@@ -14216,7 +14325,14 @@ int main(int argc, char** argv) {
+                              cudaGetErrorString(cudaGetLastError()));
+                 return false;
+             }
++            if (used2) {   // STRATA_ADAPT_COPY2: adapt_ev after both streams' copies
++                cudaEventRecord(adapt_ev2, adapt_stream2);
++                cudaStreamWaitEvent(adapt_stream, adapt_ev2, 0);
++            }
+             if (!swaps.empty()) cudaEventRecord(adapt_ev, adapt_stream);
++            // STRATA_ADAPT_LAYERWAIT: the round's copies carry their per-layer events (else the plain wait takes it)
++            round_layered = layered && !swaps.empty() && !round_layered_bad;
++            if (layered && !round_layered) std::fill(layer_has.begin(), layer_has.end(), (uint8_t) 0);
+             // #2188: hand the copies and their landing signals to the GPU now.  WDDM batches a stream's work until a
+             // driver call flushes it, and the verify window only spins on the pinned int (Linux submits at once: no-op)
+             if (aov && agate.hland != nullptr && !swaps.empty()) (void) cudaStreamQuery(adapt_stream);
+@@ -20487,7 +20603,10 @@ int main(int argc, char** argv) {
+                         agate.active.store(true, std::memory_order_release);
+                     }
+                 }
+-                else if (pending.empty() || ++pending_age >= adapt_lag()) apply_pending(true);
++                else if (pending.empty() || ++pending_age >= adapt_lag()) {
++                    if (round_layered && adapt_lag() == 1) apply_pending_layered();   // STRATA_ADAPT_LAYERWAIT: no wait here
++                    else apply_pending(true);
++                }
+                 // STRATA_RAM_ADAPT=<n> (opt-in, the resident RAM mode on one GPU): the RAM copy is chosen once, at
+                 // start, so an expert it does not hold is read from the file every time the conversation routes to
+                 // it.  With this, before a window and while no adaptive round is in flight, up to n experts the windows
+@@ -20683,6 +20802,7 @@ int main(int argc, char** argv) {
+                     return 1;
+                 }
+                 if (aflipped) apply_pending(true);   // 0.1.43: every layer's copies were waited for in the window; the bookkeeping now
++                finalize_layered();   // STRATA_ADAPT_LAYERWAIT: every layer has waited for its copies in this window
+                 // Diagnostics (as in generate): STRATA_DUMP_FIRST_LOGITS=<path> writes the logits of each request's first
+                 // window to <path>.<n>, so the prompt paths (a peer card's share, a split) can be compared by KL
+                 if (first_window) {
+@@ -21057,6 +21177,9 @@ int main(int argc, char** argv) {
+                 if (aov)
+                     std::fprintf(stderr, "strata decode adapt overlap: %lld windows took swaps still landing, a layer waited %.2f ms in all so far\n",
+                                  (long long) aov_flips, ver.ms_gate);
++                if (layer_wait_on)   // STRATA_ADAPT_LAYERWAIT: the pool's per-layer waits for the swaps' copies, so far
++                    std::fprintf(stderr, "strata decode adapt layer wait: the pool waited %.2f ms in all so far\n",
++                                 drive.layer_wait_ms);
+                 for (int st = 0; st < n_stages; ++st) {   // every stage's GPU profile, not only the first card's
+                     const std::string pr = stage_ver(st).profile_report();
+                     if (pr.empty()) continue;
