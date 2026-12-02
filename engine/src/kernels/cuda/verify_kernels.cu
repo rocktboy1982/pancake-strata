@@ -7,6 +7,7 @@
 #include "strata/core/geometry.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm120_series.hpp"
+#include "strata/core/switch_report.hpp"   // group E3: the once-only "strata switch:" lines
 #define STRATA_Q81_FASTMATH_DIV 1   // #3948: the q8_1 stores divide as native_mmvq.cu (--use_fast_math) does, see q8_1_finite.hpp
 #include "strata/kernels/q8_1_finite.hpp"   // #606: q8_1_ds
 #include "strata/kernels/window_start.hpp"  // KVA: the draft layer's window floor
@@ -757,11 +758,24 @@ __global__ void force_token_kernel(int32_t* tok, const int32_t* force, int j) {
 
 }  // namespace
 
+// STRATA_FETCH_BLOCKS=N (opt-in, bitwise; unimatrix099/Strata d0c8d6c3e2, LEADS.md FK-26): the PCIe share's copy kernels
+// (fetch_blobs, wait_fetch_blobs) launch N blocks instead of 48 x 8 = 384.  Author, 2x RX 7900 XTX: an empty 384 x 256
+// launch costs 14-16 us on gfx1100 (352 or fewer: 2.7-3.0 us) and the share is nearly always empty; 96 blocks decode +6%,
+// same text.  The kernels are grid-stride loops: the same bytes land for any N.  Unset / out of 1..1024: 384, as before.
+static unsigned fetch_grid_blocks() {
+    static const unsigned n = [] {
+        const char* v = std::getenv("STRATA_FETCH_BLOCKS");
+        const int x = v != nullptr ? std::atoi(v) : 0;
+        return x >= 1 && x <= 1024 ? (unsigned) x : 48u * 8u;
+    }();
+    return n;
+}
+
 void fetch_blobs(const unsigned long long* src, const int32_t* n, uint8_t* dst, int64_t blob_bytes, int cap, void* stream,
                  const unsigned long long* dst2) {
     if (cap <= 0) return;
     if (blob_bytes % 16 != 0) { std::fprintf(stderr, "fetch_blobs: blob size must be a multiple of 16\n"); std::exit(1); }
-    fetch_blobs_kernel<<<48 * 8, 256, 0, (cudaStream_t) stream>>>(src, n, (uint4*) dst, (long long) (blob_bytes / 16), dst2);
+    fetch_blobs_kernel<<<fetch_grid_blocks(), 256, 0, (cudaStream_t) stream>>>(src, n, (uint4*) dst, (long long) (blob_bytes / 16), dst2);
     check("fetch_blobs");
 }
 void fetch_blobs(const unsigned long long* src, const int32_t* n, uint8_t* dst, int64_t blob_bytes, int cap, void* stream) {
@@ -1486,10 +1500,58 @@ __global__ void wait_flag_copy_i32_kernel(const volatile uint32_t* flag, uint32_
     __threadfence_system();   // every wave's acquire, not only the spinning thread's
     for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
 }
+// STRATA_WAIT_COPY256=1 (group E3 hand-port of F21, fork android-imdad/Strata-7900xtx caa9b00115; opt-in, default off): the same wait as
+// wait_flag_copy_i32_kernel, then 16-byte reads where both pointers allow (else the 4-byte loop); a word tail (n % 4) is copied one word per
+// thread.  Launched with 256 threads: a 16-row window's plan (1,320 words) is 330 int4 reads, two rounds over PCIe instead of 11 dependent
+// 4-byte rounds.  The 16-byte reads are plain loads, so every wave makes its own system-scope acquire after the barrier: no wave reads a plan
+// word from a cache line older than the flag.  Used by both plan copies (wait_flag_copy_i32 and wait_copy_i32_from_mapped).
+__global__ void wait_copy_i32_wide_kernel(const volatile uint32_t* flag, uint32_t value, int32_t* __restrict__ dst,
+                                          const volatile int32_t* src, int n) {
+    if (threadIdx.x == 0) {
+#if defined(__HIPCC__) && defined(_WIN32)
+        constexpr unsigned long long kWddmTdrEscapeNs = 1'200'000'000ull;   // as wait_flag_ge_kernel
+        const unsigned long long t0 = strata_now_ns();
+        uint32_t iter = 0;
+        while (*flag < value) {
+            strata_spin_pause();
+            if ((++iter & 255u) == 0u && strata_now_ns() - t0 > kWddmTdrEscapeNs) break;
+        }
+#else
+        while (*flag < value) strata_spin_pause();
+#endif
+        __threadfence_system();
+    }
+    __syncthreads();
+    __threadfence_system();
+    if (((reinterpret_cast<uintptr_t>(dst) | reinterpret_cast<uintptr_t>(src)) & 15) == 0) {
+        const int n4 = n >> 2;
+        const int4* s4 = reinterpret_cast<const int4*>(const_cast<const int32_t*>(src));
+        int4* d4 = reinterpret_cast<int4*>(dst);
+        for (int i = threadIdx.x; i < n4; i += blockDim.x) d4[i] = s4[i];
+        for (int i = 4 * n4 + threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
+        return;
+    }
+    for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
+}
+// STRATA_WAIT_COPY256=1 (opt-in, read once): plans of more than 512 words go through wait_copy_i32_wide_kernel.  The log says once whether it acted
+// (an invisible switch is how the copy256 arms of specs 18/23 measured nothing on the old line).
+bool wait_copy_wide(int64_t n) {
+    static const bool on = [] { const char* v = std::getenv("STRATA_WAIT_COPY256"); return v != nullptr && v[0] == '1'; }();
+    const bool wide = on && n > 512;
+    if (wide)
+        switch_report::acted(switch_report::wait_copy256, "plans of %lld words use the 256-thread wide copy", (long long) n);
+    else if (on)
+        switch_report::will_not_act(switch_report::wait_copy256, "a plan of %lld words (it takes plans of more than 512)", (long long) n);
+    return wide;
+}
 }  // namespace
 
 void wait_flag_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n, void* stream) {
-    wait_flag_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, (const volatile int32_t*) src, (int) n);
+    // STRATA_WAIT_COPY256 also here: STRATA_WAIT_FUSE=1 (the fast-hip preset) copies the plan with this launch
+    if (wait_copy_wide(n))
+        wait_copy_i32_wide_kernel<<<1, 256, 0, (cudaStream_t) stream>>>(flag, value, dst, (const volatile int32_t*) src, (int) n);
+    else
+        wait_flag_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, (const volatile int32_t*) src, (int) n);
     check("wait_flag_copy_i32");
 }
 
@@ -2020,10 +2082,14 @@ namespace {
 // among the token's top `top` entries by weight: the rule of core/defer_rank.hpp (defer_heavy_entry), repeated here.
 __global__ void copy_rows_by_weight_kernel(float4* __restrict__ dst, const volatile float4* src, int64_t row4,
                                            const int32_t* __restrict__ hit_rows, const int32_t* __restrict__ count,
-                                           const float* __restrict__ w, float heavy, int take_heavy, int k, int top) {
+                                           const float* __restrict__ w, float heavy, int take_heavy, int k, int top,
+                                           const volatile int32_t* top_live) {
     const int row = blockIdx.x;
     __shared__ int take;
     if (threadIdx.x == 0) {
+        // MOD_PLAN A44 (STRATA_BANDIT=top): the window's rank guard from the mapped word the host staged before the launch (the graph
+        // bakes `top` in at capture); null: `top` as captured (every other run)
+        if (top_live != nullptr) top = *top_live;
         int h = 0;
         const int c = *count;
         for (int i = 0; i < c; ++i) h |= hit_rows[i] == row;
@@ -2047,14 +2113,16 @@ __global__ void copy_rows_by_weight_kernel(float4* __restrict__ dst, const volat
 }
 }  // namespace
 void copy_rows_by_weight(float* dst, const float* src, int64_t rows, int64_t width, const int32_t* hit_rows,
-                         const int32_t* count, const float* w, float heavy, bool take_heavy, void* stream, int k, int top) {
+                         const int32_t* count, const float* w, float heavy, bool take_heavy, void* stream, int k, int top,
+                         const int32_t* top_live) {
     if (rows <= 0) return;
     if ((width & 3) != 0 || ((uintptr_t) dst & 15) != 0 || ((uintptr_t) src & 15) != 0) {
         std::fprintf(stderr, "copy_rows_by_weight: width must be a multiple of 4 and both pointers 16-byte aligned\n");
         std::exit(1);
     }
     copy_rows_by_weight_kernel<<<(unsigned) rows, 128, 0, (cudaStream_t) stream>>>(
-        (float4*) dst, (const volatile float4*) src, width / 4, hit_rows, count, w, heavy, take_heavy ? 1 : 0, k, top);
+        (float4*) dst, (const volatile float4*) src, width / 4, hit_rows, count, w, heavy, take_heavy ? 1 : 0, k, top,
+        (const volatile int32_t*) top_live);
     check("copy_rows_by_weight");
 }
 
@@ -2071,7 +2139,10 @@ __global__ void wait_copy_i32_kernel(const volatile uint32_t* flag, uint32_t val
 }  // namespace
 void wait_copy_i32_from_mapped(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n,
                                void* stream) {
-    wait_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, src, (int) n);
+    if (wait_copy_wide(n))   // STRATA_WAIT_COPY256 (group E3)
+        wait_copy_i32_wide_kernel<<<1, 256, 0, (cudaStream_t) stream>>>(flag, value, dst, src, (int) n);
+    else
+        wait_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, src, (int) n);
     check("wait_copy_i32_from_mapped");
 }
 
@@ -2181,6 +2252,79 @@ namespace {
 __global__ void noop_kernel() {}
 }  // namespace
 void gpu_noop(void* stream) { noop_kernel<<<1, 32, 0, (cudaStream_t) stream>>>(); }
+namespace {
+__device__ unsigned int g_ic_warm_sink;
+__global__ void ic_warm_kernel(const WarmSeg* __restrict__ segs, int n, unsigned long long cap) {
+    unsigned int acc = 0;
+    unsigned long long done = 0;
+    const unsigned long long stride = (unsigned long long) gridDim.x * blockDim.x * 16ull;
+    for (int s = 0; s < n && done < cap; ++s) {
+        const unsigned long long len = segs[s].bytes < cap - done ? segs[s].bytes : cap - done;
+        const unsigned char* base = (const unsigned char*) segs[s].ptr;
+        for (unsigned long long o = ((unsigned long long) blockIdx.x * blockDim.x + threadIdx.x) * 16ull; o + 16 <= len; o += stride) {
+            const uint4 v = *(const uint4*) (base + o);
+            acc ^= v.x ^ v.y ^ v.z ^ v.w;
+        }
+        done += len;
+    }
+    if (acc == 0x9e3779b9u && threadIdx.x == 0xffff) g_ic_warm_sink = acc;   // never true: keeps the loads
+}
+}  // namespace
+void ic_warm(const WarmSeg* segs, int n, unsigned long long cap, void* stream) {
+    if (n <= 0 || segs == nullptr) return;
+    ic_warm_kernel<<<64, 256, 0, (cudaStream_t) stream>>>(segs, n, cap);
+}
+// (STRATA_MTP_IN_VERIFY, LEADS.md B28: only this kernel is ported - dev has no STRATA_DEVICE_ACCEPT / STRATA_MTP_ONE_GRAPH / draft_launch for the caller to ride on; nothing calls it yet)
+// LEADS.md B28 STRATA_MTP_IN_VERIFY (with STRATA_DEVICE_ACCEPT + STRATA_MTP_ONE_GRAPH): the MTP round's staged inputs written on
+// the device from the accepted row the commit words hold, so the round's graph can run right behind the window's commit on the
+// same stream.  The values are draft_launch's host staging (put(), the -1 outputs, the NaN entropies, row = {a, 0}); the
+// buffers are the drafter's mapped staging, which the round graph copies in first.  One block.
+namespace {
+__device__ __forceinline__ void mtp_put_cell(int32_t* step, int32_t* pos, int n_head, int row, int64_t cell, int tid, int nt) {
+    if (tid == 0) {
+        ((volatile int32_t*) step)[row * 4 + 0] = (int32_t) cell;
+        ((volatile int32_t*) step)[row * 4 + 1] = (int32_t) (cell + 1);
+        ((volatile int32_t*) step)[row * 4 + 2] = (int32_t) ((cell + 1) / 4);
+        ((volatile int32_t*) step)[row * 4 + 3] = (int32_t) (cell + 1);
+    }
+    for (int h = tid; h < n_head; h += nt) ((volatile int32_t*) pos)[(int64_t) row * n_head + h] = (int32_t) cell;
+}
+
+__global__ void mtp_stage_from_accept_kernel(const int32_t* out, const int32_t* commit, int T, int64_t p, int max_t, int steps,
+                                             int n_head, int32_t* tok, int32_t* step, int32_t* pos, int32_t* row,
+                                             int32_t* mtp_out, float* ent, float* top2, int32_t* force) {
+    const int tid = (int) threadIdx.x, nt = (int) blockDim.x;
+    const int a = ((const volatile int32_t*) commit)[1];
+    for (int t = 0; t < T; ++t) {
+        if (tid == 0) ((volatile int32_t*) tok)[t] = ((const volatile int32_t*) out)[t];
+        mtp_put_cell(step, pos, n_head, t, p + t, tid, nt);
+    }
+    mtp_put_cell(step, pos, n_head, 2 * max_t - 1, p + a, tid, nt);   // coupled_draft_cell(p, a, 0)
+    for (int j = 1; j < steps; ++j) mtp_put_cell(step, pos, n_head, max_t + j - 1, p + a + j, tid, nt);
+    const float qnan = __int_as_float(0x7fc00000);
+    for (int j = tid; j < steps; j += nt) {
+        ((volatile int32_t*) mtp_out)[j] = -1;
+        if (ent != nullptr) ((volatile float*) ent)[j] = qnan;
+        if (top2 != nullptr) ((volatile float*) top2)[j] = qnan;
+    }
+    if (tid == 0) {
+        ((volatile int32_t*) row)[0] = a;
+        ((volatile int32_t*) row)[1] = 0;
+    }
+    if (force != nullptr)
+        for (int j = tid; j < 16; j += nt) ((volatile int32_t*) force)[j] = -1;
+    __threadfence_system();
+}
+}  // namespace
+
+void mtp_stage_from_accept(const int32_t* out, const int32_t* commit, int T, int64_t p, int max_t, int steps, int n_head,
+                           int32_t* tok, int32_t* step, int32_t* pos, int32_t* row, int32_t* mtp_out, float* ent, float* top2,
+                           int32_t* force, void* stream) {
+    mtp_stage_from_accept_kernel<<<1, 64, 0, (cudaStream_t) stream>>>(out, commit, T, p, max_t, steps, n_head, tok, step, pos, row,
+                                                                      mtp_out, ent, top2, force);
+    check("mtp_stage_from_accept");
+}
+
 void gpu_stamp(unsigned long long* buf, int i, void* stream) {
     if (pdl_scope()) launch_pdl(gpu_stamp_kernel<true>, dim3(1), dim3(1), 0, (cudaStream_t) stream, buf, i);
     else gpu_stamp_kernel<false><<<1, 1, 0, (cudaStream_t) stream>>>(buf, i);

@@ -101,6 +101,8 @@ std::string variant_name(int v) {
     std::string s;
     if (v & cpu::kIq256Gather) s += "gather";
     if (v & cpu::kIq256Vnni) s += s.empty() ? "vnni" : "+vnni";
+    if (v & cpu::kIq256Sctab) s += s.empty() ? "sctab" : "+sctab";
+    if (v & cpu::kIq256Gupair) s += s.empty() ? "gupair" : "+gupair";
     return s;
 }
 #endif
@@ -292,6 +294,61 @@ int check_gate_up(int type) {
     }
     return failures;
 }
+
+#if !defined(STRATA_IQ_PARITY_DISPATCH_ONLY)
+// STRATA_IQ_SILU_VEXP is NOT bitwise: the vector exp must stay within cpu::kSiluVexpRelBound of the exact silu(g) * u (double),
+// over a dense grid of g and random u, and the whole gate/up rows with the switch must stay within the same order of the
+// default rows.
+int check_vexp() {
+    int failures = 0;
+    std::vector<float> g, u;
+    for (double x = -90.0; x <= 90.0; x += 0.0137) { g.push_back((float) x); u.push_back(1.0f); }
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<float> ud(-2.f, 2.f), gd(-12.f, 12.f);
+    for (int i = 0; i < 200000; ++i) { g.push_back(gd(rng)); u.push_back(ud(rng)); }
+    std::vector<float> out(g.size());
+    cpu::silu_mul_avx2(g.data(), u.data(), out.data(), (int) g.size());
+    double worst = 0, worst_g = 0;
+    size_t bad = 0;
+    for (size_t i = 0; i < g.size(); ++i) {
+        const double gg = g[i];
+        const double want = gg / (1.0 + std::exp(-gg)) * (double) u[i];
+        if (std::fabs(want) < 1e-30) continue;   // below the float range of interest (g <= -70: the true value is 0 to the engine)
+        const double err = std::fabs((double) out[i] - want) / std::fabs(want);
+        if (err > worst) { worst = err; worst_g = gg; }
+        bad += err > cpu::kSiluVexpRelBound;
+    }
+    std::printf("  silu vexp: max relative error %.3e at g = %g over %zu points (bound %.1e): %zu above\n", worst, worst_g, g.size(),
+                cpu::kSiluVexpRelBound, bad);
+    if (bad) ++failures;
+    // end to end: IQ2_XS gate/up rows, default against the vexp variant, 1..8 tokens
+    cpu::NativeFmt f;
+    std::string err;
+    if (!cpu::native_fmt(17, 42, kH, kFF, f, err)) { std::printf("  vexp rows: %s\n", err.c_str()); return failures; }
+    std::vector<uint8_t> blob(f.bytes);
+    uint64_t seed = 99;
+    fill_blob(blob.data(), f, seed);
+    Acts a(f, 5);
+    double rworst = 0;
+    for (int nt = 1; nt <= kMaxT; ++nt) {
+        std::vector<float> a0(kMaxT * kFF), a1(kMaxT * kFF);
+        float *p0[kMaxT], *p1[kMaxT];
+        for (int t = 0; t < nt; ++t) { p0[t] = &a0[t * kFF]; p1[t] = &a1[t * kFF]; }
+        cpu::iq256_gu_rows_v(0, 17, blob.data(), f.gu_row, f.up_off, (int) kH, a.gup, nt, p0, 0, (int) kFF);
+        cpu::iq256_gu_rows_v(cpu::kIq256Vexp, 17, blob.data(), f.gu_row, f.up_off, (int) kH, a.gup, nt, p1, 0, (int) kFF);
+        for (int t = 0; t < nt; ++t)
+            for (int r = 0; r < kFF; ++r) {
+                const double w = a0[t * kFF + r];
+                if (std::fabs(w) < 1e-12) continue;
+                rworst = std::max(rworst, std::fabs((double) a1[t * kFF + r] - w) / std::fabs(w));
+            }
+    }
+    std::printf("  IQ2_XS gate/up rows with vexp against the default rows: max relative error %.3e (bound %.1e)\n", rworst,
+                2 * cpu::kSiluVexpRelBound);
+    if (rworst > 2 * cpu::kSiluVexpRelBound) ++failures;
+    return failures;
+}
+#endif
 
 int check_down(int d_type) {
     cpu::NativeFmt f;
@@ -578,6 +635,9 @@ int main(int argc, char** argv) {
     for (int type : {20, 42}) failures += check_down(type);
 #if !defined(STRATA_IQ_PARITY_DISPATCH_ONLY)
     for (int type : {16, 17, 22, 18, 21, 23}) failures += check_engine_width(type);
+#endif
+#if !defined(STRATA_IQ_PARITY_DISPATCH_ONLY)
+    failures += check_vexp();
 #endif
     std::printf("iq_avx2_parity: %d failures\n", failures);
     return failures == 0 ? 0 : 1;

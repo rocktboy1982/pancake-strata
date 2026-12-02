@@ -255,6 +255,85 @@ CaseStatus run_gemm_case(DeviceBuffer& dx, DeviceBuffer& dw, DeviceBuffer& dy,
     return CaseStatus::Passed;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// pfg::kernel_bk64 variants (STRATA_PF_SCHED / STRATA_PF_NTSTORE / STRATA_PF_XSWZ / STRATA_PF_TILESEL): every variant must give the
+// BYTES of the default launch (same WMMAs per accumulator, same k order, same operands: only issue order, LDS addresses and the
+// epilogue's way out differ).  Random FP16 data (not the exactly representable grid above: a changed rounding or summation order
+// would show), memcmp of the whole Y buffer, padding columns and guard floats included.  The default itself is also checked against
+// a double-precision CPU reference (tolerance 2e-3 relative: FP16 inputs, FP32 accumulation of K products).
+// ---------------------------------------------------------------------------------------------------------------------
+struct PfShape { int64_t T, N, K, ldx, ldw, ldy; float beta; };
+struct PfVariant { int sched, nts, xs, tilesel; const char* name; };
+
+bool run_pf_variants(hipStream_t stream, size_t& failures, size_t& compared) {
+    const PfShape shapes[] = {
+        {300, 1100, 192, 192, 192, 1100, 0.0f},        // T and N not tile multiples, packed
+        {300, 1100, 192, 256, 192, 1104, 1.0f},        // padded X stride, ldy % 4 == 0 (vector epilogue), accumulate
+        {257, 1537, 128, 128, 128, 1540, 1.0f},        // N % 4 != 0 edge (vector / scalar mix), accumulate
+        {200, 1100, 64, 64, 64, 1103, 0.0f},           // ldy % 4 != 0 (the LDS epilogue falls back to scalar stores)
+        {2200, 2560, 256, 320, 256, 2560, 0.0f},       // the tile selector takes the 128 x 128 kernel here (wave model)
+        {2200, 2560, 256, 256, 256, 2564, 1.0f},
+    };
+    const PfVariant variants[] = {
+        {3, 0, 0, 0, "SCHED=3 (s_setprio)"},        {0, 1, 0, 0, "NTSTORE=1"},       {0, 2, 0, 0, "NTSTORE=2 (LDS, 128-bit)"},
+        {0, 0, 1, 0, "XSWZ=1"},                      {1, 0, 1, 0, "SCHED=1 XSWZ=1"}, {1, 1, 1, 0, "SCHED=1 NTSTORE=1 XSWZ=1"},
+        {1, 2, 1, 0, "SCHED=1 NTSTORE=2 XSWZ=1"},    {0, 0, 0, 1, "TILESEL=1"},       {1, 2, 1, 1, "all + TILESEL=1"},
+    };
+    std::mt19937 rng(0x9f6a11u);
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    bool ok = true;
+    uint32_t pass_variants = 0;
+    for (const PfShape& sh : shapes) {
+        const size_t xc = (size_t) sh.T * sh.ldx, wc = (size_t) sh.N * sh.ldw, yc = (size_t) sh.T * sh.ldy + 16;
+        std::vector<uint16_t> x(xc, 0), w(wc, 0);
+        for (int64_t t = 0; t < sh.T; ++t) for (int64_t k = 0; k < sh.K; ++k) x[(size_t) t * sh.ldx + k] = encode(dist(rng), false);
+        for (int64_t n = 0; n < sh.N; ++n) for (int64_t k = 0; k < sh.K; ++k) w[(size_t) n * sh.ldw + k] = encode(dist(rng), false);
+        std::vector<float> y0(yc, kSentinel);
+        for (int64_t t = 0; t < sh.T; ++t) for (int64_t n = 0; n < sh.N; ++n) y0[(size_t) t * sh.ldy + n] = sh.beta == 0.0f ? -888.25f : dist(rng);
+        DeviceBuffer dx(xc * 2), dw(wc * 2), dy(yc * 4);
+        HIP_CHECK(hipMemcpy(dx.p, x.data(), xc * 2, hipMemcpyHostToDevice));
+        HIP_CHECK(hipMemcpy(dw.p, w.data(), wc * 2, hipMemcpyHostToDevice));
+        auto run = [&](const PfVariant& v, std::vector<float>& out) -> bool {
+            HIP_CHECK(hipMemcpy(dy.p, y0.data(), yc * 4, hipMemcpyHostToDevice));
+            const bool launched = strata_pf_gemm_f16_ld_variant(static_cast<const uint16_t*>(dx.p), sh.ldx, static_cast<const uint16_t*>(dw.p), sh.ldw,
+                                                                 static_cast<float*>(dy.p), sh.T, sh.N, sh.K, sh.ldy, sh.beta, stream, v.sched, v.nts, v.xs, v.tilesel);
+            HIP_CHECK(hipStreamSynchronize(stream));
+            out.assign(yc, 0.0f);
+            HIP_CHECK(hipMemcpy(out.data(), dy.p, yc * 4, hipMemcpyDeviceToHost));
+            return launched;
+        };
+        std::vector<float> ref;
+        if (!run(PfVariant{0, 0, 0, 0, "default"}, ref)) { std::fprintf(stderr, "FAIL: default pf gemm declined T=%ld N=%ld K=%ld\n", sh.T, sh.N, sh.K); ok = false; ++failures; continue; }
+        // the default against double precision
+        {
+            double worst = 0.0;
+            std::vector<double> xd((size_t) sh.T * sh.K), wd((size_t) sh.N * sh.K);
+            for (int64_t t = 0; t < sh.T; ++t) for (int64_t k = 0; k < sh.K; ++k) xd[(size_t) t * sh.K + k] = decode(x[(size_t) t * sh.ldx + k], false);
+            for (int64_t n = 0; n < sh.N; ++n) for (int64_t k = 0; k < sh.K; ++k) wd[(size_t) n * sh.K + k] = decode(w[(size_t) n * sh.ldw + k], false);
+            for (int64_t t = 0; t < sh.T; t += 3) for (int64_t n = 0; n < sh.N; n += 2) {
+                double sum = 0.0;
+                for (int64_t k = 0; k < sh.K; ++k) sum += xd[(size_t) t * sh.K + k] * wd[(size_t) n * sh.K + k];
+                const double r = (sh.beta == 0.0f ? 0.0 : (double) y0[(size_t) t * sh.ldy + n]) + sum;
+                worst = std::max(worst, std::abs((double) ref[(size_t) t * sh.ldy + n] - r) / std::max(1.0, std::abs(r)));
+            }
+            if (worst > 2e-3) { std::fprintf(stderr, "FAIL: default pf gemm vs double reference: worst relative error %.3g (T=%ld N=%ld K=%ld)\n", worst, sh.T, sh.N, sh.K); ok = false; ++failures; }
+        }
+        for (const PfVariant& v : variants) {
+            std::vector<float> got;
+            if (!run(v, got)) { std::fprintf(stderr, "FAIL: variant %s declined T=%ld N=%ld K=%ld\n", v.name, sh.T, sh.N, sh.K); ok = false; ++failures; continue; }
+            ++compared;
+            if (std::memcmp(got.data(), ref.data(), yc * 4) != 0) {
+                size_t i = 0; while (i < yc && std::memcmp(&got[i], &ref[i], 4) == 0) ++i;
+                std::fprintf(stderr, "FAIL: variant %s differs from the default (T=%ld N=%ld K=%ld ldy=%ld beta=%.0f): first byte difference at float %zu (row %zu col %zu) got=%.9g default=%.9g\n",
+                             v.name, sh.T, sh.N, sh.K, sh.ldy, sh.beta, i, i / sh.ldy, i % sh.ldy, got[i], ref[i]);
+                ok = false; ++failures;
+            } else ++pass_variants;
+        }
+    }
+    std::printf("pf gemm variants: %u variant launches bit-identical to the default (memcmp), %zu failures\n", pass_variants, failures);
+    return ok;
+}
+
 struct DeclinedShape {
     int64_t T, N, K, ldy;
     float beta;
@@ -413,6 +492,15 @@ int main() {
                 }
             }
         }
+    }
+
+    // pfg::kernel_bk64 variants against the default launch (bytes)
+    size_t variant_failures = 0, variant_compared = 0;
+    run_pf_variants(stream, variant_failures, variant_compared);
+    failure_count += variant_failures;
+    if (variant_compared == 0 && variant_failures == 0) {
+        std::fprintf(stderr, "WMMA GEMM parity FAILED: no pf gemm variant was compared\n");
+        failure_count++;
     }
 
     HIP_CHECK(hipStreamDestroy(stream));

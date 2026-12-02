@@ -6,7 +6,7 @@
 # the GPU engine of the CUDA and HIP builds (strata_core, strata_kernels, strata_prefill, strata_engine, strata, the Qwen3.6 engine and their tests): shared by both backends
 macro(strata_gpu_engine)
 if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
-  add_library(strata_core STATIC src/core/device.cu src/core/pinned.cu src/platform/memory.cpp src/platform/io_priority.cpp src/core/graph.cpp src/core/weights.cpp
+  add_library(strata_core STATIC src/core/device.cu src/core/pinned.cu src/platform/memory.cpp src/platform/io_priority.cpp src/platform/mem_pressure.cpp src/core/graph.cpp src/core/weights.cpp
                                src/core/layout.cpp)
   target_include_directories(strata_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
   # the DFlash2 drafter (src/core/dflash2.cpp, src/kernels/cuda/dflash2.cu) exists in the CUDA and HIP builds; the Metal and SYCL builds compile without it
@@ -60,6 +60,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/quantize_act.cu
                           src/kernels/cuda/rope.cu
                           src/kernels/cuda/sampler.cu
+                          src/kernels/cuda/head_wide.cu
                           src/kernels/cuda/s2_gemv_q8.cu
     src/kernels/cuda/s2_expert_grouped.cu
                           src/kernels/cuda/shared_expert.cu
@@ -81,6 +82,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/native_rope.cu
                           src/kernels/cuda/native_ple_postops.cu
                           src/kernels/cuda/native_flash_attn.cu
+                          src/kernels/cuda/bfla.cu
                           src/kernels/cuda/native_qsa_indexer.cu
                           src/kernels/cuda/native_qsa_score.cu
                           src/kernels/cuda/ple.cu
@@ -90,6 +92,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/fused_gr.cu
                           src/kernels/cuda/cvec.cu
                           src/kernels/cuda/qsa_decode_attn.cu
+                          src/kernels/cuda/qsa_decode_attn_wmma.cu
                           src/kernels/cuda/qsa_prompt_attn.cu
                           src/kernels/cuda/fused_gdn.cu
                           src/kernels/cuda/dequant_bf16.cu
@@ -99,9 +102,11 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/dflash2.cu
                           src/kernels/cuda/iq_kernels.cu
                           src/kernels/cuda/rdna_gr.cu
+                          src/kernels/cuda/rdna_gr_q8.cu
                           src/kernels/cuda/rdna_mmvq.cu
                           src/kernels/cuda/megakernel_gdn.cu
                           src/kernels/cuda/vhead_bitplane.cu
+                          src/kernels/cuda/head_shortlist.cu
                           src/kernels/cuda/dense_i8_tc.cu
                           src/kernels/ngram.cpp
                           src/ngram/ple_reader.cpp
@@ -239,6 +244,29 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME qsa_select_bench_fp32_tiled COMMAND qsa_select_bench 131072 256 3 262144)
     set_tests_properties(qsa_select_bench_fp32_tiled PROPERTIES ENVIRONMENT "STRATA_SELECT_SIMT=1")
   endif()
+  # pancake: the fused prompt attention (bfla.cu, gfx11 WMMA; STRATA_BFLA_DENSE exact, STRATA_BFLA_SPARSE lossy) against an FP64 reference,
+  # its selection against a host copy of the rule, and a microbench (--bench); GPU, synthetic, no model.  HIP wave32 only (CUDA has the stubs).
+  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
+    add_executable(bfla_test src/kernels/cuda/bfla_test.cu)
+    target_include_directories(bfla_test PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(bfla_test PRIVATE strata_kernels ${_strata_gpu_runtime_target} ${STRATA_HIP_BLAS_TARGETS})
+    enable_testing()
+    add_test(NAME bfla_test COMMAND bfla_test)
+    set_tests_properties(bfla_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  endif()
+  # STRATA_HEAD_WIDE (jstamagal/Strata-gfx1030 ef00764552): the wide Q6_K head bitwise the kernels it replaces (GPU, synthetic, no model)
+  if(STRATA_BUILD_TESTS AND (STRATA_ENABLE_HIP OR STRATA_ENABLE_CUDA))
+    add_executable(head_wide_parity src/kernels/head_wide_parity.cpp)
+    if(STRATA_ENABLE_HIP)
+      set_source_files_properties(src/kernels/head_wide_parity.cpp PROPERTIES LANGUAGE HIP)
+    endif()
+    target_include_directories(head_wide_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(head_wide_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME head_wide_parity COMMAND head_wide_parity)
+    add_test(NAME head_wide_parity_tsum COMMAND head_wide_parity)
+    set_tests_properties(head_wide_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    set_tests_properties(head_wide_parity_tsum PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_TSUM=1")
+  endif()
   # the same on CUDA: the tensor-core scorer (sm_80+) or the FP32 tiled one (below sm_80, and forced on any card by
   # STRATA_QSA_WARP=1 in the second test) against the warp kernel and FP64, at 32K and 131K
   if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA)
@@ -269,6 +297,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       src/kernels/cuda/native_rope.cu
       src/kernels/cuda/native_ple_postops.cu
       src/kernels/cuda/native_flash_attn.cu
+      src/kernels/cuda/bfla.cu
       src/kernels/cuda/native_qsa_indexer.cu
       src/kernels/cuda/native_qsa_score.cu
       PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${STRATA_HIP_GFX906}>,,--use_fast_math>")
@@ -422,6 +451,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(expert_cache_segmented_test PRIVATE strata_engine)
     add_test(NAME expert_cache_segmented_test COMMAND expert_cache_segmented_test)
     set_tests_properties(expert_cache_segmented_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+    # LEADS.md Part N N4: the same segments test with the arena on VmmRange (the backend of STRATA_HIP_VRAM_ELASTIC=1; the hook selects it on any build)
+    add_test(NAME expert_cache_segmented_vmmrange_test COMMAND expert_cache_segmented_test)
+    set_tests_properties(expert_cache_segmented_vmmrange_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60
+                         ENVIRONMENT "STRATA_VRAM_ELASTIC_VMMRANGE=1")
     # #5708: a failed free-memory query is said with its error, not passed off as "0.00 GiB free" (no device: no GPU needed)
     add_executable(device_free_error_test tests/core/device_free_error_test.cpp)
     target_link_libraries(device_free_error_test PRIVATE strata_engine)
@@ -453,9 +486,18 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME conversation_snapshot_test_ckpt_vram_slots COMMAND conversation_snapshot_test)
     set_tests_properties(conversation_snapshot_test_ckpt_vram_slots PROPERTIES
       ENVIRONMENT "STRATA_TEST_BIG_GDN=1;STRATA_CKPT_ASYNC=1;STRATA_CKPT_VRAM_SLOTS=3" SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # LEADS.md Part X X12 / X13: the same test with the park's zero fill skipped (STRATA_PARK_NOFILL=1) and with the bounce copy
+    # (STRATA_PARK_BOUNCE=1, which also skips the fill): every image must read back the same bytes
+    add_test(NAME conversation_snapshot_test_park_nofill COMMAND conversation_snapshot_test)
+    set_tests_properties(conversation_snapshot_test_park_nofill PROPERTIES
+      ENVIRONMENT "STRATA_PARK_NOFILL=1" SKIP_RETURN_CODE 77 TIMEOUT 300)
+    add_test(NAME conversation_snapshot_test_park_bounce COMMAND conversation_snapshot_test)
+    set_tests_properties(conversation_snapshot_test_park_bounce PROPERTIES
+      ENVIRONMENT "STRATA_PARK_BOUNCE=1" SKIP_RETURN_CODE 77 TIMEOUT 300)
     # these runs check that a restore allocates nothing on the card from cudaMemGetInfo, which is card-wide: another GPU test running at
     # the same time (ctest -j) moves it (conversation_snapshot_test_ckpt_async failed so under -j4); the gpu label means "needs the card alone"
-    set_tests_properties(conversation_snapshot_test conversation_snapshot_test_ckpt_async conversation_snapshot_test_ckpt_vram_slots PROPERTIES RUN_SERIAL TRUE)
+    set_tests_properties(conversation_snapshot_test conversation_snapshot_test_ckpt_async conversation_snapshot_test_ckpt_vram_slots
+                         conversation_snapshot_test_park_nofill conversation_snapshot_test_park_bounce PROPERTIES RUN_SERIAL TRUE)
     # #6075: two threads saving checkpoints through the one background-copy buffer, forced to overlap; alone and with
     # recent states kept in VRAM
     add_executable(conversation_ckpt_race_test src/core/conversation_ckpt_race_test.cpp)
@@ -620,6 +662,25 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_pf_cover_test COMMAND hip_pf_cover_test)
     set_tests_properties(hip_pf_cover_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
     list(APPEND _strata_hip_tests hip_pf_cover_test)
+    # STRATA_HC_GATED16 (jstamagal/Strata-gfx1030): gr_mix_r on FP16 gated halves against the widened values, bitwise (GPU, synthetic, no model)
+    set_source_files_properties(src/prefill/gated16_parity.cu PROPERTIES LANGUAGE HIP)
+    add_executable(hip_gated16_parity src/prefill/gated16_parity.cu)
+    target_link_libraries(hip_gated16_parity PRIVATE strata_prefill strata_hip_runtime)
+    add_test(NAME hip_gated16_parity COMMAND hip_gated16_parity)
+    set_tests_properties(hip_gated16_parity PROPERTIES SKIP_RETURN_CODE 77)
+    list(APPEND _strata_hip_tests hip_gated16_parity)
+    # STRATA_GDN_SNAP_IN_CHUNK (LEADS.md Part O O6): the in-chunk snapshot kernel against the plain recurrence, bit for bit (GPU, synthetic)
+    set_source_files_properties(src/prefill/gdn_snap_parity.cu PROPERTIES LANGUAGE HIP)
+    add_executable(gdn_snap_parity src/prefill/gdn_snap_parity.cu)
+    target_include_directories(gdn_snap_parity PRIVATE include)
+    target_link_libraries(gdn_snap_parity PRIVATE strata_prefill strata_hip_runtime)
+    add_test(NAME gdn_snap_parity COMMAND gdn_snap_parity)
+    set_tests_properties(gdn_snap_parity PROPERTIES SKIP_RETURN_CODE 77)
+    list(APPEND _strata_hip_tests gdn_snap_parity)
+    # LEADS.md Part O O10: fp16-activation matvec against the read-only roofline (a probe, built on request: ninja act_f16_probe)
+    add_executable(act_f16_probe EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/../tools/pancake/probes/act_f16.hip.cpp)
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/../tools/pancake/probes/act_f16.hip.cpp PROPERTIES LANGUAGE HIP)
+    target_link_libraries(act_f16_probe PRIVATE strata_hip_runtime)
     add_executable(hip_expert_cache_staging tests/hip/expert_cache_staging.cpp)
     target_link_libraries(hip_expert_cache_staging PRIVATE strata_engine)
     add_test(NAME hip_expert_cache_staging COMMAND hip_expert_cache_staging)
@@ -675,7 +736,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_gdn_chunked COMMAND hip_gdn_chunked)
     add_test(NAME hip_gdn_chunked_off COMMAND hip_gdn_chunked --off)
     add_test(NAME hip_gdn_chunked_default COMMAND hip_gdn_chunked --default)
-    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default)
+    # LEADS.md Part S S5: the chunk-32 WMMA kernels (STRATA_GDN_WMMA_PREFILL=1, gfx11), parity against the FP32 recurrence within the bounds of the
+    # chunk-16 kernels; the off / default runs above assert that the new kernels never launched (hip_gdn_chunked_ck prints the launch count).
+    add_test(NAME hip_gdn_chunked_ck COMMAND hip_gdn_chunked --ck)
+    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default hip_gdn_chunked_ck)
     # GDN prompt stage bench (gates + conv + recurrence, per-piece times and output/state hashes at 4K/16K/32K); a measurement
     # tool, run by hand with the STRATA_GDN_* knobs under test - no add_test
     add_executable(hip_gdn_stage_bench tests/hip/gdn_stage_bench.cpp)
@@ -687,6 +751,11 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_prefill_wmma_gemm_parity COMMAND hip_prefill_wmma_gemm_parity)
     set_tests_properties(hip_prefill_wmma_gemm_parity PROPERTIES SKIP_RETURN_CODE 77)   # no matrix cores: skipped
     list(APPEND _strata_hip_tests hip_prefill_wmma_gemm_parity)
+    # the prompt's dense FP16 GEMM (pfg::kernel_bk64 and its STRATA_PF_SCHED / NTSTORE / XSWZ / TILESEL variants) timed per shape in TFLOPS, with
+    # --check (memcmp against the default) and --sclk (shader clock sampling); a measurement tool, not a ctest
+    add_executable(hip_pf_gemm_bench tests/hip/pf_gemm_bench.cpp)
+    target_include_directories(hip_pf_gemm_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")
+    target_link_libraries(hip_pf_gemm_bench PRIVATE strata_prefill strata_hip_runtime)
     # S (STRATA_HCD_EXACT): the exact HC down kernel against hipBLASLt solution 1176 / 1177 (needs STRATA_HIPBLASLT_TUNING; exit 77 else)
     add_executable(hip_prefill_hcd_exact_parity tests/hip/prefill_hcd_exact_parity.cpp)
     target_link_libraries(hip_prefill_hcd_exact_parity PRIVATE strata_prefill strata_hip_runtime)
@@ -715,7 +784,18 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(hip_prompt_attn_wmma PRIVATE strata_kernels strata_hip_runtime)
     add_test(NAME hip_prompt_attn_wmma COMMAND hip_prompt_attn_wmma 32768 2048 3)
     set_tests_properties(hip_prompt_attn_wmma PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+    # the same under STRATA_PA_FAST=1 (SPLIT = false, the production kernel): gates the bit-identity of STRATA_PA_VFRAG / STRATA_PA_KCVT only
+    add_test(NAME hip_prompt_attn_wmma_fast COMMAND hip_prompt_attn_wmma 32768 2048 3)
+    set_tests_properties(hip_prompt_attn_wmma_fast PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 ENVIRONMENT "STRATA_PA_FAST=1")
     list(APPEND _strata_hip_tests hip_prompt_attn_wmma)
+    # pancake: the BitDecoding-style decode attention on gfx11 matrix cores (STRATA_ATTN_WMMA; and its STRATA_ATTN_WMMA_ROWS
+    # rows kernel, bit for bit against the one-row kernel) vs the FP32 kernel and FP64, int8 / q4_0 / K8V4 pools (GPU,
+    # synthetic, no model); skips (77) off gfx11
+    add_executable(hip_decode_attn_wmma_parity src/kernels/qsa_decode_attn_wmma_parity.cpp)
+    target_link_libraries(hip_decode_attn_wmma_parity PRIVATE strata_kernels strata_hip_runtime)
+    add_test(NAME hip_decode_attn_wmma_parity COMMAND hip_decode_attn_wmma_parity)
+    set_tests_properties(hip_decode_attn_wmma_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+    list(APPEND _strata_hip_tests hip_decode_attn_wmma_parity)
     if(STRATA_HIPBLASLT_AVAILABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hip/prefill_hipblaslt_gemm.cpp")
       add_executable(hip_prefill_hipblaslt_gemm tests/hip/prefill_hipblaslt_gemm.cpp)
       target_include_directories(hip_prefill_hipblaslt_gemm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")
@@ -778,6 +858,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(rdna_mmvq_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1")
     set_tests_properties(rdna_mmvq_parity_native PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=0")
     set_tests_properties(rdna_mmvq_parity rdna_mmvq_parity_native PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # STRATA_RDNA_KQ_MAXCOLS=16 (pancake 82687a7bd / b9b34ca1e, default off): the dedicated 9..16-column K-quant kernels in one launch,
+    # same reference and bound as rdna_mmvq_parity (the old line's 192 / 192 parity run, T-372)
+    add_test(NAME rdna_mmvq_parity_maxcols16 COMMAND rdna_mmvq_parity)
+    set_tests_properties(rdna_mmvq_parity_maxcols16 PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1;STRATA_RDNA_KQ_MAXCOLS=16" SKIP_RETURN_CODE 77 TIMEOUT 300)
     # upstream's RDNA hyper-connection read (rdna_gr.cu) against the default multi read (bounded): BF16 rows, the int8 rows with
     # fp32 scales (STRATA_HC_REQ8 layout; the RDNA read's int8 activations make it lossy: 3e-2), and that with STRATA_GR_FUSED=1
     add_executable(rdna_gr_parity src/kernels/rdna_gr_parity.cpp)
@@ -789,6 +873,22 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(rdna_gr_parity rdna_gr_parity_q8 PROPERTIES ENVIRONMENT "STRATA_GR_RDNA=0")
     set_tests_properties(rdna_gr_parity_q8_fused PROPERTIES ENVIRONMENT "STRATA_GR_RDNA=0;STRATA_GR_FUSED=1")
     set_tests_properties(rdna_gr_parity rdna_gr_parity_q8 rdna_gr_parity_q8_fused PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    # pancake's int8 + fp16-scale hyper-connection read (rdna_gr_q8.cu, STRATA_GR_RDNA_Q8; ported at owner order, default off) against the
+    # default read: the int8 read, its int8-activation A8 form, A8 with the inject rows in their own blocks (STRATA_GR_INJ_UP), and that
+    # in one fused launch (skipped to the two-launch read where the grid is not co-resident: always on Windows)
+    add_executable(rdna_gr_q8_parity src/kernels/rdna_gr_q8_parity.cpp)
+    target_include_directories(rdna_gr_q8_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(rdna_gr_q8_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME rdna_gr_q8_parity COMMAND rdna_gr_q8_parity)
+    add_test(NAME rdna_gr_q8_parity_a8 COMMAND rdna_gr_q8_parity --tol 3e-2)
+    add_test(NAME rdna_gr_q8_parity_a8_injup COMMAND rdna_gr_q8_parity --tol 3e-2)
+    add_test(NAME rdna_gr_q8_parity_a8_fused COMMAND rdna_gr_q8_parity --tol 3e-2)
+    set_tests_properties(rdna_gr_q8_parity PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=0;STRATA_GR_INJ_UP=0;STRATA_GR_FUSED=0")
+    set_tests_properties(rdna_gr_q8_parity_a8 PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=1;STRATA_GR_INJ_UP=0;STRATA_GR_FUSED=0")
+    set_tests_properties(rdna_gr_q8_parity_a8_injup PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=1;STRATA_GR_INJ_UP=1;STRATA_GR_FUSED=0")
+    set_tests_properties(rdna_gr_q8_parity_a8_fused PROPERTIES ENVIRONMENT "STRATA_GR_RDNA_A8=1;STRATA_GR_INJ_UP=1;STRATA_GR_FUSED=1")
+    set_tests_properties(rdna_gr_q8_parity rdna_gr_q8_parity_a8 rdna_gr_q8_parity_a8_injup rdna_gr_q8_parity_a8_fused
+                         PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   endif()
 
   add_executable(dequant_s2_parity src/kernels/dequant_s2_parity.cpp)
@@ -885,6 +985,16 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME dequant_wide_parity COMMAND dequant_wide_parity)
     add_test(NAME dequant_fast_parity COMMAND dequant_wide_parity --fast)
     set_tests_properties(dequant_wide_parity dequant_fast_parity PROPERTIES TIMEOUT 900)
+  endif()
+  if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+    # LEADS.md Part V row 6 (L3 + O8): the verify-window attention that scans the union of its rows' selections once (STRATA_VERIFY_SHARED_SCAN=1) against the default chunk kernel, bitwise; qsa_shared_scan_parity --bench is the kernel microbench
+    add_executable(qsa_shared_scan_parity src/kernels/qsa_shared_scan_parity.cpp)
+    target_include_directories(qsa_shared_scan_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(qsa_shared_scan_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME qsa_shared_scan_parity COMMAND qsa_shared_scan_parity)
+    add_test(NAME qsa_shared_scan_parity_on COMMAND qsa_shared_scan_parity)
+    set_tests_properties(qsa_shared_scan_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    set_tests_properties(qsa_shared_scan_parity_on PROPERTIES ENVIRONMENT "STRATA_VERIFY_SHARED_SCAN=1" SKIP_RETURN_CODE 77 TIMEOUT 600)
   endif()
   # programmatic dependent launch (pdl.hpp) in a captured verify-shaped chain: bitwise vs ordinary launches over
   # replays with poisoned buffers, and only kernel-to-kernel programmatic edges (GPU, synthetic, no model; the edges
@@ -1076,10 +1186,18 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(router_chain_bench PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(router_chain_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   # B6: the dense projections' time per verify row at the model's shapes, default vs STRATA_B6_MMVQ_ROWS, bitwise
-  if(STRATA_ENABLE_CUDA)
+  # (also on HIP: the few-row cost measured on gfx1100, owner rule "test, never judge by reading")
+  if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_executable(b6_mmvq_bench src/kernels/b6_mmvq_bench.cpp)
     target_include_directories(b6_mmvq_bench PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(b6_mmvq_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  endif()
+  # X22 (LEADS.md): the dense IQ3_S / IQ2_XS decode GEMVs per shape and in-tree variant, GB/s against the card's peak, bitwise against default (a candidate plugs in with -DSTRATA_X22_CANDIDATE)
+  if(STRATA_ENABLE_CUDA)
+    add_executable(gemv_variant_bench src/kernels/gemv_variant_bench.cpp)
+    target_include_directories(gemv_variant_bench PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(gemv_variant_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+
   endif()
   add_executable(gr_parity src/kernels/gr_parity.cpp)
   target_include_directories(gr_parity PRIVATE ${_strata_gpu_include_directories})
@@ -1214,6 +1332,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_link_libraries(defer_fold_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME defer_fold_parity COMMAND defer_fold_parity)
   set_tests_properties(defer_fold_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
+  # STRATA_CPU_REDUCE_MISS (LEADS.md X16): the summed combine against the plain CPU-row combine, with the host sum arrived / never arrived / not needed (GPU, synthetic, no model)
+  add_executable(native_moe_cpu_sum_test tests/cuda/native_moe_cpu_sum_test.cu)
+  target_include_directories(native_moe_cpu_sum_test PRIVATE ${_strata_gpu_include_directories})
+  target_link_libraries(native_moe_cpu_sum_test PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  add_test(NAME native_moe_cpu_sum_test COMMAND native_moe_cpu_sum_test)
+  set_tests_properties(native_moe_cpu_sum_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 
   add_executable(router_top10_parity src/kernels/router_top10_parity.cpp)
   target_include_directories(router_top10_parity PRIVATE ${_strata_gpu_include_directories})
@@ -1446,6 +1572,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   add_executable(qwen35_sampling_test src/qwen35/sampling_test.cpp)
   target_include_directories(qwen35_sampling_test PRIVATE include)
   add_test(NAME qwen35_sampling_test COMMAND qwen35_sampling_test)
+  # LEADS.md gputier 5f7c616102: STRATA_Q36_PROMPT_SWAPS's parse; header-only, CPU
+  add_executable(q36_prompt_swaps_test src/qwen35/q36_prompt_swaps_test.cpp)
+  add_test(NAME q36_prompt_swaps_test COMMAND q36_prompt_swaps_test)
 
   # The GPU test runs ON THE TARGET PC. `--selftest` allocates
   # and writes real VRAM, so a machine without a device fails this test rather than skipping it silently -

@@ -14,6 +14,11 @@
 // `auto` takes the SMT siblings of the host's core, then every CPU of a physical core no worker is pinned to.  It
 // never takes a CPU that shares a core with a worker (that would steal the worker's cycles): with nothing spare the
 // feature does nothing.  A list (`--aux-cpus 24,26`) is taken as given, minus the host's CPU and the workers' CPUs.
+// `smt` (STRATA_AUX_CPUS=smt, default off, placement only) is `auto` plus the idle SMT siblings of the pool workers'
+// cores: on a 16-core SMT machine the helper threads (adaptive tier, copy threads, the CUDA/HIP driver's threads) float
+// over about 16 sibling CPUs instead of the single sibling of the host's core.  A busy helper then takes cycles from
+// the worker on its core (SMT pool workers cost an expert 9 percent, LEADS.md / TEST_LEDGER.md T-528), which is why it
+// is a separate opt-in: the helpers are idle for most of a decode window (plan + actq + jobs 0.2-1.1 ms of 27-58 ms).
 //
 // Linux only (the other systems get empty functions).  Header-only on purpose: the callers sit in four libraries that
 // do not link each other.  No output of the engine depends on where a thread runs.
@@ -84,7 +89,8 @@ inline bool parse_cpu_list(const std::string& text, std::vector<int>& out) {
 /// The CPUs `auto` gives to the aux threads, in order: the SMT siblings of the host's physical core first, then every
 /// CPU of a physical core that has no worker and is not the host's.  A CPU that shares a core with a worker is never
 /// returned, and neither is one whose core is unknown (no sysfs): it might be a worker's sibling.
-inline std::vector<int> derive(const std::vector<LogicalCpu>& allowed, int host_cpu, const std::vector<int>& worker_cpus) {
+inline std::vector<int> derive(const std::vector<LogicalCpu>& allowed, int host_cpu, const std::vector<int>& worker_cpus,
+                               bool with_worker_siblings = false) {
     using Key = std::pair<long, long>;
     auto key_of = [&](int cpu, Key& k) {
         for (const LogicalCpu& c : allowed)
@@ -98,7 +104,7 @@ inline std::vector<int> derive(const std::vector<LogicalCpu>& allowed, int host_
     }
     Key host_key;
     const bool host_known = host_cpu >= 0 && key_of(host_cpu, host_key);
-    std::vector<int> siblings, free_cores;
+    std::vector<int> siblings, free_cores, worker_siblings;
     for (const LogicalCpu& c : allowed) {
         if (c.cpu == host_cpu || c.pkg < 0 || c.core < 0) continue;
         if (std::find(worker_cpus.begin(), worker_cpus.end(), c.cpu) != worker_cpus.end()) continue;
@@ -107,11 +113,15 @@ inline std::vector<int> derive(const std::vector<LogicalCpu>& allowed, int host_
             siblings.push_back(c.cpu);
         } else if (std::find(worker_keys.begin(), worker_keys.end(), k) == worker_keys.end()) {
             free_cores.push_back(c.cpu);
+        } else if (with_worker_siblings) {
+            worker_siblings.push_back(c.cpu);   // the idle SMT thread of a worker's core (`smt` only)
         }
     }
     std::sort(siblings.begin(), siblings.end());
     std::sort(free_cores.begin(), free_cores.end());
+    std::sort(worker_siblings.begin(), worker_siblings.end());
     siblings.insert(siblings.end(), free_cores.begin(), free_cores.end());
+    siblings.insert(siblings.end(), worker_siblings.begin(), worker_siblings.end());
     return siblings;
 }
 
@@ -127,10 +137,12 @@ inline std::vector<int> restrict_list(const std::vector<int>& list, const std::v
     return out;
 }
 
-/// What `--aux-cpus` / STRATA_AUX_CPUS said.  `on`: placed from the start-up; `use_list`: the list, not `auto`.
+/// What `--aux-cpus` / STRATA_AUX_CPUS said.  `on`: placed from the start-up; `use_list`: the list, not `auto`; `smt`:
+/// `auto` plus the SMT siblings of the pool workers' cores.
 struct Config {
     bool on = false;
     bool use_list = false;
+    bool smt = false;
     std::vector<int> list;
 };
 
@@ -139,8 +151,9 @@ inline bool parse_spec(const std::string& spec, Config& cfg, std::string& err) {
     cfg = Config{};
     if (spec.empty() || spec == "off") return true;
     if (spec == "auto") { cfg.on = true; return true; }
+    if (spec == "smt") { cfg.on = true; cfg.smt = true; return true; }
     if (!parse_cpu_list(spec, cfg.list)) {
-        err = "--aux-cpus takes off, auto or a CPU list such as 24,26 or 24-27 (got '" + spec + "')";
+        err = "--aux-cpus takes off, auto, smt or a CPU list such as 24,26 or 24-27 (got '" + spec + "')";
         return false;
     }
     cfg.on = true;
@@ -383,7 +396,7 @@ inline std::string set_topology(int host_cpu, const std::vector<int>& worker_cpu
         std::lock_guard<std::mutex> lk(s.mu);
         const std::vector<LogicalCpu> allowed = read_topology(s.allowed);
         plan = s.cfg.use_list ? restrict_list(s.cfg.list, allowed, host_cpu, worker_cpus)
-                              : derive(allowed, host_cpu, worker_cpus);
+                              : derive(allowed, host_cpu, worker_cpus, s.cfg.smt);
         s.plan = plan;
         s.workers = worker_cpus;
         s.host_cpu = host_cpu;

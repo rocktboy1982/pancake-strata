@@ -5,7 +5,10 @@
 #include "strata/core/layer.hpp"
 #include "strata/core/session.hpp"
 
+#include <array>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace strata::core {
 
@@ -23,6 +26,10 @@ bool conversation_kv_capture_bytes(const ConversationKv& image, const QsaState& 
 // No CUDA calls or destination writes. Used for whole-session prevalidation.
 bool conversation_kv_validate(const ConversationKv& image, const QsaState& state, const ModelGeometry& g,
                               int64_t upto, bool include_index, std::string& error);
+// The streaming form: the image holds headers only (its K/V buffers are empty; the bytes are still on disk), so the
+// geometry, the extent and the target pools are checked, not buffer sizes.
+bool conversation_kv_validate_meta(const ConversationKv& image, const QsaState& state, const ModelGeometry& g,
+                                   int64_t upto, bool include_index, std::string& error);
 bool conversation_kv_restore(const ConversationKv& image, const QsaState& state, const ModelGeometry& g,
                              int64_t upto, bool include_index, std::string& error);
 // conversation_kv_save(from) + conversation_kv_restore(to) without a host image, for two states of the same layout.
@@ -37,6 +44,25 @@ bool conversation_kv_copy(const QsaState& from, const QsaState& to, const ModelG
 // restore followed by a rewind to a checkpoint.
 bool conversation_kv_restore_prefix(const ConversationKv& image, const QsaState& state, const ModelGeometry& g,
                                     int64_t captured, int64_t upto, bool include_index, std::string& error);
+// One K/V layer of a streaming restore (conversation_file.hpp): conversation_kv_targets binds every layer's
+// authoritative pool after validating its header; `apply` copies one block into it (cudaMemcpyDefault, so a device
+// pool and a device-mapped host pool both work), in offset order; `finish` refills what the layer's K/V mode keeps
+// in VRAM (the streaming window, or the resident ring) - without it attention reads stale slots while the pool
+// bytes are right.  The image and the session must outlive the targets.
+struct ConversationKvTarget {
+    const QsaState* state = nullptr;
+    const ModelGeometry* geometry = nullptr;
+    int64_t upto = 0;
+    bool index = false;
+    std::array<uint8_t*, 5> pool{};
+    std::array<uint64_t, 5> sizes{};
+    bool apply(size_t part, uint64_t offset, const void* data, size_t n, std::string& error) const;
+    bool finish(std::string& error) const;
+};
+bool conversation_kv_targets(const SavedConversation& image, const SessionState& session, const ModelGeometry& g,
+                             const QsaState* draft, std::vector<ConversationKvTarget>& targets, std::string& error);
+bool conversation_kv_targets(const SavedConversation& image, const SessionState& session, const ModelGeometry& g,
+                             const QsaState& draft, std::vector<ConversationKvTarget>& targets, std::string& error);
 // Diagnostic read-back after a synchronized restore. Uses 64 KiB of stack
 // workspace, compares authoritative bytes and resident draft-ring pages, and
 // fingerprints the authoritative payload only. Never changes model state.
@@ -145,6 +171,33 @@ bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionK
 bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionKvSource>& sources,
                                    const ConversationView& view, const SessionState& session,
                                    const ModelGeometry& g, const QsaState* draft, std::string& error);
+// STRATA_SESSION_TWO_PASS (opt-in): the same without any host copy.  `save` keeps the checkpoints by pointer, the running
+// state and the K/V as sources; synchronizes, then the session and the checkpoints stay untouched until written.
+struct ConversationStreamView {
+    const std::vector<int32_t>& ids;
+    const std::vector<ConversationImageKey>& images;
+    std::vector<const ConversationCheckpoint*> checkpoints;
+    bool cvec;
+};
+bool conversation_snapshot_stream(SessionSaveSources& save, const ConversationStreamView& view,
+                                  const SessionState& session, const ModelGeometry& g, const QsaState& draft,
+                                  std::string& error);
+// the live running state of a SessionStreamLayout restore, applied after the K/V targets finished
+struct ConversationStateTarget {
+    SessionState* session = nullptr;
+    const ModelGeometry* geometry = nullptr;
+    std::array<uint64_t, 5> sizes{};
+    int64_t tokens = 0;
+    std::shared_ptr<ConversationCheckpoint> staged;   // Metal: gathered for the decode window
+    bool apply(size_t part, uint64_t offset, const void* data, size_t n, std::string& error) const;
+    bool finish(const std::vector<int32_t>& ids, std::string& error) const;
+};
+bool conversation_state_target(const SavedConversation& image, const std::array<uint64_t, 5>& sizes,
+                               SessionState& session, const ModelGeometry& g, ConversationStateTarget& target,
+                               std::string& error);
+bool conversation_snapshot_validate_stream(const SavedConversation& image, const std::array<uint64_t, 5>& live_state,
+                                           const SessionState& session, const ModelGeometry& g,
+                                           const QsaState& draft, std::string& error);
 bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& session,
                                     const ModelGeometry& g, const QsaState& draft, std::string& error);
 /// #2409: true when a restore (or a copy) on CUDA device `device` from the calling thread creates no copy stream: this
@@ -210,6 +263,11 @@ ConversationRestore conversation_snapshot_restore(const SavedConversation& image
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
                                                           SessionState& session, const ModelGeometry& g,
                                                           const QsaState& draft, std::string& error);
+// The streaming form of the same checks: the image's K/V is a set of headers (conversation_file.hpp), so every
+// layer is checked by conversation_kv_validate_meta.  As strict otherwise: geometry, layer range, the live state and
+// every checkpoint are validated without any CUDA call or device write.
+bool conversation_snapshot_validate_meta(const SavedConversation& image, const SessionState& session,
+                                         const ModelGeometry& g, const QsaState& draft, std::string& error);
 
 // The same with `draft == nullptr`: an image WITHOUT the draft layer's K/V (kv holds the session's own QSA layers
 // only).  A layer split's later stages park this way; the draft ring is saved once, with the first stage's image.
@@ -231,6 +289,8 @@ bool conversation_snapshot_save(SavedConversation& image, const ConversationView
                                 std::vector<ConversationCheckpoint>* moved = nullptr);
 bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& session,
                                     const ModelGeometry& g, const QsaState* draft, std::string& error);
+bool conversation_snapshot_validate_meta(const SavedConversation& image, const SessionState& session,
+                                         const ModelGeometry& g, const QsaState* draft, std::string& error);
 ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SessionState& session,
                                                    const ModelGeometry& g, const QsaState* draft, std::string& error);
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,

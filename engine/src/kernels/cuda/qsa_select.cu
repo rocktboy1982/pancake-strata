@@ -2,6 +2,7 @@
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm75_series.hpp"
 #include "strata/core/geometry.hpp"
+#include "strata/core/dispatch_stats.hpp"
 #include <cstdlib>
 #include <cstring>
 #include "strata/kernels/qsa_select.hpp"
@@ -846,6 +847,133 @@ __global__ void __launch_bounds__(TK_T) block_topk_reg_kernel(const float* __res
     }
 }
 
+#if defined(__HIPCC__)
+// LEAN twin of block_topk_reg_kernel (STRATA_KTUNE_TOPK=1, HIP only; the unset path launches the kernel above, untouched): the same selection
+// with 32-bit block indices (the cell counts are far below 2^31: the register kernel's reach is 4 * 1,024 * 66 cells) and
+// every unrolled key loop written as an independent `if (b < b1)` region instead of a `break` chain, so the 66 keys do not
+// share their live range with 64-bit index pairs and per-iteration exec masks (LEAN = false at PER 66: 192 VGPR with 180
+// spilled, 364 B/lane scratch).  Integer arithmetic only: the ids are the same bits.
+template <int PER>
+__global__ void __launch_bounds__(TK_T) block_topk_reg_lean_kernel(const float* __restrict__ scores,
+                                                              const int32_t* __restrict__ steps, int64_t max_blocks,
+                                                              int64_t cap, int32_t* __restrict__ ids) {
+    __shared__ int hist[TK_T / 32][256];
+    __shared__ int s_warp[33];
+    __shared__ int s_digit, s_above;
+    const int64_t qi = blockIdx.x;
+    const int32_t* st = steps + qi * kStepCount;
+    const int n_kv = (int) st[kStepNKv], n_bid = (int) st[kStepNBid], width = (int) st[kStepWidth];
+    int32_t* out = ids + qi * cap;
+    const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
+    if (n_kv <= width) {
+        for (int64_t j = t; j < n_kv; j += TK_T) out[j] = (int32_t) j;
+        return;
+    }
+    const float* sc = scores + qi * max_blocks;
+    const int nb = n_bid + 1;
+    const int per = (nb + TK_T - 1) / TK_T;       // <= PER (the caller checks)
+    const int b0 = (int) t * per, b1 = (b0 + per < nb) ? b0 + per : nb;
+    uint32_t key[PER];
+    // LEAN: the number of valid keys, re-read through an empty asm before every key loop so the compiler cannot keep the
+    // PER per-key compare masks (one SGPR each) alive across the radix passes
+    const int cnt0 = (int) (b1 - b0);
+    auto fresh = [&]() { int c = cnt0; asm volatile("" : "+v"(c)); return c; };
+    sc += b0;
+    const int c0 = fresh();
+#pragma unroll
+    for (int j = 0; j < PER; ++j) {
+        key[j] = (j < c0) ? order_key(sc[j]) : 0u;
+    }
+    auto weight = [&](int b) -> int { return b < n_bid ? R : (int) (n_kv - n_bid * R); };
+    uint32_t prefix = 0;
+    int above = 0;
+    for (int shift = 24; shift >= 0; shift -= 8) {
+        for (int i = lane; i < 256; i += 32) hist[warp][i] = 0;
+        __syncwarp();
+        const uint32_t hi_mask = shift == 24 ? 0u : (0xffffffffu << (shift + 8));
+        const int cj = fresh();
+#pragma unroll
+        for (int j = 0; j < PER; ++j) {
+            const int b = b0 + j;
+            if (j >= cj) continue;
+            const int w = weight(b);
+            if (w == 0) continue;
+            if ((key[j] & hi_mask) == (prefix & hi_mask)) atomicAdd(&hist[warp][(key[j] >> shift) & 255], w);
+        }
+        __syncthreads();
+        if (t < 256) {                                // fold the warps' histograms into warp 0's
+            int s = 0;
+            for (int w2 = 0; w2 < TK_T / 32; ++w2) s += hist[w2][t];
+            hist[0][t] = s;
+        }
+        __syncthreads();
+        // the digit: the first bin from the top where the count above reaches `width` (bin 0 when none of 255..1
+        // does).  Threads 0-255 (warps 0-7) prefix-sum the 256 bins in descending order instead of one thread
+        // walking them: the same digit and count above.
+        int v = 0, x = 0;
+        if (t < 256) {
+            v = hist[0][255 - t];
+            x = v;
+#pragma unroll
+            for (int o = 1; o < 32; o <<= 1) {
+                const int y = __shfl_up_sync(0xffffffffu, x, o);
+                if (lane >= o) x += y;
+            }
+            if (lane == 31) s_warp[warp] = x;
+        }
+        __syncthreads();
+        if (t < 256) {
+            int inc = x;
+            for (int w2 = 0; w2 < warp; ++w2) inc += s_warp[w2];
+            const int before = above + inc - v;
+            if (before < width && (above + inc >= width || t == 255)) {
+                s_digit = 255 - t;
+                s_above = before;
+            }
+        }
+        __syncthreads();
+        prefix |= (uint32_t) s_digit << shift;
+        above = s_above;
+        __syncthreads();
+    }
+    const uint32_t thr = prefix;
+    const int64_t eq_budget = width - above;
+    int gt = 0, eq = 0;
+    const int cj = fresh();
+#pragma unroll
+    for (int j = 0; j < PER; ++j) {
+        const int b = b0 + j;
+        if (j >= cj) continue;
+        const int w = weight(b);
+        if (w == 0) continue;
+        if (key[j] > thr) gt += w;
+        else if (key[j] == thr) eq += w;
+    }
+    int tot;
+    const int eq_before = block_excl_scan(eq, s_warp, tot);
+    int64_t my_eq = eq_budget - eq_before;
+    if (my_eq < 0) my_eq = 0;
+    if (my_eq > eq) my_eq = eq;
+    const int sel = gt + (int) my_eq;
+    int64_t wpos = block_excl_scan(sel, s_warp, tot);
+    int64_t eq_left = my_eq;
+    const int cj2 = fresh();
+#pragma unroll
+    for (int j = 0; j < PER; ++j) {
+        const int b = b0 + j;
+        if (j >= cj2) continue;
+        const int w = weight(b);
+        if (w == 0) continue;
+        if (key[j] > thr) {
+            for (int c = 0; c < w; ++c) out[wpos++] = (int32_t) (b * R + c);
+        } else if (key[j] == thr) {
+            for (int c = 0; c < w && eq_left > 0; ++c, --eq_left) out[wpos++] = (int32_t) (b * R + c);
+        }
+    }
+}
+
+#endif
+
 // ---- a query with more blocks than the register kernel holds (contexts past 4 * 1024 * TK_PER cells): the register
 // kernel's threads, per-warp histograms and warp scans, with each key read from memory again on every pass.  A
 // histogram has no order, so on the four radix passes thread t reads blocks t, t + 1024, ...: a warp reads 32
@@ -976,6 +1104,7 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
 // qsa_block_scores takes it for every call without an active-block count and at most MQ queries: the captured decode
 // window, the uncaptured decode, and prefill's pooled16 call.
 constexpr int MQ = 8;
+template <bool ROWS = true>
 __device__ __forceinline__ void block_scores_multi_body(const float* __restrict__ pooled,
                                                         const float* __restrict__ dead,
                                                         const float* __restrict__ q_idx,
@@ -1005,7 +1134,7 @@ __device__ __forceinline__ void block_scores_multi_body(const float* __restrict_
     const int64_t wstride = (int64_t) gridDim.x * SCORE_WARPS;
     for (int64_t b = (int64_t) blockIdx.x * SCORE_WARPS + (threadIdx.x >> 5); b <= top && b < max_blocks; b += wstride) {
         // srow.n > 0: each query reads its own sequence's keys; else one set of keys for every query
-        const bool own = srow.n > 0;
+        const bool own = ROWS && srow.n > 0;
         const float4 kp = own ? float4{} : *reinterpret_cast<const float4*>(pooled + b * IDX_DIM + lane * 4);
         const float4 kd = own ? float4{} : *reinterpret_cast<const float4*>(dead + lane * 4);
         for (int qi = 0; qi < nq; ++qi) {
@@ -1040,6 +1169,19 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_multi_kernel(co
                                                                               bool early_exit, QsaScoreRows srow = {}) {
     block_scores_multi_body(pooled, dead, q_idx, steps, nq, max_blocks, out, early_exit, srow);
 }
+#if defined(__HIPCC__)
+// STRATA_KTUNE_SCORES=1 (HIP): block_scores_multi_kernel without the per-sequence rows (QsaScoreRows), which the plain decode and
+// prefill launches never use: the by-value 136-byte struct, indexed by the query at run time, is copied to scratch (48 B/lane,
+// TEST_LEDGER.md T-1762).  The same arithmetic in the same order: the scores are the same bits.
+__global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_multi_lean_kernel(const float* __restrict__ pooled,
+                                                                                   const float* __restrict__ dead,
+                                                                                   const float* __restrict__ q_idx,
+                                                                                   const int32_t* __restrict__ steps, int nq,
+                                                                                   int64_t max_blocks, float* __restrict__ out,
+                                                                                   bool early_exit) {
+    block_scores_multi_body<false>(pooled, dead, q_idx, steps, nq, max_blocks, out, early_exit, QsaScoreRows{});
+}
+#endif
 
 // Queries of different slots, each with its own indexer keys: blockIdx.y is the query, and its CTAs run exactly the
 // single-query call of block_scores_multi_kernel (qsa_block_scores_slots).
@@ -2193,6 +2335,7 @@ bool scores_halve_on() {
 
 void qsa_block_scores(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
                       int64_t max_blocks, const QsaShapes& s, float* scores, void* stream, int64_t active_blocks) {
+    strata::dispatch::served("qsa.select.scores");
     if (nq <= 0) return;
     if (s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R || nq > 65535) {
         std::fprintf(stderr, "qsa_block_scores: unsupported indexer geometry\n");
@@ -2222,6 +2365,18 @@ void qsa_block_scores(const float* pooled, const float* dead, const float* q_idx
             if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_scores halve: %s\n", cudaGetErrorString(e)); std::exit(1); }
             return;
         }
+#if defined(__HIPCC__)
+        static const bool ktune_scores = [] {
+            const char* v = std::getenv("STRATA_KTUNE_SCORES");
+            const bool on = v != nullptr && v[0] == '1' && v[1] == '\0';
+            if (on) std::fprintf(stderr, "strata: STRATA_KTUNE_SCORES=1: the decode/prefill block scores take the scratch-free multi kernel\n");
+            return on;
+        }();
+        if (ktune_scores)
+            block_scores_multi_lean_kernel<<<256, SCORE_WARPS * 32, 0, (cudaStream_t) stream>>>(pooled, dead, q_idx, steps, (int) nq,
+                                                                                              max_blocks, scores, scores_early_exit());
+        else
+#endif
         block_scores_multi_kernel<<<256, SCORE_WARPS * 32, 0, (cudaStream_t) stream>>>(pooled, dead, q_idx, steps, (int) nq,
                                                                                      max_blocks, scores, scores_early_exit());
         const cudaError_t e = cudaGetLastError();
@@ -2236,13 +2391,31 @@ void qsa_block_scores(const float* pooled, const float* dead, const float* q_idx
         return value == nullptr ? -1 : (std::atoi(value) == 1 ? 1 : 0);
     }();
     // The bound is the ACTUAL live extent. A reserved 256K context never enables this by itself.
-    if (thread_env != 0 && active_blocks >= 16385 && active_blocks <= max_blocks && nq >= 64 &&
-        (scores_thread_arch() == 2 || (thread_env == 1 && scores_thread_arch() == 1))) {
+    // STRATA_QSA_FORCE_THREAD=1 (LEADS.md Part Z Z1 follow-up, default off, with STRATA_SCORES_THREAD=1): the size guards (16385 live blocks, 64 queries) are dropped, so a
+    // prompt call of any size with an active-block count takes the kernel on gfx1100 / gfx12 - the diagnostic that tells "the guard did not pass" from "the call never arrives".
+    // STRATA_SCORES_THREAD_TRACE=1 also prints, for the first calls that do not take it, the numbers of the guard.  Unset: this block is the expression it was.
+    static const bool force_thread = [] { const char* v = std::getenv("STRATA_QSA_FORCE_THREAD"); return v != nullptr && v[0] == '1' && v[1] == '\0'; }();
+    static const bool trace_thread = std::getenv("STRATA_SCORES_THREAD_TRACE") != nullptr;
+    const bool guard_ok = thread_env != 0 && active_blocks >= 16385 && active_blocks <= max_blocks && nq >= 64 &&
+                          (scores_thread_arch() == 2 || (thread_env == 1 && scores_thread_arch() == 1));
+    bool forced = false;
+    if (!guard_ok && (force_thread || trace_thread) && thread_env == 1 && active_blocks > 0) {
+        const int arch_now = scores_thread_arch();
+        if (force_thread && arch_now != 0) {
+            forced = true;
+        } else if (trace_thread) {
+            static thread_local int said_not = 0;
+            if (said_not++ < 4)
+                std::fprintf(stderr, "qsa exact thread: not taken (arch=%d nq=%lld active_blocks=%lld capacity=%lld; it needs arch 1 or 2, active_blocks 16385..capacity and nq >= 64)\n",
+                             arch_now, (long long) nq, (long long) active_blocks, (long long) max_blocks);
+        }
+    }
+    if (guard_ok || forced) {
         static thread_local bool logged = false;
-        if (!logged && (thread_env == -1 || std::getenv("STRATA_SCORES_THREAD_TRACE"))) {
+        if (!logged && (thread_env == -1 || trace_thread || forced)) {
             std::fprintf(stderr, "qsa exact thread: the prompt's block scorer runs as the four-lanes-per-query kernel (nq=%lld active_blocks=%lld "
-                                 "capacity=%lld; the same scores bit for bit; STRATA_SCORES_THREAD=0 turns it off)\n",
-                         (long long)nq, (long long)active_blocks, (long long)max_blocks);
+                                 "capacity=%lld; the same scores bit for bit; STRATA_SCORES_THREAD=0 turns it off)%s\n",
+                         (long long)nq, (long long)active_blocks, (long long)max_blocks, forced ? " [forced: STRATA_QSA_FORCE_THREAD=1]" : "");
             logged = true;
         }
         const dim3 tgrid((unsigned)((reach + TS_BR - 1) / TS_BR), (unsigned)((nq + TS_Q - 1) / TS_Q));
@@ -2279,6 +2452,7 @@ void qsa_block_scores(const float* pooled, const float* dead, const float* q_idx
 
 bool qsa_block_scores_rows(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
                            int64_t max_blocks, const QsaShapes& s, float* scores, void* stream) {
+    strata::dispatch::served("qsa.select.scores_rows");
     if (nq <= 0) return true;
     if (nq > 4 || s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R) return false;
     cudaStream_t st = (cudaStream_t) stream;
@@ -2308,6 +2482,7 @@ void qsa_block_scores_rows(const QsaScoreRows& rows, const float* q_idx, const i
 
 bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
                          int64_t max_blocks, const QsaShapes& s, float* scores, void* stream, int64_t active_blocks) {
+    strata::dispatch::served("qsa.select.scores_tc");
     if (nq <= 0) return true;
     if (s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R || nq > 65535 * TC_QT) return false;
 #if defined(__HIPCC__)
@@ -2478,6 +2653,7 @@ static bool topk_active_turing_device() {
 
 bool qsa_block_topk_cluster(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
                             const QsaShapes& s, int32_t* ids, void* stream) {
+    strata::dispatch::served("qsa.select.topk_cluster");
 #if defined(__HIPCC__)
     (void) scores; (void) steps; (void) nq; (void) max_blocks; (void) cap; (void) s; (void) ids; (void) stream;
     return false;
@@ -2775,6 +2951,7 @@ bool topk_split_device() {
 
 bool qsa_block_topk_split(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
                           int32_t* ids, cudaStream_t s) {
+    strata::dispatch::served("qsa.select.topk_split");
     const int64_t nch = (max_blocks + SP_CH - 1) / SP_CH;
     if (nq < 1 || nq > SP_MAXQ || nch > SP_MAXCH) return false;
     static void* hist_ptr[64] = {};
@@ -3015,6 +3192,7 @@ bool topk_sample_on() {
 
 void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
                     const QsaShapes& s, int32_t* ids, void* stream, int64_t active_blocks) {
+    strata::dispatch::served("qsa.select.topk");
     // keys in registers when every query's blocks fit (contexts up to ~135K cells), else (CUDA) the same threads
     // reading them from memory; the same ids. STRATA_TOPK_OLD=1: the original kernel
     static const bool old = std::getenv("STRATA_TOPK_OLD") != nullptr;
@@ -3096,11 +3274,27 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
         } else
 #endif
         block_topk_wide_kernel<false><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+    } else {
+#if defined(__HIPCC__)
+    // STRATA_KTUNE_TOPK=1: the LEAN register top-k (32-bit indices, no break chains: no spills; the same ids).  Unset: the kernel as before.
+    static const bool ktune_topk = [] {
+        const char* v = std::getenv("STRATA_KTUNE_TOPK");
+        const bool on = v != nullptr && v[0] == '1' && v[1] == '\0';
+        if (on) std::fprintf(stderr, "strata: STRATA_KTUNE_TOPK=1: the register top-k takes its lean variant (32-bit block indices)\n");
+        return on;
+    }();
+    if (ktune_topk) {
+        if (reach <= (int64_t) TK_T * TK_PER)
+            block_topk_reg_lean_kernel<TK_PER><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        else
+            block_topk_reg_lean_kernel<TK_PER_MAX><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
     } else
+#endif
     if (reach <= (int64_t) TK_T * TK_PER)
         block_topk_reg_kernel<TK_PER><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
     else
         block_topk_reg_kernel<TK_PER_MAX><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+    }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk: %s\n", cudaGetErrorString(e)); std::exit(1); }
 }
@@ -3934,6 +4128,7 @@ bool qsa_two_pass_keys(const float* pooled, int64_t n_blocks, int64_t nq_cap, in
 bool qsa_block_scores_two_pass(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps,
                                int64_t nq, int64_t nq_cap, int64_t max_blocks, const QsaShapes& s, float* scores,
                                void* scratch, uint64_t scratch_bytes, void* stream, int64_t active_blocks) {
+    strata::dispatch::served("qsa.select.scores_two_pass");
     if (nq <= 0) return true;
     if (!qsa_two_pass_on() || s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R ||
         nq > nq_cap || nq_cap > 4096 || !tp_device_ok())

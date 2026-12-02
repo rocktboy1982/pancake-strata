@@ -26,6 +26,16 @@ public:
     bool on() const { return on_; }
     int swaps() const { return cur_; }
 
+    /// STRATA_SWAP_BUDGET_CLOCK=1 (opt-in; LEADS.md Part Z2 speed work): the climb's clock restarts at a request start and the one blocking STRATA_PROMPT_TAIL round
+    /// adds no sample.  Without it the first round of a request, and the prompt-tail round, count the time since the previous round - the idle time and the whole prompt read -
+    /// as `adapt_every` decode windows, which swamps the mean of a 32-round period and decides the trial by chance.  Placement only.
+    static bool clock_fix_from_env() {
+        const char* v = std::getenv("STRATA_SWAP_BUDGET_CLOCK");
+        return v != nullptr && v[0] == '1' && v[1] == '\0';
+    }
+    /// The next round starts a new interval instead of adding the time since the last one (a request boundary).
+    void pause() { started_ = false; }
+
     /// One adaptive round passed, covering `windows` decode windows.
     void round(int windows) {
         if (!on_) return;

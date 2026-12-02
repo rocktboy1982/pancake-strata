@@ -1,6 +1,7 @@
 // src/prefill/prefill.cpp - see include/strata/prefill/prefill.hpp.
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/prefill/prefill.hpp"
+#include "strata/core/dispatch_stats.hpp"
 #include "strata/prefill/lm_walk_rule.hpp"
 #include "strata/prefill/copy_events.hpp"
 #include "strata/prefill/timer_marks.hpp"
@@ -1627,6 +1628,10 @@ struct Prefill::Impl {
     cudaEvent_t cpu_ev[2] = {};   // the GPU's expert work of the last CPU-sharing layer, read once the stream is done
     bool cpu_pend = false;
     double pend_cpu_ms = 0;
+    // STRATA_PREFILL_TIMING (nicejunjie/Strata-rdna3 88686782): the CPU share's thread time and the host's wait for it,
+    // summed over a prompt and printed with the timing lines (diagnostic only; nothing else reads them)
+    double cs_cpu_ms = 0, cs_wait_ms = 0;
+    int64_t cs_rows = 0;
     int64_t pend_n_cpu = 0, pend_n_gpu = 0;
     // ... and whether sharing pays at all (auto): an eligible layer's wall time per non-resident expert, from before
     // its routing sync to its combine (CUDA events, two sets: a layer's start is recorded before the last one's is
@@ -4211,6 +4216,62 @@ struct KvaTap {
 };
 }  // namespace
 
+namespace {
+// LEADS.md "HotRod prompt stand-ins" (STRATA_PREFILL_STANDIN=1, opt-in, lossy; sangharshadhyeta/Strata-HotRod src/prefill/prefill.cpp
+// PrefillStandin, 21 Oct, budgets 024f644789): the decode stand-in rule applied to every prompt chunk's router top-10 before the picks
+// are counted, grouped and dispatched, so the prompt reads fewer non-resident experts.  The same environment as decode: STRATA_STANDIN=1
+// (margin unlimited, ranks 0-9), STRATA_ROUTE_RESIDENT=<margin> (> 0 required), STRATA_ROUTE_RESIDENT_RANKS=lo-hi (default 6-9),
+// STRATA_ROUTE_BUDGET / STRATA_ROUTE_BUDGET_TAIL.  Unset (or 0): nothing here runs.  The residency row is a device buffer of its own
+// (n_layers x n_expert int32), one layer's row uploaded before its stand-ins, freed when the run ends.
+struct PrefillStandin {
+    bool on = false;
+    float margin = 0.0f, budget = 0.0f, budget_tail = 0.0f;
+    int lo = 6, hi = 9;
+    int32_t* res = nullptr;
+    PrefillStandin(int64_t n_layers, int64_t ne, bool residency) {
+        static const bool want = [] {
+            const char* v = std::getenv("STRATA_PREFILL_STANDIN");
+            return v != nullptr && std::atoi(v) != 0;
+        }();
+        if (!want) return;
+        if (const char* v = std::getenv("STRATA_STANDIN"); v != nullptr && std::atoi(v) != 0) { margin = 1e30f; lo = 0; hi = 9; }
+        if (const char* v = std::getenv("STRATA_ROUTE_RESIDENT")) margin = (float) std::atof(v);
+        if (const char* v = std::getenv("STRATA_ROUTE_RESIDENT_RANKS")) std::sscanf(v, "%d-%d", &lo, &hi);
+        if (const char* v = std::getenv("STRATA_ROUTE_BUDGET")) budget = std::max(0.0f, (float) std::atof(v));
+        if (const char* v = std::getenv("STRATA_ROUTE_BUDGET_TAIL")) budget_tail = std::max(0.0f, (float) std::atof(v));
+        static bool said = false;
+        if (!residency || !(margin > 0.0f) || ne != 512) {   // (the prompt path's K is 10)
+            if (!said) {
+                said = true;
+                std::fprintf(stderr, "strata prefill: STRATA_PREFILL_STANDIN needs the expert cache, a 512 x 10 router and "
+                                     "STRATA_ROUTE_RESIDENT=<margin> > 0 (or STRATA_STANDIN=1): off\n");
+            }
+            return;
+        }
+        if (cudaMalloc((void**) &res, (size_t) n_layers * (size_t) ne * sizeof(int32_t)) != cudaSuccess) {
+            (void) cudaGetLastError();
+            res = nullptr;
+            if (!said) {
+                said = true;
+                std::fprintf(stderr, "strata prefill: STRATA_PREFILL_STANDIN: the residency buffer could not be allocated; off\n");
+            }
+            return;
+        }
+        if (!said) {
+            said = true;
+            std::fprintf(stderr, "strata prefill: STRATA_PREFILL_STANDIN (LEADS.md HotRod, lossy): prompt stand-ins, margin %g ranks %d-%d, "
+                                 "budget %g, tail budget %g\n", (double) margin, lo, hi, (double) budget, (double) budget_tail);
+        }
+        on = true;
+    }
+    ~PrefillStandin() {
+        if (res != nullptr) cudaFree(res);
+    }
+    PrefillStandin(const PrefillStandin&) = delete;
+    PrefillStandin& operator=(const PrefillStandin&) = delete;
+};
+}  // namespace
+
 bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
     err.clear();
     // force_chunk is for this run only: taken before any early return can leave it to the next one
@@ -4224,6 +4285,8 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
     core::SessionState& ss = *m.ss;
     const auto t_start = Clock::now();
     const int64_t LB = stage_lb_, LE = stage_le_;
+    // LEADS.md HotRod STRATA_PREFILL_STANDIN (opt-in; off = nothing below runs): the stand-ins of each MoE layer's chunk
+    PrefillStandin sa(g.n_layers, g.n_expert, m.host_res != nullptr && m.cache != nullptr);
     // STRATA_KVA: the approximate-prefix plan of this run, if it qualifies (a cold read of one long prompt, one
     // stage, no capture).  Positions [0, kva_frontier) are approximated in the layers at and after the split.
     const KvaConfig& kva = kva_config();
@@ -5092,7 +5155,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                 if (!wn || !wd || !wu || !wi) return false;
                 // STRATA_HC_Q8 without a bf16 copy: this path's GEMMs read bf16, so the matrices are dequantized per half
                 core::WeightRef wd_q8, wu_q8;
-                if (!wd->data && wd->hc_q8 && !wu->data && wu->hc_q8) {
+                if (!wd->data && (wd->hc_q8 || wd->hc_r8) && !wu->data && (wu->hc_q8 || wu->hc_r8)) {   // hc_r8: STRATA_GR_RDNA_Q8
                     wd_q8 = *wd; wu_q8 = *wu;
                     wd_q8.data = core::NativeDense::hc_bf16_view(*wd, m.cs, 0, 0);
                     wu_q8.data = core::NativeDense::hc_bf16_view(*wu, m.cs, 1, 0);
@@ -5154,7 +5217,14 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                            m.mixed, m.mixed_bf, m.mixed_h, T, m.cs);
                     }
                 }
+                // STRATA_HC_GATED16=1 (jstamagal/Strata-gfx1030, LEADS.md; opt-in, HIP FP16 prompt path, the same bits):
+                // the up projection's output stays FP16 and gr_mix_r widens it as it reads - T x 10240 values are not
+                // widened in place and read back.  Gemm::kept_f16 says whether the GEMM did so (else the plain read).
+                static const bool hc_gated16 = [] { const char* e = std::getenv("STRATA_HC_GATED16"); return e && e[0] == '1'; }();
+                const bool want_g16 = hc_gated16 && !upmixed && !gr_unfused() && !m.lo16_lo && wu->q8_scale == nullptr;
+                if (want_g16) m.gemm.keep_f16_next();
                 if (!upmixed && !bf16_proj(m.gemm, wu, m.lo16, m.gated, T, su, err, 0, m.lo16_lo, 0, m.cs)) return false;
+                const bool g16 = want_g16 && m.gemm.kept_f16();
                 pt.mark(kPfHcInj, cs);
                 if (!hcd && !bf16_proj(m.gemm, wi, m.xn16, m.inj, T, si, err, 0, m.xn16_lo, ldx != D ? ldx : 0, m.cs, xf16)) return false;
                 pt.mark(kPfHcMix, cs);
@@ -5163,7 +5233,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     gr_mix(m.xn, m.gated, m.mixed, m.mixed_bf, T, m.cs, m.mixed_h, m.mixed_bf_lo);
                 } else {
                     gr_mix_r(m.R, m.grs, (const float*) wn->data, m.gated, m.mixed, m.mixed_bf, T, m.cs, m.mixed_h,
-                             m.mixed_bf_lo);
+                             m.mixed_bf_lo, g16);
                 }
 
                 if (wd_q8.data) {   // the HC GEMMs that read the scratch are enqueued: the next user waits for them
@@ -5569,6 +5639,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                                                m.attn, T, m.cs)))
 #endif
                         for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
+                            strata::dispatch::served("pf.attn.decode_loop");
                             const int64_t nb = std::min(m.attn_batch, T - t0);
                             strata::kernels::qsa_decode_attn_batch(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
                                                                    m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
@@ -5591,6 +5662,12 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     pt.mark(kPfRouter, cs);
                     if (!bf16_proj(m.gemm, wr, m.mixed_bf, m.logits, T, v.name("ffn_gate_inp.weight"), err, 0, m.mixed_bf_lo)) return false;
                     route(m.logits, m.ids, m.w, T, m.g->n_expert, m.cs);
+                    if (sa.on) {   // LEADS.md HotRod STRATA_PREFILL_STANDIN: before anything counts or groups the picks
+                        cudaMemcpyAsync(sa.res + (size_t) l * (size_t) m.g->n_expert, m.host_res + (size_t) l * (size_t) m.g->n_expert,
+                                        (size_t) m.g->n_expert * sizeof(int32_t), cudaMemcpyHostToDevice, m.cs);
+                        standin_route(m.logits, m.ids, m.w, T, m.g->n_expert, sa.res + (size_t) l * (size_t) m.g->n_expert, sa.lo,
+                                      sa.hi, sa.margin, sa.budget, sa.budget_tail, m.cs);
+                    }
                     // RESEARCH HOOK (141-research, opt-in, never on by default): STRATA_DBG_FEAT=<file> dumps, per MoE layer and chunk,
                     // the routed ids + weights (and for the layers in STRATA_DBG_FEAT_LAYERS the router-input hidden state, bf16);
                     // STRATA_DBG_ROUTE_OVERRIDE=<file> replaces the routing of the layers listed in that file with the file's ids + weights.
@@ -7594,7 +7671,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     pt.mark(kPfCombine, cs);
                     if (cpu_fut.valid()) {   // set_cpu_pool: the CPU's rows into Dm's tail, row_sd 1 (s_down is in them)
                         if (cpu_share_env() < 0.0) cudaEventRecord(m.cpu_ev[1], m.cs);   // after the GPU's expert work
+                        const auto tcs_w0 = Clock::now();   // STRATA_PREFILL_TIMING (rdna3 88686782): the host's wait
                         if (!cpu_fut.get()) { err = "prefill: a CPU expert has no blob"; return false; }
+                        m.cs_wait_ms += ms_since(tcs_w0);
+                        m.cs_cpu_ms += cpu_ms;
+                        m.cs_rows += rows_cpu;
                         if (cpu_share_env() < 0.0 && n_stream > n_cpu) {
                             m.cpu_pend = true;
                             m.pend_cpu_ms = cpu_ms;
@@ -7995,6 +8076,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
         std::fprintf(stderr, "strata prefill timing: host: chunk setup (PLE rows, the expert stream plan) %.0f ms, "
                              "waiting for each chunk %.0f ms, after each chunk (the draft layer, progress) %.0f ms, "
                              "PLE %.0f ms\n", host_setup_ms, host_sync_ms, host_chunk_ms, stats_.ms_ple);
+        if (m.cs_rows > 0) {   // rdna3 88686782: the CPU share's thread time against the host's wait for it
+            std::fprintf(stderr, "strata prefill timing: CPU share: %lld rows, CPU thread %.0f ms, the host waited %.0f ms for it\n",
+                         (long long) m.cs_rows, m.cs_cpu_ms, m.cs_wait_ms);
+            m.cs_rows = 0; m.cs_cpu_ms = m.cs_wait_ms = 0;
+        }
         if (pe.on) {
             int pd = 0; cudaGetDevice(&pd); cudaSetDevice(pe.dev); cudaStreamSynchronize(m.pp->s); pe.fold(); cudaSetDevice(pd);
             std::string pl;
@@ -9296,7 +9382,7 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                     // STRATA_HC_Q8 without a bf16 copy (0.2.2's run_impl): this path's GEMMs read bf16, so the matrices
                     // are dequantized per half
                     core::WeightRef wd_q8, wu_q8;
-                    if (!wd->data && wd->hc_q8 && !wu->data && wu->hc_q8) {
+                    if (!wd->data && (wd->hc_q8 || wd->hc_r8) && !wu->data && (wu->hc_q8 || wu->hc_r8)) {   // hc_r8: STRATA_GR_RDNA_Q8
                         wd_q8 = *wd; wu_q8 = *wu;
                         wd_q8.data = core::NativeDense::hc_bf16_view(*wd, cs, 0, 0);
                         wu_q8.data = core::NativeDense::hc_bf16_view(*wu, cs, 1, 0);
@@ -9472,6 +9558,7 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                         if (!gated && (old_attn || !strata::kernels::qsa_prompt_attn_batch(m.q, pools, m.sel_ids, m.steps_dev, m.cap, s,
                                                                                             m.attn, T, cs)))
                             for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
+                                strata::dispatch::served("pf.attn.decode_loop");
                                 const int64_t nb = std::min(m.attn_batch, T - q0);
                                 strata::kernels::qsa_decode_attn_batch(m.q + q0 * kQW, pools, m.sel_ids + q0 * m.cap,
                                                                        m.steps_dev + q0 * strata::kernels::kStepCount, m.cap,

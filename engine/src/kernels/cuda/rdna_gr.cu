@@ -8,6 +8,7 @@
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/q8_1_finite.hpp"
+#include "strata/core/dispatch_stats.hpp"
 #include "strata/kernels/rdna3_wddm_guard.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 
@@ -536,15 +537,18 @@ void launch_gr(const RdnaGr& m, cudaStream_t st, unsigned long long* sb, int si,
                 g_gr_can_fuse[dev] = plan.can_fuse_fixed ? 2 : 1;
             }
             if (g_gr_can_fuse[dev] == 2) {
+                strata::dispatch::served("rdna.gr.a8.fused");
                 rdna_gr_fused<T><<<kFusedBlocks, TH, 0, st>>>(m);
                 return;
             }
         }
+        strata::dispatch::served("rdna.gr.a8");
         rdna_gr_down_a8<T, 2><<<dim3(LR / (2 * WV) + 1, 2 * HC), TH, 0, st>>>(m);
         if (sb) gpu_stamp(sb, si + 1, st);
         rdna_gr_up<T, true, true><<<UB, TH, 0, st>>>(m);
         return;
     }
+    strata::dispatch::served("rdna.gr.bf16");
     rdna_gr_down<T, 2><<<dim3((PR + 2 * WV - 1) / (2 * WV), 2 * HC), TH, 0, st>>>(m);
     if (sb) gpu_stamp(sb, si + 1, st);
     rdna_gr_up<T><<<UB, TH, 0, st>>>(m);

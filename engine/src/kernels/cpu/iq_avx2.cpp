@@ -29,7 +29,9 @@
 
 #include <immintrin.h>
 
+#include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -123,6 +125,8 @@ static_assert(even_signs.v[0] == 0x0101010101010101ull && even_signs.v[1] == 0xF
 // so a single punpcklbw puts them next to the low index bytes and every grid lookup is a 16-bit load plus the
 // table load - instead of a shift, a mask and an or per index.  IQ3_S: byte k = bit k (the 9th bit of index k).
 // IQ2_S: byte k = bits 2k,2k+1 (bits 8-9 of index k), k < 4.  constexpr for the same reason as EvenSigns.
+// Same code as imanu86 862c18aaea (its port of sanastasiou 9233f998, upstream PR #930: HiSpread, sgn_vec_at,
+// ScaleVecs, IQ3_S gather as its own instantiation); this tree already runs it by default (LEADS.md).
 struct HiSpread {
     uint64_t iq3s[256];
     uint64_t iq2s[256];
@@ -367,6 +371,60 @@ template <> struct Fmt32<23> {   // IQ4_XS: d, scales_h, scales_l[4], qs[128] - 
     }
 };
 
+// STRATA_IQ2XS_SCTAB / STRATA_IQ2XS_GUPAIR: two default-off schedules of the IQ2_XS gate/up rows (same integer sums, same
+// float order, so the same bits as the default: iq_avx2_parity runs every subset of the variant bits).  Read on first use.
+bool env_on(const char* name) {
+    const char* v = std::getenv(name);
+    return v != nullptr && v[0] != '\0' && std::atoi(v) != 0;
+}
+int iq2xs_extra_variant() {
+    static const int x = (env_on("STRATA_IQ2XS_SCTAB") ? kIq256Sctab : 0) | (env_on("STRATA_IQ2XS_GUPAIR") ? kIq256Gupair : 0) |
+                         (env_on("STRATA_IQ_SILU_VEXP") ? kIq256Vexp : 0);
+    return x;
+}
+
+}  // namespace
+
+// exp(x) for x in [-87.3, 88.3]: n = round(x log2 e), r = x - n ln 2 (two constants), exp(r) by the degree-7 Taylor
+// polynomial (|r| <= 0.347, truncation 5e-9), times 2^n put into the exponent bits.  A few ulp (kSiluVexpRelBound).
+static inline __m256 vexp_ps(__m256 x) {
+    x = _mm256_min_ps(_mm256_max_ps(x, _mm256_set1_ps(-87.3f)), _mm256_set1_ps(88.3f));
+    const __m256 nf = _mm256_round_ps(_mm256_mul_ps(x, _mm256_set1_ps(1.44269504088896341f)),
+                                      _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    __m256 r = _mm256_fnmadd_ps(nf, _mm256_set1_ps(0.693359375f), x);
+    r = _mm256_fnmadd_ps(nf, _mm256_set1_ps(-2.12194440e-4f), r);
+    __m256 p = _mm256_set1_ps(1.0f / 5040.0f);
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 720.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 120.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 24.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f / 6.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(0.5f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f));
+    p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(1.0f));
+    const __m256i e = _mm256_slli_epi32(_mm256_cvtps_epi32(nf), 23);
+    return _mm256_castsi256_ps(_mm256_add_epi32(_mm256_castps_si256(p), e));
+}
+
+void silu_mul_avx2(const float* g, const float* u, float* out, int n) noexcept {
+    int i = 0;
+    const __m256 one = _mm256_set1_ps(1.0f), zero = _mm256_setzero_ps();
+    for (; i + 8 <= n; i += 8) {
+        const __m256 gv = _mm256_loadu_ps(g + i);
+        const __m256 e = vexp_ps(_mm256_sub_ps(zero, gv));
+        _mm256_storeu_ps(out + i, _mm256_mul_ps(_mm256_div_ps(gv, _mm256_add_ps(one, e)), _mm256_loadu_ps(u + i)));
+    }
+    if (i < n) {   // the tail through a padded copy: the same lanes
+        float gb[8] = {}, ub[8] = {}, ob[8];
+        for (int k = 0; i + k < n; ++k) { gb[k] = g[i + k]; ub[k] = u[i + k]; }
+        const __m256 gv = _mm256_loadu_ps(gb);
+        const __m256 e = vexp_ps(_mm256_sub_ps(zero, gv));
+        _mm256_storeu_ps(ob, _mm256_mul_ps(_mm256_div_ps(gv, _mm256_add_ps(one, e)), _mm256_loadu_ps(ub)));
+        for (int k = 0; i + k < n; ++k) out[i + k] = ob[k];
+    }
+}
+
+namespace {
+
 // ---- the row kernels, twice: the AVX2 forms and the AVX-VNNI ones (iq_avx2_rows.inl)
 namespace plain {
 #define STRATA_ROWS_VNNI 0
@@ -492,23 +550,37 @@ int iq256_variant() noexcept {
     // STRATA_IQ256_GATHER=0/1 for every core; unset, where the calling thread's core gathers faster (per thread: a
     // hybrid CPU's pool runs on P- and E-cores).  AVX-VNNI where cpu_avxvnni_ok().  The same bits either way.
     const int s = iq256_gather_setting();
-    return ((s >= 0 ? s == 1 : cpu_gather_fast_here()) ? kIq256Gather : 0) | (vnni_on() ? kIq256Vnni : 0);
+    return ((s >= 0 ? s == 1 : cpu_gather_fast_here()) ? kIq256Gather : 0) | (vnni_on() ? kIq256Vnni : 0) |
+           iq2xs_extra_variant();
 }
 
-int iq256_variants() noexcept { return kIq256Gather | (vnni_on() ? kIq256Vnni : 0); }
+int iq256_variants() noexcept { return kIq256Gather | (vnni_on() ? kIq256Vnni : 0) | kIq256Sctab | kIq256Gupair; }
 
 void iq256_gu_rows_v(int variant, int type, const uint8_t* blob, size_t gu_row, size_t up_off, int n,
                      const void* const* act, int nt, float* const* ff, int r0, int r1) {
     const bool g = (variant & kIq256Gather) != 0;
+    const int xo = (type == 17 ? (variant & (kIq256Sctab | kIq256Gupair)) : 0) | (variant & kIq256Vexp);
+    if (xo != 0) {   // the proof line: said once, by the first IQ2_XS gate/up call that takes one of the schedules
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true))
+            std::fprintf(stderr, "strata cpu: IQ2_XS gate/up rows: scale table %s (STRATA_IQ2XS_SCTAB), gate+up pair %s (STRATA_IQ2XS_GUPAIR), first call %d token(s), vnni %s\n",
+                         (xo & kIq256Sctab) ? "on" : "off", (xo & kIq256Gupair) ? "on" : "off", nt, (variant & kIq256Vnni) ? "yes" : "no");
+    }
+    if (xo & kIq256Vexp) {   // proof line of STRATA_IQ_SILU_VEXP (every format)
+        static std::atomic<bool> said_v{false};
+        if (!said_v.exchange(true))
+            std::fprintf(stderr, "strata cpu: gate/up rows: vectorised silu exp on (STRATA_IQ_SILU_VEXP, not bitwise, rel bound %.1e), type %d, first call %d token(s)\n",
+                         kSiluVexpRelBound, type, nt);
+    }
 #if STRATA_AVXVNNI
     if (variant & kIq256Vnni) {
-        if (g) vnni::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
-        else vnni::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
+        if (g) vnni::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
+        else vnni::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
         return;
     }
 #endif
-    if (g) plain::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
-    else plain::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1);
+    if (g) plain::gu_type<true>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
+    else plain::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
 }
 
 void iq256_rows_v(int variant, int type, const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,

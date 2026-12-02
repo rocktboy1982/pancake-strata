@@ -20,6 +20,7 @@
 // ldmatrix.  The products are mma.sync m16n8k32 (m16n8k16 for the formats with a scale per 16 values); the epilogues
 // (SwiGLU, H to int8 per 32 features; down into the per-slot rows) are moe_fused.cu's.
 #include "strata/prefill/moe_fused_iq.hpp"
+#include "strata/core/dispatch_stats.hpp"
 #include "strata/prefill/moe_mmq.hpp"
 #include "strata/prefill/nvfp4_prefill_mode.hpp"
 #include "strata/prefill/pf_fused_override.hpp"
@@ -238,12 +239,20 @@ __host__ __device__ constexpr size_t smem_bytes(int t, int ww, int astages, int 
 struct Tables {
     int32_t *cnt, *off, *fill, *ts;
     int2* tiles;
+    int colskip = 0;   // STRATA_NW_COLSKIP (native_w11_kernel only): skip the matrix work of an empty 16-token column
 };
 size_t tiles_at(int n_expert) { return ((size_t) (4 * n_expert + 2) * 4 + 15) / 16 * 16; }
 Tables tables(void* scratch, int n_expert) {
     int32_t* p = (int32_t*) scratch;
-    return {p, p + n_expert, p + 2 * n_expert + 1, p + 3 * n_expert + 1,
-            (int2*) ((uint8_t*) scratch + tiles_at(n_expert))};
+    // STRATA_NW_COLSKIP=1 (opt-in, read once): the idea of nicejunjie/Strata-rdna3 1f4b77d72 (STRATA_NH_COLSKIP in its
+    // F16 pair kernel) on our int8 native_w11_kernel - a wave whose second 16-token column lies past the item's rows
+    // skips that column's B loads and WMMAs.  Those accumulators are never stored (down: r < nrows; gate/up: H rows
+    // past nrows are never quantized), so the stored rows are the same bits.
+    static const int colskip = [] { const char* v = std::getenv("STRATA_NW_COLSKIP"); return v != nullptr && v[0] == '1' ? 1 : 0; }();
+    Tables t{p, p + n_expert, p + 2 * n_expert + 1, p + 3 * n_expert + 1,
+             (int2*) ((uint8_t*) scratch + tiles_at(n_expert))};
+    t.colskip = colskip;
+    return t;
 }
 
 // ---- activations in natural order: one warp per 64 values
@@ -1940,6 +1949,8 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         if (NS > 1) load_unit<WT>(unit(1), sub(1), raw);
         __syncthreads();                                          // srow
         const bool on = 32 * wn < nrows;
+        // STRATA_NW_COLSKIP: whether the wave's second 16-token column holds rows of this item (wave-uniform)
+        const bool col1 = !tb.colskip || 32 * wn + 16 < nrows;
         const uint8_t* brow[2];
 #pragma unroll
         for (int nt = 0; nt < 2; ++nt) brow[nt] = act + (size_t) srow[32 * wn + 16 * nt + l16] * ACT_LD;
@@ -1955,6 +1966,11 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         auto fetch_b = [&](int s, nw_frag (&q)[2][4], float2 (&x)[2], float2 (&sm)[2]) {
 #pragma unroll
             for (int nt = 0; nt < 2; ++nt) {
+                if (nt == 1 && !col1) {   // STRATA_NW_COLSKIP: column 1 is never read
+                    q[nt][0] = q[nt][1] = q[nt][2] = q[nt][3] = nw_frag{};
+                    x[nt] = sm[nt] = make_float2(0.0f, 0.0f);
+                    continue;
+                }
 #if STRATA_NAT_W12
                 const uint2* p = reinterpret_cast<const uint2*>(brow[nt] + s * AB + 8 * hi);   // k 16 j + 8 hi .. + 7
                 q[nt][0] = p[0]; q[nt][1] = p[2]; q[nt][2] = p[4]; q[nt][3] = p[6];
@@ -2000,6 +2016,7 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
                         }
 #pragma unroll
                         for (int nt = 0; nt < 2; ++nt) {
+                            if (nt == 1 && !col1) continue;   // STRATA_NW_COLSKIP: an empty column, never stored
                             const float dx = h ? bx[nt].y : bx[nt].x;
                             const nw_ab B0 = nw_v(bq[nt][2 * h]), B1 = nw_v(bq[nt][2 * h + 1]);
                             const nw_i8 m = nw_i8{MAGIC, MAGIC, MAGIC, MAGIC, MAGIC, MAGIC, MAGIC, MAGIC};
@@ -2580,7 +2597,18 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
     constexpr int W_BYTES = ROWS * WLD8 + 2 * ROWS * 4;   // the codes, then the (s0, s1) half2 per row and sub-block
     constexpr int STAGE_BYTES = W_BYTES + ActStage<BN>::BYTES;
     static_assert(GU_EPI_BYTES <= STAGE_BYTES && D_EPI_BYTES <= STAGE_BYTES, "the epilogues fit the stage");
-    __shared__ __align__(16) uint8_t lds[STAGE_BYTES];
+    // LEADS.md Part P L14, build macro STRATA_PF_MOE_XLDS (default off, the object is unchanged): a second stage buffer, so the
+    // commit of stage s + 1 goes to the other buffer while the wave group computes stage s and ONE barrier per stage is left
+    // (two without it).  hipfire's gemm_mq4g256v2_moe_grouped_k2_pm_gfx1100.hip shares the activation tile across waves through
+    // double-buffered LDS too (Apache-2.0, header read to line 22, idea only); here the activation tile was already shared by
+    // all 8 waves (ActStage), so what this adds is the double buffer.  Same arithmetic, same bits; LDS doubles (occupancy may drop).
+#if defined(STRATA_PF_MOE_XLDS)
+    constexpr bool XDB = BN <= kTileRows;   // (the 128-row tile's doubled stage would be 68 KB: over the 64 KB limit, it keeps one buffer)
+#else
+    constexpr bool XDB = false;
+#endif
+    constexpr int XBUF = XDB ? 2 : 1;
+    __shared__ __align__(16) uint8_t lds[XBUF * STAGE_BYTES];
     __shared__ __align__(16) uint8_t sgrid[GB];
     __shared__ __align__(16) uint4 ssign[SGN];
     __shared__ int srow[BN];
@@ -2619,19 +2647,40 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
     uint32_t raw[RW];
     ActStage<BN> as;
     as.init(act, GU ? GU_ACT_LD : H_LD, srow, tid);
+#if defined(STRATA_ABL_NO_GLOBAL_LOAD)
+    for (int k = 0; k < RW; ++k) raw[k] = 0x9E3779B9u * (uint32_t) (tid * 8 + k + 1);   // the weight unit is never read from memory
+#endif
     const auto fetch_stage = [&](int s) {
+#if defined(STRATA_ABL_NO_GLOBAL_LOAD)
+        (void) s;
+        for (int k = 0; k < RW; ++k) abl::opaque(raw[k]);
+#else
         load_unit<WT>(unit(s), sub(s), raw);
+#endif
         as.fetch(s);
     };
     // the sub-block as int8 codes and its scales into the weight tile
     const auto commit_stage = [&]() {
         uint32_t q[8];
         float s0, s1;
+#if defined(STRATA_ABL_NO_DEQUANT)   // bench-only: no format decode, the raw words stand in for the codes
+        for (int k = 0; k < 8; ++k) q[k] = raw[k % RW];
+        s0 = (float) (raw[0] & 0xFFu) * 0.001f;
+        s1 = (float) (raw[RW > 1 ? 1 : 0] & 0xFFu) * 0.001f;
+        (void) sgrid; (void) kv; (void) ssign;
+#else
         convert<WT, RW>(raw, sgrid, kv, q, s0, s1, ssign);
+#endif
+#if defined(STRATA_ABL_NO_LDS_STORE)   // bench-only: no LDS write of the weight tile and the scales (the activation tile: ActStage::commit)
+        for (int k = 0; k < 8; ++k) abl::use(q[k]);
+        abl::use(__builtin_bit_cast(uint32_t, __floats2half2_rn(s0, K16 ? s1 : s0)));
+        (void) s_w; (void) s_sc;
+#else
         uint4* d = reinterpret_cast<uint4*>(s_w + ur * WLD8 + 32 * uj);
         d[0] = make_uint4(q[0], q[1], q[2], q[3]);
         d[1] = make_uint4(q[4], q[5], q[6], q[7]);
         s_sc[uj * ROWS + ur] = __builtin_bit_cast(uint32_t, __floats2half2_rn(s0, K16 ? s1 : s0));
+#endif
         as.commit(s_act);
     };
     v8f acc[BN / 16];
@@ -2645,19 +2694,36 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         const uint4* wp = reinterpret_cast<const uint4*>(s_w + row * WLD8);
 #pragma unroll
         for (int kb = 0; kb < 2; ++kb) {
+#if defined(STRATA_ABL_NO_LDS_READ)   // bench-only: no LDS read of the weight fragment and its scales, opaque values stand in
+            (void) wp;
+            uint4 c0 = make_uint4(0x3C003C00u + (uint32_t) kb, (uint32_t) row, 0x40004000u, 0x3800u + (uint32_t) sub_lane);
+            uint4 c1 = make_uint4(0x42004200u, (uint32_t) (kb + 3), 0x3A003A00u, (uint32_t) (row + 5));
+            uint32_t scw = 0x2C002C00u + (uint32_t) kb;
+            abl::opaque(c0);
+            abl::opaque(c1);
+            abl::opaque(scw);
+            const __half2 sc = __builtin_bit_cast(__half2, scw);
+#else
             const uint4 c0 = wp[2 * kb], c1 = wp[2 * kb + 1];
             const __half2 sc = __builtin_bit_cast(__half2, s_sc[kb * ROWS + row]);
+#endif
             const __half2 sc0 = __low2half2(sc), sc1 = __high2half2(sc);
             const uint32_t words[8] = {c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w};
             uint32_t hw[16];
 #pragma unroll
             for (int i = 0; i < 8; ++i) {   // values 4i .. 4i + 3 (s0: values 0-15, s1: 16-31)
+#if defined(STRATA_ABL_NO_WIDEN)   // bench-only: no int8 -> F16 widening and scale multiply
+                hw[2 * i] = words[i];
+                hw[2 * i + 1] = words[i] ^ 0x00010001u;
+                (void) sc0; (void) sc1; (void) magic; (void) zero2;
+#else
                 const uint32_t c = words[i] ^ 0x80808080u;
                 const uint32_t p0 = __builtin_amdgcn_perm(c, 0x64646464u, 0x01050004u);
                 const uint32_t p1 = __builtin_amdgcn_perm(c, 0x64646464u, 0x03070206u);
                 const __half2 s2 = i < 4 ? sc0 : sc1;
                 hw[2 * i] = __builtin_bit_cast(uint32_t, __hfma2(__hadd2(__builtin_bit_cast(__half2, p0), magic), s2, zero2));
                 hw[2 * i + 1] = __builtin_bit_cast(uint32_t, __hfma2(__hadd2(__builtin_bit_cast(__half2, p1), magic), s2, zero2));
+#endif
             }
             v16h a_lo, a_hi;
             __builtin_memcpy(&a_lo, &hw[0], 32);
@@ -2666,6 +2732,27 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         }
     };
     fetch_stage(0);
+#if defined(STRATA_PF_MOE_XLDS)
+    if constexpr (XDB) {
+    const auto set_buf = [&](int bi) {
+        s_w = lds + bi * STAGE_BYTES;
+        s_sc = reinterpret_cast<uint32_t*>(lds + bi * STAGE_BYTES + ROWS * WLD8);
+        s_act = reinterpret_cast<uint4*>(lds + bi * STAGE_BYTES + W_BYTES);
+    };
+    set_buf(0);
+    commit_stage();
+    __syncthreads();
+    for (int s = 0; s < NS; ++s) {
+        if (s + 1 < NS) fetch_stage(s + 1);
+        set_buf(s & 1);
+        compute_stage();
+        if (s + 1 < NS) {
+            set_buf((s + 1) & 1);
+            commit_stage();
+        }
+        __syncthreads();   // stage s + 1 is in its buffer, and no wave still reads buffer s & 1 once the next stage starts
+    }
+    } else {
     for (int s = 0; s < NS; ++s) {
         commit_stage();
         __syncthreads();
@@ -2673,8 +2760,23 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         compute_stage();
         __syncthreads();
     }
+    }
+#else
+    for (int s = 0; s < NS; ++s) {
+        commit_stage();
+        __syncthreads();
+        if (s + 1 < NS) fetch_stage(s + 1);
+        compute_stage();
+        __syncthreads();
+    }
+#endif
+#if defined(STRATA_ABL_NO_EPILOGUE)   // bench-only ablation (moe_f16_ablate.cuh): the accumulators are consumed, nothing is stored
+    ablate_sink_acc<BN>(acc);
+    (void) out; (void) dm;
+#else
     if constexpr (GU) gu_epilogue<BN>(acc, lds, tid, live_tiles, nrows, row0, fb, out);
     else down_epilogue<BN, D16>(acc, lds, tid, live_tiles, nrows, row0, fb, dm);
+#endif
 #else
     (void) b; (void) geo; (void) tb; (void) act; (void) src; (void) out; (void) dm;
     __builtin_trap();
@@ -3717,6 +3819,7 @@ void hadamard128_rows(float* x, int64_t rows, int64_t cols, const float* signs, 
 
 void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n, const void* scratch, const void* xa,
                     const int32_t* src, void* ha, float* dm, void* stream) {
+    strata::dispatch::served("pf.moe.native");
     g_dm16_used = false;
     g_p1a_used = false;
     if (b.e1 <= b.e0 || n <= 0) return;
@@ -3991,6 +4094,7 @@ bool native_wide() { const DevInfo& d = dev_info(); return d.occ_nt > 0 || d.ws;
 
 void experts_native(const WideBatch& b, const NativeGeom& g, int n_expert, int64_t n, const void* scratch, const void* xa,
                     const int32_t* src, void* ha, float* dm, void* stream) {
+    strata::dispatch::served("pf.moe.native_wide");
     if (b.e1 <= b.e0 || n <= 0) return;
     const DevInfo& d = dev_info();
 #if !defined(__HIPCC__)

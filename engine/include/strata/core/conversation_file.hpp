@@ -189,11 +189,41 @@ bool session_file_write(const std::string& path, const SavedConversation& meta, 
                         const SessionFileIdentity& id, size_t& bytes, std::string& error,
                         const SessionWriteOptions& options = {}, SessionStatus* status = nullptr);
 
+// parts 0..4 = gdn, ple, tails, dead, block_pos, read in place like SessionKvSource
+struct SessionStateSource {
+    std::array<size_t, 5> sizes{};
+    std::function<bool(size_t part, size_t offset, void* dst, size_t n)> read;
+    std::function<std::string()> error;
+};
+SessionStateSource session_state_source(const ConversationCheckpoint& checkpoint);
+
+// format v1 bytes of the captured image; the checkpoints stay unchanged until written
+struct SessionSaveSources {
+    SavedConversation meta;
+    SessionStateSource state;
+    std::vector<const ConversationCheckpoint*> checkpoints;
+    std::vector<SessionKvSource> kv;
+};
+bool session_file_write(const std::string& path, const SessionSaveSources& save, const SessionFileIdentity& id,
+                        size_t& bytes, std::string& error, const SessionWriteOptions& options = {},
+                        SessionStatus* status = nullptr);
+
 // The checkpoints worth a disk write: the deepest one (the next turn's resume point when the live tail was
 // rewritten).  Earlier checkpoints only serve edits further back and cost ~118 MB each at this geometry.
 std::vector<ConversationCheckpoint> session_checkpoints_to_save(const std::vector<ConversationCheckpoint>& chain);
 // The same choice without a copy (nullptr for an empty chain).
 const ConversationCheckpoint* session_deepest_checkpoint(const std::vector<ConversationCheckpoint>& chain);
+// STRATA_SESSION_KEEP_ROOT=1 (default off, MOD_PLAN.md section 6 item 43, LEADS.md B116): a session file (client SAVE, the
+// QUIT hand-over) also keeps the chain's ROOT checkpoint (the shallowest, the shared system prompt), so a new chat
+// after a restore reads only what follows it instead of everything.  Costs one more ~118 MB checkpoint on disk and in the
+// save's RAM preflight.  The disk tier of evicted conversations already keeps root + deepest (conversation_disk_checkpoints).
+bool session_keep_root_env();
+// The shallowest checkpoint whose tokens differ from `deepest`'s (nullptr: none, or only one distinct checkpoint).
+const ConversationCheckpoint* session_root_checkpoint(const std::vector<ConversationCheckpoint>& chain,
+                                                      const ConversationCheckpoint* deepest);
+// What a save keeps, shallow first: {deepest} (keep_root false: the old choice exactly), or {root, deepest}.
+std::vector<const ConversationCheckpoint*> session_checkpoints_kept(const std::vector<ConversationCheckpoint>& chain,
+                                                                    bool keep_root);
 
 // What a SAVE copies into RAM besides what the engine already holds, for its RAM preflight.
 struct SessionSaveLive {
@@ -205,12 +235,18 @@ struct SessionSaveLive {
 // one inside the captured image), the copied live state with its token and image lists, the K/V source directory,
 // the 16 MiB write buffer and 1 MiB for the small vectors.
 uint64_t session_save_peak_bytes(const ConversationCheckpoint* deepest, const SessionSaveLive& live);
+// The same for several kept checkpoints (STRATA_SESSION_KEEP_ROOT): two copies of each.
+uint64_t session_save_peak_bytes(const std::vector<const ConversationCheckpoint*>& kept, const SessionSaveLive& live);
 // The SAVE's RAM PREFLIGHT, BEFORE anything is copied: `admit` is asked for session_save_peak_bytes; only when it
 // agrees is the deepest checkpoint copied into `out`.  On a refusal nothing was allocated, `out` is empty, `chain`
 // and the live state are untouched and no file was opened.  Not a reservation.
 bool session_save_checkpoints(const std::vector<ConversationCheckpoint>& chain, const SessionSaveLive& live,
                               const std::function<bool(uint64_t need_bytes, std::string& why)>& admit,
                               std::vector<ConversationCheckpoint>& out, std::string& why);
+uint64_t session_save_stream_peak_bytes(const SessionSaveLive& live);
+bool session_save_stream_checkpoints(const std::vector<ConversationCheckpoint>& chain, const SessionSaveLive& live,
+                                     const std::function<bool(uint64_t need_bytes, std::string& why)>& admit,
+                                     std::vector<const ConversationCheckpoint*>& out, std::string& why);
 
 // What a read checks before it allocates.  Every count is checked against the bytes left in the payload and against
 // these limits BEFORE its array is allocated; the defaults accept whatever the payload can hold.  The engine sets all
@@ -244,6 +280,51 @@ uint64_t session_read_peak_bytes(uint64_t file_bytes);
 bool session_file_read(const std::string& path, const SessionFileIdentity& id, SavedConversation& image,
                        size_t& bytes, std::string& error, const SessionReadLimits& limits = {},
                        SessionStatus* status = nullptr);
+
+// ---- Streaming reads: a session whose K/V does not fit in RAM.  Two passes over one file, format v1 unchanged.
+//
+// `session_file_read_streamed` reads and validates the whole file once, without materializing the K/V: `meta` gets
+// the running state and the K/V headers (its K/V buffers stay empty), the whole payload hash is checked, and when
+// `kv_part_bytes` is given it receives each K/V layer's five part sizes exactly as this pass parsed and hashed them.
+// The caller validates `meta` against its runtime, then calls `session_file_apply_streamed`, which reads the file
+// again and hands every K/V block - at most 16 MiB, in order - to `sink`.  The apply pass is bound to the read pass
+// by `kv_part_bytes`: it refuses a file whose layer count or any part size differs BEFORE applying that part, so
+// only the bytes the read pass admitted can reach the caller's state.  It also recomputes the payload hash and
+// compares it to the file's trailer.  The first applied block is the gate: everything before it can still be
+// refused cleanly, a divergence found after it (a same-size edit, or a torn re-read) ends the caller - the caller
+// must not go on.  An atomic replacement that is itself self-consistent and keeps the same sizes is NOT detected:
+// the file must have no writer but this engine.  Peak RAM: two 16 MiB buffers and `meta`.
+//
+// `layer` counts as the save wrote them (main layers, then the draft); `part` 0..4 is k, v, k_scale, v_scale,
+// pooled; `offset` is within the part.
+using SessionKvBlock = std::function<bool(size_t layer, size_t part, uint64_t offset, const void* data, size_t n)>;
+bool session_file_read_streamed(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
+                                size_t& bytes, std::string& error, const SessionReadLimits& limits = {},
+                                std::vector<std::array<uint64_t, 5>>* kv_part_bytes = nullptr,
+                                SessionStatus* status = nullptr);
+bool session_file_apply_streamed(const std::string& path, const SessionFileIdentity& id, const SessionKvBlock& sink,
+                                 const std::vector<std::array<uint64_t, 5>>& kv_part_bytes, std::string& error,
+                                 SessionStatus* status = nullptr);
+// The RAM preflight of the streaming read of a `file_bytes` file: the two block buffers, the small vectors and the
+// running-state metadata the limits admit; the K/V itself stays on disk.
+uint64_t session_read_stream_peak_bytes(uint64_t file_bytes, const SessionReadLimits& limits, bool live_state = true);
+
+// live running state on disk too: read pass, K/V apply pass, then the state pass (past the gate)
+struct SessionStreamLayout {
+    std::array<uint64_t, 5> live_state{};
+    uint64_t live_hash = 0;
+    std::vector<std::array<uint64_t, 5>> kv;
+};
+using SessionStateBlock = std::function<bool(size_t part, uint64_t offset, const void* data, size_t n)>;
+bool session_file_read_streamed(const std::string& path, const SessionFileIdentity& id, SavedConversation& meta,
+                                size_t& bytes, std::string& error, const SessionReadLimits& limits,
+                                SessionStreamLayout& layout, SessionStatus* status = nullptr);
+bool session_file_apply_streamed(const std::string& path, const SessionFileIdentity& id, const SessionKvBlock& sink,
+                                 const SessionStreamLayout& layout, std::string& error,
+                                 SessionStatus* status = nullptr);
+bool session_file_apply_state_streamed(const std::string& path, const SessionFileIdentity& id,
+                                       const SessionStateBlock& sink, const SessionStreamLayout& layout,
+                                       std::string& error, SessionStatus* status = nullptr);
 
 // The folder the free-space preflight asks about for `path`, by the rules of Windows or of POSIX (exposed so both can
 // be tested anywhere).  Windows: backslashes and a trailing backslash, as GetDiskFreeSpaceExW requires for a UNC

@@ -1,12 +1,14 @@
 // src/prefill/kernels.cu - see include/strata/prefill/kernels.hpp.
 #include "strata/prefill/kernels.hpp"
 #include "strata/prefill/gdn_chunk.hpp"
+#include "strata/prefill/gdn_wmma_ck.hpp"   // STRATA_GDN_WMMA_PREFILL (LEADS.md Part S S5)
 #include "strata/prefill/gdn_probe.hpp"
 #include "strata/kernels/mrope.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/router_top10.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/per_device_flag.hpp"
+#include "strata/core/dispatch_stats.hpp"
 #include "strata/core/device_error_exit.hpp"
 
 #include <cuda_fp16.h>
@@ -29,6 +31,7 @@ constexpr int N = strata::core::kCompiledGeometry.n_embd, HC = strata::core::kCo
 constexpr int KU = strata::core::kCompiledGeometry.n_expert_used;   // routed experts per token (10 for Flash-Next)
 constexpr int64_t FFC = strata::core::kCompiledGeometry.n_ff;   // the routed (and shared) expert width: 640 for Flash-Next
 constexpr int S = strata::core::kCompiledGeometry.ssm_state_size, HK = strata::core::kCompiledGeometry.ssm_k_heads, HV = strata::core::kCompiledGeometry.ssm_v_heads, C = strata::core::kCompiledGeometry.ssm_conv_channels;
+static unsigned long long g_gdn_ck_launches = 0;   // launches of the STRATA_GDN_WMMA_PREFILL kernels in this process (the default-path test: stays 0 unless the switch is on)
 
 __device__ __forceinline__ float warp_sum(float v) {
 #pragma unroll
@@ -159,7 +162,8 @@ __global__ void gr_norm_rs_kernel(const float* __restrict__ R, const float* __re
 }
 __global__ void gr_mix_r_kernel(const float* __restrict__ R, const float* __restrict__ rs, const float* __restrict__ w,
                                 const float* __restrict__ g, float* __restrict__ mixed, uint16_t* __restrict__ mixed16,
-                                int64_t T, uint16_t* __restrict__ mixed_h, uint16_t* __restrict__ mixed16_lo) {
+                                int64_t T, uint16_t* __restrict__ mixed_h, uint16_t* __restrict__ mixed16_lo,
+                                int g_f16 = 0) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= T * N) return;
     const int64_t t = i / N, d = i % N;
@@ -168,7 +172,14 @@ __global__ void gr_mix_r_kernel(const float* __restrict__ R, const float* __rest
     for (int c = 0; c < HC; ++c) {
         const int64_t j = t * D + c * N + d;
         const float x = R[j] * rs[t * HC + c] * w[c * N + d];   // gr_norm_kernel's value, bit for bit
-        s = fmaf(x, sigm(g[j]), s);
+#if defined(__HIPCC__)
+        // STRATA_HC_GATED16 (jstamagal/Strata-gfx1030): `gated` as the FP16-out GEMM left it (row t's D halves at the
+        // start of its FP32 row), widened here - the value the in-place widening would have stored
+        const float gv = g_f16 ? __half2float(reinterpret_cast<const __half*>(g + t * D)[c * N + d]) : g[j];
+#else
+        const float gv = g[j];
+#endif
+        s = fmaf(x, sigm(gv), s);
     }
     s /= (float) HC;
     mixed[i] = s;
@@ -752,6 +763,78 @@ __global__ void __launch_bounds__(CB * RG) gdn_rec_cols_pipe_kernel(float* __res
         red[rg][c] = o;
         __syncthreads();
         if (rg == 0) oc_out[t * HV * S + head * S + col] = (red[0][c] + red[1][c] + red[2][c] + red[3][c]) * rsqrtf((float) S);
+    }
+#pragma unroll
+    for (int r = 0; r < RPG; ++r) base[r * rs] = s[r];
+}
+// LEADS.md Part O O6 (STRATA_GDN_SNAP_IN_CHUNK, caminus' prefill_gdn.hip idea: recurrent-state snapshots at positions INSIDE a chunk, so a checkpoint never
+// forces a chunk boundary): gdn_rec_cols_pipe_kernel (this kernel is its text) that also writes the state after tokens snap_pos[k] (k < n_snap, strictly
+// ascending, 1 <= snap_pos[k] <= T) to snap_out + k * (S * HV * S): the layout of `state`.  A snapshot is the same registers the final write stores,
+// copied when the loop has done that many tokens, so snapshot k is bit for bit the state of a run of snap_pos[k] tokens (gdn_snap_parity checks it
+// against gdn_recurrence_cols).  Only launched through gdn_recurrence_snapshots; no engine path calls it yet.
+__global__ void __launch_bounds__(CB * RG) gdn_rec_cols_snap_kernel(float* __restrict__ state, const float* __restrict__ h,
+                                                                      const float* __restrict__ gate,
+                                                                      const float* __restrict__ beta,
+                                                                      float* __restrict__ oc_out, int64_t T,
+                                                                      const int64_t* __restrict__ snap_pos, int n_snap,
+                                                                      float* __restrict__ snap_out) {
+    constexpr int NT = CB * RG, LPT = S / NT;
+    __shared__ float sk[S], sq[S], red[RG][CB];
+    const int head = blockIdx.x / NCB, cb = blockIdx.x % NCB;
+    const int c = threadIdx.x, rg = threadIdx.y, tid = rg * CB + c, col = cb * CB + c;
+    const int qh = head % HK;
+    float s[RPG];
+    float* base = state + ((size_t) (rg * RPG) * HV + head) * S + col;
+    const size_t rs = (size_t) HV * S;
+    const size_t state_floats = (size_t) S * HV * S;
+#pragma unroll
+    for (int r = 0; r < RPG; ++r) s[r] = base[r * rs];
+    float nq[LPT], nk[LPT], nv = 0.0f, ng = 0.0f, nb = 0.0f;
+    auto fetch = [&](int64_t t) {
+        const float* ht = h + t * C;
+#pragma unroll
+        for (int u = 0; u < LPT; ++u) { nq[u] = ht[qh * S + tid + u * NT]; nk[u] = ht[HK * S + qh * S + tid + u * NT]; }
+        nv = ht[2 * HK * S + head * S + col];
+        ng = gate[t * HV + head];
+        nb = beta[t * HV + head];
+    };
+    if (T > 0) fetch(0);
+    int next_snap = 0;
+    for (int64_t t = 0; t < T; ++t) {
+        float cq[LPT], ck[LPT];
+#pragma unroll
+        for (int u = 0; u < LPT; ++u) { cq[u] = nq[u]; ck[u] = nk[u]; }
+        const float cv = nv, cg = ng, cbt = nb;
+        __syncthreads();
+#pragma unroll
+        for (int u = 0; u < LPT; ++u) { sq[tid + u * NT] = cq[u]; sk[tid + u * NT] = ck[u]; }
+        __syncthreads();
+        if (t + 1 < T) fetch(t + 1);
+        const float g = __expf(cg);
+        float kv = 0.0f;
+#pragma unroll
+        for (int r = 0; r < RPG; ++r) kv = fmaf(s[r], sk[rg * RPG + r], kv);
+        red[rg][c] = kv;
+        __syncthreads();
+        const float kv_col = red[0][c] + red[1][c] + red[2][c] + red[3][c];
+        const float delta = (cv - g * kv_col) * cbt;
+        float o = 0.0f;
+#pragma unroll
+        for (int r = 0; r < RPG; ++r) {
+            s[r] = fmaf(g, s[r], sk[rg * RPG + r] * delta);
+            o = fmaf(s[r], sq[rg * RPG + r], o);
+        }
+        __syncthreads();
+        red[rg][c] = o;
+        __syncthreads();
+        if (rg == 0) oc_out[t * HV * S + head * S + col] = (red[0][c] + red[1][c] + red[2][c] + red[3][c]) * rsqrtf((float) S);
+        // the state after t + 1 tokens: every thread tests the same (block-uniform) condition
+        while (next_snap < n_snap && snap_pos[next_snap] == t + 1) {
+            float* sb = snap_out + (size_t) next_snap * state_floats + ((size_t) (rg * RPG) * HV + head) * S + col;
+#pragma unroll
+            for (int r = 0; r < RPG; ++r) sb[r * rs] = s[r];
+            ++next_snap;
+        }
     }
 #pragma unroll
     for (int r = 0; r < RPG; ++r) base[r * rs] = s[r];
@@ -2198,6 +2281,7 @@ __global__ void __launch_bounds__(GW_NW * 32) gdn_wmma_scan_kernel(float* __rest
         for (int v = 0; v < 8; ++v) state[(size_t) (16 * j + 2 * v + hi) * rs + (size_t) vh * S + col] = s[j][v];
 }
 #include "gdn_wmma12.inc"
+#include "gdn_wmma_ck.inc"   // STRATA_GDN_WMMA_PREFILL=1: chunk 32 on gfx11 (default off)
 // The opt-in chunked recurrence on gfx11 and gfx12 (STRATA_GDN_CHUNKED=1): false (nothing launched) on another part.  y, the
 // FP32 scratch of the other kernels (T x 6144 floats), holds T and P (1 KB per chunk and value head: T x 3 KB).
 bool gdn_rec_wmma(float* state, const float* h, const float* gate, const float* beta, const float* z, const float* gamma,
@@ -2217,6 +2301,13 @@ bool gdn_rec_wmma(float* state, const float* h, const float* gate, const float* 
         last_device = dev;
     }
     if (!gfx11 && !gfx12) return false;
+    {   // STRATA_GDN_WMMA_PREFILL=1 (default off, gfx11 only): the chunk-32 kernels (gdn_wmma_ck.inc); unset or 0 never gets here
+        static const int ck_env = strata::prefill::gdn_ck::parse_env(std::getenv("STRATA_GDN_WMMA_PREFILL"));
+        if (strata::prefill::gdn_ck::route(ck_env, gdn_chunked_env(), gfx11, T, ld16)) {
+            gdn_rec_wmma_ck(state, h, gate, beta, z, gamma, eps, y, y16, T, s, ld16);
+            return true;
+        }
+    }
     if (gfx12 && T < kGdnW12MinT) return false;
     if (gdn_chunked_env() < 0 && !(gfx12 && gdn_chunked_auto(T))) return false;   // unset: gfx12, long chunks only
     const int64_t nch = (T + GW_CK - 1) / GW_CK;
@@ -2977,9 +3068,9 @@ void gr_norm_rs(const float* R, const float* w_norm, float eps, float* rs, uint1
     check("gr_norm_rs");
 }
 void gr_mix_r(const float* R, const float* rs, const float* w_norm, const float* gated, float* mixed, uint16_t* mixed16,
-              int64_t T, void* stream, uint16_t* mixed_h, uint16_t* mixed16_lo) {
+              int64_t T, void* stream, uint16_t* mixed_h, uint16_t* mixed16_lo, bool g_f16) {
     gr_mix_r_kernel<<<blocks_for(T * N), 256, 0, (cudaStream_t) stream>>>(R, rs, w_norm, gated, mixed, mixed16, T,
-                                                                          mixed_h, mixed16_lo);
+                                                                          mixed_h, mixed16_lo, g_f16 ? 1 : 0);
     check("gr_mix_r");
 }
 bool gr_upmix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const float* rs, const float* w_norm,
@@ -3093,13 +3184,14 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
         // only with the output: the scan fuses the output normalization (it reads z / gamma and writes y16), which the
         // KVA state-only call passes as null - that combination faulted the device ("unspecified launch failure")
         if (chunked && !serial && with_out &&
-            gdn_rec_wmma(state, h, gate, beta, z, gamma, eps, y, y16, T, (cudaStream_t) stream, ld16)) {
+            strata::dispatch::served_if("pf.gdn.rec.wmma_chunked", gdn_rec_wmma(state, h, gate, beta, z, gamma, eps, y, y16, T, (cudaStream_t) stream, ld16))) {
             check("gdn_recurrence (chunked, WMMA)");
             return;
         }
     }
     if (variant == 3) {   // diagnostics: the quad recurrence + the old norm kernel
         if (T > 0) {
+            strata::dispatch::served("pf.gdn.rec.quad_diag");
             gdn_rec_quad_kernel<<<HV * (S / QCB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
             if (with_out)
                 gdn_out_norm_kernel<<<dim3((unsigned) T, HV), S, 0, (cudaStream_t) stream>>>(z, gamma, eps, y, y16, ld16);
@@ -3108,6 +3200,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     }
     if (variant == 4 || variant == 5) {   // diagnostics: the quad recurrence's PP / two-column kernels + the norm
         if (T > 0) {
+            strata::dispatch::served("pf.gdn.rec.quad_pp_diag");
             if (variant == 5)
                 gdn_rec_quad2c_kernel<<<HV * (S / C2CB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
             else
@@ -3122,6 +3215,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     if (variant == 1) {
         if (T > 0) {
             static const int pp = [] { const char* v = std::getenv("STRATA_GDN_PP"); return v ? std::atoi(v) : 0; }();
+            strata::dispatch::served(pp == 2 ? "pf.gdn.rec.quad2c" : pp ? "pf.gdn.rec.quad_pp" : "pf.gdn.rec.quad");
             if (pp == 2)
                 gdn_rec_quad2c_kernel<<<HV * (S / C2CB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
             else if (pp)
@@ -3183,6 +3277,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     } else
 #endif
     if ((serial && with_out) || T <= 0 || variant == 2) {   // the fused kernel needs z/gamma: only with the output
+        strata::dispatch::served("pf.gdn.rec.heads_fused");
         gdn_rec_kernel<<<HV, dim3(S, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, z, gamma, eps, y, y16, T, ld16);
     } else {
         static const bool pipe = [] { const char* v = std::getenv("STRATA_GDN_PIPELINE"); return v == nullptr || std::atoi(v) != 0; }();
@@ -3266,8 +3361,10 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
         }
         if (pr) { pr->selected = sel; pr->wanted = wanted == kGdnAuto ? sel : wanted; pr->reason = why; ++pr->calls; }
         normed_any = normed;
+        strata::dispatch::served(sel == kGdnTc ? "pf.gdn.rec.tc" : sel == kGdnTcSplit ? "pf.gdn.rec.tc_split" : sel == kGdnChunked ? "pf.gdn.rec.chunked" : sel == kGdnKeyHead ? "pf.gdn.rec.keyhead" : sel == kGdnPipe ? "pf.gdn.rec.cols_pipe" : sel == kGdnCols ? "pf.gdn.rec.cols" : "pf.gdn.rec.none");
         if (sel == kGdnNone) { check("gdn_recurrence (forced path not eligible: nothing launched)"); return; }
 #else
+        strata::dispatch::served(pipe ? "pf.gdn.rec.cols_pipe" : "pf.gdn.rec.cols");
         if (pipe)   // the software-pipelined loads (same bits)
             gdn_rec_cols_pipe_kernel<<<HV * NCB, dim3(CB, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
         else
@@ -3278,6 +3375,19 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     }
     check("gdn_recurrence");
 }
+unsigned long long gdn_wmma_ck_launches() { return g_gdn_ck_launches; }
+// LEADS.md Part O O6: the pipelined column-split recurrence alone (no norm), and with snapshots; for gdn_snap_parity and the engine's future in-chunk
+// checkpoint path.  Both launch one layer's 48 value heads over T tokens; `snap_pos` / `snap_out` are device pointers (see gdn_rec_cols_snap_kernel).
+void gdn_recurrence_cols(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T, void* stream) {
+    if (T <= 0) return;
+    gdn_rec_cols_pipe_kernel<<<HV * NCB, dim3(CB, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
+}
+void gdn_recurrence_snapshots(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T,
+                              const int64_t* snap_pos, int n_snap, float* snap_out, void* stream) {
+    if (T <= 0) return;
+    gdn_rec_cols_snap_kernel<<<HV * NCB, dim3(CB, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T, snap_pos, n_snap, snap_out);
+}
+int64_t gdn_snapshot_state_floats() { return (int64_t) S * HV * S; }
 void gdn_recurrence_variant(int variant, float* state, const float* h, const float* gate, const float* beta,
                             const float* z, const float* gamma, float eps, float* y, uint16_t* y16, int64_t T,
                             void* stream, int64_t ld16) {
@@ -3312,6 +3422,71 @@ void gdn_recurrence_state_only(float* state, const float* h, const float* gate, 
     static const bool serial = std::getenv("STRATA_GDN_REC_HEADS") != nullptr;
     gdn_recurrence_impl(head && !serial ? 1 : 0, state, h, gate, beta, nullptr, nullptr, 0.0f, y, nullptr, T,
                         stream, 0, /*with_out=*/false);
+}
+namespace {
+// LEADS.md "HotRod prompt stand-ins" (STRATA_PREFILL_STANDIN=1, opt-in, lossy; sangharshadhyeta/Strata-HotRod src/prefill/kernels.cu
+// standin_route_k, 21 Oct, budgets 024f644789): the decode stand-in rule (native_router.cu route_resident_k) on a prompt chunk's
+// top-10, one warp per token, in place.  A pick at rank r in [lo, hi] that is not resident (res < 0) is replaced by the best-scoring
+// resident expert not already among the ten when its logit is within `margin` of the pick's; with budget > 0 the loop starts at rank
+// 0 and a rank below lo is replaced when w * max(gap, 0) <= budget (w: the router's weight on the pick, read before any swap); with
+// budget_tail > 0 the ranks lo..hi take that test against budget_tail instead of the margin.  Ranks are visited in order (a swap
+// changes the set already picked).  A token with a swap gets its ten weights again as the softmax of the chosen logits; a token
+// without one keeps the router's weights.
+__global__ void standin_route_k(const float* __restrict__ logits, int32_t* __restrict__ ids, float* __restrict__ weights,
+                                const int32_t* __restrict__ res, int n_expert, int lo, int hi, float margin, float budget,
+                                float budget_tail) {
+    const int t = blockIdx.x;
+    const int lane = threadIdx.x;   // one warp
+    const float* l = logits + (size_t) t * n_expert;
+    int32_t* id = ids + (size_t) t * 10;
+    int32_t my[10];
+    for (int r = 0; r < 10; ++r) my[r] = id[r];
+    const bool bud = budget > 0.f;
+    int swaps = 0;
+    for (int r = bud ? 0 : lo; r <= hi && r < 10; ++r) {
+        const int e = my[r];
+        if (res[e] >= 0) continue;   // resident: uniform across the warp
+        const bool brank = bud && r < lo;                  // uniform across the warp
+        const bool trank = budget_tail > 0.f && r >= lo;   // uniform across the warp
+        float bv = -INFINITY;
+        int bi = -1;
+        for (int f = lane; f < n_expert; f += 32) {
+            if (res[f] < 0) continue;
+            bool used = false;
+            for (int q = 0; q < 10; ++q) used |= my[q] == f;
+            if (!used && l[f] > bv) { bv = l[f]; bi = f; }
+        }
+#pragma unroll
+        for (int off = 16; off > 0; off >>= 1) {
+            const float ov = __shfl_down_sync(0xffffffffu, bv, off);
+            const int oi = __shfl_down_sync(0xffffffffu, bi, off);
+            if (ov > bv || (ov == bv && oi >= 0 && (bi < 0 || oi < bi))) { bv = ov; bi = oi; }
+        }
+        bv = __shfl_sync(0xffffffffu, bv, 0);   // every lane decides the same way from here
+        bi = __shfl_sync(0xffffffffu, bi, 0);
+        const float gap = l[e] - bv;
+        const float wg = weights[(size_t) t * 10 + r] * fmaxf(gap, 0.f);
+        const bool take = brank ? wg <= budget : trank ? wg <= budget_tail : gap <= margin;
+        if (bi >= 0 && take) { my[r] = bi; ++swaps; }
+    }
+    if (lane == 0) {
+        if (swaps) {
+            float m = -INFINITY;
+            for (int r = 0; r < 10; ++r) m = fmaxf(m, l[my[r]]);
+            float ex[10], sum = 0.0f;
+            for (int r = 0; r < 10; ++r) { ex[r] = expf(l[my[r]] - m); sum += ex[r]; }
+            for (int r = 0; r < 10; ++r) weights[(size_t) t * 10 + r] = ex[r] / sum;
+        }
+        for (int r = 0; r < 10; ++r) id[r] = my[r];
+    }
+}
+}  // namespace
+void standin_route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, const int32_t* res, int lo,
+                   int hi, float margin, float budget, float budget_tail, void* stream) {
+    if (T <= 0) return;
+    standin_route_k<<<(unsigned) T, 32, 0, (cudaStream_t) stream>>>(logits, ids, weights, res, (int) n_expert, lo, hi, margin,
+                                                                   budget, budget_tail);
+    check("standin_route");
 }
 void route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, void* stream) {
     if (n_expert == 512)

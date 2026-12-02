@@ -197,6 +197,19 @@ public:
     /// With `host_works`, `run()` claims jobs itself instead of spinning on `done_`, and the pool is six
     /// threads on six cores. `false` is the A/B arm and exists so the change is measurable rather than
     /// asserted - the counter it moves is `pool phases ... drain`, which is host-side and needs no profiler.
+    /// pancake-strata STRATA_POOL_PREREAD=1 (opt-in, after tandem.cpp's LLAMA_MOE_PREREAD): blobs the router lookahead
+    /// predicts the next layer will compute on the CPU.  Parked workers read them into their caches in 64 KiB chunks,
+    /// checking for new work after every chunk, so a real job waits for one chunk at most.  A read only: no value changes.
+    /// `ptrs` are `n` blobs of `bytes` each (at most kPrereadMax); a newer post replaces an older one.
+    void post_preread(const uint8_t* const* ptrs, int n, size_t bytes);
+    /// The pool that takes pre-reads (the engine's decode pool when STRATA_POOL_PREREAD=1), or null.
+    static ExpertPool* preread_pool();
+    static constexpr int kPrereadMax = 16;
+    /// Chunks the last post_preread queued and chunks the workers have claimed (tests and the stats line)
+    uint32_t preread_posted() const { return pr_chunks_.load(std::memory_order_acquire); }
+    uint32_t preread_claimed() const { return pr_next_.load(std::memory_order_relaxed); }
+    bool preread_enabled() const { return preread_on_; }
+
     explicit ExpertPool(int n_workers = 0, bool pin = true, bool host_works = true,
                         PoolAffinity affinity = PoolAffinity::All, int tasks = 0);
     /// Batched row phases: 0 keeps three tasks per participating thread; explicit counts are capped by rows.
@@ -257,6 +270,22 @@ public:
     /// Not with the NUMA split.
     void set_static_slices(bool on) { static_slices_ = on && numa_n_ == 0 && n_ > 1; }
     bool static_slices() const { return static_slices_; }
+    /// STRATA_POOL_STATIC_ROWS=1|2|3 (opt-in; MOD_PLAN.md section 5 item 15): a native layer call as ONE batch with a FIXED row partition and no claim counter.
+    /// Every thread (the workers AND the host thread) owns a slice of every expert's rows, the same rows in every call: gate/up rows [n_ff*i/g, n_ff*(i+1)/g) and
+    /// down rows [n_embd*i/g, ...) of every expert it works on (i = its place among the g threads that share each expert).  The batch has no barrier between the
+    /// phases (like STRATA_POOL_DEP, which it replaces for these layers, including the Q2_0 down layers DEP skips): a thread does its gate/up rows of all its experts,
+    /// the thread that finishes the LAST gate/up rows of an expert quantizes that expert's intermediate (act_quant_any / native_quant_h, as the two-phase call's host
+    /// does), and every thread then does its down rows of each expert as soon as that expert's quantized intermediate is ready.  Every row is computed by the same kernel
+    /// from the same bytes, so the outputs are the two-phase batch's bits.
+    ///   1  one group: thread i owns the i-th slice, slices in thread order (workers 0..n-1, then the host)
+    ///   2  one group, slices in (L3 group, cpu) order: the threads of a CCD own adjacent row ranges, so one CCD's L3 holds one contiguous part of every expert
+    ///   3  as 2, and each L3 group takes whole experts (expert e belongs to group e % groups) with its rows split over the group's threads only: one expert's rows
+    ///      stay inside one CCD's L3 (the groups come from sysfs cache/index3/id; without them mode 3 is mode 2)
+    /// `test_groups` > 0 forces that many groups (contiguous in slice order) for a host test.  Not with the NUMA split.  Returns whether it is on.
+    bool set_static_rows(int mode, int test_groups = 0);
+    int static_rows() const { return sr_mode_; }
+    /// A line for the log: the mode, the slices and their cpus, the groups.
+    std::string static_rows_line() const;
     /// The next layer's prefetch: its router (n_expert x n_embd BF16), the expert layout, how many experts the window's
     /// tokens route to (k) and how many non-resident ones to read (top), and the RAM blob of an expert (null: skip it).
     struct L3Prefetch {
@@ -314,7 +343,8 @@ private:
     /// per_worker: one task per worker, task j on worker j (the static slices), none on the host
     void run_phase(int mode, int n_tasks, bool per_worker = false);
     void prefetch_task(int j);
-    void native_rows(int e, int r0, int r1);
+    void native_rows(int e, int r0, int r1) { native_rows_ph(e, r0, r1, mode_ != 5); }
+    void native_rows_ph(int e, int r0, int r1, bool down);
     bool static_slices_ = false;
     bool per_worker_ = false;      // this batch's tasks are per worker (written before the publish, read after it)
     bool pf_inflight_ = false;     // a prefetch batch was published and has not been waited for (host only)
@@ -374,6 +404,14 @@ private:
     alignas(64) std::atomic<uint32_t> done_{0};
     alignas(64) std::atomic<uint32_t> parked_{0};
     alignas(64) std::atomic<uint32_t> epoch_{0};
+    // STRATA_POOL_PREREAD: the posted blobs, the chunk count, the next chunk to claim, the post's generation
+    const uint8_t* pr_ptr_[kPrereadMax] = {};
+    size_t pr_bytes_ = 0;
+    std::atomic<uint32_t> pr_chunks_{0};
+    alignas(64) std::atomic<uint32_t> pr_next_{0};
+    alignas(64) std::atomic<uint32_t> pr_gen_{0};
+    bool preread_on_ = false;
+    void preread_some(uint32_t seen);
     alignas(64) std::atomic<bool> stop_{false};
     // The sleep after `kSpinBeforeSleep`.  `sleepers_` is how `publish` knows whether anyone needs waking, so the
     // token path pays one uncontended load per publish and never takes the mutex while the workers spin.
@@ -381,6 +419,10 @@ private:
     std::mutex sleep_mu_;
     std::condition_variable sleep_cv_;
     std::chrono::microseconds spin_before_sleep_{kSpinBeforeSleep};
+    /// STRATA_POOL_ADAPTIVE_SPIN=1 (opt-in; LEADS.md Part Z Z5, pool_spin.hpp): after a batch that ends the CPU's work for a layer a worker parks after kAdaptiveFinalPhaseSpin, not
+    /// kSpinBeforeSleep.  An explicit STRATA_POOL_SPIN_US wins.  The jobs and their bits are unchanged.
+    bool adaptive_spin_ = false;
+    static constexpr std::chrono::microseconds kAdaptiveFinalPhaseSpin{100};
     std::vector<std::thread> threads_;
     std::vector<ExpertScratch> scratch_;   // one per worker: no allocation, no false sharing of the hot data
     // run_split state: mode 0 = whole experts, 1 = gate/up row parts, 2 = down row parts, 8 = generic parallel range
@@ -452,6 +494,16 @@ private:
     bool dep_on_ = true;                 // STRATA_POOL_DEP, read once in the constructor
     int dep_nb_ = 0, dep_k_gu_ = 1, dep_k_dn_ = 1;   // the current batch: experts, gate/up tasks per expert, down tasks per expert
     void dep_task(int i);
+    // STRATA_POOL_STATIC_ROWS (set_static_rows): one batch, mode 10, one task per thread (workers, then the host), no claims
+    int sr_mode_ = 0;                          // 0 off, 1..3
+    int sr_groups_ = 1;                        // L3 groups (mode 3), else 1
+    int sr_nb_ = 0;                            // the current batch's experts
+    std::vector<int> sr_slice_of_;             // thread (worker id, the host = n_) -> its slice
+    std::vector<int> sr_group_, sr_idx_;       // per slice: its group, its place inside the group
+    std::vector<int> sr_gsize_;                // per group: threads
+    std::vector<int> sr_cpu_;                  // per slice: the cpu its thread is pinned to (-1: not pinned or unknown), for the log
+    void static_rows_task(int slice);
+    void quant_expert(int e);                  // the intermediate of expert e of the current native batch -> its down activations
     // Diagnostic (STRATA_DIAG_POOL=1, a measuring build only): where the time of run_split_multi_native goes.
     struct alignas(64) DiagW {
         std::atomic<int64_t> busy{0}, wake{0}, tasks{0};

@@ -41,6 +41,14 @@ int main() {
     assert(strata::core::dflash2_lookup_cap(true, 8, 8) == 8);
     assert(strata::core::dflash2_lookup_cap(true, 0, 8) == 0);
     assert(strata::core::dflash2_lookup_cap(false, 12, 8) == 12);
+    // --draft auto: the cap is per request (DFlash2 requests stop at the drafter's rows, MTP requests take the whole lookup window; no lookup: the old widths)
+    using strata::core::auto_request_lookup_window;
+    assert(auto_request_lookup_window(true, 12, 4, true, 8) == 8);
+    assert(auto_request_lookup_window(false, 12, 4, true, 8) == 12);
+    assert(auto_request_lookup_window(true, 8, 4, true, 8) == 8);
+    assert(auto_request_lookup_window(true, 6, 4, false, 8) == 6);
+    assert(auto_request_lookup_window(false, 6, 4, false, 8) == 4);
+    assert(auto_request_lookup_window(false, 3, 4, false, 8) == 3);
     std::cout << "lookup_default_test: ok\n";
     return 0;
 }
