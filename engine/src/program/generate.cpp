@@ -566,24 +566,6 @@ int ckpt_pool_env_state() {
     }();
     return state;
 }
-// STRATA_SESSION_STREAMED=1 (opt-in; ElXreno/Strata 9c18aed118, LEADS.md "two-pass session restore"): a RESTORE reads
-// the session file in two passes (session_file_read_streamed validates it without the K/V, session_file_apply_streamed
-// copies the K/V into the pools 16 MiB at a time), so the K/V is never held in RAM.  Unset: the whole-image restore as
-// before.  The bytes that reach the pools are the file's bytes either way (exact).
-bool session_two_pass_env();
-bool session_streamed_env() {
-    static const bool on = [] { const char* v = std::getenv("STRATA_SESSION_STREAMED"); return v != nullptr && v[0] == '1'; }();
-    return on || session_two_pass_env();
-}
-// STRATA_SESSION_TWO_PASS=1 (opt-in; ElXreno/Strata 7efef35d0d, LEADS.md "two-pass session restore"): on top of the
-// streamed restore (it implies STRATA_SESSION_STREAMED), the live running state streams too: a SAVE writes the state,
-// the deepest checkpoint and the K/V straight from where they live (conversation_snapshot_stream, no host copy) and a
-// RESTORE keeps only the tokens and checkpoints from its read pass, applies the K/V, then the running state in a last
-// pass (session_file_apply_state_streamed).  Same file format and bytes (exact).  Unset: as before.
-bool session_two_pass_env() {
-    static const bool on = [] { const char* v = std::getenv("STRATA_SESSION_TWO_PASS"); return v != nullptr && v[0] == '1'; }();
-    return on;
-}
 bool ckpt_pool_env() { return ckpt_pool_env_state() == 1; }
 // STRATA_CKPT_POOL_READY=N (opt-in, N = 1..16, read once; only with the pool on, STRATA_CKPT_POOL): the pool keeps N ready
 // checkpoints, each a running-state image with its pages in (~118 MB on Qwen3.8-Flash-Next), allocated on a background

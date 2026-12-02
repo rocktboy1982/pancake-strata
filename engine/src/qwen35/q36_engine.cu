@@ -3266,8 +3266,7 @@ struct Engine {
                                                        (long long) P * HD, q16 + (size_t) t0 * G * HD, CUDA_R_16F, HD,
                                                        (long long) T * G * HD, &zero, att_s, CUDA_R_32F, ldp, (long long) N * ldp,
                                                        HKV, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT) != CUBLAS_STATUS_SUCCESS) {
-                            std::fprintf(stderr, "strata-q36: attention scores GEMM failed
-");
+                            std::fprintf(stderr, "strata-q36: attention scores GEMM failed\n");
                             std::exit(1);
                         }
                         k_attn_softmax16g<<<dim3(N, HKV), kThreads, 0, st>>>(att_s, att_p16, ldp, Ps, (int) p0 + t0, G,
@@ -3276,8 +3275,7 @@ struct Engine {
                                                        (long long) P * HD, att_p16, CUDA_R_16F, ldp, (long long) N * ldp, &zero,
                                                        att2 + (size_t) t0 * G * HD, CUDA_R_32F, HD, (long long) T * G * HD, HKV,
                                                        CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT) != CUBLAS_STATUS_SUCCESS) {
-                            std::fprintf(stderr, "strata-q36: attention values GEMM failed
-");
+                            std::fprintf(stderr, "strata-q36: attention values GEMM failed\n");
                             std::exit(1);
                         }
                     }
