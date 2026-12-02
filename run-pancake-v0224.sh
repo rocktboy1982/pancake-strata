@@ -1,12 +1,13 @@
 #!/bin/sh
 # pancake-strata on upstream v0.2.24: serve Qwen3.8-Flash-Next IQ2_XS on the HIP build (RX 7900 XT, gfx1100, ROCm core-10.0).
 #   ./run-pancake-v0224.sh [stock|pancake-exact|pancake] [-n]
-#   stock (default) configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json: plain upstream (the file name still says v0223).
-#   pancake-exact   configs/pancake/flashnext-iq2_xs-v0224-pancake-exact-hip.json: stock plus the exact tier settings (SWAPS_AUTO,
+#   pancake-exact (default)  configs/pancake/flashnext-iq2_xs-v0224-pancake-exact-hip.json: stock plus the exact tier settings (SWAPS_AUTO,
 #                   PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32); output equals stock.
+#   stock           configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json: plain upstream (the file name still says v0223).
 #   pancake         configs/pancake/flashnext-iq2_xs-v0224-pancake-hip.json: the tuned stack = pancake-exact plus the LOSSY
 #                   speculative-window cap STRATA_VERIFY_ECAP=0 / MIN_ROWS 5 (edit +92% cold / +40% warm on v0.2.24; the quality
-#                   gates were not rerun on v0.2.24).  The same profiles: terminal/setup.py --profile NAME.
+#                   gates were not rerun on v0.2.24), opt-in until they are.  The same profiles: terminal/setup.py --profile NAME
+#                   (setup applies pancake-exact by default on this setup, --profile stock opts out).
 #   -n              write the config, print the command, start nothing.
 # Build first:
 #   cmake -S engine -B build-hip -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF \
@@ -15,7 +16,7 @@
 cd "$(dirname "$0")" || exit 1
 REPO=$(pwd)
 DATA=${STRATA_DATA:-/home/dan/clone-of-d/Strata-data}
-VARIANT=stock
+VARIANT=pancake-exact
 DRY=0
 for a in "$@"; do
   case "$a" in

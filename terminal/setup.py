@@ -11908,9 +11908,10 @@ def main() -> int:
                          "starting the model; in a git clone it gets the newest code first (git pull)")
     ap.add_argument("--rollback-engine", action="store_true",
                     help="put back the engine an update replaced (kept in engine/.previous), and keep the current one there")
-    ap.add_argument("--profile", choices=pancake_profile.PROFILES, default=pancake_profile.DEFAULT,
-                    help="HIP (measured on the RX 7900 XT, Qwen3.8-Flash-Next IQ2_XS, Strata v0.2.24): stock (default) writes the run config "
-                         "as always; pancake-exact adds the exact tier settings (STRATA_ADAPT_SWAPS_AUTO, STRATA_PROMPT_TAIL W64, "
+    ap.add_argument("--profile", choices=pancake_profile.PROFILES, default=None,
+                    help="HIP (measured on the RX 7900 XT, Qwen3.8-Flash-Next IQ2_XS, Strata v0.2.24): without the option this fork uses "
+                         "pancake-exact, only on that setup (one gfx1100 card, HIP, Flash-Next IQ2_XS; every other setup is unchanged); "
+                         "stock (plain upstream setup) writes the run config as always; pancake-exact (default) adds the exact tier settings (STRATA_ADAPT_SWAPS_AUTO, STRATA_PROMPT_TAIL W64, "
                          "STRATA_ADAPT_KMISS 2,4, --adapt-every 1 --adapt-swaps 32: same output as stock); pancake adds those plus a LOSSY "
                          "speculative-window cap (STRATA_VERIFY_ECAP=0, MIN_ROWS 5), measured +92%% cold / +40%% warm edit speed. "
                          "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")

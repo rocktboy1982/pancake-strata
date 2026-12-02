@@ -1,6 +1,7 @@
-"""`setup --profile stock|pancake-exact|pancake` (strata_control/pancake_profile.py): opt-in tuned pancake settings.
+"""`setup --profile stock|pancake-exact|pancake` (strata_control/pancake_profile.py): the tuned pancake settings.
 
-* the default (and `--profile stock`) writes the run config exactly as before, byte for byte;
+* the default is `pancake-exact`, but only on the measured setup (HIP, one gfx1100 card, Flash-Next IQ2_XS); on every other setup
+  the default is silent and the run config is the stock one, byte for byte; `--profile stock` is the stock config everywhere;
 * `pancake-exact` / `pancake` add what configs/pancake/flashnext-iq2_xs-v0224-pancake[-exact]-hip.json has beyond the stock preset
   (the presets are the single source, so the setup result is compared with them);
 * the presets are valid JSON, derive from the stock preset, and every STRATA_ name and engine option they use is known
@@ -31,6 +32,8 @@ EXACT_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_
 LOSSY_ENV = {"STRATA_VERIFY_ECAP": "0", "STRATA_VERIFY_ECAP_MIN_ROWS": "5"}
 ADAPT = ["--adapt-every", "1", "--adapt-swaps", "32"]
 CARD = [{"index": 0, "name": "AMD Radeon RX 7900 XT", "vram_gb": 20.0, "arch": "gfx1100", "driver": "amdgpu"}]
+OTHER_CARD = [{"index": 0, "name": "AMD Radeon RX 7800 XT", "vram_gb": 16.0, "arch": "gfx1101", "driver": "amdgpu"}]
+HERE = dict(arch="gfx1100", family="qwen", model="IQ2_XS")      # the measured setup, as setup_config passes it
 
 
 def preset(name):
@@ -84,17 +87,44 @@ class Apply(unittest.TestCase):
     def cfg(self):
         return {"exe": "x", "args": ["--spec", "4", "--kv", "int8"], "env": {"STRATA_HIPBLASLT_TUNING": "t"}, "backend": "hip"}
 
-    def run_apply(self, profile, hip=True, cfg=None):
+    def run_apply(self, profile, hip=True, cfg=None, **ctx):
         said, warned = [], []
         c = cfg if cfg is not None else self.cfg()
-        PP.apply(c, profile, ROOT, hip=hip, say=said.append, warn=warned.append)
+        PP.apply(c, profile, ROOT, hip=hip, say=said.append, warn=warned.append, **ctx)
         return c, said, warned
 
     def test_stock_changes_nothing(self):
-        for profile in (None, "", "stock"):
-            c, said, warned = self.run_apply(profile)
-            self.assertEqual(c, self.cfg())
-            self.assertEqual((said, warned), ([], []))
+        c, said, warned = self.run_apply("stock")
+        self.assertEqual(c, self.cfg())
+        self.assertEqual((said, warned), ([], []))
+        c, said, warned = self.run_apply("stock", **HERE)           # also on the measured setup
+        self.assertEqual(c, self.cfg())
+        self.assertEqual((said, warned), ([], []))
+
+    def test_default_is_pancake_exact_on_the_measured_setup(self):
+        for profile in (None, ""):
+            c, said, warned = self.run_apply(profile, **HERE)
+            self.assertEqual(c["env"], {"STRATA_HIPBLASLT_TUNING": "t", **EXACT_ENV})
+            self.assertEqual(c["args"], ["--spec", "4", "--kv", "int8", *ADAPT])
+            self.assertEqual(warned, [])
+            self.assertEqual(len(said), 1)
+            self.assertTrue(said[0].startswith("profile pancake-exact (default): "), said[0])
+            self.assertIn("--profile stock", said[0])
+            self.assertIn("--profile pancake", said[0])
+        self.assertNotIn("STRATA_VERIFY_ECAP", c["env"])            # the lossy cap stays opt-in
+        explicit, _, _ = self.run_apply("pancake-exact", **HERE)
+        self.assertEqual(c, explicit)                               # the default is the same config as the explicit name
+
+    def test_default_is_silent_and_unchanged_elsewhere(self):
+        for kw in ({}, dict(HERE, arch="gfx1101"), dict(HERE, arch="120"), dict(HERE, arch=None), dict(HERE, family="swift"),
+                   dict(HERE, family="unsloth"), dict(HERE, model="Q2_0"), dict(HERE, model="IQ3_S"), dict(HERE, model=None),
+                   dict(HERE, multi=[0, 1])):
+            c, said, warned = self.run_apply(None, **kw)
+            self.assertEqual(c, self.cfg(), kw)
+            self.assertEqual((said, warned), ([], []), kw)
+        c, said, warned = self.run_apply(None, hip=False, **HERE)    # not HIP: no warning for a default nobody asked for
+        self.assertEqual(c, self.cfg())
+        self.assertEqual((said, warned), ([], []))
 
     def test_exact(self):
         c, said, warned = self.run_apply("pancake-exact")
@@ -136,8 +166,9 @@ class Apply(unittest.TestCase):
         self.assertEqual(c, self.cfg())
         self.assertEqual(len(warned), 1)
 
-    def test_the_default_is_stock_and_the_flag_choices(self):
-        self.assertEqual(PP.DEFAULT, "stock")
+    def test_the_default_is_pancake_exact_and_the_flag_choices(self):
+        self.assertEqual(PP.DEFAULT, "pancake-exact")
+        self.assertEqual(PP.STOCK, "stock")
         self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake"))
 
 
@@ -150,6 +181,20 @@ class Setup(Base):
                 mock.patch.object(PP, "preset_dir", lambda root: PRESETS):
             return self.main(["--context", "8192", "--backend", "hip", *argv], amd=CARD, ram=63.7)
 
+    def qwen_main(self, argv, amd=CARD, model="IQ2_XS"):
+        """setup.main() for Qwen3.8-Flash-Next (family qwen) at `model`: the setup the presets were measured on (IQ2_XS)."""
+        with mock.patch.object(setup, "get_prebuilt_hip", lambda *a, **k: self.t / "engine"), mock.patch.object(setup, "WIN", False),                 mock.patch.object(setup, "build_engine_hip", lambda *a, **k: self.t / "engine"),                 mock.patch.object(PP, "preset_dir", lambda root: PRESETS):
+            code, out, _ = self.main(["--context", "8192", "--backend", "hip", *argv], amd=amd, ram=63.7, family=False, m=model)
+        p = self.t / f"strata-{model.lower()}.json"
+        return code, out, (json.loads(p.read_text()) if p.exists() else None)
+
+    def qfresh(self, argv, **kw):
+        self.tearDown(), self.setUp()
+        code, out, cfg = self.qwen_main(argv, **kw)
+        self.assertEqual(code, 0, out)
+        self.assertIsNotNone(cfg, out)
+        return out, json.loads(json.dumps(cfg).replace(json.dumps(str(self.t))[1:-1], "<T>"))
+
     def fresh(self, argv):
         """A run in a new temp folder; the config with the folder's name taken out, so two runs compare."""
         self.tearDown(), self.setUp()
@@ -157,17 +202,43 @@ class Setup(Base):
         self.assertEqual(code, 0, out)
         return out, json.loads(json.dumps(cfg).replace(json.dumps(str(self.t))[1:-1], "<T>"))
 
-    def test_default_equals_stock_and_has_no_pancake_settings(self):
-        out, base = self.fresh([])
-        out2, stock = self.fresh(["--profile", "stock"])
-        self.assertEqual(base, stock)
-        self.assertEqual(base["backend"], "hip")
-        self.assertFalse(PP.ENV_NAMES & set(base.get("env") or {}))
-        self.assertNotIn("--adapt-every", base["args"])
+    def test_stock_profile_has_no_pancake_settings(self):
+        out, stock = self.qfresh(["--profile", "stock"])
+        self.assertEqual(stock["backend"], "hip")
+        self.assertFalse(PP.ENV_NAMES & set(stock.get("env") or {}))
+        self.assertNotIn("--adapt-every", stock["args"])
         self.assertNotIn("profile ", out)
 
+    def test_default_equals_pancake_exact_on_gfx1100(self):
+        out, dflt = self.qfresh([])
+        out2, exact = self.qfresh(["--profile", "pancake-exact"])
+        _, stock = self.qfresh(["--profile", "stock"])
+        self.assertEqual(dflt, exact)
+        self.assertIn("profile pancake-exact (default):", out)
+        self.assertNotIn("(default)", out2)
+        self.assertEqual({k: v for k, v in dflt["env"].items() if k in PP.ENV_NAMES}, EXACT_ENV)
+        self.assertNotIn("STRATA_VERIFY_ECAP", dflt["env"])
+        self.assertEqual(dflt["args"], stock["args"] + ADAPT)
+
+    def test_default_is_stock_on_another_amd_arch_and_another_model(self):
+        _, stock = self.qfresh(["--profile", "stock"])
+        out, other = self.qfresh([], amd=OTHER_CARD)             # gfx1101
+        self.assertNotIn("profile ", out)
+        self.assertFalse(PP.ENV_NAMES & set(other.get("env") or {}))
+        self.assertNotIn("--adapt-every", other["args"])
+        for model in ("Q2_0", "IQ3_XXS"):                       # another size of the same model
+            out, c = self.qfresh([], model=model)
+            self.assertNotIn("profile ", out)
+            self.assertFalse(PP.ENV_NAMES & set(c.get("env") or {}), model)
+            self.assertNotIn("--adapt-every", c["args"], model)
+        self.tearDown(), self.setUp()                           # Unsloth's file on the same card (the Base default family)
+        code, out, c = self.hip_main([])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("profile ", out)
+        self.assertFalse(PP.ENV_NAMES & set(c.get("env") or {}))
+
     def test_exact_profile_in_the_written_config(self):
-        _, base = self.fresh([])
+        _, base = self.fresh(["--profile", "stock"])
         out, cfg = self.fresh(["--profile", "pancake-exact"])
         self.assertIn("profile pancake-exact:", out)
         self.assertEqual({k: v for k, v in cfg["env"].items() if k in PP.ENV_NAMES}, EXACT_ENV)
@@ -183,10 +254,19 @@ class Setup(Base):
         self.assertEqual({k: v for k, v in cfg["env"].items() if k in PP.ENV_NAMES}, {**LOSSY_ENV, **EXACT_ENV})
         self.assertEqual(cfg["args"][-4:], ADAPT)
 
-    def test_a_rerun_without_the_profile_goes_back_to_stock(self):
-        code, out, cfg = self.hip_main(["--profile", "pancake"])
+    def test_a_rerun_without_the_profile_goes_to_the_default_not_the_lossy_one(self):
+        code, out, cfg = self.qwen_main(["--profile", "pancake"])
         self.assertEqual(code, 0, out)
-        code, out, cfg2 = self.hip_main([])          # the same temp folder: the earlier config is there
+        self.assertIn(("STRATA_VERIFY_ECAP", "0"), cfg["env"].items())
+        code, out, cfg2 = self.qwen_main([])         # the same temp folder: the earlier config is there
+        self.assertEqual(code, 0, out)
+        self.assertEqual({k: v for k, v in cfg2["env"].items() if k in PP.ENV_NAMES}, EXACT_ENV)    # ECAP is gone again
+        self.assertEqual(cfg2["args"].count("--adapt-every"), 1)
+
+    def test_a_rerun_with_stock_goes_back_to_stock(self):
+        code, out, cfg = self.qwen_main(["--profile", "pancake"])
+        self.assertEqual(code, 0, out)
+        code, out, cfg2 = self.qwen_main(["--profile", "stock"])
         self.assertEqual(code, 0, out)
         self.assertFalse(PP.ENV_NAMES & set(cfg2.get("env") or {}))
         self.assertNotIn("--adapt-every", cfg2["args"])
@@ -200,7 +280,8 @@ class Setup(Base):
         text = re.sub(r"\s+", " ", buf.getvalue())
         self.assertIn("--profile {stock,pancake-exact,pancake}", text)
         self.assertIn("LOSSY", text)
-        self.assertIn("stock (default)", text)
+        self.assertIn("pancake-exact (default)", text)
+        self.assertIn("stock (plain upstream setup)", text)
 
 
 if __name__ == "__main__":
