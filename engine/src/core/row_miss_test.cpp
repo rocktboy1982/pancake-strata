@@ -5,7 +5,9 @@
 // 2. WindowTrace: a window written with STRATA_WINDOW_TRACE carries record 5 right after its window record, with the
 //    counts of (1); the file is parsed back here byte by byte (the format tools/pancake/trace/wtrace.py reads).
 #include "strata/core/row_miss.hpp"
-#if __has_include("strata/core/window_trace.hpp")   // group G's window trace: absent on this branch, sections 2 and 3 then compile out
+// The merged tree's window_trace.hpp (group G) writes layer / norms / window records only: it has no drafts / row-miss / target
+// writers (records 3-5), so sections 2 and 3 (which drive them) stay compiled out here.
+#if defined(STRATA_E3_WINDOW_TRACE_WITH_DRAFT_RECORDS)
 #include "strata/core/window_trace.hpp"
 #define STRATA_E3_HAVE_WINDOW_TRACE 1
 #endif
