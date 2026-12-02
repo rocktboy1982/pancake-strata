@@ -50401,6 +50401,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ROUTE_BUDGET",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4235,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "number, off at 0 (HotRod, origin 90f76ffb1; read only by the ported STRATA_PREFILL_STANDIN on dev-port-b2): weight x logit-gap budget for stand-ins below the rank range; lossy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ROUTE_BUDGET_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4236,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "number, off at 0 (HotRod, origin 90f76ffb1; read only by the ported STRATA_PREFILL_STANDIN on dev-port-b2): the same budget test for the ranks lo..hi instead of the margin; lossy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ROUTE_DUMP",
    "backends": [
     "cuda-hip"
