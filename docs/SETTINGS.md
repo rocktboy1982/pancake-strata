@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (583)
+## Switches you can turn on (599)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -39,6 +39,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ATTN_PRE75` | on / off | NVIDIA and AMD, Intel Arc | [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md), [README.md](bench-results/2026-10-04-rdna2-pre75-attention/README.md) |
 | `STRATA_ATTN_PRE75_NC` | number | AMD | - |
 | `STRATA_ATTN_PRE75_SLOTS` | number | NVIDIA and AMD | - |
+| `STRATA_ATTN_QMAJOR` | on / off | NVIDIA and AMD | - |
 | `STRATA_ATTN_RS` | number | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_ATTN_VWIN` | on / off | NVIDIA and AMD | - |
 | `STRATA_ATTN_VWIN_ROWS` | on / off | AMD | - |
@@ -59,8 +60,11 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_CACHE_DIVERGE` | number | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CACHE_MESSAGE_BOUNDARY` | number | NVIDIA and AMD, Intel Arc | [MESSAGE_BOUNDARY_CACHE.md](MESSAGE_BOUNDARY_CACHE.md), [PROMPT_CACHE_TAIL.md](PROMPT_CACHE_TAIL.md) |
 | `STRATA_CACHE_STATS` | text | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_CAPTURE_BEAT` | on / off | NVIDIA and AMD | - |
 | `STRATA_CKPT_ASYNC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_CKPT_REREAD` | on / off | NVIDIA and AMD, Intel Arc | [KVA.md](KVA.md), [PROMPT_CACHE_TAIL.md](PROMPT_CACHE_TAIL.md) |
+| `STRATA_CKPT_STRIDE` | text | NVIDIA and AMD | - |
+| `STRATA_CKPT_STRIDE_MAX` | text | NVIDIA and AMD | - |
 | `STRATA_CKPT_THREADS` | on / off | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
 | `STRATA_CKPT_VRAM_SLOTS` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_CLASS_POLICY` | number | NVIDIA and AMD | [README.md](../README.md) |
@@ -94,6 +98,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_DMA_BATCH` | number | NVIDIA and AMD | [BATCHED_DMA.md](BATCHED_DMA.md), [DETAILS.md](DETAILS.md) |
 | `STRATA_DOMAIN_PROFILES` | on / off | NVIDIA and AMD | - |
 | `STRATA_DOWN_WS` | on / off | NVIDIA and AMD | [OLDER_GPUS.md](OLDER_GPUS.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
+| `STRATA_DRAFT_UFAC` | on / off | NVIDIA and AMD | - |
 | `STRATA_DUMP_FIRST_LOGITS` | on / off | NVIDIA and AMD, Intel Arc | [DGX_SPARK_LINUX.md](DGX_SPARK_LINUX.md) |
 | `STRATA_DUMP_MOE_INPUT` | text | NVIDIA and AMD | [NVFP4.md](NVFP4.md) |
 | `STRATA_EMBED_VRAM` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -149,6 +154,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HC_Q8_TC` | number | NVIDIA and AMD | - |
 | `STRATA_HC_REQ8` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_HEAD_HOST` | on / off | NVIDIA and AMD | - |
+| `STRATA_HEAD_SHORTLIST` | on / off | NVIDIA and AMD | - |
 | `STRATA_HEAD_SHORTLIST_CLUSTERS_SCORED` | number | NVIDIA and AMD | - |
 | `STRATA_HEAD_WIDE` | on / off | NVIDIA and AMD | - |
 | `STRATA_HEAD_WIDE_GRID` | number | NVIDIA and AMD | - |
@@ -316,6 +322,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_LM_HIP` | on / off | AMD | - |
 | `STRATA_LOGITS_DUMP` | on / off | NVIDIA and AMD, Intel Arc | [KVA.md](KVA.md) |
 | `STRATA_LOGPOS_TOPK` | number | NVIDIA and AMD, Intel Arc | [QUANTS.md](QUANTS.md), [UNSLOTH_Q4.md](UNSLOTH_Q4.md), [README.md](bench-results/2026-10-03-v100-prompt-attn/README.md) |
+| `STRATA_LOOKAHEAD_CTRL` | number | NVIDIA and AMD | - |
 | `STRATA_LOOKAHEAD_GPU` | number | NVIDIA and AMD | - |
 | `STRATA_LOOKUP_MAX_T` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_LOOKUP_OLDER` | number | NVIDIA and AMD | - |
@@ -337,6 +344,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_METAL_TRACE` | on / off | Mac | [MAC.md](MAC.md) |
 | `STRATA_METAL_WIRE_ARENA` | number | Mac | [MAC.md](MAC.md) |
 | `STRATA_MIRROR_MIB` | number | Intel Arc | [INTEL.md](INTEL.md), [INTEL_ARC.md](INTEL_ARC.md), [README.md](bench-results/2026-10-04-community-2x-arc-pro-b60/README.md) |
+| `STRATA_MISS_BUDGET` | text | NVIDIA and AMD | - |
 | `STRATA_MMQ_GROUP_SORT` | text | NVIDIA and AMD | - |
 | `STRATA_MMVF_EXACT78` | on / off | NVIDIA and AMD | - |
 | `STRATA_MMVQ_IL_89` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
@@ -422,12 +430,14 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PLE_COMPACT` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_COPY_STREAM` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_EARLY` | on / off | NVIDIA and AMD | - |
+| `STRATA_PLE_WARM` | on / off | NVIDIA and AMD | - |
 | `STRATA_POOL_ADAPTIVE_SPIN` | text | CPU | - |
 | `STRATA_POOL_CORES` | on / off | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md), [release-notes-0.2.2.md](release-notes-0.2.2.md) |
 | `STRATA_POOL_MICRO_Q2FMA2` | on / off | CPU | - |
 | `STRATA_POOL_MICRO_SWIGLU` | on / off | CPU | - |
 | `STRATA_POOL_STATIC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_POOL_STATIC_ROWS` | number | NVIDIA and AMD | - |
+| `STRATA_PRED_DUMP` | on / off | NVIDIA and AMD | - |
 | `STRATA_PREFILL_ALWAYS_BORROW` | on / off | NVIDIA and AMD | - |
 | `STRATA_PREFILL_AUTO_MAX` | number | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
 | `STRATA_PREFILL_BORROW` | on / off | NVIDIA, AMD | [STRIX_HALO.md](STRIX_HALO.md), [STRIX_HALO_WINDOWS.md](STRIX_HALO_WINDOWS.md) |
@@ -477,6 +487,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_Q36_PEER_SWAPS` | number | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAP_MIB` | number | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAP_QUIET` | on / off | NVIDIA and AMD | - |
+| `STRATA_Q36_PROMPT_SWAPS` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_READ_WINDOWS` | number | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
 | `STRATA_Q36_REQUANT_DOWN` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_Q36_VERIFY` | on / off | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
@@ -565,6 +576,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SYCL_NO_XMX` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_TEST_BELL_SLEEP_US` | number | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
 | `STRATA_TIER_MISS_BUDGET` | number | NVIDIA and AMD | - |
+| `STRATA_TIER_MISS_FILE` | on / off | NVIDIA and AMD | - |
 | `STRATA_TIER_REWARM` | number | NVIDIA and AMD | - |
 | `STRATA_TIER_REWARM_MAX` | number | NVIDIA and AMD | - |
 | `STRATA_TIER_REWARM_MIN` | number | NVIDIA and AMD | - |
@@ -585,8 +597,10 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_VERIFY_DEFER_CPU_TOP` | text | NVIDIA and AMD | - |
 | `STRATA_VERIFY_EARLY_PLE_FLAG` | number | NVIDIA and AMD | [release-notes-0.2.2.md](release-notes-0.2.2.md) |
 | `STRATA_VERIFY_ECAP` | number | NVIDIA and AMD | [README.md](../README.md) |
-| `STRATA_VERIFY_ECAP_MINP` | text | NVIDIA and AMD | - |
+| `STRATA_VERIFY_ECAP_MAX_ROWS` | number | NVIDIA and AMD | - |
+| `STRATA_VERIFY_ECAP_MINP` | on / off | NVIDIA and AMD | - |
 | `STRATA_VERIFY_ECAP_MIN_ROWS` | number | NVIDIA and AMD | - |
+| `STRATA_VERIFY_ECAP_ROWS` | text | NVIDIA and AMD | - |
 | `STRATA_VERIFY_NO_HOST` | on / off | Intel Arc | [A770_SPEED_SPEC.md](A770_SPEED_SPEC.md), [INTEL.md](INTEL.md), [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_VERIFY_SHARED_SCAN` | on / off | NVIDIA and AMD | - |
 | `STRATA_VERIFY_TIMEOUT_S` | number | NVIDIA and AMD | - |
@@ -599,6 +613,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_WATCHDOG_S` | text | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
 | `STRATA_WDDM_BUDGET` | number | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_WINDOW_CANARY` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_EVICT_LONG` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_POLICY` | on / off | NVIDIA and AMD | - |
 
 ## Switches that go back to earlier behaviour (138)
 

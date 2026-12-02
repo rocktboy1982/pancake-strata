@@ -47,7 +47,12 @@
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/core/batch_telemetry.hpp"
 #include "strata/core/dma_batch.hpp"
+#include "strata/platform/mem_pressure.hpp"
 #include "strata/program/adaptive_range.hpp"
+#include "strata/program/ckpt_stride.hpp"
+#include "strata/program/ple_warm.hpp"
+#include "strata/program/tier_spec_copy.hpp"
+#include "strata/program/tier_victim.hpp"
 #include "strata/core/run_manifest.hpp"
 #include "strata/core/device.hpp"
 #include "strata/core/remote_expert_opt.hpp"
@@ -2614,6 +2619,22 @@ uint64_t fnv1a(const void* data, size_t n, uint64_t h = 1469598103934665603ull) 
 }
 
 using ConvStateSizes = strata::core::ConversationStateSizes;
+
+/// STRATA_CKPT_STRIDE=N / STRATA_CKPT_STRIDE_MAX (MOD_PLAN.md section 6 item 42, default off): the periodic checkpoint
+/// distance of a request that resumed inside the cache (include/strata/program/ckpt_stride.hpp).  Read once.
+const strata::program::CkptStride& ckpt_stride_cfg() {
+    static const strata::program::CkptStride c =
+        strata::program::ckpt_stride_from_env(std::getenv("STRATA_CKPT_STRIDE"), std::getenv("STRATA_CKPT_STRIDE_MAX"));
+    return c;
+}
+
+/// The next periodic checkpoint: the anchored grid of dev (next_periodic_checkpoint) unless STRATA_CKPT_STRIDE is set, then the
+/// fixed stride from the resume point (ckpt_next_check).  Unset: the dev rule exactly.
+int64_t ckpt_next_or_grid(int64_t anchor, int64_t done, int64_t every) {
+    const strata::program::CkptStride& c = ckpt_stride_cfg();
+    if (c.stride <= 0) return strata::core::next_periodic_checkpoint(anchor, done, every);
+    return strata::program::ckpt_next_check(c, anchor, done, every);
+}
 
 ConvStateSizes conv_state_sizes(const strata::core::ModelGeometry& g, const strata::core::SessionState& ss) {
     ConvStateSizes z;
@@ -6487,6 +6508,33 @@ int main(int argc, char** argv) {
                                  "(STRATA_SSD_KEEPALIVE=0 turns it off)\n", pio.keepalive_ms, pio.keepalive_window_s);
         else if (pio.mode == strata::kernels::PleIo::Direct)
             std::fprintf(stderr, "strata generate: SSD keep-alive off: the SSD may fall asleep between reads\n");
+        // STRATA_PLE_WARM=1 (MOD_PLAN.md section 6 item 50, default off): one sequential read of the PLE shard on a
+        // background thread, for a MAPPED table that is not locked (include/strata/program/ple_warm.hpp decides; direct
+        // reads bypass the page cache, a locked table is resident).  It only reads the file.
+        if (const char* warm = std::getenv("STRATA_PLE_WARM"); warm != nullptr && warm[0] == '1') {
+            uint64_t experts_ram = 0;
+            const auto& elay = strata::kernels::cpu::expert_layout();
+            for (int64_t l = 0; l < elay.n_layers; ++l)
+                experts_ram += elay.blob_bytes(l) * (uint64_t) elay.n_expert;
+            std::error_code warm_ec;
+            const uint64_t file_bytes = (uint64_t) std::filesystem::file_size(o.ple_gguf, warm_ec);
+            const auto available = strata::core::available_host_bytes();
+            const strata::program::PleWarmPlan wp = strata::program::ple_warm_plan(
+                true, pio.mode == strata::kernels::PleIo::Mmap, ple_table.locked(), warm_ec ? 0 : file_bytes,
+                available ? *available : 0, experts_ram, 8ull << 30);
+            if (!wp.run) {
+                std::fprintf(stderr, "strata generate: STRATA_PLE_WARM: not warming the PLE shard: %s\n", wp.why);
+            } else {
+                std::fprintf(stderr, "strata generate: STRATA_PLE_WARM: reading %.1f GiB of the PLE shard in the background (%s)\n",
+                             (double) wp.bytes / (1ull << 30), wp.why);
+                std::thread([path = o.ple_gguf, bytes = wp.bytes] {
+                    const auto t0 = Clock::now();
+                    const uint64_t got = strata::program::ple_warm_read(path, bytes);
+                    std::fprintf(stderr, "strata generate: STRATA_PLE_WARM: read %.1f GiB in %.1f s\n", (double) got / (1ull << 30),
+                                 std::chrono::duration<double>(Clock::now() - t0).count());
+                }).detach();
+            }
+        }
         if (!wire_ple(wt)) return 1;
         ss.ple.consts = ple_consts_run;
         for (int h = 0; h < strata::kernels::PLE_N_HEADS; ++h) {   // the hash may only reach rows the table has
@@ -10424,7 +10472,9 @@ int main(int argc, char** argv) {
     const bool fs_ahead = srcp != nullptr && [] { const char* v = std::getenv("STRATA_FS_SLOTS"); return v != nullptr && std::atoi(v) > 0; }() &&
                           [] { const char* v = std::getenv("STRATA_FS_AHEAD"); return v == nullptr || std::atoi(v) != 0; }();
     // STRATA_LOOKAHEAD_STATS=1 (measurement only): run the predictor on any tier and score it against the real routing
-    const bool la_stats = srcp != nullptr && [] { const char* v = std::getenv("STRATA_LOOKAHEAD_STATS"); return v != nullptr && std::atoi(v) != 0; }();
+    // STRATA_LOOKAHEAD_CTRL=1 (measurement only, implies the stats): also the predictor control and the per-layer table
+    const bool la_ctrl = srcp != nullptr && [] { const char* v = std::getenv("STRATA_LOOKAHEAD_CTRL"); return v != nullptr && std::atoi(v) != 0; }();
+    const bool la_stats = la_ctrl || (srcp != nullptr && [] { const char* v = std::getenv("STRATA_LOOKAHEAD_STATS"); return v != nullptr && std::atoi(v) != 0; }());
     if (srcp != nullptr && ((srcp == &src && src.warms()) || fs_ahead || la_stats) &&
         (la_env == nullptr || std::atoi(la_env) != 0)) {
         std::vector<std::vector<uint16_t>> routers((size_t) g.n_layers);
@@ -10446,6 +10496,7 @@ int main(int argc, char** argv) {
         if (ok && lookahead.start(std::move(routers), g.n_embd, g.n_expert, kv ? std::atoi(kv) : 10, srcp, err, fs_ahead || la_stats)) {
             drive.d.lookahead = &lookahead;
             if (la_stats) lookahead.enable_stats(g.n_layers);
+            if (la_ctrl) lookahead.enable_ctrl(g.n_layers);
             if (const char* dv = std::getenv("STRATA_IO_PREFETCH_DEPTH"); dv != nullptr && std::atoi(dv) > 0)
                 lookahead.set_depth(std::atoi(dv));
             else if (srcp == &src && (src.io_prefetch() || o.ssd_experts))
@@ -15083,7 +15134,7 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "strata serve: checkpoint at %lld skipped: its state could not be copied out (see "
                                          "above); the request goes on without it\n", (long long) done);
                 }
-                if (periodic_checkpoint) pp_next_check = strata::core::next_periodic_checkpoint(pp_check_anchor, done, o.prompt_cache_every);
+                if (periodic_checkpoint) pp_next_check = ckpt_next_or_grid(pp_check_anchor, done, o.prompt_cache_every);
                 if (tail_checkpoint) pp_tail_saved = true;
             }
             return true;
@@ -15679,11 +15730,42 @@ int main(int argc, char** argv) {
         if (kmiss.on() && o.adapt_every > 0 && o.adapt_swaps > 0)
             std::fprintf(stderr, "strata serve: STRATA_ADAPT_KMISS=%d,%d: the tier admits an expert after %d misses in %d "
                                  "rounds and evicts the least recently routed\n", kmiss.k(), kmiss.w(), kmiss.k(), kmiss.w());
+        // LEADS.md B145 / B146, STRATA_ADAPT_VICTIM_UNUSED=1 (+ _K, _FALLBACK) / STRATA_ADAPT_DIRECT_SWAP=1 (opt-in,
+        // tier_victim.hpp): the victim must be an expert with no use in the last K tier rounds; the swap rewrites the
+        // victim's slot with one copy and does not read the victim's host pages back ahead.  Placement only.  Off: no change.
+        strata::program::TierVictim tvic = strata::program::TierVictim::from_env(g.n_layers, g.n_expert);
+        // LEADS.md B147, STRATA_ADAPT_SPEC_COPY=1 (+ _SLOTS, _MAX, _CONF, _AGE; opt-in, tier_spec_copy.hpp): at the end of a round the CPU
+        // predicts the next round's incoming experts and copies them from the host into a spare VRAM staging area on spec_stream; a swap
+        // whose expert is staged is a device copy from there, the rest are the normal host copies.  Same slot bytes (lossless).  Off: no change.
+        strata::program::TierSpecCopy tspec = strata::program::TierSpecCopy::from_env(g.n_layers, g.n_expert);
+        uint8_t* spec_buf = nullptr;      // layers x slots x spec_stride bytes
+        size_t spec_stride = 0;
+        cudaStream_t spec_stream = nullptr;
+        cudaEvent_t spec_ev = nullptr, spec_adapt_ev = nullptr;
+        bool spec_issued = false;         // spec_ev holds staged copies the next round must wait for
+        if (tspec.on()) {
+            for (int64_t l = 0; l < g.n_layers; ++l)
+                spec_stride = std::max<size_t>(spec_stride, (size_t) strata::kernels::cpu::expert_layout().blob_bytes(l));
+            spec_stride = (spec_stride + 511) & ~(size_t) 511;
+            if (cudaMalloc((void**) &spec_buf, (size_t) tspec.staging_slots() * spec_stride) != cudaSuccess ||
+                cudaStreamCreateWithFlags(&spec_stream, cudaStreamNonBlocking) != cudaSuccess ||
+                cudaEventCreateWithFlags(&spec_ev, cudaEventDisableTiming) != cudaSuccess ||
+                cudaEventCreateWithFlags(&spec_adapt_ev, cudaEventDisableTiming) != cudaSuccess) {
+                (void) cudaGetLastError();
+                std::fprintf(stderr, "strata serve: STRATA_ADAPT_SPEC_COPY=1: no staging area (%.1f MiB): off\n",
+                             (double) ((size_t) tspec.staging_slots() * spec_stride) / 1048576.0);
+                spec_buf = nullptr;
+            } else
+                std::fprintf(stderr, "strata serve: STRATA_ADAPT_SPEC_COPY=1: staging area %.1f MiB of VRAM (%lld slots x %zu B)\n",
+                             (double) ((size_t) tspec.staging_slots() * spec_stride) / 1048576.0, (long long) tspec.staging_slots(), spec_stride);
+        }
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
             if (!rewarm_now && !(sbud_clock_fix && tail_cap > 0)) sbud.round(o.adapt_every);   // (the prompt-tail round is not a decode window sample with the clock fix)
             if (kmiss.on()) kmiss.observe(usage_snap, host_res.data());   // the counts grown since the last round's end
+            if (tvic.unused_on() && !rewarm_now) tvic.observe(usage_snap, o.adapt_decay);   // STRATA_ADAPT_VICTIM_UNUSED: the raw counts of this round
+            if (tspec.on() && spec_buf != nullptr && !rewarm_now) tspec.begin_round(usage_snap, o.adapt_decay);   // STRATA_ADAPT_SPEC_COPY: the raw counts of this round
             if (rbud.on()) {   // STRATA_SWAP_BUDGET_RESIDENCY: the resident share of the routing mass, then the round
                 rbud.observe_residency(usage_snap.data(), host_res.data(), std::min<size_t>(usage_snap.size(), host_res.size()));
                 rbud.round(o.adapt_every);
@@ -15709,22 +15791,32 @@ int main(int argc, char** argv) {
                     if (!pinned_pair.empty())   // the pinned pairs are never victims (as in the default rule)
                         vict.erase(std::remove_if(vict.begin(), vict.end(), [&](const std::pair<float, int32_t>& v) {
                             return pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) v.second] != 0; }), vict.end());
+                    tvic.order_given(l, vict, cand.size());   // STRATA_ADAPT_VICTIM_UNUSED (off: returns at once)
                     const size_t nc = std::min(cand.size(), vict.size());
-                    for (size_t i = 0; i < nc; ++i) swaps.push_back({cand[i].first, (int32_t) l, cand[i].second, vict[i].second});
+                    for (size_t i = 0; i < nc; ++i) {
+                        swaps.push_back({cand[i].first, (int32_t) l, cand[i].second, vict[i].second});
+                        tvic.note_pick(l, vict[i].second);
+                    }
                     continue;
                 }
                 for (int32_t e = 0; e < (int32_t) g.n_expert; ++e) {
                     if (r[e] < 0) { if (u[e] >= 2.0f && !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) && !(fetched && srcp->pinned(l, e))) cand.emplace_back(u[e], e); }
                     else if (pinned_pair.empty() || pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) e] == 0) vict.emplace_back(u[e], e);
                 }
+                if (tvic.unused_on()) tvic.arrange(l, vict, cand.size());   // STRATA_ADAPT_VICTIM_UNUSED=1, _FALLBACK=skip: the recently used are no victims
                 if (cand.empty() || vict.empty()) continue;
                 std::sort(cand.begin(), cand.end(), [](auto& a, auto& b) { return a.first > b.first; });
                 const size_t nc = std::min(cand.size(), vict.size());
+                if (tvic.unused_on())   // unused residents first, then the score (the baseline order inside each group)
+                    std::partial_sort(vict.begin(), vict.begin() + (ptrdiff_t) nc, vict.end(),
+                                      [&](auto& a, auto& b) { return tvic.before(l, a, b); });
+                else
                 std::partial_sort(vict.begin(), vict.begin() + (ptrdiff_t) nc, vict.end(),
                                   [](auto& a, auto& b) { return a.first < b.first; });
                 for (size_t i = 0; i < nc; ++i) {
                     if (cand[i].first < vict[i].first + o.adapt_min_gain) break;
                     swaps.push_back({cand[i].first - vict[i].first, (int32_t) l, cand[i].second, vict[i].second});
+                    tvic.note_pick(l, vict[i].second);
                 }
             }
             if (kmiss.on()) {   // the round ends: the decayed counts are the next round's baseline
@@ -15785,6 +15877,17 @@ int main(int argc, char** argv) {
             std::vector<void*> cp_dst;
             std::vector<const void*> cp_src;
             std::vector<size_t> cp_bytes;
+            // STRATA_ADAPT_SPEC_COPY: the finalising copies below read the staging area, so adapt_stream first waits for the staged copies of
+            // the last round; only the plain path (one card, unbatched host copies, one stream)
+            const bool spec_use = tspec.on() && spec_buf != nullptr && !rewarm_now && !multi_gpu && stages.empty() && dma_mode == 0 &&
+                                  !adapt_fence && !peer.valid() && !remote_opt;
+            if (spec_use && spec_issued) cudaStreamWaitEvent(adapt_stream, spec_ev, 0);
+            auto copy_in = [&](int32_t layer, int32_t in_e, void* dst, const uint8_t* blob, size_t bytes, cudaStream_t cs) -> cudaError_t {
+                int64_t si_ = -1;
+                if (spec_use && tspec.consume(layer, in_e, &si_))   // staged: a device copy, no host read, no PCIe now
+                    return cudaMemcpyAsync(dst, spec_buf + (size_t) si_ * spec_stride, bytes, cudaMemcpyDeviceToDevice, cs);
+                return adapt_copy_h2d(dst, blob, bytes, cs);
+            };
             for (size_t si = 0; si < swaps.size(); ++si) {
                 const Swap& s = swaps[si];
                 if (aov && (si == 0 || swaps[si - 1].layer != s.layer)) {
@@ -15807,15 +15910,16 @@ int main(int argc, char** argv) {
                     cp_bytes.push_back((size_t) strata::kernels::cpu::expert_layout().blob_bytes(s.layer));
                     main_live = true;
                     host_res[out] = strata::core::kNotResident;
-                    srcp->prefetch(s.layer, s.out);
+                    if (tvic.direct_on()) tvic.note_direct();   // STRATA_ADAPT_DIRECT_SWAP: the victim's pages are not read back ahead
+                    else srcp->prefetch(s.layer, s.out);
                     pending.emplace_back((int32_t) in, slot);
                     if (!drive.d.in_flight.empty()) drive.d.in_flight[in] = 1;   // STRATA_ADAPT_FETCH leaves it alone
                     continue;
                 }
                 if (slot < 0 || b == nullptr ||
-                    adapt_copy_h2d(gs ? gs->cache.device_slot(slot) : xcache.device_slot(slot), b,
-                                   (size_t) strata::kernels::cpu::expert_layout().blob_bytes(s.layer),
-                                   gs ? gs->adapt_stream : adapt_stream) != cudaSuccess) {
+                    copy_in(s.layer, s.in, gs ? gs->cache.device_slot(slot) : xcache.device_slot(slot), b,
+                            (size_t) strata::kernels::cpu::expert_layout().blob_bytes(s.layer),
+                            gs ? gs->adapt_stream : adapt_stream) != cudaSuccess) {
                     std::fprintf(stderr, "strata serve: adaptive swap copy failed (layer %d, slot %d, pinned %d): %s\n",
                                  (int) s.layer, (int) slot, pin_live.empty() ? 0 : 1, cudaGetErrorString(cudaGetLastError()));
                     return false;
@@ -15823,7 +15927,8 @@ int main(int argc, char** argv) {
                 if (gs) gs->adapt_live = true;
                 else main_live = true;
                 host_res[out] = strata::core::kNotResident;   // evicted now: the CPU computes it meanwhile
-                srcp->prefetch(s.layer, s.out);   // a file-backed arena released its pages: read them back ahead
+                if (tvic.direct_on()) tvic.note_direct();   // STRATA_ADAPT_DIRECT_SWAP: one copy over the slot, no readback of the victim
+                else srcp->prefetch(s.layer, s.out);   // a file-backed arena released its pages: read them back ahead
                 pending.emplace_back((int32_t) in, slot);      // resident once the copy has landed
                 if (aov && (si + 1 == swaps.size() || swaps[si + 1].layer != s.layer) &&
                     (agate.hland != nullptr
@@ -15850,6 +15955,29 @@ int main(int argc, char** argv) {
                 return false;
             }
             if (!swaps.empty()) cudaEventRecord(adapt_ev, adapt_stream);
+            if (spec_use) {   // STRATA_ADAPT_SPEC_COPY: predict the next round's incoming experts, stage them while the window runs
+                cudaEventRecord(spec_adapt_ev, adapt_stream);                  // after this round's finalising copies
+                cudaStreamWaitEvent(spec_stream, spec_adapt_ev, 0);             // a staging slot is rewritten only after its last read
+                std::vector<int32_t> r0 = host_res;
+                for (const auto& [i, slot] : pending) r0[(size_t) i] = slot;    // swapped into the primary already
+                std::vector<strata::program::TierSpecCopy::Pred> preds;
+                for (int64_t l = 0; l < g.n_layers; ++l)
+                    tspec.predict_layer(l, r0.data() + l * g.n_expert, 2.0f, o.adapt_min_gain, preds);
+                bool any = false;
+                for (const auto& st : tspec.plan(preds)) {
+                    const uint8_t* sb = srcp->blob_stable(st.layer, st.expert);
+                    if (sb == nullptr || adapt_copy_h2d(spec_buf + (size_t) (st.layer * tspec.params().slots + st.slot) * spec_stride, sb,
+                                                         (size_t) strata::kernels::cpu::expert_layout().blob_bytes(st.layer), spec_stream) != cudaSuccess) {
+                        (void) cudaGetLastError();
+                        tspec.unstage(st.layer, st.expert);
+                        continue;
+                    }
+                    any = true;
+                }
+                if (any && cudaEventRecord(spec_ev, spec_stream) == cudaSuccess) spec_issued = true;
+                tspec.maybe_log();
+            }
+            tvic.maybe_log();   // STRATA_ADAPT_VICTIM_UNUSED / _DIRECT_SWAP (nothing when off)
             // #2188: hand the copies and their landing signals to the GPU now.  WDDM batches a stream's work until a
             // driver call flushes it, and the verify window only spins on the pinned int (Linux submits at once: no-op)
             if (aov && agate.hland != nullptr && !swaps.empty()) (void) cudaStreamQuery(adapt_stream);
@@ -18966,6 +19094,14 @@ int main(int argc, char** argv) {
             if (!heat.empty() && line != "QUIT" && o.expert_profile_save_min > 0 &&
                 Clock::now() - profile_saved_at >= std::chrono::duration<double>(o.expert_profile_save_min * 60.0))
                 save_profile("periodic");
+            if (line != "QUIT" && !line.empty()) {   // STRATA_PSI_SHED (Speedy C4, Basalt PR #113; off by default)
+                if (std::string why; strata::platform::memory_pressure_sheds(&why)) {
+                    strata::core::conversation_park_join();   // (STRATA_PARK_ASYNC: no background copy into an entry about to go)
+                    if (conversations.evict_oldest())
+                        std::fprintf(stderr, "strata serve: conversation cache: shed 1 parked conversation (%s; STRATA_PSI_SHED)\n",
+                                     why.c_str());
+                }
+            }
             if (line == "QUIT") break;
             // the watchdog watches a request from here until this iteration ends, whichever way it ends
             struct BusyScope {
@@ -20993,7 +21129,7 @@ int main(int argc, char** argv) {
             pp_t0 = r0;
             read_t0 = Clock::now();
             pp_check_anchor = resume;
-            pp_next_check = reread_to > 0 || !req_ckpt ? INT64_MAX : resume + o.prompt_cache_every;   // ckpt=0: none
+            pp_next_check = reread_to > 0 || !req_ckpt ? INT64_MAX : ckpt_next_or_grid(resume, resume, o.prompt_cache_every);   // ckpt=0: none
             pp_tail_saved = reread_to > 0 || !req_ckpt;   // ckpt=0 (#861): no tail checkpoint either
             {
                 std::lock_guard<std::mutex> lk(part_mu);
@@ -24862,6 +24998,9 @@ int main(int argc, char** argv) {
             if (drive.d.tail_experts > 0)   // STRATA_ROUTE_TAIL_SKIP, cumulative
                 std::fprintf(stderr, "strata serve: route tail skip: %lld missed experts skipped (%lld entries) since the "
                                      "start\n", (long long) drive.d.tail_experts, (long long) drive.d.tail_skipped);
+            if (drive.d.wskip_experts > 0)   // STRATA_MISS_BUDGET, cumulative (entries in the tail count)
+                std::fprintf(stderr, "strata serve: weight miss skip: %lld missed experts skipped since the start\n",
+                             (long long) drive.d.wskip_experts);
             // the resident RAM mode, cumulative: experts read from experts.bin since the copy was made (what the plain
             // mmap mode reads through the OS file cache, from the SSD when the RAM could not keep it)
             if (src.complement_ready())

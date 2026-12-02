@@ -186,8 +186,7 @@ int main() {
         #ifdef NDEBUG
         check(us < 5000.0, "the victim logic stays under 5 ms per round");   // (a timing bound: only in an optimised build)
 #else
-        std::printf("tier_victim_test: timing bound skipped in a Debug build (%.1f us per round)
-", us);
+        std::printf("tier_victim_test: timing bound skipped in a Debug build (%.1f us per round)\n", us);
 #endif
     }
     std::printf("tier_victim_test ok\n");

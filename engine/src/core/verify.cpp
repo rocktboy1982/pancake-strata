@@ -15,6 +15,9 @@
 #include "strata/core/verify.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 #include "strata/core/pending_cuda_error.hpp"
+#include "strata/program/fork_bugfix_rules.hpp"   // STRATA_CAPTURE_BEAT, STRATA_WINDOW_EVICT_LONG
+#include "strata/kernels/head_shortlist.hpp"   // STRATA_HEAD_SHORTLIST
+#include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
@@ -625,6 +628,18 @@ bool native_of(const WeightRef* w, const std::string& name, std::string& err) {
 }  // namespace
 
 namespace {
+// MOD_PLAN.md section 6 item 38, STRATA_HEAD_SHORTLIST=<file.shl> (opt-in, LOSSY, read once): the greedy pick (and any sample) is
+// taken over the rows of the best clusters only (head_shortlist.hpp): the REFERENCE form (full head GEMV, then the logits outside
+// the kept clusters set to -inf).  STRATA_HEAD_SHORTLIST_GATHER (the gathered IQ4_XS head) needs the head_fmt kernels, which are not on dev.
+inline const char* head_shortlist_path() {
+    static const char* v = [] { const char* e = std::getenv("STRATA_HEAD_SHORTLIST"); return (e != nullptr && e[0] != '\0') ? e : nullptr; }();
+    return v;
+}
+struct HeadShortlistDev {   // the table on the device, made once by the last stage's verifier
+    int32_t* cluster = nullptr; float* centre = nullptr; float* scratch = nullptr;
+    int k = 0, n_keep = 0; bool ready = false, failed = false;
+};
+HeadShortlistDev g_shl;
 std::atomic<const Verifier*> g_diag_verifier{nullptr};
 void diag_active_verifier(std::FILE* f) {
     if (const Verifier* v = g_diag_verifier.load()) v->diag(f);
@@ -1088,6 +1103,53 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
                                  "together): off\n", c);
         else
             ecap_ = c;
+        // ECAP v2: the per-row list and the confidence gate (opt-in, changes the output; MOD_PLAN section 6 item 21).  Not
+        // with the remote expert path, as the scalar cap (the peer / helper GPU is refused where the pool applies it).
+        ecap_rows_n_ = 0;
+        ecap_minp_ = -1.0f;
+        const char* rv = std::getenv("STRATA_VERIFY_ECAP_ROWS");
+        const int rn = strata::core::verify_ecap_rows_parse(rv, ecap_rows_);
+        const float mp = strata::core::verify_ecap_minp_parse(std::getenv("STRATA_VERIFY_ECAP_MINP"));
+        if (rn == -2)
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_ROWS=%s is not a list of up to %d caps in -1..63: off\n",
+                         rv, strata::core::kEcapRowsMax);
+        if (mp == -2.0f)
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_MINP is not a probability in (0, 1]: off\n");
+        if ((rn > 0 || mp > 0.0f) && remote_opt_ != nullptr)
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_ROWS/_MINP are not taken with --remote-expert-opt: off\n");
+        else {
+            if (rn > 0) ecap_rows_n_ = rn;
+            if (mp > 0.0f) ecap_minp_ = mp;
+        }
+        {   // STRATA_WINDOW_POLICY (opt-in, changes the output)
+            const char* wv = std::getenv("STRATA_WINDOW_POLICY");
+            const strata::spec::WindowPolicyCfg wc = strata::spec::window_policy_parse(wv);
+            wpol_ = strata::spec::WindowPolicy();
+            if (wc.n < 0)
+                std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY=%s is not N[,margin[,cap]] (N 1..64, margin "
+                                     "0..16, cap 0..63): off\n", wv);
+            else if (wc.n > 0 && remote_opt_ != nullptr)
+                std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY is not taken with --remote-expert-opt: off\n");
+            else if (wc.n > 0) {
+                wpol_ = strata::spec::WindowPolicy(wc);
+                std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY=%d,%d,%d (changes the output; MOD_PLAN section 6 "
+                                     "item 21): each decode window keeps ceil(mean accepted drafts of the last %d windows) "
+                                     "+ 1 + %d rows and caps the CPU experts of the later draft rows at %d each (the ECAP "
+                                     "row rule; replaces STRATA_VERIFY_ECAP and _ROWS; the first window keeps every row)\n",
+                             wc.n, wc.margin, wc.cap, wc.n, wc.margin, wc.cap);
+            }
+        }
+        if (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f) {
+            char list[96] = "";
+            size_t at = 0;
+            for (int i = 0; i < ecap_rows_n_ && at + 5 < sizeof(list); ++i)
+                at += (size_t) std::snprintf(list + at, sizeof(list) - at, "%s%d", i ? "," : "", (int) ecap_rows_[i]);
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP v2 (changes the output): per-row caps [%s] (window row 1 "
+                                 "first, the last value repeats, -1 uncapped; %s), confidence gate %g (a draft row whose MTP "
+                                 "probability is below it gets cap 0; 0 = off).  Same windows as STRATA_VERIFY_ECAP\n",
+                         list, ecap_rows_n_ > 0 ? "replaces STRATA_VERIFY_ECAP" : "no list: the scalar cap",
+                         ecap_minp_ > 0.0f ? (double) ecap_minp_ : 0.0);
+        }
         if (ecap_ >= 0)
             std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP=%d (changes the output): in a decode window each draft row "
                                  "(rows 1..T-1, never row 0) reads at most %d CPU expert(s) that row 0 and the rows before it do "
@@ -1120,6 +1182,34 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         defer_finite_ = defer_ && f != nullptr && std::strcmp(f, "1") == 0;
         if (!defer_ && f != nullptr && f[0] != '\0' && std::strcmp(f, "0") != 0)
             std::fprintf(stderr, "strata verify: STRATA_VERIFY_DEFER_CHECK=%s ignored (it needs STRATA_VERIFY_DEFER_CPU=1 or check)\n", f);
+    }
+
+    // STRATA_HEAD_SHORTLIST: the table to the device (this verifier has the head; a failure leaves the switch off)
+    if (le_ == g.n_layers && head_ != nullptr && head_->loaded() && head_shortlist_path() != nullptr && !g_shl.ready && !g_shl.failed) {
+        strata::program::ShortlistTable tb;
+        std::string terr;
+        const int cols = (int) std::min<int64_t>((int64_t) T, strata::kernels::kHeadShortlistMaxCols);
+        if (!strata::program::shortlist_load(head_shortlist_path(), tb, terr) || tb.vocab != (uint32_t) n_vocab_ ||
+            tb.n_embd != (uint32_t) N || tb.k > (uint32_t) strata::kernels::kHeadShortlistMaxK) {
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST %s: %s (switch off)\n", head_shortlist_path(),
+                         terr.empty() ? "vocab, n_embd or cluster count does not fit this head" : terr.c_str());
+            g_shl.failed = true;
+        } else if (cudaMalloc((void**) &g_shl.cluster, (size_t) tb.vocab * 4) != cudaSuccess ||
+                   cudaMalloc((void**) &g_shl.centre, tb.centre.size() * 4) != cudaSuccess ||
+                   cudaMalloc((void**) &g_shl.scratch, strata::kernels::head_shortlist_scratch_bytes(cols, (int) tb.k)) != cudaSuccess ||
+                   cudaMemcpy(g_shl.cluster, tb.cluster.data(), (size_t) tb.vocab * 4, cudaMemcpyHostToDevice) != cudaSuccess ||
+                   cudaMemcpy(g_shl.centre, tb.centre.data(), tb.centre.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
+            (void) cudaGetLastError();
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST: device allocation failed (switch off)\n");
+            g_shl.failed = true;
+        } else {
+            g_shl.k = (int) tb.k;
+            g_shl.n_keep = strata::program::shortlist_clusters_scored_from_env(g_shl.k);
+            g_shl.ready = true;
+            std::fprintf(stderr, "strata verify: STRATA_HEAD_SHORTLIST=%s (LOSSY): %d clusters, the best %d scored; REFERENCE form "
+                                 "(full head GEMV, then the logits outside the kept clusters set to -inf: no speed gain)\n",
+                         head_shortlist_path(), g_shl.k, g_shl.n_keep);
+        }
     }
 
     // ---- mapped staging
@@ -3618,6 +3708,23 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             }
         }
       }   // the head's column chunks
+        // STRATA_HEAD_SHORTLIST (opt-in, LOSSY): the window's logits outside each column's best clusters become -inf, so the pick
+        // and the margins below read the shortlist; head_mixed_ is the head's input.  Only where the logits are materialized
+        // (not the bit-plane or the split head, whose picks never write them).
+        if (g_shl.ready && head_ != nullptr && head_->loaded() && !head_bitplane_used_ &&
+            !(head_->is_split() && T <= head_->max_split_t())) {
+            try {
+                for (int c0 = 0; c0 < T; c0 += strata::kernels::kHeadShortlistMaxCols) {
+                    const int cn = std::min(T - c0, (int) strata::kernels::kHeadShortlistMaxCols);
+                    strata::kernels::head_shortlist_mask(head_mixed_ + (size_t) c0 * N, g_shl.centre, g_shl.cluster,
+                                                         head_logits_ + (size_t) c0 * (size_t) n_vocab_, (int) N, (int) n_vocab_,
+                                                         g_shl.k, g_shl.n_keep, cn, g_shl.scratch, cs);
+                }
+            } catch (const std::exception& e) {
+                err = std::string("verify head shortlist: ") + e.what();
+                return false;
+            }
+        }
         // Greedy, the default, is recorded here as before (no extra launch or sync per window). A request that
         // samples or penalizes is sampled again host-side after the replay (run()) with its own parameters and a
         // fresh draw counter: a captured sampler would bake them in and replay the same draws forever.
@@ -3983,6 +4090,10 @@ bool Verifier::capture(int T, std::string& err) {
     std::fprintf(stderr, "strata verify: captured the %d-token window (upload %s, sync %s) in %.1f ms\n", T,
                  cudaGetErrorString(ue), cudaGetErrorString(us),
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cap_t0).count());
+    // STRATA_CAPTURE_BEAT=1 (opt-in; 0FL01/Strata d3a7502d): a graph that uploaded and synchronized is progress for the request
+    // watchdog (a first request captures every window size in turn).  Unset: no beat, as before.
+    static const bool capture_beat = strata::program::fork_fix_env("STRATA_CAPTURE_BEAT");
+    if (strata::program::capture_beats(capture_beat, ue == cudaSuccess, us == cudaSuccess)) progress_beat();
     // The upload only warms the graph; the first launch does it otherwise. A failed one (out of memory on a full card)
     // must not stay pending: the next kernel wrapper's cudaGetLastError would read it and end the engine (#3702).
     if (ue != cudaSuccess || us != cudaSuccess) {
@@ -4389,8 +4500,35 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         const int n = v != nullptr ? std::atoi(v) : 2;
         return n < 2 ? 2 : n;
     }();
-    const bool ecap_win = ecap_next_ && ecap_ >= 0 && T >= ecap_min_rows && head_sampling_;
+    static const int ecap_max_rows = [] {   // STRATA_VERIFY_ECAP_MAX_ROWS=N (ECAP v2, default off): only windows of N rows or fewer
+        const char* v = std::getenv("STRATA_VERIFY_ECAP_MAX_ROWS");
+        const int n = v != nullptr ? std::atoi(v) : 0;
+        return n < 2 ? 0 : n;
+    }();
+    const bool ecap_win = ecap_next_ && ecap() >= 0 && T >= ecap_min_rows && (ecap_max_rows == 0 || T <= ecap_max_rows) &&
+                          head_sampling_;
     ecap_next_ = false;
+    // STRATA_WINDOW_POLICY: this window's row list from the last windows' acceptance (observed at the end of the run)
+    wp_rows_n_ = 0;
+    if (ecap_win && wpol_.on()) {
+        wp_rows_n_ = wpol_.rows_list(T, wp_rows_, strata::core::kEcapRowsMax);
+        ++wp_windows_;
+        if (wp_rows_n_ > 1 || wp_rows_[0] >= 0) ++wp_capped_;
+        if ((wp_windows_ & 255) == 0)
+            std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY: %lld windows decided, %lld with a cap\n",
+                         (long long) wp_windows_, (long long) wp_capped_);
+    }
+    // ECAP v2: take the MTP draft probabilities of this window (the board is cleared on every run); they count only when
+    // the board holds at least this window's draft count
+    ecap_conf_n_ = 0;
+    {
+        strata::core::EcapConfBoard& cb = strata::core::ecap_conf_board();
+        if (ecap_minp_ > 0.0f && cb.n >= T - 1 && T - 1 <= 8) {
+            for (int i = 0; i < T - 1; ++i) ecap_conf_[i] = cb.p[i];
+            ecap_conf_n_ = T - 1;
+        }
+        cb.n = 0;
+    }
     const bool measure = spec_measure_;
     // Clear this borrow and propagated stage borrows on every exit.
     struct ProposalBorrow {
@@ -4697,6 +4835,13 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         // synchronous, so the sink carries the cap for this call only and every other pool call sees -1
         sink_.ecap = ecap_win ? ecap_ : -1;
         sink_.ecap_first = tb == 0 ? 1 : 0;
+        sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ + (size_t) tb * ss.k : nullptr;   // STRATA_MISS_BUDGET: this group's weights
+        sink_.ecap_rows = ecap_win && wp_rows_n_ > 0 ? wp_rows_ : (ecap_win && ecap_rows_n_ > 0 ? ecap_rows_ : nullptr);   // ECAP v2
+        sink_.ecap_rows_n = ecap_win ? (wp_rows_n_ > 0 ? wp_rows_n_ : ecap_rows_n_) : 0;
+        sink_.ecap_base = (int) tb;
+        sink_.ecap_conf = ecap_win && ecap_conf_n_ > 0 ? ecap_conf_ : nullptr;
+        sink_.ecap_conf_n = ecap_win ? ecap_conf_n_ : 0;
+        sink_.ecap_minp = ecap_win ? ecap_minp_ : -1.0f;
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW: this layer's split, if post(l) waits for it
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
@@ -4706,6 +4851,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
         sink_.ecap = -1;
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         sink_.weights = nullptr;
         sink_.partial = nullptr;
         if (remote_opt_) remote_opt_->end();
@@ -4876,6 +5022,11 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             std::fprintf(stderr, "%s\n", strata::core::window_canary::describe("h_out_", T, (size_t) T, (size_t) max_t_ + 4, bad).c_str());
     }
     for (int t = 0; t < T; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
+    if (ecap_win && wpol_.on()) {   // STRATA_WINDOW_POLICY: the accepted drafts of this window (the matching prefix)
+        int acc = 0;
+        while (acc < T - 1 && out[acc] == tokens[acc + 1]) ++acc;
+        wpol_.observe(acc);
+    }
     if (tap_file_ != nullptr && !batch_rec_) tap_write(T, tokens, pos0);
     note_nonfinite(T, nullptr);
     // STRATA_LOGITS_DUMP=<path> (debug tap, off by default): the window's logits as the sampler saw them, written
@@ -5736,8 +5887,11 @@ bool Verifier::drop_window_graphs(int& dropped, std::string& err) {
 bool Verifier::evict_window_graph(int keep_t, bool& evicted, std::string& err) {
     evicted = false;
     if (no_window_eviction_ || keep_t < 1) return true;
-    bool have[strata::kernels::kWindowMaxT + 1] = {};
-    const int top = std::min<int>(max_t_, strata::kernels::kWindowMaxT);
+    // STRATA_WINDOW_EVICT_LONG=1 (opt-in; ElXreno/Strata c01bb2a4): the sizes past kWindowMaxT (--lookup-max-t, up to
+    // kVerifyLongT) are eviction candidates too.  Unset: kWindowMaxT, as before.
+    static const bool evict_long = strata::program::fork_fix_env("STRATA_WINDOW_EVICT_LONG");
+    bool have[strata::kernels::kVerifyLongT + 1] = {};
+    const int top = strata::program::window_evict_top(max_t_, strata::kernels::kWindowMaxT, strata::kernels::kVerifyLongT, evict_long);
     for (int t = 1; t <= top; ++t) have[t] = (ar_off_ ? exec_nr_[sel_long_][t] : exec_[sel_long_][t]) != nullptr;
     const int victim = strata::core::pick_window_victim(have, top, keep_t, prelaunched_);
     if (victim == 0) return true;
@@ -6110,7 +6264,9 @@ bool Verifier::run_slot_rows(const int* rows, int S, const int32_t* tokens, cons
         // The recorded graph consumes the helper mask and weighted sum just as
         // the solo graph does. Reset both and supply this layer's routing weights.
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
+        sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ : nullptr;   // STRATA_MISS_BUDGET (rows 0..S-1)
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: a batch window's rows are every slot's committed row)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, l);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
@@ -6333,7 +6489,9 @@ int Verifier::batch_serve(PoolMultiFn pool, void* user) {
         cur_layer_ = want - 1;
         set_plan_slot(0);
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
+        sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ : nullptr;   // STRATA_MISS_BUDGET (as run_slot_rows)
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: never in a batch window)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, lb_ + k);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
@@ -6751,7 +6909,9 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
         set_plan_slot(grp);
         const int tb = gtb[grp], n = gte[grp] - gtb[grp];
         progress_at("verify window (pipelined): the CPU experts of layer", l);
+        sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ + (size_t) tb * ss.k : nullptr;   // STRATA_MISS_BUDGET
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: no decode loop opts a pipelined window in)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW (as run)
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;

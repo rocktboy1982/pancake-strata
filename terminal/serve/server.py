@@ -363,6 +363,7 @@ from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, T
 from serve import agent_loop  # noqa: E402
 from serve import context_dedup  # noqa: E402  (group E3: ported from ContextPilot, Apache-2.0; lossy opt-in, default off)
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
+from serve import knob_trial  # noqa: E402  (STRATA_KNOB_TRIAL=1: MOD_PLAN item 36, per-request knob trial; default off)
 from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, loop_guard_setting  # noqa: E402,F401
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
 from serve import lifeline  # noqa: E402
@@ -4582,6 +4583,7 @@ def _trailing_reminder(messages):
     if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
         return None
     return c.strip()
+KNOB_TRIAL = knob_trial.from_env(os.environ)   # None unless STRATA_KNOB_TRIAL=1: then nothing below changes
 
 
 class Service(LoopGuardService):
@@ -6755,6 +6757,9 @@ class Service(LoopGuardService):
         img_keys, self.embeddings.keys = getattr(self.embeddings, "keys", None), None
         if emb and img_keys:
             sampling = {**(sampling or {}), "strata_img_keys": img_keys}   # #2228: sent beside the embeddings file
+        trial_arm = None
+        if KNOB_TRIAL is not None:                      # STRATA_KNOB_TRIAL=1 (opt-in): this request is a trial window
+            sampling, trial_arm = KNOB_TRIAL.assign(sampling)
         hy4_images = getattr(self.embeddings, "hy4", None)                 # Hy4-Flash: the picture files of this request (kept until drop_embeddings)
         if hy4_images:
             sampling = {**(sampling or {}), "strata_hy4_images": list(hy4_images)}
@@ -7566,6 +7571,8 @@ class Service(LoopGuardService):
                             el = now - st.get("started", now)
                             ft = st.get("first_token")
                             rate = answer_speed(last, n, now - ft if ft else None)
+                            if trial_arm is not None and finish in ("stop", "length", "tool_calls") and not cancel.is_set():
+                                KNOB_TRIAL.feed(trial_arm, n, rate, hit_rate)
                             hit_msg = f", expert cache {hit_rate*100:.1f}% hit" if hit_rate is not None else ""
                             if hit_msg and pcie_share:
                                 hit_msg += f" (+{pcie_share*100:.1f}% of the routed experts over PCIe)"
@@ -7736,6 +7743,18 @@ def run_with_mcp(svc: Service, hub, messages, tools, kw, ids, thinking, max_new,
     total, rounds, done = 0, 0, None
     finalizing = False
     messages = list(messages)
+    from serve import mcp_async
+    # STRATA_MCP_ASYNC=1 (opt-in; AsyncFC, LEADS.md A40): a call starts when its tool_call event is complete, while
+    # the rest of the answer is still decoding.  None (the default): calls start after the answer, as before.
+    from serve import mcp_spec
+    # STRATA_MCP_SPEC=N (opt-in; PASTE / Atomix, LEADS.md): the predicted next read-only call runs ahead; a call the
+    # model then writes exactly takes its result.  None (the default): no call runs before the model writes it.
+    spec = mcp_spec.Speculator(hub, cancel) if mcp_spec.enabled() else None
+    futures = mcp_async.Futures(hub, cancel, spec) if mcp_async.enabled() else None
+    from serve import early_stop
+    # STRATA_MCP_EARLY_STOP=N (opt-in; EarlyEval / EET, LEADS.md): N rounds in a row with no new call and no new
+    # result go to the final answer.  None (the default): only max_rounds ends the loop.
+    progress = early_stop.Progress(early_stop.patience()) if early_stop.patience() else None
     while True:
         text, reasoning, calls, own_calls = [], [], [], 0
         for kind, x in svc.run(ids, thinking, tools, max_new, sampling, cancel, declared_only=True):
@@ -7749,6 +7768,8 @@ def run_with_mcp(svc: Service, hub, messages, tools, kw, ids, thinking, max_new,
                         yield "mcp", {"event": "start", "id": ev.call.id, "name": ev.call.name}
                     elif ev.kind == "tool_call":
                         calls.append(ev.call)
+                        if futures is not None and not finalizing:
+                            futures.start(ev.call)       # STRATA_MCP_ASYNC: runs while the answer goes on
                     continue                             # its argument pieces are not streamed to the client
                 if ev.kind == "tool_call":
                     own_calls += 1
@@ -7760,6 +7781,8 @@ def run_with_mcp(svc: Service, hub, messages, tools, kw, ids, thinking, max_new,
         total += done["completion_tokens"]
         run_them = calls and not own_calls and not finalizing and done["finish"] == "stop" and not cancel.is_set()
         if not run_them:
+            if futures is not None:
+                futures.clear()                          # STRATA_MCP_ASYNC: started early; results dropped
             for c in calls:                              # announced, never run: close them in the client's view
                 yield "mcp", {"event": "result", "id": c.id, "ok": False, "skipped": True, "text": "not run",
                               "chars": 0, "truncated": False, "ms": 0}
@@ -7772,15 +7795,21 @@ def run_with_mcp(svc: Service, hub, messages, tools, kw, ids, thinking, max_new,
                           "tool": tool, "arguments": c.arguments, "round": rounds}
             # The call runs on a thread while this generator keeps yielding heartbeats: they reach the client as
             # keep-alives, which is how a client that went away (the web app's Stop) is noticed during a slow tool.
-            box = {}
+            started = futures.take(c) if futures is not None else None
+            if started is not None:                      # STRATA_MCP_ASYNC: already running (or done)
+                worker, box = started
+            elif spec is not None:                       # STRATA_MCP_SPEC: may take the speculative result
+                worker, box = mcp_async.start_call(hub, c, cancel, spec)
+            else:
+                box = {}
 
-            def work(c=c, box=box):
-                try:
-                    box["r"] = hub.call(c.name, c.arguments, cancel)
-                except McpCancelled:
-                    box["cancelled"] = True
-            worker = threading.Thread(target=work, daemon=True)
-            worker.start()
+                def work(c=c, box=box):
+                    try:
+                        box["r"] = hub.call(c.name, c.arguments, cancel)
+                    except McpCancelled:
+                        box["cancelled"] = True
+                worker = threading.Thread(target=work, daemon=True)
+                worker.start()
             try:
                 while worker.is_alive():
                     worker.join(1.0)
@@ -7815,11 +7844,20 @@ def run_with_mcp(svc: Service, hub, messages, tools, kw, ids, thinking, max_new,
                 "reply. Answer the user's original request in their language using the results already obtained. "
                 "Explain any gaps in the available evidence. Do not request or emit further tool calls."})
             yield "mcp", {"event": "limit", "max_rounds": max_rounds}
+        elif progress is not None and progress.round(calls, results):
+            finalizing = True                            # STRATA_MCP_EARLY_STOP: no progress for N rounds
+            tools = None
+            system_end = next((index for index, message in enumerate(messages)
+                               if message.get("role") not in ("system", "developer")), len(messages))
+            messages.insert(system_end, {"role": "system", "content": early_stop.NOTE})
+            yield "mcp", {"event": "early_stop", "rounds": rounds, "stale": progress.stale}
         try:
             ids, thinking, max_new = svc.prepare(messages, tools, kw, max_req, cancel=cancel)
         except ClientGone:                                      # #1999: the client left while a picture was prepared
             done = {**done, "finish": "cancel"}
             break
+    if spec is not None:
+        spec.close()                                     # predictions the model never made are dropped
     yield "done", {**done, "completion_tokens": total, "prompt_tokens": len(ids)}
 
 
