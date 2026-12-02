@@ -1,0 +1,100 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "long64k",
+  "long100k",
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "proof": {
+  "rocm100-hipblasex": [
+   "hipBLASLt table status=failed key=gfx1100-hipblaslt-100401",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use"
+  ],
+  "rocm102-hipblasex": [
+   "hipBLASLt table status=failed key=gfx1100-hipblaslt-100500",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use"
+  ],
+  "rocm100-heur": [
+   "hipBLASLt table status=failed key=gfx1100-hipblaslt-100401",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use",
+   "STRATA_HIPBLASLT_HEURISTIC: no tuning table"
+  ],
+  "rocm102-heur": [
+   "hipBLASLt table status=failed key=gfx1100-hipblaslt-100500",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use",
+   "STRATA_HIPBLASLT_HEURISTIC: no tuning table"
+  ],
+  "rocm100-hipblasex-late": [
+   "hipBLASLt table status=failed key=gfx1100-hipblaslt-100401",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use"
+  ],
+  "rocm102-hipblasex-late": [
+   "hipBLASLt table status=failed key=gfx1100-hipblaslt-100500",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use"
+  ]
+ },
+ "arms": {
+  "rocm100-hipblasex": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   }
+  },
+  "rocm102-hipblasex": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   }
+  },
+  "rocm100-heur": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   }
+  },
+  "rocm102-heur": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   }
+  },
+  "rocm100-hipblasex-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   }
+  },
+  "rocm102-hipblasex-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   }
+  }
+ },
+ "note": "ROCm 10.0 vs 10.2, SAME commit, NO tuning table on either side: the fair 'library defaults' comparison (the tuned table is version-keyed, so it cannot be the same table on both). Table off is made by pointing STRATA_HIPBLASLT_TUNING at a file that does not exist (the engine then still creates the hipBLASLt handle, reads the version and prints the key it looked for: that is the proof of WHICH hipBLASLt ran; STRATA_HIPBLASLT_TABLE=off would skip the version query and prove nothing). Arms: *-hipblasex = no table, every prompt GEMM on hipBLASEx (hipblasGemmEx: rocBLAS 5.6 vs 5.8 / their Tensile or hipBLASLt back end), *-heur = STRATA_HIPBLASLT_HEURISTIC=1: hipBLASLt's own heuristic picks the algorithm for every shape (10.2 = the Origami retune of the gfx1100 fp16 / bf16 NN GEMMs in the 10.2.0 release notes; the last bit may differ from hipBLASEx: lossy-possible, quality gate decides); *-late = drift arms. Read it as: (a) rocm102-hipblasex vs rocm100-hipblasex = what the new library gives with nothing tuned, (b) rocm102-heur vs rocm100-heur = the heuristic of each, (c) heur vs hipblasex inside one version = what a tuning table would at least have to beat. This is also what a user gets after a plain move to 10.2 with the 100401 preset (table fails to load, hipBLASEx). TABLE KEY: the engine keys the hipBLASLt tuning table by hipblasLtGetVersion() (1.4.1 = 100401, 1.5.0 = 100500) and the card. The preset's STRATA_HIPBLASLT_TUNING names the 100401 file; on 10.2 that is a version mismatch (a V1 table must match exactly): the engine prints the WARNING / 'hipBLASLt table status=failed key=gfx1100-hipblaslt-100500' lines and runs every prompt GEMM on hipBLASEx (hipblasGemmEx), silently otherwise (T-096: up to -28%). So every 10.2 arm here sets STRATA_HIPBLASLT_TUNING itself. TOOLCHAIN SWITCH: an arm env STRATA_ROCM_ROOT=/opt/rocm/core-10.2 is the mechanism (tools/pancake/abtest.py start_server): the server process gets LD_LIBRARY_PATH=<root>/lib and the arm's work-dir config lib_dirs are rewritten to <root>/lib (the server puts lib_dirs first on the engine's library path); abtest prints 'ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ...)' at the start of such an arm (missing = the arm ran on 10.0). ROCM_PATH in the arm env reaches the engine as the config env does. PATH is deliberately NOT set in an arm env: the server copies the config env over os.environ, so a PATH there would REPLACE the whole PATH, not prepend; the engine needs no ROCm binary at run time. 10.0 arms carry STRATA_ROCM_ROOT=/opt/rocm/core-10.0 explicitly so that the stage's shell cannot change them. build-mrg = the merged dev build on core-10.0 (control), build-102 = the SAME mrgwt commit built by mrg102_make.sh on core-10.2. Floor: these arms may truly run below 2000 tok/s cold (T-096: untuned up to -28%), so the stage uses screenp with --regime-prefill-min 1000 (only catches a broken box). Run (box, stop pancake.service first; stage line in bench/results/2026-12-02-arch/stages-rocm102.txt): . env-mrg.sh && screen|screenp NAME SPEC = ABTEST_PREREAD=2 python tools/pancake/abtest.py <this spec> --tier screen --regime-all --regime-prefill-min <floor> --regime-retries 2 --regime-pause 10 --out results/NAME.jsonl (the cold-start prefill floor of specs 506b / 602). SINGLE-RUN SCREEN (owner policy 2026-12-01): one start per arm, judge the prompt rate of long64k / long100k and the decode of short / edit against the base starts around the arm; a lossy / flat arm goes no further. Written by the PC session, NOT RUN."
+}
