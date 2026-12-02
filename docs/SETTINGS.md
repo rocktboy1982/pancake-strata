@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (591)
+## Switches you can turn on (602)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -46,6 +46,16 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_AUX_CPUS` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_AUX_CU_MASK` | on / off | NVIDIA and AMD | - |
 | `STRATA_AUX_STAGER` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md) |
+| `STRATA_BANDIT` | on / off | NVIDIA and AMD | - |
+| `STRATA_BANDIT_CORRECT` | on / off | NVIDIA and AMD | - |
+| `STRATA_BANDIT_DECAY` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_EPOCH` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_EXACT` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_MARGIN` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_RULE` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_SEED` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_SKIP` | number | NVIDIA and AMD | - |
+| `STRATA_BANDIT_TYPE` | number | NVIDIA and AMD | - |
 | `STRATA_BATCH_DECODE_SHARE` | number | NVIDIA and AMD, Intel Arc | [BATCHING.md](BATCHING.md) |
 | `STRATA_BATCH_MTP` | on / off | NVIDIA and AMD, Intel Arc | [BATCHING.md](BATCHING.md) |
 | `STRATA_BATCH_MTP_ATTN_SLOTS` | number | NVIDIA and AMD | - |
@@ -432,6 +442,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_POOL_CORES` | on / off | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md), [release-notes-0.2.2.md](release-notes-0.2.2.md) |
 | `STRATA_POOL_MICRO_Q2FMA2` | on / off | CPU | - |
 | `STRATA_POOL_MICRO_SWIGLU` | on / off | CPU | - |
+| `STRATA_POOL_PREREAD` | on / off | NVIDIA and AMD, CPU | - |
 | `STRATA_POOL_STATIC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_POOL_STATIC_ROWS` | number | NVIDIA and AMD | - |
 | `STRATA_PRED_DUMP` | on / off | NVIDIA and AMD | - |
@@ -529,7 +540,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SESSION_STREAMED` | on / off | NVIDIA and AMD | - |
 | `STRATA_SESSION_TWO_PASS` | on / off | NVIDIA and AMD | - |
 | `STRATA_SHADOW_MISS` | on / off | NVIDIA and AMD | - |
-| `STRATA_SHADOW_MISS_W` | number | NVIDIA and AMD | - |
+| `STRATA_SHADOW_MISS_W` | text | NVIDIA and AMD | - |
 | `STRATA_SKIP_UNUSED_ACTQ` | on / off | NVIDIA and AMD | - |
 | `STRATA_SM120_PERF` | on / off | NVIDIA | [DETAILS.md](DETAILS.md) |
 | `STRATA_SM121_PERF` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [DGX_SPARK_LINUX.md](DGX_SPARK_LINUX.md) |
