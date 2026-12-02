@@ -73,23 +73,23 @@ inline const char* bfla_switch_name(int mode) {
 template <class Get>
 BflaConfig bfla_config_from(Get get) {
     BflaConfig r;
-    auto on = [&](const char* name) {
+    auto env_on = [&](const char* name) {
         const char* v = get(name);
         return v != nullptr && std::atoi(v) != 0;
     };
-    r.mode = on("STRATA_BFLA_SPARSE") ? 1 : on("STRATA_BFLA_DENSE") ? 2 : 0;
+    r.mode = env_on("STRATA_BFLA_SPARSE") ? 1 : env_on("STRATA_BFLA_DENSE") ? 2 : 0;
     const char* old = get("STRATA_BFLA");
     r.legacy = old != nullptr && *old != '\0' && std::strcmp(old, "0") != 0;
-    auto num = [&](const char* name, auto& dst) {
+    auto env_num = [&](const char* name, auto& dst) {
         if (const char* v = get(name); v != nullptr && *v != '\0') dst = (std::remove_reference_t<decltype(dst)>) std::atof(v);
     };
-    num("STRATA_BFLA_MIN", r.min_len);
-    num("STRATA_BFLA_ETA", r.eta);
-    num("STRATA_BFLA_KMIN", r.kmin);
-    num("STRATA_BFLA_KMAX", r.kmax);
-    num("STRATA_BFLA_SINK", r.sink);
-    num("STRATA_BFLA_LOCAL", r.local);
-    num("STRATA_BFLA_TAIL", r.tail);
+    env_num("STRATA_BFLA_MIN", r.min_len);
+    env_num("STRATA_BFLA_ETA", r.eta);
+    env_num("STRATA_BFLA_KMIN", r.kmin);
+    env_num("STRATA_BFLA_KMAX", r.kmax);
+    env_num("STRATA_BFLA_SINK", r.sink);
+    env_num("STRATA_BFLA_LOCAL", r.local);
+    env_num("STRATA_BFLA_TAIL", r.tail);
     if (r.eta <= 0.0 || r.eta > 1.0) r.eta = 1.0 / 3.0;
     if (r.kmin < kBflaBlock) r.kmin = kBflaBlock;
     if (r.kmax < r.kmin) r.kmax = r.kmin;
