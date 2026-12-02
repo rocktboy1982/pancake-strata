@@ -337,6 +337,64 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_COST_GUARD",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/adapt_cost_guard.hpp",
+     "line": 76,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1 or 2 (code lead A, IQ3_S): the adaptive tier's cost held to its measured worth. Each round's cost (the tier's wait + join inside the window) is taken from the host clock and its benefit from the fall of the verifier's per-layer host (CPU-expert) ms; the swaps are cut so that the cost stays within STRATA_ADAPT_COST_SHARE percent of the window time (never below 8), then the round period is lengthened (up to x8, also when a round's benefit does not cover its cost; a rise of the CPU-expert ms resets it). 1 = the resident RAM mode only (the arena is left as it is), 2 = every mode. One line per request: 'adaptive tier: budget B, every N, cost X ms/window = Y%'. Placement and timing only. adapt_cost_guard_test covers the controller. [engine/include/strata/program/adapt_cost_guard.hpp, engine/src/program/generate.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
+   "name": "STRATA_ADAPT_COST_SHARE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/adapt_cost_guard.hpp",
+     "line": 77,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "percent of the window time the adaptive tier may cost with STRATA_ADAPT_COST_GUARD (default 5; a value outside (0, 50] is 5). [engine/include/strata/program/adapt_cost_guard.hpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
+  },
+  {
    "name": "STRATA_ADAPT_EVICT_SYNC",
    "backends": [
     "cuda-hip"
@@ -66548,6 +66606,35 @@
    "note": "off unless 1, with STRATA_ADAPT_SWAPS_AUTO=1 (LEADS.md Part Z2 S2): the swap budget's window clock restarts at every request and the prompt-tail round is not a sample, so the idle time and the prompt read are not counted as decode windows; placement only. [engine/include/strata/program/swap_budget.hpp, engine/src/program/generate.cpp]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SWAP_BUDGET_FIX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/swap_budget.hpp",
+     "line": 42,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1, with STRATA_ADAPT_SWAPS_AUTO=1 (audit item C2, code lead A): STRATA_SWAP_BUDGET_CLOCK's fix (the climb's clock restarts at every request, the prompt-tail round is not a sample) and an outlier guard in the climb: a round whose per-window time is more than 4x the running mean of the accepted ones is dropped, so an idle gap or a stalled client cannot inflate the baseline and ratchet the budget up. Placement only. swap_budget_test shows the old clock ending at 192 and this one at 32 on the same trace. [engine/include/strata/program/swap_budget.hpp, engine/src/program/generate.cpp]",
+   "retire_after": "",
+   "retired_in": "",
+   "since": null
   },
   {
    "name": "STRATA_SWAP_BUDGET_RESIDENCY",

@@ -10,12 +10,14 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (688)
+## Switches you can turn on (691)
 
 Off unless you set them. The last column says where each one is described.
 
 | Setting | Value | Applies to | Described in |
 |---|---|---|---|
+| `STRATA_ADAPT_COST_GUARD` | text | NVIDIA and AMD | - |
+| `STRATA_ADAPT_COST_SHARE` | text | NVIDIA and AMD | - |
 | `STRATA_ADAPT_FETCH_MIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_ADAPT_FORECAST` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_IDLE_COPY` | on / off | NVIDIA and AMD | - |
@@ -651,6 +653,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_STANDIN` | number | NVIDIA and AMD | - |
 | `STRATA_STATE_HASH` | on / off | NVIDIA and AMD, Intel Arc | [SPLIT_SERVE.md](SPLIT_SERVE.md) |
 | `STRATA_SWAP_BUDGET_CLOCK` | on / off | NVIDIA and AMD | - |
+| `STRATA_SWAP_BUDGET_FIX` | on / off | NVIDIA and AMD | - |
 | `STRATA_SWAP_BUDGET_RESIDENCY` | text | NVIDIA and AMD | - |
 | `STRATA_SWAP_BUDGET_RESIDENCY_GATE` | text | NVIDIA and AMD | - |
 | `STRATA_SYCL_BMG_EXPERT_WINDOW` | on / off | Intel Arc | [INTEL.md](INTEL.md) |

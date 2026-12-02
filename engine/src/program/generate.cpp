@@ -149,6 +149,7 @@
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
+#include "strata/program/adapt_cost_guard.hpp"   // STRATA_ADAPT_COST_GUARD (code lead A, default off)
 #include "strata/program/draft_route.hpp"   // --draft-rule route (a request without draft= is routed by its prompt size and what each drafter did)
 #include "strata/program/req_timeline.hpp"   // STRATA_REQ_TIMELINE (request-path timeline, log only)
 #include "strata/program/idle_drain.hpp"   // STRATA_IDLE_ADAPT_DRAIN (the adaptive round in flight lands while idle)
@@ -16086,14 +16087,29 @@ int main(int argc, char** argv) {
         static const bool sbud_clock_fix = strata::program::SwapBudget::clock_fix_from_env() && sbud.on();
         if (sbud_clock_fix)
             std::fprintf(stderr, "strata serve: STRATA_SWAP_BUDGET_CLOCK=1: the swap budget's window clock restarts at every request and the prompt-tail round is not a sample\n");
+        // STRATA_SWAP_BUDGET_FIX=1 (default off; audit C2): the clock fix above plus the climb's outlier guard (swap_budget.hpp)
+        if (sbud.fix() && sbud.on())
+            std::fprintf(stderr, "strata serve: STRATA_SWAP_BUDGET_FIX=1: the swap budget's clock restarts at every request, the prompt-tail round is not a sample, and a round slower than 4x the running mean is dropped from the climb\n");
+        // STRATA_ADAPT_COST_GUARD=1|2 (default off; adapt_cost_guard.hpp): the tier's budget and round period held to its measured cost
+        strata::program::AdaptCostGuard cgd = strata::program::AdaptCostGuard::from_env();
+        if (cgd.on())
+            std::fprintf(stderr, "strata serve: STRATA_ADAPT_COST_GUARD=%d: the adaptive tier's cost (wait + join) is held to %.1f%% of the window time by cutting the swaps (not below %d) and then lengthening the round period (up to x%d), and the period is lengthened when a round's benefit (fall of the CPU-expert ms) does not cover its cost; %s; one line per request\n",
+                         cgd.cfg().mode, 100.0 * cgd.cfg().share, cgd.cfg().lo, cgd.cfg().mult_max,
+                         cgd.cfg().mode == 2 ? "in every mode" : "in the resident RAM mode only (the arena is left as it is)");
+        const auto cg_live = [&]() { return cgd.on() && cgd.active(src.complement_ready()); };
         // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off): 64 swaps a round until most of the routing mass is resident, then 16
         strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
-        auto swap_cap = [&]() -> int {
+        auto swap_cap_raw = [&]() -> int {
             if (rewarm_now) return rewarm_cap;   // STRATA_TIER_REWARM's round (LEADS.md B118)
             // STRATA_ADAPT_SWAPS_AUTO_MAX_CTX / STRATA_STACK_LONG_CTX: at a position >= N the fixed --adapt-swaps, not the auto climb
             const bool auto_ok = sbud.on() && strata::core::ctx_gate_member_on(strata::core::kCtxSwapsAuto, strata::core::ctx_gate_pos());
             const int c = rbud.swaps(auto_ok ? sbud.swaps() : o.adapt_swaps);
             return tail_cap > 0 ? std::min(c, tail_cap) : c;
+        };
+        // STRATA_ADAPT_COST_GUARD: the guard's cap on top (off: swap_cap_raw's value, unchanged)
+        auto swap_cap = [&]() -> int {
+            const int c = swap_cap_raw();
+            return !rewarm_now && cg_live() ? std::min(c, cgd.cap()) : c;
         };
         // MOD_PLAN item 14, STRATA_ADAPT_KMISS=k,W (opt-in, placement only: outputs unchanged): admission by recent misses
         // instead of the decayed usage gain - a missing expert enters once it missed in k of the last W rounds (W <= 8),
@@ -22961,6 +22977,7 @@ int main(int argc, char** argv) {
             bool cancelled = false;
             if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
             if (sbud_clock_fix) sbud.pause();        // STRATA_SWAP_BUDGET_CLOCK: the idle time and this prompt's read are not decode windows
+            if (cgd.on()) cgd.request_begin();       // STRATA_ADAPT_COST_GUARD: this request's totals
             tr("prompt start", n - 1);
             // spec 1031: the request's context for the adaptive tiers' gates starts at its prompt length; counters are per request
             strata::core::ctx_gate_set_pos(n);
@@ -24702,6 +24719,7 @@ int main(int argc, char** argv) {
                 }
                 tr("window", p, T);
                 const Clock::time_point tw0 = Clock::now();
+                const double cg_pool0 = cgd.on() ? ver.ms_pool : 0.0;   // STRATA_ADAPT_COST_GUARD: the CPU-expert host ms before the window
                 DecSnap ws_s0{}, ws_s1{};   // STRATA_WINDOW_SPLIT: the verifier's own host counters around the window (reads only)
                 if (ws_log.on()) ws_s0 = dec_snap();
                 // STRATA_SPEC_PROB: the MTP drafts' distributions q, judged by rejection sampling (core/spec_prob.hpp);
@@ -24867,7 +24885,17 @@ int main(int argc, char** argv) {
                 };
                 bool adapt_ok = true;
                 // (--adapt-async 1: the asynchronous tier above instead, ticked before the window)
-                if (!drive.d.usage.empty() && !ajob && pending.empty() && ((rounds + 1) % o.adapt_iv(rounds)) == 0) {
+                // STRATA_ADAPT_COST_GUARD: the period the guard asks for (off: o.adapt_iv(rounds) as before)
+                const int cg_every = cg_live() ? o.adapt_iv(rounds) * cgd.mult() : o.adapt_iv(rounds);
+                if (!drive.d.usage.empty() && !ajob && pending.empty() && ((rounds + 1) % cg_every) == 0) {
+                    if (cg_live()) {   // close the cycle: the cap and the period for this round and the next
+                        const auto dc = cgd.round(swap_cap_raw());
+                        static int said_cg = 0;
+                        if (dc.changed && said_cg++ < 60)
+                            std::fprintf(stderr, "strata serve: STRATA_ADAPT_COST_GUARD: %s: cost %.2f ms/window = %.1f%% of the window, benefit %.1f ms against cost %.1f ms: budget cap %s, every %d\n",
+                                         dc.why, dc.cost_pw, 100.0 * dc.share, dc.benefit_ms, dc.cost_ms,
+                                         dc.cap == INT_MAX ? "none" : std::to_string(dc.cap).c_str(), o.adapt_iv(rounds) * dc.mult);
+                    }
                     auto usnap = snapshot_usage();
                     idle_round_ok = agate.pace != nullptr;   // STRATA_ADAPT_IDLE_COPY: this round may queue its copies (reset at the join)
                     if (adapt_persist) {
@@ -25026,6 +25054,8 @@ int main(int argc, char** argv) {
                     ws_join = asw_join;
                     asw_wait_ms += asw_join;
                 }
+                if (cgd.on() && !asw_skip && cg_live())   // STRATA_ADAPT_COST_GUARD: this window's total, the tier's share of it, the CPU-expert ms
+                    cgd.window(std::chrono::duration<double, std::milli>(Clock::now() - taw0).count(), asw_wait_ms, ver.ms_pool - cg_pool0);
                 if (!adapt_ok) {
                     std::printf("ERR an adaptive refill failed\n");
                     return 1;
@@ -25257,6 +25287,10 @@ int main(int argc, char** argv) {
                 for (size_t wi = 0; wi < ws_log.size(); ++wi)
                     std::fprintf(stderr, "%s\n", strata::core::WindowSplitLog::format(wi, ws_log.recs()[wi]).c_str());
             }
+            if (cgd.on() && cgd.request_windows() > 0)   // STRATA_ADAPT_COST_GUARD: one line per request
+                std::fprintf(stderr, "strata serve: %s\n",
+                             strata::program::AdaptCostGuard::line(std::min(swap_cap_raw(), cgd.cap()), o.adapt_every * cgd.mult(),
+                                                                   cgd.request_cost_pw(), cgd.request_share()).c_str());
             if (dec_timing && dec_windows > 0) {
                 const DecSnap d1 = dec_snap();
                 const double w = (double) dec_windows, L = (double) g.n_layers;
