@@ -1,0 +1,148 @@
+From 6f4ffe363e2d17350e0558f558d1a46746e3126b Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:01:57 +0200
+Subject: [PATCH] [Engine] FK-21b lookup-agreement stop: STRATA_SPEC_LOOKUP_Q,
+ STRATA_SPEC_DEPTH_DECAY (opt-in)
+
+android-imdad/Strata-7900xtx ef42c2fde9, on our DISCO cumulative rule
+(STRATA_SPEC_CUM): a draft equal to the suffix lookup's proposal counts q
+in the chain product, others p * d^j. Serve loop only. Unset: the plain
+product, byte-identical. STRATA_SPEC_FEAT logging not ported. LEADS.md FK-21b.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/mtp.hpp        |  2 ++
+ include/strata/spec/disco.hpp      | 14 +++++++++++++-
+ src/core/conversation_disk_env.def |  2 ++
+ src/program/generate.cpp           | 16 ++++++++++++++--
+ src/spec/disco.cpp                 | 15 +++++++++++++--
+ 5 files changed, 44 insertions(+), 5 deletions(-)
+
+diff --git a/include/strata/core/mtp.hpp b/include/strata/core/mtp.hpp
+index 6f5240536..4cb3c8ed8 100644
+--- a/include/strata/core/mtp.hpp
++++ b/include/strata/core/mtp.hpp
+@@ -146,6 +146,8 @@ public:
+     /// STRATA_SPEC_COST: called after each draft step with (index, probability) instead of the `min_p` test; false ends the chain.
+     /// Also called once for the last step of a chain that reached its length (so the rule sees every draft). Empty: min_p decides.
+     void set_chain_rule(std::function<bool(int, float)> f) { chain_rule_ = std::move(f); }
++    /// Inside a chain rule call (index j): draft j's token, as draft() reads it (STRATA_SPEC_LOOKUP_Q).  -1: none.
++    int32_t chain_draft(int j) const { return h_out_ != nullptr && j >= 0 ? ((const volatile int32_t*) h_out_)[j] : -1; }
+ 
+     bool draft_first(int T, const float* R_row, int32_t token, int64_t cell, int32_t* drafts, std::string& err,
+                      float* probs = nullptr, float min_p = 0.0f, int* n_drafts = nullptr, DraftResult* result = nullptr);
+diff --git a/include/strata/spec/disco.hpp b/include/strata/spec/disco.hpp
+index a3019707a..3a259abcf 100644
+--- a/include/strata/spec/disco.hpp
++++ b/include/strata/spec/disco.hpp
+@@ -101,8 +101,17 @@ public:
+     /// The chain rule (MtpDrafter::set_chain_rule): draft `idx` (0-based) with probability `p` was just computed.
+     /// Returns whether to draft idx + 1; rows() is then the window to verify (1 + the drafts kept).  `cap` = the
+     /// widest window (rows).
+-    bool keep_draft(int idx, float p, int cap);
++    bool keep_draft(int idx, float p, int cap, int32_t tok = -1);
+     int rows() const { return rows_; }
++    /// STRATA_SPEC_LOOKUP_Q / STRATA_SPEC_DEPTH_DECAY (opt-in; android-imdad/Strata-7900xtx ef42c2fde9, LEADS.md FK-21b):
++    /// the next chain's product counts `q_agree` for a draft equal to the suffix lookup's proposal at its place
++    /// (`lookup`, n tokens), and p * decay^idx for any other.  Never called (q 0, decay 1): the plain product of p.
++    void set_stop_hint(const int32_t* lookup, int n, double q_agree, double decay) {
++        hint_n_ = n < 0 ? 0 : n > 8 ? 8 : n;
++        for (int i = 0; i < hint_n_; ++i) hint_tok_[i] = lookup[i];
++        hint_q_ = q_agree;
++        hint_decay_ = decay;
++    }
+ 
+     struct Round {
+         const float* p = nullptr;     ///< the probabilities of the window's MTP drafts (draft j: p[j])
+@@ -134,6 +143,9 @@ private:
+     int64_t logged_ = 0, round_id_ = 0;
+     int rows_ = 1, kept_ = 0;
+     double chain_ = 1.0;
++    int32_t hint_tok_[8] = {};   // STRATA_SPEC_LOOKUP_Q (set_stop_hint)
++    int hint_n_ = 0;
++    double hint_q_ = 0.0, hint_decay_ = 1.0;
+     // state read by features()
+     double recent_ = 0.7, miss_ = 0.0, match_f_ = 0.0, ctx_f_ = 0.0;
+     std::array<double, kMaxT + 2> cost_{};    // cost_[t]: round ms of a window of t rows (0: unknown)
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 62b4936d2..468b5fa45 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -771,6 +771,8 @@ STRATA_ENV("STRATA_SPEC_COST", Speed, "drafting/stop policy: the tokens change,
+ STRATA_ENV("STRATA_SPEC_COST_TABLE", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_SPEC_COUPLED", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_SPEC_CUM", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
++STRATA_ENV("STRATA_SPEC_LOOKUP_Q", Speed, "drafting/stop policy (with SPEC_CUM): lookup-agreeing drafts count q in the chain product; the state of given tokens does not change (android-imdad ef42c2fde9)")
++STRATA_ENV("STRATA_SPEC_DEPTH_DECAY", Speed, "drafting/stop policy (with SPEC_CUM): other drafts count p * d^j; the state of given tokens does not change (android-imdad ef42c2fde9)")
+ STRATA_ENV("STRATA_SPEC_DEPTH", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_SPEC_GUMBEL", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_SPEC_MIN_TEMP", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 7cedfc8da..6f6869841 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -15680,7 +15680,7 @@ int main(int argc, char** argv) {
+         }
+         if (disco_on)
+             mtp.set_chain_rule([&](int idx, float pj) {
+-                const bool k = disco.keep_draft(idx, pj, S_mtp);
++                const bool k = disco.keep_draft(idx, pj, S_mtp, mtp.chain_draft(idx));   // (the token: STRATA_SPEC_LOOKUP_Q)
+                 chain_rows = disco.rows();
+                 return k;
+             });
+@@ -19930,7 +19930,14 @@ int main(int argc, char** argv) {
+             std::array<int32_t, 16> tr_s{};
+             int tr_k = 0, tr_match = 0;
+             std::vector<int32_t> sbuf((size_t) S, 0);
+-            const bool sfx_on = o.suffix_draft > 0 || o.lookup_chain > 0;
++            // STRATA_SPEC_LOOKUP_Q=q / STRATA_SPEC_DEPTH_DECAY=d (opt-in, exact: only the window length changes; android-imdad/
++            // Strata-7900xtx ef42c2fde9, LEADS.md FK-21b): with STRATA_SPEC_CUM (the DISCO cumulative rule), a draft that the
++            // suffix lookup (prompt + output so far) also proposes at its place counts q in the chain product, any other
++            // p * d^j.  Author: CUM 0.3 + q 0.95 + d 0.9 +3.9% over CUM 0.5 replayed (7900 XTX).  Needs the suffix index.
++            static const double spec_lookup_q = [] { const char* e = std::getenv("STRATA_SPEC_LOOKUP_Q"); return e ? std::atof(e) : 0.0; }();
++            static const double spec_depth_decay = [] { const char* e = std::getenv("STRATA_SPEC_DEPTH_DECAY"); return e ? std::atof(e) : 1.0; }();
++            const bool spec_hint_on = disco_on && (spec_lookup_q > 0.0 || (spec_depth_decay > 0.0 && spec_depth_decay != 1.0));
++            const bool sfx_on = o.suffix_draft > 0 || o.lookup_chain > 0 || (spec_hint_on && spec_lookup_q > 0.0);
+             if (sfx_on) {
+                 sfx.reset();
+                 for (int64_t t : ids) sfx.append((int32_t) t);
+@@ -21444,6 +21451,11 @@ int main(int argc, char** argv) {
+                 }
+                 const GatedDraftLimit draft_limit(mtp, gated_proposal, S_mtp, p + a + 1, o.max_context);
+                 int mtp_nd = 0;   // item 74: the drafts of this round (the window trace records them when the window is built, above)
++                if (spec_hint_on && use_mtp && !req_df2 && !eos && produced_n < max_new) {   // STRATA_SPEC_LOOKUP_Q: the history ends with the next window's first token
++                    int32_t spec_lk[8] = {};
++                    const int spec_lk_n = spec_lookup_q > 0.0 && sfx_on ? sfx.propose(std::min(8, S_mtp), spec_lk) : 0;
++                    disco.set_stop_hint(spec_lk, spec_lk_n, spec_lookup_q, spec_depth_decay > 0.0 ? spec_depth_decay : 1.0);
++                }
+                 const bool drafted = !draft_on || eos || produced_n >= max_new ||
+                                      (req_df2 ? ((!merged && defer_df2(a)) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p,
+                                                                                &mtp_nd, gated_proposal ? &generation : nullptr));
+diff --git a/src/spec/disco.cpp b/src/spec/disco.cpp
+index bd33abf95..2d3c4ef56 100644
+--- a/src/spec/disco.cpp
++++ b/src/spec/disco.cpp
+@@ -177,10 +177,21 @@ void DiscoPolicy::features(int idx, float p, double chain, float* out) const {
+     out[8] = (float) ctx_f_;
+ }
+ 
+-bool DiscoPolicy::keep_draft(int idx, float p, int cap) {
++bool DiscoPolicy::keep_draft(int idx, float p, int cap, int32_t tok) {
+     cap = std::clamp(cap, 1, kMaxT);
+     if (idx == 0) { kept_ = 0; chain_ = 1.0; }
+-    chain_ *= std::clamp((double) p, 0.0, 1.0);
++    if (hint_q_ > 0.0 || hint_decay_ != 1.0) {   // STRATA_SPEC_LOOKUP_Q / _DEPTH_DECAY (ef42c2fde9 stop_q)
++        double q;
++        if (hint_q_ > 0.0 && idx < hint_n_ && tok >= 0 && hint_tok_[idx] == tok) {
++            q = hint_q_;
++        } else {
++            q = std::clamp((double) p, 0.0, 1.0);
++            for (int i = 0; i < idx; ++i) q *= hint_decay_;
++        }
++        chain_ *= std::clamp(q, 0.0, 1.0);
++    } else {
++        chain_ *= std::clamp((double) p, 0.0, 1.0);
++    }
+     if (kept_ == idx && idx + 2 <= cap) {   // every draft before this one was kept
+         float x[kF];
+         features(idx, p, chain_, x);

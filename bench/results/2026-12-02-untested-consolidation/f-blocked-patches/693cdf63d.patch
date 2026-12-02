@@ -1,0 +1,25 @@
+From 693cdf63d7ab42b0fa2d3666afd665c09beafd7f Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 20:45:24 +0200
+Subject: [PATCH] prefill.hpp: set_usage is declared here and defined in
+ prefill.cpp (the inline copy from e1092778e used a member not in scope and
+ broke the build)
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+---
+ include/strata/prefill/prefill.hpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/include/strata/prefill/prefill.hpp b/include/strata/prefill/prefill.hpp
+index 377b5c0c0..9837be8c1 100644
+--- a/include/strata/prefill/prefill.hpp
++++ b/include/strata/prefill/prefill.hpp
+@@ -299,7 +299,7 @@ public:
+     /// FK-28 STRATA_ADAPT_PROMPT: set the usage vector from ExpertDispatch to accumulate
+     /// routed expert counts from the prompt path.  When set, the prefill path will add its
+     /// per-layer expert counts to this vector after routing each layer.
+-    void set_usage(std::vector<float>* usage) { usage_ = usage; }
++    void set_usage(std::vector<float>* usage);   // defined in prefill.cpp (forwards to Impl::usage_)
+ 
+     /// Layer-major prefill (STRATA_PREFILL_LAYER_MAJOR=1): true while `on_chunk` reports a sub-chunk before the end of
+     /// its super-chunk.  The session state is already at the super-chunk's end then, so no checkpoint may be taken.

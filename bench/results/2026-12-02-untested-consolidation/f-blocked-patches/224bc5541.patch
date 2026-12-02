@@ -1,0 +1,31 @@
+From 224bc55419d39e83f0e1f94f249370515b76d71e Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 03:04:57 +0200
+Subject: [PATCH] [Engine] Static compile fixes for the second-pass ports
+
+portable.cpp (the non-x86 CPU kernel symbols): add the q2_hi_rows_avx2 stub.
+expert_layout.cpp's q2_hi_rows_any (STRATA_SLICE_MISS) names it, and it is
+defined only in q2_avx2.cpp, which an aarch64 build leaves out, so
+strata_kernels_cpu did not link there. The stub cannot be reached because
+cpu_avx2_ok() is false on that build. Behaviour does not change.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/kernels/cpu/portable.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/kernels/cpu/portable.cpp b/src/kernels/cpu/portable.cpp
+index 528919d57..ea430c497 100644
+--- a/src/kernels/cpu/portable.cpp
++++ b/src/kernels/cpu/portable.cpp
+@@ -117,6 +117,10 @@ void q2_0_gguf_rows_multi_avx2_fast_v(bool, const uint8_t*, size_t, int, const A
+                                       int) {
+     unsupported("the Q2_0 GGUF row kernel");
+ }
++// STRATA_SLICE_MISS: q2_hi_rows_any takes q2_hi_rows_scalar where cpu_avx2_ok() is false (always, here)
++void q2_hi_rows_avx2(const uint8_t*, int, const ActQ* const*, int, float* const*, int, int) {
++    unsupported("the AVX-2 Q2_0 1-bit slice kernel");
++}
+ void s2_expert_scalar(const uint8_t*, const float*, float*, bool) { unsupported("the Q2_0 scalar oracle"); }
+ 
+ void iq512_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*, int, float* const*, int, int) {

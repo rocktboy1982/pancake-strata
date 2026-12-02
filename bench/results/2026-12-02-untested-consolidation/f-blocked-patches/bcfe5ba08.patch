@@ -1,0 +1,164 @@
+From bcfe5ba0810e4443e279e0c97f316f5e12597a4a Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 20:42:52 +0200
+Subject: [PATCH] Audit fixes: gdn gate covers every token, night_queue fails
+ zero-measurement passes, abtest text_check accepts any base pass (T-576,
+ T-577)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ src/kernels/cuda/elementwise.cu    |  8 +++-----
+ src/kernels/elementwise_parity.cpp | 24 ++++++++++++++++++++++++
+ tools/pancake/abtest.py            |  4 +++-
+ tools/pancake/night_queue.py       | 14 ++++++++++++++
+ tools/pancake/test_abtest_core.py  | 11 +++++++++++
+ tools/pancake/test_night_queue.py  |  9 +++++++++
+ 6 files changed, 64 insertions(+), 6 deletions(-)
+
+diff --git a/src/kernels/cuda/elementwise.cu b/src/kernels/cuda/elementwise.cu
+index 4e9461361..3ee7d98e5 100644
+--- a/src/kernels/cuda/elementwise.cu
++++ b/src/kernels/cuda/elementwise.cu
+@@ -38,13 +38,11 @@ __global__ void embedding_gather_kernel(const uint8_t* __restrict__ codes,
+ __device__ __forceinline__ float softplus_dev(float x) { return x > 20.0f ? x : log1pf(expf(x)); }
+ 
+ __global__ void gdn_gate_kernel(const float* __restrict__ alpha, const float* __restrict__ dt,
+-                                const float* __restrict__ ssm_a, float* __restrict__ gate, int64_t h_v) {
++                                const float* __restrict__ ssm_a, float* __restrict__ gate, int64_t h_v, int64_t n) {
+     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+-    if (i >= h_v) return;
+-    const int64_t t = i / h_v;      // `n_tokens` is the leading dim; the real call has one token
++    if (i >= n) return;             // n = n_tokens * h_v: every token (it was h_v, the first token only)
+     const int64_t h = i % h_v;
+     gate[i] = softplus_dev(alpha[i] + dt[h]) * ssm_a[h];
+-    (void) t;
+ }
+ 
+ __global__ void scale_kernel(float* __restrict__ x, int64_t n, float s) {
+@@ -143,7 +141,7 @@ void gdn_gate(const float* alpha, const float* dt, const float* ssm_a, float* ga
+               int64_t h_v, void* stream) {
+     if (n_tokens <= 0 || h_v <= 0) return;
+     const int64_t n = n_tokens * h_v;
+-    gdn_gate_kernel<<<grid_for(n), THREADS, 0, (cudaStream_t) stream>>>(alpha, dt, ssm_a, gate, h_v);
++    gdn_gate_kernel<<<grid_for(n), THREADS, 0, (cudaStream_t) stream>>>(alpha, dt, ssm_a, gate, h_v, n);
+     check_launch("gdn_gate");
+     sync_if_needed(stream, "gdn_gate");
+ }
+diff --git a/src/kernels/elementwise_parity.cpp b/src/kernels/elementwise_parity.cpp
+index 9a8fc3f3c..a6e4fb2cb 100644
+--- a/src/kernels/elementwise_parity.cpp
++++ b/src/kernels/elementwise_parity.cpp
+@@ -115,6 +115,30 @@ int main(int argc, char** argv) {
+         // double softplus and double multiply on both sides, then one cast
+         if (!(rel <= 1e-6)) { std::printf("    *** over 1e-6 ***\n"); ++bad; }
+ 
++        // Several tokens: the gate of token t is the one-token gate of row t (the kernel once stopped after the first token).
++        {
++            const int NT = 3;
++            float *m_a = nullptr, *m_g = nullptr;
++            check(cudaMalloc(&m_a, n * 4 * NT), "ma");
++            check(cudaMalloc(&m_g, n * 4 * NT), "mg");
++            std::vector<float> many((size_t) n * NT);
++            for (int t = 0; t < NT; ++t) for (size_t j = 0; j < (size_t) n; ++j) many[(size_t) t * n + j] = alpha[j] + 0.5f * (float) t;
++            check(cudaMemcpy(m_a, many.data(), n * 4 * NT, cudaMemcpyHostToDevice), "cma");
++            strata::kernels::gdn_gate(m_a, d_dt, d_sa, m_g, NT, H_V, nullptr);
++            std::vector<float> gm((size_t) n * NT);
++            check(cudaMemcpy(gm.data(), m_g, n * 4 * NT, cudaMemcpyDeviceToHost), "cgm");
++            int diff = 0;
++            for (int t = 0; t < NT; ++t) {
++                strata::kernels::gdn_gate(m_a + (size_t) t * n, d_dt, d_sa, d_g, 1, H_V, nullptr);
++                std::vector<float> one((size_t) n);
++                check(cudaMemcpy(one.data(), d_g, n * 4, cudaMemcpyDeviceToHost), "cg1");
++                for (size_t j = 0; j < (size_t) n; ++j) if (one[j] != gm[(size_t) t * n + j]) ++diff;
++            }
++            std::printf("  %-44s %d of %d values differ\n", "gdn_gate 3 tokens vs 3 single-token calls", diff, (int) (n * NT));
++            if (diff) ++bad;
++            cudaFree(m_a); cudaFree(m_g);
++        }
++
+         // TRAP: no large-x branch.  `log1p(exp(x))` in f32, with no `x > 20` path.
+         //
+         // AND THE MEASUREMENT SAYS WHERE THE BRANCH ACTUALLY MATTERS.  The first version of this fixture
+diff --git a/tools/pancake/abtest.py b/tools/pancake/abtest.py
+index a3a7a6069..b19040d0c 100644
+--- a/tools/pancake/abtest.py
++++ b/tools/pancake/abtest.py
+@@ -874,7 +874,9 @@ def text_check(results, arms, cases):
+         at = [res.get("texts", {}) for res in results.get(a, [])]
+         if not at:
+             continue
+-        same = all(t.get(c) == bt[0].get(c) for t in at for c in cases if c in bt[0])
++        # any base pass may be the reference: a case whose base text differs between base passes is placement-dependent, and an arm
++        # that equals one of them is as exact as the base is with itself
++        same = all(t.get(c) in [b.get(c) for b in bt] for t in at for c in cases if c in bt[0])
+         print(f"  {a:20s} {'identical on every case -> exact' if same else 'DIFFERENT text -> lossy or placement-dependent: quality gate'}")
+ 
+ 
+diff --git a/tools/pancake/night_queue.py b/tools/pancake/night_queue.py
+index 62cc0f1a9..56179a8a8 100644
+--- a/tools/pancake/night_queue.py
++++ b/tools/pancake/night_queue.py
+@@ -500,6 +500,14 @@ def preflight(jobs: list[dict], plan: dict, q: "Queue") -> list[str]:
+ 
+ 
+ # ----------------------------------------------------------------------------------------------------------------- the queue
++def pass_wrote_output(path) -> bool:
++    """True when a client pass left a non-empty output file (a pass that exits 0 without one measured nothing)."""
++    try:
++        return os.path.getsize(path) > 0
++    except OSError:
++        return False
++
++
+ class Queue:
+     def __init__(self, plan: dict, run_dir: Path, args, probe: Probe | None = None):
+         self.plan, self.run_dir, self.args = plan, Path(run_dir), args
+@@ -659,6 +667,12 @@ class Queue:
+                 if rec["status"] == "running":
+                     rec.update(status="failed", reason=f"pass {c['n']} ({c['label']}) exited with code {ent['rc']}")
+                 return
++            # audit 2026-11-15: a pass that exits 0 but wrote no output file measured nothing; it must not count as done
++            # (a "done" job is skipped by --resume --retry-failed).  Fake runs (tests) write nothing by design.
++            if not self.fake and not pass_wrote_output(c["out"]):
++                if rec["status"] == "running":
++                    rec.update(status="failed", reason=f"pass {c['n']} ({c['label']}) exited 0 but wrote no measurement ({ent['file']})")
++                return
+ 
+     def run_post(self, p: dict, rec: dict) -> None:
+         ent = {"argv": p["argv"], "out": os.path.relpath(p["out"], self.run_dir), "rc": None}
+diff --git a/tools/pancake/test_abtest_core.py b/tools/pancake/test_abtest_core.py
+index bdd0750ca..b9dbe7593 100644
+--- a/tools/pancake/test_abtest_core.py
++++ b/tools/pancake/test_abtest_core.py
+@@ -625,3 +625,14 @@ def test_replay_marks_screens_and_counts_attempts():
+ def test_model_seconds_counts_starts_and_passes():
+     # 3 arms x 6 reps, block 3: 6 starts of (overhead + (1 warm-up + 3) passes)
+     assert R.model_seconds(3, 6, 3, 100.0, 10.0) == 6 * (100 + 4 * 10)
++
++
++def test_text_check_accepts_any_base_pass(capsys):
++    # the base gave two different texts on "edit" (placement-dependent); an arm equal to either one is exact
++    results = {"base": [{"texts": {"edit": "A"}}, {"texts": {"edit": "B"}}],
++               "same": [{"texts": {"edit": "B"}}],
++               "other": [{"texts": {"edit": "C"}}]}
++    A.text_check(results, ["base", "same", "other"], ["edit"])
++    out = capsys.readouterr().out
++    assert "same" in out and "identical on every case -> exact" in out.split("other")[0]
++    assert "DIFFERENT text" in out.split("other")[1]
+diff --git a/tools/pancake/test_night_queue.py b/tools/pancake/test_night_queue.py
+index a441c9b52..1b8f07a54 100644
+--- a/tools/pancake/test_night_queue.py
++++ b/tools/pancake/test_night_queue.py
+@@ -440,3 +440,12 @@ def test_sigterm_stops_the_engine_gracefully_and_resume_finishes(tmp_path):
+     assert rc == 0
+     st = json.loads((rd / "state.json").read_text())["jobs"]
+     assert st["slow"]["status"] == "done" and st["quick"]["status"] == "done"
++
++
++def test_a_pass_without_an_output_file_measured_nothing(tmp_path):
++    f = tmp_path / "out.json"
++    assert not NQ.pass_wrote_output(str(f))          # missing
++    f.write_text("")
++    assert not NQ.pass_wrote_output(str(f))          # empty
++    f.write_text("{}")
++    assert NQ.pass_wrote_output(str(f))

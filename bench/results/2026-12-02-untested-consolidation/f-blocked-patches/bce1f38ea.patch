@@ -1,0 +1,439 @@
+From bce1f38ea4fb0ead7edcff8920557e4589ebd067 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:22:23 +0200
+Subject: [PATCH] [Engine] B24 drafter entropy for DISCO: STRATA_DISCO_ENTROPY
+ (opt-in)
+
+LEADS.md B24 (MiMo / Entropy Sentinel drafter entropy). The MTP head's softmax
+entropy per draft (row_entropy after the head, pick_entropy into mapped memory
+before mtp_select publishes the token; -1 on the proxy pick). DISCO: optional
+'went' weight (version 2 files unchanged), trace 'ent' column for the refit,
+and STRATA_DISCO_ENTROPY=h stops the chain above h. Verify stays exact (Speed).
+Unset: no buffer, no kernel, graphs as before. Test: disco_test (passes, MSVC).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/mtp.hpp               |  6 +++
+ include/strata/kernels/verify_kernels.hpp |  4 ++
+ include/strata/spec/disco.hpp             | 20 +++++++-
+ src/core/conversation_disk_env.def        |  1 +
+ src/core/mtp.cpp                          | 21 ++++++++-
+ src/kernels/cuda/verify_kernels.cu        | 57 +++++++++++++++++++++++
+ src/program/generate.cpp                  |  2 +
+ src/spec/disco.cpp                        | 31 ++++++++++--
+ src/spec/disco_test.cpp                   | 17 +++++++
+ 9 files changed, 152 insertions(+), 7 deletions(-)
+
+diff --git a/include/strata/core/mtp.hpp b/include/strata/core/mtp.hpp
+index c71caef07..25c27835d 100644
+--- a/include/strata/core/mtp.hpp
++++ b/include/strata/core/mtp.hpp
+@@ -148,6 +148,9 @@ public:
+     void set_chain_rule(std::function<bool(int, float)> f) { chain_rule_ = std::move(f); }
+     /// Inside a chain rule call (index j): draft j's token, as draft() reads it (STRATA_SPEC_LOOKUP_Q).  -1: none.
+     int32_t chain_draft(int j) const { return h_out_ != nullptr && j >= 0 ? ((const volatile int32_t*) h_out_)[j] : -1; }
++    /// LEADS.md B24 (STRATA_DISCO_ENTROPY, opt-in): inside a chain rule call, draft j's softmax entropy under the draft
++    /// head (nats).  -1: unknown (switch off, the proxy or coupled pick, which never form the full softmax).
++    float chain_entropy(int j) const { return h_ent_ != nullptr && j >= 0 ? ((const volatile float*) h_ent_)[j] : -1.0f; }
+ 
+     bool draft_first(int T, const float* R_row, int32_t token, int64_t cell, int32_t* drafts, std::string& err,
+                      float* probs = nullptr, float min_p = 0.0f, int* n_drafts = nullptr, DraftResult* result = nullptr);
+@@ -339,6 +342,9 @@ private:
+     int32_t *h_pos_ = nullptr, *m_pos_ = nullptr, *h_row_ = nullptr, *m_row_ = nullptr;
+     int32_t *h_out_ = nullptr, *m_out_ = nullptr;
+     float *h_prob_ = nullptr, *m_prob_ = nullptr;   // each draft's probability under the draft layer
++    // LEADS.md B24 (STRATA_DISCO_ENTROPY, opt-in): each draft's softmax entropy (mapped; -1 = unknown) and the rows' (device)
++    float *h_ent_ = nullptr, *m_ent_ = nullptr;
++    float* ent_ = nullptr;
+     // the draft head: the main head's rows for a token subset (rt/draft_vocab.bin), or the whole head
+     uint8_t* dhead_ = nullptr;
+     int32_t* dvocab_ = nullptr;
+diff --git a/include/strata/kernels/verify_kernels.hpp b/include/strata/kernels/verify_kernels.hpp
+index 2d88f894f..77283db64 100644
+--- a/include/strata/kernels/verify_kernels.hpp
++++ b/include/strata/kernels/verify_kernels.hpp
+@@ -234,6 +234,10 @@ void gather_rows(const uint8_t* src, int64_t row_bytes, const int32_t* ids, int6
+ void map_ids(int32_t* ids, const int32_t* table, int n, void* stream);
+ /// probs[t] = softmax(logits[t])[ids[t]] for n_rows rows of n_vocab (the probability of each row's argmax).
+ void row_top_prob(const float* logits, int n_rows, int n_vocab, const int32_t* ids, float* probs, void* stream);
++/// LEADS.md B24 (STRATA_DISCO_ENTROPY): ent[t] = the softmax entropy (nats) of row t; logits == nullptr writes -1 (unknown).
++void row_entropy(const float* logits, int n_rows, int n_vocab, float* ent, void* stream);
++/// out[j] = ent[*row_dev] (row 0 when row_dev is null); `out` may be mapped host memory.  Graph-capturable.
++void pick_entropy(const float* ent, const int32_t* row_dev, float* out, int j, void* stream);
+ /// out[t] = the argmax of row t (n floats a row; ties to the lowest index, NaN never picked, 0 when no value is above
+ /// -inf): bitwise sample_tokens' greedy pick.  Up to 128 blocks a row scan slices of it, the row's last block merges
+ /// their picks.  `scratch`: argmax_rows_scratch_bytes(n_rows), zero before the first launch (each launch leaves it
+diff --git a/include/strata/spec/disco.hpp b/include/strata/spec/disco.hpp
+index 3a259abcf..b02ced719 100644
+--- a/include/strata/spec/disco.hpp
++++ b/include/strata/spec/disco.hpp
+@@ -27,13 +27,18 @@
+ // The policy only decides how many of the drafts are verified; the verifier still accepts exactly the drafts the
+ // target would have produced, so greedy output is unchanged (src/spec/disco_test.cpp checks this on a mock target).
+ //
+-// The drafter's entropy (DISCO's and MiMo-V2-Flash's signal) is not exposed: the MTP's selection kernel returns the top-1
+-// probability only (and its two-stage proxy pick never forms the full softmax), so features 0-2 carry the confidence.
++// The drafter's entropy (DISCO's and MiMo-V2-Flash's signal; LEADS.md B24) is exposed only with STRATA_DISCO_ENTROPY: the
++// draft head's softmax entropy of each draft then reaches the host (MtpDrafter::chain_entropy; -1 where the two-stage proxy
++// pick never forms the full softmax).  It is not one of the kF features (version 2 files stay valid): an optional
++// "went w" line adds w x H to the logit, the trace gets an "ent" column for the refit, and STRATA_DISCO_ENTROPY=<h> itself
++// stops the chain at the first draft whose entropy is above h (Entropy Sentinel's rule; alone, it replaces --spec-min-p
++// for MTP windows, every draft kept up to the cap otherwise).
+ //
+ // Switches:  STRATA_SPEC_CUM=<s in 0..1>        F8: stop the chain where the product of the drafts' probabilities falls under s
+ //                                              (a DISCO model on the chain feature alone; STRATA_DISCO wins when both are set)
+ //            STRATA_DISCO=<weights file>        the learned rule replaces --spec-min-p / STRATA_SPEC_COST for MTP windows
+ //            STRATA_DISCO_TRACE=<csv file>      log one line per drafted token of every plain MTP window (training data)
++//            STRATA_DISCO_ENTROPY=<h nats>      the drafts' entropy: a stop rule (H > h ends the chain) and the "went" feature
+ // A missing or malformed weights file prints one warning and keeps the current rule (DraftPolicy / --spec-min-p).
+ // Weights are fitted by tools/pancake/disco_fit.py, from these CSV traces or from window traces (STRATA_WINDOW_TRACE),
+ // whose fits leave the features a window trace cannot replay (5 match, 7 dcost) at weight 0.  Version 1 files (feature 6
+@@ -55,6 +60,7 @@ struct DiscoModel {
+     double bias = 0.0;
+     std::array<double, kF> w{}, mean{}, scale{};
+     double threshold = 0.5;
++    double went = 0.0;                   ///< optional "went w": w x the draft's entropy added to the logit (LEADS.md B24)
+     /// Optional per-position thresholds ("thresholds n t_0 .. t_n-1", A22): draft j is judged against t_j (the last one
+     /// for deeper drafts), so the table carries what each position costs (SpecFit) on top of how likely it holds (DISCO).
+     /// 0 keeps every draft at that position, 1 none.  Absent: `threshold` everywhere.
+@@ -72,6 +78,8 @@ struct DiscoModel {
+     bool parse(const std::string& text, std::string& err);
+     /// P(accepted) for one feature vector.
+     double score(const float* x) const;
++    /// score() with went x `h` added to the logit (h < 0: unknown, nothing added).
++    double score_h(const float* x, float h) const;
+     /// STRATA_SPEC_CUM=s (MOD_PLAN F8, android-imdad's rule): keep a draft while the chance that every draft so far holds, the
+     /// product p_0 .. p_j of the MTP's probabilities (feature 2), is >= s.  A model on that one feature: sigmoid(chain) is
+     /// monotonic, so the threshold sigmoid(s) is the cut chain >= s.  Unlike the fork it has no separate --spec-min-p floor
+@@ -102,6 +110,11 @@ public:
+     /// Returns whether to draft idx + 1; rows() is then the window to verify (1 + the drafts kept).  `cap` = the
+     /// widest window (rows).
+     bool keep_draft(int idx, float p, int cap, int32_t tok = -1);
++    /// STRATA_DISCO_ENTROPY (LEADS.md B24): draft `idx`'s entropy (nats, -1 unknown), set before keep_draft(idx, ..).
++    void set_entropy(int idx, float h) { if (idx >= 0 && idx < kMaxT) ent_hist_[(size_t) idx] = h; }
++    /// For tests: the entropy stop threshold (0 = off) and whether the trace carries the "ent" column.
++    void set_entropy_rule(double h_max, bool trace_col) { ent_max_ = h_max; ent_col_ = trace_col; }
++    double entropy_max() const { return ent_max_; }
+     int rows() const { return rows_; }
+     /// STRATA_SPEC_LOOKUP_Q / STRATA_SPEC_DEPTH_DECAY (opt-in; android-imdad/Strata-7900xtx ef42c2fde9, LEADS.md FK-21b):
+     /// the next chain's product counts `q_agree` for a draft equal to the suffix lookup's proposal at its place
+@@ -143,6 +156,9 @@ private:
+     int64_t logged_ = 0, round_id_ = 0;
+     int rows_ = 1, kept_ = 0;
+     double chain_ = 1.0;
++    double ent_max_ = 0.0;                    // STRATA_DISCO_ENTROPY: stop above this entropy (0 = off)
++    bool ent_col_ = false;                    // the trace's "ent" column
++    std::array<float, kMaxT> ent_hist_{};     // the entropies of the current chain's drafts (-1 unknown)
+     int32_t hint_tok_[8] = {};   // STRATA_SPEC_LOOKUP_Q (set_stop_hint)
+     int hint_n_ = 0;
+     double hint_q_ = 0.0, hint_decay_ = 1.0;
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 17bd5b21a..ec9cd17fb 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -410,6 +410,7 @@ STRATA_ENV("STRATA_DF_PDL", Speed, "bitwise: documented (docs/README/code commen
+ STRATA_ENV("STRATA_DF_PLE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DF_QB_Q4", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DISCO", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
++STRATA_ENV("STRATA_DISCO_ENTROPY", Speed, "drafting/stop policy: the drafts' entropy stops the MTP chain / feeds DISCO (LEADS.md B24); verify still exact")
+ STRATA_ENV("STRATA_DISJOINT_ADAPT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_DMA_BATCH", Speed, "copy batching")
+ STRATA_ENV("STRATA_DMA_COALESCE", Speed, "copy batching: host-adjacent blobs of the PCIe share go up as one copy, same bytes at the same staging offsets (LEADS.md Part D)")
+diff --git a/src/core/mtp.cpp b/src/core/mtp.cpp
+index b995bc3f4..79b60505f 100644
+--- a/src/core/mtp.cpp
++++ b/src/core/mtp.cpp
+@@ -98,6 +98,18 @@ int64_t mtp_spin_us() {
+     return v;
+ }
+ 
++// STRATA_DISCO_ENTROPY=<h> (opt-in, read once; LEADS.md B24, the drafter's entropy as a DISCO feature - MiMo, Entropy
++// Sentinel): the draft head's softmax entropy of each draft goes to the host beside its probability (row_entropy, one
++// more scan of the head's logits, then pick_entropy before mtp_select publishes the token); spec/disco.cpp reads it.
++// Unset / 0: no buffer, no kernel, the graphs as before.
++bool disco_entropy_on() {
++    static const bool on = [] {
++        const char* e = std::getenv("STRATA_DISCO_ENTROPY");
++        return e != nullptr && e[0] != '\0' && std::atof(e) > 0.0;
++    }();
++    return on;
++}
++
+ // #783 PR-i: STRATA_MTP_CATCHUP_ALL=1 catches the drafter's K/V up for the whole verified window, rejected rows included
+ bool mtp_catchup_all() {
+     static const bool on = [] {
+@@ -213,7 +225,7 @@ MtpDrafter::~MtpDrafter() {
+     if (proxy_scratch_) cudaFree(proxy_scratch_);
+     if (ev_chain_) cudaEventDestroy(ev_chain_);
+     for (cudaEvent_t e : ev_step_) if (e) cudaEventDestroy(e);
+-    void* hosts[] = {h_tok_, h_step_, h_pos_, h_row_, h_out_, h_prob_, h_force_, h_floor_};
++    void* hosts[] = {h_tok_, h_step_, h_pos_, h_row_, h_out_, h_prob_, h_force_, h_floor_, h_ent_};
+     for (void* h : hosts) if (h) cudaFreeHost(h);
+ }
+ 
+@@ -505,9 +517,11 @@ bool MtpDrafter::load(const std::string& rt_dir, const ModelGeometry& g, Session
+               mapped(64, (void**) &h_row_, (void**) &m_row_) &&
+               mapped(T * 4 + 64, (void**) &h_out_, (void**) &m_out_) &&
+               mapped(T * 4 + 64, (void**) &h_prob_, (void**) &m_prob_) &&
++              (!disco_entropy_on() || mapped(T * 4 + 64, (void**) &h_ent_, (void**) &m_ent_)) &&   // STRATA_DISCO_ENTROPY
+               (!force_on_ || mapped(64, (void**) &h_force_, (void**) &m_force_));
+     if (!ok) { err = "mtp: mapped staging failed"; return false; }
+     if (h_force_ != nullptr) for (int j = 0; j < 16; ++j) h_force_[j] = -1;
++    if (h_ent_ != nullptr) for (uint64_t j = 0; j < T + 16; ++j) h_ent_[j] = -1.0f;   // STRATA_DISCO_ENTROPY: unknown
+     auto carve = [&](Bump& b) {
+         tok_ = b.take<int32_t>(T); step_ = b.take<int32_t>(R2 * 4); pos_ = b.take<int32_t>(R2 * NH); row_ = b.take<int32_t>(4);
+         ident_ = b.take<int32_t>(T * (uint64_t) cap_);
+@@ -539,6 +553,7 @@ bool MtpDrafter::load(const std::string& rt_dir, const ModelGeometry& g, Session
+         x_bf16_ = b.take<uint16_t>(N);
+         out_ids_ = b.take<int32_t>(T + 4);
+         probs_ = b.take<float>(T + 4);
++        if (disco_entropy_on()) ent_ = b.take<float>(T + 4);   // STRATA_DISCO_ENTROPY (LEADS.md B24)
+         arg_scratch_ = b.take<uint8_t>(strata::kernels::argmax_rows_scratch_bytes((int) T));
+         top_scratch_ = b.take<uint8_t>(strata::kernels::row_top_prob_scratch_bytes((int) T));
+         dummy_inj_ = b.take<float>(HC);
+@@ -1489,6 +1504,7 @@ bool MtpDrafter::record_rest(int step_row, cudaStream_t cs, std::string& err) {
+                                                                  probs_, proxy_scratch_, cs)
+                                : strata::kernels::q5k_proxy_top1(proxy_, dhead_, xq_, (int) nv, n_dvocab_, dvocab_, out_ids_,
+                                                                  probs_, proxy_scratch_, cs))) {
++            if (ent_ != nullptr) strata::kernels::row_entropy(nullptr, T, 0, ent_, cs);   // STRATA_DISCO_ENTROPY: unknown here
+             g_mp.stamp(14, cs);
+             g_mp.stamp(15, cs);
+             return true;
+@@ -1506,6 +1522,7 @@ bool MtpDrafter::record_rest(int step_row, cudaStream_t cs, std::string& err) {
+         native_mmvq(sub ? dhead_type_ : head_->type(), sub ? dhead_ : head_->weights(), xq_, head_logits_, (int) N,
+                     (int) nv, T, cs);
+         g_mp.stamp(14, cs);
++        if (ent_ != nullptr) strata::kernels::row_entropy(head_logits_, T, (int) nv, ent_, cs);   // STRATA_DISCO_ENTROPY
+         if (coupled_rec_) {
+             // coupled draft sampling: the target's chain and Philox draw for the row that will verify this draft
+             // (counter = this cell + 1, from its step record), penalties over the ring; T == 1 (full layer)
+@@ -1612,6 +1629,7 @@ bool MtpDrafter::capture_round(int T, bool coupled, std::string& err) {
+         ok = record_rest(ra, cs_, err);
+         coupled_rec_ = false;
+     }
++    if (ok && ent_ != nullptr) pick_entropy(ent_, row_ + 1, m_ent_, 0, cs_);   // STRATA_DISCO_ENTROPY (before the token)
+     if (ok) mtp_select(R_, HCN, out_ids_, row_ + 1, Rin_, tok_, m_out_, 0, cs_, probs_, m_prob_);
+     if (ok) g_mp.stamp(16, cs_);
+     g_mp.base = -1;
+@@ -1637,6 +1655,7 @@ bool MtpDrafter::capture_step(int j, bool coupled, std::string& err) {
+     g_mp.base = j < kMpGraphs ? j : -1;
+     bool ok = record_forward(1, row, cs_, err);
+     coupled_rec_ = false;
++    if (ok && ent_ != nullptr) pick_entropy(ent_, row_ + 1, m_ent_, j, cs_);   // STRATA_DISCO_ENTROPY (before the token)
+     if (ok) mtp_select(R_, HCN, out_ids_, row_ + 1, Rin_, tok_, m_out_, j, cs_, probs_, m_prob_);
+     if (ok) g_mp.stamp(16, cs_);
+     g_mp.base = -1;
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index 2360fedda..69a7f9b2a 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -910,6 +910,53 @@ __global__ void row_top_prob_unroll_kernel(const float* __restrict__ logits, int
+     }
+ }
+ 
++// LEADS.md B24 (STRATA_DISCO_ENTROPY, opt-in): the softmax entropy of each row, H = log Z - sum e^(l-M) (l-M) / Z with
++// Z = sum e^(l-M), M = the row max; one block a row.  logits == nullptr: -1 (unknown) in every row.
++__global__ void row_entropy_kernel(const float* __restrict__ logits, int n_vocab, float* __restrict__ ent) {
++    __shared__ float part[32], part2[32];
++    __shared__ float smax;
++    const int t = blockIdx.x;
++    if (logits == nullptr) { if (threadIdx.x == 0) ent[t] = -1.0f; return; }
++    const float* l = logits + (size_t) t * n_vocab;
++    float m = -3.4e38f;
++    for (int i = threadIdx.x; i < n_vocab; i += blockDim.x) m = fmaxf(m, l[i]);
++    for (int o = 16; o > 0; o >>= 1) m = fmaxf(m, __shfl_xor_sync(0xffffffffu, m, o));
++    if ((threadIdx.x & 31) == 0) part[threadIdx.x >> 5] = m;
++    __syncthreads();
++    if (threadIdx.x == 0) {
++        float mm = -3.4e38f;
++        for (int w = 0; w < (int) (blockDim.x >> 5); ++w) mm = fmaxf(mm, part[w]);
++        smax = mm;
++    }
++    __syncthreads();
++    m = smax;
++    float s = 0.0f, se = 0.0f;
++    for (int i = threadIdx.x; i < n_vocab; i += blockDim.x) {
++        const float d = l[i] - m;
++        const float e = __expf(d);
++        s += e;
++        se += e * d;
++    }
++    for (int o = 16; o > 0; o >>= 1) {
++        s += __shfl_xor_sync(0xffffffffu, s, o);
++        se += __shfl_xor_sync(0xffffffffu, se, o);
++    }
++    __syncthreads();
++    if ((threadIdx.x & 31) == 0) { part[threadIdx.x >> 5] = s; part2[threadIdx.x >> 5] = se; }
++    __syncthreads();
++    if (threadIdx.x == 0) {
++        float tot = 0.0f, tot2 = 0.0f;
++        for (int w = 0; w < (int) (blockDim.x >> 5); ++w) { tot += part[w]; tot2 += part2[w]; }
++        ent[t] = tot > 0.0f ? logf(tot) - tot2 / tot : -1.0f;
++    }
++}
++
++// out (mapped) [j] = ent[*row_dev]: draft j's entropy, written before mtp_select publishes the token
++__global__ void pick_entropy_kernel(const float* __restrict__ ent, const int32_t* __restrict__ row_dev, float* out, int j) {
++    ((volatile float*) out)[j] = ent[row_dev != nullptr ? *row_dev : 0];
++    __threadfence_system();
++}
++
+ __global__ void mtp_select_kernel(const float* __restrict__ R_src, int64_t stride, const int32_t* __restrict__ ids,
+                                   const int32_t* __restrict__ row_dev, float* __restrict__ R_dst,
+                                   int32_t* __restrict__ tok_dst, int32_t* out, int j, const float* probs, float* out_p) {
+@@ -1025,6 +1072,16 @@ void mtp_select(const float* R_src, int64_t R_stride, const int32_t* ids, const
+     check("mtp_select");
+ }
+ 
++void row_entropy(const float* logits, int n_rows, int n_vocab, float* ent, void* stream) {
++    row_entropy_kernel<<<n_rows, 1024, 0, (cudaStream_t) stream>>>(logits, n_vocab, ent);
++    check("row_entropy");
++}
++
++void pick_entropy(const float* ent, const int32_t* row_dev, float* out, int j, void* stream) {
++    pick_entropy_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(ent, row_dev, out, j);
++    check("pick_entropy");
++}
++
+ void force_token(int32_t* tok, const int32_t* force, int j, void* stream) {
+     force_token_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(tok, force, j);
+     check("force_token");
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 451802df5..334b7845b 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -15772,6 +15772,7 @@ int main(int argc, char** argv) {
+         }
+         if (disco_on)
+             mtp.set_chain_rule([&](int idx, float pj) {
++                disco.set_entropy(idx, mtp.chain_entropy(idx));   // STRATA_DISCO_ENTROPY (LEADS.md B24; -1 when off)
+                 const bool k = disco.keep_draft(idx, pj, S_mtp, mtp.chain_draft(idx));   // (the token: STRATA_SPEC_LOOKUP_Q)
+                 chain_rows = disco.rows();
+                 return k;
+@@ -23181,6 +23182,7 @@ int main(int argc, char** argv) {
+             });
+         if (disco_on)   // DISCO's rule replaces the cost rule and --spec-min-p for the MTP chain (DraftPolicy still picks lookup vs MTP)
+             mtp.set_chain_rule([&](int idx, float pj) {
++                disco.set_entropy(idx, mtp.chain_entropy(idx));   // STRATA_DISCO_ENTROPY (LEADS.md B24; -1 when off)
+                 const bool k = disco.keep_draft(idx, pj, S_mtp);
+                 chain_rows = disco.rows();
+                 return k;
+diff --git a/src/spec/disco.cpp b/src/spec/disco.cpp
+index 2d3c4ef56..22c6cc97a 100644
+--- a/src/spec/disco.cpp
++++ b/src/spec/disco.cpp
+@@ -48,6 +48,8 @@ bool DiscoModel::parse(const std::string& text, std::string& err) {
+             if (!read_vec(m.mean)) { err = "bad mean line"; return false; }
+         } else if (key == "scale") {
+             if (!read_vec(m.scale)) { err = "bad scale line"; return false; }
++        } else if (key == "went") {   // LEADS.md B24: the entropy weight (optional)
++            if (!(ls >> m.went) || !std::isfinite(m.went)) { err = "bad went line"; return false; }
+         } else if (key == "threshold") {
+             if (!(ls >> m.threshold)) { err = "bad threshold line"; return false; }
+         } else if (key == "thresholds") {
+@@ -93,6 +95,13 @@ double DiscoModel::score(const float* x) const {
+     return 1.0 / (1.0 + std::exp(-z));
+ }
+ 
++double DiscoModel::score_h(const float* x, float h) const {
++    if (went == 0.0 || h < 0.0f) return score(x);
++    double z = bias + went * (double) h;
++    for (int i = 0; i < kF; ++i) z += w[(size_t) i] * (((double) x[i] - mean[(size_t) i]) / scale[(size_t) i]);
++    return 1.0 / (1.0 + std::exp(-z));
++}
++
+ DiscoModel DiscoModel::cumulative(double s) {
+     DiscoModel m;
+     m.scale.fill(1.0);
+@@ -131,6 +140,18 @@ void DiscoPolicy::init_from_env(const char* who) {
+             std::fprintf(stderr, "%s: STRATA_DISCO: %s - keeping the current window rule\n", who, err.c_str());
+         }
+     }
++    // STRATA_DISCO_ENTROPY=<h> (opt-in, LEADS.md B24): the drafts' entropy (MtpDrafter::chain_entropy, set_entropy) stops
++    // the chain above h; alone it is the MTP window rule (every draft kept up to the cap otherwise)
++    if (const char* he = std::getenv("STRATA_DISCO_ENTROPY"); he != nullptr && he[0] != '\0') {
++        const double h = std::atof(he);
++        if (h > 0.0 && std::isfinite(h)) {
++            ent_max_ = h;
++            ent_col_ = true;
++            if (!model_.loaded) model_ = DiscoModel::cumulative(1e-9);
++            std::fprintf(stderr, "%s: STRATA_DISCO_ENTROPY=%.3g: the MTP chain stops at a draft whose entropy is above it%s\n",
++                         who, h, model_.went != 0.0 ? " (and the model's went weight reads it)" : "");
++        }
++    }
+     if (const char* tf = std::getenv("STRATA_DISCO_TRACE"); tf != nullptr && tf[0] != '\0') {
+         if (open_trace(tf)) std::fprintf(stderr, "%s: STRATA_DISCO_TRACE: draft features -> %s\n", who, tf);
+         else std::fprintf(stderr, "%s: STRATA_DISCO_TRACE: cannot write %s\n", who, tf);
+@@ -145,7 +166,7 @@ bool DiscoPolicy::open_trace(const std::string& path) {
+     if (std::ftell(trace_) == 0) {
+         std::fprintf(trace_, "round,idx,label,T,a,round_ms");
+         for (int i = 0; i < kF; ++i) std::fprintf(trace_, ",f%d", i);
+-        std::fprintf(trace_, ",nmiss\n");   // nmiss: the new CPU misses the draft's row added (-1: unknown); the fitter's window cost
++        std::fprintf(trace_, ent_col_ ? ",nmiss,ent\n" : ",nmiss\n");   // nmiss: the new CPU misses the draft's row added (-1: unknown); the fitter's window cost
+     }
+     return true;
+ }
+@@ -180,6 +201,7 @@ void DiscoPolicy::features(int idx, float p, double chain, float* out) const {
+ bool DiscoPolicy::keep_draft(int idx, float p, int cap, int32_t tok) {
+     cap = std::clamp(cap, 1, kMaxT);
+     if (idx == 0) { kept_ = 0; chain_ = 1.0; }
++    const float h = idx < kMaxT ? ent_hist_[(size_t) idx] : -1.0f;   // STRATA_DISCO_ENTROPY (set_entropy; -1 unknown)
+     if (hint_q_ > 0.0 || hint_decay_ != 1.0) {   // STRATA_SPEC_LOOKUP_Q / _DEPTH_DECAY (ef42c2fde9 stop_q)
+         double q;
+         if (hint_q_ > 0.0 && idx < hint_n_ && tok >= 0 && hint_tok_[idx] == tok) {
+@@ -195,7 +217,7 @@ bool DiscoPolicy::keep_draft(int idx, float p, int cap, int32_t tok) {
+     if (kept_ == idx && idx + 2 <= cap) {   // every draft before this one was kept
+         float x[kF];
+         features(idx, p, chain_, x);
+-        if (model_.score(x) >= model_.threshold_at(idx)) kept_ = idx + 1;
++        if (model_.score_h(x, h) >= model_.threshold_at(idx) && !(ent_max_ > 0.0 && h > ent_max_)) kept_ = idx + 1;
+     }
+     rows_ = kept_ + 1;
+     return kept_ == idx + 1 && idx + 3 <= cap;   // kept, and a row left for the next draft
+@@ -210,7 +232,7 @@ void DiscoPolicy::end_round(const Round& r) {
+         if (n == 0) {
+             std::fprintf(trace_, "%lld,-1,-1,1,0,%.3f", (long long) round_id_, r.round_ms);
+             for (int i = 0; i < kF; ++i) std::fprintf(trace_, ",0");
+-            std::fprintf(trace_, ",-1\n");
++            std::fprintf(trace_, ent_col_ ? ",-1,-1\n" : ",-1\n");
+         }
+         double chain = 1.0;
+         for (int j = 0; j < n; ++j) {
+@@ -220,7 +242,8 @@ void DiscoPolicy::end_round(const Round& r) {
+             std::fprintf(trace_, "%lld,%d,%d,%d,%d,%.3f", (long long) round_id_, j, label, r.T, r.accepted, r.round_ms);
+             for (int i = 0; i < kF; ++i) std::fprintf(trace_, ",%.5g", (double) x[i]);
+             const int nmiss = r.row_miss != nullptr && j + 1 < r.row_miss_n ? (int) r.row_miss[j + 1] : -1;
+-            std::fprintf(trace_, ",%d\n", nmiss);
++            if (ent_col_) std::fprintf(trace_, ",%d,%.5g\n", nmiss, (double) ent_hist_[(size_t) j]);
++            else std::fprintf(trace_, ",%d\n", nmiss);
+         }
+         ++logged_;
+         if ((logged_ & 63) == 0) std::fflush(trace_);
+diff --git a/src/spec/disco_test.cpp b/src/spec/disco_test.cpp
+index c46e1590f..548fcc3fe 100644
+--- a/src/spec/disco_test.cpp
++++ b/src/spec/disco_test.cpp
+@@ -151,6 +151,23 @@ int main() {
+         pol.end_round(r);   // a no-op
+         check(pol.recent() == 0.7, "inactive policy keeps no state");
+     }
++    {   // LEADS.md B24 STRATA_DISCO_ENTROPY: a draft above the entropy threshold ends the chain; -1 (unknown) never does
++        DiscoPolicy pol;
++        pol.set_model(DiscoModel::cumulative(1e-9));
++        pol.set_entropy_rule(2.0, false);
++        pol.set_entropy(0, 0.5f);
++        check(pol.keep_draft(0, 0.3f, 6) && pol.rows() == 2, "entropy: 0.5 nats under 2 kept (p does not matter)");
++        pol.set_entropy(1, -1.0f);
++        check(pol.keep_draft(1, 0.3f, 6) && pol.rows() == 3, "entropy: unknown kept");
++        pol.set_entropy(2, 3.0f);
++        check(!pol.keep_draft(2, 0.99f, 6) && pol.rows() == 3, "entropy: 3 nats over 2 stops the chain");
++        DiscoModel m;
++        std::string err;
++        check(m.parse("disco 2\nw 1 0 0 0 0 0 0 0 0\nwent -2\n", err) && m.went == -2.0, "went line parsed");
++        float x[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
++        check(std::fabs(m.score_h(x, 1.0f) - 1.0 / (1.0 + std::exp(2.0))) < 1e-9, "score_h adds went x H");
++        check(m.score_h(x, -1.0f) == m.score(x), "score_h: unknown entropy adds nothing");
++    }
+     {   // F8 STRATA_SPEC_CUM: the chain stops where p_0 * .. * p_j < s (a model on the chain feature alone)
+         DiscoPolicy pol;
+         pol.set_model(DiscoModel::cumulative(0.5));

@@ -367,6 +367,7 @@ from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, 
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
 from serve import lifeline  # noqa: E402
 from serve.prompt_normalize import normalize_prompt_newlines, prompt_nl_normalize_enabled  # noqa: E402
+from serve import prompt_kind  # noqa: E402  (STRATA_THINKING_POLICY, opt-in)
 from serve import prefill_warm  # noqa: E402  (STRATA_PREFILL_TYPING, opt-in; LEADS.md Part Q1)
 from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
 from serve import responses as responses_api  # noqa: E402
@@ -4562,6 +4563,27 @@ INKLING_REWRAP_BUDGET = 512
 INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the model's text turn (finish_prompt's, the empty-reply retry's)
 
 
+def _trailing_reminder(messages):
+    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
+    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
+    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
+    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
+    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
+    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
+        return None
+    last = messages[-1]
+    if not isinstance(last, dict) or last.get("role") != "user":
+        return None
+    c = last.get("content")
+    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
+        c = "".join(x.get("text") or "" for x in c)
+    if not isinstance(c, str) or "<system-reminder>" not in c:
+        return None
+    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
+        return None
+    return c.strip()
+
+
 class Service(LoopGuardService):
     def __init__(self, engine: Engine, tokenizer, template: ChatTemplate, model_name: str = "qwen3.8-flash-next",
                  vision: Vision | None = None, sampling_defaults: dict | None = None,
@@ -5782,11 +5804,15 @@ class Service(LoopGuardService):
                 if req.get("reasoning_effort") in (None, "") and not req.get("reasoning") and \
                         "enable_thinking" not in ctk and "reasoning_effort" not in ctk:
                     req["reasoning_effort"] = effort
+                    if prompt_kind.policy_mode() != "off":   # STRATA_THINKING_POLICY: the server's, not the client's
+                        req["_effort_from_shared"] = True
             elif not req.get("thinking") and not req.get("output_config"):
                 if effort == "none":
                     req["thinking"] = {"type": "disabled"}
                 else:
                     req["output_config"] = {"effort": effort}
+                if prompt_kind.policy_mode() != "off":
+                    req["_effort_from_shared"] = True
         return req
 
     def start_telemetry(self):
@@ -6215,6 +6241,9 @@ class Service(LoopGuardService):
         """-> (ids, thinking, max_new). An unset or non-positive max_new (some clients send -1) means "unlimited":
         the rest of the context.  `force` (forced_call): without thinking the reply starts with it, so it ends the
         prompt; with thinking, Service.run writes it once the thinking is over."""
+        # STRATA_THINKING_POLICY (opt-in; Strata PR #5512, serve/prompt_kind.py): before the render, so the template
+        # and the parser share the kwargs.  Off (the default): returns at once.
+        prompt_kind.apply_thinking_policy(messages, kwargs, req)
         # `cancel` (#1999): set when the client hangs up; the downloads, the wait for the turn and the encodes stop
         # between pictures and raise ClientGone
         req_tl.mark("prepare0")
@@ -10287,27 +10316,6 @@ def thinking_level_line(config_effort: str | None, inkling: bool) -> str | None:
         return (f"[strata] thinking level: {inkling_dialect.normalize_effort(None)} (the Inkling default, no reasoning_effort in the "
                 "config; a request, or the Chat settings shared with other apps, can set its own)")
     return None
-
-
-def _trailing_reminder(messages):
-    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
-    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
-    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
-    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
-    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
-    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
-        return None
-    last = messages[-1]
-    if not isinstance(last, dict) or last.get("role") != "user":
-        return None
-    c = last.get("content")
-    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
-        c = "".join(x.get("text") or "" for x in c)
-    if not isinstance(c, str) or "<system-reminder>" not in c:
-        return None
-    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
-        return None
-    return c.strip()
 
 
 def _sorted_keys(x):

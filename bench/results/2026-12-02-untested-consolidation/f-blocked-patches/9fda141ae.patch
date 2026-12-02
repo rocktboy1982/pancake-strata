@@ -1,0 +1,111 @@
+From 9fda141ae02ff8dc31ecc31a6670a78e2788dbc2 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:04:48 +0200
+Subject: [PATCH] [Engine] no PCIe staging at --pcie-frac 0:
+ STRATA_PCIE0_NO_STAGING (opt-in)
+
+strata-slim patch 0003 (LEADS.md): under the STRATA_PCIE_OFF condition the
+verifier allocates no 16-slot PCIe staging buffer; staging_cap 0 keeps
+every miss a CPU miss. Serve/main verifier only (slot verifiers unchanged).
+Unset: byte-identical.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/verify.hpp     |  4 ++++
+ src/core/conversation_disk_env.def |  1 +
+ src/core/verify.cpp                | 12 +++++++++---
+ src/program/generate.cpp           | 10 ++++++++++
+ 4 files changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/include/strata/core/verify.hpp b/include/strata/core/verify.hpp
+index ee79ef197..b39208611 100644
+--- a/include/strata/core/verify.hpp
++++ b/include/strata/core/verify.hpp
+@@ -465,6 +465,9 @@ public:
+     void set_pre_launch(std::function<bool(cudaStream_t cs, std::string& err)> f) { pre_launch_ = std::move(f); }
+     /// the pool never plans a PCIe share (--pcie-frac 0): the window skips that path.  Before the first run.
+     void set_pcie_off(bool off) { pcie_off_ = off; }
++    /// STRATA_PCIE0_NO_STAGING=1 (opt-in; strata-slim patch 0003, LEADS.md "no PCIe staging slots at --pcie-frac 0"): init()
++    /// takes no PCIe staging slots (16 x max_blob of VRAM), so no PCIe fetch is ever planned.  Set before init().
++    void set_no_staging(bool on) { no_staging_ = on; }
+ 
+     /// The PCIe count of each layer from measured costs (PcieModel) instead of a fixed share: the spin kernels stamp
+     /// each step's GPU work (the plan's arrival, the PCIe part's start, the wait for the CPU's rows; GPU clock), the host
+@@ -777,6 +780,7 @@ private:
+     bool bal_paused_ = false;
+     void pcie_balance_window(int64_t steps, int G);
+     bool pcie_off_ = false;                                       // no PCIe share ever (--pcie-frac 0)
++    bool no_staging_ = false;                                     // STRATA_PCIE0_NO_STAGING: staging_ not allocated
+     cudaEvent_t commit_done_ = nullptr;   // recorded after an async commit (set_commit_async); see wait_commit
+     bool commit_pending_ = false;
+     cudaStream_t copy_ = nullptr;                                 // the copy engine's stream (DMA of missed experts)
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 468b5fa45..0648c33c3 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -568,6 +568,7 @@ STRATA_ENV("STRATA_NVFP4_PREFETCH", Speed, "prefetch hint")
+ STRATA_ENV("STRATA_OLD_IQ_MMVQ", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_OLD_SAMPLER", Speed, "sampling path: tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_PARK_ASYNC", Speed, "cache/threads/park policy")
++STRATA_ENV("STRATA_PCIE0_NO_STAGING", Speed, "placement: at --pcie-frac 0 the verifier takes no PCIe staging slots; no fetch is planned there anyway, same math (strata-slim 0003)")
+ STRATA_ENV("STRATA_PARK_TRUNCATE", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_PARK_REWIND_MAX", Speed, "skips a park (MOD_PLAN 17.0); moves work around, state unchanged")
+ STRATA_ENV("STRATA_KV_RING_ADAPT", InConfig, "depth-adaptive resident K/V ring (MOD_PLAN 17.4); the ring size is already in the config fingerprint")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 98d31336e..d97bc7c55 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -1345,8 +1345,9 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         shared_ = b.take<float>(T * N); parts_ = b.take<float>(T * K * N); hit_out_ = b.take<float>(T * K * N);
+         hit_slot_ = b.take<int32_t>(T * K); hit_dst_ = b.take<int32_t>(T * K); hit_count_ = b.take<int32_t>(4);
+         plan_ = b.take<int32_t>(2 * ((uint64_t) plan_i32_ + 16));
+-        staging_ = b.take<uint8_t>((uint64_t) kStagingBlobs * strata::kernels::cpu::expert_layout().max_blob);
+-        hit_xq_ = b.take<uint8_t>(T * (N / 32) * 34); hit_xs_ = b.take<float>(T * (N / 32));
++        // STRATA_PCIE0_NO_STAGING (set_no_staging): no PCIe staging slots at --pcie-frac 0; the VRAM stays for the cache
++        staging_ = no_staging_ ? nullptr : b.take<uint8_t>((uint64_t) kStagingBlobs * strata::kernels::cpu::expert_layout().max_blob);
++        hit_xq_ =b.take<uint8_t>(T * (N / 32) * 34); hit_xs_ = b.take<float>(T * (N / 32));
+         nat_xq_ = b.take<uint8_t>(T * (N / 32) * 36);
+         nat_xr_ = had_gu_any ? b.take<float>(T * N) : nullptr;
+         hit_scratch_ = b.take<uint8_t>(std::max<uint64_t>(
+@@ -1427,7 +1428,7 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         had_sh_ = strata::kernels::hadamard_device_signs(strata::kernels::cpu::hadamard_signs((int) g.n_ff), (int) g.n_ff);
+     }
+     sink_.staging = (unsigned long long) staging_;
+-    sink_.staging_cap = kStagingBlobs;
++    sink_.staging_cap = staging_ != nullptr ? kStagingBlobs : 0;   // (0: no fetch is ever planned, every miss stays a CPU miss)
+     (void) TS;
+     // STRATA_GRAPH_PRIO=1 (opt-in): the window's streams carry priorities that their captured kernel
+     // nodes keep (the window graph is instantiated with cudaGraphInstantiateFlagUseNodePriority): the GDN gates / QSA
+@@ -4713,6 +4714,11 @@ void Verifier::set_plan_slot(int grp) {
+     sink_.dst2 = (unsigned long long*) (base + dst2_off_);
+     const int G = last_batch_ ? 1 : (groups_[last_t_] > 0 ? groups_[last_t_] : 1);
+     const int64_t per = G == 2 ? kStagingBlobs / 2 : kStagingBlobs;
++    if (staging_ == nullptr) {   // STRATA_PCIE0_NO_STAGING: no slots, no fetch
++        sink_.staging = 0;
++        sink_.staging_cap = 0;
++        return;
++    }
+     sink_.staging = (unsigned long long) (staging_ + (size_t) (grp * per) * strata::kernels::cpu::expert_layout().max_blob);
+     sink_.staging_cap = per;
+ }
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 6f6869841..d1f4463bb 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -12342,6 +12342,16 @@ int main(int argc, char** argv) {
+         ver.set_remote_expert_opt(remote_opt.get());
+         if (pcie_balance() && n_stages == 1) ver.set_pcie_balance(&drive.d.pcie_model);
+         if (n_stages == 1) dali_attach(ver, drive.d, "serve");   // STRATA_DALI (MOD_PLAN.md section 6 item 13)
++        {   // STRATA_PCIE0_NO_STAGING=1 (opt-in; strata-slim 0003, LEADS.md): under the STRATA_PCIE_OFF condition below (--pcie-frac 0,
++            // no auto share, one card) the verifier takes no PCIe staging slots; their VRAM is left to the expert cache
++            static const bool no_stage = [] { const char* v = std::getenv("STRATA_PCIE0_NO_STAGING"); return v != nullptr && v[0] == '1'; }();
++            const char* po = std::getenv("STRATA_PCIE_OFF");
++            if (no_stage && n_stages == 1 && o.pcie_frac == 0.0 && !o.pcie_frac_auto && o.layer_split.empty() && o.peer_device < 0 &&
++                !(po != nullptr && po[0] == '0')) {
++                ver.set_no_staging(true);
++                std::fprintf(stderr, "strata: STRATA_PCIE0_NO_STAGING: --pcie-frac 0: no PCIe staging slots\n");
++            }
++        }
+         if (batch_mtp) ver.set_batch_graph_limit(64);   // --batch-mtp only: slot rotation makes many layouts (LRU); 0.1.39 keeps all
+ #if defined(STRATA_HAVE_DFLASH2)
+         if (use_df2) ver.set_taps(df2.tap_layers());

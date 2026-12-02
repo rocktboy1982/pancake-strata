@@ -1,0 +1,582 @@
+From 211074fd312b876a3c0f370e852e83d6f843227e Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:48:15 +0200
+Subject: [PATCH] [Engine] STRATA_GDN_SPECLA: accepted GDN state without the
+ replay (opt-in)
+
+MOD_PLAN.md section 6 item 16 (SpecLA). The verify window already computes the
+GDN state after every row but discards it; the commit then replays the
+recurrence from the window's start state over the accepted rows.
+
+With STRATA_GDN_SPECLA=1 the window kernels (gdn_step_norm_multi_kernel and
+gdn_step_split_kernel, CK template variant) also store the state after each
+row into a per-layer checkpoint buffer, and the batched commit
+(gdn_specla_commit_layers) loads checkpoint min(n_keep, rows) - 1 and runs only
+the rows past the last checkpoint: n_keep <= rows is a copy. =N >= 2 keeps the
+first N rows only (less memory / window writes; the commit replays the tail).
+Bitwise the replay: the checkpoints are the values the replay loop holds
+(same per-column operations, same order). Per-layer commit cases
+(STRATA_GDN_SPLIT=1, STRATA_GDN_COMMIT_SPLIT=0, STRATA_DBG_GDN=1) fall back
+to the replay. Unset: no buffer, same launches, same arena layout.
+
+Test: gdn_parity section 7 (random windows, accept counts and checkpoint
+caps; checkpoints == replay state, SpecLA commit == replay arena, window
+outputs unchanged; memcmp). Classified Speed in conversation_disk_env.def.
+Not compiled or run here (Windows box).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/verify.hpp              |   4 +
+ include/strata/kernels/verify_kernels.hpp   |  14 +-
+ metal/src/engine/stubs.cpp                  |   2 +-
+ metal/src/engine/stubs_144.cpp              |   2 +
+ src/core/conversation_disk_env.def          |   1 +
+ src/core/verify.cpp                         |  46 ++++++-
+ src/kernels/cuda/verify_kernels.cu          | 145 +++++++++++++++++++-
+ src/kernels/gdn_parity.cpp                  | 123 +++++++++++++++++
+ sycl/src/kernels/cuda/verify_kernels.dp.cpp |   3 +-
+ 9 files changed, 330 insertions(+), 10 deletions(-)
+
+diff --git a/include/strata/core/verify.hpp b/include/strata/core/verify.hpp
+index ada2a8f70..7478907aa 100644
+--- a/include/strata/core/verify.hpp
++++ b/include/strata/core/verify.hpp
+@@ -800,6 +800,10 @@ private:
+                                            ///< itself (no deferral: the default's sums in another order)
+     bool defer_said_ = false;              ///< the reason a window runs without deferral was printed
+     float* def_parts_ = nullptr;           ///< device: a deferred layer's CPU rows (T * k * n_embd)
++    // MOD_PLAN.md section 6 item 16 STRATA_GDN_SPECLA (opt-in): the window's GDN state checkpoints, gdn_ck_rows_ per GDN
++    // layer (layer gi at gdn_ck_ + gi * gdn_ck_rows_ * S * h_v * S); null / 0 off.  The batched commit starts from them.
++    float* gdn_ck_ = nullptr;
++    int gdn_ck_rows_ = 0;
+     // STRATA_VERIFY_DEFER_CPU_BELOW=<w> (with =1 or =check; 0.1 when unset, 0 when w >= 1): the pool computes the CPU
+     // rows whose routing weight is >= w first and raises h_pflag_; post(l) of a deferred layer waits for that and
+     // combines those rows, the lighter ones join late.  Not with STRATA_VERIFY_DEVICE_PLAN.
+diff --git a/include/strata/kernels/verify_kernels.hpp b/include/strata/kernels/verify_kernels.hpp
+index 91b9a6682..2d88f894f 100644
+--- a/include/strata/kernels/verify_kernels.hpp
++++ b/include/strata/kernels/verify_kernels.hpp
+@@ -64,7 +64,19 @@ void gdn_step_norm_groups(const GdnGroups& groups, const float* h, int conv_chan
+                           void* stream);
+ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const float* gate, const float* beta,
+                          const float* z, const float* gamma, float eps, float* y, int h_k, int h_v, int n_tok,
+-                         const int32_t* n_keep, void* stream, int t_out_begin = 0, void* xq_out = nullptr);
++                         const int32_t* n_keep, void* stream, int t_out_begin = 0, void* xq_out = nullptr,
++                         float* ck = nullptr, int n_ck = 0);
++/// (ck / n_ck, MOD_PLAN.md section 6 item 16, STRATA_GDN_SPECLA: non-null on a window = also store the state after
++/// each token t < n_ck at ck + t * S * h_v * S, the state's layout - the values the commit's replay holds after the
++/// same token.  The outputs and the state are what the call writes without it.  Ignored by a commit (t_out_begin >= n_tok).)
++/// gdn_commit_layers whose recurrence starts from the window's checkpoints: layer i's are `ck + i * ck_stride` (n_ck of
++/// them, written by gdn_step_norm_multi with ck); with n = *n_keep it loads checkpoint min(n, n_ck) - 1 and runs only the
++/// rows past n_ck, so n <= n_ck is a copy.  Bitwise gdn_commit_layers when the checkpoints come from the window over
++/// the same state and rows.  Returns false (nothing launched) in gdn_commit_layers' per-layer cases or without ck.
++bool gdn_specla_commit_layers(float* state, int64_t state_stride, int64_t conv_off, const float* qkv, int64_t qkv_stride,
++                              const float* ck, int64_t ck_stride, int n_ck, const float* h, int64_t h_stride,
++                              const float* gate, const float* beta, int64_t gb_stride, int conv_channels, int h_k, int h_v,
++                              int n_max, int n_layers, const int32_t* n_keep, void* stream);
+ /// The commit of `n_layers` GDN layers in two launches (engine-latency): layer i's conv history is
+ /// `state + i * state_stride + conv_off` and its qkv rows `qkv + i * qkv_stride`, as gdn_conv_commit; its recurrence
+ /// state `state + i * state_stride` over the first *n_keep rows of `h + i * h_stride` / `gate|beta + i * gb_stride`, as
+diff --git a/metal/src/engine/stubs.cpp b/metal/src/engine/stubs.cpp
+index 5868921d9..eb219fc23 100644
+--- a/metal/src/engine/stubs.cpp
++++ b/metal/src/engine/stubs.cpp
+@@ -210,7 +210,7 @@ namespace strata::kernels { void gdn_gate(const float * p0, const float * p1, co
+ namespace strata::kernels { void gdn_l2_norm(float * p0, int64_t p1, int64_t p2, float p3, void * p4) { strata::metal_engine::missing("strata::kernels::gdn_l2_norm"); } }
+ namespace strata::kernels { void gdn_out_norm(const float * p0, const float * p1, const float * p2, float * p3, int64_t p4, int64_t p5, float p6, void * p7) { strata::metal_engine::missing("strata::kernels::gdn_out_norm"); } }
+ namespace strata::kernels { void gdn_step(float * p0, const float * p1, const float * p2, const float * p3, const float * p4, const float * p5, float * p6, const GdnShapes & p7, void * p8) { strata::metal_engine::missing("strata::kernels::gdn_step"); } }
+-namespace strata::kernels { void gdn_step_norm_multi(float * p0, const float * p1, int p2, const float * p3, const float * p4, const float * p5, const float * p6, float p7, float * p8, int p9, int p10, int p11, const int32_t * p12, void * p13, int p14, void * p15) { strata::metal_engine::missing("strata::kernels::gdn_step_norm_multi"); } }
++namespace strata::kernels { void gdn_step_norm_multi(float * p0, const float * p1, int p2, const float * p3, const float * p4, const float * p5, const float * p6, float p7, float * p8, int p9, int p10, int p11, const int32_t * p12, void * p13, int p14, void * p15, float * p16, int p17) { strata::metal_engine::missing("strata::kernels::gdn_step_norm_multi"); } }
+ namespace strata::kernels { void gpu_noop(void * p0) { strata::metal_engine::missing("strata::kernels::gpu_noop"); } }
+ namespace strata::kernels { void gpu_stamp(unsigned long long * p0, int p1, void * p2) { strata::metal_engine::missing("strata::kernels::gpu_stamp"); } }
+ namespace strata::kernels { void gr_read(const float * p0, const float * p1, const uint16_t * p2, const uint16_t * p3, const uint16_t * p4, float p5, const GrShapes & p6, const GrWorkspace & p7, float * p8, float * p9, void * p10) { strata::metal_engine::missing("strata::kernels::gr_read"); } }
+diff --git a/metal/src/engine/stubs_144.cpp b/metal/src/engine/stubs_144.cpp
+index a4a151b7f..c4385cc2d 100644
+--- a/metal/src/engine/stubs_144.cpp
++++ b/metal/src/engine/stubs_144.cpp
+@@ -25,6 +25,8 @@ void iq_dequant_f16(int, const void*, int64_t, uint16_t*, void*, const float*) {
+ void iq_dequant_gu_f16(int, const void*, const void*, int64_t, int64_t, uint16_t*, void*, const float*) { strata::metal_engine::missing("strata::kernels::iq_dequant_gu_f16(tail)"); }
+ bool gdn_commit_layers(float*, int64_t, int64_t, const float*, int64_t, const float*, int64_t, const float*, const float*, int64_t,
+                        int, int, int, int, int, const int32_t*, void*) { return false; }   // "nothing launched: keep the per-layer loop"
++bool gdn_specla_commit_layers(float*, int64_t, int64_t, const float*, int64_t, const float*, int64_t, int, const float*, int64_t,
++                              const float*, const float*, int64_t, int, int, int, int, int, const int32_t*, void*) { return false; }   // STRATA_GDN_SPECLA: as gdn_commit_layers
+ void native_qsa_indexer_append_steps_layers(const float*, int64_t, const int32_t*, int, int, int32_t, float, const QsaIndexerLayers&, int,
+                                             const QsaShapes&, int64_t, const RopeScaling&, void*) {
+     strata::metal_engine::missing("strata::kernels::native_qsa_indexer_append_steps_layers");
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 9f33b6eb1..c8f3b6323 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -433,6 +433,7 @@ STRATA_ENV("STRATA_GDN_PP", Speed, "bitwise: documented (docs/README/code commen
+ STRATA_ENV("STRATA_GDN_REC_HEADS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_GDN_SPLIT", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_GDN_NORM128", Speed, "the GDN_SPLIT output norm on 128 threads with DPP lane moves: the same values and q8_1 bytes, timing only")
++STRATA_ENV("STRATA_GDN_SPECLA", Speed, "MOD_PLAN.md section 6 item 16: the commit copies the window's GDN state checkpoints instead of replaying; bitwise (gdn_parity section 7)")
+ STRATA_ENV("STRATA_GFX1151_EXP8", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_GFX12_RING", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
+ STRATA_ENV("STRATA_GRAPH_PRIO", Speed, "graph/stream/doorbell plumbing")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 59d351d91..c57e0a682 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -308,6 +308,22 @@ inline float g_route_prior() {
+     return lambda;
+ }
+ inline bool g_qfuse() { static const bool on = [] { const char* v = std::getenv("STRATA_QFUSE"); return v != nullptr && std::atoi(v) != 0; }(); return on; }
++// MOD_PLAN.md section 6 item 16 (SpecLA), STRATA_GDN_SPECLA (opt-in, read once): the window keeps the GDN state after
++// each of its first rows (a checkpoint per GDN layer and row) and the batched commit starts from checkpoint
++// min(n_keep, rows) - 1 instead of replaying from the window's start state: n_keep <= rows is a copy, past it only the
++// rows after the last checkpoint run.  =1: a checkpoint for every window row (no replay); =N >= 2: the first N rows
++// only (less memory and window writes).  Bitwise the replay (the checkpoints are the values the replay's loop holds).
++// Returns the checkpoint rows for windows of max_t rows, 0 = off.
++inline int g_gdn_specla_rows(int max_t) {
++#if defined(STRATA_GPU_METAL)
++    (void) max_t;
++    return 0;   // no checkpoint kernels on Metal (and no batched commit, which SpecLA rides on)
++#else
++    static const int v = [] { const char* e = std::getenv("STRATA_GDN_SPECLA"); return e != nullptr ? std::atoi(e) : 0; }();
++    if (v <= 0 || max_t < 1) return 0;
++    return v == 1 ? max_t : std::min(v, max_t);
++#endif
++}
+ #define VDBG(...) do { if (g_dbg) { std::fprintf(stderr, "verify dbg: " __VA_ARGS__); std::fflush(stderr); } } while (0)
+ 
+ struct Bump {
+@@ -1285,6 +1301,13 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         const auto& lay = strata::kernels::cpu::expert_layout();
+         for (size_t l = 0; lay.native && l < lay.fmt.size(); ++l) had_gu_any = had_gu_any || lay.fmt[l].had_gu;
+     }
++    // STRATA_GDN_SPECLA (MOD_PLAN.md section 6 item 16): one recurrent state (no conv history) per GDN layer and kept row
++    const uint64_t gdn_rec_floats = (uint64_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size;
++    gdn_ck_rows_ = nG > 0 ? g_gdn_specla_rows((int) T) : 0;
++    if (gdn_ck_rows_ > 0)
++        std::fprintf(stderr, "strata verify: STRATA_GDN_SPECLA: GDN state checkpoints for the first %d of %d window rows "
++                             "(%llu MiB); the commit starts from them\n", gdn_ck_rows_, (int) T,
++                     (unsigned long long) ((nG * (uint64_t) gdn_ck_rows_ * gdn_rec_floats * 4) >> 20));
+     // ---- the device arena: the same sequence counted, then carved
+     auto carve = [&](Bump& b) {
+         tok_ = b.take<int32_t>(T); step_ = b.take<int32_t>(T * strata::kernels::kStepCount);
+@@ -1334,6 +1357,8 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         ple_key_ = b.take<float>(T * (uint64_t) strata::kernels::NG_HC_DIM); ple_val_ = b.take<float>(T * N);
+         // STRATA_VERIFY_DEFER_CPU (record_window), after everything else: the default layout is unchanged
+         if (defer_) def_parts_ = b.take<float>(T * K * N);
++        // STRATA_GDN_SPECLA (MOD_PLAN.md section 6 item 16): the window's state checkpoints, last: the layout before is unchanged
++        if (gdn_ck_rows_ > 0) gdn_ck_ = b.take<float>(nG * (uint64_t) gdn_ck_rows_ * gdn_rec_floats);
+     };
+     Bump count;
+     carve(count);
+@@ -2231,7 +2256,13 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                             (const float*) wnm->data, EPS, y_ + (size_t) first * ZV,
+                                             (int) HK, (int) HV, t - first, keep_rows ? one_ : nullptr, cs, 0);
+                     }
+-                } else
++                } else if (gdn_ck_ != nullptr)   // STRATA_GDN_SPECLA: the same call, also keeping this layer's per-row states
++                gdn_step_norm_multi(state, hb, (int) C, gate, beta, z_, (const float*) wnm->data, EPS, y_, (int) HK,
++                                    (int) HV, te, self_commit ? one_ : nullptr, cs, tb, g_qfuse() ? (void*) xq_ : nullptr,
++                                    gdn_ck_ + (size_t) gi * (size_t) gdn_ck_rows_ * ((size_t) g.ssm_state_size *
++                                                                                    g.ssm_v_heads * g.ssm_state_size),
++                                    gdn_ck_rows_);
++                else
+                 gdn_step_norm_multi(state, hb, (int) C, gate, beta, z_, (const float*) wnm->data, EPS, y_, (int) HK,
+                                     (int) HV, te, self_commit ? one_ : nullptr, cs, tb, g_qfuse() ? (void*) xq_ : nullptr);
+                 stamp(l, 6, grp);
+@@ -3774,7 +3805,18 @@ bool Verifier::capture_commit(std::string& err) {
+                     norms_ok = need(LayerView(*wt_, l), "ssm_norm.weight", err) != nullptr;
+                 }
+             if (!norms_ok) ok = false;
+-            else if (n_gdn > 0)
++            else if (n_gdn > 0 && gdn_ck_ != nullptr)   // STRATA_GDN_SPECLA: from the window's checkpoints (false: as below)
++                gdn_batched = gdn_specla_commit_layers(
++                    ss.gdn_state + (size_t) (gdn_index - ss.gdn_ord0) * gdn_floats, (int64_t) gdn_floats,
++                    (int64_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size, qkv_L_ + (size_t) gdn_index * MT * C,
++                    MT * C,
++                    gdn_ck_ + (size_t) gdn_index * (size_t) gdn_ck_rows_ *
++                                  ((size_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size),
++                    (int64_t) gdn_ck_rows_ * g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size, gdn_ck_rows_,
++                    h_L_ + (size_t) gdn_index * MT * C, MT * C, gate_L_ + (size_t) gdn_index * MT * HV,
++                    beta_L_ + (size_t) gdn_index * MT * HV, MT * HV, (int) C, (int) g.ssm_k_heads, (int) HV, (int) MT,
++                    (int) n_gdn, commit_, cs_);
++            if (norms_ok && n_gdn > 0 && !gdn_batched)
+                 gdn_batched = gdn_commit_layers(
+                     ss.gdn_state + (size_t) (gdn_index - ss.gdn_ord0) * gdn_floats, (int64_t) gdn_floats,
+                     (int64_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size, qkv_L_ + (size_t) gdn_index * MT * C,
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index d971f04cb..90e4a73de 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -298,6 +298,67 @@ __device__ __forceinline__ void gdn_step_commit_body(float* __restrict__ state,
+     for (int r = 0; r < RPG; ++r) base[r * row_stride] = s[r];
+ }
+ 
++// MOD_PLAN.md section 6 item 16 (STRATA_GDN_SPECLA): gdn_step_commit_body with the first j = min(n, n_ck) tokens taken
++// from the window's checkpoint ck[j - 1] (the state the window held after token j - 1, written by its CK kernel)
++// instead of recomputed; tokens [j, n) then run the body's loop unchanged.  Every checkpoint is the value the replay's
++// loop holds after the same token (the same per-column operations in the same order), so the state is bitwise the
++// replay's; n <= n_ck is a copy, no recurrence.
++__device__ __forceinline__ void gdn_specla_commit_body(float* __restrict__ state, const float* __restrict__ ck, int n_ck,
++                                                       const float* __restrict__ hbuf, int C,
++                                                       const float* __restrict__ gate, const float* __restrict__ beta,
++                                                       int h_k, int h_v, int n) {
++    __shared__ float sk[S];
++    __shared__ float red[RG][32];
++    const int head = blockIdx.x;
++    const int col_local = threadIdx.x;
++    const int col = blockIdx.y * 32 + col_local;
++    const int rg = threadIdx.y;
++    const int tid = rg * 32 + col_local;    // 0 .. 127
++    const int qh = head % h_k;
++    const int qk = S * h_k;
++    const int j = n < n_ck ? n : n_ck;      // >= 1: n >= 1 and n_ck >= 1
++    float s[RPG];
++    const size_t off = ((size_t) (rg * RPG) * h_v + head) * S + col;
++    float* base = state + off;
++    const float* src = ck + (size_t) (j - 1) * S * h_v * S + off;
++    const size_t row_stride = (size_t) h_v * S;
++#pragma unroll
++    for (int r = 0; r < RPG; ++r) s[r] = src[r * row_stride];
++    for (int t = j; t < n; ++t) {
++        const float* ht = hbuf + (size_t) t * C;
++        __syncthreads();
++        sk[tid] = ht[qk + qh * S + tid];
++        __syncthreads();
++        const float g = __expf(gate[(size_t) t * h_v + head]);
++        float kv = 0.0f;
++#pragma unroll
++        for (int r = 0; r < RPG; ++r) kv = fmaf(s[r], sk[rg * RPG + r], kv);
++        red[rg][col_local] = kv;
++        __syncthreads();
++        const float kv_col = red[0][col_local] + red[1][col_local] + red[2][col_local] + red[3][col_local];
++        const float delta = (ht[2 * qk + head * S + col] - g * kv_col) * beta[(size_t) t * h_v + head];
++#pragma unroll
++        for (int r = 0; r < RPG; ++r) s[r] = fmaf(g, s[r], sk[rg * RPG + r] * delta);
++    }
++#pragma unroll
++    for (int r = 0; r < RPG; ++r) base[r * row_stride] = s[r];
++}
++
++// gdn_step_commit_layers_kernel with the checkpoints: layer z's are ck + z * ck_stride
++__global__ void __launch_bounds__(32 * RG) gdn_specla_commit_layers_kernel(float* __restrict__ state, long long state_stride,
++                                                                           const float* __restrict__ ck, long long ck_stride,
++                                                                           int n_ck, const float* __restrict__ hbuf,
++                                                                           long long h_stride, int C,
++                                                                           const float* __restrict__ gate,
++                                                                           const float* __restrict__ beta, long long gb_stride,
++                                                                           int h_k, int h_v, const int32_t* __restrict__ n_keep) {
++    const int n = *n_keep;
++    if (n <= 0) return;
++    const long long z = blockIdx.z;
++    gdn_specla_commit_body(state + z * state_stride, ck + z * ck_stride, n_ck, hbuf + z * h_stride, C, gate + z * gb_stride,
++                           beta + z * gb_stride, h_k, h_v, n);
++}
++
+ // S26 (STRATA_QFUSE=1): the q8_1 image of a 32-column block, written by the warp that holds those columns with
+ // native_quantize_q8_1_kernel's quantizer (the same XOR-tree max and sum, d = amax / 127, roundf(x / d), ds = (d, sum)).
+ struct GdnQ81 { half2 ds; int8_t qs[32]; };
+@@ -316,7 +377,9 @@ __device__ __forceinline__ void gdn_q8_1_store(GdnQ81* __restrict__ xq, size_t i
+     if (idx % 32 == 0) xq[idx / 32].ds = q8_1_ds(d, sum);   // #606: clamped (the QFUSE path bypassed the finite helper)
+ }
+ 
+-template <bool ALL_OUT, bool Q>
++// MOD_PLAN.md section 6 item 16 (STRATA_GDN_SPECLA): CK = also store the state after each of the first n_ck tokens at
++// ck + t * (S * h_v * S) (the state's own layout).  The stores only read s[]: the arithmetic is the CK = false kernel's.
++template <bool ALL_OUT, bool Q, bool CK = false>
+ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __restrict__ state,
+                                                                      const float* __restrict__ hbuf, int C,
+                                                                      const float* __restrict__ gate,
+@@ -325,7 +388,8 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
+                                                                      const float* __restrict__ gamma, float eps,
+                                                                      float* __restrict__ y, int h_k, int h_v, int T,
+                                                                      const int32_t* __restrict__ n_keep, int t_out_begin,
+-                                                                     GdnQ81* __restrict__ xq, GdnGroups grp = {}) {
++                                                                     GdnQ81* __restrict__ xq, GdnGroups grp = {},
++                                                                     float* __restrict__ ck = nullptr, int n_ck = 0) {
+     if (grp.n > 0) {   // group blockIdx.y - its slot's state and its rows of the window's buffers
+         const int gi = blockIdx.y, f = grp.first[gi];
+         state = grp.state[gi];
+@@ -380,6 +444,13 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
+         if (!need_out) {
+ #pragma unroll
+             for (int r = 0; r < RPG; ++r) s[r] = fmaf(g, s[r], sk[cur][rg * RPG + r] * delta);
++            if constexpr (CK) {
++                if (t < n_ck) {
++                    float* d = ck + (size_t) t * S * h_v * S + ((size_t) (rg * RPG) * h_v + head) * S + col;
++#pragma unroll
++                    for (int r = 0; r < RPG; ++r) d[r * row_stride] = s[r];
++                }
++            }
+             continue;
+         }
+         float o = 0.0f;
+@@ -388,6 +459,13 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
+             s[r] = fmaf(g, s[r], sk[cur][rg * RPG + r] * delta);
+             o = fmaf(s[r], sq[cur][rg * RPG + r], o);
+         }
++        if constexpr (CK) {
++            if (t < n_ck) {
++                float* d = ck + (size_t) t * S * h_v * S + ((size_t) (rg * RPG) * h_v + head) * S + col;
++#pragma unroll
++                for (int r = 0; r < RPG; ++r) d[r * row_stride] = s[r];
++            }
++        }
+         red_o[rg][col] = o;
+         __syncthreads();
+         float oc = 0.0f, sq_part = 0.0f;
+@@ -425,14 +503,16 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
+ // norm kernel below has the old kernel's code shape (S x RG threads, rg 0 holding oc), which makes it bitwise equal -
+ // the 128-thread version differed from the old kernel by 1 ulp in ~7% of the outputs.
+ constexpr int GS_COLS = 32;
+-template<bool OUT>
++// CK (STRATA_GDN_SPECLA): as gdn_step_norm_multi_kernel's - the state after each of the first n_ck tokens also to ck
++template<bool OUT, bool CK = false>
+ __global__ void __launch_bounds__(GS_COLS * RG) gdn_step_split_kernel(float* __restrict__ state,
+                                                                       const float* __restrict__ hbuf, int C,
+                                                                       const float* __restrict__ gate,
+                                                                       const float* __restrict__ beta,
+                                                                       float* __restrict__ y, int h_k, int h_v, int T,
+                                                                       const int32_t* __restrict__ n_keep,
+-                                                                      int t_out_begin) {
++                                                                      int t_out_begin, float* __restrict__ ck = nullptr,
++                                                                      int n_ck = 0) {
+     __shared__ float sk[S], sq[S];
+     __shared__ float red[RG][GS_COLS];
+     const int head = blockIdx.x;
+@@ -469,6 +549,13 @@ __global__ void __launch_bounds__(GS_COLS * RG) gdn_step_split_kernel(float* __r
+             s[r] = fmaf(g, s[r], sk[rg * RPG + r] * delta);
+             o = fmaf(s[r], sq[rg * RPG + r], o);
+         }
++        if constexpr (CK) {
++            if (t < n_ck) {
++                float* d = ck + (size_t) t * S * h_v * S + ((size_t) (rg * RPG) * h_v + head) * S + col;
++#pragma unroll
++                for (int r = 0; r < RPG; ++r) d[r * row_stride] = s[r];
++            }
++        }
+         if (!OUT) continue;
+         __syncthreads();
+         red[rg][lc] = o;
+@@ -1379,6 +1466,30 @@ bool gdn_commit_layers(float* state, int64_t state_stride, int64_t conv_off, con
+     return true;
+ }
+ 
++bool gdn_specla_commit_layers(float* state, int64_t state_stride, int64_t conv_off, const float* qkv, int64_t qkv_stride,
++                              const float* ck, int64_t ck_stride, int n_ck, const float* h, int64_t h_stride,
++                              const float* gate, const float* beta, int64_t gb_stride, int conv_channels, int h_k, int h_v,
++                              int n_max, int n_layers, const int32_t* n_keep, void* stream) {
++    // the cases gdn_commit_layers leaves to the per-layer loop are left to it here too (the caller falls back)
++    static const bool per_layer = [] {
++        const char* sp = std::getenv("STRATA_GDN_SPLIT");
++        const char* cs = std::getenv("STRATA_GDN_COMMIT_SPLIT");
++        const char* dbg = std::getenv("STRATA_DBG_GDN");
++        return (sp && sp[0] == '1') || (cs && cs[0] == '0') || (dbg && dbg[0] == '1');
++    }();
++    if (per_layer || ck == nullptr || n_ck < 1 || n_layers <= 0 || n_layers > 65535 || n_max < 1 || n_max > kVerifyLongT ||
++        n_keep == nullptr || h_v <= 0 || h_k <= 0 || h_v % h_k != 0)
++        return false;
++    cudaStream_t st = (cudaStream_t) stream;
++    gdn_conv_commit_layers_kernel<<<dim3((unsigned) ((conv_channels + 255) / 256), (unsigned) n_layers), 256, 0, st>>>(
++        state + conv_off, (long long) state_stride, qkv, (long long) qkv_stride, conv_channels, n_keep);
++    gdn_specla_commit_layers_kernel<<<dim3((unsigned) h_v, 4u, (unsigned) n_layers), dim3(32, RG), 0, st>>>(
++        state, (long long) state_stride, ck, (long long) ck_stride, n_ck, h, (long long) h_stride, conv_channels, gate, beta,
++        (long long) gb_stride, h_k, h_v, n_keep);
++    check("gdn_specla_commit_layers");
++    return true;
++}
++
+ // BW-DENSE STRATA_SMALL_UNR bit 1: see gdn_ab_body (bw_dense_defaults.hpp: on for a 12.0 card, else off; the variable wins)
+ static int gdn_ab_fast() {
+     static int per_dev[64];   // 0 unknown, else bit + 1
+@@ -1446,7 +1557,7 @@ void gdn_step_norm_groups(const GdnGroups& groups, const float* h, int conv_chan
+ 
+ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const float* gate, const float* beta,
+                          const float* z, const float* gamma, float eps, float* y, int h_k, int h_v, int n_tok,
+-                         const int32_t* n_keep, void* stream, int t_out_begin, void* xq_out) {
++                         const int32_t* n_keep, void* stream, int t_out_begin, void* xq_out, float* ck, int n_ck) {
+     GdnQ81* const xq = static_cast<GdnQ81*>(xq_out);   // S26: non-null = also the outputs' q8_1 (STRATA_QFUSE)
+     // n_tok: up to kVerifyLongT (a long window's second token group replays the state from its first token); the
+     // default kernels loop over the tokens, the STRATA_GDN_SPLIT ones hold kVerifyMaxT per thread
+@@ -1468,6 +1579,10 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const
+                 gdn_state_replay_kernel<kVerifyNarrowT><<<grid, block, 0, (cudaStream_t) stream>>>(
+                     state, h, conv_channels, gate, beta, h_k, h_v, n_tok, n_keep);
+         } else {
++            if (ck != nullptr && n_ck > 0)   // STRATA_GDN_SPECLA: the same kernel, also keeping the per-token states
++                gdn_step_split_kernel<true, true><<<grid, block, 0, (cudaStream_t) stream>>>(
++                    state, h, conv_channels, gate, beta, y, h_k, h_v, n_tok, n_keep, t_out_begin, ck, n_ck);
++            else
+             gdn_step_split_kernel<true><<<grid, block, 0, (cudaStream_t) stream>>>(
+                 state, h, conv_channels, gate, beta, y, h_k, h_v, n_tok, n_keep, t_out_begin);
+             const dim3 ng((unsigned) h_v, (unsigned) (n_tok - t_out_begin));
+@@ -1497,6 +1612,26 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const
+     }
+     const dim3 g1((unsigned) h_v), b1(S, RG);
+     const bool all_out = n_keep == nullptr && t_out_begin <= 0;
++    if (ck != nullptr && n_ck > 0) {   // STRATA_GDN_SPECLA: the kernel below with CK, the per-token states also kept
++        const GdnGroups no_groups{};
++        if (xq && t_out_begin < n_tok) {
++            if (all_out) gdn_step_norm_multi_kernel<true, true, true><<<g1, b1, 0, (cudaStream_t) stream>>>(
++                state, h, conv_channels, gate, beta, z, gamma, eps, y, h_k, h_v, n_tok, nullptr, 0, xq, no_groups, ck, n_ck);
++            else gdn_step_norm_multi_kernel<false, true, true><<<g1, b1, 0, (cudaStream_t) stream>>>(
++                state, h, conv_channels, gate, beta, z, gamma, eps, y, h_k, h_v, n_tok, n_keep, t_out_begin, xq, no_groups,
++                ck, n_ck);
++        } else if (all_out) {
++            gdn_step_norm_multi_kernel<true, false, true><<<g1, b1, 0, (cudaStream_t) stream>>>(
++                state, h, conv_channels, gate, beta, z, gamma, eps, y, h_k, h_v, n_tok, nullptr, 0, nullptr, no_groups, ck,
++                n_ck);
++        } else {
++            gdn_step_norm_multi_kernel<false, false, true><<<g1, b1, 0, (cudaStream_t) stream>>>(
++                state, h, conv_channels, gate, beta, z, gamma, eps, y, h_k, h_v, n_tok, n_keep, t_out_begin, nullptr,
++                no_groups, ck, n_ck);
++        }
++        check("gdn_step_norm_multi (specla)");
++        return;
++    }
+     if (xq && t_out_begin < n_tok) {
+         if (all_out) gdn_step_norm_multi_kernel<true, true><<<g1, b1, 0, (cudaStream_t) stream>>>(
+             state, h, conv_channels, gate, beta, z, gamma, eps, y, h_k, h_v, n_tok, nullptr, 0, xq);
+diff --git a/src/kernels/gdn_parity.cpp b/src/kernels/gdn_parity.cpp
+index b672300f1..88d765ca5 100644
+--- a/src/kernels/gdn_parity.cpp
++++ b/src/kernels/gdn_parity.cpp
+@@ -619,6 +619,129 @@ int main(int argc, char** argv) {
+         bad += lb_bad;
+     }
+ 
++    // ================= 7. STRATA_GDN_SPECLA (MOD_PLAN.md section 6 item 16): the accepted state without the replay =========
++    // A window (gdn_step_norm_multi, n_keep null) over Tw random rows with checkpoints, then for every accept count
++    // nk = 1..Tw: (a) checkpoint nk - 1 == the replay's state after nk rows (gdn_conv_commit + gdn_step_norm_multi with
++    // n_keep, the per-layer commit - whichever kernel the environment picks), (b) gdn_specla_commit_layers from the
++    // checkpoints == that replay on the whole arena (states and conv histories), (c) the window's outputs and its
++    // (untouched) state are the bytes the same window writes without checkpoints.  Random windows, accept counts and
++    // checkpoint counts (every row, and a cap below the window so the commit replays the rows past it); memcmp only.
++    {
++        const int qk = S * h_k, C = 2 * qk + S * h_v, vd = S * h_v, L = 3, MT = strata::kernels::kVerifyMaxT;
++        const int64_t rec = (int64_t) S * h_v * S, conv_off = rec, stride = conv_off + (int64_t) C * 3;
++        const float eps = 1e-6f;
++        std::vector<float> gm((size_t) S);
++        for (auto& x : gm) x = 1.0f + 0.1f * gauss(rng);
++        float *d_a = nullptr, *d_b = nullptr, *d_h = nullptr, *d_qkv = nullptr, *d_g = nullptr, *d_bt = nullptr,
++              *d_z = nullptr, *d_y = nullptr, *d_y0 = nullptr, *d_yd = nullptr, *d_gm = nullptr, *d_ck = nullptr;
++        int32_t* d_nk = nullptr;
++        check(cudaMalloc(&d_a, (size_t) stride * L * 4), "sa"); check(cudaMalloc(&d_b, (size_t) stride * L * 4), "sb");
++        check(cudaMalloc(&d_h, (size_t) L * MT * C * 4), "sh"); check(cudaMalloc(&d_qkv, (size_t) L * MT * C * 4), "sq");
++        check(cudaMalloc(&d_g, (size_t) L * MT * h_v * 4), "sg"); check(cudaMalloc(&d_bt, (size_t) L * MT * h_v * 4), "sbt");
++        check(cudaMalloc(&d_z, (size_t) MT * vd * 4), "sz"); check(cudaMalloc(&d_y, (size_t) MT * vd * 4), "sy");
++        check(cudaMalloc(&d_y0, (size_t) MT * vd * 4), "sy0"); check(cudaMalloc(&d_yd, (size_t) MT * vd * 4), "syd");
++        check(cudaMalloc(&d_gm, gm.size() * 4), "sgm"); check(cudaMalloc(&d_nk, 4), "snk");
++        check(cudaMalloc(&d_ck, (size_t) L * MT * rec * 4), "sck");
++        check(cudaMemcpy(d_gm, gm.data(), gm.size() * 4, cudaMemcpyHostToDevice), "scm");
++        int sp_bad = 0, sp_n = 0, ck_n = 0;
++        bool launched = true;
++        const int trials = 6;
++        for (int trial = 0; trial < trials; ++trial) {
++            const int Tw = 1 + (int) (rng() % (unsigned) MT);   // the window's rows
++            // the checkpoint count: every row (=1), or a cap below the window (=N), as g_gdn_specla_rows gives
++            const int n_ck = (trial % 2 == 0 || Tw == 1) ? Tw : 1 + (int) (rng() % (unsigned) (Tw - 1));
++            std::vector<float> st0((size_t) (stride * L)), hb((size_t) L * MT * C), qkv((size_t) L * MT * C),
++                gt((size_t) L * MT * h_v), bt((size_t) L * MT * h_v), z((size_t) MT * vd);
++            for (auto& x : st0) x = gauss(rng) * 0.1f;
++            for (auto& x : hb) x = gauss(rng) * 0.1f;
++            for (auto& x : qkv) x = gauss(rng);
++            for (auto& x : gt) x = -(0.5f + (float) (rng() % 100) / 50.0f);
++            for (auto& x : bt) x = (float) (rng() % 100) / 100.0f;
++            for (auto& x : z) x = gauss(rng);
++            check(cudaMemcpy(d_h, hb.data(), hb.size() * 4, cudaMemcpyHostToDevice), "sch");
++            check(cudaMemcpy(d_qkv, qkv.data(), qkv.size() * 4, cudaMemcpyHostToDevice), "scq");
++            check(cudaMemcpy(d_g, gt.data(), gt.size() * 4, cudaMemcpyHostToDevice), "scg");
++            check(cudaMemcpy(d_bt, bt.data(), bt.size() * 4, cudaMemcpyHostToDevice), "scb");
++            check(cudaMemcpy(d_z, z.data(), z.size() * 4, cudaMemcpyHostToDevice), "scz");
++            check(cudaMemcpy(d_a, st0.data(), st0.size() * 4, cudaMemcpyHostToDevice), "sca");
++            check(cudaMemset(d_ck, 0x7f, (size_t) L * MT * rec * 4), "sck0");
++            // the windows, with and without checkpoints; (c) outputs and state the same bytes
++            bool c_ok = true;
++            for (int l = 0; l < L; ++l) {
++                float* stl = d_a + (size_t) l * stride;
++                const float* hl = d_h + (size_t) l * MT * C;
++                const float* gl = d_g + (size_t) l * MT * h_v;
++                const float* bl = d_bt + (size_t) l * MT * h_v;
++                strata::kernels::gdn_step_norm_multi(stl, hl, C, gl, bl, d_z, d_gm, eps, d_y0, h_k, h_v, Tw, nullptr, nullptr, 0);
++                strata::kernels::gdn_step_norm_multi(stl, hl, C, gl, bl, d_z, d_gm, eps, d_y, h_k, h_v, Tw, nullptr, nullptr, 0,
++                                                     nullptr, d_ck + (size_t) l * MT * rec, n_ck);
++                check(cudaDeviceSynchronize(), "swin");
++                std::vector<float> y((size_t) Tw * vd), y0(y.size());
++                check(cudaMemcpy(y.data(), d_y, y.size() * 4, cudaMemcpyDeviceToHost), "sdy");
++                check(cudaMemcpy(y0.data(), d_y0, y0.size() * 4, cudaMemcpyDeviceToHost), "sdy0");
++                if (std::memcmp(y.data(), y0.data(), y.size() * 4) != 0) c_ok = false;
++            }
++            {
++                std::vector<float> a(st0.size());
++                check(cudaMemcpy(a.data(), d_a, a.size() * 4, cudaMemcpyDeviceToHost), "sda0");
++                if (std::memcmp(a.data(), st0.data(), a.size() * 4) != 0) c_ok = false;
++            }
++            ++sp_n;
++            if (!c_ok) {
++                std::printf("    *** specla trial %d (Tw=%d, n_ck=%d): the window with checkpoints wrote other outputs or state ***\n",
++                            trial, Tw, n_ck);
++                ++sp_bad;
++            }
++            std::vector<float> ck((size_t) L * MT * rec);
++            check(cudaMemcpy(ck.data(), d_ck, ck.size() * 4, cudaMemcpyDeviceToHost), "sdck");
++            for (int nk = 1; nk <= Tw; ++nk) {
++                check(cudaMemcpy(d_nk, &nk, 4, cudaMemcpyHostToDevice), "snk1");
++                check(cudaMemcpy(d_a, st0.data(), st0.size() * 4, cudaMemcpyHostToDevice), "sca1");
++                check(cudaMemcpy(d_b, st0.data(), st0.size() * 4, cudaMemcpyHostToDevice), "scb1");
++                for (int l = 0; l < L; ++l) {   // the replay: the per-layer commit
++                    float* stl = d_a + (size_t) l * stride;
++                    strata::kernels::gdn_conv_commit(stl + conv_off, d_qkv + (size_t) l * MT * C, C, d_nk, nullptr);
++                    strata::kernels::gdn_step_norm_multi(stl, d_h + (size_t) l * MT * C, C, d_g + (size_t) l * MT * h_v,
++                                                         d_bt + (size_t) l * MT * h_v, d_z, d_gm, eps, d_yd, h_k, h_v, MT,
++                                                         d_nk, nullptr, MT);
++                }
++                if (launched)
++                    launched = strata::kernels::gdn_specla_commit_layers(
++                        d_b, stride, conv_off, d_qkv, (int64_t) MT * C, d_ck, (int64_t) MT * rec, n_ck, d_h, (int64_t) MT * C,
++                        d_g, d_bt, (int64_t) MT * h_v, C, h_k, h_v, MT, L, d_nk, nullptr);
++                check(cudaDeviceSynchronize(), "ssync");
++                std::vector<float> a(st0.size()), b(st0.size());
++                check(cudaMemcpy(a.data(), d_a, a.size() * 4, cudaMemcpyDeviceToHost), "sda");
++                check(cudaMemcpy(b.data(), d_b, b.size() * 4, cudaMemcpyDeviceToHost), "sdb");
++                if (nk <= n_ck) {   // (a) the checkpoint is the replay's state
++                    bool a_ok = true;
++                    for (int l = 0; l < L && a_ok; ++l)
++                        a_ok = std::memcmp(&ck[(size_t) l * MT * rec + (size_t) (nk - 1) * rec], &a[(size_t) l * stride],
++                                           (size_t) rec * 4) == 0;
++                    ++ck_n;
++                    if (!a_ok) {
++                        std::printf("    *** specla trial %d (Tw=%d): checkpoint %d differs from the replay's state after %d rows ***\n",
++                                    trial, Tw, nk - 1, nk);
++                        ++sp_bad;
++                    }
++                }
++                if (launched) {   // (b) the commit from the checkpoints is the replay
++                    ++sp_n;
++                    if (std::memcmp(a.data(), b.data(), a.size() * 4) != 0 || std::memcmp(a.data(), st0.data(), a.size() * 4) == 0) {
++                        std::printf("    *** specla trial %d (Tw=%d, n_ck=%d) n_keep=%d: the commit differs from the replay (or wrote nothing) ***\n",
++                                    trial, Tw, n_ck, nk);
++                        ++sp_bad;
++                    }
++                }
++            }
++        }
++        cudaFree(d_a); cudaFree(d_b); cudaFree(d_h); cudaFree(d_qkv); cudaFree(d_g); cudaFree(d_bt); cudaFree(d_z);
++        cudaFree(d_y); cudaFree(d_y0); cudaFree(d_yd); cudaFree(d_gm); cudaFree(d_nk); cudaFree(d_ck);
++        std::printf("  %-42s %s (%d cases, %d checkpoints%s)\n", "STRATA_GDN_SPECLA == replay", sp_bad ? "*** NO ***" : "bitwise",
++                    sp_n, ck_n, launched ? "" : "; commit skipped: the per-layer commit is not the state-only kernel here");
++        bad += sp_bad;
++    }
++
+     std::printf("\ngdn: %d failures\n", bad);
+     if (bad) return 1;
+     if (selftest) std::printf("gdn_parity OK\n");
+diff --git a/sycl/src/kernels/cuda/verify_kernels.dp.cpp b/sycl/src/kernels/cuda/verify_kernels.dp.cpp
+index 3de7485bd..366dc57db 100644
+--- a/sycl/src/kernels/cuda/verify_kernels.dp.cpp
++++ b/sycl/src/kernels/cuda/verify_kernels.dp.cpp
+@@ -1885,7 +1885,8 @@ void gdn_step_norm_groups(const GdnGroups& groups, const float* h, int conv_chan
+ 
+ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const float* gate, const float* beta,
+                          const float* z, const float* gamma, float eps, float* y, int h_k, int h_v, int n_tok,
+-                         const int32_t* n_keep, void* stream, int t_out_begin, void* xq_out) {
++                         const int32_t* n_keep, void* stream, int t_out_begin, void* xq_out, float* ck, int n_ck) {
++    (void) ck; (void) n_ck;   // STRATA_GDN_SPECLA (MOD_PLAN.md section 6 item 16): CUDA / HIP only; the SYCL verify never passes them
+     GdnQ81* const xq = static_cast<GdnQ81*>(xq_out);   // S26: non-null = also the outputs' q8_1 (STRATA_QFUSE)
+     if (!state || !h || !gate || !beta || !z || !gamma || !y || h_k <= 0 || h_v % h_k || n_tok < 1 ||
+         n_tok > kVerifyMaxT) {

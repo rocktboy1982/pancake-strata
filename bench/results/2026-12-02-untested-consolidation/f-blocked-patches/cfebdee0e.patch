@@ -1,0 +1,459 @@
+From cfebdee0eef6ed5e8a28d756b06a91138e2cbbb4 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:44:51 +0200
+Subject: [PATCH] [Engine] STRATA_DALI: per-layer per-step CPU/GPU expert split
+ (opt-in)
+
+MOD_PLAN.md section 6 item 13 (LEADS.md: DALI). With STRATA_DALI=1 and a PCIe
+share in place (--pcie-frac > 0 or the auto share), each verify layer-step picks
+WHICH missed experts the GPU reads over PCIe from per-layer cost fits (DaliModel):
+pool ms vs CPU rows and GPU ms vs PCIe experts, least squares with forgetting,
+fed from the stamps and pool times STRATA_PCIE_BALANCE already measures
+(Verifier::set_dali shares its stamp buffer). Greedy: most rows first, each to the
+side that finishes earlier. Reuses kind 1 / PCIe groups / flag B unchanged; the
+static share stays until a layer's fits have data. STRATA_DALI_EVERY=N (or 64
+under STRATA_TRACE) logs a per-layer split summary. Unset: no code path changes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/expert_source.hpp | 121 ++++++++++++++++++++++++++
+ include/strata/core/verify.hpp        |   6 ++
+ src/core/conversation_disk_env.def    |   2 +
+ src/core/expert_source.cpp            |  65 +++++++++++++-
+ src/core/verify.cpp                   |  29 ++++--
+ src/program/generate.cpp              |  33 +++++++
+ 6 files changed, 248 insertions(+), 8 deletions(-)
+
+diff --git a/include/strata/core/expert_source.hpp b/include/strata/core/expert_source.hpp
+index 1cc37908c..9022f29cb 100644
+--- a/include/strata/core/expert_source.hpp
++++ b/include/strata/core/expert_source.hpp
+@@ -418,6 +418,7 @@ struct GpuPlanSink {
+     /// holds the arena's device alias.
+     int pcie_mode = 0;
+     int32_t cpu_jobs = 0;   ///< host only: the distinct experts the pool computes for the layer just published
++    int32_t cpu_rows = 0;   ///< host only, STRATA_DALI: the (token, expert) entries the pool computes for that layer
+     /// STRATA_VERIFY_DEFER_CPU_BELOW (verify.cpp): the group's routing weights as the doorbell published them (entry
+     /// token * k + j).  With `partial` set and heavy > 0 the pool computes the experts of the CPU entries whose weight is
+     /// >= heavy first and calls partial(ctx) before the others.  Null / 0: one pass, as always.
+@@ -534,6 +535,125 @@ struct PcieModel {
+     }
+ };
+ 
++/// MOD_PLAN.md section 6 item 13, STRATA_DALI=1 (opt-in, policy only; LEADS.md: DALI): per layer and per step, WHICH of
++/// the layer's missed experts the GPU reads over PCIe and which the CPU pool computes, from a cost model updated online -
++/// instead of the static share (the last pcie_num/256 of the misses in routing order) or STRATA_PCIE_BALANCE's single
++/// count fit (PcieModel: one fit for all layers, a count, not a set; costs per expert, not per row).  Per layer, two
++/// lines fitted by least squares with exponential forgetting (EWMA-weighted moments): the pool's time against the CPU
++/// rows it computes (token, expert entries), and the GPU's time (plan arrival to the wait for the CPU's rows, the same
++/// stamps PcieModel reads) against the PCIe experts it reads.  Each step the misses go, most rows first, to the side
++/// that finishes earlier with it (greedy earliest finish), so both sides end together.  The PCIe machinery is the
++/// static share's (kind 1, the PCIe groups, flag B); only the set and its size change.  Until a layer's two fits have
++/// data the static share stays, with an occasional single PCIe expert so the GPU fit gets samples.
++struct DaliModel {
++    bool on = false;
++    int every = 0;            ///< STRATA_DALI_EVERY: a summary line every N windows (0: none)
++    struct Fit {              ///< y = b0 + b1 x, moments with forgetting
++        double s1 = 0, sx = 0, sxx = 0, sy = 0, sxy = 0;
++        int32_t n = 0, nx = 0;   ///< samples, and samples with x > 0 (both saturate)
++        void add(double x, double y) {
++            constexpr double lam = 0.95;   // ~20 samples' memory per layer: a few windows
++            s1 = lam * s1 + 1.0;
++            sx = lam * sx + x;
++            sxx = lam * sxx + x * x;
++            sy = lam * sy + y;
++            sxy = lam * sxy + x * y;
++            if (n < 1000000) ++n;
++            if (x > 0 && nx < 1000000) ++nx;
++        }
++        /// false until it has data; a negative slope or a flat x falls back to the line through the origin
++        bool line(double& b0, double& b1) const {
++            if (n < 4 || nx < 2 || sxx <= 0.0) return false;
++            const double det = s1 * sxx - sx * sx;
++            if (det > 1e-6 * s1 * sxx) {
++                b1 = (s1 * sxy - sx * sy) / det;
++                b0 = (sy - b1 * sx) / s1;
++                if (b1 > 0.0 && b0 >= 0.0) return true;
++            }
++            b0 = 0.0;
++            b1 = sxy / sxx;
++            return b1 > 0.0;
++        }
++    };
++    std::vector<Fit> cpu, gpu;                 ///< per layer: ms against CPU rows / against PCIe experts
++    std::vector<double> sum_cpu, sum_gpu;      ///< per layer since the last summary: missed experts on each side
++    std::vector<int64_t> steps, steps_dali;    ///< ... the steps, and those the model decided
++    uint32_t explore = 0;
++    int64_t windows = 0;
++    void size_to(int64_t layers) {
++        if (layers <= (int64_t) cpu.size()) return;
++        cpu.resize((size_t) layers);
++        gpu.resize((size_t) layers);
++        sum_cpu.resize((size_t) layers, 0.0);
++        sum_gpu.resize((size_t) layers, 0.0);
++        steps.resize((size_t) layers, 0);
++        steps_dali.resize((size_t) layers, 0);
++    }
++    /// One (layer, token group) step of a window: the pool's `pool_ms` with `cpu_rows` CPU rows, the GPU's `gpu_ms`
++    /// with `n_p` PCIe experts.
++    void sample(int64_t l, int cpu_rows, int n_p, double pool_ms, double gpu_ms) {
++        if (l < 0) return;
++        size_to(l + 1);
++        cpu[(size_t) l].add((double) cpu_rows, pool_ms);
++        gpu[(size_t) l].add((double) n_p, gpu_ms);
++    }
++    /// The step's split: `nm` misses with `rows[j]` rows each; `can_gpu[j]` (its blob is pinned) may go to the GPU, at
++    /// most `cap` of them.  Sets gpu_out[j]; returns the GPU count, or -1 while the layer's fits have no data (the
++    /// caller keeps the static share).
++    int assign(int64_t l, int nm, const int* rows, const bool* can_gpu, int cap, bool* gpu_out) {
++        if (l < 0 || l >= (int64_t) cpu.size()) return -1;
++        double c0 = 0, c1 = 0, g0 = 0, g1 = 0;
++        if (!cpu[(size_t) l].line(c0, c1) || !gpu[(size_t) l].line(g0, g1)) return -1;
++        int ord[64];
++        const int no = nm < 64 ? nm : 64;
++        for (int j = 0; j < nm; ++j) gpu_out[j] = false;
++        for (int j = 0; j < no; ++j) ord[j] = j;
++        std::stable_sort(ord, ord + no, [&](int a, int b) { return rows[a] > rows[b]; });
++        double tc = c0, tg = g0;
++        int ng = 0, ne = 0;
++        for (int i = 0; i < no; ++i) {
++            const int j = ord[i];
++            const double fc = tc + c1 * (double) rows[j], fg = tg + g1;
++            ne += can_gpu[j] ? 1 : 0;
++            if (can_gpu[j] && ng < cap && fg < fc) {
++                gpu_out[j] = true;
++                tg = fg;
++                ++ng;
++            } else {
++                tc = fc;
++            }
++        }
++        // every 32nd step that keeps all on one side moves one across, so neither fit goes stale
++        if (no >= 1 && ne >= 1 && (ng == 0 || ng == no) && (++explore & 31u) == 0) {
++            if (ng == 0) {
++                for (int i = 0; i < no; ++i)
++                    if (can_gpu[ord[i]] && cap > 0) { gpu_out[ord[i]] = true; ng = 1; break; }
++            } else if (no >= 2) {
++                gpu_out[ord[no - 1]] = false;   // the fewest rows back to the pool
++                --ng;
++            }
++        }
++        return ng;
++    }
++    /// While a layer's fits have no data: the static count `m`, but every 16th step of 1+ misses with m == 0 reads one
++    /// over PCIe so the GPU fit gets samples.
++    int boot(int m, int nmiss) {
++        if (m == 0 && nmiss >= 1 && (++explore & 15u) == 0) return 1;
++        return m;
++    }
++    void note(int64_t l, int n_cpu, int n_gpu, bool decided) {
++        if (l < 0) return;
++        size_to(l + 1);
++        sum_cpu[(size_t) l] += n_cpu;
++        sum_gpu[(size_t) l] += n_gpu;
++        ++steps[(size_t) l];
++        steps_dali[(size_t) l] += decided ? 1 : 0;
++    }
++    /// After a window: true when a summary is due (summary() then resets the per-layer sums).
++    bool window_done() { ++windows; return every > 0 && windows % every == 0; }
++    std::string summary();   ///< one line: per layer "l:cpu/gpu" average misses a step, and the model's share of steps
++};
++
+ /// The adapter's own state.  One per session, reused every layer so the token path allocates nothing (P2.T10).
+ struct ForesightSwap;
+ 
+@@ -663,6 +783,7 @@ struct ExpertDispatch {
+     std::vector<int32_t> trace_kind;
+     int pcie_num = 0;
+     PcieModel pcie_model;          ///< Verifier::set_pcie_balance: the PCIe count from measured costs
++    DaliModel dali;                ///< Verifier::set_dali (STRATA_DALI): the per-layer CPU/PCIe split from measured costs
+     int64_t pcie_experts = 0;      ///< distinct experts the GPU read over PCIe in verify windows
+     /// #588: routed (token, expert) entries the GPU computed from outside its cache in verify windows: read over PCIe
+     /// (--pcie-frac, kind 1) or on another GPU (kind 2).  In neither cache_hits nor cache_refused.
+diff --git a/include/strata/core/verify.hpp b/include/strata/core/verify.hpp
+index ada2a8f70..185437012 100644
+--- a/include/strata/core/verify.hpp
++++ b/include/strata/core/verify.hpp
+@@ -476,6 +476,10 @@ public:
+         if (bal_ != nullptr && m_bal_ != nullptr) bal_->on = !paused;
+     }
+     bool pcie_balance_on() const { return bal_ != nullptr && m_bal_ != nullptr; }
++    /// MOD_PLAN.md section 6 item 13, STRATA_DALI: the same stamps and pool times as set_pcie_balance (they are captured
++    /// for either), fed per layer into *model (DaliModel::sample) after each window; the dispatch then picks WHICH misses
++    /// go over PCIe.  One GPU, no batch slots.  Set before `init`.  Does not switch PcieModel on.
++    void set_dali(DaliModel* model) { dali_ = model; }
+ 
+     double ms_wait = 0, ms_pool = 0, ms_host = 0, ms_commit = 0;
+     int64_t windows = 0;
+@@ -768,6 +772,8 @@ private:
+     std::vector<int32_t> bal_nc_, bal_np_;
+     std::vector<char> bal_ok_;
+     PcieModel* bal_ = nullptr;
++    DaliModel* dali_ = nullptr;   ///< set_dali (STRATA_DALI)
++    std::vector<int32_t> bal_nr_;   ///< set_dali: each step's CPU rows (GpuPlanSink::cpu_rows)
+     bool bal_paused_ = false;
+     void pcie_balance_window(int64_t steps, int G);
+     bool pcie_off_ = false;                                       // no PCIe share ever (--pcie-frac 0)
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 9f33b6eb1..24e0cd0ff 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -361,6 +361,7 @@ STRATA_ENV("STRATA_CONV_WORKSET_TOKENS", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_COPY_HIP_PRIO", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_CPU_IQ_ALL_EXACT1", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_CVEC_FUSE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_DALI", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_DEC_BATCH", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DENSE_F32", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DEQUANT_SIDE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+@@ -863,6 +864,7 @@ STRATA_ENV("STRATA_CONVERSATION_DISK_MIN_TOKENS", Inert, "io/memory/limits/paths
+ STRATA_ENV("STRATA_CPU_STATS", Inert, "strata-poly engine: own disk key")
+ STRATA_ENV("STRATA_CRASH_BT", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_CVEC_FUSE_CHECK", Inert, "diagnostic/test hook")
++STRATA_ENV("STRATA_DALI_EVERY", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_DBG_CPU_GATE", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_DBG_FEAT", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_DBG_FEAT_LAYERS", Inert, "diagnostic/test hook")
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 1aff9bc8f..317ff089c 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -5113,6 +5113,39 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
+         // pinned (the fetch below checks), else it stays a CPU miss exactly as before.  Read once.
+         static const bool pcie_min1 = [] { const char* v = std::getenv("STRATA_PCIE_MIN1"); return v && std::atoi(v) != 0; }();
+         if (pcie_min1 && pcie_ok && m < 1 && nmiss >= 2) m = 1;
++        // MOD_PLAN.md section 6 item 13, STRATA_DALI=1 (opt-in; LEADS.md: DALI): WHICH misses the GPU reads over PCIe,
++        // from the layer's fitted costs (DaliModel::assign: most rows first, each to the side that finishes earlier).
++        // Only where the static share runs (pcie_num > 0: --pcie-frac or the auto share).  Until the layer's fits have
++        // data the count above stays (DaliModel::boot).  Unset: none of this runs.
++        bool dpick[kMaxWindowEntries];
++        int dali_m = -1;
++        const bool dali_on = d.dali.on && pcie_ok && d.pcie_num > 0;
++        if (dali_on && nmiss >= 1) {
++            int mq[kMaxWindowEntries], mrows[kMaxWindowEntries], nm = 0;
++            bool mcan[kMaxWindowEntries], mgpu[kMaxWindowEntries];
++            for (int q = 0; q < nd; ++q) {
++                dpick[q] = false;
++                const int32_t e = ids[distinct[q]];
++                if (skip_d[q] || e < 0 || e >= d.n_expert ||
++                    d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0 ||
++                    (d.peer != nullptr && d.peer->has(d.layers, e)) || helper_holds(e))
++                    continue;   // not a miss of this plan (as nmiss counts them)
++                int r = 0;
++                for (int64_t i = distinct[q]; i >= 0; i = next_of[i]) ++r;
++                mq[nm] = q;
++                mrows[nm] = r;
++                mcan[nm] = d.src->pinned(d.layers, e);   // an unpinned blob cannot be read over PCIe (as below)
++                ++nm;
++            }
++            const int dcap = (int) std::min<int64_t>(d.plan->staging_cap, 64);
++            dali_m = d.dali.assign(d.layers, nm, mrows, mcan, dcap, mgpu);
++            if (dali_m >= 0) {
++                for (int j = 0; j < nm; ++j) dpick[mq[j]] = mgpu[j];
++                m = dali_m;
++            } else {
++                m = d.dali.boot(m, nmiss);
++            }
++        }
+         int miss_rank = 0, groups = 0, entries = 0, fetches = 0;
+         GpuPlanSink& P = *d.plan;
+         const uint8_t* dma_src[64];
+@@ -5158,7 +5191,8 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
+                     kd = 0;                        // Foresight: a landed swap-space slot holds it - a GPU group like a hit
+                 } else {
+                     if (d.fs != nullptr) d.fs->note_miss(d.src, d.layers, e);
+-                    if ((fetch_on ? pick[q] : miss_rank >= nmiss - m) && fetches < P.staging_cap && fetches < 64) {
++                    if ((dali_m >= 0 ? dpick[q] : fetch_on ? pick[q] : miss_rank >= nmiss - m) && fetches < P.staging_cap &&
++                        fetches < 64) {
+                         const uint8_t* src = d.src->pinned(d.layers, e) ? d.src->blob(d.layers, e) : nullptr;
+                         if (src != nullptr) {
+                             kd = 1;
+@@ -5242,6 +5276,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
+         P.counts[0] = groups;
+         P.counts[1] = entries;
+         P.counts[2] = fetches;
++        if (dali_on) d.dali.note(d.layers, nmiss - fetches, fetches, dali_m >= 0);   // STRATA_DALI's summary
+         std::atomic_thread_fence(std::memory_order_seq_cst);
+         pt("publish", fetches);
+         if (P.publish) P.publish(P.ctx);
+@@ -5529,6 +5564,11 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
+     }
+     const auto c3 = std::chrono::steady_clock::now();
+     if (d.plan != nullptr) d.plan->cpu_jobs = njobs;
++    if (d.plan != nullptr && d.dali.on) {   // STRATA_DALI: the pool's rows, for the per-layer CPU fit (Verifier::set_dali)
++        int32_t rows = 0;
++        for (int64_t i = 0; i < n; ++i) rows += kind[i] == -1 ? 1 : 0;
++        d.plan->cpu_rows = rows;
++    }
+     pt("run", njobs);
+     auto run_jobs = [&](ExpertJobMulti* jobs, int nj) {
+         if (nj <= 0 || npend != 0) return;   // a cold layer's batches ran in the loop above
+@@ -7153,4 +7193,27 @@ ForesightSwap* foresight_swap_from_env(int64_t layers, int64_t experts, const st
+     return f;
+ }
+ 
++// STRATA_DALI (MOD_PLAN.md section 6 item 13): the periodic summary - per layer the average missed experts a step on the
++// CPU pool / over PCIe since the last summary, then the share of steps the fitted model decided (the rest: the static
++// share while a layer's fits had no data).  Resets the sums.
++std::string DaliModel::summary() {
++    std::string s;
++    int64_t all = 0, dec = 0;
++    char buf[96];
++    for (size_t l = 0; l < steps.size(); ++l) {
++        if (steps[l] <= 0) continue;
++        std::snprintf(buf, sizeof buf, " %zu:%.2f/%.2f", l, sum_cpu[l] / (double) steps[l], sum_gpu[l] / (double) steps[l]);
++        s += buf;
++        all += steps[l];
++        dec += steps_dali[l];
++        sum_cpu[l] = 0.0;
++        sum_gpu[l] = 0.0;
++        steps[l] = 0;
++        steps_dali[l] = 0;
++    }
++    std::snprintf(buf, sizeof buf, " | model decided %.0f%% of %lld steps", all > 0 ? 100.0 * (double) dec / (double) all : 0.0,
++                  (long long) all);
++    return "layer:cpu/pcie misses a step" + s + buf;
++}
++
+ }  // namespace strata::core
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 59d351d91..2352bb01f 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -1240,7 +1240,7 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         }
+         tap_on_ = true;
+     }
+-    if (bal_ != nullptr) {   // set_pcie_balance: four stamp words per (layer, group)
++    if (bal_ != nullptr || dali_ != nullptr) {   // set_pcie_balance / set_dali: four stamp words per (layer, group)
+         if (!mapped((size_t) g.n_layers * 2 * 4 * 8, (void**) &h_bal_, (void**) &m_bal_)) {
+             err = "verify: mapped balance stamps allocation failed";
+             return false;
+@@ -1249,7 +1249,12 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         bal_nc_.assign((size_t) g.n_layers * 2, 0);
+         bal_np_.assign((size_t) g.n_layers * 2, 0);
+         bal_ok_.assign((size_t) g.n_layers * 2, 0);
+-        bal_->on = true;
++        if (dali_ != nullptr) {   // MOD_PLAN.md section 6 item 13, STRATA_DALI
++            bal_nr_.assign((size_t) g.n_layers * 2, 0);
++            dali_->size_to(g.n_layers);
++            dali_->on = true;
++        }
++        if (bal_ != nullptr) bal_->on = true;
+     }
+     // the GPU plan: counts(4) | start(cap+1) | dst(cap) | tok(cap) | pad | ptr(cap u64) | ptr2(cap u64) | start2(cap+1)
+     // | pad | dst2(kStagingBlobs u64)
+@@ -3016,7 +3021,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 if (g_copy256)
+                     switch_report::will_not_act(switch_report::wait_copy256, "the plan's wait and copy are two launches (%s)",
+                                                 prof_on_            ? "STRATA_VERIFY_PROFILE is set"
+-                                                : m_bal_ != nullptr ? "STRATA_PCIE_BALANCE is on"
++                                                : m_bal_ != nullptr ? "STRATA_PCIE_BALANCE or STRATA_DALI is on"
+                                                                     : "it needs STRATA_WAIT_FUSE=1 or STRATA_FUSE_WAIT=1");
+                 if (m_bal_ != nullptr)   // set_pcie_balance: the GPU's share starts as the plan arrives
+                     wait_flag_ge_stamped(m_flagA_, ring, nullptr, m_bal_ + ((l - lb_) * 2 + grp) * 4, cs);
+@@ -4395,6 +4400,10 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+             bal_nc_[bi] = bal_ok_[bi] ? sink_.cpu_jobs : 0;
+             bal_np_[bi] = bal_ok_[bi] ? sink_.counts[2] : 0;
+             sink_.cpu_jobs = 0;
++            if (dali_ != nullptr) {   // set_dali: the step's CPU rows
++                bal_nr_[bi] = bal_ok_[bi] ? sink_.cpu_rows : 0;
++                sink_.cpu_rows = 0;
++            }
+         }
+         if (*(volatile uint32_t*) h_flagA_ != want) {        // the pool did not publish a plan: an empty one
+             sink_.counts[0] = 0;
+@@ -4485,7 +4494,8 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+         cudaStreamSynchronize(copy_);   // no host function of this window may raise flag B in the next one
+         copy_used_ = false;
+     }
+-    if (h_bal_ != nullptr && !all_resident_ && !bal_paused_) pcie_balance_window(steps, G);
++    // (STRATA_DALI keeps learning while a request's own --pcie-frac pauses PcieModel)
++    if (h_bal_ != nullptr && !all_resident_ && (!bal_paused_ || dali_ != nullptr)) pcie_balance_window(steps, G);
+     if (prof_on_ && G == 1) collect_profile();   // the window's GPU stage stamps
+     // ---- a sampled or penalized request: the head's sampling again, host-side so its parameters are this call's
+     // own (a captured kernel would replay the same draws forever).  Row t's draw is Philox(seed, pos0 + t): tied to
+@@ -4626,17 +4636,22 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+ }
+ 
+ // set_pcie_balance: each stamped step's times into the model's fits (PcieModel::sample), solved once a window.
++// STRATA_DALI (set_dali, MOD_PLAN.md section 6 item 13): the same steps into the layer's own fits (DaliModel::sample:
++// the pool's ms against its CPU rows, the GPU's against its PCIe experts), and its periodic summary line.
+ void Verifier::pcie_balance_window(int64_t steps, int G) {
+     const volatile unsigned long long* st = h_bal_;
+-    PcieModel& M = *bal_;
++    const bool bal_feed = bal_ != nullptr && !bal_paused_;
+     for (int64_t k = 0; k < steps; ++k) {
+         const size_t i = (size_t) ((k / G) * 2 + k % G);
+         if (!bal_ok_[i]) continue;
+         const unsigned long long ta = st[4 * i], tb = st[4 * i + 1], tw = st[4 * i + 2];
+         if (ta == 0 || tb < ta || tw < tb || tw - ta > 1000000000ull) continue;   // not stamped in this window
+-        M.sample(bal_nc_[i], bal_np_[i], bal_p_[i], (double) (tw - ta) * 1e-6);
++        if (bal_feed) bal_->sample(bal_nc_[i], bal_np_[i], bal_p_[i], (double) (tw - ta) * 1e-6);
++        if (dali_ != nullptr) dali_->sample(lb_ + k / G, bal_nr_[i], bal_np_[i], bal_p_[i], (double) (tw - ta) * 1e-6);
+     }
+-    M.solve();
++    if (bal_feed) bal_->solve();
++    if (dali_ != nullptr && dali_->window_done())
++        std::fprintf(stderr, "strata verify: STRATA_DALI window %lld: %s\n", (long long) dali_->windows, dali_->summary().c_str());
+ }
+ 
+ void Verifier::set_plan_slot(int grp) {
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 4e51e4939..08cf4b3e5 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -5231,6 +5231,37 @@ int main(int argc, char** argv) {
+         const char* e = std::getenv("STRATA_PCIE_BALANCE");
+         return !pcie_given && native_pack && !multi_gpu && o.batch <= 0 && e != nullptr && std::strcmp(e, "1") == 0;
+     };
++    // MOD_PLAN.md section 6 item 13, STRATA_DALI=1 (opt-in, policy only; LEADS.md: DALI): per layer and per step WHICH
++    // missed experts the GPU reads over PCIe and which the CPU pool computes, from per-layer costs fitted online to the
++    // stamps and pool times STRATA_PCIE_BALANCE measures (Verifier::set_dali, DaliModel), instead of the static share's
++    // last pcie_num/256 misses in routing order.  Unlike STRATA_PCIE_BALANCE it runs beside a given --pcie-frac (> 0) as
++    // well as the auto share: the PCIe path must exist.  One GPU, a native pack, no batch slots.  With both set, DALI's
++    // set wins once a layer's fits have data.  STRATA_DALI_EVERY=N: a per-layer split summary every N windows (unset:
++    // 64 under STRATA_TRACE, else none).  Read once.
++    static const bool dali_env = [] { const char* v = std::getenv("STRATA_DALI"); return v != nullptr && std::strcmp(v, "1") == 0; }();
++    static const int dali_every = [] {
++        const char* v = std::getenv("STRATA_DALI_EVERY");
++        if (v != nullptr && v[0] != '\0') return std::max(0, std::atoi(v));
++        return std::getenv("STRATA_TRACE") != nullptr ? 64 : 0;
++    }();
++    auto dali_ok = [&]() {
++        return dali_env && native_pack && !multi_gpu && o.batch <= 0 && (o.pcie_frac > 0.0 || o.pcie_frac_auto);
++    };
++    auto dali_attach = [&](strata::core::Verifier& v, strata::core::ExpertDispatch& dd, const char* where) {
++        if (!dali_env) return;
++        if (!dali_ok()) {
++            std::fprintf(stderr, "strata %s: STRATA_DALI ignored: %s\n", where,
++                         !native_pack ? "not a native pack" : multi_gpu ? "not a single-GPU run" : o.batch > 0 ? "batch slots"
++                                                                                     : "no PCIe share (--pcie-frac 0)");
++            return;
++        }
++        dd.dali.every = dali_every;
++        v.set_dali(&dd.dali);
++        std::fprintf(stderr, "strata %s: STRATA_DALI on: per layer and step, the missed experts split between the CPU pool "
++                             "and PCIe reads from online-fitted costs (start share %.2f%s until a layer's fits have data; "
++                             "summary every %d windows)\n",
++                     where, o.pcie_frac, o.pcie_frac_auto ? ", auto" : "", dali_every);
++    };
+     // the canonical Q2_0 pack's CPU kernels are AVX-512 only; a native pack runs on AVX2 CPUs as well
+     if (!native_pack) {
+         // #2347: an NVFP4 / i-quant / Unsloth pack IS a native pack and runs on an AVX2 CPU (its rows have AVX2
+@@ -12302,6 +12333,7 @@ int main(int argc, char** argv) {
+         }
+         ver.set_remote_expert_opt(remote_opt.get());
+         if (pcie_balance() && n_stages == 1) ver.set_pcie_balance(&drive.d.pcie_model);
++        if (n_stages == 1) dali_attach(ver, drive.d, "serve");   // STRATA_DALI (MOD_PLAN.md section 6 item 13)
+         if (batch_mtp) ver.set_batch_graph_limit(64);   // --batch-mtp only: slot rotation makes many layouts (LRU); 0.1.39 keeps all
+ #if defined(STRATA_HAVE_DFLASH2)
+         if (use_df2) ver.set_taps(df2.tap_layers());
+@@ -22549,6 +22581,7 @@ int main(int argc, char** argv) {
+         vh.n_slots = xcache.slots();
+         if (!prior_guards_init(false, "`strata generate` (no per-window gate)")) return 1;   // MOD_PLAN F13
+         if (pcie_balance()) ver.set_pcie_balance(&drive.d.pcie_model);
++        dali_attach(ver, drive.d, "generate");   // STRATA_DALI (MOD_PLAN.md section 6 item 13)
+ #if defined(STRATA_HAVE_DFLASH2)
+         if (use_df2) ver.set_taps(df2.tap_layers());
+ #endif

@@ -535,6 +535,24 @@ int ckpt_pool_env_state() {
     }();
     return state;
 }
+// STRATA_SESSION_STREAMED=1 (opt-in; ElXreno/Strata 9c18aed118, LEADS.md "two-pass session restore"): a RESTORE reads
+// the session file in two passes (session_file_read_streamed validates it without the K/V, session_file_apply_streamed
+// copies the K/V into the pools 16 MiB at a time), so the K/V is never held in RAM.  Unset: the whole-image restore as
+// before.  The bytes that reach the pools are the file's bytes either way (exact).
+bool session_two_pass_env();
+bool session_streamed_env() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_SESSION_STREAMED"); return v != nullptr && v[0] == '1'; }();
+    return on || session_two_pass_env();
+}
+// STRATA_SESSION_TWO_PASS=1 (opt-in; ElXreno/Strata 7efef35d0d, LEADS.md "two-pass session restore"): on top of the
+// streamed restore (it implies STRATA_SESSION_STREAMED), the live running state streams too: a SAVE writes the state,
+// the deepest checkpoint and the K/V straight from where they live (conversation_snapshot_stream, no host copy) and a
+// RESTORE keeps only the tokens and checkpoints from its read pass, applies the K/V, then the running state in a last
+// pass (session_file_apply_state_streamed).  Same file format and bytes (exact).  Unset: as before.
+bool session_two_pass_env() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_SESSION_TWO_PASS"); return v != nullptr && v[0] == '1'; }();
+    return on;
+}
 bool ckpt_pool_env() { return ckpt_pool_env_state() == 1; }
 // STRATA_CKPT_POOL_READY=N (opt-in, N = 1..16, read once; only with the pool on, STRATA_CKPT_POOL): the pool keeps N ready
 // checkpoints, each a running-state image with its pages in (~118 MB on Qwen3.8-Flash-Next), allocated on a background
@@ -9588,6 +9606,15 @@ int main(int argc, char** argv) {
                                  "%zu slots (the profile is the ceiling on a native pack; a profile that ranks every "
                                  "(layer, expert) pair lifts it - tools/make_profile.py)\n", o.expert_cache,
                          profile.size(), o.expert_profile.c_str(), profile.size());
+        // STRATA_EXPERT_SLOTS_MAX=N (opt-in test knob; port of android-imdad caa9b00115, LEADS.md): at most N slots, the
+        // profile's hottest first - two runs whose free VRAM differs by a few MB then hold the same experts, so a bitwise
+        // comparison is not moved by placement.  Read once here, at startup; unset, nothing changes.
+        if (const char* v = std::getenv("STRATA_EXPERT_SLOTS_MAX"); v != nullptr && std::atoll(v) > 0 &&
+            sized_slots.size() > (size_t) std::atoll(v)) {
+            sized_slots.resize((size_t) std::atoll(v));
+            std::fprintf(stderr, "strata generate: STRATA_EXPERT_SLOTS_MAX: the expert cache capped at %zu slots\n",
+                         sized_slots.size());
+        }
         o.expert_cache = (int) sized_slots.size();
 #if !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)
         // ---- AUTO NO-BORROW (0.2.10).  With batch slots on one NVIDIA card the prompt path lent cache slots to its own
@@ -13914,7 +13941,11 @@ int main(int argc, char** argv) {
                     const strata::core::OnDevice on(v.device());
                     if (!v.capture_all(e)) return false;
                 }
-            if (!mtp.prepare_prefill(e)) return false;
+            // LEADS.md "bugs 5.5-5.10", 5.6 (rpcribari 7293b8590d): the pipelined read hands the drafter windows of
+            // o.spec rows, not prepare_prefill's max_t; reserve_prefill sizes the input records (and the pinned upload
+            // slots) for them now, so the first larger window neither frees nor allocates while the device waits on
+            // the host's doorbell service.  Allocation sizes only: the same bytes come out.
+            if (!mtp.reserve_prefill(o.spec, e)) return false;
             if (o.pipeline_windows >= 2 && pl_snap_ok && !mtp.prepare_chain(e)) return false;
             const strata::core::OnDevice on(mtp.device());
             for (cudaEvent_t& ev : pl_mtp_ev)
@@ -17158,8 +17189,12 @@ int main(int argc, char** argv) {
         int64_t bt_windows = 0, bt_rows = 0, bt_tokens = 0, bt_accepted = 0;   // bt_accepted: --batch-mtp proposals taken
         int64_t pipe_rows = 0;   // the pipelined groups' rows, never reset (bt_rows restarts when the slots go idle)
         // per stage (0 = CUDA0's verifier): the GPU-reach wait and pool time when the timed windows began; and the routed
-        // (token, expert) entries the CPU and the PCIe share had served by then (bt_hits0 holds the VRAM entries)
-        std::vector<double> bt_stage_wait0, bt_stage_pool0;
+        // (token, expert) entries the CPU and the PCIe share had served by then (bt_hits0 holds the VRAM entries).
+        // LEADS.md "bugs 5.5-5.10", 5.7 (svgop c45eeb2a17): sized here, never empty - the idle stats flush of batch_step
+        // reads them per stage, and the pipelined path's first window (below) armed the other baselines but not these, so
+        // a flush after pipelined windows indexed an empty vector.  A flush without its arming path is now a wrong
+        // number, never a fault.
+        std::vector<double> bt_stage_wait0(stages.size() + 1, 0.0), bt_stage_pool0(stages.size() + 1, 0.0);
         int64_t bt_cpu_ent0 = 0, bt_off_ent0 = 0;
         // the adaptive VRAM tier in batch windows: windows seen since the engine started (--adapt-every counts them), and,
         // since the last timing line, its rounds, the experts it swapped in and the ms a window waited for it
@@ -18395,6 +18430,14 @@ int main(int argc, char** argv) {
                 p4.span_start(bt_start);
                 bt_wait0 = ver.ms_wait; bt_pool0 = ver.ms_pool;
                 bt_miss0 = drive.d.multi_misses; bt_hits0 = drive.d.cache_hits; bt_pcie0 = drive.d.pcie_experts;
+                // 5.7 (svgop c45eeb2a17): the stage baselines too, as batch_step arms them
+                bt_stage_wait0.assign(stages.size() + 1, 0.0);
+                bt_stage_pool0.assign(stages.size() + 1, 0.0);
+                for (size_t k = 0; k <= stages.size(); ++k) {
+                    bt_stage_wait0[k] = stage_verifier((int) k).ms_wait;
+                    bt_stage_pool0[k] = stage_verifier((int) k).ms_pool;
+                }
+                bt_cpu_ent0 = drive.d.multi_entries; bt_off_ent0 = drive.d.offload_entries;
                 if (pc.on()) pc.begin(pc_ex(), (int) g.n_layers);
             }
             for (int k = 0; k < n_pipe; ++k) {
@@ -19042,9 +19085,15 @@ int main(int argc, char** argv) {
                         }
                         const uint64_t floor = (uint64_t) o.conversation_cache_min_free_mib << 20;
                         pools_budget.shrink((size_t) -1);   // (the park pools' idle memory goes back before the RAM checks of a session save)
+                        // STRATA_SESSION_TWO_PASS: nothing but the token lists is copied, so the preflight asks for less
+                        const bool two_pass = session_two_pass_env();
                         if (o.session_save_reclaim) {
-                            const auto freed = strata::core::session_save_reclaim(
-                                checks, conversations, sl, floor, strata::core::available_host_bytes);
+                            const auto freed = two_pass
+                                ? strata::core::session_save_reclaim(
+                                      checks, conversations, strata::core::session_save_stream_peak_bytes(sl), floor,
+                                      strata::core::available_host_bytes)
+                                : strata::core::session_save_reclaim(
+                                      checks, conversations, sl, floor, strata::core::available_host_bytes);
                             if (freed.bytes || freed.checkpoints || freed.parked) {
                                 // A removed tail must not mark a later checkpoint at this length as a tail.
                                 if (tail_ckpt_len >= 0 && std::none_of(checks.begin(), checks.end(), [&](const auto& c) {
@@ -19065,6 +19114,44 @@ int main(int argc, char** argv) {
                                   " MiB needed, " + ram_note(mem) + ")";
                             return false;
                         };
+                        if (two_pass) {
+                            // ElXreno 7efef35d0d: the deepest checkpoint by reference, the running state and the K/V
+                            // read in place as the file is written; the session stays untouched until it is written
+                            std::vector<const ConvCheckpoint*> disk_ptrs;
+                            std::string why;
+                            strata::core::conversation_checkpoint_join(nullptr);   // STRATA_CKPT_ASYNC: the last copy landed
+                            if (!strata::core::session_save_stream_checkpoints(checks, sl, admit, disk_ptrs, why)) {
+                                refuse(why, strata::core::SessionError::memory);
+                                continue;
+                            }
+                            kept = disk_ptrs.size();
+                            const strata::core::ConversationStreamView view{live, live_imgs, disk_ptrs, cvec_cached};
+                            strata::core::SessionSaveSources sources;
+                            blocking("capture", 0);   // the device sync; the state itself moves with the file
+                            if (!strata::core::conversation_snapshot_stream(sources, view, ss, g, mtp.kv_state(), err)) {
+                                refuse(err, strata::core::SessionError::io);
+                                continue;
+                            }
+                            capture_ms = ms();
+                            strata::core::SessionWriteOptions wo;
+                            wo.min_free_bytes = (uint64_t) o.session_min_free_mib << 20;
+                            wo.progress = moving;
+                            wo.phase = blocking;
+                            strata::core::SessionStatus st;
+                            if (!strata::core::session_file_write(path, sources, id, bytes, err, wo, &st)) {
+                                refuse(err, st.error, st.published);
+                                continue;
+                            }
+                            if (st.dir_flush_unsupported)
+                                std::fprintf(stderr, "strata serve: session saved to %s; this filesystem cannot flush a "
+                                                     "folder, so the new name is not flushed\n", path.c_str());
+                            std::fprintf(stderr, "strata serve: session saved %zu tokens, %zu of %zu checkpoints, %zu bytes "
+                                         "to %s in %.1f ms (state %.1f ms)\n", live.size(), kept, checks.size(), bytes,
+                                         path.c_str(), ms(), capture_ms);
+                            std::printf("SAVED %zu %zu %.1f\n", live.size(), bytes, ms());
+                            std::fflush(stdout);
+                            continue;
+                        }
                         std::vector<ConvCheckpoint> disk_checks;
                         std::string why;
                         if (!strata::core::session_save_checkpoints(checks, sl, admit, disk_checks, why)) {
@@ -19103,6 +19190,156 @@ int main(int argc, char** argv) {
                                  "in %.1f ms (state %.1f ms)\n", live.size(), kept, checks.size(), bytes,
                                  path.c_str(), ms(), capture_ms);
                     std::printf("SAVED %zu %zu %.1f\n", live.size(), bytes, ms());
+                } else if (session_streamed_env()) {
+                    // Streaming restore: the read pass parses and checks the whole file without materializing the
+                    // K/V (it stays on disk), the metadata is validated against this engine, then the apply pass
+                    // reads the file again and copies every K/V block into its authoritative pool.  Peak RAM is two
+                    // 16 MiB blocks and the running state - not the snapshot.
+                    strata::core::SavedConversation image;   // running state + K/V headers; the K/V buffers stay empty
+                    std::vector<std::array<uint64_t, 5>> file_kv;   // the K/V sizes exactly as the read pass parsed them
+                    // STRATA_SESSION_TWO_PASS (ElXreno 7efef35d0d): the read pass keeps the tokens and checkpoints
+                    // only; the live running state streams in after the K/V (file_layout replaces file_kv)
+                    const bool two_pass = session_two_pass_env();
+                    strata::core::SessionStreamLayout file_layout;
+                    size_t bytes = 0;
+                    try {
+                        // bounds this session can ever restore (geometry, layer range, tokens, checkpoints, every
+                        // state and K/V part), checked as the file is parsed and before each array is allocated; the
+                        // file size follows from them.  The RAM the parse needs at its peak is asked first.
+                        strata::core::SessionReadLimits limits;
+                        limits.progress = moving;
+                        const uint64_t floor = (uint64_t) o.conversation_cache_min_free_mib << 20;
+                        limits.admit = [floor, &o](uint64_t need, std::string& why) {
+                            const auto mem = strata::core::sample_host_memory();
+                            const std::optional<uint64_t> avail = mem ? std::optional<uint64_t>(mem->available) : std::nullopt;
+                            if (strata::core::conversation_memory_admit(avail, need, floor)) return true;
+                            why = "not enough RAM to read it (" + std::to_string(need >> 20) + " MiB plus a floor of " +
+                                  std::to_string((long long) o.conversation_cache_min_free_mib) + " MiB needed, " +
+                                  ram_note(mem) + ")";
+                            return false;
+                        };
+                        if (!strata::core::conversation_session_read_limits(
+                                limits, ss, g, mtp.kv_state(), (uint64_t) o.max_context,
+                                (uint64_t) std::max(o.prompt_cache, 1), err)) {
+                            refuse(err, strata::core::SessionError::io);
+                            continue;
+                        }
+                        strata::core::SessionStatus st;
+                        if (two_pass ? !strata::core::session_file_read_streamed(path, id, image, bytes, err, limits,
+                                                                                 file_layout, &st)
+                                     : !strata::core::session_file_read_streamed(path, id, image, bytes, err, limits,
+                                                                                 &file_kv, &st)) {
+                            refuse(err, st.error);
+                            continue;
+                        }
+                    } catch (const std::bad_alloc&) {
+                        refuse("not enough RAM to read the session", strata::core::SessionError::memory);
+                        continue;
+                    }
+                    const double read_ms = ms();
+                    // the whole running state against this engine, still without any device write; a K/V layer of
+                    // another geometry or extent is refused here, by its header
+                    blocking("validate", bytes);
+                    if (two_pass ? !strata::core::conversation_snapshot_validate_stream(image, file_layout.live_state, ss,
+                                                                                        g, mtp.kv_state(), err)
+                                 : !strata::core::conversation_snapshot_validate_meta(image, ss, g, mtp.kv_state(), err)) {
+                        refuse(err);
+                        continue;
+                    }
+                    // the elastic K/V (--kv-grow) maps only the cells it has grown to: make room for the file's cells
+                    if (!kvg_ensure((int64_t) image.live.ids.size() + 256, adapt_quiesce)) {
+                        refuse("the K/V cannot grow to the saved conversation: no VRAM is left",
+                               strata::core::SessionError::memory);
+                        continue;
+                    }
+                    // bind every layer's authoritative pool (validated above; this cannot fail for a good image)
+                    std::vector<strata::core::ConversationKvTarget> targets;
+                    strata::core::ConversationStateTarget state_target;
+                    if (!strata::core::conversation_kv_targets(image, ss, g, mtp.kv_state(), targets, err) ||
+                        (two_pass && !strata::core::conversation_state_target(image, file_layout.live_state, ss, g,
+                                                                              state_target, err))) {
+                        refuse(err);
+                        continue;
+                    }
+                    if (cudaDeviceSynchronize() != cudaSuccess) {
+                        refuse("the device did not go quiet before the restore", strata::core::SessionError::io);
+                        continue;
+                    }
+                    conversations.take_reuse();   // retained K/V described the outgoing session
+                    live_ok = false;
+                    // disk -> host pool in blocks of at most 16 MiB: one bounded allowance; the apply pass is bound
+                    // to the K/V sizes the read pass validated and fail-stops once it has written the first block,
+                    // while a clean refusal sets the live session back
+                    uint64_t state_bytes = 0;
+                    if (two_pass)
+                        for (uint64_t b : file_layout.live_state) state_bytes += b;
+                    blocking("transfer", bytes + state_bytes);
+                    bool touched = false;
+                    auto sink = [&](size_t layer, size_t part, uint64_t offset, const void* data, size_t n) {
+                        // belt-and-braces: the apply pass is bound to the read pass (file_kv), so this layer index
+                        // is always one of the validated targets; refuse rather than index out of range if that
+                        // ever breaks
+                        if (layer >= targets.size()) {
+                            err = "session file: K/V layer outside the validated set";
+                            return false;
+                        }
+                        touched = true;
+                        return targets[layer].apply(part, offset, data, n, err);
+                    };
+                    strata::core::SessionStatus st2;
+                    if (two_pass ? !strata::core::session_file_apply_streamed(path, id, sink, file_layout, err, &st2)
+                                 : !strata::core::session_file_apply_streamed(path, id, sink, file_kv, err, &st2)) {
+                        if (!touched) {
+                            // the file changed or failed before the first block: the session is as it was
+                            live_ok = true;
+                            refuse(err, st2.error);
+                            continue;
+                        }
+                        // some of the K/V is written: never decode from a partial state; the server starts again
+                        std::fprintf(stderr, "strata serve: session restore %s: transfer failed: %s\n", path.c_str(), err.c_str());
+                        std::printf("FATAL restoring the session file failed after the device state was changed: %s\n", err.c_str());
+                        std::fflush(stdout);
+                        return 1;
+                    }
+                    for (auto& t : targets)
+                        if (!t.finish(err)) {
+                            std::fprintf(stderr, "strata serve: session restore %s: residency refill failed: %s\n",
+                                         path.c_str(), err.c_str());
+                            std::printf("FATAL restoring the session file failed after the device state was changed: %s\n",
+                                        err.c_str());
+                            std::fflush(stdout);
+                            return 1;
+                        }
+                    auto state_sink = [&](size_t part, uint64_t offset, const void* data, size_t n) {
+                        return state_target.apply(part, offset, data, n, err);
+                    };
+                    if (two_pass ? (!strata::core::session_file_apply_state_streamed(path, id, state_sink, file_layout, err) ||
+                                    !state_target.finish(image.live.ids, err))
+                                 : !strata::core::conversation_checkpoint_restore(image.live, ss, g, err)) {
+                        std::fprintf(stderr, "strata serve: session restore %s: running-state restore failed: %s\n",
+                                     path.c_str(), err.c_str());
+                        std::printf("FATAL restoring the session file failed after the device state was changed: %s\n",
+                                    err.c_str());
+                        std::fflush(stdout);
+                        return 1;
+                    }
+                    live = std::move(image.live.ids);
+                    live_imgs = std::move(image.live.imgs);
+                    checks = std::move(image.checkpoints);
+                    for (const ConvCheckpoint& c : checks) check_clock = std::max(check_clock, c.used);
+                    cvec_cached = image.cvec;
+                    live_ok = true;
+                    if (nan_flush) {   // #879: the file replaced the poisoned session; the parked ones go (no slots here)
+                        nan_flush = false;
+                        const size_t n_parked = conversations.clear();
+                        std::fprintf(stderr, "strata serve: after non-finite logits (#879): the restored session "
+                                             "replaces the live one; dropped %zu parked conversation%s\n", n_parked,
+                                     n_parked == 1 ? "" : "s");
+                    }
+                    std::fprintf(stderr, "strata serve: session restored %zu tokens, %zu checkpoints, %zu bytes from %s "
+                                 "in %.1f ms (read+check %.1f ms)\n", live.size(), checks.size(), bytes, path.c_str(),
+                                 ms(), read_ms);
+                    std::printf("RESTORED %zu %zu %.1f\n", live.size(), bytes, ms());
                 } else {
                     strata::core::SavedConversation image;
                     size_t bytes = 0;
@@ -22380,12 +22617,31 @@ int main(int argc, char** argv) {
             consumed.reserve((size_t) (n + max_new + S));
             double keep_ms = 0;   // --draft auto: host time spent queueing the idle drafter's upkeep
             bool keep_pending = false;
-            auto keep_sync = [&]() -> bool {   // the queued upkeep is done: the verifier may rewrite the taps / residual rows now
+            // STRATA_EVENT_WAIT=1 (opt-in, exact; MOD_PLAN.md section 6 item 17, Phase 18 item 12): the MTP upkeep queued on the
+            // drafter's stream (mtp.prefill without sync) is the only thing the next window must wait for, so the verifier's
+            // stream waits on an event recorded behind it instead of the host syncing the whole drafter stream.  One stage on
+            // the drafter's card only; the request's last keep_sync still syncs on the host.  Default path unchanged.
+            static const bool event_wait = [] { const char* v = std::getenv("STRATA_EVENT_WAIT"); return v != nullptr && v[0] == '1'; }();
+            static cudaEvent_t keep_ev = nullptr;
+            bool keep_ev_live = false;   // keep_ev was recorded behind the MTP upkeep and nothing has waited on it yet
+            bool keep_dev_waited = false;   // a device-side wait stood in for the host sync: the request's end still syncs the drafter
+            auto keep_sync = [&](bool host = true) -> bool {   // the queued upkeep is done: the verifier may rewrite the taps / residual rows now
+                if (host && keep_dev_waited) {   // (never set without STRATA_EVENT_WAIT) a window may have ended before its run
+                    keep_dev_waited = false;
+                    if (!keep_pending && use_mtp && cudaStreamSynchronize(mtp.stream()) != cudaSuccess) { err = "the MTP upkeep failed"; return false; }
+                }
                 if (!keep_pending) return true;
                 keep_pending = false;
+                const bool dev_wait = event_wait && keep_ev_live && !host;
+                keep_ev_live = false;
 #if defined(STRATA_HAVE_DFLASH2)
                 if (use_df2 && !df2.context_wait(err)) return false;
 #endif
+                if (dev_wait && use_mtp) {
+                    const strata::core::OnDevice on(ver.device());
+                    if (cudaStreamWaitEvent(ver.stream(), keep_ev, 0) == cudaSuccess) { keep_dev_waited = true; return true; }
+                    (void) cudaGetLastError();   // the wait could not be queued: the host sync below, as without the switch
+                }
                 if (use_mtp && cudaStreamSynchronize(mtp.stream()) != cudaSuccess) { err = "the MTP upkeep failed"; return false; }
                 return true;
             };
@@ -22651,6 +22907,14 @@ int main(int argc, char** argv) {
                 };
                 auto pl_apply = [&]() {
                     if (exch_wait) {
+#if defined(STRATA_USE_HIP)
+                        // LEADS.md "bugs 5.5-5.10", 5.6 (rpcribari 7293b8590d): hipHostUnregister (unpin_blobs) waits for
+                        // the windows that still need this host to serve their flags; with pinned blobs live and a
+                        // window in flight, apply again on the next round instead of blocking under it
+                        if (!pin_live.empty())
+                            for (int st = 0; st < n_stages; ++st)
+                                if (stage_ver_p(st, 0).in_flight() || stage_ver_p(st, 1).in_flight()) return;
+#endif
                         if (stage_passed(exch_ev)) pl_release();
                         return;
                     }
@@ -23460,7 +23724,7 @@ int main(int argc, char** argv) {
                                          : from_sfx ? sbuf[(size_t) i - 1]
                                                     : drafts[(size_t) i - 1];
                 for (int i = 0; i < chain_n; ++i) window[(size_t) (T_mtp + i)] = cbuf[(size_t) i];
-                if (!keep_sync()) { std::printf("ERR %s\n", err.c_str()); return 1; }
+                if (!keep_sync(false)) { std::printf("ERR %s\n", err.c_str()); return 1; }   // STRATA_EVENT_WAIT: may be a device-side wait
                 drive.d.layers = 0;
                 drive.d.experts = 0;
                 drive.d.failed = false;
@@ -23804,6 +24068,16 @@ int main(int argc, char** argv) {
                     } else if (use_mtp) {
                         if (!mtp.prefill(ver.final_R_all(), outv.data(), a + 1, p, err, false)) { adapt_join(); std::printf("ERR %s\n", err.c_str()); return 1; }
                         keep_pending = true;
+                        // STRATA_EVENT_WAIT: an event behind the upkeep, for the next window's device-side wait (keep_sync)
+                        if (event_wait && n_stages == 1 && !pipe && mtp.device() == ver.device()) {
+                            const strata::core::OnDevice on(mtp.device());
+                            if (keep_ev == nullptr && cudaEventCreateWithFlags(&keep_ev, cudaEventDisableTiming) != cudaSuccess) {
+                                (void) cudaGetLastError();
+                                keep_ev = nullptr;
+                            }
+                            keep_ev_live = keep_ev != nullptr && cudaEventRecord(keep_ev, mtp.stream()) == cudaSuccess;
+                            if (!keep_ev_live) (void) cudaGetLastError();
+                        }
                     }
                     keep_ms += std::chrono::duration<double, std::milli>(Clock::now() - tk0).count();
                 }

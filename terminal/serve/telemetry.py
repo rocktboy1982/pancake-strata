@@ -1447,6 +1447,12 @@ def gpu_reader(index=0, amd=False):
         intel = _Intel(index)
         if intel.ok():
             return intel
+        # No NVML but an amdgpu card: the HIP build's config often has no "backend": "hip" key (the repo's *-hip
+        # presets do not), and the engine labels that build "CUDA", so `amd` arrives False and the status page
+        # showed no GPU name, VRAM or temperature on an AMD card.  The sysfs reader needs no library.
+        a = _Amd(index)
+        if a.ok():
+            return a
     return nv
 
 

@@ -1,0 +1,103 @@
+From e60cee0a9bc30e31de731eb6199ffd8466d6ef8d Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:13:36 +0200
+Subject: [PATCH] [Engine] rdna3 1f4b77d72 column skip on our int8 prompt
+ experts: STRATA_NW_COLSKIP (opt-in)
+
+native_w11_kernel: a wave whose second 16-token column lies past the
+item's rows skips that column's B loads and WMMAs; those accumulators are
+never stored, so the output is the same bits.  rdna3's own COLSKIP and
+1799c0a3a (Q2FAST/HGRID) live in its FP16 native_h11p pair kernel, which
+this tree does not have.  ctest hip_prefill_fused_iq_colskip.  LEADS.md
+rdna3 unported prompt kernels row.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                     |  4 ++++
+ src/core/conversation_disk_env.def |  1 +
+ src/prefill/moe_fused_iq.cu        | 20 ++++++++++++++++++--
+ 3 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5d3a22170..81c190623 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3050,6 +3050,10 @@ if(STRATA_NATIVE_EXPERTS)
+     # the same binary on F16 weights (gfx11: the covered formats take moe_f16_kq.cu / native_f16_kernel; elsewhere it is the default run again)
+     add_test(NAME hip_prefill_fused_iq_f16 COMMAND hip_prefill_fused_iq)
+     set_tests_properties(hip_prefill_fused_iq_f16 PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_PF_F16=1;STRATA_PF_F16_KQ=1")
++    # the opt-in STRATA_NW_COLSKIP=1 (empty 16-token columns skip their WMMAs in native_w11_kernel; rdna3 1f4b77d72 idea):
++    # the same references (the skewed routing has many items of 16 rows or fewer)
++    add_test(NAME hip_prefill_fused_iq_colskip COMMAND hip_prefill_fused_iq)
++    set_tests_properties(hip_prefill_fused_iq_colskip PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_NW_COLSKIP=1")
+     list(APPEND _strata_hip_tests hip_prefill_fused_iq)
+ 
+     # Numerical diagnostic: synthetic layouts by default, optional first-expert IQ3_XXS/IQ4_NL check with a pack.
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index e4109cece..a873f6fba 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -575,6 +575,7 @@ STRATA_ENV("STRATA_MTP_TOP2", Speed, "drafting/stop policy: the tokens change, t
+ STRATA_ENV("STRATA_MULTI_BLOCK_ARGMAX", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_NIB_GU_PROTO", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_NORM_ROPE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_NW_COLSKIP", Speed, "rdna3 1f4b77d72 idea: int8 prompt expert kernel skips empty 16-token columns; stored rows the same bits")
+ STRATA_ENV("STRATA_NO_AVXVNNI", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_NO_BATCH_KV_STEP", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_NO_IQ4XS512", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/prefill/moe_fused_iq.cu b/src/prefill/moe_fused_iq.cu
+index dd0481df8..ba416b2b6 100644
+--- a/src/prefill/moe_fused_iq.cu
++++ b/src/prefill/moe_fused_iq.cu
+@@ -119,12 +119,20 @@ __host__ __device__ constexpr size_t smem_bytes(int t, int ww, int astages = AST
+ struct Tables {
+     int32_t *cnt, *off, *fill, *ts;
+     int2* tiles;
++    int colskip = 0;   // STRATA_NW_COLSKIP (native_w11_kernel only): skip the matrix work of an empty 16-token column
+ };
+ size_t tiles_at(int n_expert) { return ((size_t) (4 * n_expert + 2) * 4 + 15) / 16 * 16; }
+ Tables tables(void* scratch, int n_expert) {
+     int32_t* p = (int32_t*) scratch;
+-    return {p, p + n_expert, p + 2 * n_expert + 1, p + 3 * n_expert + 1,
+-            (int2*) ((uint8_t*) scratch + tiles_at(n_expert))};
++    // STRATA_NW_COLSKIP=1 (opt-in, read once): the idea of nicejunjie/Strata-rdna3 1f4b77d72 (STRATA_NH_COLSKIP in its
++    // F16 pair kernel) on our int8 native_w11_kernel - a wave whose second 16-token column lies past the item's rows
++    // skips that column's B loads and WMMAs.  Those accumulators are never stored (down: r < nrows; gate/up: H rows
++    // past nrows are never quantized), so the stored rows are the same bits.
++    static const int colskip = [] { const char* v = std::getenv("STRATA_NW_COLSKIP"); return v != nullptr && v[0] == '1' ? 1 : 0; }();
++    Tables t{p, p + n_expert, p + 2 * n_expert + 1, p + 3 * n_expert + 1,
++             (int2*) ((uint8_t*) scratch + tiles_at(n_expert))};
++    t.colskip = colskip;
++    return t;
+ }
+ 
+ // ---- activations in natural order: one warp per 64 values
+@@ -1389,6 +1397,8 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
+         if (NS > 1) load_unit<WT>(unit(1), sub(1), raw);
+         nw_sync_lds();                                            // srow
+         const bool on = 32 * wn < nrows;
++        // STRATA_NW_COLSKIP: whether the wave's second 16-token column holds rows of this item (wave-uniform)
++        const bool col1 = !tb.colskip || 32 * wn + 16 < nrows;
+         const uint8_t* brow[2];
+ #pragma unroll
+         for (int nt = 0; nt < 2; ++nt) brow[nt] = act + (size_t) srow[32 * wn + 16 * nt + l16] * ACT_LD;
+@@ -1404,6 +1414,11 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
+         auto fetch_b = [&](int s, nw_frag (&q)[2][4], float2 (&x)[2], float2 (&sm)[2]) {
+ #pragma unroll
+             for (int nt = 0; nt < 2; ++nt) {
++                if (nt == 1 && !col1) {   // STRATA_NW_COLSKIP: column 1 is never read
++                    q[nt][0] = q[nt][1] = q[nt][2] = q[nt][3] = nw_frag{};
++                    x[nt] = sm[nt] = make_float2(0.0f, 0.0f);
++                    continue;
++                }
+ #if STRATA_NAT_W12
+                 const uint2* p = reinterpret_cast<const uint2*>(brow[nt] + s * AB + 8 * hi);   // k 16 j + 8 hi .. + 7
+                 q[nt][0] = p[0]; q[nt][1] = p[2]; q[nt][2] = p[4]; q[nt][3] = p[6];
+@@ -1449,6 +1464,7 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
+                         }
+ #pragma unroll
+                         for (int nt = 0; nt < 2; ++nt) {
++                            if (nt == 1 && !col1) continue;   // STRATA_NW_COLSKIP: an empty column, never stored
+                             const float dx = h ? bx[nt].y : bx[nt].x;
+                             const nw_ab B0 = nw_v(bq[nt][2 * h]), B1 = nw_v(bq[nt][2 * h + 1]);
+                             const nw_i8 m = nw_i8{MAGIC, MAGIC, MAGIC, MAGIC, MAGIC, MAGIC, MAGIC, MAGIC};

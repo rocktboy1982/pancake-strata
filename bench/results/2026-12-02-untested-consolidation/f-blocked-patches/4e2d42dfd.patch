@@ -1,0 +1,175 @@
+From 4e2d42dfde0ade4bbb8dfe57e0df1b0631f7f714 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:48:36 +0200
+Subject: [PATCH] [Engine] DRAFT_CLIP (opt-in)
+
+STRATA_DRAFT_CLIP=<x>: DraftPolicy clips a round time above x times the
+median of the width's last 8 raw times before the cost update (observe,
+observe_chain, apply_costs), so one stall cannot flip the window choice
+(MOD_PLAN.md section 6 item 17, LEADS.md DraftPolicy cost-outlier clip).
+Drafting policy only; output unchanged under greedy verify. Unit cases in
+draft_policy_test. Default path unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/spec/draft_policy.hpp | 11 +++++++++++
+ src/core/conversation_disk_env.def   |  1 +
+ src/program/generate.cpp             |  9 +++++++++
+ src/spec/draft_policy.cpp            | 25 ++++++++++++++++++++++---
+ src/spec/draft_policy_test.cpp       | 18 ++++++++++++++++++
+ 5 files changed, 61 insertions(+), 3 deletions(-)
+
+diff --git a/include/strata/spec/draft_policy.hpp b/include/strata/spec/draft_policy.hpp
+index 34153da12..9ac88dab8 100644
+--- a/include/strata/spec/draft_policy.hpp
++++ b/include/strata/spec/draft_policy.hpp
+@@ -86,6 +86,11 @@ public:
+     /// STRATA_SPEC_COST: a round time far above what is known for that width (the first use of a width captures its graph; a stalled
+     /// round) counts as a tenth of a sample, so one capture cannot price a width out of use.  Off: the cost EMA as it always was.
+     void set_robust(bool on) { robust_ = on; }
++    /// STRATA_DRAFT_CLIP=<x> (MOD_PLAN.md section 6 item 17, LEADS.md "DraftPolicy cost-outlier clip"): a round time above x times
++    /// the median of the last kClipN raw times of that width (context bucket too) counts as x times that median, so one stall
++    /// cannot flip the window choice for long.  Needs 3 earlier times of the width.  x <= 0 (the default): off, nothing is kept.
++    /// It only changes which drafts are verified: the output is unchanged.
++    void set_clip(double x) { clip_x_ = x > 0.0 ? x : 0.0; }
+ 
+     /// The window sizes a lookup or chained window may use, as a bit mask (bit t = size t; bit 1 is always kept).
+     void set_sizes(unsigned mask);
+@@ -130,6 +135,12 @@ private:
+     double rounds_ = 0;                                    // rounds observed so far
+     bool robust_ = false;
+     double clamp_sample(int t, double ms) const;
++    // STRATA_DRAFT_CLIP (set_clip): the last kClipN raw round times by context bucket and width; untouched while clip_x_ is 0
++    static constexpr int kClipN = 8;
++    double clip_x_ = 0.0;
++    std::array<std::array<std::array<double, kClipN>, kMaxT + 1>, kCtxBuckets> clip_ring_{};
++    std::array<std::array<int, kMaxT + 1>, kCtxBuckets> clip_cnt_{};
++    double clip_outlier(int t, double ms);
+     static constexpr int kPBuckets = 8;
+     std::array<double, kPBuckets> pa_ok_{}, pa_n_{};       // MTP drafts reached / accepted by probability bucket (decayed)
+     std::array<std::array<double, kMaxT + 1>, kCtxBuckets> last_{};   // the round at which each size was last measured
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 3a554a81c..c19ffd0d3 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -394,6 +394,7 @@ STRATA_ENV("STRATA_DOORBELL_STORE", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DOWN_SWIGLU", Speed, "android-imdad caa9b00115: SwiGLU+q8_1 staged in the down kernel; the same bytes (bitwise)")
+ STRATA_ENV("STRATA_DOWN_WS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DQ_FAST", Speed, "bitwise: Q6_K/IQ4_XS warp dequant, group32's expression per value (android-imdad caa9b00115)")
++STRATA_ENV("STRATA_DRAFT_CLIP", Speed, "drafting policy: round-time outliers clipped before the DraftPolicy cost update; greedy output unchanged (MOD_PLAN.md section 6 item 17)")
+ STRATA_ENV("STRATA_DRAFT_KEEP", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_DUMMY_NODES", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_EARLY_REMOTE_CONTEXTS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index ce4dbd52f..c455e2f9b 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -15559,6 +15559,12 @@ int main(int argc, char** argv) {
+         }
+         strata::spec::DraftPolicy policy(S);   // MTP or lookup window, learned over the whole process
+         strata::spec::DraftPolicy policy_idle(S);   // --draft auto: the other drafter's learned costs; swapped in with it when a request uses the other drafter
++        // MOD_PLAN.md section 6 item 17: STRATA_DRAFT_CLIP=<x> (opt-in) clips round-time outliers before the cost update (draft_policy.hpp)
++        static const double draft_clip = [] { const char* v = std::getenv("STRATA_DRAFT_CLIP"); return v != nullptr ? std::atof(v) : 0.0; }();
++        if (draft_clip > 0.0) {
++            policy.set_clip(draft_clip);
++            policy_idle.set_clip(draft_clip);
++        }
+         bool policy_is_df2 = use_df2;   // which drafter's costs `policy` holds (the engine's first drafter; swapped with policy_idle when a request uses the other one)
+         struct DraftBandit { double tps[2] = {0, 0}; int n[2] = {0, 0}; int64_t reqs = 0; };   // [1] = DFlash2, [0] = MTP: decode tok/s of finished requests (--draft-rule learn)
+         std::unordered_map<uint64_t, DraftBandit> bandit;
+@@ -22954,6 +22960,9 @@ int main(int argc, char** argv) {
+         if (use_mtp && S_mtp < o.spec) mtp.set_max_drafts(S_mtp - 1);
+         strata::spec::SuffixDrafter sfx(std::max(1, o.suffix_draft), 64, (size_t) o.max_context + 4096);
+         strata::spec::DraftPolicy policy(o.spec);   // MTP or lookup window (see draft_policy.hpp)
++        // MOD_PLAN.md section 6 item 17: STRATA_DRAFT_CLIP=<x> (opt-in) clips round-time outliers before the cost update (draft_policy.hpp)
++        static const double draft_clip = [] { const char* v = std::getenv("STRATA_DRAFT_CLIP"); return v != nullptr ? std::atof(v) : 0.0; }();
++        if (draft_clip > 0.0) policy.set_clip(draft_clip);
+         auto source_policy = policy;   // this generation's: committed outcomes only (observe_committed)
+         strata::spec::DraftPolicy::ChainState chain_st;
+         int chain_rows = 1;   // STRATA_SPEC_COST: the window the cost-aware rule kept in the MTP chain just drafted
+diff --git a/src/spec/draft_policy.cpp b/src/spec/draft_policy.cpp
+index 461ccd0a6..176784f9e 100644
+--- a/src/spec/draft_policy.cpp
++++ b/src/spec/draft_policy.cpp
+@@ -79,6 +79,25 @@ double DraftPolicy::clamp_sample(int t, double ms) const {
+     return std::min(ms, 2.0 * known);
+ }
+ 
++// STRATA_DRAFT_CLIP (set_clip): clip to clip_x_ times the median of the width's last kClipN raw times (current bucket); the raw
++// time is kept, so a lasting change of the cost moves the median within kClipN rounds
++double DraftPolicy::clip_outlier(int t, double ms) {
++    if (clip_x_ <= 0.0) return ms;
++    std::array<double, kClipN>& ring = clip_ring_[bk_][t];
++    int& cnt = clip_cnt_[bk_][t];
++    const int n = std::min(cnt, kClipN);
++    double out = ms;
++    if (n >= 3) {
++        double v[kClipN];
++        for (int i = 0; i < n; ++i) v[i] = ring[(size_t) i];
++        std::nth_element(v, v + n / 2, v + n);
++        out = std::min(ms, clip_x_ * v[n / 2]);
++    }
++    ring[(size_t) (cnt % kClipN)] = ms;
++    cnt = cnt < 1000000 ? cnt + 1 : kClipN + (cnt + 1) % kClipN;   // (stays >= kClipN, keeps the ring position)
++    return out;
++}
++
+ void DraftPolicy::seed_costs(const double* ms, int n, double weight, int bucket) {
+     bucket = std::clamp(bucket, 0, kCtxBuckets - 1);
+     for (int t = 1; t <= std::min(n, kMaxT); ++t)
+@@ -193,7 +212,7 @@ DraftPolicy::Pick DraftPolicy::choose(int t_mtp, int lookup_k, int match, const
+ void DraftPolicy::observe(bool lookup, int t, int accepted, int match, double round_ms) {
+     t = std::clamp(t, 1, kMaxT);
+     if (round_ms > 0) {
+-        round_ms = clamp_sample(t, round_ms);
++        round_ms = clamp_sample(t, clip_outlier(t, round_ms));   // (clip_outlier: STRATA_DRAFT_CLIP, else the time as it is)
+         const double alpha = robust_ ? std::max(kCostAlpha, 1.0 / (cost_n_[bk_][t] + 1.0)) : kCostAlpha;   // a running mean for the first samples
+         cost_[bk_][t] = cost_n_[bk_][t] > 0 ? (1.0 - alpha) * cost_[bk_][t] + alpha * round_ms : round_ms;
+         cost_n_[bk_][t] += 1.0;
+@@ -237,7 +256,7 @@ void DraftPolicy::apply_costs(int64_t committed) {
+     for (; n < held_.size() && held_[n].end < committed; ++n) {
+         const HeldCost& h = held_[n];
+         bk_ = h.bucket;   // observe()'s update, in the bucket the round ran in
+-        const double ms = clamp_sample(h.t, h.ms);
++        const double ms = clamp_sample(h.t, clip_outlier(h.t, h.ms));   // (in the bucket the round ran in)
+         const double alpha = robust_ ? std::max(kCostAlpha, 1.0 / (cost_n_[bk_][h.t] + 1.0)) : kCostAlpha;
+         cost_[bk_][h.t] = cost_n_[bk_][h.t] > 0 ? (1.0 - alpha) * cost_[bk_][h.t] + alpha * ms : ms;
+         cost_n_[bk_][h.t] += 1.0;
+@@ -335,7 +354,7 @@ int DraftPolicy::chain(int t_mtp, double p_mtp, int k_avail, int match) const {
+ void DraftPolicy::observe_chain(int t_mtp, int k, int accepted, int match, double round_ms) {
+     const int t = std::clamp(t_mtp + k, 1, kMaxT);
+     if (round_ms > 0) {
+-        round_ms = clamp_sample(t, round_ms);
++        round_ms = clamp_sample(t, clip_outlier(t, round_ms));   // (clip_outlier: STRATA_DRAFT_CLIP, else the time as it is)
+         const double alpha = robust_ ? std::max(kCostAlpha, 1.0 / (cost_n_[bk_][t] + 1.0)) : kCostAlpha;   // a running mean for the first samples
+         cost_[bk_][t] = cost_n_[bk_][t] > 0 ? (1.0 - alpha) * cost_[bk_][t] + alpha * round_ms : round_ms;
+         cost_n_[bk_][t] += 1.0;
+diff --git a/src/spec/draft_policy_test.cpp b/src/spec/draft_policy_test.cpp
+index 53b2b00ec..70bd7af06 100644
+--- a/src/spec/draft_policy_test.cpp
++++ b/src/spec/draft_policy_test.cpp
+@@ -194,6 +194,24 @@ int main() {
+         }
+         check(cok, "sizes: a chained window's total is an allowed size");
+     }
++    {   // STRATA_DRAFT_CLIP (set_clip): a stall is clipped to x times the width's median; off, it is taken as it is
++        DraftPolicy off(6), on(6);
++        on.set_clip(3.0);
++        for (int i = 0; i < 6; ++i) {
++            off.observe(false, 3, 2, 0, 20.0);
++            on.observe(false, 3, 2, 0, 20.0);
++        }
++        off.observe(false, 3, 2, 0, 1000.0);
++        on.observe(false, 3, 2, 0, 1000.0);
++        const double want_on = 0.9 * 20.0 + 0.1 * 60.0, want_off = 0.9 * 20.0 + 0.1 * 1000.0;
++        check(on.cost_ms(3) > want_on - 1e-9 && on.cost_ms(3) < want_on + 1e-9, "clip: a stall counts as 3x the median");
++        check(off.cost_ms(3) > want_off - 1e-9 && off.cost_ms(3) < want_off + 1e-9, "clip: off, the stall is taken as it is");
++        DraftPolicy shift(6);
++        shift.set_clip(3.0);
++        for (int i = 0; i < 4; ++i) shift.observe(false, 3, 2, 0, 20.0);
++        for (int i = 0; i < 80; ++i) shift.observe(false, 3, 2, 0, 100.0);   // a lasting change: the median follows it
++        check(shift.cost_ms(3) > 99.0, "clip: a lasting cost change is learned");
++    }
+     std::printf(g_fail ? "FAIL\n" : "PASS\n");
+     return g_fail ? 1 : 0;
+ }

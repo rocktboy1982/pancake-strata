@@ -1,0 +1,199 @@
+From aeb5c4d2148887e219e4b4483191c90ff55896e4 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 04:22:18 +0200
+Subject: [PATCH] [Engine] RAM/disk dual-park on the disk tier:
+ STRATA_CONV_DUAL_PARK (opt-in)
+
+The gfx906 box's dual park (LEADS.md "disk conversation cache + RAM/disk
+dual-park"): with the disk tier on, a park first streams the live conversation
+into a tier file (disk_save_live / spill_streamed, the STRATA_CONV_DISK_ONLY
+writer: root and deepest checkpoint, K/V read in place) and then parks the RAM
+image as before.  A restart, a crash or a RAM shed finds it on disk without an
+eviction; the tier skips the later eviction of an image whose live state it
+holds already (ConversationDiskTier::set_dual_park / holds), and a park of a
+state already on disk writes nothing.  Off with STRATA_CONV_DISK_ONLY (that mode
+has no RAM image).  Unset: byte-identical (no new write, spill unchanged).
+Exact: the same bytes; only when the disk write happens changes.  Speed class.
+
+conversation_disk_tier_test: test_dual_park (park write, held eviction
+skipped, other conversation written, switch off as before).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../strata/core/conversation_disk_tier.hpp    | 13 ++++++++
+ src/core/conversation_disk_env.def            |  3 +-
+ src/core/conversation_disk_tier.cpp           | 17 ++++++++++
+ src/program/generate.cpp                      | 18 +++++++++-
+ tests/core/conversation_disk_tier_test.cpp    | 33 +++++++++++++++++++
+ 5 files changed, 82 insertions(+), 2 deletions(-)
+
+diff --git a/include/strata/core/conversation_disk_tier.hpp b/include/strata/core/conversation_disk_tier.hpp
+index 52075456e..3b3870dad 100644
+--- a/include/strata/core/conversation_disk_tier.hpp
++++ b/include/strata/core/conversation_disk_tier.hpp
+@@ -219,6 +219,18 @@ public:
+     /// The keep-hot rule for ConversationCache::set_disk_tier: true while the image's last reply ended in a tool call.
+     bool keep_hot(const SavedConversation& image) const;
+ 
++    // ---- STRATA_CONV_DUAL_PARK=1 (opt-in; LEADS.md "disk conversation cache + RAM/disk dual-park", the gfx906 box's
++    // dual park): a conversation is written to the tier when it is PARKED (spill_streamed from its pools), while its
++    // RAM image stays in the conversation cache as before.  A restart, a crash or a RAM shed then finds it on disk
++    // without waiting for an eviction, and an eviction of an image the tier already holds writes nothing again.
++    // Unused when the switch is unset.
++
++    /// spill() drops an image whose live state (tokens, pictures, steering) the tier holds already, instead of writing
++    /// it a second time; the entry becomes the most recently used one.
++    void set_dual_park(bool on) { dual_park_ = on; }
++    /// An entry's live state is exactly these tokens and pictures with this steering.
++    bool holds(const std::vector<int32_t>& ids, const std::vector<ConversationImageKey>& imgs, bool cvec) const;
++
+     size_t entries() const;
+     uint64_t bytes() const;   ///< this subfolder's files
+     struct Totals {
+@@ -250,6 +262,7 @@ private:
+     std::filesystem::path sub_;
+     uint64_t key_hash_ = 0, next_serial_ = 1;
+     bool open_ = false;
++    bool dual_park_ = false;   // STRATA_CONV_DUAL_PARK
+     std::atomic<bool> broken_{false};
+     void* lock_ = nullptr;
+     std::vector<ConversationDiskEntry> entries_;   // under m_
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index cb46c7833..2d8963477 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -970,7 +970,8 @@ STRATA_ENV("STRATA_BENCH_QMIXED", Inert, "bench only")
+ STRATA_ENV("STRATA_COLD_TRACE", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_COMMIT_GROWTH", Inert, "io/memory/limits/paths")
+ STRATA_ENV("STRATA_COMMIT_TIMING", Inert, "diagnostic/test hook")
+-STRATA_ENV("STRATA_CONV_DISK_ONLY", Speed, "ElXreno 2271ee21a1 on the disk tier: switched-away conversations streamed to disk, restored by the two-pass restore; same bytes (conversation_disk_tier_test)")
++STRATA_ENV("STRATA_CONV_DUAL_PARK", Speed, "LEADS.md RAM/disk dual-park: a park also writes the conversation to the disk tier, the RAM image stays; same bytes (conversation_disk_tier_test)")
++STRATA_ENV("STRATA_CONV_DISK_ONLY", Speed,"ElXreno 2271ee21a1 on the disk tier: switched-away conversations streamed to disk, restored by the two-pass restore; same bytes (conversation_disk_tier_test)")
+ STRATA_ENV("STRATA_CONVERSATION_DISK_DIR", Inert, "io/memory/limits/paths")
+ STRATA_ENV("STRATA_CONVERSATION_DISK_KEY_ENV", Inert, "the key mechanism itself (extra names for the key)")
+ STRATA_ENV("STRATA_CONVERSATION_DISK_MAX_GIB", Inert, "io/memory/limits/paths")
+diff --git a/src/core/conversation_disk_tier.cpp b/src/core/conversation_disk_tier.cpp
+index eecebd5a0..de401394f 100644
+--- a/src/core/conversation_disk_tier.cpp
++++ b/src/core/conversation_disk_tier.cpp
+@@ -578,6 +578,14 @@ bool ConversationDiskTier::keep_hot(const SavedConversation& image) const {
+     return conversation_ended_in_tool_call(image.live.ids, s_.turn_token, s_.tool_token);
+ }
+ 
++bool ConversationDiskTier::holds(const std::vector<int32_t>& ids, const std::vector<ConversationImageKey>& imgs,
++                                 bool cvec) const {
++    std::lock_guard<std::mutex> g(m_);
++    for (const auto& e : entries_)
++        if (e.cvec == cvec && e.live.ids == ids && e.live.imgs == imgs) return true;
++    return false;
++}
++
+ void ConversationDiskTier::spill(SavedConversation&& image) {
+     // the copies that may still fill the image land here, on the calling (device) thread: the writer thread runs
+     // no device call
+@@ -590,6 +598,15 @@ void ConversationDiskTier::spill(SavedConversation&& image) {
+         ++totals_.skipped;
+         return;
+     }
++    if (dual_park_) {   // STRATA_CONV_DUAL_PARK: written at park time already (the same tokens are the same state)
++        std::lock_guard<std::mutex> g(m_);
++        for (auto& e : entries_)
++            if (e.cvec == image.cvec && e.live.ids == image.live.ids && e.live.imgs == image.live.imgs) {
++                e.stamp = now_ns();
++                ++totals_.skipped;
++                return;
++            }
++    }
+     Job j;
+     const std::vector<size_t> keep = conversation_disk_checkpoints(image.checkpoints);
+     j.entry = conversation_disk_entry_of(image, keep);
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index b017d2e53..0f533fd64 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -13345,10 +13345,25 @@ int main(int argc, char** argv) {
+         else if (disk_only)
+             std::fprintf(stderr, "strata serve: conversation disk: disk-only (STRATA_CONV_DISK_ONLY): conversations "
+                                  "switched away from are streamed to disk, no RAM image\n");
++        // STRATA_CONV_DUAL_PARK=1 (opt-in; LEADS.md "disk conversation cache + RAM/disk dual-park"): a park writes the
++        // conversation to the disk tier too (disk_save_live, streamed from its pools before the RAM capture) and keeps
++        // its RAM image as before; the tier then skips an eviction of an image it holds (set_dual_park).  Exact: the
++        // same bytes are parked, restored and written; only when the disk write happens changes.  Unset: as before.
++        static const bool dual_park_env = [] { const char* v = std::getenv("STRATA_CONV_DUAL_PARK"); return v != nullptr && v[0] == '1'; }();
++        const bool dual_park = dual_park_env && !disk_only && disk_tier.on() && conversations.enabled() && stages.empty();
++        if (dual_park) {
++            disk_tier.set_dual_park(true);
++            std::fprintf(stderr, "strata serve: conversation disk: dual park (STRATA_CONV_DUAL_PARK): a parked "
++                                 "conversation is written to disk at park time and kept in RAM\n");
++        } else if (dual_park_env) {
++            std::fprintf(stderr, "strata serve: conversation disk: STRATA_CONV_DUAL_PARK needs the disk tier and the RAM "
++                                 "conversation cache (one GPU, no --batch, not STRATA_CONV_DISK_ONLY); it is off\n");
++        }
+         bool disk_continuing = false;
+         uint64_t disk_keep_serial = 0;
+         auto disk_save_live = [&](const char* why) {
+-            if (!disk_only || !disk_tier.on() || !live_ok || live.empty()) return;
++            if (!(disk_only || dual_park) || !disk_tier.on() || !live_ok || live.empty()) return;
++            if (dual_park && !disk_only && disk_tier.holds(live, live_imgs, cvec_cached)) return;   // written already
+             try {
+                 std::string e;
+                 if (!ver.wait_commit(e)) {
+@@ -13745,6 +13760,7 @@ int main(int argc, char** argv) {
+                 return true;
+             }
+             if (!conversations.enabled() || !live_ok || live.empty()) return true;
++            if (dual_park) disk_save_live("dual park");   // STRATA_CONV_DUAL_PARK: to disk first, then the RAM park below
+             const size_t n_st = stages.size();
+             ParkSource src{live, live_imgs, checks, cvec_cached, ss, {},
+                            (n_st > 0 && !mtp_first) || !use_mtp ? nullptr : &mtp.kv_state(),
+diff --git a/tests/core/conversation_disk_tier_test.cpp b/tests/core/conversation_disk_tier_test.cpp
+index 68224686f..c7ce43a11 100644
+--- a/tests/core/conversation_disk_tier_test.cpp
++++ b/tests/core/conversation_disk_tier_test.cpp
+@@ -501,6 +501,38 @@ void test_disk_only() {
+     fs::remove_all(temp_dir("diskonly2"), ec);
+ }
+ 
++// STRATA_CONV_DUAL_PARK (LEADS.md "RAM/disk dual-park"): the park writes the conversation (streamed), the RAM image's
++// later eviction finds it on disk and writes nothing again; another conversation's eviction is still written
++void test_dual_park() {
++    const fs::path dir = temp_dir("dual");
++    const auto conv = conversation(40, 200, true);
++    ConversationDiskTier t;
++    check(t.open(settings(dir)) && t.on(), "dual park: opens");
++    t.set_dual_park(true);
++    SavedConversation s = image(conv, {41, 100, 200, 150}, 6);
++    check(!t.holds(s.live.ids, s.live.imgs, s.cvec), "dual park: nothing held before the park");
++    size_t bytes = 0;
++    std::string why;
++    check(t.spill_streamed(streamed_save(s, conversation_disk_checkpoints(s.checkpoints)), s.checkpoints, 0, bytes, why),
++          "dual park: the park's streamed write");
++    check(t.holds(s.live.ids, s.live.imgs, s.cvec), "dual park: the tier holds the parked state");
++    check(!t.holds(s.live.ids, s.live.imgs, !s.cvec), "dual park: another steering is another state");
++    const auto written = t.totals().written;
++    t.spill(image(conv, {41, 100, 200, 150}, 6));   // the RAM image's eviction
++    t.drain();
++    check(t.totals().written == written && t.totals().skipped == 1 && t.entries() == 1 && files_like(dir, ".strs") == 1,
++          "dual park: the eviction of a held image writes nothing");
++    t.spill(image(conversation(40, 100, false, 70000), {41}, 7));   // another conversation
++    t.drain();
++    check(t.totals().written == written + 1 && t.entries() == 2, "dual park: another conversation's eviction is written");
++    t.set_dual_park(false);
++    t.spill(image(conv, {41, 100, 200, 150}, 6));   // switch off: the old rule (written again, superseding the copy)
++    t.drain();
++    check(t.totals().written == written + 2 && t.entries() == 2, "dual park: off, an eviction is written as before");
++    std::error_code ec;
++    fs::remove_all(dir, ec);
++}
++
+ void test_tier_cap() {
+     const fs::path dir = temp_dir("cap");
+     // each image is ~25 KB on disk; a cap of three of them keeps the newest three, across keys too
+@@ -562,6 +594,7 @@ int main() {
+     test_cache_hooks();
+     test_tier_round_trip();
+     test_disk_only();
++    test_dual_park();
+     test_tier_cap();
+     std::printf("conversation_disk_tier_test: %d checks passed\n", checks);
+     return 0;

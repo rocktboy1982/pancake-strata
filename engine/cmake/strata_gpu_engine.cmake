@@ -58,6 +58,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/quantize_act.cu
                           src/kernels/cuda/rope.cu
                           src/kernels/cuda/sampler.cu
+                          src/kernels/cuda/head_wide.cu
                           src/kernels/cuda/s2_gemv_q8.cu
     src/kernels/cuda/s2_expert_grouped.cu
                           src/kernels/cuda/shared_expert.cu
@@ -1085,11 +1086,21 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
         ENVIRONMENT "STRATA_HC_Q8_TC=${_tc};STRATA_HC_Q8_BF16TC=${_bf}" TIMEOUT 300)
     endforeach()
   endif()
+  # STRATA_HEAD_WIDE (jstamagal/Strata-gfx1030 ef00764552): the wide head launch bitwise the kernels it replaces (logits, greedy pick,
+  # non-finite flag); skips (77) without a card or where head_wide is not built (CUDA, gfx906)
+  add_executable(head_wide_parity src/kernels/head_wide_parity.cpp)
+  target_include_directories(head_wide_parity PRIVATE ${_strata_gpu_include_directories})
+  target_link_libraries(head_wide_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+  add_test(NAME head_wide_parity COMMAND head_wide_parity)
+  add_test(NAME head_wide_parity_tsum COMMAND head_wide_parity)
+  set_tests_properties(head_wide_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+  set_tests_properties(head_wide_parity_tsum PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_TSUM=1")
   add_executable(router_chain_bench src/kernels/router_chain_bench.cpp)
   target_include_directories(router_chain_bench PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(router_chain_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   # B6: the dense projections' time per verify row at the model's shapes, default vs STRATA_B6_MMVQ_ROWS, bitwise
-  if(STRATA_ENABLE_CUDA)
+  # (also on HIP: the few-row cost measured on gfx1100, owner rule "test, never judge by reading")
+  if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_executable(b6_mmvq_bench src/kernels/b6_mmvq_bench.cpp)
     target_include_directories(b6_mmvq_bench PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(b6_mmvq_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})

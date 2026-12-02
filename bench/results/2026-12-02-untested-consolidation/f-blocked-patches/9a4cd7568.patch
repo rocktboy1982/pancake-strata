@@ -1,0 +1,96 @@
+From 9a4cd75683a145abf79f7414a84fa21d93cd9e80 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 18:21:50 +0200
+Subject: [PATCH] BF16 router: exact instantiations for 7 and 8 columns (0.033
+ -> 0.014 ms, bit-identical); ECAP window gate STRATA_VERIFY_ECAP_MIN_ROWS;
+ column skip kept for Q4_K/Q5_K matrix-core kernel only
+
+KERNEL (router, exact by construction and checked bitwise), ENGINE (ECAP gate, lossy, not yet measured).
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/verify.cpp                | 10 +++++++++-
+ src/kernels/cuda/native_bf16.cu    |  7 ++++++-
+ src/kernels/cuda/rdna_mmvq.cu      |  3 ++-
+ 4 files changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index bdf1b70b1..6a5bb74b3 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -157,6 +157,7 @@ STRATA_ENV("STRATA_SM120_PERF", KeyIfSet, "gates sm_120 defaults incl. GR_V3 (an
+ STRATA_ENV("STRATA_SM121_PERF", KeyIfSet, "gates the sm_121 table: PF_FUSED, PREFILL_NVFP4=w4a4 (round differently)")
+ STRATA_ENV("STRATA_TAIL_SKIP_MAX_CACHED", KeyIfSet, "limit of ROUTE_TAIL_SKIP (decides which tails are skipped)")
+ STRATA_ENV("STRATA_VERIFY_ECAP", KeyIfSet, "caps CPU experts only draft rows need (lossy)")
++STRATA_ENV("STRATA_VERIFY_ECAP_MIN_ROWS", KeyIfSet, "ECAP acts only in windows of this many rows or more (lossy)")
+ STRATA_ENV("STRATA_VERIFY_DEFER_AUTO", KeyIfSet, "which windows defer CPU rows (MOD_PLAN 17.1 note): changes the output vs plain deferral")
+ STRATA_ENV("STRATA_VERIFY_DEFER_AUTO_MIN_T", KeyIfSet, "the smallest lookup window that defers (with STRATA_VERIFY_DEFER_AUTO)")
+ 
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 2347363de..a31e548d2 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -3811,7 +3811,15 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+                    std::string& err) {
+     // MOD_PLAN F5 STRATA_VERIFY_ECAP: set_ecap_window is this run's borrow, cleared here on every path (a later stage
+     // clears its own in its run).  Never a prompt read (head sampling off: every row is committed) or a one-token window.
+-    const bool ecap_win = ecap_next_ && ecap_ >= 0 && T >= 2 && head_sampling_;
++    // STRATA_VERIFY_ECAP_MIN_ROWS=N (default 2: every window of two rows or more, as before): the cap acts only in windows of
++    // N rows or more.  The long lookup windows carry 88% of the CPU expert work for draft rows and the 4-row windows only 71%
++    // of a smaller amount, so a gate at 9 keeps the short windows exact (spec 56: ECAP=0 gains on edit, not on short).
++    static const int ecap_min_rows = [] {
++        const char* v = std::getenv("STRATA_VERIFY_ECAP_MIN_ROWS");
++        const int n = v != nullptr ? std::atoi(v) : 2;
++        return n < 2 ? 2 : n;
++    }();
++    const bool ecap_win = ecap_next_ && ecap_ >= 0 && T >= ecap_min_rows && head_sampling_;
+     ecap_next_ = false;
+     // MOD_PLAN 17.1 note, STRATA_VERIFY_DEFER_AUTO: set_defer_window is this run's borrow too.  stage_inputs reads it below
+     // (or prelaunch read it already, for a stage the previous one launched), so it is cleared at the exit of every path,
+diff --git a/src/kernels/cuda/native_bf16.cu b/src/kernels/cuda/native_bf16.cu
+index 59a2d5cb4..cd0480c8a 100644
+--- a/src/kernels/cuda/native_bf16.cu
++++ b/src/kernels/cuda/native_bf16.cu
+@@ -554,6 +554,8 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t*
+         case 4: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 4, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+         case 5: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 5, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+         case 6: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 6, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
++        case 7: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 7, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
++        case 8: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+         default: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+     } break
+         switch (mmvf_block_size(n_in)) {
+@@ -614,7 +616,8 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
+         return;
+     }
+     // 9..16 rows (wide builds only): one exact instantiation per row count, each row's dot independent of the others.  7 and 8
+-    // rows stay with the default case below, the instantiation they always had.
++    // rows have their own exact instantiations too (they used to fall to the default case below, <N, 8, false>, which cost
++    // 0.033 to 0.036 ms on the 512-row router against 0.013 at 6 rows and 0.015 at 9 rows, b6_mmvq_bench 2026-11-15).
+ #if STRATA_VERIFY_MAX_T > 8
+ #define STRATA_MMVF_W(N, T) case T: launch_pdl(bf16_f32_mmvf_multi_kernel<N, T, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break;
+ #if STRATA_VERIFY_MAX_T > 12
+@@ -637,6 +640,8 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
+         case 4: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 4, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+         case 5: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 5, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+         case 6: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 6, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
++        case 7: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 7, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
++        case 8: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+         default: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_pub(N, x)); break; \
+     } break
+     const uint16_t* w_aux = nullptr; float* y_aux = nullptr; const int64_t ldy_aux = 0; const int64_t n_aux = 0;
+diff --git a/src/kernels/cuda/rdna_mmvq.cu b/src/kernels/cuda/rdna_mmvq.cu
+index 3cd9a9147..82275c5c0 100644
+--- a/src/kernels/cuda/rdna_mmvq.cu
++++ b/src/kernels/cuda/rdna_mmvq.cu
+@@ -260,7 +260,8 @@ __global__ void __launch_bounds__(256) rdna_wmma_kq_kernel(const uint8_t* __rest
+                 d2 = __builtin_amdgcn_wmma_i32_16x16x16_iu8_w32(true, a1, false, ones, d2, false);
+ #pragma unroll
+                 for (int i = 0; i < 8; ++i) {
+-                    const int col = min(2 * i + hi + 16 * nt, ncols - 1);
++                    const int col = 2 * i + hi + 16 * nt;
++                    if (col >= ncols) continue;   // only the window's own columns: at 4 columns 2 of the 8 outputs a lane
+                     const float d8 = __low2float(x[(size_t) col * xs + sb * 8 + j].ds);
+                     acc[nt][i] = fmaf(d8, f1 * (float) d1[i] - f2 * (float) d2[i], acc[nt][i]);
+                 }

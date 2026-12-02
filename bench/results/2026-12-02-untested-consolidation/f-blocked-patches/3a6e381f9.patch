@@ -1,0 +1,392 @@
+From 3a6e381f9ed4c036ad878ace8bdf5d835c302ae3 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:22:10 +0200
+Subject: [PATCH] [Engine] B123 row-interleaved R4 CPU expert rows (ik_llama
+ _R4): STRATA_CPU_R4 (opt-in)
+
+LEADS.md B123. STRATA_CPU_R4=<MiB>: an IQ2_XS expert's gate/up rows are
+served from a copy interleaved four rows at a time block by block
+(r4_repack_rows), made the first time the AVX2 multi-token kernel meets the
+expert and kept up to the budget; the arena blob is untouched (it also feeds
+GPU copies). Copies are keyed by blob address and re-checked against eight
+blocks of the blob on every hit. New AVX2 kernel iq256_gu_rows_r4 (plain and
+AVX-VNNI copies via iq_avx2_rows.inl) does each row's arithmetic exactly as
+row_dot_iq2xs<NT,false>, so the bits are the same: Speed. Unset: never
+consulted. Test: iq_r4_parity (cpu label, bitwise at 1..8 tokens, ragged row
+ranges). First version: one global mutex on lookups, IQ2_XS only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                         |   7 +-
+ include/strata/kernels/cpu/iq_avx2.hpp |  10 ++
+ src/core/conversation_disk_env.def     |   3 +-
+ src/kernels/cpu/iq_avx2.cpp            |  26 +++++
+ src/kernels/cpu/iq_avx2_rows.inl       | 139 +++++++++++++++++++++++++
+ src/kernels/cpu/native_expert.cpp      |  71 +++++++++++++
+ src/kernels/cpu/portable.cpp           |  11 ++
+ 7 files changed, 265 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 33206e3b0..ab22ee2de 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2602,6 +2602,9 @@ if(STRATA_NATIVE_EXPERTS)
+   # against ggml-cpu's dot, on random blocks; --bench: ms per expert on one thread, the weights streamed from DRAM
+   add_executable(iq_avx2_parity src/kernels/cpu/iq_avx2_parity.cpp)
+   target_link_libraries(iq_avx2_parity PRIVATE strata_kernels_cpu)
++  # STRATA_CPU_R4 (LEADS.md B123): the IQ2_XS gate/up rows on the row-interleaved R4 copy bit for bit against the plain rows
++  add_executable(iq_r4_parity src/kernels/cpu/iq_r4_parity.cpp)
++  target_link_libraries(iq_r4_parity PRIVATE strata_kernels_cpu)
+   # the 512-bit i-quant rows against ggml-cpu's dot: the exact rows bit for bit at 1-4 tokens, the engine's multi-token rows to float
+   # rounding, with the grid lookups as scalar loads and as gathers (SKIP without AVX-512)
+   add_executable(iq512_gather_parity src/kernels/cpu/iq512_gather_parity.cpp)
+@@ -2622,6 +2625,8 @@ if(STRATA_NATIVE_EXPERTS)
+   if(STRATA_BUILD_TESTS)
+     add_test(NAME iq_avx2_parity COMMAND iq_avx2_parity)
+     add_test(NAME iq_avx2_parity_iq3s_mt1 COMMAND ${CMAKE_COMMAND} -E env STRATA_IQ3S_MT1=1 $<TARGET_FILE:iq_avx2_parity>)
++    add_test(NAME iq_r4_parity COMMAND iq_r4_parity)
++    set_tests_properties(iq_r4_parity PROPERTIES SKIP_RETURN_CODE 77)
+   endif()
+   # the older CPUs' AVX1 expert rows (iq_avx1.cpp) against ggml-cpu's dots and against their own one-token
+   # rows at every width; --bench: ms per expert, the weights streamed from DRAM.  Runs on any AVX CPU:
+@@ -3671,7 +3676,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+     native_arithmetic_parity_avx native_arithmetic_parity_kq256 native_arithmetic_parity_mt1
+     native_arithmetic_parity_no512 native_arithmetic_parity_ggml native_arithmetic_parity_nvfp4_avx2
+     native_arithmetic_parity_nvfp4_ggml pool_tasks_test pool_tasks_test_row_split pool_tasks_test_fuse_row_split router_dot_parity router_dot_parity_avx
+-    iq512_gather_parity_scalar iq512_gather_parity_gather iq_avx2_parity iq_avx2_parity_iq3s_mt1 iq_avx1_parity
++    iq512_gather_parity_scalar iq512_gather_parity_gather iq_avx2_parity iq_avx2_parity_iq3s_mt1 iq_r4_parity iq_avx1_parity
+     q8k_quant_parity q8k_quant_parity_avx ggml_tq_overlay nvfp4_cpu_parity pool_affinity_test expert_multi_test
+     q2_bitplane_parity q2_fast_parity_test iq_sign_fast_test native_hadamard_test shadow_pack_test tq_cpu_parity tq_cpu_parity_avx2
+     tqp_cpu_test tqp_cpu_test_avx2
+diff --git a/include/strata/kernels/cpu/iq_avx2.hpp b/include/strata/kernels/cpu/iq_avx2.hpp
+index 59731bec8..8b98fdd03 100644
+--- a/include/strata/kernels/cpu/iq_avx2.hpp
++++ b/include/strata/kernels/cpu/iq_avx2.hpp
+@@ -45,6 +45,16 @@ void iq256_gu_rows_v(int variant, int ggml_type, const uint8_t* blob, size_t gu_
+ void iq256_rows_v(int variant, int ggml_type, const uint8_t* w, size_t row_bytes, int n, const void* const* act,
+                   int nt, float* const* out, int r0, int r1);
+ 
++/// STRATA_CPU_R4 (opt-in, LEADS.md B123; ik_llama.cpp's row-interleaved "_R4" layouts): rows interleaved four at a time
++/// block by block.  r4_repack_rows: nrows rows of row_bytes (block_bytes blocks) from src to dst in that layout - block i
++/// of row r at dst + (r / 4) * 4 * row_bytes + (i * 4 + r % 4) * block_bytes; nrows must be a multiple of 4.
++void r4_repack_rows(const uint8_t* src, size_t row_bytes, size_t block_bytes, int nrows, uint8_t* dst) noexcept;
++/// The gate/up types that have an R4 kernel (IQ2_XS, 17).
++bool iq256_r4_supported(int ggml_type) noexcept;
++/// iq256_gu_rows on an R4 copy of the blob (gate rows repacked at blob4, up rows at blob4 + up_off): the same bits.
++void iq256_gu_rows_r4(int ggml_type, const uint8_t* blob4, size_t gu_row, size_t up_off, int n, const void* const* act,
++                      int nt, float* const* ff, int r0, int r1);
++
+ /// ggml's quantize_row_q8_K (x86 runs the scalar reference), byte-identical, in AVX-2: n values -> n/256 block_q8_K.
+ void q8k_quant_avx2(const float* x, void* y, int64_t n);
+ 
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index a5416886f..400fab9bb 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -768,7 +768,8 @@ STRATA_ENV("STRATA_EXPDEC_V2", Speed, "V2 grouped expert kernels (issue-first gl
+ STRATA_ENV("STRATA_MMVQ_WAVE_ROWS", Speed, "per-shape rows per wave for native_mmvq_wave_kernel: each row's reduction order unchanged, bitwise the R = 1 launch (phoenixclyde 5a76830ebd), timing only")
+ STRATA_ENV("STRATA_SAMPLER_X8", Speed, "penalized greedy / one-block top-k rounds / multi-block argmax and top-probability scans load eight logits before their compares/adds in the same order: same pick, list and sum, timing only")
+ STRATA_ENV("STRATA_FETCH_BLOCKS", Speed, "PCIe share copy kernels' block count (grid-stride loops: the same bytes), timing only (unimatrix099 d0c8d6c3e2)")
+-STRATA_ENV("STRATA_ROWS_ACC2", Speed, "AVX2 IQ row dots: two int32 accumulators a token for NT <= 2; integer sums, bitwise (Argon AVX2), timing only")
++STRATA_ENV("STRATA_CPU_R4", Speed, "IQ2_XS gate/up rows from a row-interleaved R4 copy (ik_llama _R4); same arithmetic per row, iq_r4_parity bitwise")
++STRATA_ENV("STRATA_ROWS_ACC2", Speed,"AVX2 IQ row dots: two int32 accumulators a token for NT <= 2; integer sums, bitwise (Argon AVX2), timing only")
+ STRATA_ENV("STRATA_SLOTS_WARP", Speed, "native_mmvq slots launch: a warp per row pair where a row's blocks fit the first warp; same lanes' terms, zero partials and warp_sum, bitwise (RandoTeam 7b6e93d1e4), timing only")
+ STRATA_ENV("STRATA_SCAN_UNROLL", Speed, "greedy pick / top-probability scans load eight logits before their compares/adds in the same order: same pick and sum, timing only")
+ STRATA_ENV("STRATA_SCORES_DX", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/kernels/cpu/iq_avx2.cpp b/src/kernels/cpu/iq_avx2.cpp
+index 02e6b9cc7..90a1133cf 100644
+--- a/src/kernels/cpu/iq_avx2.cpp
++++ b/src/kernels/cpu/iq_avx2.cpp
+@@ -565,6 +565,32 @@ void iq256_rows(int type, const uint8_t* w, size_t row_bytes, int n, const void*
+     iq256_rows_v(iq256_variant(), type, w, row_bytes, n, act, nt, out, r0, r1);
+ }
+ 
++// STRATA_CPU_R4 (opt-in, LEADS.md B123): ik_llama.cpp's row-interleaved layout (ikawrakow, the "_R4" types), the first
++// version for IQ2_XS gate/up (the daily pack's experts)
++void r4_repack_rows(const uint8_t* src, size_t row_bytes, size_t block_bytes, int nrows, uint8_t* dst) noexcept {
++    const size_t nb = row_bytes / block_bytes;
++    for (int r = 0; r < nrows; ++r) {
++        uint8_t* g4 = dst + (size_t) (r / 4) * 4 * row_bytes;
++        for (size_t i = 0; i < nb; ++i)
++            std::memcpy(g4 + (i * 4 + (size_t) (r % 4)) * block_bytes, src + (size_t) r * row_bytes + i * block_bytes,
++                        block_bytes);
++    }
++}
++
++bool iq256_r4_supported(int type) noexcept { return type == 17; }
++
++void iq256_gu_rows_r4(int type, const uint8_t* blob4, size_t gu_row, size_t up_off, int n, const void* const* act, int nt,
++                      float* const* ff, int r0, int r1) {
++    if (type != 17) return;
++#if STRATA_AVXVNNI
++    if (iq256_variant() & kIq256Vnni) {   // as iq256_gu_rows: the VNNI copy where the core has it (integer sums, same bits)
++        vnni::gu_rows_r4_nt(nt, blob4, gu_row, up_off, n, act, ff, r0, r1);
++        return;
++    }
++#endif
++    plain::gu_rows_r4_nt(nt, blob4, gu_row, up_off, n, act, ff, r0, r1);
++}
++
+ bool iq256x_supported(int type) noexcept { return type == 16 || type == 17 || type == 18 || type == 21 || type == 22 || type == 29; }
+ 
+ void iq256x_rows(int type, const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt, float* const* out,
+diff --git a/src/kernels/cpu/iq_avx2_rows.inl b/src/kernels/cpu/iq_avx2_rows.inl
+index 08d74177a..10a69e4e0 100644
+--- a/src/kernels/cpu/iq_avx2_rows.inl
++++ b/src/kernels/cpu/iq_avx2_rows.inl
+@@ -688,5 +688,144 @@ STRATA_ROWS_FN void iq4nl_nt(const uint8_t* w, size_t row_bytes, int n, const bl
+     }
+ }
+ 
++// ---- STRATA_CPU_R4 (opt-in, LEADS.md B123: ik_llama.cpp's row-interleaved "_R4" layouts): IQ2_XS gate/up rows read from a
++// copy whose rows are interleaved four at a time block by block - block i of rows 4g .. 4g+3 lie next to each other
++// (r4_repack_rows) - so a pass over a group streams one contiguous run instead of four rows 740 bytes apart.  Each row's
++// arithmetic is row_dot_iq2xs<NT, false>'s, step for step (the same integer chains, the same float order per block), so
++// the rows are the same bits as iq256_gu_rows' (iq_r4_parity checks it).  One block of one row into accf[0..NT).
++template <int NT> STRATA_ROWS_FN
++inline void iq2xs_block_r4(const uint8_t* blk, int i, const block_q8_K* const* y, __m256* accf) {
++    static const uint8_t bit_sel[32] = {
++        1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80, 1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80,
++        1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80, 1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80 };
++    static const char shuf_even[32] = {
++        0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2,
++        4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6 };
++    static const char shuf_odd[32] = {
++        8, 8, 8, 8, 8, 8, 8, 8, 10, 10, 10, 10, 10, 10, 10, 10,
++        12, 12, 12, 12, 12, 12, 12, 12, 14, 14, 14, 14, 14, 14, 14, 14 };
++    static const uint8_t bit_help[32] = {
++        0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80,
++        (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00,
++        0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80,
++        (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00 };
++    static const uint8_t k_sc_shuffle[128] = {
++        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
++        2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3,
++        4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5,
++        6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
++        8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9,
++        10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11,
++        12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13,
++        14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15 };
++    const __m256i bsel = _mm256_loadu_si256((const __m256i*) bit_sel);
++    const __m256i shev = _mm256_loadu_si256((const __m256i*) shuf_even);
++    const __m256i shod = _mm256_loadu_si256((const __m256i*) shuf_odd);
++    const __m256i bhelp = _mm256_loadu_si256((const __m256i*) bit_help);
++    const __m256i m511 = _mm256_set1_epi16(511);
++    const __m128i m4 = _mm_set1_epi8(0xf), m1 = _mm_set1_epi8(1);
++    const __m256i one8 = _mm256_set1_epi8(1);
++    __m128i st = _mm_set1_epi64x((long long) u64(blk + 66));
++    st = _mm_unpacklo_epi8(_mm_and_si128(st, m4), _mm_and_si128(_mm_srli_epi16(st, 4), m4));
++    const __m128i scales = _mm_add_epi8(_mm_slli_epi16(st, 1), m1);
++    __m256i acc[NT][2];
++    for (int t = 0; t < NT; ++t)
++        for (int c = 0; c < 2; ++c) acc[t][c] = _mm256_setzero_si256();
++    for (int jj = 0; jj < 2; ++jj) {
++        const __m256i q2 = _mm256_loadu_si256((const __m256i*) (blk + 2 + 32 * jj));
++        const __m256i p7 = _mm256_srli_epi16(q2, 9);
++        const __m256i p3 = _mm256_srli_epi16(q2, 13);
++        const __m256i fsb = _mm256_or_si256(p7, _mm256_shuffle_epi8(bhelp, _mm256_xor_si256(p7, p3)));
++        const __m256i s01 = _mm256_broadcastsi128_si256(_mm256_castsi256_si128(fsb));
++        const __m256i s23 = _mm256_broadcastsi128_si256(_mm256_extracti128_si256(fsb, 1));
++        alignas(32) uint16_t gi[16];
++        _mm256_store_si256((__m256i*) gi, _mm256_and_si256(q2, m511));
++        for (int h = 0; h < 4; ++h) {
++            const int H = 4 * jj + h;
++            const __m256i g = _mm256_set_epi64x((long long) iq2xs_grid[gi[4 * h + 3]], (long long) iq2xs_grid[gi[4 * h + 2]],
++                                               (long long) iq2xs_grid[gi[4 * h + 1]], (long long) iq2xs_grid[gi[4 * h]]);
++            const __m256i sb = _mm256_shuffle_epi8(h < 2 ? s01 : s23, (h & 1) ? shod : shev);
++            const __m256i sgn = _mm256_or_si256(_mm256_cmpeq_epi8(_mm256_and_si256(sb, bsel), bsel), one8);
++            const __m256i sc = _mm256_cvtepi8_epi16(_mm_shuffle_epi8(scales, _mm_loadu_si128((const __m128i*) k_sc_shuffle + H)));
++            const int off = 128 * jj + 32 * h;
++            for (int t = 0; t < NT; ++t) {
++                const __m256i yv = _mm256_loadu_si256((const __m256i*) (y[t][i].qs + off));
++                const __m256i ys = _mm256_sign_epi8(yv, sgn);
++                acc[t][h % 2] = madd_add(acc[t][h % 2], _mm256_maddubs_epi16(g, ys), sc);
++            }
++        }
++    }
++    for (int t = 0; t < NT; ++t) {
++        const float d = h2f(u16(blk)) * 0.125f;
++        const float scale = d * y[t][i].d;
++        accf[t] = _mm256_fmadd_ps(_mm256_set1_ps(scale), _mm256_cvtepi32_ps(_mm256_add_epi32(acc[t][0], acc[t][1])), accf[t]);
++    }
++}
++
++// rows [r0, r1) of one matrix in the R4 copy at `w4` (row_bytes a row, 74-byte blocks): a whole group of four rows in one
++// block-major pass, a row of a partial group alone (its blocks are 4 * 74 bytes apart)
++template <int NT> STRATA_ROWS_FN
++void iq2xs_rows_r4(const uint8_t* w4, size_t row_bytes, int nb, const block_q8_K* const* y, float (*res)[NT], int r0,
++                   int r1, int out0) {
++    constexpr size_t B = 74;
++    const int pf = prefetch_distance();
++    int r = r0;
++    while (r < r1) {
++        const int g = r / 4, k0 = r - 4 * g;
++        const uint8_t* g4 = w4 + (size_t) g * 4 * row_bytes;
++        if (k0 == 0 && r + 4 <= r1) {
++            __m256 accf[4][NT];
++            for (int k = 0; k < 4; ++k)
++                for (int t = 0; t < NT; ++t) accf[k][t] = _mm256_setzero_ps();
++            for (int i = 0; i < nb; ++i) {
++                const uint8_t* b4 = g4 + (size_t) i * 4 * B;
++                rows_ahead(b4, pf);
++                for (int k = 0; k < 4; ++k) iq2xs_block_r4<NT>(b4 + (size_t) k * B, i, y, accf[k]);
++            }
++            for (int k = 0; k < 4; ++k)
++                for (int t = 0; t < NT; ++t) res[r + k - out0][t] = hsum8(accf[k][t]);
++            r += 4;
++        } else {
++            __m256 accf[NT];
++            for (int t = 0; t < NT; ++t) accf[t] = _mm256_setzero_ps();
++            for (int i = 0; i < nb; ++i) iq2xs_block_r4<NT>(g4 + ((size_t) i * 4 + (size_t) k0) * B, i, y, accf);
++            for (int t = 0; t < NT; ++t) res[r - out0][t] = hsum8(accf[t]);
++            ++r;
++        }
++    }
++}
++
++// ff[t][r] = silu(gate_r . a[t]) * (up_r . a[t]) for an R4 copy (gate rows at blob4, up rows at blob4 + up_off), in chunks
++// of 64 rows so the scratch stays on the stack
++template <int NT> STRATA_ROWS_FN
++void gu_rows_r4(const uint8_t* blob4, size_t gu_row, size_t up_off, int n, const void* const* act, float* const* ff,
++                int r0, int r1) {
++    const block_q8_K* y[NT];
++    for (int t = 0; t < NT; ++t) y[t] = (const block_q8_K*) act[t];
++    const int nb = n / QK_K;
++    float g[64][NT], u[64][NT];
++    for (int c0 = r0; c0 < r1; c0 += 64) {
++        const int c1 = c0 + 64 < r1 ? c0 + 64 : r1;
++        iq2xs_rows_r4<NT>(blob4, gu_row, nb, y, g, c0, c1, c0);
++        iq2xs_rows_r4<NT>(blob4 + up_off, gu_row, nb, y, u, c0, c1, c0);
++        for (int r = c0; r < c1; ++r)
++            for (int t = 0; t < NT; ++t) ff[t][r] = (g[r - c0][t] / (1.f + std::exp(-g[r - c0][t]))) * u[r - c0][t];
++    }
++}
++
++STRATA_ROWS_FN void gu_rows_r4_nt(int nt, const uint8_t* blob4, size_t gu_row, size_t up_off, int n, const void* const* act,
++                                  float* const* ff, int r0, int r1) {
++    switch (nt) {   // as gu_rows_nt
++        case 1: gu_rows_r4<1>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        case 2: gu_rows_r4<2>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        case 3: gu_rows_r4<3>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        case 4: gu_rows_r4<4>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        case 5: gu_rows_r4<5>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        case 6: gu_rows_r4<6>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        case 7: gu_rows_r4<7>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++        default: gu_rows_r4<8>(blob4, gu_row, up_off, n, act, ff, r0, r1); break;
++    }
++}
++
+ #undef STRATA_ROWS_VNNI
+ #undef STRATA_ROWS_FN
+diff --git a/src/kernels/cpu/native_expert.cpp b/src/kernels/cpu/native_expert.cpp
+index 6c3a101c0..46540a6f6 100644
+--- a/src/kernels/cpu/native_expert.cpp
++++ b/src/kernels/cpu/native_expert.cpp
+@@ -451,6 +451,71 @@ int native_gu_mt_min(int gu_type) {
+     return iq3s_one && gu_type == 21 ? 1 : mt_min;
+ }
+ 
++namespace {
++// STRATA_CPU_R4=MiB (opt-in, LEADS.md B123; ik_llama.cpp's row-interleaved "_R4" layouts, ikawrakow): an IQ2_XS expert's
++// gate/up rows served from a copy interleaved four rows at a time (r4_repack_rows), made the first time the multi-token
++// kernel meets the expert and kept up to MiB of RAM.  The arena blob itself is never changed (it also feeds the GPU
++// copies); the copies are keyed by the blob's address, which is fixed for the arena's life, and the weights are
++// read-only.  The R4 kernel gives the same bits as iq256_gu_rows (iq_r4_parity).  Unset or 0: never consulted.
++struct R4Cache {
++    std::mutex mu;
++    std::map<const uint8_t*, std::vector<uint8_t>> copies;
++    size_t bytes = 0;
++    bool full_said = false;
++};
++size_t r4_budget() {
++    static const size_t b = [] {
++        const char* e = std::getenv("STRATA_CPU_R4");
++        const long long v = e != nullptr ? std::atoll(e) : 0;
++        return v > 0 ? (size_t) v << 20 : (size_t) 0;
++    }();
++    return b;
++}
++const uint8_t* r4_copy(const NativeFmt& f, const uint8_t* blob) {
++    static R4Cache c;
++    const size_t gate_bytes = (size_t) f.n_ff * f.gu_row;
++    const size_t need = f.up_off + gate_bytes;
++    if (f.n_ff % 4 != 0 || f.up_off < gate_bytes || f.gu_row % 74 != 0) return nullptr;
++    // a source that reuses a buffer for another expert would give the same address: on every hit, eight blocks (the
++    // first and last block of the first and last gate and up rows) are compared with the copy, and a copy that no longer
++    // matches is made again from the blob
++    auto matches = [&](const std::vector<uint8_t>& v) {
++        const size_t nb = f.gu_row / 74;
++        const int rows[2] = {0, (int) f.n_ff - 1};
++        const size_t blks[2] = {0, nb - 1};
++        for (size_t part : {(size_t) 0, f.up_off})
++            for (int r : rows)
++                for (size_t i : blks)
++                    if (std::memcmp(blob + part + (size_t) r * f.gu_row + i * 74,
++                                    v.data() + part + (size_t) (r / 4) * 4 * f.gu_row + (i * 4 + (size_t) (r % 4)) * 74, 74) != 0)
++                        return false;
++        return true;
++    };
++    std::lock_guard<std::mutex> lk(c.mu);
++    const auto it = c.copies.find(blob);
++    if (it != c.copies.end()) {
++        if (!matches(it->second)) {
++            r4_repack_rows(blob, f.gu_row, 74, (int) f.n_ff, it->second.data());
++            r4_repack_rows(blob + f.up_off, f.gu_row, 74, (int) f.n_ff, it->second.data() + f.up_off);
++        }
++        return it->second.data();
++    }
++    if (c.bytes + need > r4_budget()) {
++        if (!c.full_said) {
++            c.full_said = true;
++            std::fprintf(stderr, "strata cpu: STRATA_CPU_R4: %zu MiB of R4 copies (%zu experts), the budget is full; the "
++                                 "other experts keep the plain rows\n", c.bytes >> 20, c.copies.size());
++        }
++        return nullptr;
++    }
++    std::vector<uint8_t> v(need, 0);
++    r4_repack_rows(blob, f.gu_row, 74, (int) f.n_ff, v.data());
++    r4_repack_rows(blob + f.up_off, f.gu_row, 74, (int) f.n_ff, v.data() + f.up_off);
++    c.bytes += need;
++    return c.copies.emplace(blob, std::move(v)).first->second.data();
++}
++}  // namespace
++
+ template <NativeArithmetic Arithmetic>
+ void native_gu_rows_impl(const NativeFmt& f, const uint8_t* blob, const void* const* act, int nt, float* const* ff,
+                     int r0, int r1) {
+@@ -584,6 +649,12 @@ void native_gu_rows_impl(const NativeFmt& f, const uint8_t* blob, const void* co
+                 return;
+             }
+             if (avx2 && iq256_supported(f.gu_type)) {
++                if (r4_budget() > 0 && f.tail_off == 0 && iq256_r4_supported(f.gu_type)) {   // STRATA_CPU_R4 (opt-in)
++                    if (const uint8_t* b4 = r4_copy(f, blob)) {
++                        iq256_gu_rows_r4(f.gu_type, b4, f.gu_row, f.up_off, (int) f.n_embd, act, nt, ff, r0, r1);
++                        return;
++                    }
++                }
+                 iq256_gu_rows(f.gu_type, blob, f.gu_row, f.up_off, (int) f.n_embd, act, nt, ff, r0, r1);
+                 return;
+             }
+diff --git a/src/kernels/cpu/portable.cpp b/src/kernels/cpu/portable.cpp
+index 51247a566..528919d57 100644
+--- a/src/kernels/cpu/portable.cpp
++++ b/src/kernels/cpu/portable.cpp
+@@ -159,6 +159,17 @@ void iq256_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*,
+ void iq256_rows(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
+     unsupported("the AVX-2 i-quant kernel");
+ }
++void r4_repack_rows(const uint8_t* src, size_t row_bytes, size_t block_bytes, int nrows, uint8_t* dst) noexcept {
++    const size_t nb = row_bytes / block_bytes;   // (STRATA_CPU_R4: the layout is portable, the kernel is not)
++    for (int r = 0; r < nrows; ++r)
++        for (size_t i = 0; i < nb; ++i)
++            std::memcpy(dst + (size_t) (r / 4) * 4 * row_bytes + (i * 4 + (size_t) (r % 4)) * block_bytes,
++                        src + (size_t) r * row_bytes + i * block_bytes, block_bytes);
++}
++bool iq256_r4_supported(int) noexcept { return false; }
++void iq256_gu_rows_r4(int, const uint8_t*, size_t, size_t, int, const void* const*, int, float* const*, int, int) {
++    unsupported("the AVX-2 R4 i-quant kernel");
++}
+ void iq4nl256_down_rows_v(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
+     unsupported("the AVX-2 IQ4_NL kernel");
+ }

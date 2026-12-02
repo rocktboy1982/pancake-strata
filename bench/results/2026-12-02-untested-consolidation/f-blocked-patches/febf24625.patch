@@ -1,0 +1,63 @@
+From febf246252bd8a84c0b5705cee0aa38c89e9c50d Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:57:02 +0200
+Subject: [PATCH] [Engine] CU-masked warm stream: STRATA_WARM_CU_MASK (opt-in)
+
+LEADS.md Part D (GPU_MAX_HW_QUEUES / CU mask row). With STRATA_IC_WARM_MB,
+the warm stream is created with hipExtStreamCreateWithCUMask on the first N
+CUs; unset = plain stream as before. HIP only, placement only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/verify.cpp                | 23 ++++++++++++++++++++++-
+ 2 files changed, 23 insertions(+), 1 deletion(-)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index d4cd6cdc5..548cc544d 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -841,6 +841,7 @@ STRATA_ENV("STRATA_WAIT_COMBINE", Speed, "bitwise: documented (docs/README/code
+ STRATA_ENV("STRATA_WAIT_COPY256", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_WAIT_FUSE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_WAIT_FUSE_ROWS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_WARM_CU_MASK", Speed, "graph/stream plumbing: the IC_WARM stream limited to the first N CUs; same kernels and bytes (LEADS.md Part D)")
+ STRATA_ENV("STRATA_XN_F16", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ 
+ // ---- Inert: diagnostics, test hooks, paths, limits, io, tools and other engines; must not be in the key (274) ----
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 98d31336e..e158f30d2 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -1181,9 +1181,30 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         }
+         warm_off_[(size_t) g.n_layers] = (int) segs.size();
+         warm_cap_ = (unsigned long long) std::atoi(wm) << 20;
++        // STRATA_WARM_CU_MASK=N (opt-in, HIP only; unset = the plain stream below, as before): the warm stream is created
++        // with hipExtStreamCreateWithCUMask on the first N compute units only, so the warm reads during the spin leave the
++        // other CUs to the window's kernels.  Same kernels, same bytes; placement only.  Lead: LEADS.md Part D "CU-masked
++        // stream for spin/warm kernels" (data-path report).  A failed masked create falls back to the plain stream.
++        auto make_warm = [&]() -> cudaError_t {
++#if defined(STRATA_USE_HIP)
++            static const int cu_n = [] { const char* e = std::getenv("STRATA_WARM_CU_MASK"); return e ? std::atoi(e) : 0; }();
++            if (cu_n > 0) {
++                uint32_t mask[4] = {0, 0, 0, 0};
++                const int n = std::min(cu_n, 128);
++                for (int i = 0; i < n; ++i) mask[i / 32] |= 1u << (i % 32);
++                if (hipExtStreamCreateWithCUMask(&warm_, 4, mask) == hipSuccess) {
++                    std::fprintf(stderr, "strata verify: STRATA_WARM_CU_MASK=%d: warm stream on the first %d CUs\n", cu_n, n);
++                    return cudaSuccess;
++                }
++                (void) cudaGetLastError();
++                std::fprintf(stderr, "strata verify: STRATA_WARM_CU_MASK=%d: masked stream refused; plain stream\n", cu_n);
++            }
++#endif
++            return cudaStreamCreateWithFlags(&warm_, cudaStreamNonBlocking);
++        };
+         if (segs.empty() || cudaMalloc((void**) &warm_segs_, segs.size() * sizeof(segs[0])) != cudaSuccess ||
+             cudaMemcpy(warm_segs_, segs.data(), segs.size() * sizeof(segs[0]), cudaMemcpyHostToDevice) != cudaSuccess ||
+-            cudaStreamCreateWithFlags(&warm_, cudaStreamNonBlocking) != cudaSuccess ||
++            make_warm() != cudaSuccess ||
+             cudaEventCreateWithFlags(&warm_fork_, cudaEventDisableTiming) != cudaSuccess ||
+             cudaEventCreateWithFlags(&warm_join_, cudaEventDisableTiming) != cudaSuccess) {
+             switch_report::will_not_act(switch_report::ic_warm, "its setup failed (no weights, or the side stream's allocation)");

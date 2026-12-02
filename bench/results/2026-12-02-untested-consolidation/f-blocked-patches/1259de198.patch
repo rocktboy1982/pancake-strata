@@ -1,0 +1,123 @@
+From 1259de198aa85b8f056047a8d5b68183ad89b33a Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 03:26:33 +0200
+Subject: [PATCH] [Engine] FK-36 swiglu + q8_1 on HIP and in the MMQ group path
+ (zsariboga 21107e9d05): STRATA_PF_SWIGLU_Q8, STRATA_PREFILL_SWIGLU_QUANT
+ (opt-in)
+
+swiglu_quant_kernel is now built for wave32 HIP; swiglu_quant_ok takes it there
+only with STRATA_PF_SWIGLU_Q8=1. STRATA_PREFILL_SWIGLU_QUANT=1 uses it in the MMQ
+group path (upstream's site; ours had it only in the WS path): not with gate/up
+scales read in, a Hadamard on H, FP4 activations or STRATA_DBG_NAN. Parity:
+prefill_swiglu_quant_test_hip (byte for byte against swiglu + quantize).
+LEADS.md FK-36.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                     |  8 ++++++++
+ src/core/conversation_disk_env.def |  2 ++
+ src/prefill/moe_mmq.cu             | 10 ++++++++--
+ src/prefill/prefill.cpp            | 16 ++++++++++++++--
+ 4 files changed, 32 insertions(+), 4 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3093b02d1..781b99a6b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3034,6 +3034,14 @@ if(STRATA_NATIVE_EXPERTS)
+       target_link_libraries(prefill_mmq_linear_test PRIVATE strata_mmq ggml-base ${_strata_gpu_runtime_target})
+       add_test(NAME prefill_mmq_linear_test COMMAND prefill_mmq_linear_test)
+       set_tests_properties(prefill_mmq_linear_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
++      if(STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906 AND NOT STRATA_EXPERIMENTAL_SM60)
++        # FK-36 STRATA_PF_SWIGLU_Q8 (zsariboga 21107e9d05): mmq::swiglu_quant on the HIP build against swiglu + quantize,
++        # byte for byte (the switch turns the fused path on; without it every type reports "not on the fused path")
++        add_executable(prefill_swiglu_quant_test tests/cuda/prefill_swiglu_quant_test.cpp)
++        target_link_libraries(prefill_swiglu_quant_test PRIVATE strata_mmq ggml-base ${_strata_gpu_runtime_target})
++        add_test(NAME prefill_swiglu_quant_test_hip COMMAND prefill_swiglu_quant_test)
++        set_tests_properties(prefill_swiglu_quant_test_hip PROPERTIES ENVIRONMENT "STRATA_PF_SWIGLU_Q8=1" SKIP_RETURN_CODE 77 TIMEOUT 120)
++      endif()
+       if(STRATA_EXPERIMENTAL_SM60)
+         # mmq::swiglu_quant: swiglu + the down product's q8_1 rows in one kernel against the two, byte for byte
+         add_executable(prefill_swiglu_quant_test tests/cuda/prefill_swiglu_quant_test.cpp)
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 80baf0082..80c4429e8 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -682,6 +682,8 @@ STRATA_ENV("STRATA_PF_AHEAD", Speed, "prompt path scheduling/staging (staged chu
+ STRATA_ENV("STRATA_PF_AHEAD_KV", Speed, "prompt path scheduling/staging (0: STRATA_PF_AHEAD leaves the K/V staging copy on the compute stream)")
+ STRATA_ENV("STRATA_PF_AHEAD_MIN", Speed, "prompt path scheduling/staging (smallest chunk STRATA_PF_AHEAD prefetches for)")
+ STRATA_ENV("STRATA_PF_COMBINE_WRITE", Speed, "zsariboga 21107e9d05 (FK-36): prompt MoE combine fused with the HC write + next-half norm; bitwise (combine_write_parity)")
++STRATA_ENV("STRATA_PF_SWIGLU_Q8", Speed, "zsariboga 21107e9d05 (FK-36): mmq::swiglu_quant allowed on HIP; same q8_1 bytes (prefill_swiglu_quant_test_hip)")
++STRATA_ENV("STRATA_PREFILL_SWIGLU_QUANT", Speed, "zsariboga 21107e9d05 (FK-36): MMQ group swiglu + H q8_1 in one kernel; same bytes (prefill_swiglu_quant_test)")
+ STRATA_ENV("STRATA_PF_AHEAD_SLOTS", Speed, "prompt path scheduling/staging (STRATA_PF_AHEAD's pool size)")
+ STRATA_ENV("STRATA_PF_BATCH", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_PF_BK64", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/prefill/moe_mmq.cu b/src/prefill/moe_mmq.cu
+index 7e059449a..c8dd83b88 100644
+--- a/src/prefill/moe_mmq.cu
++++ b/src/prefill/moe_mmq.cu
+@@ -149,7 +149,8 @@ __global__ void swiglu_kernel(const float* __restrict__ gu, float* __restrict__
+     h[i] = g / (1.0f + __expf(-g)) * u;
+ }
+ 
+-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
++#if (!defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)) || (defined(__HIPCC__) && !defined(STRATA_HIP_GFX906))
++// (HIP, wave32 builds: STRATA_PF_SWIGLU_Q8=1, zsariboga 21107e9d05 / LEADS.md FK-36, checked by prefill_swiglu_quant_test)
+ // swiglu_kernel (n_ff 640), then quantize_mmq_q8_1<D4>'s rows of its output, in one pass: a block per row (128
+ // threads, 4 values each, blockIdx.y the row's 512-value half), H never stored.  Each value is swiglu_kernel's
+ // expression and each 32-value block quantize_mmq_q8_1's (the same unit and flags: the same bits).
+@@ -811,6 +812,11 @@ bool swiglu_quant_ok(int t) {
+ #if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+     // the q8_1 D4 rows quantize() writes for a down product's H (K 640)
+     return supported(t) && !fp4_activations(t) && mmq_get_q8_1_ds_layout((ggml_type) t) == MMQ_Q8_1_DS_LAYOUT_D4;
++#elif defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
++    // STRATA_PF_SWIGLU_Q8=1 (opt-in, read once): the fused kernel on the HIP build (the same expressions as ggml's
++    // quantize_mmq_q8_1 there; prefill_swiglu_quant_test checks the bytes)
++    static const bool on = [] { const char* v = std::getenv("STRATA_PF_SWIGLU_Q8"); return v != nullptr && v[0] == '1'; }();
++    return on && supported(t) && !fp4_activations(t) && mmq_get_q8_1_ds_layout((ggml_type) t) == MMQ_Q8_1_DS_LAYOUT_D4;
+ #else
+     (void) t;
+     return false;   // HIP: not checked against the HIP build's quantizer; outside the SM60 build: not built
+@@ -818,7 +824,7 @@ bool swiglu_quant_ok(int t) {
+ }
+ 
+ void swiglu_quant(const float* gu, void* hq, int64_t rows, bool interleaved, void* stream) {
+-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
++#if (!defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)) || (defined(__HIPCC__) && !defined(STRATA_HIP_GFX906))
+     if (rows <= 0) return;
+     const dim3 grid((unsigned) rows, 2);
+     if (interleaved) swiglu_quant_kernel<true><<<grid, 128, 0, (cudaStream_t) stream>>>(gu, (block_q8_1_mmq*) hq, rows);
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index ab833275a..d37e858da 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -6809,7 +6809,19 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                 if (direct) gu.tab = &tgu;
+                                 if (ngx <= MMQ_GROUP) gu.host_rows = lin_rows;   // read only with STRATA_MMQ_LINEAR=1
+                                 m.mmq_ctx->run(gu, m.cs);
+-                                if (lay.native && lay.fmt[(size_t) l].tail_off)   // gate/up scales applied as read
++                                // FK-36 STRATA_PREFILL_SWIGLU_QUANT=1 (zsariboga 21107e9d05, opt-in, the same bytes; read once):
++                                // the group's swiglu and H's q8_1 rows in one kernel where the down type reads D4 rows
++                                // (swiglu_quant_ok; on HIP also STRATA_PF_SWIGLU_Q8=1), not with the gate/up scales read in,
++                                // a Hadamard on H, FP4 activations or STRATA_DBG_NAN (it reads H in floats)
++                                static const bool sq_env = [] {
++                                    const char* v = std::getenv("STRATA_PREFILL_SWIGLU_QUANT");
++                                    return v != nullptr && v[0] == '1' && std::getenv("STRATA_DBG_NAN") == nullptr;
++                                }();
++                                const bool sq = sq_env && !(lay.native && lay.fmt[(size_t) l].tail_off) && !had_d &&
++                                                !mmq::fp4_activations(mmq_dt) && mmq::swiglu_quant_ok(mmq_dt);
++                                if (sq)
++                                    mmq::swiglu_quant(m.GU + r0 * 1280, m.Hq, nr, !lay.native, m.cs);
++                                else if (lay.native && lay.fmt[(size_t) l].tail_off)   // gate/up scales applied as read
+                                     mmq::swiglu_scaled(m.GU + r0 * 1280, m.H + r0 * 640, nr, 640, m.bounds_dev + j0, ngx,
+                                                        m.grp_tail, r0, m.cs);
+                                 else
+@@ -6817,7 +6829,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                 if (had_d)
+                                     strata::kernels::hadamard_rows(m.H + r0 * 640, m.H + r0 * 640, nr, 640, had_block, had_sh, m.cs);
+                                 pt.mark(kPfGemmD, cs);
+-                                mmq::quantize(m.H + r0 * 640, nullptr, m.Hq, mmq_dt, 640, 640, nr, m.cs, m.Hscale);
++                                if (!sq) mmq::quantize(m.H + r0 * 640, nullptr, m.Hq, mmq_dt, 640, 640, nr, m.cs, m.Hscale);
+                                 mmq::Product dn;
+                                 dn.w = m.grp_d; dn.type = mmq_dt; dn.w_rows = N; dn.w_cols = 640; dn.expert_bytes = mmq_db;
+                                 dn.n = ngx; dn.xq = m.Hq; dn.bounds = m.bounds_dev + n + 1 + g * (MMQ_GROUP + 1);

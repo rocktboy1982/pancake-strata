@@ -1,0 +1,145 @@
+From 3a51bae4d38bd01f9a2e7c6ba6c3a2223d509eab Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:11:44 +0200
+Subject: [PATCH] [Engine] DraftPolicy shared-scale cost (basalt idea):
+ STRATA_DRAFT_SCALE (opt-in)
+
+Window cost = one shared scale (every round, fast EMA) x a per-size base
+(slow EMA). Off: per-size EMA alone, scale tables untouched. Output
+unchanged. LEADS.md A4.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/spec/draft_policy.hpp | 10 ++++++++++
+ src/core/conversation_disk_env.def   |  1 +
+ src/program/generate.cpp             |  9 +++++++++
+ src/spec/draft_policy.cpp            | 26 ++++++++++++++++++++++++++
+ 4 files changed, 46 insertions(+)
+
+diff --git a/include/strata/spec/draft_policy.hpp b/include/strata/spec/draft_policy.hpp
+index 9ac88dab8..b2f6e3ec6 100644
+--- a/include/strata/spec/draft_policy.hpp
++++ b/include/strata/spec/draft_policy.hpp
+@@ -91,6 +91,11 @@ public:
+     /// cannot flip the window choice for long.  Needs 3 earlier times of the width.  x <= 0 (the default): off, nothing is kept.
+     /// It only changes which drafts are verified: the output is unchanged.
+     void set_clip(double x) { clip_x_ = x > 0.0 ? x : 0.0; }
++    /// STRATA_DRAFT_SCALE=1 (LEADS.md A4 "DraftPolicy cost = shared scale x per-size base", a basalt idea): cost_ms(t) =
++    /// S x B(t), where the scale S (one per context bucket) follows EVERY round's time (fast EMA) and the per-size base B(t)
++    /// moves slowly, so a drift of the card's speed (context growth, a cache refill) reaches the sizes not used lately too.
++    /// Off (the default): the per-size EMA alone, and the scale tables are never touched.  Output unchanged either way.
++    void set_shared_scale(bool on) { scale_on_ = on; }
+ 
+     /// The window sizes a lookup or chained window may use, as a bit mask (bit t = size t; bit 1 is always kept).
+     void set_sizes(unsigned mask);
+@@ -141,6 +146,11 @@ private:
+     std::array<std::array<std::array<double, kClipN>, kMaxT + 1>, kCtxBuckets> clip_ring_{};
+     std::array<std::array<int, kMaxT + 1>, kCtxBuckets> clip_cnt_{};
+     double clip_outlier(int t, double ms);
++    // STRATA_DRAFT_SCALE (set_shared_scale): the shared scale and the per-size bases, by context bucket; untouched while off
++    bool scale_on_ = false;
++    std::array<double, kCtxBuckets> scale_{};
++    std::array<std::array<double, kMaxT + 1>, kCtxBuckets> sbase_{}, sbase_n_{};
++    void scale_sample(int t, double ms);   // one round time into the scale and the base of its size (bucket bk_)
+     static constexpr int kPBuckets = 8;
+     std::array<double, kPBuckets> pa_ok_{}, pa_n_{};       // MTP drafts reached / accepted by probability bucket (decayed)
+     std::array<std::array<double, kMaxT + 1>, kCtxBuckets> last_{};   // the round at which each size was last measured
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 231d90b13..c2af82d98 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -398,6 +398,7 @@ STRATA_ENV("STRATA_DOORBELL_STORE", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DOWN_SWIGLU", Speed, "android-imdad caa9b00115: SwiGLU+q8_1 staged in the down kernel; the same bytes (bitwise)")
+ STRATA_ENV("STRATA_DOWN_WS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DQ_FAST", Speed, "bitwise: Q6_K/IQ4_XS warp dequant, group32's expression per value (android-imdad caa9b00115)")
++STRATA_ENV("STRATA_DRAFT_SCALE", Speed, "drafting policy: window cost = shared scale x per-size base; greedy output unchanged")
+ STRATA_ENV("STRATA_DRAFT_CLIP", Speed, "drafting policy: round-time outliers clipped before the DraftPolicy cost update; greedy output unchanged (MOD_PLAN.md section 6 item 17)")
+ STRATA_ENV("STRATA_DRAFT_KEEP", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_DUMMY_NODES", Speed, "graph/stream/doorbell plumbing")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index b92125775..c6d8bd198 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -15605,6 +15605,12 @@ int main(int argc, char** argv) {
+             policy.set_clip(draft_clip);
+             policy_idle.set_clip(draft_clip);
+         }
++        // STRATA_DRAFT_SCALE=1 (opt-in, read once; LEADS.md A4): window costs as one shared scale x a per-size base (draft_policy.hpp)
++        static const bool draft_scale = [] { const char* v = std::getenv("STRATA_DRAFT_SCALE"); return v != nullptr && v[0] == '1'; }();
++        if (draft_scale) {
++            policy.set_shared_scale(true);
++            policy_idle.set_shared_scale(true);
++        }
+         bool policy_is_df2 = use_df2;   // which drafter's costs `policy` holds (the engine's first drafter; swapped with policy_idle when a request uses the other one)
+         struct DraftBandit { double tps[2] = {0, 0}; int n[2] = {0, 0}; int64_t reqs = 0; };   // [1] = DFlash2, [0] = MTP: decode tok/s of finished requests (--draft-rule learn)
+         std::unordered_map<uint64_t, DraftBandit> bandit;
+@@ -23007,6 +23013,9 @@ int main(int argc, char** argv) {
+         // MOD_PLAN.md section 6 item 17: STRATA_DRAFT_CLIP=<x> (opt-in) clips round-time outliers before the cost update (draft_policy.hpp)
+         static const double draft_clip = [] { const char* v = std::getenv("STRATA_DRAFT_CLIP"); return v != nullptr ? std::atof(v) : 0.0; }();
+         if (draft_clip > 0.0) policy.set_clip(draft_clip);
++        // STRATA_DRAFT_SCALE=1 (opt-in, read once; LEADS.md A4): window costs as one shared scale x a per-size base (draft_policy.hpp)
++        static const bool draft_scale = [] { const char* v = std::getenv("STRATA_DRAFT_SCALE"); return v != nullptr && v[0] == '1'; }();
++        if (draft_scale) policy.set_shared_scale(true);
+         auto source_policy = policy;   // this generation's: committed outcomes only (observe_committed)
+         strata::spec::DraftPolicy::ChainState chain_st;
+         int chain_rows = 1;   // STRATA_SPEC_COST: the window the cost-aware rule kept in the MTP chain just drafted
+diff --git a/src/spec/draft_policy.cpp b/src/spec/draft_policy.cpp
+index 176784f9e..0b4671ff6 100644
+--- a/src/spec/draft_policy.cpp
++++ b/src/spec/draft_policy.cpp
+@@ -53,8 +53,31 @@ double DraftPolicy::lookup_rate(int match) const {
+     return (ok_[b] + kPriorN * kPriorQ[b]) / (ok_[b] + bad_[b] + kPriorN);
+ }
+ 
++// STRATA_DRAFT_SCALE (set_shared_scale): a round time moves the shared scale fast and its size's base slowly
++void DraftPolicy::scale_sample(int t, double ms) {
++    constexpr double kBaseAlpha = 0.02;
++    double& s = scale_[bk_];
++    if (s <= 0.0) s = 1.0;
++    if (sbase_n_[bk_][t] > 0 && sbase_[bk_][t] > 0.0) s = (1.0 - kCostAlpha) * s + kCostAlpha * (ms / sbase_[bk_][t]);
++    const double b = ms / s;
++    const double a = std::max(kBaseAlpha, 1.0 / (sbase_n_[bk_][t] + 1.0));   // a running mean for the first samples
++    sbase_[bk_][t] = sbase_n_[bk_][t] > 0 ? (1.0 - a) * sbase_[bk_][t] + a * b : b;
++    sbase_n_[bk_][t] += 1.0;
++}
++
+ double DraftPolicy::cost_ms(int t) const {
+     t = std::clamp(t, 1, kMaxT);
++    if (scale_on_ && scale_[bk_] > 0.0) {   // STRATA_DRAFT_SCALE: S x B(t); an unseen size's base scaled from the seen ones
++        if (sbase_n_[bk_][t] > 0) return scale_[bk_] * sbase_[bk_][t];
++        double num = 0.0, den = 0.0;
++        for (int u = 1; u <= kMaxT; ++u)
++            if (sbase_n_[bk_][u] > 0) {
++                const double w = std::min(sbase_n_[bk_][u], 20.0);
++                num += w * sbase_[bk_][u] * kShape[t] / kShape[u];
++                den += w;
++            }
++        if (den > 0) return scale_[bk_] * num / den;
++    }
+     if (cost_n_[bk_][t] > 0) return cost_[bk_][t];
+     // scale from the measured sizes, weighting each by how often it was seen
+     double num = 0.0, den = 0.0;
+@@ -217,6 +240,7 @@ void DraftPolicy::observe(bool lookup, int t, int accepted, int match, double ro
+         cost_[bk_][t] = cost_n_[bk_][t] > 0 ? (1.0 - alpha) * cost_[bk_][t] + alpha * round_ms : round_ms;
+         cost_n_[bk_][t] += 1.0;
+         last_[bk_][t] = rounds_;
++        if (scale_on_) scale_sample(t, round_ms);   // STRATA_DRAFT_SCALE
+     }
+     rounds_ += 1.0;
+     if (lookup) {
+@@ -262,6 +286,7 @@ void DraftPolicy::apply_costs(int64_t committed) {
+         cost_n_[bk_][h.t] += 1.0;
+         delayed_n_[bk_][h.t] += 1.0;   // a round already counted by observe_committed
+         last_[bk_][h.t] = rounds_;
++        if (scale_on_) scale_sample(h.t, ms);   // STRATA_DRAFT_SCALE
+     }
+     bk_ = bucket_now;
+     held_.erase(held_.begin(), held_.begin() + (std::ptrdiff_t) n);
+@@ -359,6 +384,7 @@ void DraftPolicy::observe_chain(int t_mtp, int k, int accepted, int match, doubl
+         cost_[bk_][t] = cost_n_[bk_][t] > 0 ? (1.0 - alpha) * cost_[bk_][t] + alpha * round_ms : round_ms;
+         cost_n_[bk_][t] += 1.0;
+         last_[bk_][t] = rounds_;
++        if (scale_on_) scale_sample(t, round_ms);   // STRATA_DRAFT_SCALE
+     }
+     rounds_ += 1.0;
+     // the MTP part is an ordinary MTP window as far as its own drafts go

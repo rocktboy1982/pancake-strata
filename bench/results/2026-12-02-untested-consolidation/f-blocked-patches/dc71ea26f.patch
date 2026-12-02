@@ -1,0 +1,195 @@
+From dc71ea26fb08e761a78bb7a506f91ec59036899d Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 04:14:21 +0200
+Subject: [PATCH] [Engine] bugs 5.6, 5.7, 5.9, 5.10 fixed (5.5 already fixed by
+ the ordered flag B)
+
+- 5.6 (rpcribari 7293b8590d): the pipelined read reserves the drafter's prompt
+  records for o.spec rows (reserve_prefill), and on HIP pl_apply does not unpin
+  under a verify window in flight.
+- 5.7 (svgop c45eeb2a17): bt_stage_wait0/bt_stage_pool0 sized at declaration and
+  armed on the pipelined path too; the idle stats flush no longer indexes an
+  empty vector.
+- 5.9 (aktalascloud d2fb1b9e4c, upstream PR #5530): ConversationCache::put
+  publishes as one transaction; conversation_cache_publication_test (CPU,
+  failure injection: fails on the old header, passes now).
+- 5.10 (aktalascloud 3da17a80fe): the disconnect watcher and _json share a lock;
+  serve/test_json_watcher_retirement.py (fails on the old server.py).
+- 5.5 (eddoursul/Lamina 238316ac09): already fixed here by
+  raise_flag_b_ordered (verify.cpp), no change.
+
+LEADS.md row "bugs 5.5-5.10".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                             |  5 +++-
+ include/strata/core/conversation_cache.hpp | 18 ++++++++++---
+ serve/server.py                            | 19 +++++++++++---
+ src/program/generate.cpp                   | 30 +++++++++++++++++++---
+ 4 files changed, 62 insertions(+), 10 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 781b99a6b..e1549daa4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -237,6 +237,9 @@ if(STRATA_BUILD_CONVERSATION_TESTS)
+   add_executable(conversation_split_failure_test src/core/conversation_split_failure_test.cpp)
+   target_include_directories(conversation_split_failure_test PRIVATE include)
+   add_test(NAME conversation_split_failure_test COMMAND conversation_split_failure_test)
++  add_executable(conversation_cache_publication_test src/core/conversation_cache_publication_test.cpp)
++  target_include_directories(conversation_cache_publication_test PRIVATE include)
++  add_test(NAME conversation_cache_publication_test COMMAND conversation_cache_publication_test)
+   add_executable(conversation_memory_test src/core/conversation_memory_test.cpp src/core/conversation_memory.cpp)
+   target_include_directories(conversation_memory_test PRIVATE include)
+   add_test(NAME conversation_memory_test COMMAND conversation_memory_test)
+@@ -3849,7 +3852,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+     bfla_cpu_test
+     lqer_test
+     # CUDA / conversation-only builds: these hide the GPU themselves (CUDA_VISIBLE_DEVICES=-1) or are CPU-only by design
+-    conversation_cache_test conversation_split_failure_test conversation_memory_test conversation_file_test
++    conversation_cache_test conversation_split_failure_test conversation_cache_publication_test conversation_memory_test conversation_file_test
+     session_save_reclaim_test conversation_validation_test conversation_transfer_test split_lend_complement_test
+   )
+   # model files: ple_parity reads the Flash-Next Q2_0 GGUF + pack/full + bench/micro fixtures (a hard error when absent,
+diff --git a/include/strata/core/conversation_cache.hpp b/include/strata/core/conversation_cache.hpp
+index e63fd58c9..5b7979544 100644
+--- a/include/strata/core/conversation_cache.hpp
++++ b/include/strata/core/conversation_cache.hpp
+@@ -622,9 +622,21 @@ public:
+         if (!enabled() || held > budget_ || n > budget_ - held) return false;   // make_room's refusal, first
+         drop_superseded(image.live.ids, image.live.imgs, image.checkpoints, image.cvec);
+         if (!make_room(n, held)) return false;
+-        entries_.push_back(std::move(image));
+-        serials_.push_back(next_serial_++);
+-        parked_at_.push_back(park_ttl_.enabled() ? now_ms() : 0);
++        // LEADS.md "bugs 5.5-5.10", 5.9 (aktalascloud d2fb1b9e4c, upstream PR #5530): published as one transaction.  The
++        // small records go first and are undone when a later push throws; the image moves last (a deque's push_back has
++        // no effect when its allocation throws, so the caller keeps its image); the serial advances only when all three
++        // are in.  Before, a bad_alloc after entries_.push_back left entries_ and serials_ out of step while the server
++        // caught it and served on.  Same state as before on success.
++        serials_.push_back(next_serial_);
++        try {
++            parked_at_.push_back(park_ttl_.enabled() ? now_ms() : 0);
++            try { entries_.push_back(std::move(image)); }
++            catch (...) { parked_at_.pop_back(); throw; }
++        } catch (...) {
++            serials_.pop_back();
++            throw;
++        }
++        ++next_serial_;
+         bytes_ += n;
+         return true;
+     }
+diff --git a/serve/server.py b/serve/server.py
+index ee0c19e00..99828ef75 100644
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -8895,6 +8895,7 @@ def make_handler(svc: Service):
+         record = None                                       # #332: this request's monitor record, if kept
+         capture = None                                      # M4: this request's STRATA_REQUEST_CAPTURE entry, if any
+         watch_done = None                                   # #430 #431: stops this request's disconnect watcher
++        watch_lock = None                                   # 5.10: set with watch_done (_watch_client)
+         cancel_event = None                                 # active generation owned by this handler
+         body_read = False                                   # whether a handler took this request's body
+         DRAIN_SECONDS = 5                                   # the longest an unread body is read and dropped
+@@ -9065,6 +9066,10 @@ def make_handler(svc: Service):
+             was done.  Every 0.5 s: the socket readable with nothing to read (EOF) means the client closed it.  A
+             request is HTTP/1.0 and fully read here, so no later bytes are expected - data is not a hang-up."""
+             done = self.watch_done = threading.Event()
++            # LEADS.md "bugs 5.5-5.10", 5.10 (aktalascloud/strata-legacy-gpu 3da17a80fe): one lock serializes the
++            # watcher's EOF decision with _json retiring a finished response, so a client that closes right after
++            # the last body byte is not logged (and cancelled) as "disconnected"
++            self.watch_lock = threading.Lock()
+             self.cancel_event = cancel
+             with svc.status_lock:
+                 svc.active_cancels.add(cancel)
+@@ -9079,9 +9084,12 @@ def make_handler(svc: Service):
+                         gone = True
+                     except (OSError, ValueError):            # the socket was closed here: the request has ended
+                         return
+-                    if gone and not done.is_set():
+-                        self._note(outcome="disconnected")
+-                        svc.note_client_disconnect(cancel)
++                    if gone:
++                        with self.watch_lock:                # 5.10: decided against a retiring _json
++                            if done.is_set():
++                                return
++                            self._note(outcome="disconnected")
++                            svc.note_client_disconnect(cancel)
+                         return
+ 
+             threading.Thread(target=watch, daemon=True, name="strata-client-watch").start()
+@@ -9132,6 +9140,11 @@ def make_handler(svc: Service):
+                         if key in obj:
+                             self.record[key] = obj[key]
+             body = json.dumps(obj, ensure_ascii=False).encode()
++            # 5.10: the response is complete; a client may close right after its last Content-Length byte, so the
++            # watcher retires first (a failed send still reaches do_POST's own disconnect handling)
++            if self.watch_done is not None:
++                with self.watch_lock:
++                    self.watch_done.set()
+             self.send_response(code)
+             self.send_header("Content-Type", "application/json")
+             for k, v in (headers or {}).items():
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 5377ce354..503bac04d 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -12991,7 +12991,11 @@ int main(int argc, char** argv) {
+                     const strata::core::OnDevice on(v.device());
+                     if (!v.capture_all(e)) return false;
+                 }
+-            if (!mtp.prepare_prefill(e)) return false;
++            // LEADS.md "bugs 5.5-5.10", 5.6 (rpcribari 7293b8590d): the pipelined read hands the drafter windows of
++            // o.spec rows, not prepare_prefill's max_t; reserve_prefill sizes the input records (and the pinned upload
++            // slots) for them now, so the first larger window neither frees nor allocates while the device waits on
++            // the host's doorbell service.  Allocation sizes only: the same bytes come out.
++            if (!mtp.reserve_prefill(o.spec, e)) return false;
+             if (o.pipeline_windows >= 2 && pl_snap_ok && !mtp.prepare_chain(e)) return false;
+             const strata::core::OnDevice on(mtp.device());
+             for (cudaEvent_t& ev : pl_mtp_ev)
+@@ -16347,8 +16351,12 @@ int main(int argc, char** argv) {
+         int64_t bt_windows = 0, bt_rows = 0, bt_tokens = 0, bt_accepted = 0;   // bt_accepted: --batch-mtp proposals taken
+         int64_t pipe_rows = 0;   // the pipelined groups' rows, never reset (bt_rows restarts when the slots go idle)
+         // per stage (0 = CUDA0's verifier): the GPU-reach wait and pool time when the timed windows began; and the routed
+-        // (token, expert) entries the CPU and the PCIe share had served by then (bt_hits0 holds the VRAM entries)
+-        std::vector<double> bt_stage_wait0, bt_stage_pool0;
++        // (token, expert) entries the CPU and the PCIe share had served by then (bt_hits0 holds the VRAM entries).
++        // LEADS.md "bugs 5.5-5.10", 5.7 (svgop c45eeb2a17): sized here, never empty - the idle stats flush of batch_step
++        // reads them per stage, and the pipelined path's first window (below) armed the other baselines but not these, so
++        // a flush after pipelined windows indexed an empty vector.  A flush without its arming path is now a wrong
++        // number, never a fault.
++        std::vector<double> bt_stage_wait0(stages.size() + 1, 0.0), bt_stage_pool0(stages.size() + 1, 0.0);
+         int64_t bt_cpu_ent0 = 0, bt_off_ent0 = 0;
+         // the adaptive VRAM tier in batch windows: windows seen since the engine started (--adapt-every counts them), and,
+         // since the last timing line, its rounds, the experts it swapped in and the ms a window waited for it
+@@ -17214,6 +17222,14 @@ int main(int argc, char** argv) {
+                 p4.span_start(bt_start);
+                 bt_wait0 = ver.ms_wait; bt_pool0 = ver.ms_pool;
+                 bt_miss0 = drive.d.multi_misses; bt_hits0 = drive.d.cache_hits; bt_pcie0 = drive.d.pcie_experts;
++                // 5.7 (svgop c45eeb2a17): the stage baselines too, as batch_step arms them
++                bt_stage_wait0.assign(stages.size() + 1, 0.0);
++                bt_stage_pool0.assign(stages.size() + 1, 0.0);
++                for (size_t k = 0; k <= stages.size(); ++k) {
++                    bt_stage_wait0[k] = stage_verifier((int) k).ms_wait;
++                    bt_stage_pool0[k] = stage_verifier((int) k).ms_pool;
++                }
++                bt_cpu_ent0 = drive.d.multi_entries; bt_off_ent0 = drive.d.offload_entries;
+                 if (pc.on()) pc.begin(pc_ex(), (int) g.n_layers);
+             }
+             for (int k = 0; k < n_pipe; ++k) {
+@@ -21254,6 +21270,14 @@ int main(int argc, char** argv) {
+                 };
+                 auto pl_apply = [&]() {
+                     if (exch_wait) {
++#if defined(STRATA_USE_HIP)
++                        // LEADS.md "bugs 5.5-5.10", 5.6 (rpcribari 7293b8590d): hipHostUnregister (unpin_blobs) waits for
++                        // the windows that still need this host to serve their flags; with pinned blobs live and a
++                        // window in flight, apply again on the next round instead of blocking under it
++                        if (!pin_live.empty())
++                            for (int st = 0; st < n_stages; ++st)
++                                if (stage_ver_p(st, 0).in_flight() || stage_ver_p(st, 1).in_flight()) return;
++#endif
+                         if (stage_passed(exch_ev)) pl_release();
+                         return;
+                     }

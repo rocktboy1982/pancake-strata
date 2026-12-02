@@ -1,0 +1,378 @@
+From 778f4385913f6003dfb8f22fdeb56b99845437e7 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:18:03 +0200
+Subject: [PATCH] [Engine] Token Recycling, SSD-lite, Hydra top-2, SpecReason
+ drafters: STRATA_TOKEN_RECYCLE, STRATA_SSD_LITE, STRATA_HYDRA_TOP2,
+ STRATA_SPEC_REASON (opt-in)
+
+LEADS.md section 3 rows (MOD_PLAN.md section 6 item 18):
+- Token Recycling (Luo et al., arXiv 2408.08696): STRATA_TOKEN_RECYCLE=1, an
+  adjacency matrix of the target's picks per input token (K = 8, most recent
+  first); its best chain is the lookup draft when the suffix lookup has none.
+  Exact (drafts only).
+- SSD-lite (Kumar, Dao, May, Saguaro, arXiv 2603.03251): STRATA_SSD_LITE=1, a
+  worker thread prepares the next round's lookup draft for each outcome
+  (accepted count, bonus) while the verify window runs; the next round takes
+  the prepared draft for the committed outcome. Exact.
+- Staged SD / Hydra top-2 (arXiv 2308.04623, 2402.05109): STRATA_HYDRA_TOP2=1
+  (with SSD_LITE) adds the matrix's runner-up branch per outcome; a linear
+  window cannot hold the tree, so the branch is staged into the next round.
+  Exact.
+- SpecReason (Pan et al., arXiv 2504.07891): STRATA_SPEC_REASON=<tau>
+  (+ _FLOOR), serve loop, greedy, inside <think> only: the drafts after the
+  first mismatch are one step, kept whole when the target's geometric-mean
+  probability of them is >= tau. LOSSY, KeyIfSet.
+
+SuffixDrafter::propose_after_const: the same proposal as propose_after without
+touching the drafter (the worker's read-only lookup). Unit test
+recycle_drafts_test (cpu list; built and passed with clang on Windows).
+Unset: every new branch is skipped, the proposal path is the old one.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                         |   8 ++
+ include/strata/spec/suffix_drafter.hpp |   5 ++
+ src/core/conversation_disk_env.def     |   5 ++
+ src/program/generate.cpp               | 102 +++++++++++++++++++++++--
+ src/spec/suffix_drafter.cpp            |  56 ++++++++++++++
+ 5 files changed, 171 insertions(+), 5 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b44a784a3..5d4e2df1b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2198,6 +2198,10 @@ endif()
+ add_library(strata_spec STATIC src/spec/suffix_drafter.cpp src/spec/controller.cpp src/spec/draft_policy.cpp
+             src/spec/draft_source.cpp src/spec/disco.cpp src/spec/suffix_index.cpp)
+ target_include_directories(strata_spec PUBLIC include)
++# LEADS.md section 3 (Token Recycling, SSD-lite, Hydra top-2): STRATA_TOKEN_RECYCLE / STRATA_SSD_LITE / STRATA_HYDRA_TOP2 (opt-in)
++find_package(Threads REQUIRED)
++target_sources(strata_spec PRIVATE src/spec/recycle_drafts.cpp)
++target_link_libraries(strata_spec PUBLIC Threads::Threads)
+ if(STRATA_BUILD_TESTS)
+   add_executable(arch_defaults_test src/core/arch_defaults_test.cpp src/core/arch_defaults.cpp)
+   target_include_directories(arch_defaults_test PRIVATE include)
+@@ -2242,6 +2246,9 @@ if(STRATA_BUILD_TESTS)
+   add_executable(suffix_drafter_test src/spec/suffix_drafter_test.cpp)
+   target_link_libraries(suffix_drafter_test PRIVATE strata_spec)
+   add_test(NAME suffix_drafter_test COMMAND suffix_drafter_test)
++  add_executable(recycle_drafts_test src/spec/recycle_drafts_test.cpp)   # LEADS.md section 3: TOKEN_RECYCLE, SSD_LITE, HYDRA_TOP2, SPEC_REASON
++  target_link_libraries(recycle_drafts_test PRIVATE strata_spec)
++  add_test(NAME recycle_drafts_test COMMAND recycle_drafts_test)
+   add_executable(suffix_index_test src/spec/suffix_index_test.cpp)   # A24: the cross-session suffix index (STRATA_SUFFIX_INDEX)
+   target_link_libraries(suffix_index_test PRIVATE strata_spec Threads::Threads)
+   add_test(NAME suffix_index_test COMMAND suffix_index_test)
+@@ -3650,6 +3657,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+     ple_reader_stress ple_residency_test auto_cache_test qwen35_sampling_test arch_defaults_test
+     pcie_share_rule_test calibrate_ratio_test amd_community_test amd_community_test_dot_off gfx12_extra_test nv_defaults_test kva_test
+     adapt_async_default_test epoch_bandit_test park_replay_sim_test uma_cache_test suffix_drafter_test suffix_index_test controller_test draft_policy_test window_rule_test disco_test row_miss_test
++    recycle_drafts_test
+     draft_vocab_test spec_start_test message_boundary_test split_ring_test conv_cache_test adapt_decay_test
+     window_limits_test serve_stop_bound_test stream_watch_test gpu_pause_time_test lookup_default_test window_evict_test draft_kv_plan_test
+     coupled_draft_test penalty_window_test slot_history_test spec_prob_test gated_proposal_test
+diff --git a/include/strata/spec/suffix_drafter.hpp b/include/strata/spec/suffix_drafter.hpp
+index e84593bf1..2e0b9edee 100644
+--- a/include/strata/spec/suffix_drafter.hpp
++++ b/include/strata/spec/suffix_drafter.hpp
+@@ -35,6 +35,11 @@ public:
+     /// only part of the suffix being matched and may be read back as part of a periodic continuation.
+     int propose_after(const int32_t* extra, int n_extra, int max_k, int32_t* out);
+ 
++    /// propose_after() without touching the drafter (no temporary append, last_match() unchanged): the match length goes to
++    /// *match.  Safe to call from another thread while nothing appends (STRATA_SSD_LITE's worker, recycle_drafts.hpp).  The same
++    /// proposal as propose_after() on the same history and extra tokens.
++    int propose_after_const(const int32_t* extra, int n_extra, int max_k, int32_t* out, int* match) const;
++
+     /// Length of the match behind the last proposal (0 if none).
+     int last_match() const { return last_match_; }
+     size_t size() const { return hist_.size(); }
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 86d584e51..70857d654 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -164,6 +164,8 @@ STRATA_ENV("STRATA_SELECT_WMMA", KeyIfSet, "matrix-core block scorer (not bitwis
+ STRATA_ENV("STRATA_SM120_PERF", KeyIfSet, "gates sm_120 defaults incl. GR_V3 (another summation order)")
+ STRATA_ENV("STRATA_SM121_PERF", KeyIfSet, "gates the sm_121 table: PF_FUSED, PREFILL_NVFP4=w4a4 (round differently)")
+ STRATA_ENV("STRATA_ROUTE_TAIL_SKIP_LAYERS", KeyIfSet, "per-layer rank of ROUTE_TAIL_SKIP (HookMoE layer-dependent skip; changes the output)")
++STRATA_ENV("STRATA_SPEC_REASON", KeyIfSet, "SpecReason step acceptance inside the thinking (lossy: drafts the target would not pick are kept)")
++STRATA_ENV("STRATA_SPEC_REASON_FLOOR", KeyIfSet, "SpecReason per-draft floor (with STRATA_SPEC_REASON)")
+ STRATA_ENV("STRATA_TAIL_SKIP_MAX_CACHED", KeyIfSet, "limit of ROUTE_TAIL_SKIP (decides which tails are skipped)")
+ STRATA_ENV("STRATA_MISS_SKIP_CUM", KeyIfSet, "skips missed experts past a cumulative gate weight (lossy, like ROUTE_TAIL_SKIP; MOD_PLAN 6.15)")
+ STRATA_ENV("STRATA_MISS_SKIP_W", KeyIfSet, "skips missed experts under a gate-weight share (lossy, like ROUTE_TAIL_SKIP; MOD_PLAN 6.15)")
+@@ -315,6 +317,8 @@ STRATA_ENV("STRATA_ADAPT_PROMPT", Speed, "placement/tiering of experts (same mat
+ STRATA_ENV("STRATA_ADAPT_PROMPT_W", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_SIGNAL", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_SWAPS_AUTO", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_HYDRA_TOP2", Speed, "drafting policy (Hydra top-2 branch among STRATA_SSD_LITE's prepared outcomes): the tokens change, the state of given tokens does not")
++STRATA_ENV("STRATA_SSD_LITE", Speed, "drafting policy (next-round lookup drafts prepared on a worker during verify): the state of given tokens does not change")
+ STRATA_ENV("STRATA_TIER_LRU", Speed, "placement/tiering of experts (HOBBIT LRU+LFU eviction score; same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADMIT_MERGE_FIRST", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_ARENA_POPULATE", Speed, "load time only: the expert arena prefaulted with MADV_POPULATE_WRITE before the loader writes the same bytes (LEADS.md Part D)")
+@@ -852,6 +856,7 @@ STRATA_ENV("STRATA_THINK_BRAKE", Speed, "stop policy (ThinkBrake margin, lossy f
+ STRATA_ENV("STRATA_TIER_REWARM", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_TIER_REWARM_MAX", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_TIER_REWARM_MIN", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_TOKEN_RECYCLE", Speed, "drafting policy (Token Recycling matrix drafts): the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_TOOL_CALL_TOKEN", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_TOPK_ACTIVE_ANY", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_TOPK_MULTI", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index bf251c5ce..b73e0ae91 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -137,6 +137,8 @@
+ #include "strata/spec/window_rule.hpp"
+ #include "strata/spec/draft_source.hpp"
+ #include "strata/spec/suffix_drafter.hpp"
++#include "strata/spec/recycle_drafts.hpp"
++#include "strata/spec/spec_reason.hpp"
+ #include "strata/spec/suffix_index.hpp"
+ #include "strata/spec/spec_start.hpp"
+ #include "strata/program/batch_groups.hpp"
+@@ -15667,6 +15669,14 @@ int main(int argc, char** argv) {
+         // --pipeline-windows 2 loads the drafter with 8 rows: the serial loop's chain keeps its own length
+         else if (use_mtp && mtp.max_t() > S_mtp) mtp.set_max_drafts(S_mtp - 1);
+         strata::spec::SuffixDrafter sfx(std::max(1, o.suffix_draft), 64, (size_t) o.max_context + 4096);
++        // LEADS.md section 3 (opt-in, read once; only the drafts change, greedy output exact): STRATA_TOKEN_RECYCLE=1 the Token Recycling
++        // matrix (a draft when the lookup has none), STRATA_SSD_LITE=1 the next round's lookup draft prepared during the verify window,
++        // STRATA_HYDRA_TOP2=1 the runner-up branch among the prepared outcomes (strata/spec/recycle_drafts.hpp).  Unset: never touched.
++        const bool rd_recycle = strata::spec::token_recycle_env(), rd_ssd = strata::spec::ssd_lite_env();
++        const bool rd_top2 = rd_ssd && strata::spec::hydra_top2_env();
++        strata::spec::TokenRecycler rd_rec;   // filled from every verify window while TOKEN_RECYCLE or HYDRA_TOP2 is set
++        strata::spec::OutcomeDrafter rd_ssd_w;
++        const bool rd_observe = rd_recycle || rd_top2;
+         // MOD_PLAN A24 (STRATA_SUFFIX_INDEX=1, off by default): the cross-session suffix index over every finished output;
+         // --lookup-chain also asks it after the MTP's drafts (draft_source.hpp's extra sources)
+         if (strata::spec::SharedSuffixIndex* si = strata::spec::shared_suffix_index(); si != nullptr && o.lookup_chain > 0) {
+@@ -20191,6 +20201,13 @@ int main(int argc, char** argv) {
+                 tbr.on = true;
+                 tbr.scope = strata::program::PriorScopeState(tp_marks);
+             }
++            // LEADS.md section 3 SpecReason (STRATA_SPEC_REASON=<tau>, opt-in, LOSSY; strata/spec/spec_reason.hpp): this request's think
++            // state for the step rule, and its kept steps.  Unset: tau 0 and nothing below reads it.
++            const double sr_tau = strata::spec::spec_reason_tau();
++            const bool sr_greedy = req_sp.greedy || req_sp.temperature <= 0.0f;
++            strata::program::PriorScopeState sr_scope(tp_marks);
++            std::vector<float> sr_row;
++            std::vector<double> sr_p;
+             struct PriorGateRequest {
+                 int64_t open = 0, total = 0;
+                 ~PriorGateRequest() {
+@@ -20991,8 +21008,18 @@ int main(int argc, char** argv) {
+                     // a repeat of earlier context (prompt lookup) where the MTP's own first guess agrees: the policy takes it
+                     // when its expected tokens per ms, from the measured acceptance and window costs, beat the MTP window's
+                     if (o.suffix_draft > 0 && !first_window) {
+-                        int k = sfx.propose(S_look - 1, sbuf.data());
+-                        sfx_match = sfx.last_match();
++                        int k = 0;
++                        // STRATA_SSD_LITE: the draft the worker prepared for the committed outcome during the last window, else the lookup now
++                        if (rd_ssd) k = rd_ssd_w.take(p, S_look - 1, sbuf.data(), &sfx_match);
++                        if (k <= 0) {
++                            k = sfx.propose(S_look - 1, sbuf.data());
++                            sfx_match = sfx.last_match();
++                        }
++                        // STRATA_TOKEN_RECYCLE: no lookup match, the recycled matrix's chain from the round's token (match 0: bucket 0)
++                        if (rd_recycle && k <= 0) {
++                            k = rd_rec.propose(x, S_look - 1, sbuf.data());
++                            sfx_match = 0;
++                        }
+                         if (sidx != nullptr) k = sidx_offer(k, sbuf.data(), S_look - 1, sfx_match, from_sidx);   // A24
+                         if (df2_trace != nullptr) {
+                             tr_k = std::min(k, 16);
+@@ -21302,11 +21329,16 @@ int main(int argc, char** argv) {
+                     defer_auto_deferred += dw ? 1 : 0;
+                 }
+                 exit_if_gpu_fatal("");   // (the test hook counts windows here)
++                // STRATA_SSD_LITE: the next round's drafts for this window's outcomes, on the worker while the GPU verifies (sfx and the
++                // matrix are only read until rd_ssd_w.wait() below)
++                if (rd_ssd && !first_window && !merged && o.suffix_draft > 0)
++                    rd_ssd_w.start(sfx, rd_observe ? &rd_rec : nullptr, window.data(), T, S_look - 1, rd_top2);
+                 if (!ver.run(T, window.data(), p, decode_pool_fn, win_pool_user, outv.data(), err) || drive.d.failed) {
+                     exit_if_gpu_fatal(drive.d.failed && drive.d.fail ? drive.d.fail : err);
+                     std::printf("ERR %s\n", drive.d.failed && drive.d.fail ? drive.d.fail : err.c_str());
+                     return 1;
+                 }
++                if (rd_ssd) rd_ssd_w.wait();   // STRATA_SSD_LITE: the worker is done before anything appends to sfx
+                 if (aflipped) apply_pending(true);   // 0.1.43: every layer's copies were waited for in the window; the bookkeeping now
+                 finalize_layered();   // STRATA_ADAPT_LAYERWAIT: every layer has waited for its copies in this window
+                 // Diagnostics (as in generate): STRATA_DUMP_FIRST_LOGITS=<path> writes the logits of each request's first
+@@ -21331,6 +21363,40 @@ int main(int argc, char** argv) {
+                 }
+                 int a = merged ? T - 1 : 0;   // a merged window commits every row, as the prompt windows do
+                 while (a < T - 1 && window[(size_t) a + 1] == outv[(size_t) a]) ++a;
++                if (rd_observe) rd_rec.observe(window.data(), outv.data(), T);   // STRATA_TOKEN_RECYCLE / HYDRA_TOP2: every row a pair
++                // STRATA_SPEC_REASON (lossy): inside the thinking, the drafts after the first mismatch are one step; the target's own
++                // probabilities of them (row j - 1 scores draft j, rows the window computed anyway) keep the step whole when their
++                // geometric mean is >= tau and none is below the floor.  The kept rows' inputs are the window's tokens, so the commit
++                // and the bonus outv[a] stay consistent.  Greedy requests only; never past </think> or an end token.
++                if (sr_tau > 0.0 && sr_greedy && !merged && !first_window && a < T - 1 && fol == nullptr) {
++                    sr_scope.sync(consumed.data(), consumed.size());
++                    strata::program::PriorScopeState rs = sr_scope;
++                    for (int i = 0; i <= a; ++i) rs.feed(window[(size_t) i]);
++                    if (rs.think()) {
++                        int m = 0;   // the step: drafts a + 1 .. a + m
++                        while (a + 1 + m < T) {
++                            const int32_t d = window[(size_t) (a + 1 + m)];
++                            if (d == tp_marks.think_close || std::find(o.eos_ids.begin(), o.eos_ids.end(), (int64_t) d) != o.eos_ids.end()) break;
++                            ++m;
++                        }
++                        sr_row.resize((size_t) ver.vocab());
++                        sr_p.assign((size_t) m, 0.0);
++                        bool sr_ok = m > 0;
++                        for (int j = 0; j < m && sr_ok; ++j) {
++                            sr_ok = ver.copy_logits(a + j, sr_row.data());
++                            if (sr_ok) sr_p[(size_t) j] = strata::spec::row_prob(sr_row.data(), sr_row.size(), window[(size_t) (a + 1 + j)]);
++                        }
++                        const int kept = sr_ok ? strata::spec::spec_reason_accept(sr_p.data(), m, sr_tau, strata::spec::spec_reason_floor(sr_tau)) : 0;
++                        if (kept > 0) {
++                            static bool said = false;
++                            if (!said) {
++                                said = true;
++                                std::fprintf(stderr, "strata serve: STRATA_SPEC_REASON=%.3f: a thinking step kept by the target's score (lossy)\n", sr_tau);
++                            }
++                            a += kept;
++                        }
++                    }
++                }
+                 if (gguard != nullptr && gguard->on()) {
+                     // the first kept pick the grammar refuses is drawn again under its mask, and the window ends at that row
+                     // (a merged window's rows before T - 1 answer prompt tokens: only its last row is an output)
+@@ -21687,6 +21753,7 @@ int main(int argc, char** argv) {
+                 }
+                 if (eos) { finish = "stop"; break; }
+                 if (stop_req.load()) { finish = "cancel"; break; }
++                if (rd_ssd) rd_ssd_w.finish(a, outv[(size_t) a], p + a + 1);   // STRATA_SSD_LITE: the outcome the next round takes
+                 x = outv[(size_t) a];
+                 p += a + 1;
+             }
+@@ -23153,6 +23220,14 @@ int main(int argc, char** argv) {
+         int64_t rounds = 0, drafts_total = 0, drafts_ok = 0, corrupt_counter = 0;
+         if (use_mtp && S_mtp < o.spec) mtp.set_max_drafts(S_mtp - 1);
+         strata::spec::SuffixDrafter sfx(std::max(1, o.suffix_draft), 64, (size_t) o.max_context + 4096);
++        // LEADS.md section 3 (opt-in, read once; only the drafts change, greedy output exact): STRATA_TOKEN_RECYCLE=1 the Token Recycling
++        // matrix (a draft when the lookup has none), STRATA_SSD_LITE=1 the next round's lookup draft prepared during the verify window,
++        // STRATA_HYDRA_TOP2=1 the runner-up branch among the prepared outcomes (strata/spec/recycle_drafts.hpp).  Unset: never touched.
++        const bool rd_recycle = strata::spec::token_recycle_env(), rd_ssd = strata::spec::ssd_lite_env();
++        const bool rd_top2 = rd_ssd && strata::spec::hydra_top2_env();
++        strata::spec::TokenRecycler rd_rec;   // filled from every verify window while TOKEN_RECYCLE or HYDRA_TOP2 is set
++        strata::spec::OutcomeDrafter rd_ssd_w;
++        const bool rd_observe = rd_recycle || rd_top2;
+         strata::spec::DraftPolicy policy(o.spec);   // MTP or lookup window (see draft_policy.hpp)
+         // MOD_PLAN.md section 6 item 17: STRATA_DRAFT_CLIP=<x> (opt-in) clips round-time outliers before the cost update (draft_policy.hpp)
+         static const double draft_clip = [] { const char* v = std::getenv("STRATA_DRAFT_CLIP"); return v != nullptr ? std::atof(v) : 0.0; }();
+@@ -23324,8 +23399,18 @@ int main(int argc, char** argv) {
+             std::copy(dprob.begin(), dprob.begin() + (std::ptrdiff_t) o.spec, dwin.begin());
+             if (!t_cycle.empty() && !first_window) T = t_cycle[(size_t) (rounds % (int64_t) t_cycle.size())];
+             if (o.suffix_draft > 0 && !first_window) {
+-                const int k = sfx.propose(o.spec - 1, sbuf.data());
+-                sfx_match = sfx.last_match();
++                int k = 0;
++                // STRATA_SSD_LITE: the draft the worker prepared for the committed outcome during the last window, else the lookup now
++                if (rd_ssd) k = rd_ssd_w.take(p, o.spec - 1, sbuf.data(), &sfx_match);
++                if (k <= 0) {
++                    k = sfx.propose(o.spec - 1, sbuf.data());
++                    sfx_match = sfx.last_match();
++                }
++                // STRATA_TOKEN_RECYCLE: no lookup match, the recycled matrix's chain from the round's token (match 0: bucket 0)
++                if (rd_recycle && k <= 0) {
++                    k = rd_rec.propose(x, o.spec - 1, sbuf.data());
++                    sfx_match = 0;
++                }
+                 // a probabilistic window must not condition the source on the draw: the policy copy fixed at the start chooses, and the
+                 // lookup is taken without asking whether the MTP's first guess agrees
+                 const bool probabilistic = use_mtp && !spec_uses_df2 && mtp.prob();   // DFlash2's candidates are not draws from the MTP's q
+@@ -23411,7 +23496,12 @@ int main(int argc, char** argv) {
+                 ver.set_spec_q(mtp.spec_q(), T_mtp - 1);
+             const auto decode_pool_fn = use_mtp && mtp.prob() ? &drive_pool_multi_invariant : &drive_pool_multi;
+             if (ver.ecap() >= 0) ver.set_ecap_window(!first_window && T >= 2);   // MOD_PLAN F5 STRATA_VERIFY_ECAP (opt-in)
+-            if (!ver.run(T, window.data(), p, decode_pool_fn, &drive, outv.data(), err)) {
++            // STRATA_SSD_LITE: the next round's drafts for this window's outcomes, on the worker while the GPU verifies
++            if (rd_ssd && !first_window && o.suffix_draft > 0)
++                rd_ssd_w.start(sfx, rd_observe ? &rd_rec : nullptr, window.data(), T, o.spec - 1, rd_top2);
++            const bool cli_run_ok = ver.run(T, window.data(), p, decode_pool_fn, &drive, outv.data(), err);
++            if (rd_ssd) rd_ssd_w.wait();   // the worker is done before anything appends to sfx
++            if (!cli_run_ok) {
+                 // The graph of a window size is captured the first time it is used, and the draft source took VRAM: when the capture runs
+                 // out of memory the window gets one row narrower (the widths below it are already captured) instead of the run failing.
+                 if (T > 2 && !first_window && !gated_proposal && err.find("out of memory") != std::string::npos) {
+@@ -23450,6 +23540,7 @@ int main(int argc, char** argv) {
+             }
+             int a = 0;
+             while (a < T - 1 && window[(size_t) a + 1] == outv[(size_t) a]) ++a;
++            if (rd_observe) rd_rec.observe(window.data(), outv.data(), T);   // STRATA_TOKEN_RECYCLE / HYDRA_TOP2: every row a pair
+             const bool initial_round = first_window;   // a single-row window: no proposal to learn from
+             if (first_window) {
+                 first_window = false;
+@@ -23517,6 +23608,7 @@ int main(int argc, char** argv) {
+                 std::fprintf(stderr, "strata generate: %s\n", err.c_str());
+                 return 1;
+             }
++            if (rd_ssd) rd_ssd_w.finish(a, outv[(size_t) a], p + a + 1);   // STRATA_SSD_LITE: the outcome the next round takes
+             x = outv[(size_t) a];
+             p += a + 1;
+             const double round_ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+diff --git a/src/spec/suffix_drafter.cpp b/src/spec/suffix_drafter.cpp
+index 8e7e64909..fddf1f912 100644
+--- a/src/spec/suffix_drafter.cpp
++++ b/src/spec/suffix_drafter.cpp
+@@ -122,4 +122,60 @@ int SuffixDrafter::propose_after(const int32_t* extra, int n_extra, int max_k, i
+     return k;
+ }
+ 
++int SuffixDrafter::propose_after_const(const int32_t* extra, int n_extra, int max_k, int32_t* out, int* match) const {
++    // propose() over the virtual sequence history + extra, read in place (STRATA_SSD_LITE, recycle_drafts.hpp); step for step
++    // the same as propose_after(), so the same tokens and match
++    *match = 0;
++    if (n_extra < 0) n_extra = 0;
++    const size_t n0 = hist_.size();
++    const size_t n = n0 + (size_t) n_extra;
++    auto at = [&](size_t i) -> int32_t { return i < n0 ? hist_[i] : extra[i - n0]; };
++    if (n < 4 || max_k <= 0) return 0;
++    const size_t cur = n - 1;
++    const uint64_t a3 = (uint32_t) at(cur - 2), b3 = (uint32_t) at(cur - 1), c3 = (uint32_t) at(cur);
++    const uint64_t key = mix(a3 * 0x9E3779B97F4A7C15ull ^ mix(b3 + 0x632BE59BD9B4E019ull) ^ (c3 << 1)) | 1ull;   // key_at's
++    const Slot* s = nullptr;
++    for (size_t i = key & mask_, probes = 0; probes <= mask_; i = (i + 1) & mask_, ++probes) {   // find_slot(key, false)
++        const Slot& sl = table_[i];
++        if (sl.key == key) { s = &sl; break; }
++        if (sl.key == 0) break;
++    }
++    if (s == nullptr) return 0;
++    size_t best_end = 0;
++    int best_len = 0;
++    size_t cand_end[WAYS] = {};
++    int cand_len[WAYS] = {};
++    for (int w = 0; w < s->n; ++w) {
++        const size_t p = s->pos[w];
++        if (p >= cur) continue;
++        int len = 0;
++        while (len < max_match_ && len <= (int) p && at(p - len) == at(cur - len)) ++len;
++        cand_end[w] = p;
++        cand_len[w] = len;
++        if (len > best_len) { best_len = len; best_end = p; }
++    }
++    if (best_len < min_match_) return 0;
++    static const int older = [] {   // STRATA_LOOKUP_OLDER, as propose() reads it
++        const char* v = std::getenv("STRATA_LOOKUP_OLDER");
++        const int x = v != nullptr ? std::atoi(v) : 0;
++        return x > 0 ? x : 0;
++    }();
++    if (older > 0) {
++        const size_t want = (size_t) std::min(older, max_k);
++        if (cur - best_end < want) {
++            for (int w = 0; w < s->n; ++w) {
++                if (cand_len[w] >= min_match_ && cand_end[w] < cur && cur - cand_end[w] >= want) {
++                    best_end = cand_end[w];
++                    best_len = cand_len[w];
++                    break;
++                }
++            }
++        }
++    }
++    *match = best_len;
++    int k = 0;
++    for (size_t q = best_end + 1; q <= cur && k < max_k; ++q) out[k++] = at(q);
++    return k;
++}
++
+ }  // namespace strata::spec
