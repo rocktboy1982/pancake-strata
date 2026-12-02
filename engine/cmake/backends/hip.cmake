@@ -39,6 +39,16 @@ macro(strata_hip_pf_own)
       src/prefill/moe_p1a.cu
       src/prefill/moe_helpers.cu)
     set_source_files_properties(${_strata_pf_own_sources} PROPERTIES LANGUAGE HIP INCLUDE_DIRECTORIES "${STRATA_HIP_COMPAT_INCLUDE_DIR}")
+    # LEADS.md Part U U5 (BENCH ONLY, default empty = nothing changes): the stage-ablation macros of the F16 prompt-expert kernels
+    # (src/prefill/moe_f16_ablate.cuh) are defined for these two translation units alone, so a variant build recompiles two files and
+    # relinks.  Their results are wrong on purpose; the headers refuse a STRATA_ABL_* macro without STRATA_BENCH_ABLATION.
+    #   cmake ... -DSTRATA_BENCH_ABLATION_DEFS="STRATA_ABL_NO_WMMA;STRATA_ABL_NO_EPILOGUE"   (tools/pancake/box_chains/bench-ablate-f16.sh)
+    set(STRATA_BENCH_ABLATION_DEFS "" CACHE STRING "BENCH ONLY: STRATA_ABL_* ablation macros for moe_fused_iq.cu and moe_f16_kq.cu (wrong results by design)")
+    if(STRATA_BENCH_ABLATION_DEFS)
+      message(WARNING "STRATA_BENCH_ABLATION_DEFS=${STRATA_BENCH_ABLATION_DEFS}: the F16 prompt-expert kernels are ablated, this binary computes wrong results on purpose")
+      set_property(SOURCE src/prefill/moe_fused_iq.cu src/prefill/moe_f16_kq.cu APPEND PROPERTY COMPILE_DEFINITIONS
+                   STRATA_BENCH_ABLATION ${STRATA_BENCH_ABLATION_DEFS})
+    endif()
     add_library(strata_pf_own STATIC ${_strata_pf_own_sources} src/prefill/mmq_absent.cpp src/prefill/moe_fp4_tc_absent.cpp src/prefill/dense_fp4_tc_absent.cpp src/prefill/moe_fp8_mxf_tc_absent.cpp)
     target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
