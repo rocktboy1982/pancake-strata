@@ -1,0 +1,222 @@
+From c7715e1e48bd9cc293facecea33ce1be454e1e85 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:27:30 +0200
+Subject: [PATCH] [Engine] OEA sibling-aware routing in the verify window:
+ STRATA_OEA=k0 (opt-in, lossy)
+
+Opportunistic Expert Activation (Oncescu et al., arXiv 2511.02237): after the
+router, each window row keeps its top-k0 experts and fills its other slots, in
+logit order, only with experts some row of the window already keeps (no new
+expert loads; an empty slot repeats slot 0 at weight 0); weights renormalised as
+router_top10. One-launch router publishes stand aside while it is set. Parity:
+oea_route_parity (ids exact vs a host reference, weights 1e-4, the union property).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                            |  6 ++
+ include/strata/kernels/verify_kernels.hpp |  6 ++
+ metal/src/engine/stubs.cpp                |  1 +
+ src/core/conversation_disk_env.def        |  1 +
+ src/core/verify.cpp                       | 17 +++++
+ src/kernels/cuda/verify_kernels.cu        | 88 +++++++++++++++++++++++
+ 6 files changed, 119 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index df74e08a3..60845a45a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1870,6 +1870,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+   target_link_libraries(device_accept_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+   add_test(NAME device_accept_parity COMMAND device_accept_parity)
+   set_tests_properties(device_accept_parity PROPERTIES SKIP_RETURN_CODE 77)
++  # LEADS.md "OEA sibling-aware routing" (STRATA_OEA): the window re-route vs its host reference
++  add_executable(oea_route_parity src/kernels/oea_route_parity.cpp)
++  target_include_directories(oea_route_parity PRIVATE ${_strata_gpu_include_directories})
++  target_link_libraries(oea_route_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
++  add_test(NAME oea_route_parity COMMAND oea_route_parity)
++  set_tests_properties(oea_route_parity PROPERTIES SKIP_RETURN_CODE 77)
+   # the explicit mu / NULL verifier of the gated proposal (STRATA_SPEC_PROB=1, pick gate) against a CPU oracle
+   add_executable(spec_proposal_parity src/kernels/spec_proposal_parity.cpp)
+   target_include_directories(spec_proposal_parity PRIVATE ${_strata_gpu_include_directories})
+diff --git a/include/strata/kernels/verify_kernels.hpp b/include/strata/kernels/verify_kernels.hpp
+index b33883656..3b2c7adf2 100644
+--- a/include/strata/kernels/verify_kernels.hpp
++++ b/include/strata/kernels/verify_kernels.hpp
+@@ -236,6 +236,12 @@ struct DeviceAcceptBound {
+ };
+ void device_accept_commit(const int32_t* tok, const int32_t* out, int T, int pos0, int max_t, const DeviceAcceptBound& bound,
+                           int32_t* commit, void* stream);
++/// STRATA_OEA=k0 (LEADS.md "OEA sibling-aware routing", arXiv 2511.02237): the window's n rows re-routed from their router
++/// logits (n, n_expert): each row keeps its top-k0 (ties to the lower id), then fills slots k0..k-1 in logit order with
++/// experts some row kept in that first phase (no new expert loads); a slot with no candidate repeats slot 0 at weight 0.
++/// Weights: softmax over all experts, renormalised over the real slots (2^-14 clamp), as router_top10.  ids/w (n, k).
++/// n <= 16, n_expert <= 1024, k <= 16, 1 <= k0 <= k.
++void oea_route_window(const float* logits, int n, int n_expert, int k, int k0, int32_t* ids, float* w, void* stream);
+ /// Row *row_dev of a, b and c (a_n, b_n, c_n floats a row) copied to their row 0 (the draft layer's rest runs on
+ /// row 0).  Graph-capturable: the row is read on the device.
+ void copy_row_to_first(const int32_t* row_dev, float* a, int64_t a_n, float* b, int64_t b_n, float* c, int64_t c_n,
+diff --git a/metal/src/engine/stubs.cpp b/metal/src/engine/stubs.cpp
+index 8ae5ae996..979221683 100644
+--- a/metal/src/engine/stubs.cpp
++++ b/metal/src/engine/stubs.cpp
+@@ -193,6 +193,7 @@ namespace strata::kernels { void f32_to_bf16_bulk(const float * p0, uint16_t * p
+ namespace strata::kernels { void fetch_blobs(const unsigned long long * p0, const int32_t * p1, uint8_t * p2, int64_t p3, int p4, void * p5, const unsigned long long * p6) { strata::metal_engine::missing("strata::kernels::fetch_blobs"); } }
+ namespace strata::kernels { void force_token(int32_t * p0, const int32_t * p1, int p2, void * p3) { strata::metal_engine::missing("strata::kernels::force_token"); } }
+ namespace strata::kernels { void device_accept_commit(const int32_t * p0, const int32_t * p1, int p2, int p3, int p4, const DeviceAcceptBound & pb, int32_t * p5, void * p6) { strata::metal_engine::missing("strata::kernels::device_accept_commit"); } }
++namespace strata::kernels { void oea_route_window(const float * p0, int p1, int p2, int p3, int p4, int32_t * p5, float * p6, void * p7) { strata::metal_engine::missing("strata::kernels::oea_route_window"); } }
+ namespace strata::kernels { void fused_gdn_ab(const float * p0, const uint16_t * p1, const uint16_t * p2, const float * p3, const float * p4, float * p5, float * p6, int p7, int p8, void * p9) { strata::metal_engine::missing("strata::kernels::fused_gdn_ab"); } }
+ namespace strata::kernels { void fused_gdn_conv_l2(float * p0, const float * p1, const float * p2, float * p3, int p4, int p5, float p6, void * p7) { strata::metal_engine::missing("strata::kernels::fused_gdn_conv_l2"); } }
+ namespace strata::kernels { void fused_gdn_step_norm(float * p0, const float * p1, const float * p2, const float * p3, const float * p4, const float * p5, const float * p6, const float * p7, float p8, float * p9, int p10, int p11, void * p12) { strata::metal_engine::missing("strata::kernels::fused_gdn_step_norm"); } }
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 0dba966b0..670c8d10b 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -116,6 +116,7 @@ STRATA_ENV("STRATA_KVA_SUFFIX", KeyIfSet, "exact tail length")
+ STRATA_ENV("STRATA_MMQ_KQ", KeyIfSet, "K-quant experts on MMQ (first-token KL ~0.03)")
+ STRATA_ENV("STRATA_NAN_INJECT", KeyIfSet, "test hook: injects NaN into the state")
+ STRATA_ENV("STRATA_NV_KQ_DEFAULT", KeyIfSet, "sets MMQ_KQ=1 on NVIDIA (first-token KL 0.024-0.035)")
++STRATA_ENV("STRATA_OEA", KeyIfSet, "LEADS.md OEA: verify-window rows re-routed to keep top-k0 + piggyback on the window's experts (lossy routing)")
+ STRATA_ENV("STRATA_PA_FAST", KeyIfSet, "single FP16 q and p prompt attention (rounding level)")
+ STRATA_ENV("STRATA_PA_V2T", KeyIfSet, "Turing v2 attention with register staging (changes answers)")
+ STRATA_ENV("STRATA_PF_FUSED", KeyIfSet, "fused int8 prompt experts (rounds differently from MMQ)")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 47ea212e8..bd51d9043 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -335,6 +335,17 @@ inline bool head_argmax_fused_on() {
+     return false;
+ #endif
+ }
++// LEADS.md "OEA sibling-aware routing in verify window" (arXiv 2511.02237), STRATA_OEA=k0 (opt-in, lossy, read once): a
++// window's rows keep their own top-k0 experts and fill the rest of their top-k only with experts another row of the window
++// already keeps (oea_route_window); 0 / unset / >= k: off.
++inline int g_oea_k0() {
++#if defined(STRATA_GPU_METAL)
++    return 0;
++#else
++    static const int v = [] { const char* e = std::getenv("STRATA_OEA"); const int k = e != nullptr ? std::atoi(e) : 0; return k > 0 ? k : 0; }();
++    return v;
++#endif
++}
+ }  // namespace (reopened below)
+ // MOD_PLAN.md section 6 item 17 part 17, STRATA_DEVICE_ACCEPT=1 (opt-in, read once): see Verifier::arm_device_accept
+ bool Verifier::device_accept_env() {
+@@ -2771,6 +2782,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                  : always_publish_                        ? "the windows always publish (pipelined)"
+                  : g_route_prior_set                      ? "STRATA_ROUTE_PRIOR is set"
+                  : !(route_resident_cfg().margin <= 0.0f) ? "the STRATA_ROUTE_RESIDENT margin is above 0"
++                 : g_oea_k0() > 0                         ? "STRATA_OEA is set"
+                                                           : nullptr;
+         };
+         const char* const pub_off = g_rfast || g_rpub ? publish_off() : nullptr;
+@@ -2919,6 +2931,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                       rr_stats_ != nullptr ? rr_stats_ + (n <= 8 ? 4 : 0) : nullptr, cs);
+             } catch (const std::exception& e) { err = "verify route-resident: " + std::string(e.what()); return false; }
+         }
++        if (g_oea_k0() > 0 && g_oea_k0() < K && n >= 2 && n <= 16 && K <= 16 && NE <= 1024 && !rdone) {
++            // LEADS.md OEA (STRATA_OEA=k0, lossy): after the router, before the plan/doorbell read ids_/w_ (the one-launch
++            // publishes are off while it is set: publish_off)
++            strata::kernels::oea_route_window(logits_ + tb * NE, n, (int) NE, (int) K, g_oea_k0(), ids_ + tb * K, w_ + tb * K, cs);
++        }
+         if (rs_on_ && G == 1 && n <= 16 && T <= 16)
+             strata::kernels::route_marginal_stats(ids_ + tb * K, n, (int) K, rs_dev_ + ((size_t) T * (size_t) g.n_layers + (size_t) l) * 16, cs);
+         if (ar_on()) {
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index 19cf241a5..0dcef0ff9 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -1066,6 +1066,94 @@ void device_accept_commit(const int32_t* tok, const int32_t* out, int T, int pos
+     check("device_accept_commit");
+ }
+ 
++// LEADS.md "OEA sibling-aware routing in verify window" (Opportunistic Expert Activation, Oncescu et al., arXiv 2511.02237):
++// a decode batch is memory-bound on the DISTINCT experts it loads.  Phase 1: every row keeps its own top-k0 (by router
++// logit, ties to the lower id).  Phase 2: its remaining k - k0 slots take, in logit order, only experts some row of the
++// window already chose in phase 1 ("piggybacking": no new expert loads).  A slot left with no candidate repeats the row's
++// first expert at weight 0.  Weights as router_top10: softmax over all experts, gathered, renormalised over the kept
++// slots with the 2^-14 lower clamp.  One block; warp r handles row r (n <= 16, n_expert <= 1024, k <= 16).
++namespace {
++__device__ __forceinline__ void oea_take(float ov, int oi, float& bv, int& bi) {
++    if (ov > bv || (ov == bv && oi < bi)) { bv = ov; bi = oi; }
++}
++__global__ void oea_route_window_kernel(const float* __restrict__ logits, int n, int ne, int k, int k0,
++                                        int32_t* __restrict__ ids, float* __restrict__ w) {
++    __shared__ unsigned umask[32];          // phase-1 union, 1024 experts
++    __shared__ unsigned rmask[16][32];      // per row: already taken
++    __shared__ int sid[16][16];             // per row: the slots' experts (written to `ids` at the end)
++    const int lane = (int) (threadIdx.x & 31), r = (int) (threadIdx.x >> 5);
++    if (threadIdx.x < 32) umask[threadIdx.x] = 0u;
++    if (r < 16) rmask[r][lane] = 0u;
++    __syncthreads();
++    const float* l = logits + (size_t) (r < n ? r : 0) * ne;
++    int* ri = sid[r < 16 ? r : 0];
++    float* rw = w + (size_t) r * k;
++    // one pass: the best expert of this row with (union-only?) restriction, not yet taken; -1 when none
++    auto pick = [&](bool union_only) -> int {
++        float bv = __int_as_float(0xff800000);
++        int bi = ne;
++        for (int e = lane; e < ne; e += 32) {
++            if (rmask[r][e >> 5] & (1u << (e & 31))) continue;
++            if (union_only && !(umask[e >> 5] & (1u << (e & 31)))) continue;
++            const float v = l[e];
++            if (v > bv) { bv = v; bi = e; }
++        }
++        for (int o = 16; o > 0; o >>= 1) {
++            const float ov = __shfl_xor_sync(0xffffffffu, bv, o);
++            const int oi = __shfl_xor_sync(0xffffffffu, bi, o);
++            oea_take(ov, oi, bv, bi);
++        }
++        return bi < ne ? bi : -1;
++    };
++    if (r < n) {
++        for (int s = 0; s < k0; ++s) {
++            const int e = pick(false);
++            if (lane == 0) {
++                ri[s] = e < 0 ? 0 : e;
++                if (e >= 0) { rmask[r][e >> 5] |= 1u << (e & 31); atomicOr(&umask[e >> 5], 1u << (e & 31)); }
++            }
++            __syncwarp();
++        }
++    }
++    __syncthreads();
++    if (r >= n) return;
++    int dummy = 0;   // bit s: slot s is a weight-0 repeat
++    for (int s = k0; s < k; ++s) {
++        const int e = pick(true);
++        if (lane == 0) {
++            if (e >= 0) { ri[s] = e; rmask[r][e >> 5] |= 1u << (e & 31); }
++            else ri[s] = ri[0];
++        }
++        if (e < 0) dummy |= 1 << s;
++        __syncwarp();
++    }
++    // weights: p = softmax over all experts (max = slot 0's logit, the row's best), renormalised over the real slots
++    const float m = l[ri[0]];
++    float z = 0.0f;
++    for (int e = lane; e < ne; e += 32) z += __expf(l[e] - m);
++    for (int o = 16; o > 0; o >>= 1) z += __shfl_xor_sync(0xffffffffu, z, o);
++    if (lane == 0) {
++        float sum = 0.0f;
++        for (int s = 0; s < k; ++s)
++            if (!(dummy & (1 << s))) sum += __expf(l[ri[s]] - m) / z;
++        const float den = fmaxf(sum, 6.103515625e-05f);   // 2^-14
++        for (int s = 0; s < k; ++s) {
++            rw[s] = (dummy & (1 << s)) ? 0.0f : (__expf(l[ri[s]] - m) / z) / den;
++            ids[(size_t) r * k + s] = ri[s];
++        }
++    }
++}
++}  // namespace
++
++void oea_route_window(const float* logits, int n, int n_expert, int k, int k0, int32_t* ids, float* w, void* stream) {
++    if (n < 1 || n > 16 || n_expert < 1 || n_expert > 1024 || k < 1 || k > 16 || k0 < 1 || k0 > k) {
++        std::fprintf(stderr, "oea_route_window: shape out of range\n");
++        std::exit(1);
++    }
++    oea_route_window_kernel<<<1, 512, 0, (cudaStream_t) stream>>>(logits, n, n_expert, k, k0, ids, w);
++    check("oea_route_window");
++}
++
+ void force_token(int32_t* tok, const int32_t* force, int j, void* stream) {
+     force_token_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(tok, force, j);
+     check("force_token");
