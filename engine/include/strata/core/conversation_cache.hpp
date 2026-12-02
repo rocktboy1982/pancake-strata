@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -322,6 +323,41 @@ public:
     /// instead of being destroyed (its RAM is freed when the sink returns).  Not for the copies drop_superseded() drops (the
     /// outgoing chain holds them) or for clear() (#879: after non-finite logits nothing is kept).  Empty: as before.
     void set_evict_sink(std::function<void(SavedConversation&&)> sink) { sink_ = std::move(sink); }
+
+    /// MOD_PLAN item A15 (opt-in, STRATA_PARK_TTL_S; Continuum 2025, arXiv 2511.02230): a time-to-live / idleness rule
+    /// for the parked conversations of sub-agent sessions.  CACHE POLICY ONLY: which entry make_room() / evict_oldest()
+    /// takes first changes; what an entry holds and what a restore reads do not, so outputs are unchanged (exact).  The
+    /// rule ranks the movable entries (a pinned shared prefix and the guarded donor stay out, as before) and takes the
+    /// lowest rank first, the oldest within a rank:
+    ///   0  an idle sub-agent branch: idle for `ttl_ms` or more, and not waiting for a tool result;
+    ///   1  a sub-agent branch that is not yet idle that long (still oldest-first among the branches);
+    ///   2  any other conversation (the main agent's: the long one the branches share a prefix with);
+    ///   3  a conversation whose last reply ended in a tool call and was parked less than `hold_ms` ago (Continuum:
+    ///      the client comes straight back with the tool's result; the hold is a fixed prediction of the tool's
+    ///      duration, after which the entry ranks as any other).
+    /// A "branch" is an entry that shares at least min(`share_min`, half its length) leading tokens with a longer
+    /// parked entry at least 1/`sub_ratio` times its length (a sub-agent starts from the main agent's system prompt and
+    /// tools and stays shorter than it).  A mis-classification only changes the eviction order.  `tool_pending`: the
+    /// entry's last reply ended in a tool call.  `clock`: milliseconds on any monotonic scale (default: steady_clock; a
+    /// test passes its own).  ttl_ms <= 0 (the default): off, the old rule exactly.  With the TTL on, STRATA_CLASS_POLICY's
+    /// class order does not apply (the TTL rank decides).
+    struct ParkTtl {
+        int64_t ttl_ms = 0, hold_ms = 0, share_min = 512;
+        double sub_ratio = 0.5;
+        bool enabled() const { return ttl_ms > 0; }
+    };
+    void set_park_ttl(ParkTtl ttl, std::function<bool(const SavedConversation&)> tool_pending = {},
+                      std::function<int64_t()> clock = {}) {
+        ttl.hold_ms = std::max<int64_t>(0, ttl.hold_ms);
+        ttl.share_min = std::max<int64_t>(1, ttl.share_min);
+        ttl.sub_ratio = ttl.sub_ratio > 0.0 && ttl.sub_ratio <= 1.0 ? ttl.sub_ratio : 0.5;
+        park_ttl_ = ttl;
+        tool_pending_ = std::move(tool_pending);
+        clock_ = std::move(clock);
+        parked_at_.assign(entries_.size(), park_ttl_.enabled() ? now_ms() : 0);   // entries parked before: idle from now
+    }
+    const ParkTtl& park_ttl() const { return park_ttl_; }
+    size_t ttl_evictions() const { return ttl_evictions_; }   // rank-0 victims (idle sub-agent branches)
     size_t pool_idle_bytes() const { return pool_ != nullptr ? pool_->idle_bytes() : 0; }
     /// What the cache holds in RAM: its images, the retained K/V and the pool's idle bytes
     size_t resident_bytes() const { return bytes() + pool_idle_bytes(); }
@@ -552,6 +588,7 @@ public:
         const size_t n = entries_.size();
         entries_.clear();
         serials_.clear();
+        parked_at_.clear();
         bytes_ = 0;
         reuse_ = {};
         return n;
@@ -674,8 +711,10 @@ public:
         // in serials_.push_back after entries_.push_back left entries_ and serials_ out of step (find / index_of / guard then
         // read the wrong entry) with the image already moved.  Same state as before on success.
         serials_.push_back(next_serial_);
-        try { entries_.push_back(std::move(image)); }
+        try { parked_at_.push_back(park_ttl_.enabled() ? now_ms() : 0); }   // (A15: the park time goes in first, undone with the serial)
         catch (...) { serials_.pop_back(); throw; }
+        try { entries_.push_back(std::move(image)); }
+        catch (...) { serials_.pop_back(); parked_at_.pop_back(); throw; }
         ++next_serial_;
         bytes_ += n;
         return true;
@@ -688,15 +727,17 @@ public:
         static_assert(std::is_nothrow_move_constructible_v<SavedConversation> &&
                       std::is_nothrow_move_assignable_v<SavedConversation>);
         serials_.push_back(next_serial_);
-        try { entries_.push_back(std::move(image)); }
+        try { parked_at_.push_back(park_ttl_.enabled() ? now_ms() : 0); }   // (A15: the park time goes in first, undone with the serial)
         catch (...) { serials_.pop_back(); throw; }
+        try { entries_.push_back(std::move(image)); }
+        catch (...) { serials_.pop_back(); parked_at_.pop_back(); throw; }
         // Keep the payload outside the deque: erasing an old entry can move its
         // remaining elements. An entry without checkpoints cannot supersede itself.
         SavedConversation staged = std::move(entries_.back());
         entries_.back().checkpoints.clear();
         try { trim_pool(held + n); }
         catch (...) {
-            entries_.pop_back(); serials_.pop_back();
+            entries_.pop_back(); serials_.pop_back(); if (!parked_at_.empty()) parked_at_.pop_back();
             image = std::move(staged);
             throw;
         }
@@ -723,6 +764,11 @@ private:
         // order is untouched when no entry carries a class - every default cls is the same value)
         const bool by_class = class_policy() >= 2;
         size_t pick = SIZE_MAX;
+        if (park_ttl_.enabled() && parked_at_.size() == entries_.size()) {   // A15 (STRATA_PARK_TTL_S): an idle sub-agent branch first
+            int rank = -1;
+            pick = pick_victim_ttl(&rank);
+            if (pick != SIZE_MAX && rank == 0) ++ttl_evictions_;
+        } else
         for (size_t i = 0; i < entries_.size(); ++i) {
             if (entries_[i].pinned() || (guarded_ != 0 && serials_[i] == guarded_)) continue;
             if (pick == SIZE_MAX || (by_class && entries_[i].cls < entries_[pick].cls)) pick = i;
@@ -739,11 +785,59 @@ private:
     void erase(size_t index) {
         entries_.erase(entries_.begin() + (std::ptrdiff_t) index);
         serials_.erase(serials_.begin() + (std::ptrdiff_t) index);
+        if (index < parked_at_.size()) parked_at_.erase(parked_at_.begin() + (std::ptrdiff_t) index);
+    }
+
+    int64_t now_ms() const {
+        if (clock_) return clock_();
+        return (int64_t) std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    // A15: whether entries_[i] is a sub-agent branch (see set_park_ttl)
+    bool is_branch(size_t i) const {
+        const auto& a = entries_[i].live.ids;
+        const size_t na = a.size();
+        if (na == 0) return false;
+        const size_t need = (size_t) std::min<int64_t>(park_ttl_.share_min, (int64_t) std::max<size_t>(1, na / 2));
+        for (size_t j = 0; j < entries_.size(); ++j) {
+            if (j == i || entries_[j].cvec != entries_[i].cvec) continue;
+            const auto& b = entries_[j].live.ids;
+            if (b.size() <= na || (double) na > park_ttl_.sub_ratio * (double) b.size()) continue;
+            size_t same = 0;
+            while (same < na && a[same] == b[same]) ++same;
+            if (same >= need) return true;
+        }
+        return false;
+    }
+
+    // A15 (park TTL on): the entry drop_oldest takes - the lowest rank of set_park_ttl, the oldest within a rank (SIZE_MAX: none can go)
+    size_t pick_victim_ttl(int* rank_out) const {
+        const int64_t now = now_ms();
+        size_t best = SIZE_MAX;
+        int best_rank = 4;
+        for (size_t i = 0; i < entries_.size() && best_rank > 0; ++i) {
+            if (entries_[i].pinned() || (guarded_ != 0 && serials_[i] == guarded_)) continue;
+            const int64_t idle = now - parked_at_[i];
+            const bool tool = tool_pending_ && tool_pending_(entries_[i]);
+            int rank;
+            if (tool && idle < park_ttl_.hold_ms) rank = 3;
+            else if (is_branch(i)) rank = idle >= park_ttl_.ttl_ms ? 0 : 1;
+            else rank = 2;
+            if (rank < best_rank) { best_rank = rank; best = i; }   // strict: the oldest wins within a rank
+        }
+        if (rank_out) *rank_out = best == SIZE_MAX ? -1 : best_rank;
+        return best;
     }
     size_t budget_ = 0, slots_ = 0, bytes_ = 0, evictions_ = 0, superseded_ = 0, borrowed_ = 0;
     int64_t min_tokens_ = 0;   // --conversation-cache-min-tokens: 0 parks every conversation, whatever its size
     std::deque<SavedConversation> entries_; // least recently active first
     std::deque<uint64_t> serials_;          // entries_[i]'s identity, never reused
+    std::deque<int64_t> parked_at_;         // entries_[i]'s park time, ms (A15; 0 while the park TTL is off)
+    ParkTtl park_ttl_;                      // A15: off by default
+    size_t ttl_evictions_ = 0;
+    std::function<bool(const SavedConversation&)> tool_pending_;
+    std::function<int64_t()> clock_;
     uint64_t next_serial_ = 1, guarded_ = 0;
     bool guard_blocked_ = false;
     ConversationKvReuse reuse_;
