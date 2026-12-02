@@ -1,0 +1,624 @@
+From d39a3b2b32bcd23349307b72d6c7d869383fefbc Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:17:33 +0200
+Subject: [PATCH] [Engine] Port 0xluk STRATA_PF_AHEAD + STRATA_REFILL_ASYNC
+ (opt-in)
+
+Ports two lead items from LEADS.md (0xluk/Strata 896481c943, f9b14a4965).
+Both are off by default; the unset path is unchanged.
+
+STRATA_PF_AHEAD=1 (pool size STRATA_PF_AHEAD_SLOTS, default 160; A/B knobs
+STRATA_PF_AHEAD_MIN, STRATA_PF_AHEAD_KV, STRATA_PF_SPLIT_ACTUAL): staged
+prompt chunks (STRATA_PF_AHEAD_MIN <= T < stream_all_min()) copy the next
+layer's guessed GPU experts (the last chunk's, most tokens first, pinned
+and not resident) into a pool carved in the prompt path's loan while the
+layer's attention runs; the walk reads them from the pool. The CPU share's
+split reads the residency the loan would leave without the pool
+(Prefill::set_split_residency, filled by serve's lend), so the same experts
+go to the CPU. A streamed-K/V layer's staging copy goes on the copy stream
+ahead of the pool copies. Our addition: a deferred GU_EXACT expert's
+dequant stream (STRATA_PF_DQ_OVERLAP) also waits for its pool copy.
+
+STRATA_REFILL_ASYNC=1: the refill before the first token queues the lent
+slots on the refill stream and admits them as an adaptive round's swaps
+(apply_pending), polled before each serial decode window. One GPU, plain
+arena, no peer, no batch slots, no STRATA_ADAPT_FETCH, no drafter room or
+--prefill-head-alias; the refill before prompt windows stays blocking.
+The stage buffer's #1237 event is recorded on the refill stream (the fork
+used the legacy stream). Not bitwise for the reply: early windows may run
+a lent expert on the CPU.
+
+Untested on hardware; needs a TEST_LEDGER.md row (hash check for
+PF_AHEAD, A/B for both).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/expert_cache.hpp |   4 +-
+ include/strata/prefill/prefill.hpp   |  14 +-
+ src/core/conversation_disk_env.def   |  10 +-
+ src/core/expert_cache.cpp            |   5 +-
+ src/prefill/prefill.cpp              | 199 ++++++++++++++++++++++++++-
+ src/program/generate.cpp             |  87 +++++++++++-
+ 6 files changed, 308 insertions(+), 11 deletions(-)
+
+diff --git a/include/strata/core/expert_cache.hpp b/include/strata/core/expert_cache.hpp
+index 238c85949..1777b879a 100644
+--- a/include/strata/core/expert_cache.hpp
++++ b/include/strata/core/expert_cache.hpp
+@@ -205,7 +205,9 @@ public:
+     bool fill_slot_blocking(int32_t slot, const uint8_t* host_blob, std::string& err, int64_t bytes = 0);
+     /// perf-review D-4: `fill_slot_blocking`'s copy on the same (legacy) stream, but queued: many slots are refilled
+     /// with one `sync_queued` at the end instead of a wait per slot. Same ordering against earlier work, same bytes.
+-    bool fill_slot_queued(int32_t slot, const uint8_t* host_blob, std::string& err, int64_t bytes = 0);
++    bool fill_slot_queued(int32_t slot, const uint8_t* host_blob, std::string& err, int64_t bytes = 0,
++                          void* stream = nullptr);   ///< `stream`: a cudaStream_t (null: the legacy stream, as before;
++                                                     ///< STRATA_REFILL_ASYNC, 0xluk f9b14a4965)
+     /// `fill_slot_queued` for a blob that is not in one piece: each `parts[i].n` bytes at `parts[i].p` go to byte `parts[i].at`
+     /// of the slot (the pieces tile the blob).  Same queue, same `sync_queued`.
+     bool fill_slot_queued_parts(int32_t slot, const BlobPart* parts, int n, std::string& err);
+diff --git a/include/strata/prefill/prefill.hpp b/include/strata/prefill/prefill.hpp
+index 80a7006fd..6279e75c6 100644
+--- a/include/strata/prefill/prefill.hpp
++++ b/include/strata/prefill/prefill.hpp
+@@ -41,6 +41,8 @@ struct PrefillStats {
+     int64_t experts_cpu = 0;        ///< ...computed on the CPU pool instead of streamed (STRATA_PREFILL_CPU_SHARE)
+     double cpu_share = 0;           ///< ...the share of the streamed ones it took last (measured by default)
+     double ms_ple = 0;
++    int64_t pf_issued = 0;          ///< STRATA_PF_AHEAD: experts copied into the prefetch pool
++    int64_t pf_used = 0;            ///< ...and read from it by the staged walk
+ };
+ 
+ }  // namespace strata::prefill
+@@ -292,6 +294,16 @@ public:
+     /// `by_default`: this path is one the share was measured on (CUDA, one GPU, no batch slots), so with the variable unset
+     /// the share is on for chunks below 1024 tokens (STRATA_PREFILL_CPU_SHARE=0 turns it off).
+     static void arm_cpu_share(bool applies, bool by_default = false);
++    /// STRATA_PF_AHEAD (port of 0xluk 896481c943, LEADS.md): the loan a chunk would take without the staged walk's
++    /// prefetch pool (the residency the CPU/GPU split is made from: a loan's extra pool slots must not move experts to
++    /// the CPU, or the output would change)
++    static uint64_t bytes_needed_nominal(const core::ModelGeometry& g, const core::SessionState& ss, int64_t chunk,
++                                         bool src = true);
++    /// STRATA_PF_AHEAD: whether a layout of `chunk` tokens holds the prefetch pool
++    static bool pf_pool_in(int64_t chunk, bool src = true);
++    /// STRATA_PF_AHEAD: the residency table (host_res's shape) the CPU/GPU split of a staged chunk reads instead of
++    /// host_res - the loan's without its pool slots.  Null: host_res.  The caller keeps it alive and current per loan.
++    void set_split_residency(const int32_t* res);
+     /// STRATA_PREFILL_CPU_SHARE_BATCH=1 (batch slots beside the pool): set before each read - true while a slot decodes
+     /// (its windows use the pool), so no chunk of that read takes the share; false lets the read's chunks take it.
+     static void set_share_blocked(bool blocked);
+@@ -320,7 +332,7 @@ public:
+ 
+ private:
+     static uint64_t bytes_needed_impl(const core::ModelGeometry& g, const core::SessionState& ss, int64_t chunk,
+-                                      bool owned_pages, bool src);
++                                      bool owned_pages, bool src, bool with_pf = true);
+     kernels::cpu::ExpertPool* cpu_pool_ = nullptr;   ///< set_cpu_pool
+     // Layer-major prefill: the super-chunk's buffers for an n-token prompt (its size, 0 = not this prompt: `why`),
+     // the run, and the buffers given back after it.  `cap` (> 0): at most that many tokens (a layer split's stages
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 15175f75c..6c69207e1 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -43,7 +43,7 @@ STRATA_ENV("STRATA_VERIFY_DEFER_CPU", Key, "CPU rows deferred a window: lossy")
+ STRATA_ENV("STRATA_VERIFY_DEFER_CPU_BELOW", Key, "deferral threshold")
+ STRATA_ENV("STRATA_VERIFY_DEFER_CPU_TOP", Key, "deferral top-k")
+ 
+-// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (96) ----
++// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (97) ----
+ STRATA_ENV("STRATA_AMD_COMMUNITY_TUNING", KeyIfSet, "makes SELECT_SIMT=2 the default on gfx103x (other summation order, KL 0.0256) and loads community GEMM tables")
+ STRATA_ENV("STRATA_BFLA", Inert, "old BFLA switch, split in two: turns nothing on, prints a note")
+ STRATA_ENV("STRATA_BFLA_DENSE", KeyIfSet, "fused dense prompt attention; not bitwise equal to the GEMM path")
+@@ -123,6 +123,7 @@ STRATA_ENV("STRATA_PF_FUSED_WS", KeyIfSet, "F16 products of the fused path (same
+ STRATA_ENV("STRATA_PF_GEMM", KeyIfSet, "prompt projections on WMMA GEMM (bit-changing)")
+ STRATA_ENV("STRATA_PF_HCDOWN", KeyIfSet, "HC down by WMMA kernel (first-token KL doubled at 16K)")
+ STRATA_ENV("STRATA_PF_SMALL", KeyIfSet, "turns the small-card prompt path (unfused experts, layer-major walk) on/off; decides whether PF_FUSED (rounds differently from MMQ) runs")
++STRATA_ENV("STRATA_PF_SPLIT_ACTUAL", KeyIfSet, "A/B of STRATA_PF_AHEAD: the CPU share's split sees the loan's pool slots as non-resident (other experts on the CPU; 0xluk 896481c943)")
+ STRATA_ENV("STRATA_PF_SWITCH_MIN_T", KeyIfSet, "chunk length from which the rounding-level prompt switches apply")
+ STRATA_ENV("STRATA_PF_WMMA", KeyIfSet, "WMMA prompt experts with FP16 activations (not MMQ rounding)")
+ STRATA_ENV("STRATA_PREFILL_BF16X2", KeyIfSet, "differs from the old path in the BF16 low-part term")
+@@ -273,7 +274,7 @@ STRATA_ENV("STRATA_WS_FAST", Unsure, "weight-staged fast path (opt-in)")
+ // ---- InConfig: changes what a state holds but is already in the session config fingerprint (generate.cpp session_identity) (1) ----
+ STRATA_ENV("STRATA_KV_ROT", InConfig, "covered by the config fingerprint (session_identity: c.kv_rot)")
+ 
+-// ---- Speed: no deliberate change of arithmetic (placement, scheduling, drafting policy) or documented bit-identical; must not be in the key (496) ----
++// ---- Speed: no deliberate change of arithmetic (placement, scheduling, drafting policy) or documented bit-identical; must not be in the key (501) ----
+ STRATA_ENV("STRATA_ADAPT_ASYNC", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_ASYNC_BATCH", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_ADAPT_ASYNC_WAIT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+@@ -573,6 +574,10 @@ STRATA_ENV("STRATA_PEER_HOT", Speed, "placement/tiering of experts (same math, G
+ STRATA_ENV("STRATA_PEER_HOT_AT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_PEER_NO_P2P", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_PENALTY_PROMPT", Speed, "sampling penalty counts (same note)")
++STRATA_ENV("STRATA_PF_AHEAD", Speed, "prompt path scheduling/staging (staged chunks' next-layer experts prefetched into a pool in the loan; the split ignores the pool, same bytes; 0xluk 896481c943)")
++STRATA_ENV("STRATA_PF_AHEAD_KV", Speed, "prompt path scheduling/staging (0: STRATA_PF_AHEAD leaves the K/V staging copy on the compute stream)")
++STRATA_ENV("STRATA_PF_AHEAD_MIN", Speed, "prompt path scheduling/staging (smallest chunk STRATA_PF_AHEAD prefetches for)")
++STRATA_ENV("STRATA_PF_AHEAD_SLOTS", Speed, "prompt path scheduling/staging (STRATA_PF_AHEAD's pool size)")
+ STRATA_ENV("STRATA_PF_BATCH", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_PF_BK64", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_PF_COPY2", Speed, "prompt path scheduling/staging/chunk sizing (second copy stream, same bytes)")
+@@ -691,6 +696,7 @@ STRATA_ENV("STRATA_RDNA_WMMA_MINCOLS", Speed, "RDNA K-quant matrix-core few-colu
+ STRATA_ENV("STRATA_RDNA_WMMA_MINROWS", Speed, "RDNA K-quant matrix-core few-column kernel: fewest weight rows it takes (default 2048)")
+ STRATA_ENV("STRATA_RDNA_WMMA_KS", Speed, "RDNA K-quant matrix-core few-column kernel: K slices a tile, 1, 2 or 4 (default: 4 below 6400 rows, else 2)")
+ STRATA_ENV("STRATA_RDNA_WMMA_IQ4SHARE", Speed, "RDNA IQ4_XS matrix-core kernel: decode shared between the lane halves (A/B knob)")
++STRATA_ENV("STRATA_REFILL_ASYNC", Speed, "placement/tiering of experts (same math, GPU vs CPU; lent slots refilled behind the first windows, 0xluk f9b14a4965)")
+ STRATA_ENV("STRATA_REFILL_BLOCKING", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_REFILL_PARTS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_REFILL_SERIAL", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/core/expert_cache.cpp b/src/core/expert_cache.cpp
+index 8dc4b61d8..7952d62f5 100644
+--- a/src/core/expert_cache.cpp
++++ b/src/core/expert_cache.cpp
+@@ -836,7 +836,7 @@ bool ExpertCache::fill_slot_blocking(int32_t slot, const uint8_t* host_blob, std
+     return true;
+ }
+ 
+-bool ExpertCache::fill_slot_queued(int32_t slot, const uint8_t* host_blob, std::string& err, int64_t bytes) {
++bool ExpertCache::fill_slot_queued(int32_t slot, const uint8_t* host_blob, std::string& err, int64_t bytes, void* stream) {
+     if (sealed_) sealed_write("fill_slot_queued", slot);
+     const size_t n = (size_t) (bytes > 0 && bytes <= blob_ ? bytes : blob_);
+     uint8_t* dst = device_slot(slot);
+@@ -845,7 +845,8 @@ bool ExpertCache::fill_slot_queued(int32_t slot, const uint8_t* host_blob, std::
+                              : "ExpertCache::fill_slot_queued: the host blob is null";
+         return false;
+     }
+-    const cudaError_t e = cudaMemcpyAsync(dst, host_blob, n, cudaMemcpyHostToDevice, (cudaStream_t) 0);
++    // `stream` null: the legacy stream, as before (STRATA_REFILL_ASYNC passes the refill stream)
++    const cudaError_t e = cudaMemcpyAsync(dst, host_blob, n, cudaMemcpyHostToDevice, (cudaStream_t) stream);
+     if (e != cudaSuccess) {
+         err = std::string("ExpertCache::fill_slot_queued: ") + cudaGetErrorString(e);
+         return false;
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index 3ac4361f1..7b249b03f 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -480,6 +480,53 @@ inline int ring_slots(size_t T) {
+ // The staging buffers a layout holds: the ring, and at least STAGE_GRP for the staged walk's grouped gather.  Counted
+ // and taken through this one place, so the bytes the prompt path borrows cover every buffer it writes.
+ inline int stage_slots(size_t T) { return std::max(ring_slots(T), STAGE_GRP); }
++// STRATA_PF_AHEAD=1 (opt-in; port of 0xluk 896481c943, LEADS.md): next-layer expert prefetch for STAGED chunks -
++// the ones below stream_all_min(), which with the CPU share armed are an agent's tool-output turns.  The staged walk can
++// only start a layer's copies after that layer's routing sync, so the copy engine idles through every attention half.
++// With this, the experts the GPU streamed at layer l+1 in the LAST chunk (any walk), most tokens first, are copied into
++// a pool of N expert slots while layer l+1 runs its attention, and the walk reads them from the pool.
++//  * The pool is part of the prompt path's loan (bytes_needed counts it, carve lays it out): no VRAM of its own.
++//  * The CPU/GPU split is made from the residency the loan would have WITHOUT the pool (set_split_residency): the
++//    pool's extra lent experts stay GPU experts and are streamed.  The same experts reach the same kernels in the same
++//    order, so the prompt's output is meant to be bit-identical to the run without it (to be checked: TEST_LEDGER.md).
++//  * A streamed-K/V attention layer's staging copy goes on the copy stream ahead of that layer's pool copies (one H2D
++//    engine on consumer cards: queued behind them it held the attention up), unless STRATA_KV_PREFETCH already moved it.
++// STRATA_PF_AHEAD=1 turns it on; anything else (unset, 0, the fork's N / auto) leaves it off, the walk as before.  The
++// pool's size is STRATA_PF_AHEAD_SLOTS (default kPfAheadAuto = 160, the fork's `auto`; 1..512 - the fork took the count
++// as STRATA_PF_AHEAD=N).  Chunks below STRATA_PF_AHEAD_MIN tokens (default 1024) get no pool: their routing is too
++// sparse for the last chunk to predict it.
++constexpr int kPfAheadAuto = 160;
++constexpr int kPfAheadMax = 512;
++inline int pf_ahead_slots() {
++    static const int v = [] {
++        const char* e = std::getenv("STRATA_PF_AHEAD");
++        if (e == nullptr || std::strcmp(e, "1") != 0) return 0;
++        const char* n = std::getenv("STRATA_PF_AHEAD_SLOTS");
++        return n != nullptr && n[0] != '\0' ? std::clamp(std::atoi(n), 1, kPfAheadMax) : kPfAheadAuto;
++    }();
++    return v;
++}
++inline int64_t pf_ahead_min() {
++    static const int64_t v = [] { const char* e = std::getenv("STRATA_PF_AHEAD_MIN"); return e ? (int64_t) std::atoll(e) : (int64_t) 1024; }();
++    return v;
++}
++// STRATA_PF_AHEAD_KV=0 (A/B): the streamed K/V stays where it was staged before (on the compute stream, in the layer)
++inline bool pf_ahead_kv() {
++    static const bool v = [] { const char* e = std::getenv("STRATA_PF_AHEAD_KV"); return e == nullptr || e[0] != '0'; }();
++    return v;
++}
++// STRATA_PF_SPLIT_ACTUAL=1 (A/B): the CPU/GPU split sees the loan's real residency (the pool's lent experts become CPU
++// candidates): fewer bytes over PCIe, other bits
++inline bool pf_split_actual() {
++    static const bool v = [] { const char* e = std::getenv("STRATA_PF_SPLIT_ACTUAL"); return e != nullptr && e[0] == '1'; }();
++    return v;
++}
++// the pool slots a layout of T tokens holds: only staged layouts (the streamed walk copies every expert in order anyway)
++inline int pf_pool_slots(size_t T, bool src) {
++    if (!src || pf_ahead_slots() <= 0) return 0;
++    if ((int64_t) T >= stream_all_min() || (int64_t) T < pf_ahead_min()) return 0;
++    return pf_ahead_slots();
++}
+ constexpr int DQ = 2;              // dequantized-expert ring (FP16 gate/up + down)
+ // STRATA_PF_GU_EXACT=G (HIP, opt-in; 1 = 16; port of android-imdad/Strata-7900xtx 90434843b4 + ac7e5aff59 + 9caad8f2bb,
+ // LEADS.md): the FP16 path's gate/up products of up to G experts with 2..16384 tokens wait for one grouped launch
+@@ -1328,6 +1375,17 @@ struct Prefill::Impl {
+     int32_t* ident_table = nullptr;
+     cudaStream_t kv_copy = nullptr;
+     cudaEvent_t kv_released = nullptr, kv_ready = nullptr;
++    // STRATA_PF_AHEAD (0xluk 896481c943): the pool (this layout's, carved in the loan), its copies' events and the
++    // per-layer guesses
++    uint8_t* pf_dev = nullptr;
++    int pf_n = 0;                                  // this layout's pool slots (0: none)
++    cudaEvent_t pf_copied[kPfAheadMax] = {};
++    cudaEvent_t pf_free = nullptr;                 // on cs: the work that reads the pool's current contents is queued
++    int64_t pf_chunk_seq = 0;                      // chunks read so far: the pool's contents are this chunk's
++    int64_t pf_tag = -1;                           // pf_chunk_seq * 4096 + the layer the pool holds (-1: nothing)
++    std::vector<int16_t> pf_slot;                  // n_expert: that layer's expert's pool slot (-1: not in the pool)
++    std::vector<std::vector<int32_t>> pf_pred;     // per layer: the GPU-streamed experts of the last chunk, most tokens first
++    const int32_t* split_res = nullptr;            // set_split_residency (null: the split reads host_res)
+     // layer split: the device, and the hand-off to the next stage (two pinned chunk buffers, used in turn)
+     int device = -1;
+     float* hand[2] = {};
+@@ -1464,6 +1522,11 @@ void Prefill::release() {
+     if (impl_->copy2) cudaStreamSynchronize(impl_->copy2);
+     if (impl_->kv_copy) cudaStreamSynchronize(impl_->kv_copy);
+     if (impl_->ple_copy) (void) cudaStreamSynchronize(impl_->ple_copy);
++    for (cudaEvent_t& e : impl_->pf_copied)   // STRATA_PF_AHEAD (0xluk 896481c943): never created unless it is on
++        if (e) { cudaEventDestroy(e); e = nullptr; }
++    if (impl_->pf_free) { cudaEventDestroy(impl_->pf_free); impl_->pf_free = nullptr; }
++    impl_->pf_dev = nullptr;
++    impl_->pf_n = 0;
+     for (int i = 0; i < RING_MAX; ++i) {
+         if (impl_->copied[i]) cudaEventDestroy(impl_->copied[i]);
+         if (impl_->used[i]) cudaEventDestroy(impl_->used[i]);
+@@ -2380,6 +2443,17 @@ bool Prefill::carve(size_t T, void* alloc) {
+     m.ple_emb = o.take<float>(T * N, ok);
+     m.ple_norm = o.take<float>((size_t) strata::kernels::NG_HC_DIM, ok);
+     take_stage(o, ss, s, m.stage, ok);
++    // STRATA_PF_AHEAD (0xluk 896481c943): the staged walk's prefetch pool, last (bytes_needed_impl takes the same)
++    m.pf_dev = nullptr;
++    m.pf_n = 0;
++    m.pf_tag = -1;
++    if (const int pf = pf_pool_slots(T, m.src != nullptr); pf > 0) {
++        m.pf_dev = o.take<uint8_t>((size_t) pf * (size_t) MAXBLOB(), ok);
++        if (m.pf_dev != nullptr) {
++            m.pf_n = pf;
++            m.pf_slot.assign((size_t) g.n_expert, (int16_t) -1);
++        }
++    }
+     m.T = (int64_t) T;
+     m.group_cap = pf_group_scratch() && !m.fused_bufs ? group_cap_rows(T, m.g->n_expert) : 0;
+     if (m.group_cap > 0 || hcr) {   // activation evidence: once per layout (a chunk size), what the switches took
+@@ -3142,9 +3216,18 @@ uint64_t Prefill::bytes_needed_impl(const core::ModelGeometry& g, const core::Se
+     f((size_t) strata::kernels::NG_HC_DIM);
+     strata::kernels::KvHostPools stage;
+     take_stage(o, ss, s, stage, ok);
++    // STRATA_PF_AHEAD (0xluk 896481c943): carve's prefetch pool, last (0 slots unless it is on and T is a staged chunk)
++    if (const int pf = with_pf ? pf_pool_slots(T, src) : 0; pf > 0) o.take<uint8_t>((size_t) pf * (size_t) MAXBLOB(), ok);
+     return o.used + (8u << 20);   // alignment slack
+ }
+ 
++// STRATA_PF_AHEAD: the loan the chunk would take without the prefetch pool - the residency the CPU/GPU split is made from
++uint64_t Prefill::bytes_needed_nominal(const core::ModelGeometry& g, const core::SessionState& ss, int64_t chunk, bool src) {
++    return bytes_needed_impl(g, ss, chunk, false, src, false);
++}
++bool Prefill::pf_pool_in(int64_t chunk, bool src) { return chunk > 0 && pf_pool_slots((size_t) chunk, src) > 0; }
++void Prefill::set_split_residency(const int32_t* res) { if (impl_) impl_->split_res = res; }
++
+ uint64_t Prefill::bytes_needed_no_ring(const core::ModelGeometry& g, const core::SessionState& ss, int64_t chunk,
+                                         bool src) {
+     return bytes_needed(g, ss, chunk, src) - (uint64_t) stage_slots((size_t) chunk) * (uint64_t) MAXBLOB();
+@@ -3570,6 +3653,15 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+         ~KvDrain() { if (stream) cudaStreamSynchronize(stream); }
+     } kv_drain{kv_prefetch ? m.kv_copy : nullptr};
+     KvDrain ple_drain{m.ple_copy};   // STRATA_PLE_COPY_STREAM: no upload left in flight from a buffer the next run refills
++    // STRATA_PF_AHEAD (0xluk 896481c943): the pool's copies (and the K/V staging copies it moved onto the copy stream)
++    // land before the caller refills the lent slots, also on an early return
++    KvDrain pf_drain{pf_ahead_slots() > 0 ? m.copy : nullptr};
++    if (pf_ahead_slots() > 0 &&
++        ((!m.kv_released && cudaEventCreateWithFlags(&m.kv_released, cudaEventDisableTiming) != cudaSuccess) ||
++         (!m.kv_ready && cudaEventCreateWithFlags(&m.kv_ready, cudaEventDisableTiming) != cudaSuccess))) {
++        err = "prefill: STRATA_PF_AHEAD events";
++        return false;
++    }
+     int64_t kv_prefetches = 0;
+     const uint64_t gdn_floats = (uint64_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size +
+                                 (uint64_t) g.ssm_conv_channels * (g.ssm_d_conv - 1);
+@@ -3735,6 +3827,8 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+         const int64_t tap_t0 = 0, tap_rows = 0;
+ #endif
+         ++stats_.chunks;
++        ++m.pf_chunk_seq;   // STRATA_PF_AHEAD (0xluk 896481c943): a new chunk - nothing the pool holds is for it yet
++        m.pf_tag = -1;
+         pt.mark(kPfStart, cs);
+         const auto tsetup = Clock::now();
+         // ---- embeddings, broadcast to the four streams - or, in a later stage of a layer split, the rows the
+@@ -4443,6 +4537,61 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                 std::fprintf(stderr, "strata pf-step: chunk from token %lld, layer %lld: %s took %.0f ms (%s / %s)\n",
+                              (long long) p0, (long long) layer, what, ms, cudaGetErrorString(a), cudaGetErrorString(b));
+         };
++        // STRATA_PF_AHEAD (0xluk 896481c943): layer `ln`'s guessed GPU experts into the pool, behind every queued reader of
++        // the pool; a streamed-K/V attention layer's staging copy first (the copy engine serves them in this order).  The
++        // guess is the last chunk's GPU-streamed experts of that layer: the pool takes the first pf_n of them (most tokens
++        // first) that are not resident and are page-locked, and copies them in expert order - the order the walk reads
++        // them.  `qsa_index` is ln's QSA ordinal at both call sites (the chunk's first layer; after layer ln - 1's halves).
++        // Off (pf_n == 0, no pool carved): returns at once, nothing is recorded or queued.
++        auto pf_issue = [&](int64_t ln) {
++            m.pf_tag = -1;
++            if (stream_all || m.pf_n <= 0 || ln >= LE || m.src == nullptr) return;
++            if (m.pf_free == nullptr && cudaEventCreateWithFlags(&m.pf_free, cudaEventDisableTiming) != cudaSuccess) {
++                (void) cudaGetLastError();
++                m.pf_free = nullptr;
++                return;
++            }
++            cudaEventRecord(m.pf_free, m.cs);
++            cudaStreamWaitEvent(m.copy, m.pf_free, 0);
++            if (pf_ahead_kv() && !kv_prefetch && p0 > 0 && kv_pending < 0 && core::is_qsa_layer(g, ln)) {
++                const core::QsaState& kst = ss.qsa_states[qsa_index];   // ln's ordinal: the QSA layers before it
++                if (kst.kv_mode == 1) {
++                    strata::kernels::kv_stage_from_host(pools_of(m.stage, m.ident_table), kst.host, core::qsa_kv_format(kst),
++                                                        (p0 + s.page_size - 1) / s.page_size, s, m.copy);
++                    cudaEventRecord(m.kv_ready, m.copy);
++                    kv_pending = qsa_index;
++                }
++            }
++            if (m.pf_pred.size() != (size_t) g.n_layers || m.pf_pred[(size_t) ln].empty()) return;
++            std::fill(m.pf_slot.begin(), m.pf_slot.end(), (int16_t) -1);
++            std::vector<int32_t> pick;
++            pick.reserve((size_t) m.pf_n);
++            for (const int32_t e : m.pf_pred[(size_t) ln]) {
++                if ((int) pick.size() >= m.pf_n) break;
++                if (m.host_res && m.cache && m.host_res[(size_t) ln * g.n_expert + e] >= 0) continue;
++                if (!m.src->pinned(ln, e)) continue;   // the stager's host copies stay the walk's
++                pick.push_back(e);
++            }
++            std::sort(pick.begin(), pick.end());
++            const size_t bytes = (size_t) lay0.blob_bytes(ln);
++            int sn = 0;
++            for (const int32_t e : pick) {
++                const uint8_t* b = m.src->blob_stable(ln, e);
++                if (b == nullptr) continue;
++                if (!m.pf_copied[sn] && cudaEventCreateWithFlags(&m.pf_copied[sn], cudaEventDisableTiming) != cudaSuccess) {
++                    (void) cudaGetLastError();
++                    m.pf_copied[sn] = nullptr;
++                    break;
++                }
++                cudaMemcpyAsync(m.pf_dev + (size_t) sn * (size_t) MAXBLOB(), b, bytes, cudaMemcpyHostToDevice, m.copy);
++                cudaEventRecord(m.pf_copied[sn], m.copy);
++                m.pf_slot[(size_t) e] = (int16_t) sn;
++                ++sn;
++            }
++            stats_.pf_issued += sn;
++            if (sn > 0) m.pf_tag = m.pf_chunk_seq * 4096 + ln;
++        };
++        pf_issue(LB);   // the first layer's, behind the chunk's embedding
+         for (int64_t l = LB; l < LE; ++l) {
+             core::progress_beat();   // the serve watchdog: a prompt chunk of 8192 tokens is still moving
+             if (l > LB) pf_step("reading the prompt (batched, step sync): the experts and the rest of layer", l - 1);
+@@ -5490,7 +5639,10 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                             int64_t nstream = 0;
+                             for (int32_t e = 0; e < m.g->n_expert; ++e) {
+                                 const int32_t c = m.cnt[(size_t) e];
+-                                if (c == 0 || (m.host_res && m.cache && m.host_res[(size_t) l * m.g->n_expert + e] >= 0))
++                                // STRATA_PF_AHEAD (0xluk 896481c943): the residency without the pool's lent slots
++                                // (set_split_residency; null unless it is on: host_res, as before)
++                                const int32_t* sres = m.split_res != nullptr && !pf_split_actual() ? m.split_res : m.host_res;
++                                if (c == 0 || (sres && m.cache && sres[(size_t) l * m.g->n_expert + e] >= 0))
+                                     continue;
+                                 if (peer_takes(e)) continue;
+                                 ++nstream;
+@@ -5622,6 +5774,21 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                             }
+                         }
+                         n_order = order.size();
++                        // STRATA_PF_AHEAD (0xluk 896481c943): this layer's GPU experts that are not resident, most tokens
++                        // first - the guess for this layer in the next staged chunk (from a streamed chunk too: a fresh
++                        // prompt seeds it)
++                        if (pf_ahead_slots() > 0 && m.src != nullptr && on_peer.empty()) {
++                            if (m.pf_pred.size() != (size_t) m.g->n_layers) m.pf_pred.assign((size_t) m.g->n_layers, {});
++                            std::vector<std::pair<int32_t, int32_t>> got;   // (-tokens, expert)
++                            got.reserve(order.size());
++                            for (const int32_t e : order)
++                                if (!(m.host_res && m.cache && m.host_res[(size_t) l * m.g->n_expert + e] >= 0))
++                                    got.emplace_back(-m.cnt[(size_t) e], e);
++                            std::sort(got.begin(), got.end());
++                            std::vector<int32_t>& pr = m.pf_pred[(size_t) l];
++                            pr.clear();
++                            for (const auto& x : got) pr.push_back(x.second);
++                        }
+                         // set_cpu_pool: the CPU's experts on a thread while this one streams and runs the GPU's; their
+                         // unweighted rows land in Dm's row order, so the combine weights them as any other row
+                         if (rows_cpu > 0) {
+@@ -6189,10 +6356,20 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                             m.stager->start(std::move(js));
+                         }
+                         StagerDone stager_done{stream_all ? nullptr : m.stager.get()};
++                        // STRATA_PF_AHEAD (0xluk 896481c943): order[j]'s pool slot, when the pool holds this layer (-1: not
++                        // in it).  Empty unless it is on and pf_issue filled the pool for this chunk's layer l.
++                        std::vector<int> pf_of;
++                        if (!stream_all && m.pf_n > 0 && m.pf_tag == m.pf_chunk_seq * 4096 + l) {
++                            pf_of.assign(order.size(), -1);
++                            for (size_t j = 0; j < order.size(); ++j)
++                                if (!(m.host_res && m.cache && m.host_res[(size_t) l * m.g->n_expert + order[j]] >= 0))
++                                    pf_of[j] = m.pf_slot[(size_t) order[j]];
++                        }
+                         auto stage_one = [&](size_t j) -> bool {
+                             const int32_t e = order[j];
+                             const bool resident = m.host_res && m.cache && m.host_res[(size_t) l * m.g->n_expert + e] >= 0;
+                             if (resident) return true;
++                            if (!pf_of.empty() && pf_of[j] >= 0) return true;   // STRATA_PF_AHEAD: in the pool
+                             const int sl = stage_next;
+                             stage_next = (stage_next + 1) % stage_n;
+                             const auto th = Clock::now();
+@@ -6637,7 +6814,15 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                     ++staged;
+                                 }
+                                 const int32_t e = order[j];
+-                                if (stage_of[j] < 0) {
++                                if (!pf_of.empty() && pf_of[j] >= 0) {   // STRATA_PF_AHEAD (0xluk 896481c943): from the pool
++                                    pt.mark(kPfWaitCopy, cs);
++                                    cudaStreamWaitEvent(m.cs, m.pf_copied[pf_of[j]], 0);
++                                    // STRATA_PF_DQ_OVERLAP: a deferred GU_EXACT expert is dequantized on its own stream,
++                                    // which waits only for ring copies (slot >= 0): the pool's copy too (not in the fork)
++                                    if (m.dq_st != nullptr) cudaStreamWaitEvent(m.dq_st, m.pf_copied[pf_of[j]], 0);
++                                    ++stats_.pf_used;
++                                    if (!compute(j, m.pf_dev + (size_t) pf_of[j] * (size_t) MAXBLOB(), -1, -1)) return false;
++                                } else if (stage_of[j] < 0) {
+                                     ++stats_.experts_resident;
+                                     if (!compute(j, m.cache->device_slot(m.host_res[(size_t) l * m.g->n_expert + e]), -1,
+                                                  m.host_res[(size_t) l * m.g->n_expert + e])) return false;
+@@ -6713,6 +6898,10 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                             cudaMemcpyHostToDevice, m.cs);
+                         stats_.experts_cpu += n_cpu;
+                     }
++                    // STRATA_PF_AHEAD (0xluk 896481c943): the next layer's pool copies go behind this layer's combine
++                    // uploads (the CPU rows' H2D on the compute stream): queued before them they would hold the combine up
++                    // on the one H2D engine
++                    if (!stream_all && m.pf_n > 0) pf_issue(l + 1);
+                     // no reading from a layer the share could not change (nothing taken) or with one-time costs
+                     if (cpu_set >= 0 && n_stream > 0 && (!cpu_arm || n_cpu > 0) && !cpu_cold) {
+                         cudaEventRecord(m.cpu_wall[2 * cpu_set + 1], m.cs);
+@@ -7049,6 +7238,12 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+         std::fprintf(stderr, "strata prefill timing: host: chunk setup (PLE rows, the expert stream plan) %.0f ms, "
+                              "waiting for each chunk %.0f ms, after each chunk (the draft layer, progress) %.0f ms, "
+                              "PLE %.0f ms\n", host_setup_ms, host_sync_ms, host_chunk_ms, stats_.ms_ple);
++        if (m.pf_n > 0 || stats_.pf_issued > 0)   // STRATA_PF_AHEAD (0xluk 896481c943): never printed unless it is on
++            std::fprintf(stderr, "strata prefill timing: STRATA_PF_AHEAD pool %d slots (%.0f MiB of the loan): %lld experts "
++                                 "copied ahead so far, %lld read from the pool (%.1f%%)\n", m.pf_n,
++                         (double) m.pf_n * (double) MAXBLOB() / 1048576.0, (long long) stats_.pf_issued,
++                         (long long) stats_.pf_used,
++                         stats_.pf_issued > 0 ? 100.0 * (double) stats_.pf_used / (double) stats_.pf_issued : 0.0);
+         if (pe.on) {
+             int pd = 0; cudaGetDevice(&pd); cudaSetDevice(pe.dev); cudaStreamSynchronize(m.pp->s); pe.fold(); cudaSetDevice(pd);
+             std::string pl;
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 887dbe75e..ccc93a26b 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -18485,6 +18485,7 @@ int main(int argc, char** argv) {
+ #endif
+                 p.lent.clear();
+                 p.lent_chunk = 0;
++                if (p.sp) p.sp->set_split_residency(nullptr);   // STRATA_PF_AHEAD: no stale table past its loan (null unless on)
+                 return true;
+             };
+             auto refill_one = [&](PfPart& p, std::string& e) -> bool {
+@@ -18495,11 +18496,61 @@ int main(int argc, char** argv) {
+             // waited for - the same copies into the same slots, so the same cache; one stage: refill_one exactly.
+             // STRATA_REFILL_SERIAL=1: stage after stage, as 0.1.30/0.1.31.
+             static const bool refill_serial = std::getenv("STRATA_REFILL_SERIAL") != nullptr;
+-            auto refill = [&](std::string& e) -> bool {
++            bool refill_async_live = false;          // STRATA_REFILL_ASYNC: `pending` holds the lent slots' refill
++            Clock::time_point refill_async_t0{};
++            int refill_async_windows = 0;
++            // STRATA_REFILL_ASYNC=1 (opt-in; port of 0xluk f9b14a4965, LEADS.md): after the prompt (only the refill before
++            // the first token: `may_async`, never the one before prompt windows) the lent slots' copies are queued on the
++            // refill stream and the first windows start at once.  The lent experts stay non-resident (the CPU pool
++            // computes them, as any miss) until the copies have landed; then they are admitted exactly as an adaptive
++            // round's swaps are (apply_pending: the residency table, its upload), polled before each serial decode window.
++            // The adaptive tier starts no round meanwhile (pending is not empty), and the next request waits for them
++            // before it lends (apply_pending(true) at the request's start).  One GPU, plain arena, no peer, no batch slots,
++            // no adaptive round in flight.  The prompt's output is unchanged; the first decode windows may compute a lent
++            // expert on the CPU instead of the GPU (other rounding), as the decode path already does for any miss - so
++            // NOT bitwise for the reply.  Unset: the refill below, as before.
++            static const bool refill_async = [] { const char* v = std::getenv("STRATA_REFILL_ASYNC"); return v != nullptr && v[0] == '1' && v[1] == '\0'; }();
++            auto refill = [&](std::string& e, bool may_async = false) -> bool {
+                 const auto t_rf = Clock::now();
+                 int64_t n_lent = 0, n_parts = 0;
+                 for (PfPart& p : pf_parts)
+                     if (!p.lent.empty()) { n_lent += (int64_t) p.lent.size(); ++n_parts; }
++                if (refill_async && may_async && n_parts == 1 && pf_parts.size() == 1 && stages.empty() && pending.empty() &&
++                    !aflipped && adapt_stream != nullptr && adapt_ev != nullptr && !peer.valid() && !src.complement_ready() &&
++                    !refill_blocking() && !refill_parts && !pin_blobs_on() && o.batch <= 0 &&
++                    drive.d.fetch_admit <= 0) {   // (STRATA_ADAPT_FETCH admits into slots during the windows: not beside it)
++                    PfPart& p = pf_parts[0];
++                    const strata::core::OnDevice on(p.dev);
++                    for (const auto& [i, slot] : p.lent) {
++                        const uint8_t* b = srcp->blob_stable(i / g.n_expert, i % g.n_expert);
++                        const int64_t nb = (int64_t) strata::kernels::cpu::expert_layout().blob_bytes(i / g.n_expert);
++                        if (b == nullptr || !p.cache->fill_slot_queued(slot, b, e, nb, (void*) adapt_stream)) {
++                            if (e.empty()) e = "the asynchronous refill has no blob for a lent slot";
++                            return false;
++                        }
++                        // #1237: the stage buffer's event on the stream the copy is on (the fork passed the legacy
++                        // stream, which does not order against the non-blocking refill stream)
++                        srcp->note_async_read(b, (void*) adapt_stream);
++                        pending.emplace_back(i, slot);        // admitted by apply_pending once adapt_ev has completed
++                    }
++                    if (cudaEventRecord(adapt_ev, adapt_stream) != cudaSuccess) {
++                        e = "the asynchronous refill's event";
++                        return false;
++                    }
++                    pending_age = 0;
++                    p.lent.clear();
++                    p.lent_chunk = 0;
++                    if (p.sp) p.sp->set_split_residency(nullptr);   // STRATA_PF_AHEAD: as refill_wait
++                    refill_async_live = true;
++                    refill_async_t0 = Clock::now();
++                    refill_async_windows = 0;
++                    if (trace) {
++                        std::fprintf(stderr, "strata trace: refill of %lld slots queued (STRATA_REFILL_ASYNC) in %.1f ms\n",
++                                     (long long) n_lent, std::chrono::duration<double, std::milli>(Clock::now() - t_rf).count());
++                        std::fflush(stderr);
++                    }
++                    return true;
++                }
+                 if (n_parts > 1 && !refill_serial) {
+                     for (PfPart& p : pf_parts)
+                         if (!p.lent.empty() && !refill_issue(p, e)) return false;
+@@ -18522,6 +18573,7 @@ int main(int argc, char** argv) {
+             // rounded up to 256), laid out in the last of the slots it may borrow - per participant, out of that
+             // participant's own cache, and marking only that participant's own layers
+             int64_t seg_lend = 0;   // the loan the last lend left (the largest participant's chunk; 0: none)
++            std::vector<int32_t> pf_split_res;   // STRATA_PF_AHEAD (0xluk 896481c943): the split's residency (Prefill::set_split_residency)
+             auto lend = [&](int64_t tokens, std::string& e, int64_t exact) -> bool {
+                 seg_lend = 0;
+                 if (pf_parts.empty()) return true;                     // its own buffers: nothing to lend
+@@ -18584,9 +18636,24 @@ int main(int argc, char** argv) {
+                         if (!p.sp->relayout(want_p, p.cache->device_slot(first), part_bytes(p, first), e)) return false;
+                         p.first_now = first;
+                     }
++                    // STRATA_PF_AHEAD (0xluk 896481c943): the CPU/GPU split reads the residency this loan would leave
++                    // WITHOUT the staged walk's prefetch pool: the pool's extra lent experts stay GPU experts (streamed),
++                    // so the split, and with it the prompt's output, is the one without the pool.  One participant only
++                    // (no layer split).  Off: pf_pool_in is false, the table is never made and the split reads host_res.
++                    int32_t first_nom = -1;
++                    if (pf_parts.size() == 1 && strata::prefill::Prefill::pf_pool_in(want_p, srcp != nullptr)) {
++                        const uint64_t nom = strata::prefill::Prefill::bytes_needed_nominal(g, *p.ses, want_p, srcp != nullptr);
++                        first_nom = (int32_t) std::max<int64_t>(first, p.cache->slots() - cache_slots_for(*p.cache, nom));
++                        if (pf_split_res.size() != host_res.size()) pf_split_res.assign(host_res.size(), strata::core::kNotResident);
++                        p.sp->set_split_residency(pf_split_res.data());
++                    } else if (pf_parts.size() == 1) {
++                        p.sp->set_split_residency(nullptr);
++                    }
+                     for (int64_t l = p.lb; l < p.le; ++l)              // THIS participant's layers only
+                         for (int64_t ex = 0; ex < g.n_expert; ++ex) {
+                             const size_t i = (size_t) (l * g.n_expert + ex);
++                            if (first_nom >= 0)
++                                pf_split_res[i] = host_res[i] >= first_nom ? strata::core::kNotResident : host_res[i];
+                             if (host_res[i] >= first) {
+                                 p.lent.emplace_back((int32_t) i, host_res[i]);
+                                 host_res[i] = strata::core::kNotResident;
+@@ -19280,6 +19347,7 @@ int main(int argc, char** argv) {
+                 return true;
+             };
+             apply_pending(true);
++            refill_async_live = false;   // STRATA_REFILL_ASYNC: a refill still queued has landed and is admitted (false when off)
+             const auto drain_t0 = Clock::now();
+             const bool drained_ok = adapt_tick(true);
+             // 149: how long the request waited for the adaptive round still in flight (in the prompt's time)
+@@ -19534,7 +19602,9 @@ int main(int argc, char** argv) {
+                     std::fprintf(stderr, "strata serve: tool boundary checkpoint at %lld (%zu kept)\n", (long long) to,
+                                  checks.size());
+             }
+-            if (!refill(err)) {
++            // STRATA_REFILL_ASYNC: this refill (the one before the first token) may go to the refill stream; not with
++            // the drafter's room open or --prefill-head-alias (both re-carve slots right after it)
++            if (!refill(err, !mtp_room_open && !o.prefill_head_alias && !cancelled)) {
+                 std::printf("ERR refilling a lent slot failed: %s\n", err.c_str());
+                 return 1;
+             }
+@@ -20595,7 +20665,18 @@ int main(int argc, char** argv) {
+                 const Clock::time_point taw0 = Clock::now();
+                 const bool asw_skip = first_window || merged;   // the session's tier choice counts steady decode windows only
+                 double asw_wait_ms = 0;
+-                if (adapt_nowait()) apply_pending(false);
++                if (refill_async_live) {   // STRATA_REFILL_ASYNC (0xluk f9b14a4965): admit the lent slots once their copies have landed
++                    ++refill_async_windows;
++                    apply_pending(false);
++                    if (pending.empty()) {
++                        refill_async_live = false;
++                        if (trace)
++                            std::fprintf(stderr, "strata trace: asynchronous refill admitted %.1f ms after the prompt, "
++                                                 "before window %d\n", std::chrono::duration<double, std::milli>(
++                                                     Clock::now() - refill_async_t0).count(), refill_async_windows);
++                    }
++                }
++                else if (adapt_nowait()) apply_pending(false);
+                 else if (aov && (!pending.empty() || (peer.valid() && peer.has_pending())) && !aflipped) {
+                     // 0.1.43 STRATA_ADAPT_OVERLAP: the tables take the swaps now, exactly where the wait would have ended;
+                     // the copies still landing are waited for per layer inside the window (AdaptGate)
