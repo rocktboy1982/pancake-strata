@@ -1,0 +1,265 @@
+From 033055faf5eb0fdebaf0b0e56490a32a1fdaae74 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:03:29 +0200
+Subject: [PATCH] [Engine] A19 ThinkBrake margin stop: STRATA_THINK_BRAKE
+ (opt-in)
+
+At a sentence end inside the thinking, read the next row's logits and
+close the thinking when log(p_top non-</think> / p_</think>) <= tau
+(ThinkBrake, arXiv 2510.00546). Reuses the TPROBE line and the server's
+soft close. Lossy for the reply; unset = nothing runs. Unit test in
+think_probe_test. LEADS.md Part C.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/program/think_probe.hpp | 68 +++++++++++++++++++++++++
+ src/core/conversation_disk_env.def     |  1 +
+ src/program/generate.cpp               | 70 +++++++++++++++++++++++++-
+ tests/program/think_probe_test.cpp     | 17 +++++++
+ 4 files changed, 154 insertions(+), 2 deletions(-)
+
+diff --git a/include/strata/program/think_probe.hpp b/include/strata/program/think_probe.hpp
+index 2693a4571..b0053c15f 100644
+--- a/include/strata/program/think_probe.hpp
++++ b/include/strata/program/think_probe.hpp
+@@ -348,6 +348,74 @@ private:
+     std::vector<int32_t> ids_;
+ };
+ 
++/// LEADS.md Part C A19, ThinkBrake (STRATA_THINK_BRAKE=<tau>[,min=M], opt-in, lossy; arXiv 2510.00546, "ThinkBrake:
++/// Mitigating Overthinking in Tool Reasoning", the log-probability margin stop; the LEADS row's tau is 0.25): at a sentence end inside the thinking, the next token's row is read and the
++/// thinking is closed when log(p_top / p_</think>) <= tau - the model is nearly as ready to close as to go on.  The margin
++/// is logit_top - logit_close (the softmax normaliser cancels).  The engine prints the same TPROBE line the probe does and
++/// the server makes the same soft close (at its next sentence or line end, serve/server.py).  `min`: no check before M
++/// thinking tokens.  tau <= 0 or unset: off.
++struct BrakeConfig {
++    float tau = 0.0f;
++    long long min_tokens = 0;
++    bool on() const { return tau > 0.0f; }
++};
++inline bool parse_brake_config(const char* v, BrakeConfig& c, std::string& err) {
++    c = BrakeConfig();
++    if (v == nullptr || v[0] == '\0') return true;
++    std::string s(v);
++    size_t at = 0;
++    bool first = true;
++    while (at <= s.size()) {
++        const size_t comma = s.find(',', at);
++        const std::string w = s.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
++        char* end = nullptr;
++        if (first) {
++            const double t = std::strtod(w.c_str(), &end);
++            if (end == w.c_str() || *end != '\0' || !(t > 0.0) || t > 100.0) {
++                err = "STRATA_THINK_BRAKE=" + s + ": the margin must be a number in (0, 100]";
++                c = BrakeConfig();
++                return false;
++            }
++            c.tau = (float) t;
++            first = false;
++        } else if (w.rfind("min=", 0) == 0) {
++            const long long m = std::strtoll(w.c_str() + 4, &end, 10);
++            if (end == w.c_str() + 4 || *end != '\0' || m < 0) {
++                err = "STRATA_THINK_BRAKE=" + s + ": min= must be a whole number >= 0";
++                c = BrakeConfig();
++                return false;
++            }
++            c.min_tokens = m;
++        } else if (!w.empty()) {
++            err = "STRATA_THINK_BRAKE=" + s + ": unknown field '" + w + "' (<tau>[,min=M])";
++            c = BrakeConfig();
++            return false;
++        }
++        if (comma == std::string::npos) break;
++        at = comma + 1;
++    }
++    return true;
++}
++/// A sentence or line end: the token's text ends in . ! ? or a newline (closing quotes / brackets after them count).
++inline bool sentence_end(std::string_view t) {
++    size_t n = t.size();
++    while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '"' || t[n - 1] == '\'' || t[n - 1] == ')' || t[n - 1] == ']')) --n;
++    if (n == 0) return false;
++    const char c = t[n - 1];
++    return c == '.' || c == '!' || c == '?' || c == '\n';
++}
++/// log(p_top / p_close) from one row of logits, the top taken over every token but </think> (the paper's top
++/// non-</think> token): max logit - logits[close], negative when </think> leads.  NAN when close is out of range or the row
++/// is not finite (no stop then).
++inline float brake_margin(const float* logits, size_t n, int32_t close) {
++    if (close < 0 || (size_t) close >= n) return NAN;
++    float mx = -INFINITY;
++    for (size_t i = 0; i < n; ++i)
++        if (i != (size_t) close) mx = logits[i] > mx ? logits[i] : mx;
++    const float m = mx - logits[(size_t) close];
++    return std::isfinite(m) ? m : NAN;
++}
++
+ /// The `TPROBE` line the engine prints when the stop fires (the server reads it; serve/server.py).
+ inline std::string tprobe_line(long long think_index, float score) {
+     char b[64];
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 6b141fa00..c8c7bc176 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -814,6 +814,7 @@ STRATA_ENV("STRATA_TAP_LAYERS", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_TC_SM75", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_TG_FLUSH_US", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_THINK_PROBE", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
++STRATA_ENV("STRATA_THINK_BRAKE", Speed, "stop policy (ThinkBrake margin, lossy for the reply): the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_TIER_REWARM", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_TIER_REWARM_MAX", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_TIER_REWARM_MIN", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index f82017335..f6887a988 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -7759,8 +7759,14 @@ int main(int argc, char** argv) {
+     const strata::program::grammar::PackVocab* tp_vocab = nullptr;
+     strata::program::PriorMarks tp_marks;                              // <think> / </think> (Flash-Next's ids by default)
+     int tp_every = tpb::kDefaultEvery;                                 // the check points' spacing (STRATA_HIDDEN_DUMP's every=)
++    tpb::BrakeConfig tb_cfg;   // LEADS.md Part C A19 ThinkBrake (STRATA_THINK_BRAKE, opt-in, lossy; think_probe.hpp)
++    if (o.serve && std::getenv("STRATA_THINK_BRAKE") && std::getenv("STRATA_THINK_BRAKE")[0]) {
++        std::string berr;
++        if (!tpb::parse_brake_config(std::getenv("STRATA_THINK_BRAKE"), tb_cfg, berr))
++            std::fprintf(stderr, "strata serve: %s: ignored\n", berr.c_str());
++    }
+     if (o.serve && ((std::getenv("STRATA_HIDDEN_DUMP") && std::getenv("STRATA_HIDDEN_DUMP")[0]) ||
+-                    (std::getenv("STRATA_THINK_PROBE") && std::getenv("STRATA_THINK_PROBE")[0]))) {
++                    (std::getenv("STRATA_THINK_PROBE") && std::getenv("STRATA_THINK_PROBE")[0]) || tb_cfg.on())) {
+         std::string terr;
+         if (!tpb::parse_dump_config(std::getenv("STRATA_HIDDEN_DUMP"), tp_dump, terr))
+             std::fprintf(stderr, "strata serve: %s: ignored\n", terr.c_str());
+@@ -7781,7 +7787,7 @@ int main(int argc, char** argv) {
+                 tp_dump = tpb::DumpConfig();
+             }
+         }
+-        if (tp_dump.on() || tp_cfg.on()) {
++        if (tp_dump.on() || tp_cfg.on() || tb_cfg.on()) {
+             if (grammar_vocab) {
+                 tp_vocab = &*grammar_vocab;
+             } else {
+@@ -7801,8 +7807,10 @@ int main(int argc, char** argv) {
+                 } else {
+                     std::fprintf(stderr, "strata serve: STRATA_HIDDEN_DUMP / STRATA_THINK_PROBE: the pack's tokenizer files cannot be "
+                                          "read%s%s: both are off\n", gerr.empty() ? "" : ": ", gerr.c_str());
++                    if (tb_cfg.on()) std::fprintf(stderr, "strata serve: STRATA_THINK_BRAKE: no tokenizer texts: off\n");
+                     tp_dump = tpb::DumpConfig();
+                     tp_cfg = tpb::ProbeConfig();
++                    tb_cfg = tpb::BrakeConfig();
+                 }
+             }
+         }
+@@ -7824,6 +7832,11 @@ int main(int argc, char** argv) {
+                          tp_cfg.path.c_str(), tp_probe.link() == tpb::kIdentity ? "identity" : "logistic", tp_cfg.checks,
+                          (double) tp_cfg.threshold,
+                          tp_cfg.min_tokens > 0 ? (", from " + std::to_string(tp_cfg.min_tokens) + " thinking tokens").c_str() : "");
++        if (tb_cfg.on())
++            std::fprintf(stderr, "strata serve: STRATA_THINK_BRAKE (lossy): the thinking closes at a sentence end where "
++                                 "log(p_top / p_</think>) <= %.4g%s (the server's soft close; serial decode loop only)\n",
++                         (double) tb_cfg.tau,
++                         tb_cfg.min_tokens > 0 ? (", from " + std::to_string(tb_cfg.min_tokens) + " thinking tokens").c_str() : "");
+         if ((tp_dump.on() || tp_cfg.on()) && (o.batch > 0 || o.pipeline_windows > 0))
+             std::fprintf(stderr, "strata serve: STRATA_HIDDEN_DUMP / STRATA_THINK_PROBE act on the serial decode loop only: batch-slot "
+                                  "and pipelined windows are not hooked\n");
+@@ -20081,6 +20094,18 @@ int main(int argc, char** argv) {
+                 }
+                 ++tp_seq;
+             }
++            // LEADS.md Part C A19 ThinkBrake (STRATA_THINK_BRAKE): this request's think state, thinking tokens, whether the
++            // last thinking token ended a sentence, and whether the stop already fired (once per request)
++            struct ThinkBrakeRequest {
++                bool on = false, at_end = false, fired = false;
++                strata::program::PriorScopeState scope;
++                long long think_n = 0;
++                std::vector<float> row;    // one copied logit row (vocab floats), at sentence ends only
++            } tbr;
++            if (tb_cfg.on() && tp_vocab != nullptr) {
++                tbr.on = true;
++                tbr.scope = strata::program::PriorScopeState(tp_marks);
++            }
+             struct PriorGateRequest {
+                 int64_t open = 0, total = 0;
+                 ~PriorGateRequest() {
+@@ -21300,6 +21325,42 @@ int main(int argc, char** argv) {
+                         if (std::find(o.eos_ids.begin(), o.eos_ids.end(), (int64_t) y) != o.eos_ids.end()) break;
+                     }
+                 }
++                // LEADS.md Part C A19 ThinkBrake (STRATA_THINK_BRAKE, lossy): the committed rows in order; inside the thinking,
++                // a row whose input token ended a sentence has its logits copied and the margin log(p_top / p_</think>) read
++                // (think_probe.hpp brake_margin).  At or below tau the TPROBE line goes out after the T lines, as the probe's.
++                // Unset: nothing here runs.
++                bool tb_fire = false;
++                if (tbr.on) {
++                    tbr.scope.sync(consumed.data(), consumed.size());
++                    strata::program::PriorScopeState rs = tbr.scope;
++                    const int r0 = merged ? a : 0;
++                    int64_t pn = produced_n;
++                    for (int i = 0; i <= a && pn < max_new; ++i) {
++                        rs.feed(window[(size_t) i]);
++                        if (i < r0) continue;
++                        const int32_t y = outv[(size_t) i];
++                        if (rs.think()) {
++                            const bool is_close = y == tp_marks.think_close;
++                            if (!tbr.fired && !is_close && tbr.at_end && tbr.think_n >= tb_cfg.min_tokens && tp_fire_n < 0) {
++                                tbr.row.resize((size_t) ver.vocab());
++                                if (ver.copy_logits(i, tbr.row.data())) {
++                                    const float m = tpb::brake_margin(tbr.row.data(), tbr.row.size(), tp_marks.think_close);
++                                    if (m == m && m <= tb_cfg.tau) {
++                                        tbr.fired = tb_fire = true;
++                                        tp_fire_n = tbr.think_n;
++                                        tp_fire_score = m;
++                                    }
++                                }
++                            }
++                            if (!is_close) {
++                                tbr.at_end = tpb::sentence_end(tp_vocab->vocab->bytes(y));
++                                ++tbr.think_n;
++                            }
++                        }
++                        ++pn;
++                        if (std::find(o.eos_ids.begin(), o.eos_ids.end(), (int64_t) y) != o.eos_ids.end()) break;
++                    }
++                }
+                 if (from_sfx) { ++sfx_windows; sfx_drafts += T - 1; sfx_ok += a; }
+                 if (from_sfx && from_sidx) { ++sidx_windows; sidx_drafts += T - 1; sidx_ok += a; }   // A24: the index's windows among them
+                 if (chain_n > 0) { ++chain_windows; chain_drafts += chain_n; chain_ok += std::max(0, a - (T_mtp - 1)); }
+@@ -21403,6 +21464,11 @@ int main(int argc, char** argv) {
+                 }
+                 if (tp_fire_n >= 0) {   // A19: after the window's T (and LP) lines: the server closes the thinking (serve/server.py)
+                     std::printf("%s\n", tpb::tprobe_line(tp_fire_n, tp_fire_score).c_str());
++                    if (tb_fire)
++                        std::fprintf(stderr, "strata serve: think brake (lossy): margin %.3f at or below %.4g at %lld thinking "
++                                             "tokens: the server closes the thinking (STRATA_THINK_BRAKE)\n",
++                                     (double) tp_fire_score, (double) tb_cfg.tau, tp_fire_n);
++                    else
+                     std::fprintf(stderr, "strata serve: think probe (lossy): score %.3f at or above %.4g for %d checks at %lld thinking "
+                                          "tokens: the server closes the thinking (STRATA_THINK_PROBE)\n",
+                                  (double) tp_fire_score, (double) tp_cfg.threshold, tp_cfg.checks, tp_fire_n);
+diff --git a/tests/program/think_probe_test.cpp b/tests/program/think_probe_test.cpp
+index 0109c3d4e..3968c7266 100644
+--- a/tests/program/think_probe_test.cpp
++++ b/tests/program/think_probe_test.cpp
+@@ -180,6 +180,23 @@ int main() {
+         std::remove((d + "/hd-1234567890123-4242-5.ids").c_str());
+     }
+     CHECK(tprobe_line(320, 0.91234f) == "TPROBE 320 0.9123");
++    {   // ThinkBrake (STRATA_THINK_BRAKE): parse, sentence ends, margin over the top non-</think> token
++        BrakeConfig b;
++        std::string err;
++        CHECK(parse_brake_config(nullptr, b, err) && !b.on());
++        CHECK(parse_brake_config("0.25", b, err) && b.on() && b.tau == 0.25f && b.min_tokens == 0);
++        CHECK(parse_brake_config("0.5,min=64", b, err) && b.tau == 0.5f && b.min_tokens == 64);
++        CHECK(!parse_brake_config("0", b, err) && !b.on() && !err.empty());
++        CHECK(!parse_brake_config("x", b, err) && !b.on());
++        CHECK(!parse_brake_config("0.25,min=-1", b, err) && !b.on());
++        CHECK(!parse_brake_config("0.25,bogus", b, err) && !b.on());
++        CHECK(sentence_end(".") && sentence_end(" done.") && sentence_end("?\"") && sentence_end("\n") && sentence_end("!)"));
++        CHECK(!sentence_end("") && !sentence_end(" so") && !sentence_end(",") && !sentence_end("  "));
++        const float lg[4] = {1.0f, 3.0f, 2.75f, -1.0f};
++        CHECK(std::fabs(brake_margin(lg, 4, 2) - 0.25f) < 1e-6f);    // top non-close 3.0, close 2.75
++        CHECK(std::fabs(brake_margin(lg, 4, 1) - (-0.25f)) < 1e-6f); // close leads: negative
++        CHECK(std::isnan(brake_margin(lg, 4, 4)) && std::isnan(brake_margin(lg, 4, -1)));
++    }
+     fs::remove_all(tmp, ec);
+     if (failed) { std::fprintf(stderr, "think_probe_test: %d failure(s)\n", failed); return 1; }
+     std::printf("think_probe_test: ok\n");
