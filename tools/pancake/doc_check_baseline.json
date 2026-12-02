@@ -5,6 +5,7 @@
   "app/host/README.md",
   "app/host/audit-fixes/README.md",
   "app/host/docs/BACKLOG.md",
+  "app/host/docs/LIQUID_GLASS_STUDIO_REDESIGN.md",
   "app/host/docs/README.md",
   "app/host/docs/design-system-notes.md",
   "app/host/docs/interaction-guidelines.md",
@@ -20,9 +21,6 @@
   "engine/third_party/stb/UPSTREAM.md",
   "engine/third_party/strata-ggml/UPSTREAM.md",
   "engine/third_party/strata-gguf-py/UPSTREAM.md",
-  "engine/third_party/strata-llama/UPSTREAM.md",
-  "engine/third_party/strata-llama/tools/mtmd/debug/mtmd-debug.md",
-  "engine/third_party/strata-llama/vendor/hash/rotate-bits/LICENSE.md",
   "terminal/data/dflash2-tuned/NOTICE.md",
   "terminal/data/experimental-speed-projection/README.md",
   "terminal/tests/snapshot/README.md",
@@ -42,6 +40,9 @@
   "tools/research/tools/ab-harnesses-2026-10/README.md",
   "tools/research/tools/dgx-spark-2026-10/README.md",
   "tools/research/tools/live-probes-2026-10/README.md"
+ ],
+ "parts": [
+  "Part Y follows Part Z"
  ],
  "refs": [
   "./run-pancake.sh",
@@ -73,6 +74,7 @@
   "cmake/strata_ggml_rdna3_j32.cmake",
   "configs/pancake/flashnext-iq2_xs-fast-hip.json",
   "configs/pancake/flashnext-iq2_xs-v0223-stock-hip-nodraft.json",
+  "configs/pancake/flashnext-iq2_xs-v0223-tuned-hip.json",
   "configs/pancake/qwen36-35b-a3b-fast-candidate.json",
   "configs/pancake/qwen36-ud-q4_k_xl-q36.json",
   "engine/include/strata/core/actq_skip.hpp",
@@ -80,8 +82,8 @@
   "engine/include/strata/core/xr_reduce.hpp",
   "engine/include/strata/kernels/cpu/pool_spin.hpp",
   "engine/include/strata/kernels/q36_requant.hpp",
+  "engine/include/strata/prefill/pf_copy_batch_rule.hpp",
   "engine/include/strata/spec/accept_ctl.hpp",
-  "engine/include/strata/spec/copy_lane.hpp",
   "engine/src/kernels/gemv_variant_bench.cpp",
   "engine/src/spec/spec_adapt_replay.cpp",
   "gate-dev/turbo-hip.json",
@@ -145,7 +147,6 @@
   "include/strata/spec/copy_lane.hpp",
   "include/strata/spec/window_policy.hpp",
   "include/strata/spec/window_rule.hpp",
-  "notices/HIPFIRE-APACHE-2.0.txt",
   "rccl/rccl.h",
   "rdna3/recommended-flags/gfx1100.json",
   "serve/frontend.py",
@@ -295,6 +296,7 @@
   "tools/pancake/probes/retained_replay.hip.cpp",
   "tools/pancake/probes/rotation_probe.py",
   "tools/pancake/probes/wmma_rate.hip.cpp",
+  "tools/pancake/prompt_rows.py",
   "tools/pancake/replay_fill_transition.py",
   "tools/pancake/rotate_gptq.py",
   "tools/pancake/stack_select.py",
@@ -314,8 +316,5 @@
   "tools/pancake/win_cuda_queue_plan.json",
   "tools/pancake/window_policy.py",
   "tools/replay_cache_policy.py"
- ],
- "parts": [
-  "Part Y follows Part Z"
  ]
 }

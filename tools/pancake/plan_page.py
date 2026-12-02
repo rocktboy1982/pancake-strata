@@ -182,6 +182,11 @@ def main():
     page = (page.replace('__DATA__', json.dumps(data, ensure_ascii=True).replace('</', '<\\/'))
                 .replace('__MARKDOWN__', plan.replace('</script', '<\\/script'))
                 .replace('__COMMIT__', commit).replace('__DATE__', data['date']))
+    banner_file = os.path.join(HERE, 'plan_banner.txt')   # present only on main / positives: a one-line banner under the title
+    if os.path.exists(banner_file):
+        text = open(banner_file, encoding='utf-8').read().strip().replace('&', '&amp;').replace('<', '&lt;')
+        page = page.replace('<div class="meta">', '<p class="banner" style="margin:6px 0;padding:6px 10px;border:1px solid #c90;border-radius:6px;background:rgba(204,153,0,.12)"><b>' + text + '</b></p>\n    <div class="meta">', 1)
+        page = page.replace('<b>port/rdna3-decode</b>', '<b>main / positives</b>', 1)
     open(os.path.join(REPO, 'plan.html'), 'w', encoding='utf-8', newline='\n').write(page)
     print('plan.html: %d plan items %s, %d tests' % (len(data['items']), dict(Counter(i['status'] for i in data['items'])), len(data['tests'])))
 
