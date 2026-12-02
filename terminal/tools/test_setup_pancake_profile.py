@@ -1,0 +1,207 @@
+"""`setup --profile stock|pancake-exact|pancake` (strata_control/pancake_profile.py): opt-in tuned pancake settings.
+
+* the default (and `--profile stock`) writes the run config exactly as before, byte for byte;
+* `pancake-exact` / `pancake` add what configs/pancake/flashnext-iq2_xs-v0224-pancake[-exact]-hip.json has beyond the stock preset
+  (the presets are the single source, so the setup result is compared with them);
+* the presets are valid JSON, derive from the stock preset, and every STRATA_ name and engine option they use is known
+  (settings register, engine argument parser).  Every outside effect is mocked: no GPU, nothing written outside a temp folder.
+
+    python -m unittest tools.test_setup_pancake_profile
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+import setup  # noqa: E402
+from strata_control import pancake_profile as PP  # noqa: E402
+from test_setup_unsloth import Base  # noqa: E402
+
+PRESETS = REPO / "configs" / "pancake"
+STOCK = json.loads((PRESETS / PP.STOCK_PRESET).read_text(encoding="utf-8"))
+EXACT_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_PROMPT_TAIL_W": "64", "STRATA_ADAPT_KMISS": "2,4"}
+LOSSY_ENV = {"STRATA_VERIFY_ECAP": "0", "STRATA_VERIFY_ECAP_MIN_ROWS": "5"}
+ADAPT = ["--adapt-every", "1", "--adapt-swaps", "32"]
+CARD = [{"index": 0, "name": "AMD Radeon RX 7900 XT", "vram_gb": 20.0, "arch": "gfx1100", "driver": "amdgpu"}]
+
+
+def preset(name):
+    return json.loads((PRESETS / PP.PRESETS[name]).read_text(encoding="utf-8"))
+
+
+class Presets(unittest.TestCase):
+    def test_exact_preset_is_stock_plus_exact_members(self):
+        p = preset("pancake-exact")
+        self.assertEqual(p["env"], {**STOCK["env"], **EXACT_ENV})
+        self.assertEqual(p["args"], STOCK["args"] + ADAPT)
+        self.assertNotIn("STRATA_VERIFY_ECAP", p["env"])
+        self.assertNotIn("STRATA_GR_DOWN_PF", p["env"])
+
+    def test_lossy_preset_adds_ecap(self):
+        p = preset("pancake")
+        self.assertEqual(p["env"], {**STOCK["env"], **LOSSY_ENV, **EXACT_ENV})
+        self.assertEqual(p["args"], STOCK["args"] + ADAPT)
+        self.assertIn("LOSSY", p["note"])
+
+    def test_everything_else_is_stock(self):
+        for name in ("pancake", "pancake-exact"):
+            p = preset(name)
+            for k in STOCK:
+                if k not in ("args", "env"):
+                    self.assertEqual(p[k], STOCK[k], (name, k))
+            self.assertEqual(set(p) - set(STOCK), {"note"})
+            self.assertEqual(p["lib_dirs"], ["/opt/rocm/core-10.0/lib"])        # ROCm core-10.0, as the stock preset
+            for flag, val in (("--spec", "4"), ("--spec-min-p", "0.5"), ("--kv", "int8"), ("--kv-resident", "32768")):
+                self.assertEqual(p["args"][p["args"].index(flag) + 1], val)
+
+    def test_env_names_are_registered(self):
+        reg = {s["name"] for s in json.loads((ROOT / "data" / "settings-register.json").read_text(encoding="utf-8"))["settings"]}
+        for name in PP.PRESETS:
+            for k in preset(name)["env"]:
+                self.assertIn(k, reg, k)
+        self.assertEqual(PP.ENV_NAMES, set(EXACT_ENV) | set(LOSSY_ENV))
+
+    def test_engine_options_are_parsed_by_the_engine(self):
+        src = (REPO / "engine" / "src" / "program" / "generate.cpp")
+        if not src.is_file():
+            self.skipTest("no engine source in this checkout")
+        text = src.read_text(encoding="utf-8", errors="replace")
+        for name in PP.PRESETS:
+            for a in preset(name)["args"]:
+                if a.startswith("--"):
+                    self.assertIn(f'"{a}"', text, a)
+
+
+class Apply(unittest.TestCase):
+    def cfg(self):
+        return {"exe": "x", "args": ["--spec", "4", "--kv", "int8"], "env": {"STRATA_HIPBLASLT_TUNING": "t"}, "backend": "hip"}
+
+    def run_apply(self, profile, hip=True, cfg=None):
+        said, warned = [], []
+        c = cfg if cfg is not None else self.cfg()
+        PP.apply(c, profile, ROOT, hip=hip, say=said.append, warn=warned.append)
+        return c, said, warned
+
+    def test_stock_changes_nothing(self):
+        for profile in (None, "", "stock"):
+            c, said, warned = self.run_apply(profile)
+            self.assertEqual(c, self.cfg())
+            self.assertEqual((said, warned), ([], []))
+
+    def test_exact(self):
+        c, said, warned = self.run_apply("pancake-exact")
+        self.assertEqual(c["env"], {"STRATA_HIPBLASLT_TUNING": "t", **EXACT_ENV})
+        self.assertEqual(c["args"], ["--spec", "4", "--kv", "int8", *ADAPT])
+        self.assertEqual(len(said), 1)
+        self.assertTrue(said[0].startswith("profile pancake-exact:"))
+        self.assertEqual(warned, [])
+
+    def test_lossy_says_so(self):
+        c, said, warned = self.run_apply("pancake")
+        self.assertEqual(c["env"], {"STRATA_HIPBLASLT_TUNING": "t", **LOSSY_ENV, **EXACT_ENV})
+        self.assertTrue(said[0].startswith("profile pancake:"))
+        self.assertEqual(len(warned), 1)
+        self.assertIn("lossy", warned[0])
+        self.assertIn("+92%", warned[0])
+
+    def test_an_existing_option_is_replaced_not_doubled(self):
+        c, _, _ = self.run_apply("pancake-exact", cfg={"args": ["--adapt-swaps", "8", "--kv", "int8"], "env": {}})
+        self.assertEqual(c["args"].count("--adapt-swaps"), 1)
+        self.assertEqual(c["args"][c["args"].index("--adapt-swaps") + 1], "32")
+        self.assertEqual(c["args"][c["args"].index("--kv") + 1], "int8")
+
+    def test_not_hip_keeps_stock(self):
+        for profile in ("pancake", "pancake-exact"):
+            c, said, warned = self.run_apply(profile, hip=False)
+            self.assertEqual(c, self.cfg())
+            self.assertEqual(said, [])
+            self.assertEqual(len(warned), 1)
+
+    def test_missing_preset_keeps_stock(self):
+        with mock.patch.object(PP, "preset_dir", lambda root: Path("/nonexistent/presets")):
+            c, said, warned = self.run_apply("pancake")
+        self.assertEqual(c, self.cfg())
+        self.assertEqual(len(warned), 1)
+
+    def test_unknown_name_keeps_stock(self):
+        c, _, warned = self.run_apply("turbo")
+        self.assertEqual(c, self.cfg())
+        self.assertEqual(len(warned), 1)
+
+    def test_the_default_is_stock_and_the_flag_choices(self):
+        self.assertEqual(PP.DEFAULT, "stock")
+        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake"))
+
+
+class Setup(Base):
+    """setup.main() on a gfx1100 card (HIP): the written run config for each profile."""
+
+    def hip_main(self, argv):
+        with mock.patch.object(setup, "get_prebuilt_hip", lambda *a, **k: self.t / "engine"), mock.patch.object(setup, "WIN", False), \
+                mock.patch.object(setup, "build_engine_hip", lambda *a, **k: self.t / "engine"), \
+                mock.patch.object(PP, "preset_dir", lambda root: PRESETS):
+            return self.main(["--context", "8192", "--backend", "hip", *argv], amd=CARD, ram=63.7)
+
+    def fresh(self, argv):
+        """A run in a new temp folder; the config with the folder's name taken out, so two runs compare."""
+        self.tearDown(), self.setUp()
+        code, out, cfg = self.hip_main(argv)
+        self.assertEqual(code, 0, out)
+        return out, json.loads(json.dumps(cfg).replace(json.dumps(str(self.t))[1:-1], "<T>"))
+
+    def test_default_equals_stock_and_has_no_pancake_settings(self):
+        out, base = self.fresh([])
+        out2, stock = self.fresh(["--profile", "stock"])
+        self.assertEqual(base, stock)
+        self.assertEqual(base["backend"], "hip")
+        self.assertFalse(PP.ENV_NAMES & set(base.get("env") or {}))
+        self.assertNotIn("--adapt-every", base["args"])
+        self.assertNotIn("profile ", out)
+
+    def test_exact_profile_in_the_written_config(self):
+        _, base = self.fresh([])
+        out, cfg = self.fresh(["--profile", "pancake-exact"])
+        self.assertIn("profile pancake-exact:", out)
+        self.assertEqual({k: v for k, v in cfg["env"].items() if k in PP.ENV_NAMES}, EXACT_ENV)
+        self.assertEqual(cfg["args"], base["args"] + ADAPT)
+        self.assertEqual({k: v for k, v in cfg.items() if k not in ("env", "args", "args_written")},
+                         {k: v for k, v in base.items() if k not in ("env", "args", "args_written")})
+
+    def test_lossy_profile_in_the_written_config(self):
+        code, out, cfg = self.hip_main(["--profile", "pancake"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("profile pancake:", out)
+        self.assertIn("lossy", out)
+        self.assertEqual({k: v for k, v in cfg["env"].items() if k in PP.ENV_NAMES}, {**LOSSY_ENV, **EXACT_ENV})
+        self.assertEqual(cfg["args"][-4:], ADAPT)
+
+    def test_a_rerun_without_the_profile_goes_back_to_stock(self):
+        code, out, cfg = self.hip_main(["--profile", "pancake"])
+        self.assertEqual(code, 0, out)
+        code, out, cfg2 = self.hip_main([])          # the same temp folder: the earlier config is there
+        self.assertEqual(code, 0, out)
+        self.assertFalse(PP.ENV_NAMES & set(cfg2.get("env") or {}))
+        self.assertNotIn("--adapt-every", cfg2["args"])
+
+    def test_help_text_names_the_lossy_cap(self):
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", ["setup.py", "--help"]), redirect_stdout(buf), self.assertRaises(SystemExit):
+            setup.main()
+        text = re.sub(r"\s+", " ", buf.getvalue())
+        self.assertIn("--profile {stock,pancake-exact,pancake}", text)
+        self.assertIn("LOSSY", text)
+        self.assertIn("stock (default)", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -127,4 +127,6 @@ node_modules/
 
 # run-pancake-v0223.sh: the rendered preset and the port preset's turn log
 /pancake-v0223-*.json
+# run-pancake-v0224.sh: the rendered preset
+/pancake-v0224-*.json
 /pancake-turns.jsonl
