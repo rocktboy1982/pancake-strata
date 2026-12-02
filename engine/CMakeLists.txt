@@ -597,6 +597,11 @@ if(STRATA_BUILD_TESTS)
   add_executable(head_shortlist_test src/program/head_shortlist_test.cpp)   # MOD_PLAN.md section 6 item 38: STRATA_HEAD_SHORTLIST host rule
   target_include_directories(head_shortlist_test PRIVATE include)
   add_test(NAME head_shortlist_test COMMAND head_shortlist_test)
+  # pancake BFLA (bfla.hpp): STRATA_BFLA_DENSE / _SPARSE parse, the Ratio-K rule, and a host model of the fused dense kernel's arithmetic
+  # against plain softmax attention in FP64 (header-only, CPU; the kernel itself: bfla_test, GPU)
+  add_executable(bfla_cpu_test src/kernels/bfla_cpu_test.cpp)
+  target_include_directories(bfla_cpu_test PRIVATE include)
+  add_test(NAME bfla_cpu_test COMMAND bfla_cpu_test)
   # LEADS.md Part T row T7: STRATA_DECODE_COPY_BATCH host logic against a fake copy backend (CPU)
   add_executable(copy_batch_test tests/core/copy_batch_test.cpp)
   target_include_directories(copy_batch_test PRIVATE include)

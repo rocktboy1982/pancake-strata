@@ -60,6 +60,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/sampler.cu
                           src/kernels/cuda/head_wide.cu
                           src/kernels/cuda/head_shortlist.cu
+                          src/kernels/cuda/bfla.cu
                           src/kernels/cuda/s2_gemv_q8.cu
     src/kernels/cuda/s2_expert_grouped.cu
                           src/kernels/cuda/shared_expert.cu
@@ -239,6 +240,16 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME qsa_select_bench_fp32_tiled COMMAND qsa_select_bench 131072 256 3 262144)
     set_tests_properties(qsa_select_bench_fp32_tiled PROPERTIES ENVIRONMENT "STRATA_SELECT_SIMT=1")
   endif()
+  # pancake: the fused prompt attention (bfla.cu, gfx11 WMMA; STRATA_BFLA_DENSE exact, STRATA_BFLA_SPARSE lossy) against an FP64 reference,
+  # its selection against a host copy of the rule, and a microbench (--bench); GPU, synthetic, no model.  HIP wave32 only (CUDA has the stubs).
+  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
+    add_executable(bfla_test src/kernels/cuda/bfla_test.cu)
+    target_include_directories(bfla_test PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(bfla_test PRIVATE strata_kernels ${_strata_gpu_runtime_target} ${STRATA_HIP_BLAS_TARGETS})
+    enable_testing()
+    add_test(NAME bfla_test COMMAND bfla_test)
+    set_tests_properties(bfla_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  endif()
   # STRATA_HEAD_WIDE (jstamagal/Strata-gfx1030 ef00764552): the wide Q6_K head bitwise the kernels it replaces (GPU, synthetic, no model)
   if(STRATA_BUILD_TESTS AND (STRATA_ENABLE_HIP OR STRATA_ENABLE_CUDA))
     add_executable(head_wide_parity src/kernels/head_wide_parity.cpp)
@@ -282,6 +293,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       src/kernels/cuda/native_rope.cu
       src/kernels/cuda/native_ple_postops.cu
       src/kernels/cuda/native_flash_attn.cu
+      src/kernels/cuda/bfla.cu
       src/kernels/cuda/native_qsa_indexer.cu
       src/kernels/cuda/native_qsa_score.cu
       PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${STRATA_HIP_GFX906}>,,--use_fast_math>")
