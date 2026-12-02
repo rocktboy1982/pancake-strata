@@ -1,7 +1,10 @@
-"""Opt-in tuned pancake profiles for setup: `setup --profile stock|pancake-exact|pancake`.
+"""Tuned pancake profiles for setup: `setup --profile stock|pancake-exact|pancake`.
 
-`stock` (the default) changes nothing: the run config is the one setup always wrote.  The other two add the measured pancake
-settings of one preset file on top of it.  The presets in `configs/pancake/` are the single source: the profile is what the preset
+`pancake-exact` is the DEFAULT of this fork's setup (owner decision 2026-12-02), but only where it applies: a HIP install on a gfx1100
+card, one card, Qwen3.8-Flash-Next (family qwen) at IQ2_XS.  Everywhere else (NVIDIA, other AMD arches, other models or packs, a layer
+split, a non-HIP backend) the default is silent and the run config is the one setup always wrote, byte for byte.  `--profile stock`
+writes that stock config also on the gfx1100 box.  `pancake` (the LOSSY speculative-window cap) stays opt-in until its quality and
+task gates are rerun on v0.2.24.  The tuned profiles add the measured pancake settings of one preset file on top of the stock config.  The presets in `configs/pancake/` are the single source: the profile is what the preset
 has beyond `flashnext-iq2_xs-v0223-stock-hip.json` (the extra `env` entries and the extra engine options), so a change of a
 preset is a change of the profile and nothing is written twice.
 
@@ -23,7 +26,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 PROFILES = ("stock", "pancake-exact", "pancake")
-DEFAULT = "stock"
+DEFAULT = "pancake-exact"    # the fork default; only where it applies (see applies())
+STOCK = "stock"
+#: the one context the presets were measured in (Qwen3.8-Flash-Next IQ2_XS, one RX 7900 XT / gfx1100, HIP)
+MEASURED = {"arch": "gfx1100", "family": "qwen", "model": "IQ2_XS"}
 STOCK_PRESET = "flashnext-iq2_xs-v0223-stock-hip.json"
 PRESETS = {"pancake-exact": "flashnext-iq2_xs-v0224-pancake-exact-hip.json",
            "pancake": "flashnext-iq2_xs-v0224-pancake-hip.json"}
@@ -65,11 +71,24 @@ def delta(profile: str, root: Path) -> tuple[dict[str, str], list[list[str]]]:
     return env, groups
 
 
-def apply(cfg: dict[str, Any], profile: str, root: Path, *, hip: bool, say: Callable[[str], None] = print,
-          warn: Callable[[str], None] = print) -> dict[str, Any]:
-    """`cfg` with the profile applied (in place); `stock`, an unknown name or a non-HIP config is left exactly as it is."""
-    if profile in (None, "", DEFAULT):
+def applies(*, hip: bool, arch: Any = None, family: Any = None, model: Any = None, multi: Any = None) -> bool:
+    """True when the install is the one the presets were measured on: HIP, gfx1100, one card, Flash-Next (qwen) IQ2_XS."""
+    return bool(hip) and not multi and str(arch or "").split(":")[0].lower() == MEASURED["arch"]         and family == MEASURED["family"] and str(model or "").upper() == MEASURED["model"]
+
+
+def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, say: Callable[[str], None] = print,
+          warn: Callable[[str], None] = print, arch: Any = None, family: Any = None, model: Any = None,
+          multi: Any = None) -> dict[str, Any]:
+    """`cfg` with the profile applied (in place).  `stock`, an unknown name or a non-HIP config is left exactly as it is.
+    `profile` None or "" is the DEFAULT (pancake-exact): it acts only where applies() holds, and is silent everywhere else, so
+    every other setup is unchanged.  An explicit profile name acts on any HIP install (and warns on another backend)."""
+    implicit = profile in (None, "")
+    if profile == STOCK:
         return cfg
+    if implicit:
+        if not applies(hip=hip, arch=arch, family=family, model=model, multi=multi):
+            return cfg
+        profile = DEFAULT
     if profile not in PRESETS:
         warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake): the stock config is kept")
         return cfg
@@ -96,7 +115,12 @@ def apply(cfg: dict[str, Any], profile: str, root: Path, *, hip: bool, say: Call
         cfg["args"][:] = args                          # in place: setup keeps other names for this list
     else:
         cfg["args"] = args
-    say(f"profile {profile}: " + ", ".join([f"{k}={v}" for k, v in env.items()] + [" ".join(g) for g in groups]))
+    body = ", ".join([f"{k}={v}" for k, v in env.items()] + [" ".join(g) for g in groups])
+    if implicit:
+        say(f"profile {profile} (default): {body}; exact, the output equals stock.  Switch: --profile stock (plain upstream setup) "
+            "or --profile pancake (adds the lossy speculative-window cap)")
+    else:
+        say(f"profile {profile}: {body}")
     if profile == "pancake":
         warn(LOSSY_NOTE)
     return cfg

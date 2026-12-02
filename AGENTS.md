@@ -313,7 +313,8 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
 ## Switches, presets and credits
 
 - New features are opt-in; the unset/default path must stay byte-identical, and say how you checked. Change a
-  default only with a paired measurement.
+  default only with a paired measurement. This fork's `main`/`positives` copy: the fork's setup applies the exact pancake
+  profile by default (opt out: `--profile stock`); the stock Strata setup of upstream is untouched; lossy switches stay opt-in.
 - Every new `STRATA_*` name that affects engine state or cache must be classified in
   `src/core/conversation_disk_env.def` (`KeyIfSet`, `InConfig`, `Speed`, ...). A missing entry breaks `ctest -L cpu`
   and can reuse a disk-cache image made under different routing/KV settings. Check with
