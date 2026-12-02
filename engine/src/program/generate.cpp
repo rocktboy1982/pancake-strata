@@ -10589,7 +10589,8 @@ int main(int argc, char** argv) {
     // STRATA_LOOKAHEAD_CTRL=1 (measurement only, implies the stats): also the predictor control and the per-layer table
     const bool la_ctrl = srcp != nullptr && [] { const char* v = std::getenv("STRATA_LOOKAHEAD_CTRL"); return v != nullptr && std::atoi(v) != 0; }();
     const bool la_stats = la_ctrl || (srcp != nullptr && [] { const char* v = std::getenv("STRATA_LOOKAHEAD_STATS"); return v != nullptr && std::atoi(v) != 0; }());
-    if (srcp != nullptr && ((srcp == &src && src.warms()) || fs_ahead || la_stats) &&
+    // (STRATA_POOL_PREREAD: the arena source warms too, by posting the predicted experts to the decode pool)
+    if (srcp != nullptr && (srcp->warms() || fs_ahead || la_stats) &&
         (la_env == nullptr || std::atoi(la_env) != 0)) {
         std::vector<std::vector<uint16_t>> routers((size_t) g.n_layers);
         bool ok = true;
