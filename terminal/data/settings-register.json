@@ -547,6 +547,32 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_FORECAST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): tier_policy_score.hpp: forecast score for the adaptive tier; header only",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
    "name": "STRATA_ADAPT_JOB_CPU",
    "backends": [
     "cuda-hip",
@@ -689,6 +715,32 @@
    "note": "[auto] on by default for some GPU architectures only (sm_86 src/core/nv_defaults.cpp:32=2; sm_60 src/core/nv_defaults.cpp:46=2); opt-in elsewhere; the variable overrides it",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_LEARNED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): tier_policy_score.hpp: learned score for the adaptive tier; header only",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_ADAPT_MID",
@@ -986,6 +1038,58 @@
    "note": "[auto] tunable with a built-in default 1 (src/program/generate.cpp:13299)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_SIEVE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): tier cache score (tier_policy_score.hpp): SIEVE keep-bit policy for the adaptive tier; header + host test only, engine hook not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
+   "name": "STRATA_ADAPT_SIEVE_SMALL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): tier_policy_score.hpp: SIEVE small-queue fraction; header only",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_ADAPT_SIGNAL",
@@ -8678,6 +8782,32 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ENV_DUMP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): env_dump.hpp: startup switch-state dump; header only, engine call not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
    "name": "STRATA_ESIMD_DBG",
    "backends": [
     "sycl"
@@ -15052,6 +15182,84 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HEAD_WIDE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): gfx1030 decode wide head kernel (head_wide.cu/.hpp, parity test head_wide_parity.cpp); kernel files only, not in the build, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
+   "name": "STRATA_HEAD_WIDE_GRID",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): head_wide: grid shape; kernel files only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
+   "name": "STRATA_HEAD_WIDE_V",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): head_wide: variant; kernel files only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
    "name": "STRATA_HIPBLASLT",
    "backends": [
     "hip"
@@ -16780,6 +16988,32 @@
    "note": "override VRAM expert budget in GiB for strata-hy4",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_HYDRA_TOP2",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): Hydra top-2 drafter (recycle_drafts.hpp); host model + test only, not wired into the generate loop",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_I8_BISECT",
@@ -28054,6 +28288,32 @@
    "note": "[auto] documented for users (docs/DETAILS.md:1091)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_LOOKUP_OLDER",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): llama.cpp #29548 lookup keeps scanning older matches (suffix_drafter.cpp); host code ported, engine caller not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_MANIFEST",
@@ -49259,6 +49519,32 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ROUTE_PLAN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): gfx1030 decode route plan kernel (route_plan.cu/.hpp, route_plan_parity.cpp); kernel files only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
    "name": "STRATA_ROUTE_PRIOR",
    "backends": [
     "cuda-hip"
@@ -52887,6 +53173,58 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SPEC_REASON",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): SpecReason drafter (spec_reason.hpp, needed by recycle_drafts_test); screened flat in T-628 (+0.6/+0.5 short/edit); header only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
+   "name": "STRATA_SPEC_REASON_FLOOR",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): spec_reason.hpp: floor; header only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
+  },
+  {
    "name": "STRATA_SPEC_TRACE",
    "backends": [
     "cuda-hip"
@@ -54198,6 +54536,32 @@
    "note": "[auto] tunable with a built-in default 100.0 (src/program/generate.cpp:5362)",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SSD_LITE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): SSD-lite drafter (recycle_drafts.hpp); host model + test only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_STACK_ISOLATE",
@@ -57068,6 +57432,32 @@
    "note": "[reviewed] Track 6A tiny-cache rules (adaptive swaps 96 -> 16 and the top quarter of the profile pinned below 15% of the experts in VRAM) were on in 0.1.66 and cost 13-22% decode on an RTX 5080 with a 12% cache; on only with STRATA_TINY_CACHE=1 since 0.2.21 (#6782, #6799). [rel0221/RESULTS-0221-PERF.md]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_TOKEN_RECYCLE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "port-f/worktree-agent tags",
+   "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): Token Recycling drafter (recycle_drafts.hpp, SuffixDrafter::propose_after_const); host model + test only, not wired",
+   "retire_after": "",
+   "retired_in": "",
+   "since": "",
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "last_commit": "",
+   "last_date": "2026-12-02"
   },
   {
    "name": "STRATA_TOPK_ACTIVE_ANY",
