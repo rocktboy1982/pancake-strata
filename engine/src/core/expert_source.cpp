@@ -21,6 +21,7 @@
 #include "strata/core/remote_experts.hpp"
 #include "strata/core/peer_experts.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
+#include "strata/kernels/cpu/iq3s_q4.hpp"   // STRATA_CPU_Q4REPACK (code lead I): the hot IQ3_S experts' Q4-like side copies
 #include "strata/kernels/window_limits.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 
@@ -5358,6 +5359,10 @@ bool FileExpertSource::batch_commit_copies() {
 
 int64_t FileExpertSource::commit_exchanges() {
     int64_t n = 0;
+    for (const Exchange& x : staged_) {   // STRATA_CPU_Q4REPACK: as commit_copies
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) x.in);
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) x.out);
+    }
     fs_hold_staged(true);   // #2134: both experts' bytes move (in's place takes out's bytes, out leaves its buffer)
     const bool batched = batch_commit_copies();   // STRATA_RESIDENT_COMMIT_THREADS: the bytes are in already
     for (const Exchange& x : staged_) {
@@ -5440,6 +5445,8 @@ bool FileExpertSource::replace_resident_staged(int64_t layer, int64_t in, int64_
         const auto it = stage_of_.find((int64_t) i_in);
         if (it == stage_of_.end() || stage_busy_[it->second] || stage_key_[it->second] != (int64_t) i_in) return false;
         if (fs != nullptr) fs->hold(layer, (int32_t) out);
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) i_in);    // STRATA_CPU_Q4REPACK: both experts' bytes move
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) i_out);
         std::memcpy((uint8_t*) complement_host_ + (size_t) at, stage_buf_[it->second].get(), (size_t) bytes);
         moved = detail::exchange_cache_complement(complement_offsets_, i_out, i_in);
         if (fs != nullptr) fs->unhold(layer, (int32_t) out);
@@ -5462,6 +5469,8 @@ bool FileExpertSource::install_resident(int64_t layer, int64_t in, int64_t out, 
     if (at == kNoComplement || complement_offsets_[i_in] != kNoComplement || at > complement_bytes_ ||
         bytes > complement_bytes_ - at) return false;
     // #2134: a Foresight slot may be copying out of `out`'s place right now; it is dropped (never served) before the place is rewritten
+    strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) i_in);    // STRATA_CPU_Q4REPACK: both experts' bytes move
+    strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) i_out);
     ForesightSwap* fs = fs_swap_.load(std::memory_order_acquire);
     if (fs != nullptr) fs->hold(layer, (int32_t) out);
     std::memcpy((uint8_t*) complement_host_ + (size_t) at, src, (size_t) bytes);
@@ -5587,6 +5596,10 @@ int FileExpertSource::tier_of(int64_t layer, int64_t expert) const {
 }
 
 void FileExpertSource::commit_copies() {
+    for (const Exchange& x : staged_) {   // STRATA_CPU_Q4REPACK: the bytes of both experts' places are about to move: their side copies are dropped
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) x.in);
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) x.out);
+    }
     fs_hold_staged(true);   // #2134: held until commit_flip has pointed `out` at its new place
     if (exchange_storage_.active()) return;   // STRATA_EXCHANGE_ROTATE: ownership moves in commit_flip, nothing to copy
     if (batch_commit_copies()) return;        // STRATA_RESIDENT_COMMIT_THREADS
@@ -5602,6 +5615,10 @@ void FileExpertSource::commit_copies() {
 
 int64_t FileExpertSource::commit_flip() {
     int64_t n = 0;
+    for (const Exchange& x : staged_) {   // STRATA_CPU_Q4REPACK: as commit_copies (a repack queued since then described the bytes before the flip)
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) x.in);
+        strata::kernels::cpu::iq3s_q4_invalidate((uint64_t) x.out);
+    }
     fs_hold_staged(true);   // (already held by commit_copies; idempotent)
     for (const Exchange& x : staged_) {
         const uint8_t* src = override_[x.out];
@@ -6615,6 +6632,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 nj.blob = b;
                 nj.nt = 0;
                 nj.fmt = nullptr;
+                nj.q4 = nullptr;
                 if (zc) {   // 149-cold mode 3: the gate rows are the blob; up and down at their distance in the mapping
                     if (d.zc_fmt.size() < d.jobs_multi.size()) d.zc_fmt.resize(d.jobs_multi.size());
                     strata::kernels::cpu::NativeFmt& f = d.zc_fmt[(size_t) jo];
@@ -6636,6 +6654,12 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                         }
                     }
                 }
+                if (native && nj.blob == b && nj.fmt == nullptr && strata::kernels::cpu::iq3s_q4_enabled()) {
+                    // STRATA_CPU_Q4REPACK: count this CPU evaluation; the job takes the expert's Q4-like side copy when it has one made from these very bytes
+                    const uint64_t qkey = (uint64_t) d.layers * (uint64_t) d.n_expert + (uint64_t) e;
+                    strata::kernels::cpu::iq3s_q4_note(qkey, lay.fmt[(size_t) d.layers], b);
+                    nj.q4 = strata::kernels::cpu::iq3s_q4_lookup(qkey, b);
+                }
             }
             if (d.jobs_multi[(size_t) jo].nt == MAXT) {
                 // a window of 9..16 rows routes more than MAXT tokens to this expert: the kernels and the pool's scratch
@@ -6646,6 +6670,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 ExpertJobMulti& nj = d.jobs_multi[(size_t) jo];
                 nj.blob = d.jobs_multi[(size_t) prev].blob;
                 nj.fmt = d.jobs_multi[(size_t) prev].fmt;
+                nj.q4 = d.jobs_multi[(size_t) prev].q4;
                 nj.nt = 0;
             }
             ExpertJobMulti& jb = d.jobs_multi[(size_t) jo];

@@ -6594,6 +6594,39 @@
    "since": null
   },
   {
+   "name": "STRATA_CPU_Q4REPACK",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/iq3s_q4_store.cpp",
+     "line": 208,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-03",
+   "since": "",
+   "last_commit": "",
+   "last_date": "2026-12-03",
+   "status": "opt-in",
+   "owner": "kernels/cpu",
+   "note": "off unless a number of GiB above 0 (code lead I, IQ3_S): the CPU-evaluated IQ3_S experts that a window used at least twice get a Q4-like side copy of their gate/up rows (136 bytes per 256 values against 110: +24%, nibbles + the block scales), made by one background thread, at most that many GiB of side copies and never below 4 GiB of MemAvailable; the rows of 1 to 4 tokens on a CPU without AVX-512 then run on the copy (a nibble unpack instead of grid lookups and sign expansion; integer sums and float order of the IQ3_S rows, so bit for bit the same output: iq3s_q4_parity, native_gu_rows_q4 against native_gu_rows). The expert's blob stays the source and the fallback; a tier swap drops the copies of the experts it moves (their slots are reused at the next CPU evaluation), a hot waiting expert trades with the coldest copy. Startup line 'STRATA_CPU_Q4REPACK=G: ...' at the first CPU evaluation and one counter line per request. Take RAM from the clean-duplicate / spare budgets (keep 4 GiB or more free). [engine/src/kernels/cpu/iq3s_q4_store.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_CPU_REDUCE_MISS",
    "backends": [
     "cuda-hip"
