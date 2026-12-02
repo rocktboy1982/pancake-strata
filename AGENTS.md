@@ -75,8 +75,10 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
     pending-retest switches, stages `s_recover_*` and `s_untested_*`, per the Flag testing protocol: screen, rescreen, gates for lossy
     ones, fast-regime rows only); (c) every flag that is positive and gated is pushed into the performance branch (`positives`,
     the branch that carries the verified optimised version) with its ledger row and spec, and `main` is advanced from it by the same
-    verified procedure (box build + `ctest` of the new `positives` head first). Tested non-positive flags are not promoted
-    (rule 10). Each promotion is one commit per flag group, with the MOD_PLAN "WHERE IS WHAT" and Port tracker updated in the same
+    verified procedure (box build + `ctest` of the new `positives` head first). **ONLY positives are pushed (owner, 2026-12-02):** a flag
+    enters the performance branch and `main` only with a POSITIVE verdict from our own screen + rescreen (and both gates when lossy);
+    untested, inconclusive, MUDDY, flat and BAD flags are never pushed, and `dev` is never merged wholesale into `positives` or `main`
+    (cherry-pick the positive flag groups only). Tested non-positive flags are not promoted (rule 10). Each promotion is one commit per flag group, with the MOD_PLAN "WHERE IS WHAT" and Port tracker updated in the same
     commit. (If "performance branch" should be a different branch than `positives`, the owner will say so; until then it is `positives`.)
 
 ## Where the truth lives
