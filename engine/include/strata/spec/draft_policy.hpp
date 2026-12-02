@@ -210,6 +210,14 @@ public:
     /// a bucket without one takes the nearest bucket's table at set_context (as before), and that copy is fixed too.  ms == nullptr or n <= 0:
     /// fixed at the built-in shape.  STRATA_SPEC_FIXED=1 (+ STRATA_SPEC_FIXED_TABLE="T1,T2,...", every bucket) applies it in the constructor.
     void set_fixed_costs(const double* ms, int n, int bucket = 0);
+    /// STRATA_DRAFT_UFAC=u1,u2,...,un (opt-in, LEADS.md "Expert-union draft-length cost", kindi's cost(k) = ms0 + ms1 k + ms2 ufac(k + 1)):
+    /// u_m = the measured mean number of distinct CPU experts per forward of m positions (tools/pancake/trace/draft_costs.py).
+    /// A width never measured is priced by the weighted least-squares fit cost(t) = a + b t + c u(t) over the widths measured so far
+    /// (at least 3 distinct widths and a well-conditioned fit; else the kShape scaling as before) instead of by that scaling.
+    /// Measured widths are never touched.  u beyond n continues with the last step.  The policy reads the env itself in its
+    /// constructor, so no caller changes; unset: nothing differs.  Output unchanged either way (it only prices window sizes).
+    void set_ufac(const double* u, int n);
+    bool ufac_on() const { return ufac_n_ > 0; }
     bool fixed() const { return fixed_; }
     /// Learning a fixed table: every timed round also goes to learner() (raw round time, in its context bucket).  Off by default.
     void set_learning(bool on) { learning_ = on; }
@@ -313,6 +321,10 @@ private:
     unsigned sizes_ = ~0u;                                 // allowed window sizes (bit t)
     std::array<std::array<double, kMaxT + 1>, kCtxBuckets> cost_{}, cost_n_{};   // round ms by context bucket and window size
     int bk_ = 0;                                           // the current context bucket
+    std::array<double, kMaxT + 1> ufac_{};   // STRATA_DRAFT_UFAC: u_m, m = 1..ufac_n_ (index 0 unused)
+    int ufac_n_ = 0;
+    double ufac_at(int t) const;
+    bool ufac_fit(int t, double* out) const;   // the fitted cost of width t from the measured widths of bucket bk_
     std::array<double, kMaxT + 1> mtp_tok_{}, mtp_n_{};    // tokens committed by MTP windows of that size
     std::array<double, kBuckets> ok_{}, bad_{};            // lookup drafts accepted / windows cut short, decayed
     std::array<double, kBuckets> cok_{}, cbad_{};          // chained lookup drafts, the same (reached rounds only)

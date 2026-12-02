@@ -26,6 +26,7 @@
 #include "strata/core/exchange_storage.hpp"
 #include "strata/core/hit_hook.hpp"
 #include "strata/kernels/cpu/pool.hpp"
+#include "strata/program/lookahead_ctrl.hpp"   // STRATA_LOOKAHEAD_CTRL (MOD_PLAN.md section 6 (the BigMoeOnEdge switches, LEADS.md Part I))
 
 #include <algorithm>
 #include <array>
@@ -363,8 +364,19 @@ public:
     /// dispatch score it against the experts the next layer really routes outside the GPU cache.
     void enable_stats(int64_t n_layers);
     bool stats_on() const { return stats_on_; }
-    void stats_window_start() { gen_.fetch_add(1, std::memory_order_relaxed); }
-    void stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num = 0);
+    void stats_window_start() {
+        gen_.fetch_add(1, std::memory_order_relaxed);
+        if (ctrl_on_) ++ctl_.windows;
+    }
+    /// `x_true` (the layer's own MoE input rows, host floats) and `k_routed` feed the STRATA_LOOKAHEAD_CTRL control and
+    /// the all-slots overlap; null / 0: only the miss-recall stats.
+    void stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num = 0,
+                     const float* x_true = nullptr, int64_t k_routed = 0);
+    /// STRATA_LOOKAHEAD_CTRL=1 (measurement only, after enable_stats): the predictor control and the per-layer table
+    /// (include/strata/program/lookahead_ctrl.hpp).  Adds a router GEMV per layer on the dispatch thread and one on the
+    /// predictor thread, so it is for a measurement run only.
+    void enable_ctrl(int64_t n_layers);
+    bool ctrl_on() const { return ctrl_on_; }
     int64_t predicted() const { return predicted_.load(std::memory_order_relaxed); }
     int64_t skipped() const { return skipped_.load(std::memory_order_relaxed); }
     double busy_ms() const { return (double) busy_us_.load(std::memory_order_relaxed) / 1000.0; }
@@ -407,6 +419,13 @@ private:
     uint64_t st_windows_ = 0;
     uint64_t st_vhit_[3] = {0, 0, 0}, st_vpred_[3] = {0, 0, 0}, st_pch_ = 0, st_pcov_[3] = {0, 0, 0};
     static constexpr int kVoteN = 16;
+    // STRATA_LOOKAHEAD_CTRL
+    bool ctrl_on_ = false;
+    int ctrl_k_ = 0;                       ///< capacity of one token's stored prediction (k_ when enabled)
+    strata::program::LookaheadCtrlTally ctl_;
+    std::vector<int32_t> ptok_, ctok_;     ///< [layer][8 tokens][ctrl_k_]: stale prediction (what fed the thread / the host BF16 router), -1 = none
+    std::vector<float> ctl_logits_;        ///< 8 x n_expert, the control's router output (dispatch thread)
+    std::vector<float> cpu_logits_;        ///< 8 x n_expert, the predictor thread's host router output
 };
 
 /// Plan v0.3 P6: what the GPU computes in a verify window's layer, written by the pool (mapped host memory) right
@@ -447,6 +466,19 @@ struct GpuPlanSink {
     /// prompt, batch and pipelined window): off.  Verifier::run sets it around its own pool call only.
     int ecap = -1;
     int ecap_first = 1;
+    /// STRATA_MISS_BUDGET / STRATA_SER (verify.cpp, opt-in, lossy; MOD_PLAN.md section 6 items 15 / 20): the group's published routing
+    /// weights (entry token * k + j) for the weight-based skips; null (the default, both unset): no skip.
+    const float* skip_w = nullptr;
+    /// ECAP v2 (core/verify_ecap.hpp verify_ecap_drop_rows): the per-window-row cap list (the last value repeats; it
+    /// replaces `ecap` for every row), the window row of this group's local row 0, and the MTP draft probabilities
+    /// (conf[r]: window row r + 1) with the gate.  Defaults: the scalar rule, as before.  The pool acts when `ecap >= 0`
+    /// or a list or gate is set.
+    const int8_t* ecap_rows = nullptr;
+    int ecap_rows_n = 0;
+    int ecap_base = 0;
+    const float* ecap_conf = nullptr;
+    int ecap_conf_n = 0;
+    float ecap_minp = -1.0f;
     /// pancake STRATA_PCIE_OFF (verify.cpp set_pcie_off, opt-in): the window graphs have no PCIe path, so the pool never
     /// plans a PCIe group (counts[2] stays 0): a miss the PCIe share would have taken stays a CPU miss.  False: as upstream.
     bool no_pcie = false;
@@ -680,6 +712,9 @@ struct ExpertDispatch {
     /// and the distinct experts behind them (neither copied nor computed)
     int64_t tail_skipped = 0;
     int64_t tail_experts = 0;
+    /// STRATA_MISS_BUDGET / STRATA_SER: the distinct experts the weight-based skips left out (their entries count in
+    /// tail_skipped, as kind -2 rows; not in tail_experts)
+    int64_t wskip_experts = 0;
     /// pancake STRATA_VERIFY_ECAP=<n>: entries skipped because only draft rows over the cap named their expert, and the
     /// distinct experts behind them (neither copied nor computed; not in tail_skipped / tail_experts)
     int64_t ecap_entries = 0;
@@ -761,6 +796,9 @@ void expert_pool_dispatch(void* user, const float* x_f, const int32_t* ids, cons
 /// STRATA_ROUTE_TAIL_SKIP rank (0: off).  Unset in the environment: 0, on every backend (tail_skip_default.hpp).
 int tail_skip_rank();
 void set_tail_skip_rank(int r);
+/// STRATA_MISS_BUDGET / STRATA_SER (opt-in, lossy; read once): true when one of them is on; the verifier then publishes the routing
+/// weights to the pool (GpuPlanSink::skip_w).  Unset: false, no change.
+bool pool_weights_wanted();
 
 void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32_t* ids, int64_t n_tok, int64_t k,
                                 float* out, strata::kernels::cpu::NativeArithmetic arithmetic = strata::kernels::cpu::NativeArithmetic::Default);

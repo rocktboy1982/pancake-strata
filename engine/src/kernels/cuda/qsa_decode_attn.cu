@@ -164,7 +164,9 @@ __device__ __forceinline__ int reduce12_head_of_lane(int lane) {
 // The chunk kernel's body; `p` is the query's KV pools (the call's one set, or blockIdx.z's slot's set).
 // (the body is a device function so the batch window's rows kernel below can run it over each query's own pools without
 // the default kernel's signature, or the function-pointer types the pre-sm_75 / HIP selections build, changing)
-template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12>
+// QMAJOR (STRATA_ATTN_QMAJOR, attn_chunk_qmajor_kernel): the grid is (query, chunk, kv head) instead of (chunk, kv head,
+// query) - only which block computes what moves; every block's arithmetic is the default's.
+template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12, bool QMAJOR = false>
 __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, QsaAttnPools p,
                                                 const int32_t* __restrict__ ids, const int32_t* __restrict__ step,
                                                 int n_kv_heads, int page_size, float scale,
@@ -174,17 +176,18 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     // chunk_ov >= 0 (STRATA_QSA_SPLIT_GRID, attn_chunk_split_kernel): the chunk this call computes, instead of the block's own; -1 (every other
     // caller) is the block's chunk, a compile-time constant there, so those kernels' code is what it was
     // batched form: query blockIdx.z, with its own q row, selection, step and scratch
-    q += (size_t) blockIdx.z * (size_t) (n_kv_heads * G) * HD;
-    ids += (size_t) blockIdx.z * (size_t) cap;
-    step += (size_t) blockIdx.z * kStepCount;
-    part_acc += (size_t) blockIdx.z * (size_t) scratch_stride;
-    part_m += (size_t) blockIdx.z * (size_t) scratch_stride;
-    part_l += (size_t) blockIdx.z * (size_t) scratch_stride;
+    const unsigned qz = QMAJOR ? blockIdx.x : blockIdx.z;
+    q += (size_t) qz * (size_t) (n_kv_heads * G) * HD;
+    ids += (size_t) qz * (size_t) cap;
+    step += (size_t) qz * kStepCount;
+    part_acc += (size_t) qz * (size_t) scratch_stride;
+    part_m += (size_t) qz * (size_t) scratch_stride;
+    part_l += (size_t) qz * (size_t) scratch_stride;
     __shared__ __align__(16) float sq[G][HD];     // 12 KB: this KV head's query heads
     __shared__ float sp[G][CHUNK];                // scores, then probabilities
     __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
     const int n_ids = __ldg(step + kStepWidth);
-    const int chunk = chunk_ov >= 0 ? chunk_ov : (int) blockIdx.x, kvh = blockIdx.y;
+    const int chunk = chunk_ov >= 0 ? chunk_ov : (QMAJOR ? (int) blockIdx.y : (int) blockIdx.x), kvh = QMAJOR ? (int) blockIdx.z : (int) blockIdx.y;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
     const int c0 = chunk * CHUNK;
     const int n_here = min(CHUNK, n_ids - c0);
@@ -375,6 +378,36 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_slots_kernel(const float* 
                                                                    long long scratch_stride) {
     attn_chunk_body<KV_MODE, LANE_CELL, false, false>(q, ps.p[blockIdx.z], ids, step, n_kv_heads, page_size, scale,
                                                       part_acc, part_m, part_l, n_chunks, cap, scratch_stride);
+}
+
+// LEADS.md Part L (L7, SILVERTHRONE32/llama.cpp-rdna3-int4, MIT: "every variant of the rotation matvec that went from 112 to 128
+// VGPRs lost 1-5%"): STRATA_ATTN_LANECELL_W12=1 (opt-in, bitwise) runs the lane-cell chunk kernels under
+// amdgpu_waves_per_eu(12).  Their VGPR counts are 124-126 (tools/pancake/hip_resources.py on this file for gfx1100: occupancy 10 waves
+// per SIMD, 4-6 VGPRs above the 12-wave step at 120); the attribute makes the register allocator fit the step.  Only the allocation
+// changes, so the output is bit for bit attn_chunk_kernel<KV_MODE, true>'s; if the allocator spills to get there the report of
+// hip_resources.py shows SPILL and the switch is not worth running.  HIP only (the attribute is AMDGPU's); on CUDA the two kernels
+// are the same code.  KV mode 0 (f16 / f32 pools) is left on the plain kernel: at 12 waves it spills 32 bytes a lane (hip_resources.py).
+#if defined(__HIPCC__)
+#define STRATA_WAVES12 __attribute__((amdgpu_waves_per_eu(12)))
+#else
+#define STRATA_WAVES12
+#endif
+template <int KV_MODE>
+__global__ void __launch_bounds__(THREADS) STRATA_WAVES12 attn_chunk_lc12_kernel(
+    const float* __restrict__ q, QsaAttnPools p, const int32_t* __restrict__ ids, const int32_t* __restrict__ step,
+    int n_kv_heads, int page_size, float scale, float* __restrict__ part_acc, float* __restrict__ part_m,
+    float* __restrict__ part_l, int n_chunks, int cap = 0, long long scratch_stride = 0) {
+    attn_chunk_body<KV_MODE, true, false, false>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
+                                                 n_chunks, cap, scratch_stride);
+}
+
+template <int KV_MODE>
+__global__ void __launch_bounds__(THREADS) STRATA_WAVES12 attn_chunk_slots_lc12_kernel(
+    const float* __restrict__ q, QsaAttnSlotPools ps, const int32_t* __restrict__ ids, const int32_t* __restrict__ step,
+    int n_kv_heads, int page_size, float scale, float* __restrict__ part_acc, float* __restrict__ part_m,
+    float* __restrict__ part_l, int n_chunks, int cap, long long scratch_stride) {
+    attn_chunk_body<KV_MODE, true, false, false>(q, ps.p[blockIdx.z], ids, step, n_kv_heads, page_size, scale, part_acc,
+                                                 part_m, part_l, n_chunks, cap, scratch_stride);
 }
 
 // Batch windows: query blockIdx.z attends over its own slot's pools (rows.p[z]); the default kernel otherwise.
@@ -1254,6 +1287,11 @@ bool pre75_slots_on() {
     return on;
 }
 #endif
+// STRATA_ATTN_LANECELL_W12=1: the lane-cell chunk kernels under amdgpu_waves_per_eu(12) (attn_chunk_lc12_kernel); only with LANECELL
+bool lane_cell_w12() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_ATTN_LANECELL_W12"); return v && v[0] == '1'; }();
+    return on;
+}
 
 // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
 bool lane_cell_attn() {
@@ -1314,6 +1352,29 @@ void launch_chunk_split(int m, int blocks, int64_t n_q, int n_chunks, const floa
 // qsa_decode_attn_batch's chunk pass: `n_q` queries' partials into `scratch` (one stride each).  `kernel` < 0 is the
 // environment's choice (lane cell, gfx906 swizzle, STRATA_ATTN_DAILY / PR #540); 0 is attn_chunk_kernel and 1 PR #540's
 // kernel where it is built (the parity harness: never the environment).
+// LEADS.md "LongSpec/Hybrid Tree: verify rows read prefix KV once" (LongSpec arXiv 2502.17421, Hybrid Tree attention: the
+// window's rows share the prefix, so its KV should come from DRAM once, not once per row).  STRATA_ATTN_QMAJOR=1 (opt-in):
+// attn_chunk_kernel's blocks launched query-fastest, grid (n_q, n_chunks, n_kv_heads) - the window's rows' blocks for one
+// chunk of their (largely common, position-sorted) selections run side by side and read the same K/V rows through L2 /
+// the Infinity Cache instead of each row streaming the whole selection on its own.  The same body, the same partials:
+// bitwise attn_chunk_kernel (qsa_merge_daily_parity, chunk kernel 2).
+template <int KV_MODE>
+__global__ void __launch_bounds__(THREADS) attn_chunk_qmajor_kernel(const float* __restrict__ q, QsaAttnPools p,
+                                                                    const int32_t* __restrict__ ids,
+                                                                    const int32_t* __restrict__ step, int n_kv_heads,
+                                                                    int page_size, float scale,
+                                                                    float* __restrict__ part_acc,
+                                                                    float* __restrict__ part_m,
+                                                                    float* __restrict__ part_l, int n_chunks, int cap,
+                                                                    long long scratch_stride) {
+    attn_chunk_body<KV_MODE, false, false, false, true>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m,
+                                                        part_l, n_chunks, cap, scratch_stride);
+}
+bool attn_qmajor_on() {
+    static const bool v = [] { const char* e = std::getenv("STRATA_ATTN_QMAJOR"); return e != nullptr && e[0] == '1'; }();
+    return v;
+}
+
 void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                          int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, cudaStream_t st, int kernel) {
     const int kv_mode = pools.k_q4 != nullptr ? 2 : (pools.k_q != nullptr && pools.v_q4 != nullptr ? 3
@@ -1387,7 +1448,35 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
             return;
         }
     }
-#define STRATA_ATTN_LC(M) attn_chunk_kernel<M, true><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+    // STRATA_ATTN_QMAJOR=1 (opt-in, bitwise; LEADS.md "LongSpec/Hybrid Tree"): the default chunk kernel's blocks, query
+    // fastest (attn_chunk_qmajor_kernel); kernel 2 = the parity harness's name for it.  Where another variant would run
+    // (lane-cell, the pre-sm_75 kernel, the Turing v3 kernel, the gfx906 swizzle) the switch stands aside.
+    {
+        bool qmajor = kernel == 2;
+        if (kernel < 0 && n_q > 1 && attn_qmajor_on() && !lane_cell) {
+            qmajor = true;
+#if defined(STRATA_ATTN_PRE75_BUILT)
+            if (pre) qmajor = false;
+#endif
+#if defined(STRATA_HIP_GFX906)
+            if (use_query_swizzle) qmajor = false;
+#endif
+#if !defined(__HIPCC__)
+            if (kv_mode == 1 && attn_v3_on()) qmajor = false;
+#endif
+        }
+        if (qmajor) {
+            const dim3 gq((unsigned) n_q, (unsigned) n_chunks, (unsigned) s.n_head_kv);
+#define STRATA_ATTN_QM(M) attn_chunk_qmajor_kernel<M><<<gq, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+            if (kv_mode == 3) STRATA_ATTN_QM(3);
+            else if (kv_mode == 2) STRATA_ATTN_QM(2);
+            else if (kv_mode == 1) STRATA_ATTN_QM(1);
+            else STRATA_ATTN_QM(0);
+#undef STRATA_ATTN_QM
+            return;
+        }
+    }
+#define STRATA_ATTN_LC(M) ((lane_cell_w12() && (M) != 0) ? attn_chunk_lc12_kernel<M> : attn_chunk_kernel<M, true>)<<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
     if (lane_cell) {
         if (kv_mode == 3) STRATA_ATTN_LC(3);
         else if (kv_mode == 2) STRATA_ATTN_LC(2);
@@ -1533,7 +1622,7 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
     } else
 #endif
     {
-#define STRATA_ATTN_SLOTS(M, LC) attn_chunk_slots_kernel<M, LC><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
+#define STRATA_ATTN_SLOTS(M, LC) (((LC) && lane_cell_w12() && (M) != 0) ? attn_chunk_slots_lc12_kernel<M> : attn_chunk_slots_kernel<M, LC>)<<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
         if (lane_cell) {
             if (kv_mode == 3) STRATA_ATTN_SLOTS(3, true);
             else if (kv_mode == 2) STRATA_ATTN_SLOTS(2, true);
@@ -1705,7 +1794,7 @@ void qsa_decode_attn_chunks_only(const float* q, const QsaAttnPools& pools, cons
                                  int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, int daily_chunk,
                                  void* stream) {
     if (n_q <= 0 || n_q > 65535 || s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch ||
-        !q || !ids || !steps || !pools.page_table || (daily_chunk != 0 && daily_chunk != 1 && daily_chunk != 4 && daily_chunk != 6)) {   // 4: STRATA_QSA_SPLIT_GRID, 6: STRATA_VERIFY_SHARED_SCAN (the parity harness)
+        !q || !ids || !steps || !pools.page_table || (daily_chunk != 0 && daily_chunk != 1 && daily_chunk != 2 && daily_chunk != 4 && daily_chunk != 6)) {   // 4: STRATA_QSA_SPLIT_GRID, 6: STRATA_VERIFY_SHARED_SCAN (the parity harness)
         std::fprintf(stderr, "qsa_decode_attn_chunks_only: unsupported geometry or missing buffers\n");
         std::exit(1);
     }

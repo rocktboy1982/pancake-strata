@@ -108,6 +108,25 @@ void q2_0_gguf_rows_multi_avx2_legacy(const uint8_t*, size_t, int, const ActQ* c
 void q2_0_gguf_rows_multi_avx2_v(bool, const uint8_t*, size_t, int, const ActQ* const*, int, float* const*, int, int) {
     unsupported("the Q2_0 GGUF row kernel");
 }
+bool q2_fast_enabled() { return false; }
+bool q2_micro_fma2_enabled() { return false; }
+bool swiglu_vec_enabled() { return false; }
+void swiglu_mul_avx2(const float*, const float*, float*, int) { unsupported("the AVX-2 SwiGLU"); }
+void q2_0_gguf_rows_one_split_avx2_v(bool, const uint8_t*, size_t, int, const ActQ*, float*, int, int) {
+    unsupported("the Q2_0 GGUF row kernel");
+}
+int q2_fast_corr_form(bool) { return -1; }
+void q2_0_gguf_rows_multi_avx2_fast(const uint8_t*, size_t, int, const ActQ* const*, int, float* const*, int, int) {
+    unsupported("the Q2_0 GGUF row kernel");
+}
+void q2_0_gguf_rows_multi_avx2_fast_v(bool, const uint8_t*, size_t, int, const ActQ* const*, int, float* const*, int,
+                                      int) {
+    unsupported("the Q2_0 GGUF row kernel");
+}
+// STRATA_SLICE_MISS: q2_hi_rows_any takes q2_hi_rows_scalar where cpu_avx2_ok() is false (always, here)
+void q2_hi_rows_avx2(const uint8_t*, int, const ActQ* const*, int, float* const*, int, int) {
+    unsupported("the AVX-2 Q2_0 1-bit slice kernel");
+}
 void s2_expert_scalar(const uint8_t*, const float*, float*, bool) { unsupported("the Q2_0 scalar oracle"); }
 
 void iq512_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*, int, float* const*, int, int) {
@@ -132,6 +151,8 @@ void iq512_reference_gu_rows(int, const uint8_t*, size_t, size_t, int, const voi
 void iq512_fused_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*, int, float* const*, int, int) {
     unsupported("the AVX-512 fused gate/up kernel");
 }
+bool iq_own1_supported(int) noexcept { return false; }
+void iq_own1_rows(int, const uint8_t*, size_t, int, const void*, float*, int, int) {}
 bool iq256x_supported(int) noexcept { return false; }   // (the DeepSeek CPU lane's multi-token rows: ggml-cpu's NEON dots instead)
 void iq256x_rows(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
     unsupported("the AVX2 multi-token i-quant rows");
@@ -150,6 +171,17 @@ void iq256_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*,
 void iq256_rows(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
     unsupported("the AVX-2 i-quant kernel");
 }
+void r4_repack_rows(const uint8_t* src, size_t row_bytes, size_t block_bytes, int nrows, uint8_t* dst) noexcept {
+    const size_t nb = row_bytes / block_bytes;   // (STRATA_CPU_R4: the layout is portable, the kernel is not)
+    for (int r = 0; r < nrows; ++r)
+        for (size_t i = 0; i < nb; ++i)
+            std::memcpy(dst + (size_t) (r / 4) * 4 * row_bytes + (i * 4 + (size_t) (r % 4)) * block_bytes,
+                        src + (size_t) r * row_bytes + i * block_bytes, block_bytes);
+}
+bool iq256_r4_supported(int) noexcept { return false; }
+void iq256_gu_rows_r4(int, const uint8_t*, size_t, size_t, int, const void* const*, int, float* const*, int, int) {
+    unsupported("the AVX-2 R4 i-quant kernel");
+}
 void iq4nl256_down_rows_v(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
     unsupported("the AVX-2 IQ4_NL kernel");
 }
@@ -162,12 +194,6 @@ void kq256_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*,
 }
 void kq256_rows(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
     unsupported("the AVX-2 k-quant kernel");
-}
-void kq512_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*, int, float* const*, int, int) {
-    unsupported("the AVX-512 k-quant kernel");
-}
-void kq512_rows(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) {
-    unsupported("the AVX-512 k-quant kernel");
 }
 void bf16_rows_dot_multi_avx1(const uint16_t*, int, int, const float*, int, float*) {
     unsupported("the AVX1 router dot");
