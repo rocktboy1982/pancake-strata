@@ -361,6 +361,7 @@ from serve import launch_identity  # noqa: E402
 from serve import logit_bias as bias_api  # noqa: E402
 from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, TEST_LEDGER.md T-315)
 from serve import agent_loop  # noqa: E402
+from serve import context_dedup  # noqa: E402  (group E3: ported from ContextPilot, Apache-2.0; lossy opt-in, default off)
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
 from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, loop_guard_setting  # noqa: E402,F401
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
@@ -477,6 +478,12 @@ try:
 except ValueError:
     ADMIT_SHORT_FIRST = 0
 ADMIT_MAX_WAIT_S = _timeout_env("STRATA_ADMIT_MAX_WAIT_S", 30.0) or 0.0
+# STRATA_ADMIT_CACHE_AWARE=1 (--batch, opt-in, exact: only the order changes, never what is read; group E3): ContextPilot's cache-aware
+# scheduling (Edinburgh, MLSys 2026; SGLang's longest-prefix-match).  New requests waiting for the control lines are
+# ordered by the tokens they still have to READ - the prompt minus the longest start a free slot already holds - instead
+# of arrival; with STRATA_ADMIT_SHORT_FIRST also set, "short" counts those uncached tokens.  A request that waited
+# STRATA_ADMIT_MAX_WAIT_S goes first whatever its cost.  Solo serving (no --batch) has no admission queue: no effect.
+ADMIT_CACHE_AWARE = os.environ.get("STRATA_ADMIT_CACHE_AWARE", "").strip().lower() in ("1", "on", "true", "yes")
 
 
 VISION_READY_S = _timeout_env("STRATA_VISION_READY_S", 300.0)
@@ -2035,11 +2042,11 @@ class StrataEngine:
                     raise EngineDied("the engine stopped while this request waited; it was not sent")
                 with self.slot_cv:
                     turn = after_epoch is None or self.ctl_epoch > after_epoch or self.waiting <= 1
-                    if turn and new and ADMIT_SHORT_FIRST > 0:
+                    if turn and new and self._admit_ordered():
                         turn = self._admit_next() is entry
                 left = deadline - time.monotonic() if deadline is not None else 0.5
                 if turn and left > 0 and self.ctl.acquire(timeout=min(0.5, left)):
-                    if new and ADMIT_SHORT_FIRST > 0:
+                    if new and self._admit_ordered():
                         with self.slot_cv:              # a shorter one came while this one waited in acquire()
                             first = self._admit_next() is entry
                         if not first:
@@ -2060,7 +2067,7 @@ class StrataEngine:
                         # notification sent in between is gone.  Read it again under the lock and only wait when this
                         # request still has to.
                         eligible = after_epoch is None or self.ctl_epoch > after_epoch or self.waiting <= 1
-                        if eligible and new and ADMIT_SHORT_FIRST > 0:
+                        if eligible and new and self._admit_ordered():
                             eligible = self._admit_next() is entry
                         if not eligible or not self.alive():
                             self.slot_cv.wait(timeout=min(0.5, max(0, left)))
@@ -2075,7 +2082,7 @@ class StrataEngine:
                 self.waiting = max(0, self.waiting - 1)
                 if entry in self.wait_lens:
                     self.wait_lens.remove(entry)
-                if (previous_waiting > 1 and self.waiting <= 1) or (new and ADMIT_SHORT_FIRST > 0):
+                if (previous_waiting > 1 and self.waiting <= 1) or (new and self._admit_ordered()):
                     # a waiter that leaves (cancelled, closed) can make another one the next in turn: tell it
                     self.slot_cv.notify_all()
         with self.slot_cv:
@@ -2147,8 +2154,44 @@ class StrataEngine:
         ordered = [e for e in self.wait_lens if len(e) > 2 and e[2]]
         if not ordered:
             return None
+        if ADMIT_CACHE_AWARE:
+            def key(e):
+                waited = now - e[1] >= ADMIT_MAX_WAIT_S
+                cost = e[0] - self._cached_prefix(e[3] if len(e) > 3 else None)
+                if ADMIT_SHORT_FIRST > 0:
+                    return (0 if cost <= ADMIT_SHORT_FIRST or waited else 1, 0, e[1])
+                return (0 if waited else 1, 0 if waited else cost, e[1])
+            return min(ordered, key=key)
         return min(ordered, key=lambda e: (0 if e[0] <= ADMIT_SHORT_FIRST or now - e[1] >= ADMIT_MAX_WAIT_S else 1,
                                            e[1]))
+
+    @staticmethod
+    def _admit_ordered() -> bool:
+        """New requests are admitted in an order of their own (STRATA_ADMIT_SHORT_FIRST / STRATA_ADMIT_CACHE_AWARE)."""
+        return ADMIT_SHORT_FIRST > 0 or ADMIT_CACHE_AWARE
+
+    def _cached_prefix(self, prompt) -> int:
+        """STRATA_ADMIT_CACHE_AWARE (the caller holds slot_cv): the longest start of `prompt` a free slot holds (0 when
+        the prompt is unknown).  An estimate for ordering only - the engine's own source search decides what it reuses."""
+        if not prompt:
+            return 0
+        best = 0
+        held = getattr(self, "slot_held", None) or []
+        busy = getattr(self, "slot_busy", None) or []
+        for b, h in enumerate(held):
+            if not h or (b < len(busy) and busy[b]):
+                continue
+            lo, hi = 0, min(len(h), len(prompt))
+            if hi <= best:
+                continue
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if h[:mid] == prompt[:mid]:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            best = max(best, lo)
+        return best
 
     SOLO_AGAIN_MAX = 2      # how often a request left alone in a slot goes back to the solo path
     SOLO_AGAIN_MIN_LEFT = 32  # ... only with at least this many tokens still allowed (max_tokens)
@@ -4582,6 +4625,10 @@ class Service(LoopGuardService):
         self.turn_log_lock = threading.Lock()
         self.agent_loop = agent_loop.Settings()          # A38 (STRATA_AGENT_COUNTERS=1): counters in the turn log
         self.agent_loop_counts = {"counted": 0}
+        # ContextPilot's block dedup (serve/context_dedup.py; LOSSY opt-in: STRATA_CONTEXT_DEDUP=1 / "context_dedup": true, or a request's
+        # "context_dedup": true|false) and what it saved since the start (group E3)
+        self.context_dedup = False
+        self.context_dedup_counts = {"requests": 0, "blocks": 0, "results": 0, "chars_saved": 0}
         self.history = collections.deque(maxlen=500)    # the last finished requests, newest last (GET /metrics)
         # the traffic-class profile (serve/class_profile.py; LEADS.md Part X X14, TwoAnts ab6e6edfe8, MIT): STRATA_CLASS_POLICY 1/2 - every GEN
         # line carries the family's class, the engine refuses to park dead classes (and at 2 also sacrifices them first); the classes
@@ -5863,6 +5910,7 @@ class Service(LoopGuardService):
         with self.status_lock:
             guard = self.loop_guard_view()               # (what the loop guard did since start)
             agent_view = dict(self.agent_loop_counts, **self.agent_loop._asdict()) if self.agent_loop.active else None
+            dedup_view = dict(self.context_dedup_counts, on=True) if self.context_dedup else None   # group E3: only when STRATA_CONTEXT_DEDUP is on
         out = {"engine": engine, "live": live, "classes": self.class_profile.snapshot()
                if self.class_profile is not None else None,
                "requests": hist[::-1][:None if all_requests else 12],
@@ -5872,6 +5920,8 @@ class Service(LoopGuardService):
                tel["static"], "history": tel["history"], "time": now}
         if agent_view is not None:                       # A38: only when STRATA_AGENT_COUNTERS is on
             out["agent_loop"] = agent_view
+        if dedup_view is not None:                       # group E3: only when STRATA_CONTEXT_DEDUP is on
+            out["context_dedup"] = dedup_view
         return out
 
     def prometheus(self) -> str:
@@ -6110,6 +6160,28 @@ class Service(LoopGuardService):
             self.prompts.forget(ids)
 
 
+    # ---------------------------------------------------------------- ContextPilot block dedup (serve/context_dedup.py)
+    def _dedup_on(self, req) -> bool:
+        own = (req or {}).get("context_dedup") if isinstance(req, dict) else None
+        return own if isinstance(own, bool) else bool(self.context_dedup)
+
+    def _deduped(self, messages, req, count: bool = True):
+        """The messages with blocks repeated from earlier in the request replaced by references (LOSSY, opt-in; off:
+        the same list, untouched)."""
+        if not self._dedup_on(req):
+            return messages
+        out, res = context_dedup.dedup_messages(messages)
+        if count and (res.blocks_deduped or res.results_deduped):
+            with self.status_lock:
+                c = self.context_dedup_counts
+                c["requests"] += 1
+                c["blocks"] += res.blocks_deduped
+                c["results"] += res.results_deduped
+                c["chars_saved"] += res.chars_saved
+            print(f"[strata] context dedup: {res.blocks_deduped} block(s), {res.results_deduped} whole tool result(s) "
+                  f"replaced, {res.chars_saved:,} characters fewer", flush=True)
+        return out
+
     def prepare(self, messages, tools, kwargs, max_new=None, force=None, req=None, cancel=None):
         """-> (ids, thinking, max_new). An unset or non-positive max_new (some clients send -1) means "unlimited":
         the rest of the context.  `force` (forced_call): without thinking the reply starts with it, so it ends the
@@ -6141,6 +6213,7 @@ class Service(LoopGuardService):
         if guarded:                                      # the loop guard across turns (Maya's prepare)
             messages, blocked, looping, asked = self._guarded_messages(messages)
             messages, behaviour = self._behaviour(asked, messages)
+        messages = self._deduped(messages, req)           # ContextPilot block dedup (lossy opt-in; after the loop guard read them; group E3)
         fetched = self._note_unreadable_tool_images(messages, cancel)
         ids = encoded_ids = self.encode_prompt(messages, tools, kwargs)
         if isinstance(req, dict):                        # (the request is also the sampling dict _run reads)
@@ -9548,6 +9621,7 @@ def make_handler(svc: Service):
             messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked)
             stop_strings(req)                                 # the same 400 as the request itself would get
             check_request_sampling(req)                       # ... likewise a sampling field of the wrong type
+            messages = svc._deduped(messages, req, count=False)   # the prompt the request itself would read (group E3)
             self._json(200, {"input_tokens": len(svc.encode_prompt(messages, tools, kw, store=False))})
 
         def _anthropic(self, req):
@@ -10812,6 +10886,14 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         print(f"[strata] thinking budget: closed at a sentence or line end, at most {svc.reasoning_budget_grace} tokens "
               "past it (reasoning_budget_grace)", flush=True)
     svc.loop_guard = loop_guard_setting(cfg)            # (off unless STRATA_LOOP_GUARD=1 or "loop_guard": true)
+    try:
+        svc.context_dedup = context_dedup.dedup_setting(cfg)   # LOSSY opt-in (ContextPilot block dedup; group E3)
+    except ValueError as e:
+        raise SystemExit(f"[strata] {e}")
+    if svc.context_dedup:
+        print("[strata] context dedup: ON - LOSSY: a block of lines repeated from earlier in a request (a file read again, "
+              "a tool result sent twice) is replaced by a one-line reference to the earlier copy, so the model does not "
+              "see the copy (ContextPilot, serve/context_dedup.py)", flush=True)
     if not svc.loop_guard:
         print("[strata] loop guard: off (a request's \"loop_guard\": true turns it on for that request)", flush=True)
     try:                                                # item 33: the behaviour counters (default: log only)
