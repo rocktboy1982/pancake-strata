@@ -1,0 +1,173 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "IQ3_S MULTI-ROW CPU EXPERT KERNEL SCREEN on the dev24 build + branch dev24-iq3-cpu (owner order 2026-12-02: develop and test technologies for improving IQ3_S; code lead D; written by the PC session, NOT RUN). QUESTION: on the IQ3_S pack the CPU pool needs 7.6-10.7 ms a window (IQ2_XS: 2.9-6.1); the CPU decode of an IQ3_S block (grid lookups, signs) runs at 12-15 GiB/s for two threads against 49-56 for Q4_0, so the time is the per-block decode, not DRAM. Does decoding each 256-value block ONCE into a scratch and applying it to every token of the verify window (STRATA_CPU_IQ3S_MULTIROW) cut it? HONEST PRIOR: the tree already runs a multi-token kernel for 2 or more tokens of an expert (iq256_gu_rows: one decode a block for all the tokens) and ggml-cpu's dot for a lone token; a window routes ~1.4 tokens to a CPU expert, so most CPU experts are one-token calls. The new kernel is bit for bit the old rows (iq3s_mr_parity, cpu_dispatch_dump hash identical in modes 0/1/2), so this screen can only move speed: expect 0 +- 3% on the PC (indicative microbench 0.8-1.05x of the old rows, a loaded PC), and the box microbench d24cpu_bench.sh (real blocks, 1/4/8 threads, N=1..6) decides whether a window gain is even possible; run that FIRST and stop this stage if no NEW row beats OLD by 5% at any N <= 3. DESIGN: reference iq3s-stack = the 1132 reference (ECAP 0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING 1, IQ3_S pack/native/ple-gguf) on build-d24 rebuilt from dev24-iq3-cpu (the switch is default off: the reference must reproduce the 1132 reference within noise); arms: multirow (+STRATA_CPU_IQ3S_MULTIROW=1: the groups of 2 or more tokens on the new kernel, a lone token stays on ggml's dot), multirow2 (=2: also a lone token, in ggml's float order, where ggml-cpu's AVX2 dot is the exact one). drift_check is on: base-late = the late repeat of iq3s-stack. EXACTNESS: the output bytes of every arm equal the reference's (same integers, same float order): a difference is a BUG, not a result - compare the generated text of the arms case by case. PROOF: the startup line 'STRATA_CPU_IQ3S_MULTIROW=N: the CPU pool's IQ3_S / IQ3_XXS gate/up rows ...' and the per-request line 'STRATA_CPU_IQ3S_MULTIROW=N: this request: R range calls (tokens per call 1:a 2:b ...), B blocks decoded, T token-blocks served (x tokens per decode)': READ THE COUNTS (tokens per decode over 1.5 means the sharing is real; calls on 1:0 in the =1 arm is as designed; an arm whose counter line is absent or R=0 did not run the kernel: INERT). The decisive number is the CPU phase of DECODE_TIMING (cpu ms a window), not tok/s alone. COST: 3 arms + base-late, about 10 min each = about 40 min.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "iq3s-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "multirow": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "STRATA_CPU_IQ3S_MULTIROW=1: the CPU pool's IQ3_S / IQ3_XXS gate/up rows \\(AVX-2, no AVX-512\\) decode each 256-value block once",
+   "STRATA_CPU_IQ3S_MULTIROW=1: this request: [1-9][0-9]* range calls"
+  ],
+  "multirow2": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "STRATA_CPU_IQ3S_MULTIROW=2: the CPU pool's IQ3_S / IQ3_XXS gate/up rows \\(AVX-2, no AVX-512\\) decode each 256-value block once",
+   "STRATA_CPU_IQ3S_MULTIROW=2: this request: [1-9][0-9]* range calls"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "multirow",
+   "case": "short",
+   "lo": -2.0,
+   "hi": 3.0,
+   "why": "2+ token groups only; a window's CPU experts are ~1.4 tokens: the kernel is bit-equal and about level with the old multi-token rows (estimate, not measured)"
+  },
+  {
+   "arm": "multirow",
+   "case": "edit",
+   "lo": -2.0,
+   "hi": 3.0
+  },
+  {
+   "arm": "multirow2",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 5.0,
+   "why": "also the lone-token calls (most of them); wins only if the decode-once scratch form beats ggml's dot, which the PC microbench did not show (estimate)"
+  }
+ ],
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (the 'this request' counter line absent or 0 range calls on every request: say it from the log)",
+  "the generated text of an arm differs from iq3s-stack on the same case: the kernel is NOT bit-exact on the box: stop and report the case, the arm and the first differing token",
+  "iq3s-stack differs from the 1132 reference row by more than 8% on short or edit: the box state changed, judge nothing against the 1132 numbers",
+  "the box microbench (d24cpu_bench.sh) printed DIFFERENT, or no NEW row beats OLD by 5% at N <= 3 at 4 or 8 threads: do not run the arms, report the table",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "iq3s-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "multirow": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CPU_IQ3S_MULTIROW": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "multirow2": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CPU_IQ3S_MULTIROW": "2"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  }
+ }
+}
