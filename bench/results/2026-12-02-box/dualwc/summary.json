@@ -1,0 +1,348 @@
+{
+ "label": "synthetic dualwc (cold edit + 5 warm edits, short chat cold/warm, cold 3K and 32K reads each with a follow-up; 256 tokens decoded per turn)",
+ "arms": [
+  "warmup",
+  "stack-df2",
+  "stack-mtp-l12",
+  "stack-dual",
+  "stack-df2-late"
+ ],
+ "reps": 1,
+ "runs": {
+  "warmup": [
+   {
+    "totals": {
+     "requests": 13,
+     "errors": 0,
+     "prompt_s": 30.31,
+     "prompt_s_agent": 29.33,
+     "prompt_s_side": 0.98,
+     "turn_s": 61.0,
+     "cold_rereads": 0,
+     "cold_reread_s": 0.0,
+     "first_cold": 4,
+     "first_cold_s": 24.98,
+     "parked": 4,
+     "restored": 0,
+     "skip_park": {},
+     "evictions": 0,
+     "run_s": 78.8,
+     "peak_rss_gib": 40.54,
+     "min_avail_gib": 16.63
+    },
+    "proof": {},
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 2.0933333333333333,
+    "noise_top": [
+     [
+      "kcompactd0",
+      4
+     ],
+     [
+      "kswapd0",
+      1
+     ],
+     [
+      "kworker/0:3-events",
+      0
+     ]
+    ],
+    "reclaim": 0.93,
+    "gpu": {
+     "sclk": 1939,
+     "mclk": 1249,
+     "t_junc_max": 62,
+     "t_mem_max": 70,
+     "watt": 152,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 20,
+     "vram_mib_max": 20210,
+     "gtt_mib_max": 285,
+     "cpu_mhz": 2798,
+     "tctl_max": 74
+    },
+    "big_free_gib": 15.4,
+    "clean": true,
+    "rep": 0,
+    "arm": "warmup",
+    "attempt": 0
+   }
+  ],
+  "stack-df2": [
+   {
+    "totals": {
+     "requests": 13,
+     "errors": 0,
+     "prompt_s": 26.93,
+     "prompt_s_agent": 26.05,
+     "prompt_s_side": 0.88,
+     "turn_s": 46.6,
+     "cold_rereads": 0,
+     "cold_reread_s": 0.0,
+     "first_cold": 4,
+     "first_cold_s": 21.71,
+     "parked": 4,
+     "restored": 0,
+     "skip_park": {},
+     "evictions": 0,
+     "run_s": 63.9,
+     "peak_rss_gib": 40.54,
+     "min_avail_gib": 16.58
+    },
+    "proof": {
+     "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online": 1,
+     "STRATA_PROMPT_TAIL: \\d+-token prompt": 4,
+     "STRATA_ADAPT_KMISS=2,4: the tier admits": 1,
+     "strata dflash2: STRATA_DF2_GEMM_NCOLS=1": 1,
+     "STRATA_VERIFY_ECAP=0 \\(changes the output\\)": 1,
+     "strata draft: request \\d+ drafter=dflash2": 13
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 3.1833333333333336,
+    "noise_top": [
+     [
+      "kworker/1:2-events",
+      7
+     ],
+     [
+      "kcompactd0",
+      6
+     ],
+     [
+      "kworker/17:0-events_freezable",
+      3
+     ]
+    ],
+    "reclaim": 1.05,
+    "gpu": {
+     "sclk": 2048,
+     "mclk": 1249,
+     "t_junc_max": 63,
+     "t_mem_max": 70,
+     "watt": 170,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 15,
+     "vram_mib_max": 20210,
+     "gtt_mib_max": 285,
+     "cpu_mhz": 3023,
+     "tctl_max": 75
+    },
+    "big_free_gib": 13.4,
+    "clean": false,
+    "rep": 0,
+    "arm": "stack-df2",
+    "attempt": 1
+   }
+  ],
+  "stack-mtp-l12": [
+   {
+    "totals": {
+     "requests": 13,
+     "errors": 0,
+     "prompt_s": 25.52,
+     "prompt_s_agent": 24.59,
+     "prompt_s_side": 0.93,
+     "turn_s": 40.6,
+     "cold_rereads": 0,
+     "cold_reread_s": 0.0,
+     "first_cold": 4,
+     "first_cold_s": 21.52,
+     "parked": 4,
+     "restored": 0,
+     "skip_park": {},
+     "evictions": 0,
+     "run_s": 57.9,
+     "peak_rss_gib": 40.63,
+     "min_avail_gib": 16.51
+    },
+    "proof": {
+     "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online": 1,
+     "STRATA_PROMPT_TAIL: \\d+-token prompt": 4,
+     "STRATA_ADAPT_KMISS=2,4: the tier admits": 1,
+     "strata dflash2: STRATA_DF2_GEMM_NCOLS=1": 0,
+     "STRATA_VERIFY_ECAP=0 \\(changes the output\\)": 1
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 4.222222222222222,
+    "noise_top": [
+     [
+      "kworker/30:2-events",
+      6
+     ],
+     [
+      "kcompactd0",
+      5
+     ],
+     [
+      "kworker/1:2-events",
+      3
+     ]
+    ],
+    "reclaim": 1.91,
+    "gpu": {
+     "sclk": 1903,
+     "mclk": 1249,
+     "t_junc_max": 62,
+     "t_mem_max": 70,
+     "watt": 159,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 11,
+     "vram_mib_max": 20293,
+     "gtt_mib_max": 285,
+     "cpu_mhz": 2995,
+     "tctl_max": 76
+    },
+    "big_free_gib": 11.4,
+    "clean": false,
+    "rep": 0,
+    "arm": "stack-mtp-l12",
+    "attempt": 1
+   }
+  ],
+  "stack-dual": [
+   {
+    "totals": {
+     "requests": 13,
+     "errors": 0,
+     "prompt_s": 27.44,
+     "prompt_s_agent": 26.51,
+     "prompt_s_side": 0.92,
+     "turn_s": 48.0,
+     "cold_rereads": 0,
+     "cold_reread_s": 0.0,
+     "first_cold": 4,
+     "first_cold_s": 22.02,
+     "parked": 4,
+     "restored": 0,
+     "skip_park": {},
+     "evictions": 0,
+     "run_s": 66.5,
+     "peak_rss_gib": 40.54,
+     "min_avail_gib": 16.6
+    },
+    "proof": {
+     "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online": 1,
+     "STRATA_PROMPT_TAIL: \\d+-token prompt": 4,
+     "STRATA_ADAPT_KMISS=2,4: the tier admits": 1,
+     "strata dflash2: STRATA_DF2_GEMM_NCOLS=1": 1,
+     "STRATA_VERIFY_ECAP=0 \\(changes the output\\)": 1,
+     "strata serve: draft route: (dflash2|mtp)": 0,
+     "the MTP layer stays": 0,
+     "strata draft: request \\d+ drafter=": 13
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 3.8412698412698414,
+    "noise_top": [
+     [
+      "kcompactd0",
+      9
+     ],
+     [
+      "kworker/4:3-events_freezable",
+      9
+     ],
+     [
+      "kworker/0:3-events",
+      2
+     ]
+    ],
+    "reclaim": 1.35,
+    "gpu": {
+     "sclk": 1894,
+     "mclk": 1249,
+     "t_junc_max": 62,
+     "t_mem_max": 70,
+     "watt": 162,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 13,
+     "vram_mib_max": 20206,
+     "gtt_mib_max": 285,
+     "cpu_mhz": 2695,
+     "tctl_max": 74
+    },
+    "big_free_gib": 15.0,
+    "clean": false,
+    "rep": 0,
+    "arm": "stack-dual",
+    "attempt": 1
+   }
+  ],
+  "stack-df2-late": [
+   {
+    "totals": {
+     "requests": 13,
+     "errors": 0,
+     "prompt_s": 27.12,
+     "prompt_s_agent": 26.17,
+     "prompt_s_side": 0.95,
+     "turn_s": 47.5,
+     "cold_rereads": 0,
+     "cold_reread_s": 0.0,
+     "first_cold": 4,
+     "first_cold_s": 21.86,
+     "parked": 4,
+     "restored": 0,
+     "skip_park": {},
+     "evictions": 0,
+     "run_s": 63.5,
+     "peak_rss_gib": 40.44,
+     "min_avail_gib": 16.71
+    },
+    "proof": {
+     "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online": 1,
+     "STRATA_PROMPT_TAIL: \\d+-token prompt": 4,
+     "STRATA_ADAPT_KMISS=2,4: the tier admits": 1,
+     "strata dflash2: STRATA_DF2_GEMM_NCOLS=1": 1,
+     "STRATA_VERIFY_ECAP=0 \\(changes the output\\)": 1,
+     "strata draft: request \\d+ drafter=dflash2": 13
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 4.05,
+    "noise_top": [
+     [
+      "kworker/4:3-mm_percpu_wq",
+      6
+     ],
+     [
+      "kworker/1:0-events",
+      5
+     ],
+     [
+      "kcompactd0",
+      4
+     ]
+    ],
+    "reclaim": 1.55,
+    "gpu": {
+     "sclk": 1979,
+     "mclk": 1249,
+     "t_junc_max": 63,
+     "t_mem_max": 71,
+     "watt": 161,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 16,
+     "vram_mib_max": 20210,
+     "gtt_mib_max": 285,
+     "cpu_mhz": 2899,
+     "tctl_max": 74
+    },
+    "big_free_gib": 13.2,
+    "clean": false,
+    "rep": 0,
+    "arm": "stack-df2-late",
+    "attempt": 1
+   }
+  ]
+ },
+ "recorded": null
+}

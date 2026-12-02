@@ -1,0 +1,23 @@
+bench build rc=0
+binary: /home/dan/clone-of-d/pancake-box/leads-test/build-pos2/dflash2_small_bench
+bench run rc=0
+    NCOLS against 8-column: bitwise identical
+gemm Q4 640 rows x 1 cols, 8-col kernel    6.43 us
+gemm Q4 640 rows x 1 cols, NCOLS kernel    4.30 us
+    NCOLS against 8-column: bitwise identical
+gemm Q4 640 rows x 3 cols, 8-col kernel    7.01 us
+gemm Q4 640 rows x 3 cols, NCOLS kernel    5.12 us
+    NCOLS against 8-column: bitwise identical
+gemm Q4 640 rows x 7 cols, 8-col kernel    7.28 us
+gemm Q4 640 rows x 7 cols, NCOLS kernel    7.06 us
+    NCOLS against 8-column: bitwise identical
+gemm Q4 2560 rows x 1 cols, 8-col kernel   10.75 us
+gemm Q4 2560 rows x 1 cols, NCOLS kernel    5.28 us
+    NCOLS against 8-column: bitwise identical
+gemm Q4 2560 rows x 3 cols, 8-col kernel   10.99 us
+gemm Q4 2560 rows x 3 cols, NCOLS kernel    7.10 us
+    NCOLS against 8-column: bitwise identical
+gemm Q4 2560 rows x 7 cols, 8-col kernel   11.44 us
+gemm Q4 2560 rows x 7 cols, NCOLS kernel   10.67 us
+    NCOLS against 8-column: bitwise identical
+dflash2_small_bench: ok

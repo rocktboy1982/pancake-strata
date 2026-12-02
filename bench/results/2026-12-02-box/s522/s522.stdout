@@ -1,0 +1,42 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-02T05:32:09 prev_run_s=NA gap_s=NA rd_sect=1462279484 wr_sect=11041384 io_ticks_ms=984862 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=17411832 mlocked_kb=64 memavail_kb=59366256 nvme_temp_c=55 compact_stall_d=NA
+STARTLOAD 2026-12-02T05:32:58 loaded 33.02 GiB at 1.01 GiB/s rate=1.01
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 36.2 s (1.00 GiB/s; stopped; waited 9.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base                 edit 74.8 edit 125.4 short 80.5 short 89.7 longdec32k 69.2/2127p 31410t  foreign CPU 3% [('kcompactd0', 4), ('kswapd0', 1), ('kworker/u133:3-KFD IH', 1)]  gpu 2053/1249 MHz 60C 161W gtt 277M cpu 3076MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+STARTDIAG 2026-12-02T05:33:56 prev_run_s=102 gap_s=107 rd_sect=1546612652 wr_sect=11042016 io_ticks_ms=1015806 d_rd_sect=84333168 d_wr_sect=632 d_io_ticks_ms=30944 cached_kb=17079960 mlocked_kb=64 memavail_kb=59358664 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-02T05:34:47 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 38.3 s (0.95 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-spec-adapt      edit 77.8 edit 120.7 short 80.1 short 110.7 longdec32k 66.0/2122p 31410t  foreign CPU 3% [('kcompactd0', 6), ('kswapd0', 1), ('kworker/21:3-events', 1)]  gpu 2069/1249 MHz 61C 158W gtt 277M cpu 3039MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+STARTDIAG 2026-12-02T05:35:46 prev_run_s=105 gap_s=110 rd_sect=1630868428 wr_sect=11042832 io_ticks_ms=1048542 d_rd_sect=84255776 d_wr_sect=816 d_io_ticks_ms=32736 cached_kb=17086752 mlocked_kb=64 memavail_kb=59349452 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-02T05:36:37 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 38.3 s (0.95 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base-late            edit 78.2 edit 125.3 short 82.9 short 94.3 longdec32k 68.1/2111p 31410t  foreign CPU 3% [('localsearch-3', 8), ('kworker/u133:4-KFD IH', 2), ('chrome', 1)]  gpu 2065/1249 MHz 62C 164W gtt 277M cpu 3107MHz 76C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  edit   base                    100.1 +- 321.6  (n=2)
+                              drafts accepted 0.94
+  edit   plus-spec-adapt          99.2 +- 272.6  (n=2)   vs base:  -0.8% +- 48.9%  -> no difference
+                              drafts accepted 0.93
+  edit   base-late               101.8 +- 299.3  (n=2)   vs base:  +1.6% +- 22.2%  -> no difference
+                              drafts accepted 0.94
+  short  base                     85.1 +-  58.5  (n=2)
+                              drafts accepted 0.83
+  short  plus-spec-adapt          95.4 +- 194.5  (n=2)   vs base: +12.1% +- 159.8%  -> no difference
+                              drafts accepted 0.79
+  short  base-late                88.6 +-  72.4  (n=2)   vs base:  +4.1% +- 16.4%  -> no difference
+                              drafts accepted 0.85
+  longdec32k base                     69.2 +-   nan  (n=1)
+  longdec32k plus-spec-adapt          66.0 +-   nan  (n=1)   vs base:  -4.6% +-  nan%  -> no difference
+  longdec32k base-late                68.1 +-   nan  (n=1)   vs base:  -1.6% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  plus-spec-adapt      DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): edit +1.6%  short +4.1%  longdec32k -1.6%
+  plus-spec-adapt      edit -1.7%  short +9.8%  longdec32k -3.9%  -> drop
+SCREEN_DONE rc=0 prefill-min=1900

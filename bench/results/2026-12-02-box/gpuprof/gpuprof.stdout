@@ -1,0 +1,55 @@
+gpu-profile: pass 1 (kernel trace) -> /home/dan/clone-of-d/pancake-box/leads-test/profile/20261202-071536/p1
+gpu-profile: rocprofv3 rc=0 ; driver log tail: W1202 07:17:17.127939  946676 simple_timer.cpp:55] [rocprofv3] output generation ::     0.000650 sec W1202 07:17:17.127963  946676 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.000742 sec 
+== phase prefill64k: wall 30568.8 ms, kernel time 23423.1 ms, GPU busy 23423.1 ms (76.6% of wall), gap 7145.7 ms (23.4%), 23385 launches; main queue 2: gaps between its kernels 7143.1 ms
+   kernel                                                       total ms   share  launches    mean us
+   strata::prefill::                                             5957.45   25.4%      2039     2921.7
+   strata::prefill::fused::                                      5543.58   23.7%      4362     1270.9
+   strata::kernels::                                             5027.73   21.5%     13729      366.2
+   pfg::kernel_bk64                                              4937.70   21.1%       544     9076.6
+   Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT96x96x32_MI    1265.38    5.4%       730     1733.4
+   pfg::kernel                                                    381.83    1.6%       364     1049.0
+   Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT32x96x32_MI     284.94    1.2%       432      659.6
+   strata::kernels::gr_dequant_q8_0_kernel                         15.26    0.1%       576       26.5
+   __amd_rocclr_copyBuffer                                          4.60    0.0%       115       40.0
+   __amd_rocclr_fillBufferUnAligned                                 1.87    0.0%       223        8.4
+   strata::kernels::native_gu_fused_kernel                          1.48    0.0%        48       30.8
+   strata::kernels::native_down_lds_kernel                          0.68    0.0%        48       14.2
+   strata::kernels::copy_rows_from_mapped_kernel                    0.26    0.0%        48        5.3
+   strata::kernels::doorbell_publish_res_kernel                     0.23    0.0%        48        4.8
+   strata::kernels::copy_i32_from_mapped_kernel                     0.11    0.0%        52        2.0
+   strata::kernels::copy_from_mapped_kernel                         0.02    0.0%        14        1.7
+   __amd_rocclr_copyBufferRectAligned                               0.02    0.0%        12        1.7
+   strata::prefill::mmq::                                           0.00    0.0%         1        3.1
+== phase prefill32k: wall 15106.2 ms, kernel time 11319.7 ms, GPU busy 11319.7 ms (74.9% of wall), gap 3786.5 ms (25.1%), 14364 launches; main queue 2: gaps between its kernels 3507.5 ms
+   kernel                                                       total ms   share  launches    mean us
+   strata::prefill::                                             2924.87   25.8%      1366     2141.2
+   strata::prefill::fused::                                      2816.09   24.9%      2712     1038.4
+   pfg::kernel_bk64                                              2379.65   21.0%       364     6537.5
+   strata::kernels::                                             2303.49   20.3%      7994      288.2
+   Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT96x96x32_MI     565.10    5.0%       488     1158.0
+   pfg::kernel                                                    185.82    1.6%       244      761.6
+   Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT32x96x32_MI     126.01    1.1%       288      437.5
+   strata::kernels::gr_dequant_q8_0_kernel                         10.16    0.1%       384       26.4
+   __amd_rocclr_copyBuffer                                          4.39    0.0%        75       58.5
+   strata::kernels::native_gu_fused_kernel                          1.57    0.0%        48       32.8
+   __amd_rocclr_fillBufferUnAligned                                 1.21    0.0%       178        6.8
+   strata::kernels::native_down_lds_kernel                          0.73    0.0%        48       15.2
+   strata::kernels::copy_rows_from_mapped_kernel                    0.21    0.0%        48        4.5
+   strata::kernels::doorbell_publish_res_kernel                     0.21    0.0%        48        4.4
+   strata::kernels::copy_i32_from_mapped_kernel                     0.11    0.0%        52        2.1
+   strata::kernels::copy_from_mapped_kernel                         0.02    0.0%        14        1.7
+   __amd_rocclr_copyBufferRectAligned                               0.02    0.0%        12        1.7
+   strata::prefill::mmq::                                           0.01    0.0%         1        6.3
+== phase decode32k: wall 2714.3 ms, kernel time 1893.1 ms, GPU busy 1845.2 ms (68.0% of wall), gap 869.1 ms (32.0%), 174221 launches; main queue 2: gaps between its kernels 959.9 ms
+   kernel                                                       total ms   share  launches    mean us
+   strata::kernels::                                             1579.77   83.4%    151297       10.4
+   strata::kernels::native_gu_fused_kernel                        174.50    9.2%      4080       42.8
+   strata::kernels::native_down_lds_kernel                         85.89    4.5%      4080       21.1
+   strata::kernels::doorbell_publish_res_kernel                    20.16    1.1%      4080        4.9
+   strata::kernels::copy_rows_from_mapped_kernel                   19.63    1.0%      4080        4.8
+   strata::kernels::copy_i32_from_mapped_kernel                     9.12    0.5%      4420        2.1
+   strata::kernels::copy_from_mapped_kernel                         1.98    0.1%      1246        1.6
+   __amd_rocclr_copyBufferRectAligned                               1.44    0.1%       755        1.9
+   strata::kernels::copy_from_mapped_multi_kernel                   0.58    0.0%       131        4.4
+   __amd_rocclr_copyBuffer                                          0.08    0.0%        52        1.6
+GPU_PROFILE_DONE (files in /home/dan/clone-of-d/pancake-box/leads-test/profile/20261202-071536)

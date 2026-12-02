@@ -1,0 +1,6 @@
+4da717bd0d [Tests] ctest failures of the dev run on gfx1100: hip_prefill_fused_iq_q6k skips off gfx12, copy-stream bound 256 MiB on HIP, snapshot / copy-stream tests run serial
+build start 12:01:36
+BUILD_RC=0
+pos2make rc=0 duration 170 s (end 12:04:26)
+failed targets: 0
+-rwxrwxr-x+ 1 dan dan 42820848 2026-12-02_12:04:26 /home/dan/clone-of-d/pancake-box/leads-test/build-pos2/strata

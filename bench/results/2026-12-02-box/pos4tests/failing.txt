@@ -1,0 +1,4 @@
+native_grouped_parity ........................***Failed    4.18 sec
+ple_parity ...................................***Failed    0.02 sec
+	188 - native_grouped_parity (Failed)
+	228 - ple_parity (Failed)

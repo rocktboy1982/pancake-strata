@@ -1,0 +1,6 @@
+7b1fb53e20 [Bench] dflash2_small_bench: valid codebook ids for the select row (the topk row left vocabulary ids in tok: select read past the 1000-row codebook, illegal memory access); line-buffered stdout
+build start 12:43:41
+BUILD_RC=0
+pos3make rc=0 duration 3 s (end 12:43:44)
+failed targets: 0
+-rwxrwxr-x+ 1 dan dan 42820848 2026-12-02_12:43:43 /home/dan/clone-of-d/pancake-box/leads-test/build-pos2/strata

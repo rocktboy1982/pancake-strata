@@ -1,0 +1,62 @@
+capped: tier=mmap keep_gib=12 big_free_gib=20
+loading the model (the first start takes a minute or two) ...
+[strata] drafting: DFlash2 alone (--draft dflash2, --draft-conf 0.7)
+[strata] drafting: draft vocabulary: draft_vocab.bin (the default)
+[strata] starting the engine: reading the model's weights ...
+[strata] memory guard: freed 1 GB of memory that still held copies of this model's files from an earlier start, so that loading does not run short of memory and this desktop (systemd-oomd) does not end it
+[strata] loading the experts into RAM (about 39 GB) and locking part of them for the GPU.
+         YOUR PC CAN BE SLOW OR STOP RESPONDING FOR 1-3 MINUTES NOW - this is normal.
+         Please wait and don't close this window; the server says when it is ready.
+[strata] still starting (27 s) - please wait ...
+[strata] still starting (47 s) - please wait ...
+[strata] experts loaded: 33.02 GiB at 0.95 GiB/s (49 s so far)
+[strata] filling the GPU's expert cache (10816 experts, 14.49 GiB of VRAM) ...
+[strata] almost ready ...
+[strata] per-turn log: /home/dan/clone-of-d/pancake-box/leads-test/results/dualwc/stack-dual-r0.turns.jsonl (numbers only, no prompt or answer text)
+[strata] loop guard: off (a request's "loop_guard": true turns it on for that request)
+[strata] Monitor: watching GPU 0 (main) (as nvidia-smi numbers them)
+ready: http://127.0.0.1:8080/v1  (OpenAI: /v1/chat/completions, Anthropic: /v1/messages, context 131072 tokens)
+       open http://127.0.0.1:8080/ in a browser to chat; close this window to stop the model
+[strata] answering: 6 of max 16 tokens, 24.0 tok/s, 1 s
+[strata] done: 16 tokens in 1 s (59.8 tok/s) (length, cancel=False), expert cache 94.3% hit
+[strata] reading the prompt: 2,407 of 2,414 tokens, 3 s so far
+[strata] answering: 83 of max 256 tokens, 100.9 tok/s, 4 s
+[strata] answering: 227 of max 256 tokens, 123.6 tok/s, 5 s
+[strata] done: 256 tokens in 5 s (127.1 tok/s) (length, cancel=False), expert cache 90.8% hit (+1.4% of the routed experts over PCIe)
+[strata] answering: 86 of max 256 tokens, 161.6 tok/s, 1 s
+[strata] done: 256 tokens in 2 s (169.0 tok/s) (length, cancel=False), expert cache 98.2% hit (+1.1% of the routed experts over PCIe)
+[strata] answering: 91 of max 256 tokens, 154.1 tok/s, 1 s
+[strata] done: 256 tokens in 2 s (167.5 tok/s) (length, cancel=False), expert cache 97.9% hit (+0.4% of the routed experts over PCIe)
+[strata] answering: 74 of max 256 tokens, 170.1 tok/s, 1 s
+[strata] done: 197 tokens in 2 s (179.4 tok/s) (stop, cancel=False), expert cache 98.2% hit (+0.1% of the routed experts over PCIe)
+[strata] answering: 69 of max 256 tokens, 162.6 tok/s, 1 s
+[strata] done: 145 tokens in 1 s (174.8 tok/s) (stop, cancel=False), expert cache 98.2% hit (+0.1% of the routed experts over PCIe)
+[strata] answering: 56 of max 256 tokens, 173.2 tok/s, 1 s
+[strata] done: 101 tokens in 1 s (178.7 tok/s) (stop, cancel=False), expert cache 98.7% hit
+[strata] answering: 8 of max 256 tokens, 32.0 tok/s, 1 s
+[strata] answering: 91 of max 256 tokens, 80.0 tok/s, 2 s
+[strata] answering: 187 of max 256 tokens, 87.3 tok/s, 3 s
+[strata] done: 256 tokens in 4 s (87.0 tok/s) (length, cancel=False), expert cache 91.8% hit (+1.0% of the routed experts over PCIe)
+[strata] answering: 68 of max 256 tokens, 101.7 tok/s, 1 s
+[strata] answering: 209 of max 256 tokens, 123.9 tok/s, 2 s
+[strata] done: 256 tokens in 2 s (128.7 tok/s) (length, cancel=False), expert cache 95.8% hit (+0.4% of the routed experts over PCIe)
+[strata] reading the prompt: 2,638 of 2,645 tokens, 2 s so far
+[strata] done: 42 tokens in 3 s (88.1 tok/s) (stop, cancel=False), expert cache 89.3% hit (+1.4% of the routed experts over PCIe)
+[strata] 1 <tool_call> block(s) in the answer did not read as a call of a declared tool and went back as text (a name the request did not declare, or a form the template does not use); the names the model wrote: list_files; the response carries them as strata_rejected_tool_calls, /metrics counts them
+[strata] reading the prompt: 3,400 of 3,407 tokens, 1 s so far
+[strata] done: 35 tokens in 2 s (117.7 tok/s) (stop, cancel=False), expert cache 95.5% hit (+0.4% of the routed experts over PCIe)
+[strata] 1 <tool_call> block(s) in the answer did not read as a call of a declared tool and went back as text (a name the request did not declare, or a form the template does not use); the names the model wrote: list_files; the response carries them as strata_rejected_tool_calls, /metrics counts them
+[strata] reading the prompt: 18,517 of 37,041 tokens, 8 s so far
+[strata] reading the prompt: 37,034 of 37,041 tokens, 15 s so far
+[strata] answering: 38 of max 256 tokens, 62.5 tok/s, 16 s
+[strata] answering: 111 of max 256 tokens, 68.6 tok/s, 17 s
+[strata] answering: 182 of max 256 tokens, 68.9 tok/s, 18 s
+[strata] answering: 251 of max 256 tokens, 68.7 tok/s, 19 s
+[strata] done: 256 tokens in 19 s (68.2 tok/s) (length, cancel=False), expert cache 92.6% hit (+0.7% of the routed experts over PCIe)
+[strata] answering: 67 of max 256 tokens, 90.2 tok/s, 1 s
+[strata] answering: 143 of max 256 tokens, 81.0 tok/s, 2 s
+[strata] answering: 226 of max 256 tokens, 81.2 tok/s, 3 s
+[strata] done: 256 tokens in 3 s (80.6 tok/s) (length, cancel=False), expert cache 96.4% hit (+0.2% of the routed experts over PCIe)
+
+[strata] stopping (Ctrl+C again to end the engine at once) ...
+[strata] stopped

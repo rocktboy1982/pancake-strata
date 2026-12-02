@@ -1,0 +1,8 @@
+variant 0 (a) host sum arrived: max |diff| 4.77e-07, fell 0 -> ok
+variant 0 (b) flag never raised: bitwise the plain combine, fell 1 -> ok
+variant 1 (a) host sum arrived: max |diff| 4.77e-07, fell 0 -> ok
+variant 1 (b) flag never raised: bitwise the plain combine, fell 1 -> ok
+variant 2 (a) host sum arrived: max |diff| 0, fell 0 -> ok
+variant 2 (c) flag never raised: no wait needed, fell 0 -> ok
+native_moe_cpu_sum_test: ok
+RC=0

@@ -1,0 +1,39 @@
+ctest rc=8
+98% tests passed, 11 tests failed out of 513
+22
+expert_cache_segmented_vmmrange_test .........***Failed    0.22 sec
+conversation_snapshot_test ...................***Failed    0.53 sec
+conversation_snapshot_test_ckpt_async ........***Failed    2.12 sec
+conversation_snapshot_test_ckpt_vram_slots ...***Failed    2.43 sec
+conversation_snapshot_test_park_nofill .......***Failed    0.50 sec
+conversation_snapshot_test_park_bounce .......***Failed    0.62 sec
+native_grouped_parity ........................***Failed    4.15 sec
+qsa_merge_daily_parity_default ...............***Failed    4.48 sec
+qsa_merge_daily_parity_daily .................***Failed    4.49 sec
+ple_parity ...................................***Failed    0.02 sec
+pool_tasks_test ..............................***Timeout 180.11 sec
+	181 - expert_cache_segmented_vmmrange_test (Failed)
+	185 - conversation_snapshot_test (Failed)
+	186 - conversation_snapshot_test_ckpt_async (Failed)
+	187 - conversation_snapshot_test_ckpt_vram_slots (Failed)
+	188 - conversation_snapshot_test_park_nofill (Failed)
+	189 - conversation_snapshot_test_park_bounce (Failed)
+	247 - native_grouped_parity (Failed)
+	255 - qsa_merge_daily_parity_default (Failed)
+	256 - qsa_merge_daily_parity_daily (Failed)
+	288 - ple_parity (Failed)
+	408 - pool_tasks_test (Timeout)
+prompt_tail: 1 passed, 0 not passed
+swap_budget: 2 passed, 0 not passed
+message_cut: 1 passed, 0 not passed
+cache_diverge: 1 passed, 0 not passed
+defer_: 2 passed, 0 not passed
+iq_avx2: 2 passed, 0 not passed
+prefill_restore: 1 passed, 0 not passed
+arch_defaults: 1 passed, 0 not passed
+pool_static: 1 passed, 0 not passed
+accept_ctl: 1 passed, 0 not passed
+spec_adapt: 1 passed, 0 not passed
+qsa_: 14 passed, 2 not passed
+native_moe: 2 passed, 0 not passed
+DEVCTEST_DONE

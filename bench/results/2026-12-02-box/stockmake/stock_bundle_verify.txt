@@ -1,0 +1,5 @@
+/home/dan/clone-of-d/pancake-box/leads-test/stock.bundle is okay
+The bundle contains this ref:
+81a2f09c4e4484f25e540592587a78e391e65b46 refs/remotes/origin/stock
+The bundle records a complete history.
+The bundle uses this hash algorithm: sha1

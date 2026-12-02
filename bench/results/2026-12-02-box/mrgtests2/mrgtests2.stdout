@@ -1,0 +1,17 @@
+ctest rc=0
+100% tests passed, 0 tests failed out of 8
+0
+prompt_tail: 0 passed, 0 not passed
+swap_budget: 0 passed, 0 not passed
+message_cut: 0 passed, 0 not passed
+cache_diverge: 0 passed, 0 not passed
+defer_: 0 passed, 0 not passed
+iq_avx2: 0 passed, 0 not passed
+prefill_restore: 0 passed, 0 not passed
+arch_defaults: 0 passed, 0 not passed
+pool_static: 0 passed, 0 not passed
+accept_ctl: 0 passed, 0 not passed
+spec_adapt: 0 passed, 0 not passed
+qsa_: 2 passed, 0 not passed
+native_moe: 0 passed, 0 not passed
+DEVCTEST_DONE

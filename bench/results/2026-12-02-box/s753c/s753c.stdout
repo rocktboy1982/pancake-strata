@@ -1,0 +1,46 @@
+case long32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-02T05:52:22 prev_run_s=NA gap_s=NA rd_sect=2228967596 wr_sect=11048008 io_ticks_ms=1388999 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=16683908 mlocked_kb=64 memavail_kb=59364364 nvme_temp_c=55 compact_stall_d=NA
+STARTLOAD 2026-12-02T05:53:10 loaded 33.02 GiB at 1.02 GiB/s rate=1.02
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 35.3 s (1.03 GiB/s; stopped; waited 9.1 s for the arena)
+  long32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base                 short 96.4 short 99.8 long32k 41.7/2102p 31409t  foreign CPU 2% [('kcompactd0', 6), ('localsearch-3', 1), ('kswapd0', 1)]  gpu 2041/1249 MHz 61C 183W gtt 277M cpu 2791MHz 75C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-02T05:53:50 prev_run_s=83 gap_s=88 rd_sect=2313076804 wr_sect=11048792 io_ticks_ms=1418896 d_rd_sect=84109208 d_wr_sect=784 d_io_ticks_ms=29897 cached_kb=17514360 mlocked_kb=64 memavail_kb=59344584 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-02T05:54:41 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 38.3 s (0.95 GiB/s; stopped; waited 9.1 s for the arena)
+  long32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-ple-early       short 95.6 short 94.9 long32k 52.6/2086p 31409t  foreign CPU 2% [('kcompactd0', 3), ('kswapd0', 2), ('kworker/1:2-events_freezable', 1)]  gpu 2048/1249 MHz 61C 189W gtt 277M cpu 2730MHz 74C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-02T05:55:22 prev_run_s=86 gap_s=91 rd_sect=2397118012 wr_sect=11049224 io_ticks_ms=1451069 d_rd_sect=84041208 d_wr_sect=432 d_io_ticks_ms=32173 cached_kb=17486172 mlocked_kb=64 memavail_kb=59348372 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-02T05:56:13 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.9 s (0.96 GiB/s; stopped; waited 9.3 s for the arena)
+  long32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-ple-early-cache-1g short 90.1 short 99.4 long32k 51.2/2086p 31409t  foreign CPU 3% [('kcompactd0', 6), ('localsearch-3', 2), ('kworker/18:2-mm_percpu_wq', 1)]  gpu 2046/1249 MHz 61C 186W gtt 277M cpu 2740MHz 74C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-02T05:56:53 prev_run_s=86 gap_s=91 rd_sect=2481249876 wr_sect=11049816 io_ticks_ms=1483303 d_rd_sect=84131864 d_wr_sect=592 d_io_ticks_ms=32234 cached_kb=16650992 mlocked_kb=64 memavail_kb=59337688 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-02T05:57:44 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 38.3 s (0.95 GiB/s; stopped; waited 9.1 s for the arena)
+  long32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base-late            short 98.3 short 96.5 long32k 51.5/2107p 31409t  foreign CPU 2% [('kcompactd0', 3), ('kswapd0', 1), ('kworker/10:2-events', 1)]  gpu 2049/1249 MHz 61C 183W gtt 277M cpu 2763MHz 75C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                     98.1 +-  21.6  (n=2)
+                              drafts accepted 0.85
+  short  plus-ple-early           95.2 +-   4.4  (n=2)   vs base:  -2.9% +- 26.6%  -> no difference
+                              drafts accepted 0.82
+  short  plus-ple-early-cache-1g     94.8 +-  59.1  (n=2)   vs base:  -3.4% +- 38.2%  -> no difference
+                              drafts accepted 0.81
+  short  base-late                97.4 +-  11.4  (n=2)   vs base:  -0.7% +- 33.7%  -> no difference
+                              drafts accepted 0.84
+  long32k base                   2102.5 +-   nan  (n=1)
+  long32k plus-ple-early         2086.5 +-   nan  (n=1)   vs base:  -0.8% +-  nan%  -> no difference
+  long32k plus-ple-early-cache-1g   2085.7 +-   nan  (n=1)   vs base:  -0.8% +-  nan%  -> no difference
+  long32k base-late              2107.0 +-   nan  (n=1)   vs base:  +0.2% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  plus-ple-early       DIFFERENT text -> lossy or placement-dependent: quality gate
+  plus-ple-early-cache-1g DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short -0.7%  long32k +0.2%
+  plus-ple-early       short -2.6%  long32k -0.9%  -> drop
+  plus-ple-early-cache-1g short -3.1%  long32k -0.9%  -> drop
+SCREEN_DONE rc=0 prefill-min=1900

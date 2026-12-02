@@ -1,0 +1,115 @@
+{
+ "label": "synthetic followups (one conversation, follow-up turns reading 64 ... 3000 tokens, nothing between them)",
+ "arms": [
+  "base",
+  "plus-ple-early",
+  "plus-ple-early-cache-1g"
+ ],
+ "reps": 1,
+ "plan": [
+  {
+   "i": 0,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 0,
+   "first": true,
+   "target": 9000,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 1,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 1,
+   "first": false,
+   "target": 10574,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 2,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 2,
+   "first": false,
+   "target": 10676,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 3,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 3,
+   "first": false,
+   "target": 11226,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 4,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 4,
+   "first": false,
+   "target": 14264,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 5,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 5,
+   "first": false,
+   "target": 14430,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 6,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 6,
+   "first": false,
+   "target": 15492,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  },
+  {
+   "i": 7,
+   "kind": "agent",
+   "conv": "S",
+   "turn": 7,
+   "first": false,
+   "target": 15786,
+   "max_new": 32,
+   "thinking": false,
+   "transient": false,
+   "gap_s": 1.0,
+   "rec": null
+  }
+ ]
+}

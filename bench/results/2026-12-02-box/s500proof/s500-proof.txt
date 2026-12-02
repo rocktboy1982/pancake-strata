@@ -1,0 +1,2 @@
+     0 line(s)  /strata-q36: STRATA_Q36_REQUANT_DOWN=1: the routed down experts are rewritten at load/   <-- 0: INERT
+     0 line(s)  /strata-q36: prompt route census/   <-- 0: INERT

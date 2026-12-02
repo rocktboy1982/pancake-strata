@@ -1,0 +1,73 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-02T07:43:07 prev_run_s=NA gap_s=NA rd_sect=6370257060 wr_sect=11599800 io_ticks_ms=4004077 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=17083728 mlocked_kb=64 memavail_kb=59305224 nvme_temp_c=59 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 68.4 s (0.53 GiB/s; eof; waited 13.8 s for the arena)
+STARTLOAD 2026-12-02T07:44:38 loaded 33.02 GiB at 0.48 GiB/s rate=0.48
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base                 edit 65.7 edit 122.6 longdec32k 45.2/1615p 31408t  foreign CPU 2% [('kswapd0', 3), ('kworker/0:3-events', 1), ('migration/6', 0)]  gpu 2035/1249 MHz 58C 161W gtt 314M cpu 3039MHz 74C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE base: SLOW box state (cold 64K prefill 1615, pack load 0.48 GiB/s; limits 1900 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 144 s run
+STARTDIAG 2026-12-02T07:46:06 prev_run_s=144 gap_s=179 rd_sect=6454536292 wr_sect=11600736 io_ticks_ms=4087840 d_rd_sect=84279232 d_wr_sect=936 d_io_ticks_ms=83763 cached_kb=17102708 mlocked_kb=64 memavail_kb=59298608 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-02T07:46:56 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 37.3 s (0.98 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base                 edit 74.2 edit 119.6 longdec32k 57.3/2120p 31408t  foreign CPU 2% [('localsearch-3', 1), ('chrome', 1), ('python', 1)]  gpu 1944/1249 MHz 59C 154W gtt 314M cpu 2760MHz 74C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED base: first start prefill 1615 / load 0.48 GiB/s (paused 07:45:31), second start prefill 2120 / load 0.96 GiB/s
+STARTDIAG 2026-12-02T07:47:43 prev_run_s=92 gap_s=97 rd_sect=6538723172 wr_sect=11601176 io_ticks_ms=4120052 d_rd_sect=84186880 d_wr_sect=440 d_io_ticks_ms=32212 cached_kb=17120636 mlocked_kb=64 memavail_kb=59275172 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-02T07:48:33 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 37.2 s (0.98 GiB/s; stopped; waited 9.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-iq2xs-sctab     edit 74.3 edit 120.3 longdec32k 58.7/2117p 31408t  foreign CPU 3% [('kcompactd0', 4), ('localsearch-3', 3), ('kworker/u133:5-KFD IH', 1)]  gpu 2061/1249 MHz 60C 164W gtt 314M cpu 2791MHz 74C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-02T07:49:20 prev_run_s=92 gap_s=97 rd_sect=6622946316 wr_sect=11601784 io_ticks_ms=4152279 d_rd_sect=84223144 d_wr_sect=608 d_io_ticks_ms=32227 cached_kb=17197000 mlocked_kb=64 memavail_kb=59269288 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-02T07:50:11 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.30 38.2 s (0.95 GiB/s; stopped; waited 9.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-iq2xs-gupair    edit 74.4 edit 122.2 longdec32k 60.4/2119p 31408t  foreign CPU 3% [('chrome', 3), ('localsearch-3', 3), ('claude', 2)]  gpu 2060/1249 MHz 60C 166W gtt 314M cpu 2996MHz 74C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-02T07:50:57 prev_run_s=93 gap_s=98 rd_sect=6707189140 wr_sect=11602424 io_ticks_ms=4184748 d_rd_sect=84242824 d_wr_sect=640 d_io_ticks_ms=32469 cached_kb=17071852 mlocked_kb=64 memavail_kb=59273272 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-02T07:51:52 loaded 33.02 GiB at 0.85 GiB/s rate=0.85
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 42.2 s (0.86 GiB/s; stopped; waited 9.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-silu-vexp       edit 56.2 edit 107.3 longdec32k 53.0/1531p 31408t  foreign CPU 3% [('sshd-session', 12), ('sftp-server', 3), ('kswapd0', 2)]  gpu 2055/1249 MHz 59C 155W gtt 314M cpu 2724MHz 74C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE plus-silu-vexp: SLOW box state (cold 64K prefill 1531, pack load 0.85 GiB/s; limits 1900 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+STARTDIAG 2026-12-02T07:53:01 prev_run_s=109 gap_s=124 rd_sect=6791446188 wr_sect=11603016 io_ticks_ms=4235710 d_rd_sect=84257048 d_wr_sect=592 d_io_ticks_ms=50962 cached_kb=17400980 mlocked_kb=64 memavail_kb=59210824 nvme_temp_c=57 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-02T07:54:08 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 37.2 s (0.98 GiB/s; stopped; waited 25.4 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 plus-silu-vexp       edit 74.4 edit 121.0 longdec32k 59.0/2102p 31408t  foreign CPU 3% [('kcompactd0', 3), ('kworker/0:0-events', 1), ('kswapd0', 1)]  gpu 2060/1249 MHz 59C 166W gtt 314M cpu 2767MHz 75C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED plus-silu-vexp: first start prefill 1531 / load 0.85 GiB/s (paused 07:52:46), second start prefill 2102 / load 0.97 GiB/s
+STARTDIAG 2026-12-02T07:54:55 prev_run_s=109 gap_s=114 rd_sect=6875622316 wr_sect=12257416 io_ticks_ms=4281647 d_rd_sect=84176128 d_wr_sect=654400 d_io_ticks_ms=45937 cached_kb=17180168 mlocked_kb=64 memavail_kb=59275624 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-02T07:55:45 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.2 s (0.98 GiB/s; stopped; waited 9.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base-late            edit 75.0 edit 112.6 longdec32k 59.5/2118p 31408t  foreign CPU 3% [('kcompactd0', 3), ('kworker/17:0-mm_percpu_wq', 1), ('kworker/19:0-mm_percpu_wq', 1)]  gpu 2062/1249 MHz 59C 163W gtt 314M cpu 2760MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  edit   base                     94.2 +- 361.6  (n=2)
+                              drafts accepted 0.95
+  edit   plus-iq2xs-sctab         97.3 +- 292.3  (n=2)   vs base:  +3.3% +- 73.6%  -> no difference
+                              drafts accepted 0.93
+  edit   plus-iq2xs-gupair        98.3 +- 303.8  (n=2)   vs base:  +4.4% +- 61.4%  -> no difference
+                              drafts accepted 0.93
+  edit   plus-silu-vexp           81.8 +- 324.7  (n=2)   vs base: -13.2% +- 39.1%  -> no difference
+                              drafts accepted 0.94
+  edit   base-late                93.8 +- 238.9  (n=2)   vs base:  -0.4% +- 130.3%  -> no difference
+                              drafts accepted 0.94
+  longdec32k base                     45.2 +-   nan  (n=1)
+  longdec32k plus-iq2xs-sctab         58.7 +-   nan  (n=1)   vs base: +29.9% +-  nan%  -> no difference
+  longdec32k plus-iq2xs-gupair        60.4 +-   nan  (n=1)   vs base: +33.6% +-  nan%  -> no difference
+  longdec32k plus-silu-vexp           53.0 +-   nan  (n=1)   vs base: +17.3% +-  nan%  -> no difference
+  longdec32k base-late                59.5 +-   nan  (n=1)   vs base: +31.6% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  plus-iq2xs-sctab     identical on every case -> exact
+  plus-iq2xs-gupair    identical on every case -> exact
+  plus-silu-vexp       identical on every case -> exact
+  base-late            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): edit -0.4%  longdec32k +31.6%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  plus-iq2xs-sctab     edit +3.5%  longdec32k +12.1%  -> PROMOTE to confirm
+  plus-iq2xs-gupair    edit +4.6%  longdec32k +15.4%  -> PROMOTE to confirm
+  plus-silu-vexp       edit -13.0%  longdec32k +1.2%  -> drop
+SCREEN_DONE rc=0 prefill-min=1900

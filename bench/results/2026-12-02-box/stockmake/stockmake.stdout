@@ -1,0 +1,7 @@
+stock_make: start 2026-12-02 13:45:36
+stock_make: bundle ref refs/remotes/origin/stock = 81a2f09c4e4484f25e540592587a78e391e65b46 (tree 4fb29329791c6efa1fd016ec00cbe9ade9bcd42c)
+stock_make: build 2026-12-02 13:45:46
+BUILD_RC=0
+-rwxrwxr-x+ 1 dan dan 39114832 Dec  2 13:47 /home/dan/clone-of-d/pancake-box/leads-test/build-stock/strata
+414d633c016c23c3c98d2410a0cfd46f860c51cab87193446c8b3f322bac0d67  /home/dan/clone-of-d/pancake-box/leads-test/build-stock/strata
+stock_make: done 2026-12-02 13:47:50 OK

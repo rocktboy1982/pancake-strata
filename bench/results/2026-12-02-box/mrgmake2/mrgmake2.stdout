@@ -1,0 +1,6 @@
+847ff9efba [Fix] three merged-dev ctest failures on the box (test harness / test-hook gaps, no engine default change)
+build start 10:19:31
+BUILD_RC=0
+mrgmake2 rc=0 duration 4 s (end 10:19:35)
+failed targets: 0
+-rwxrwxr-x+ 1 dan dan 47421056 2026-12-02_10:19:34 /home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata

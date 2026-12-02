@@ -1,0 +1,28 @@
+ctest rc=8
+99% tests passed, 6 tests failed out of 420
+11
+conversation_snapshot_test_ckpt_async ........***Failed    1.54 sec
+native_grouped_parity ........................***Failed    4.76 sec
+ple_parity ...................................***Failed    0.02 sec
+conversation_copy_streams_test ...............***Failed    0.09 sec
+pool_tasks_test ..............................Subprocess aborted***Exception:  61.84 sec
+hip_prefill_fused_iq_q6k .....................***Failed    0.33 sec
+	154 - conversation_snapshot_test_ckpt_async (Failed)
+	202 - native_grouped_parity (Failed)
+	243 - ple_parity (Failed)
+	257 - conversation_copy_streams_test (Failed)
+	356 - hip_prefill_fused_iq_q6k (Failed)
+prompt_tail: 1 passed, 0 not passed
+swap_budget: 1 passed, 0 not passed
+message_cut: 1 passed, 0 not passed
+cache_diverge: 1 passed, 0 not passed
+defer_: 2 passed, 0 not passed
+iq_avx2: 2 passed, 0 not passed
+prefill_restore: 1 passed, 0 not passed
+arch_defaults: 1 passed, 0 not passed
+pool_static: 1 passed, 0 not passed
+accept_ctl: 1 passed, 0 not passed
+spec_adapt: 1 passed, 0 not passed
+qsa_: 13 passed, 0 not passed
+native_moe: 2 passed, 0 not passed
+DEVCTEST_DONE

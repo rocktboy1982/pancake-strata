@@ -1,0 +1,1 @@
+7b1fb53e20 [Bench] dflash2_small_bench: valid codebook ids for the select row (the topk row left vocabulary ids in tok: select read past the 1000-row codebook, illegal memory access); line-buffered stdout

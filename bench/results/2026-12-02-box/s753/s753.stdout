@@ -1,0 +1,110 @@
+replay plan: synthetic followups (one conversation, follow-up turns reading 64 ... 3000 tokens, nothing between them)
+  8 requests: 8 agent turns, 0 side requests (0 decodes, 0 prefill probes, 0 of them repeat an earlier text); token counts: estimate, ~3.2 characters per token (FileNotFoundError: [Errno 2] No such file or directory: '<STRATA_DATA>/packs/iq2_xs/tokenizer/vocab.json')
+  conversation S: 8 turns, 9,000 -> 15,786 tokens
+  prompt tokens sent: 101,448 (agent 101,448, side 0); output cap total 256
+  sizing check (estimate, placeholder replies): max |built - recorded| = 2 tokens over 8 requests (0.0 s)
+
+    #   gap   kind   conv turn  prompt  built  max_new think  rec.reused rec.prompt_s rec.wall_s  note
+    0   1.0 agent     S    0    9000   9001      32 off          -          -          -  new conversation (cold)
+    1   1.0 agent     S    1   10574  10574      32 off          -          -          -  
+    2   1.0 agent     S    2   10676  10676      32 off          -          -          -  
+    3   1.0 agent     S    3   11226  11226      32 off          -          -          -  
+    4   1.0 agent     S    4   14264  14263      32 off          -          -          -  
+    5   1.0 agent     S    5   14430  14430      32 off          -          -          -  
+    6   1.0 agent     S    6   15492  15490      32 off          -          -          -  
+    7   1.0 agent     S    7   15786  15786      32 off          -          -          -  
+
+  expected per arm (model: cold 0.41 ms/token >= 8K, 0.64 below, 90-110 tok/s decode): every agent turn warm 1.8 min, every interleaved agent turn cold 1.8 min (prompt time 9 vs 9 s; gaps 8 s, server start ~90 s)
+  expected total: 3 arm(s) x 1 rep(s) ~ 5 min (upper estimate)
+
+rep 0 arm base (attempt 0)
+STARTDIAG 2026-12-02T05:12:27 prev_run_s=NA gap_s=NA rd_sect=625753596 wr_sect=11033704 io_ticks_ms=439773 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=17234680 mlocked_kb=64 memavail_kb=59351372 nvme_temp_c=56 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-02T05:13:50 loaded 33.02 GiB at 0.49 GiB/s rate=0.49
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 70.8 s (0.51 GiB/s; stopped; waited 9.1 s for the arena)
+  token count: the server counts +162 vs the local count (thinking off); corrected from here on
+  conversation cache: 5888 MiB / 4 slots (auto)
+  [  1/8] agent    S#0    9163 tok (plan   9000) reused      0 prompt   6.5 s ttft   7.4 s decode  51.9 tok/s wall   8.0 s []
+  [  2/8] agent    S#1   10857 tok (plan  10574) reused   9194 prompt   1.9 s ttft   1.9 s decode 124.3 tok/s wall   2.2 s []
+  [  3/8] agent    S#2   10906 tok (plan  10676) reused  10888 prompt   0.2 s ttft   0.2 s decode  65.6 tok/s wall   0.3 s []
+  [  4/8] agent    S#3   11219 tok (plan  11226) reused  10909 prompt   0.9 s ttft   0.9 s decode  55.3 tok/s wall   1.0 s []
+  [  5/8] agent    S#4   14191 tok (plan  14264) reused  11222 prompt   2.8 s ttft   2.9 s decode  54.1 tok/s wall   2.9 s []
+  [  6/8] agent    S#5   14400 tok (plan  14430) reused  14194 prompt   0.8 s ttft   0.8 s decode  63.5 tok/s wall   0.9 s []
+  [  7/8] agent    S#6   15417 tok (plan  15492) reused  14403 prompt   2.7 s ttft   2.8 s decode  53.1 tok/s wall   2.8 s []
+  [  8/8] agent    S#7   15734 tok (plan  15786) reused  15420 prompt   1.2 s ttft   1.2 s decode  55.2 tok/s wall   2.3 s []
+  PROOF base:    8 engine log line(s) match /strata timeline: engine req=\d+/
+  PROOF base:    7 engine log line(s) match /strata prefill timing: host: chunk setup/
+rep 0 base: prompt 17.1 s (agent 17.1), turn 20.4 s, cold re-reads 0 (0.0 s), min avail 17.54 GiB, peak RSS 39.17 GiB, foreign CPU 2%
+
+rep 0 arm plus-ple-early (attempt 0)
+STARTDIAG 2026-12-02T05:14:29 prev_run_s=116 gap_s=122 rd_sect=708764212 wr_sect=11035824 io_ticks_ms=505667 d_rd_sect=83010616 d_wr_sect=2120 d_io_ticks_ms=65894 cached_kb=17111136 mlocked_kb=64 memavail_kb=59348892 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 78.1 s (0.47 GiB/s; eof; waited 12.9 s for the arena)
+STARTLOAD 2026-12-02T05:16:08 loaded 33.02 GiB at 0.42 GiB/s rate=0.42
+  token count: the server counts +162 vs the local count (thinking off); corrected from here on
+  conversation cache: 5888 MiB / 4 slots (auto)
+  [  1/8] agent    S#0    9163 tok (plan   9000) reused      0 prompt   7.8 s ttft   7.9 s decode  58.1 tok/s wall   8.4 s []
+  [  2/8] agent    S#1   10857 tok (plan  10574) reused   9194 prompt   2.9 s ttft   2.9 s decode  46.4 tok/s wall   3.6 s []
+  [  3/8] agent    S#2   10906 tok (plan  10676) reused  10888 prompt   0.2 s ttft   0.2 s decode  70.1 tok/s wall   0.3 s []
+  [  4/8] agent    S#3   11219 tok (plan  11226) reused  10909 prompt   1.4 s ttft   1.5 s decode  56.4 tok/s wall   1.5 s []
+  [  5/8] agent    S#4   14191 tok (plan  14264) reused  11222 prompt   2.9 s ttft   2.9 s decode  39.3 tok/s wall   3.0 s []
+  [  6/8] agent    S#5   14400 tok (plan  14430) reused  14194 prompt   0.8 s ttft   0.8 s decode  59.9 tok/s wall   0.9 s []
+  [  7/8] agent    S#6   15417 tok (plan  15492) reused  14403 prompt   1.7 s ttft   1.8 s decode  57.5 tok/s wall   1.8 s []
+  [  8/8] agent    S#7   15734 tok (plan  15786) reused  15420 prompt   0.9 s ttft   0.9 s decode  53.8 tok/s wall   1.0 s []
+  PROOF plus-ple-early:    7 engine log line(s) match /STRATA_PLE_EARLY: the PLE rows of \d+ read tokens/
+  PROOF plus-ple-early:    8 engine log line(s) match /strata timeline: engine req=\d+/
+rep 0 plus-ple-early: prompt 18.7 s (agent 18.7), turn 20.4 s, cold re-reads 0 (0.0 s), min avail 17.52 GiB, peak RSS 39.16 GiB, foreign CPU 2%
+
+rep 0 arm plus-ple-early-cache-1g (attempt 0)
+STARTDIAG 2026-12-02T05:16:45 prev_run_s=130 gap_s=135 rd_sect=791767724 wr_sect=11036512 io_ticks_ms=587384 d_rd_sect=83003512 d_wr_sect=688 d_io_ticks_ms=81717 cached_kb=17139716 mlocked_kb=64 memavail_kb=59321156 nvme_temp_c=57 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 73.4 s (0.50 GiB/s; eof; waited 13.7 s for the arena)
+STARTLOAD 2026-12-02T05:18:20 loaded 33.02 GiB at 0.45 GiB/s rate=0.45
+  token count: the server counts +162 vs the local count (thinking off); corrected from here on
+  conversation cache: 5632 MiB / 4 slots (auto)
+  [  1/8] agent    S#0    9163 tok (plan   9000) reused      0 prompt   7.9 s ttft   7.9 s decode  58.6 tok/s wall   8.4 s []
+  [  2/8] agent    S#1   10857 tok (plan  10574) reused   9194 prompt   2.9 s ttft   2.9 s decode 119.6 tok/s wall   3.1 s []
+  [  3/8] agent    S#2   10906 tok (plan  10676) reused  10888 prompt   0.2 s ttft   0.2 s decode  89.3 tok/s wall   0.2 s []
+  [  4/8] agent    S#3   11219 tok (plan  11226) reused  10909 prompt   0.9 s ttft   1.0 s decode  79.8 tok/s wall   1.0 s []
+  [  5/8] agent    S#4   14191 tok (plan  14264) reused  11222 prompt   2.9 s ttft   3.0 s decode  53.5 tok/s wall   3.0 s []
+  [  6/8] agent    S#5   14400 tok (plan  14430) reused  14194 prompt   0.8 s ttft   0.8 s decode  60.0 tok/s wall   0.8 s []
+  [  7/8] agent    S#6   15417 tok (plan  15492) reused  14403 prompt   1.7 s ttft   1.7 s decode  57.1 tok/s wall   1.8 s []
+  [  8/8] agent    S#7   15734 tok (plan  15786) reused  15420 prompt   1.2 s ttft   1.2 s decode  52.2 tok/s wall   1.3 s []
+  PROOF plus-ple-early-cache-1g:    7 engine log line(s) match /STRATA_PLE_EARLY: the PLE rows of \d+ read tokens/
+  PROOF plus-ple-early-cache-1g:    8 engine log line(s) match /strata timeline: engine req=\d+/
+rep 0 plus-ple-early-cache-1g: prompt 18.4 s (agent 18.4), turn 19.7 s, cold re-reads 0 (0.0 s), min avail 16.61 GiB, peak RSS 39.97 GiB, foreign CPU 3%  NOISY
+
+rep 0 arm plus-ple-early-cache-1g (attempt 1)
+STARTDIAG 2026-12-02T05:18:57 prev_run_s=127 gap_s=132 rd_sect=874864436 wr_sect=11037088 io_ticks_ms=664145 d_rd_sect=83096712 d_wr_sect=576 d_io_ticks_ms=76761 cached_kb=16220100 mlocked_kb=64 memavail_kb=59309900 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-02T05:19:48 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.34 37.8 s (0.96 GiB/s; stopped; waited 9.4 s for the arena)
+  token count: the server counts +162 vs the local count (thinking off); corrected from here on
+  conversation cache: 5632 MiB / 4 slots (auto)
+  [  1/8] agent    S#0    9163 tok (plan   9000) reused      0 prompt   5.7 s ttft   5.7 s decode  58.7 tok/s wall   6.3 s []
+  [  2/8] agent    S#1   10857 tok (plan  10574) reused   9194 prompt   2.0 s ttft   2.0 s decode 120.3 tok/s wall   2.3 s []
+  [  3/8] agent    S#2   10906 tok (plan  10676) reused  10888 prompt   0.2 s ttft   0.2 s decode  69.6 tok/s wall   0.3 s []
+  [  4/8] agent    S#3   11219 tok (plan  11226) reused  10909 prompt   0.9 s ttft   0.9 s decode  58.6 tok/s wall   1.0 s []
+  [  5/8] agent    S#4   14191 tok (plan  14264) reused  11222 prompt   2.9 s ttft   2.9 s decode  54.3 tok/s wall   3.0 s []
+  [  6/8] agent    S#5   14400 tok (plan  14430) reused  14194 prompt   0.8 s ttft   0.8 s decode  63.0 tok/s wall   0.9 s []
+  [  7/8] agent    S#6   15417 tok (plan  15492) reused  14403 prompt   1.6 s ttft   1.6 s decode  61.1 tok/s wall   1.7 s []
+  [  8/8] agent    S#7   15734 tok (plan  15786) reused  15420 prompt   0.9 s ttft   1.0 s decode  56.3 tok/s wall   1.0 s []
+  PROOF plus-ple-early-cache-1g:    7 engine log line(s) match /STRATA_PLE_EARLY: the PLE rows of \d+ read tokens/
+  PROOF plus-ple-early-cache-1g:    8 engine log line(s) match /strata timeline: engine req=\d+/
+rep 0 plus-ple-early-cache-1g: prompt 15.0 s (agent 15.0), turn 16.3 s, cold re-reads 0 (0.0 s), min avail 16.69 GiB, peak RSS 39.97 GiB, foreign CPU 3%  NOISY
+
+per arm run (prompt time = the server's prompt_ms, restores included)
+  arm                    rep prompt_s  agent_s  side_s  turn_s  cold re-reads (s)  first(s)   parked/restored  skip-park  min avail GiB  peak RSS GiB  budget
+  base                     0     17.1     17.1     0.0    20.4    0 (   0.0)   1 (6.5)      0/0             0         17.5          39.2   5888 MiB / 4 slots (auto)
+  plus-ple-early           0     18.7     18.7     0.0    20.4    0 (   0.0)   1 (7.8)      0/0             0         17.5          39.2   5888 MiB / 4 slots (auto)
+  plus-ple-early-cache-1g   0     15.0     15.0     0.0    16.3    0 (   0.0)   1 (5.7)      0/0             0         16.7          40.0   5632 MiB / 4 slots (auto)  NOISY
+
+verdict vs base (total prompt time; paired by rep, 95% interval when reps >= 2)
+  plus-ple-early            +1.5 s ( +8.9%) prompt time, turn time +0.0 s, cold re-reads 0 vs 0  (one rep: deltas only)
+  plus-ple-early-cache-1g    -2.2 s (-12.6%) prompt time, turn time -4.1 s, cold re-reads 0 vs 0  (one rep: deltas only)
+PROOF base rep 0: 8 line(s) /strata timeline: engine req=\d+/
+PROOF base rep 0: 7 line(s) /strata prefill timing: host: chunk setup/
+PROOF plus-ple-early rep 0: 7 line(s) /STRATA_PLE_EARLY: the PLE rows of \d+ read tokens/
+PROOF plus-ple-early rep 0: 8 line(s) /strata timeline: engine req=\d+/
+PROOF plus-ple-early-cache-1g rep 0: 7 line(s) /STRATA_PLE_EARLY: the PLE rows of \d+ read tokens/
+PROOF plus-ple-early-cache-1g rep 0: 8 line(s) /strata timeline: engine req=\d+/
+REPLAY_DONE rc=0

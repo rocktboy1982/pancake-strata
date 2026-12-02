@@ -1,0 +1,7 @@
+bench build rc=0
+binary: /home/dan/clone-of-d/pancake-box/leads-test/build-pos/dflash2_small_bench
+bench run rc=134
+dflash2 kernel select: an illegal memory access was encountered
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  dflash2 kernel select: an illegal memory access was encountered
+Aborted (core dumped)

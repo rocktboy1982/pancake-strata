@@ -1,0 +1,6 @@
+d5d28469ed [Build] add bfla.cu to the strata_kernels source list
+build start 09:30:26
+BUILD_RC=0
+mrgmake rc=0 duration 4 s (end 09:30:30)
+failed targets: 0
+-rwxrwxr-x+ 1 dan dan 47420160 2026-12-02_09:30:29 /home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata
