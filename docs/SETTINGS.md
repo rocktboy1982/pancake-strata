@@ -10,13 +10,15 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (528)
+## Switches you can turn on (536)
 
 Off unless you set them. The last column says where each one is described.
 
 | Setting | Value | Applies to | Described in |
 |---|---|---|---|
 | `STRATA_ADAPT_FETCH_MIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `STRATA_ADAPT_IDLE_COPY` | on / off | NVIDIA and AMD | - |
+| `STRATA_ADAPT_IDLE_COPY_KB` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_OVERLAP` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_ADAPT_PERSIST` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SWAPS_AUTO` | text | NVIDIA and AMD | - |
@@ -141,6 +143,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HEAD_WIDE` | on / off | NVIDIA and AMD | - |
 | `STRATA_HEAD_WIDE_GRID` | number | NVIDIA and AMD | - |
 | `STRATA_HEAD_WIDE_V` | number | NVIDIA and AMD | - |
+| `STRATA_HIDDEN_DUMP` | text | NVIDIA and AMD | - |
 | `STRATA_HIPBLASLT_DESC_CACHE` | text | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC_COUNT` | number | AMD | - |
@@ -323,6 +326,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_MMVQ_IL_89` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_MMVQ_IL_PF` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md) |
 | `STRATA_MMVQ_IL_ROWS` | on / off | NVIDIA and AMD | [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md) |
+| `STRATA_MMVQ_WAVE_ROWS` | text | NVIDIA and AMD | - |
 | `STRATA_MMVQ_WIDE_32` | number | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_MSG_CKPT_TAIL` | text | NVIDIA and AMD | - |
 | `STRATA_MTP_KEEP` | on / off | NVIDIA and AMD | [MULTI_GPU.md](MULTI_GPU.md) |
@@ -466,6 +470,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ROCBLAS_VERBOSE` | text | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-05-rdna2-rocblas-table/README.md) |
 | `STRATA_ROUTE_PER_TOKEN` | on / off | NVIDIA and AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_ROUTE_PRIOR` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.0.md](release-notes-0.2.0.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
+| `STRATA_ROUTE_PRIOR_MARKS` | text | NVIDIA and AMD | - |
 | `STRATA_ROUTE_PUBLISH` | on / off | NVIDIA and AMD | - |
 | `STRATA_ROUTE_RESIDENT` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_ROUTE_RESIDENT_MTP` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -479,6 +484,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SELECT_TWO_PASS_MIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_SESSION_STREAMED` | on / off | NVIDIA and AMD | - |
 | `STRATA_SESSION_TWO_PASS` | on / off | NVIDIA and AMD | - |
+| `STRATA_SHADOW_MISS` | text | NVIDIA and AMD | - |
+| `STRATA_SHADOW_MISS_W` | number | NVIDIA and AMD | - |
 | `STRATA_SKIP_UNUSED_ACTQ` | on / off | NVIDIA and AMD | - |
 | `STRATA_SM120_PERF` | on / off | NVIDIA | [DETAILS.md](DETAILS.md) |
 | `STRATA_SM121_PERF` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [DGX_SPARK_LINUX.md](DGX_SPARK_LINUX.md) |
@@ -516,6 +523,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SYCL_GEMM_STAGE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_SYCL_NO_XMX` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_TEST_BELL_SLEEP_US` | number | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
+| `STRATA_THINK_PROBE` | text | NVIDIA and AMD | - |
 | `STRATA_TIER_REWARM` | number | NVIDIA and AMD | - |
 | `STRATA_TIER_REWARM_MAX` | number | NVIDIA and AMD | - |
 | `STRATA_TIER_REWARM_MIN` | number | NVIDIA and AMD | - |

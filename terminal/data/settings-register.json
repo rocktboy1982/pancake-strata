@@ -547,6 +547,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_IDLE_COPY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15492,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1, needs STRATA_ADAPT_OVERLAP=1 (MOD_PLAN.md section 6 item 6, old commit ad3fadade; untested as a clean arm: T-613 once ended a first request with copies that never landed, T-647 / T-648 did not reproduce it; stage s_untested_c_idlecopy): the adaptive round's H2D swap copies are queued and issued in the window's CPU-idle phases. Same bytes, slots, order.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_IDLE_COPY_KB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15494,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "4096",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "number, default 4096 (untested): bytes a CPU-idle phase issues under STRATA_ADAPT_IDLE_COPY; sub-knob (spec 114b ran it at 1048576 KiB: void, order effect, T-647).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ADAPT_JOB_CPU",
    "backends": [
     "cuda-hip",
@@ -15636,6 +15692,46 @@
    "status": "opt-in",
    "owner": "",
    "note": "number (untested): kernel variant override of STRATA_HEAD_WIDE (head_wide.cu); sub-knob of STRATA_HEAD_WIDE.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIDDEN_DUMP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8514,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8514,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8517,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "dir[,every=N], off unless set (MOD_PLAN Phase 16 A19, old commit 96182311d; untested: spec 176 ran a dump that did nothing, T-641; stage s_untested_c_thinkprobe): the head's input at the thinking's check points written one file per request, serial serve loop only. Exact.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -32431,6 +32527,34 @@
    "status": "research",
    "owner": "kernels/mmvq_multi_parity.cpp",
    "note": "[reviewed] Test control for multi_exact parity; test-only. [code comment (gfx906 wave64)]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_MMVQ_WAVE_ROWS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/native_mmvq.cu",
+     "line": 2570,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 or a table spec (phoenixclyde/Strata 5a76830ebd, old commit ca9f8d8bb; untested, no arm ran it; stage s_untested_c_waverows): per-shape rows-per-wave table of the wave64 native_mmvq_wave_kernel; acts only in a gfx906 build. Bitwise.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -49985,6 +50109,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ROUTE_PRIOR_MARKS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8565,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "ids, optional (MOD_PLAN F13, route_prior_scope.hpp): the think-open / think-close token ids the A19 think probe reads; sub-knob of STRATA_HIDDEN_DUMP / STRATA_THINK_PROBE here (the route prior itself is not ported).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ROUTE_PROJ_PER_TOKEN",
    "backends": [
     "cuda-hip",
@@ -51628,6 +51780,62 @@
    "status": "opt-in",
    "owner": "",
    "note": "off unless 1, implies STRATA_SESSION_STREAMED (ElXreno/Strata 7efef35d0d, old commit c56e9138e; untested, stage s_untested_c_session): session save and restore also stream the running state and the checkpoints; the save preflight asks for less host memory. Same file format and bytes.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SHADOW_MISS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5540,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "path of a shadow GGUF, off unless set (LEADS.md A27, old commit 4acc14d84; LOSSY, untested: no arm ran it; stage s_untested_c_shadow): CPU misses read their gate/up rows from the IQ1_M shadow written by strata_shadow_pack; down rows from the model.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SHADOW_MISS_W",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5542,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "share in (0, 1) (untested): the old router-weight gate of STRATA_SHADOW_MISS; needs the weight sink of STRATA_MISS_SKIP_W, absent here: setting it leaves the shadow off with a log line.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -57666,6 +57874,46 @@
    "status": "default",
    "owner": "core",
    "note": "[auto] tunable with a built-in default 2000 (src/core/session.cpp:935)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_THINK_PROBE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8515,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8515,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 8520,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "weights,threshold[,k=K][,min=M], off unless set (MOD_PLAN Phase 16 A19, old commit 96182311d; LOSSY, untested; stage s_untested_c_thinkprobe): scores a linear probe on the head input at the thinking's check points and prints the engine's TPROBE line; the server's soft close is not ported (needs the rumination machinery).",
    "retire_after": "",
    "retired_in": ""
   },
