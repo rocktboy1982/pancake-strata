@@ -1,0 +1,106 @@
+From 0e0aacd32d200323c1e9a48d374eb188a0f68f38 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:08:16 +0200
+Subject: [PATCH] [Engine] response_format top-level schema (llama.cpp #28697):
+ STRATA_RF_TOPLEVEL_SCHEMA (opt-in)
+
+serve: {type: json_object|json_schema, schema: {...}} read as the OpenAI
+json_schema shape when set. Unset: unchanged. Unit test added (test file
+needs jinja2 to import; function checked directly). LEADS.md A4.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ serve/server.py          |  4 +++-
+ serve/structured.py      | 22 ++++++++++++++++++++++
+ serve/test_structured.py | 22 ++++++++++++++++++++++
+ 3 files changed, 47 insertions(+), 1 deletion(-)
+
+diff --git a/serve/server.py b/serve/server.py
+index 58d9ed41c..1ca411223 100644
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -93,7 +93,7 @@ from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
+ from serve import rumination  # noqa: E402  (pancake item 34: 5-gram repetition rate in the thinking)
+ from serve import context_dedup  # noqa: E402  (ported from ContextPilot, Apache-2.0; lossy opt-in)
+ from serve import lifeline  # noqa: E402
+-from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
++from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json, normalize_response_format  # noqa: E402
+ from serve import responses as responses_api  # noqa: E402
+ from serve.responses import ResponsesError, error_body as responses_error_body  # noqa: E402
+ from serve import images as images_api  # noqa: E402
+@@ -9844,6 +9844,8 @@ def make_handler(svc: Service):
+             if tool_choice_of(req.get("tool_choice"))[0] == "none":   # as the Responses route: no tools are offered
+                 tools = None
+             force = svc.force_text(forced_call(req.get("tool_choice"), tools))      # a bad value is a 400 before anything is sent
++            if "response_format" in req:   # STRATA_RF_TOPLEVEL_SCHEMA (serve/structured.py); unset: the same object
++                req["response_format"] = normalize_response_format(req.get("response_format"))
+             messages, validator = prepare_format(req.get("response_format"), messages)
+             if validator is not None and (tools or req.get("strata_mcp")):
+                 raise ValueError("structured response_format with tools/MCP is not supported")
+diff --git a/serve/structured.py b/serve/structured.py
+index 1809a0c35..933c99a99 100644
+--- a/serve/structured.py
++++ b/serve/structured.py
+@@ -8,8 +8,30 @@ json_schema is checked against its schema when the package is installed - withou
+ JSON object, and the server says so once.
+ """
+ import json
++import os
+ import threading
+ 
++# STRATA_RF_TOPLEVEL_SCHEMA=1 (opt-in, read once at import; llama.cpp PR #28697, LEADS.md A4): a response_format that
++# carries its schema at the top level ({"type": "json_object", "schema": {...}} or {"type": "json_schema",
++# "schema": {...}}, the llama.cpp server's shape) is read as the OpenAI shape {"type": "json_schema", "json_schema":
++# {"name": "response", "schema": {...}}}.  Unset: such a request is handled exactly as before.
++_RF_TOPLEVEL = os.environ.get("STRATA_RF_TOPLEVEL_SCHEMA", "") == "1"
++
++
++def normalize_response_format(response_format, enabled=None):
++    """The OpenAI shape of a llama.cpp-style top-level-schema response_format (see _RF_TOPLEVEL); anything else as is."""
++    if not (_RF_TOPLEVEL if enabled is None else enabled):
++        return response_format
++    if not isinstance(response_format, dict) or response_format.get("type") not in ("json_object", "json_schema"):
++        return response_format
++    schema = response_format.get("schema")
++    if not isinstance(schema, dict) or isinstance(response_format.get("json_schema"), dict):
++        return response_format
++    spec = {"name": "response", "schema": schema}
++    if isinstance(response_format.get("strict"), bool):
++        spec["strict"] = response_format["strict"]
++    return {"type": "json_schema", "json_schema": spec}
++
+ 
+ class StructuredOutputError(RuntimeError):
+     pass
+diff --git a/serve/test_structured.py b/serve/test_structured.py
+index f0e2c74ae..5d6028dde 100644
+--- a/serve/test_structured.py
++++ b/serve/test_structured.py
+@@ -245,5 +245,27 @@ class Structured(unittest.TestCase):
+         self.assertEqual(r.returncode, 0)
+ 
+ 
++class TopLevelSchema(unittest.TestCase):
++    """STRATA_RF_TOPLEVEL_SCHEMA (llama.cpp #28697): the top-level-schema shape, off by default."""
++
++    SCHEMA = {"type": "object", "properties": {"a": {"type": "integer"}}}
++
++    def test_off_is_unchanged(self):
++        rf = {"type": "json_object", "schema": self.SCHEMA}
++        self.assertIs(structured.normalize_response_format(rf, enabled=False), rf)
++
++    def test_on_maps_json_object_and_json_schema(self):
++        for kind in ("json_object", "json_schema"):
++            out = structured.normalize_response_format({"type": kind, "schema": self.SCHEMA, "strict": True}, enabled=True)
++            self.assertEqual(out, {"type": "json_schema",
++                                   "json_schema": {"name": "response", "schema": self.SCHEMA, "strict": True}})
++
++    def test_on_keeps_openai_shape_and_text(self):
++        rf = {"type": "json_schema", "json_schema": {"name": "x", "schema": self.SCHEMA}}
++        self.assertIs(structured.normalize_response_format(rf, enabled=True), rf)
++        self.assertEqual(structured.normalize_response_format({"type": "text"}, enabled=True), {"type": "text"})
++        self.assertIsNone(structured.normalize_response_format(None, enabled=True))
++
++
+ if __name__ == "__main__":
+     unittest.main()

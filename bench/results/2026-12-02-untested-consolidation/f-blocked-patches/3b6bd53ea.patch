@@ -1,0 +1,149 @@
+From 3b6bd53eae596e60eb3cb6dedf3f42d8dd4fb7af Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:07:11 +0200
+Subject: [PATCH] [Engine] rdna3 88686782 CPU-share timing line + 7df6538d
+ split-shard slim GGUF (diagnostic/tool)
+
+STRATA_PREFILL_TIMING now prints the CPU share's thread time and the
+host's wait for it (nicejunjie/Strata-rdna3 88686782); no new switch,
+nothing outside the timing line reads the sums.  tools/nvfp4_local_pack.py
+slim takes --gguf repeated for every shard of a split GGUF and writes
+each under its own name with split.tensors.count set to the new total
+(rdna3 7df6538d); one --gguf writes the same file as before.  LEADS.md row
+'rdna3 88686782/877bf971/7df6538d'.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/prefill/prefill.cpp   | 14 +++++++++
+ tools/nvfp4_local_pack.py | 66 ++++++++++++++++++++++++---------------
+ 2 files changed, 54 insertions(+), 26 deletions(-)
+
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index 7aad62178..ca4613970 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -1321,6 +1321,10 @@ struct Prefill::Impl {
+     cudaEvent_t cpu_ev[2] = {};   // the GPU's expert work of the last CPU-sharing layer, read once the stream is done
+     bool cpu_pend = false;
+     double pend_cpu_ms = 0;
++    // STRATA_PREFILL_TIMING (nicejunjie/Strata-rdna3 88686782): the CPU share's thread time and the host's wait for it,
++    // summed over a prompt and printed with the timing lines (diagnostic only; nothing else reads them)
++    double cs_cpu_ms = 0, cs_wait_ms = 0;
++    int64_t cs_rows = 0;
+     int64_t pend_n_cpu = 0, pend_n_gpu = 0;
+     // ... and whether sharing pays at all (auto): an eligible layer's wall time per non-resident expert, from before
+     // its routing sync to its combine (CUDA events, two sets: a layer's start is recorded before the last one's is
+@@ -7000,7 +7004,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                     pt.mark(kPfCombine, cs);
+                     if (cpu_fut.valid()) {   // set_cpu_pool: the CPU's rows into Dm's tail, row_sd 1 (s_down is in them)
+                         if (cpu_share_env() < 0.0) cudaEventRecord(m.cpu_ev[1], m.cs);   // after the GPU's expert work
++                        const auto tcs_w0 = Clock::now();   // STRATA_PREFILL_TIMING (rdna3 88686782): the host's wait
+                         if (!cpu_fut.get()) { err = "prefill: a CPU expert has no blob"; return false; }
++                        m.cs_wait_ms += ms_since(tcs_w0);
++                        m.cs_cpu_ms += cpu_ms;
++                        m.cs_rows += rows_cpu;
+                         if (cpu_share_env() < 0.0 && n_stream > n_cpu) {
+                             m.cpu_pend = true;
+                             m.pend_cpu_ms = cpu_ms;
+@@ -7356,6 +7364,12 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+         std::fprintf(stderr, "strata prefill timing: host: chunk setup (PLE rows, the expert stream plan) %.0f ms, "
+                              "waiting for each chunk %.0f ms, after each chunk (the draft layer, progress) %.0f ms, "
+                              "PLE %.0f ms\n", host_setup_ms, host_sync_ms, host_chunk_ms, stats_.ms_ple);
++        if (m.cs_rows > 0) {   // rdna3 88686782: the CPU share's thread time against the host's wait for it
++            std::fprintf(stderr, "strata prefill timing: CPU share: %lld rows, CPU thread %.0f ms, the host waited %.0f ms for it
++",
++                         (long long) m.cs_rows, m.cs_cpu_ms, m.cs_wait_ms);
++            m.cs_rows = 0; m.cs_cpu_ms = m.cs_wait_ms = 0;
++        }
+         if (m.pf_n > 0 || stats_.pf_issued > 0)   // STRATA_PF_AHEAD (0xluk 896481c943): never printed unless it is on
+             std::fprintf(stderr, "strata prefill timing: STRATA_PF_AHEAD pool %d slots (%.0f MiB of the loan): %lld experts "
+                                  "copied ahead so far, %lld read from the pool (%.1f%%)\n", m.pf_n,
+diff --git a/tools/nvfp4_local_pack.py b/tools/nvfp4_local_pack.py
+index a9752e4a0..e639de037 100644
+--- a/tools/nvfp4_local_pack.py
++++ b/tools/nvfp4_local_pack.py
+@@ -451,36 +451,50 @@ def cmd_mtp(a) -> int:
+ # ------------------------------------------------------------------------------------------------------ the slim GGUF
+ def cmd_slim(a) -> int:
+     """Copy a converted GGUF without its routed experts (and their .scale / .input_scale tensors): the file the engine
+-    reads the dense weights from (--native / --native-dense-gguf), ~9 GB instead of ~74 GB, once experts.bin is cut."""
++    reads the dense weights from (--native / --native-dense-gguf), ~9 GB instead of ~74 GB, once experts.bin is cut.
++    Split GGUFs (nicejunjie/Strata-rdna3 7df6538d): every shard (--gguf repeated, in order) is written to --out (a directory
++    then) under its own name, so --native keeps pointing at the same file names; split.tensors.count is set to the new
++    total in every shard (the engine requires all shards to agree).  One --gguf: the same single file as before."""
+     from _paths import add_gguf_py
+     add_gguf_py()
+     import gguf
+     from gguf import GGUFReader, GGUFWriter, GGUFValueType as VT
+-    rd = GGUFReader(a.gguf)
+-    arch = rd.fields["general.architecture"].contents()
+-    w = GGUFWriter(a.out, arch)
+-    for key, f in rd.fields.items():
+-        if key.startswith("GGUF.") or key == "general.architecture":
+-            continue
+-        vt = f.types[0]
+-        w.add_key_value(key, f.contents(), vt, sub_type=f.types[-1] if vt == VT.ARRAY else None)
++    from pathlib import Path
++    shards = a.gguf if isinstance(a.gguf, list) else [a.gguf]
++    readers = [GGUFReader(s) for s in shards]
++    total = sum(1 for rd in readers for t in rd.tensors if "_exps." not in t.name)
++    out_dir = Path(a.out) if len(shards) > 1 else None
++    if out_dir is not None:
++        out_dir.mkdir(parents=True, exist_ok=True)
+     kept = skipped = 0
+-    for t in rd.tensors:
+-        if "_exps." in t.name:
+-            skipped += 1
+-            continue
+-        data = np.asarray(t.data)
+-        qt = t.tensor_type
+-        if qt in (gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16):
+-            w.add_tensor(t.name, data)
+-        else:                                   # raw bytes with the type: the quantized blocks (BF16 rides as uint16)
+-            raw = np.ascontiguousarray(data).view(np.uint8)
+-            w.add_tensor(t.name, raw, raw_dtype=qt, raw_shape=[int(x) for x in raw.shape])
+-        kept += 1
+-    w.write_header_to_file()
+-    w.write_kv_data_to_file()
+-    w.write_tensors_to_file()
+-    w.close()
++    for src, rd in zip(shards, readers):
++        dst = str(out_dir / Path(src).name) if out_dir is not None else a.out
++        arch = rd.fields["general.architecture"].contents() if "general.architecture" in rd.fields else None
++        w = GGUFWriter(dst, arch or "")
++        if arch is None:                         # a data shard without the architecture key: write none either
++            w.kv_data[0].pop("general.architecture", None)
++        for key, f in rd.fields.items():
++            if key.startswith("GGUF.") or key == "general.architecture":
++                continue
++            vt = f.types[0]
++            value = total if (key == "split.tensors.count" and len(shards) > 1) else f.contents()
++            w.add_key_value(key, value, vt, sub_type=f.types[-1] if vt == VT.ARRAY else None)
++        for t in rd.tensors:
++            if "_exps." in t.name:
++                skipped += 1
++                continue
++            data = np.asarray(t.data)
++            qt = t.tensor_type
++            if qt in (gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16):
++                w.add_tensor(t.name, data)
++            else:                               # raw bytes with the type: the quantized blocks (BF16 rides as uint16)
++                raw = np.ascontiguousarray(data).view(np.uint8)
++                w.add_tensor(t.name, raw, raw_dtype=qt, raw_shape=[int(x) for x in raw.shape])
++            kept += 1
++        w.write_header_to_file()
++        w.write_kv_data_to_file()
++        w.write_tensors_to_file()
++        w.close()
+     print("slim: %d tensors kept, %d expert tensors left out -> %s" % (kept, skipped, a.out))
+     return 0
+ 
+@@ -689,7 +703,7 @@ def main() -> int:
+     pr.add_argument("--model", required=True)
+     pr.add_argument("--out", required=True)
+     sl = sub.add_parser("slim")
+-    sl.add_argument("--gguf", required=True)
++    sl.add_argument("--gguf", required=True, action="append", help="repeat for every shard, in order")
+     sl.add_argument("--out", required=True)
+     v = sub.add_parser("verify")
+     v.add_argument("--model", required=True)

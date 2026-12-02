@@ -1,0 +1,49 @@
+From 32a041da55542164ce6b87124dd178d6293d732b Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:12:56 +0200
+Subject: [PATCH] [Engine] RouterLookahead skip when resident (R9700 bundle):
+ STRATA_LOOKAHEAD_SKIP_RES (opt-in)
+
+No lookahead submit when every expert of layer+1..+depth is resident.
+Prefetch only. LEADS.md A3.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/expert_source.cpp         | 11 +++++++++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index c2af82d98..38839e874 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -509,6 +509,7 @@ STRATA_ENV("STRATA_LFUSE_PAIR", Speed, "bitwise: documented (docs/README/code co
+ STRATA_ENV("STRATA_LM_PREFETCH", Speed, "prompt path scheduling/staging/chunk sizing")
+ STRATA_ENV("STRATA_LOOKAHEAD", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_LOOKAHEAD_AFTER_PUB", Speed, "the router lookahead's submit after the GPU plan publish in the pool dispatch: warming order only, timing only")
++STRATA_ENV("STRATA_LOOKAHEAD_SKIP_RES", Speed, "router lookahead: no submit when every expert of the layers it would warm is resident (prefetch only)")
+ STRATA_ENV("STRATA_LOOKAHEAD_GPU", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_LOOKAHEAD_K", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_LOOKUP_CHAIN_FIXED", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 96da938c5..1f8693a10 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -3134,6 +3134,17 @@ bool RouterLookahead::start(std::vector<std::vector<uint16_t>> routers, int64_t
+ 
+ void RouterLookahead::submit(int64_t layer, const float* x, int64_t n_tok, const int32_t* host_res) {
+     if (layer + 1 >= (int64_t) routers_.size() || n_tok <= 0 || x == nullptr) return;
++    // STRATA_LOOKAHEAD_SKIP_RES=1 (opt-in, read once; LEADS.md A3 "RouterLookahead ... skip when resident", part of an
++    // R9700 bundle): when every expert of the layers it would warm (layer + 1 .. + depth) is resident in VRAM, there is
++    // nothing to fetch, so the submit (the copy of the window's rows and the residency rows) is skipped.  Prefetch only:
++    // the experts computed are the same.
++    static const bool skip_res = [] { const char* v = std::getenv("STRATA_LOOKAHEAD_SKIP_RES"); return v != nullptr && v[0] == '1'; }();
++    if (skip_res && host_res != nullptr) {
++        const int64_t l1 = std::min<int64_t>(layer + 1 + depth_, (int64_t) routers_.size());
++        const int32_t* r = host_res + (size_t) ((layer + 1) * n_expert_);
++        const int32_t* r_end = host_res + (size_t) (l1 * n_expert_);
++        if (std::all_of(r, r_end, [](int32_t s) { return s >= 0; })) { skipped_.fetch_add(1, std::memory_order_relaxed); return; }
++    }
+     {
+         std::lock_guard<std::mutex> lk(mu_);
+         if (busy_ || pending_) { skipped_.fetch_add(1, std::memory_order_relaxed); return; }

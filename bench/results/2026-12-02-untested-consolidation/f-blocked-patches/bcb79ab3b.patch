@@ -1,0 +1,27 @@
+From bcb79ab3b992664abeb7da14158bb435479be7b0 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 17:51:49 +0200
+Subject: [PATCH] optimize-kernel-hip: findings, tests and decisions in
+ MOD_PLAN; spill and profile data archived; gpu_profile placeholder fix
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+---
+ tools/pancake/gpu_profile.py | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/tools/pancake/gpu_profile.py b/tools/pancake/gpu_profile.py
+index ccbd0b6a2..740e8bcde 100644
+--- a/tools/pancake/gpu_profile.py
++++ b/tools/pancake/gpu_profile.py
+@@ -65,7 +65,10 @@ def system_snapshot(out):
+ 
+ 
+ def run(cfg_path, out, case, envs, extra_args):
+-    c = json.load(open(cfg_path))
++    # the placeholders <REPO>, <STRATA_DATA> and <MODELS> are filled the way abtest.render_preset does
++    rendered = open(cfg_path, encoding="utf-8").read().replace("<REPO>", str(ROOT)) \
++        .replace("<STRATA_DATA>", "/home/dan/clone-of-d/Strata-data").replace("<MODELS>", "/home/dan/clone-of-d/models")
++    c = json.loads(rendered)
+     env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+     env.update(c.get("env") or {})
+     for kv in envs:

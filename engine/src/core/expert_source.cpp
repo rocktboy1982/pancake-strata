@@ -5608,17 +5608,19 @@ int tail_skip_rank() {
 }
 void set_tail_skip_rank(int r) { g_tail_skip_rank.store(r > 0 && r < 10 ? r : 0, std::memory_order_relaxed); }
 
-// LEADS.md A27 (sub-2-bit copy on a CPU miss; HOBBIT / MC-MoE low-precision miss copies), STRATA_SHADOW_MISS=<gguf>
-// (opt-in, lossy; read once): a CPU-computed (missed) expert reads its gate/up rows from the shadow GGUF that
-// strata_shadow_pack writes (include/strata/artifact/shadow_pack.hpp: blk.L.ffn_gate_exps / ffn_up_exps re-encoded to
-// IQ1_M, about a quarter fewer bytes than IQ2_XS) and its down rows from the model as always; the GPU tier keeps the
-// model's own experts.  A layer missing from the shadow, a Hadamard-folded layer, or one whose shadow format needs other
-// activations keeps the model's rows.  The shadow file is mapped (page cache), never copied.  Unset: nothing is opened.
-// STRATA_SHADOW_MISS_W=<share> (the router-weight gate of the old line) needs the verifier's weight sink of STRATA_MISS_SKIP_W,
-// which this tree does not have: with it set the shadow stays off and says so.
 namespace {
+// LEADS.md A27 (sub-2-bit copy on a CPU miss; HOBBIT / MC-MoE low-precision miss copies), STRATA_SHADOW_MISS=<gguf>
+// (opt-in, lossy; read once): a CPU-computed (missed) expert reads its gate/up rows from a shadow GGUF (blk.L.ffn_gate_exps /
+// ffn_up_exps re-encoded to IQ1_M, about a quarter fewer bytes than IQ2_XS) and its down rows from the model as always; the
+// GPU tier keeps the model's own experts.  A layer missing from the shadow, a Hadamard-folded layer, or one whose shadow
+// format needs other activations keeps the model's rows.  The shadow file is mapped (page cache), never copied.  Unset:
+// nothing is opened.
+// Port-F2a (v0.2.23, untested): the ungated form only.  STRATA_SHADOW_MISS_W=<share> (gate by the entry's router share) needs
+// the verifier to publish the window's routing weights to the pool (GpuPlanSink::skip_w, the MISS_SKIP_W / pool_weights_wanted
+// machinery of the old line), which v0.2.23 does not have: with _W set no miss reads the shadow (said once at the open).
 struct ShadowMiss {
     bool on = false;
+    float w_share = 0.0f;
     std::unique_ptr<strata::GgufFile> file;
     std::vector<const uint8_t*> gate, up;   // per layer: expert 0's rows (null: not in the shadow)
     std::vector<int> type;                  // per layer: the shadow's ggml type
@@ -5628,10 +5630,10 @@ ShadowMiss& shadow_miss() {
     static ShadowMiss* s = [] {
         auto* m = new ShadowMiss;
         const char* p = std::getenv("STRATA_SHADOW_MISS");
-        if (p == nullptr || p[0] == 0 || std::string(p) == "0") return m;
-        if (const char* w = std::getenv("STRATA_SHADOW_MISS_W"); w != nullptr && w[0] != 0) {
-            std::fprintf(stderr, "strata: STRATA_SHADOW_MISS_W=%s needs the router-weight sink of STRATA_MISS_SKIP_W, which this tree does not have: STRATA_SHADOW_MISS stays off\n", w);
-            return m;
+        if (p == nullptr || p[0] == '\0' || std::string(p) == "0") return m;
+        if (const char* w = std::getenv("STRATA_SHADOW_MISS_W"); w != nullptr && w[0] != '\0') {
+            const float v = (float) std::atof(w);
+            m->w_share = v > 0.0f && v < 1.0f ? v : 0.0f;
         }
         try {
             m->file = std::make_unique<strata::GgufFile>(p);
@@ -5662,7 +5664,8 @@ ShadowMiss& shadow_miss() {
             ++found;
         }
         m->on = found > 0;
-        std::fprintf(stderr, "strata: STRATA_SHADOW_MISS=%s: %d shadow layers (CPU misses read their gate/up there)\n", p, found);
+        std::fprintf(stderr, "strata: STRATA_SHADOW_MISS=%s: %d shadow layers (CPU misses read their gate/up there%s)\n", p,
+                     found, m->w_share > 0.0f ? "; STRATA_SHADOW_MISS_W needs the routing-weight publication this build lacks: no miss reads the shadow" : "");
         return m;
     }();
     return *s;
@@ -6405,7 +6408,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                     f.down_off = (size_t) ((uintptr_t) zp[2] - (uintptr_t) zp[0]);   // in the file does not matter
                     nj.fmt = &f;
                     ++d.cold_zc;
-                } else if (native && shadow_miss().on) {   // STRATA_SHADOW_MISS (opt-in, lossy; LEADS.md A27)
+                } else if (native && shadow_miss().on && shadow_miss().w_share <= 0.0f) {   // STRATA_SHADOW_MISS (opt-in, lossy; LEADS.md A27)
                     if (d.zc_fmt.size() < d.jobs_multi.size()) d.zc_fmt.resize(d.jobs_multi.size());
                     const uint8_t* g = nullptr;
                     if (shadow_fmt(d.layers, e, b, lay.fmt[(size_t) d.layers], d.zc_fmt[(size_t) jo], g)) {

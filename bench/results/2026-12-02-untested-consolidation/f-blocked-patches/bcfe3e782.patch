@@ -1,0 +1,275 @@
+From bcfe3e782e7e2ade7f69e488fb5c9a795e5943fc Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 04:18:42 +0200
+Subject: [PATCH] [Engine] B69 Maya per-drive reader probe: STRATA_STAGER_PROBE
+ (opt-in)
+
+Project Maya (Peasant Smith et al.) sizes its parallel direct expert readers
+(MAYA_EXPERT_STAGERS 2-16) by probing each drive.  STRATA_STAGER_PROBE=1 times
+every drive the expert files sit on once at start (O_DIRECT 512 KiB preads at
+2/4/8/16 in flight, ~200 ms each), takes per drive the smallest depth within
+90% of its best throughput and sums them ([2, 32]).  It replaces the prompt
+stager's fixed 32 threads of the SSD profile (when STRATA_STAGER_THREADS is
+unset) and the decode io-prefetch threads' 8 (when STRATA_IO_PF_THREADS is
+unset).  Linux only; elsewhere or unmeasurable it keeps the old counts.  Unset:
+byte-identical (the probe is never run).  Timing only: classified Speed.
+
+drive_probe_depth (memory.hpp) has CPU cases in platform_memory_test.
+
+LEADS.md B69 / "Maya direct parallel expert reads".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/expert_source.hpp |  5 ++
+ include/strata/platform/memory.hpp    | 15 +++++
+ src/core/conversation_disk_env.def    |  1 +
+ src/core/expert_source.cpp            | 91 +++++++++++++++++++++++++++
+ src/platform/memory_test.cpp          | 24 ++++++-
+ src/prefill/prefill.cpp               | 15 ++++-
+ src/program/generate.cpp              | 15 ++++-
+ 7 files changed, 163 insertions(+), 3 deletions(-)
+
+diff --git a/include/strata/core/expert_source.hpp b/include/strata/core/expert_source.hpp
+index b8d4053d4..8dce44a7c 100644
+--- a/include/strata/core/expert_source.hpp
++++ b/include/strata/core/expert_source.hpp
+@@ -893,6 +893,11 @@ bool adapt_prob_mass_on();
+ bool shadow_miss_weights_on();
+ /// The verifier publishes the window's routing weights to the pool (GpuPlanSink::skip_w) when either of the above wants them.
+ bool pool_weights_wanted();
++/// STRATA_STAGER_PROBE=1 (opt-in; LEADS.md B69, Project Maya's per-drive reader count): the prompt path's stager threads
++/// from a start-up timing of each drive that holds one of `paths` (O_DIRECT reads at 2-16 in flight, the smallest depth
++/// within 90% of the drive's best, summed over drives, in [2, 32]).  Once per process; 0 (and `note`) when it cannot be
++/// measured (not Linux, nothing takes O_DIRECT).  Timing only.
++int stager_drive_probe_threads(const std::vector<std::string>& paths, std::string& note);
+ 
+ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32_t* ids, int64_t n_tok, int64_t k,
+                                 float* out, strata::kernels::cpu::NativeArithmetic arithmetic = strata::kernels::cpu::NativeArithmetic::Default);
+diff --git a/include/strata/platform/memory.hpp b/include/strata/platform/memory.hpp
+index 991a753b1..949c80eea 100644
+--- a/include/strata/platform/memory.hpp
++++ b/include/strata/platform/memory.hpp
+@@ -77,6 +77,21 @@ inline bool file_tier_prefers_direct(double held_fraction, double direct_bps, do
+     return held_fraction < 0.3 ? ratio >= 1.3 : ratio >= 1.5;
+ }
+ 
++/// STRATA_STAGER_PROBE (opt-in; LEADS.md B69 "Maya parallel direct expert reads", Project Maya MAYA_EXPERT_STAGERS
++/// "probed per drive"): of the queue depths `qd[0..n)` a drive was timed at (`bps[i]`: bytes/s with qd[i] reads in
++/// flight), the smallest depth that reaches `frac` of the best throughput - more readers past that point only queue on
++/// the drive.  0 when no depth has a positive figure.
++inline int drive_probe_depth(const int* qd, const double* bps, int n, double frac = 0.9) {
++    double best = 0.0;
++    for (int i = 0; i < n; ++i)
++        if (bps[i] > best) best = bps[i];
++    if (!(best > 0.0)) return 0;
++    int pick = 0;
++    for (int i = 0; i < n; ++i)
++        if (bps[i] >= frac * best && (pick == 0 || qd[i] < pick)) pick = qd[i];
++    return pick;
++}
++
+ /// Whether `advise_willneed` asks the OS for anything: not on Windows, nor with STRATA_READ_AHEAD=0.
+ bool read_ahead_enabled();
+ /// Asks the OS to start reading [p, p + bytes) of a file mapping, without waiting.  Linux reads at most one
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index ec8be8466..cb46c7833 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -899,6 +899,7 @@ STRATA_ENV("STRATA_STACK_ISOLATE", Speed, "multi-GPU / batch / layer-split plann
+ STRATA_ENV("STRATA_STAGER_BATCH", Speed, "prompt path scheduling/staging/chunk sizing")
+ STRATA_ENV("STRATA_STAGER_RING", Speed, "prompt path scheduling/staging/chunk sizing")
+ STRATA_ENV("STRATA_STAGER_SLEEP", Speed, "prompt path scheduling/staging/chunk sizing")
++STRATA_ENV("STRATA_STAGER_PROBE", Speed, "LEADS.md B69 (Maya per-drive probe): stager and io prefetch thread counts from a start-up drive timing; same bytes")
+ STRATA_ENV("STRATA_STAGER_SSD", Speed, "prompt path scheduling/staging/chunk sizing")
+ STRATA_ENV("STRATA_STAGER_THREADS", Speed, "prompt path scheduling/staging/chunk sizing")
+ STRATA_ENV("STRATA_STAGE_PIN", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 281d842b8..db444c45f 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -1025,6 +1025,97 @@ bool file_tier_unbuffered(const std::vector<std::string>& paths, uint64_t arena_
+ 
+ }  // namespace
+ 
++// STRATA_STAGER_PROBE=1 (opt-in; LEADS.md B69 "Maya parallel direct expert reads": Project Maya (Peasant Smith et al.)
++// MAYA_EXPERT_STAGERS 2-16 readers, probed per drive).  Each drive (st_dev) that holds one of `paths` is timed once:
++// O_DIRECT preads of 512 KiB at random places of its largest file, with 2, 4, 8 and 16 reads in flight (one thread
++// each), ~200 ms per depth.  A drive's depth is the smallest that reaches 90% of its best throughput
++// (platform::drive_probe_depth); the threads are the sum over the drives, in [2, 32].  Once per process; 0 (and a
++// note) when it cannot be measured - not Linux, no file, O_DIRECT refused - and the caller keeps its own count.
++// Timing only: the stager copies the same bytes with any number of threads.
++int stager_drive_probe_threads(const std::vector<std::string>& paths, std::string& note) {
++    static std::mutex mu;
++    static bool done = false;
++    static int memo = 0;
++    static std::string memo_note;
++    std::lock_guard<std::mutex> lk(mu);
++    if (done) { note = memo_note; return memo; }
++    done = true;
++#if defined(__linux__)
++    struct Drive { dev_t dev; std::string path; uint64_t size; };
++    std::vector<Drive> drives;
++    for (const std::string& p : paths) {
++        struct stat st{};
++        if (::stat(p.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;
++        bool seen = false;
++        for (Drive& d : drives)
++            if (d.dev == st.st_dev) {
++                seen = true;
++                if ((uint64_t) st.st_size > d.size) { d.size = (uint64_t) st.st_size; d.path = p; }
++            }
++        if (!seen) drives.push_back({st.st_dev, p, (uint64_t) st.st_size});
++    }
++    constexpr uint64_t kRead = 512ull << 10;
++    constexpr int kDepths[] = {2, 4, 8, 16};
++    constexpr int kN = (int) (sizeof kDepths / sizeof kDepths[0]);
++    int total = 0;
++    std::string per;
++    for (const Drive& d : drives) {
++        if (d.size < 64 * kRead) continue;
++        const int fd = ::open(d.path.c_str(), O_RDONLY | O_DIRECT | O_CLOEXEC);
++        if (fd < 0) continue;
++        double bps[kN] = {};
++        uint64_t seed = (uint64_t) std::chrono::steady_clock::now().time_since_epoch().count() * 6364136223846793005ull + 1;
++        for (int k = 0; k < kN; ++k) {
++            std::atomic<uint64_t> bytes{0};
++            std::atomic<int> failed{0};
++            const auto t0 = std::chrono::steady_clock::now();
++            const auto deadline = t0 + std::chrono::milliseconds(200);
++            std::vector<std::thread> th;
++            for (int t = 0; t < kDepths[k]; ++t) {
++                const uint64_t s0 = seed + (uint64_t) (k * 64 + t) * 0x9E3779B97F4A7C15ull;
++                th.emplace_back([&, s0] {
++                    void* buf = nullptr;
++                    if (posix_memalign(&buf, 4096, kRead) != 0) { failed = 1; return; }
++                    uint64_t s = s0;
++                    while (std::chrono::steady_clock::now() < deadline) {
++                        s = s * 6364136223846793005ull + 1442695040888963407ull;
++                        const uint64_t off = ((s >> 17) % (d.size / kRead - 1)) * kRead;
++                        const ssize_t r = ::pread(fd, buf, (size_t) kRead, (off_t) off);
++                        if (r < 0 && errno == EINTR) continue;
++                        if (r <= 0) { failed = 1; break; }
++                        bytes.fetch_add((uint64_t) r);
++                    }
++                    std::free(buf);
++                });
++            }
++            for (std::thread& x : th) x.join();
++            const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
++            if (failed.load() != 0 || secs <= 0) break;
++            bps[k] = (double) bytes.load() / secs;
++        }
++        ::close(fd);
++        const int depth = strata::platform::drive_probe_depth(kDepths, bps, kN);
++        if (depth <= 0) continue;
++        total += depth;
++        char b[160];
++        std::snprintf(b, sizeof b, "%s%s: %d (%.2f / %.2f / %.2f / %.2f GB/s at 2 / 4 / 8 / 16)", per.empty() ? "" : "; ",
++                      d.path.c_str(), depth, bps[0] / 1e9, bps[1] / 1e9, bps[2] / 1e9, bps[3] / 1e9);
++        per += b;
++    }
++    if (total > 0) {
++        memo = std::clamp(total, 2, 32);
++        memo_note = "per-drive probe: " + per;
++    } else {
++        memo_note = "per-drive probe: nothing measurable (no expert file takes O_DIRECT reads)";
++    }
++#else
++    (void) paths;
++    memo_note = "per-drive probe: Linux only";
++#endif
++    note = memo_note;
++    return memo;
++}
++
+ // ================================ THE FILE-BACKED SOURCE ================================
+ 
+ FileExpertSource::~FileExpertSource() { close(); }
+diff --git a/src/platform/memory_test.cpp b/src/platform/memory_test.cpp
+index 893ba7434..c4c085a31 100644
+--- a/src/platform/memory_test.cpp
++++ b/src/platform/memory_test.cpp
+@@ -103,8 +103,30 @@ int file_tier_prefers_direct_cases() {
+     return fail;
+ }
+ 
++// STRATA_STAGER_PROBE (LEADS.md B69): the per-drive depth pick
++int drive_probe_depth_cases() {
++    using strata::platform::drive_probe_depth;
++    const int qd[] = {2, 4, 8, 16};
++    struct Case { const char* what; double bps[4]; int want; };
++    const Case cases[] = {
++        {"a SATA SSD: flat from 2", {0.50e9, 0.52e9, 0.53e9, 0.53e9}, 2},
++        {"an NVMe that scales to 8", {1.2e9, 2.1e9, 3.4e9, 3.5e9}, 8},
++        {"an NVMe that scales to 16", {1.0e9, 1.9e9, 3.0e9, 3.6e9}, 16},
++        {"over 90% at 4", {1.0e9, 2.75e9, 3.0e9, 2.9e9}, 4},
++        {"a failed deeper run (0) keeps the measured ones", {1.0e9, 2.0e9, 0.0, 0.0}, 4},
++        {"nothing measured", {0.0, 0.0, 0.0, 0.0}, 0},
++    };
++    int fail = 0;
++    for (const Case& c : cases) {
++        const int got = drive_probe_depth(qd, c.bps, 4);
++        std::printf("drive_probe_depth %-52s -> %d%s\n", c.what, got, got == c.want ? "" : "   <-- WRONG");
++        fail |= got != c.want;
++    }
++    return fail;
++}
++
+ int main() {
+-    int fail_keeps = file_cache_keeps_cases() | file_tier_prefers_direct_cases();
++    int fail_keeps = file_cache_keeps_cases() | file_tier_prefers_direct_cases() | drive_probe_depth_cases();
+     const uint64_t bytes = 256ull << 20;
+     void* p = std::malloc(bytes);
+     if (p == nullptr) return 2;
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index 534012c72..4d5a694ea 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -2200,7 +2200,20 @@ bool Prefill::init(const core::WeightTable& wt, const core::ModelGeometry& g, co
+                 std::fprintf(stderr, "prefill: the GGUF experts are %.0f%% in the page cache; the stager takes the RAM profile\n", warm * 100.0);
+             }
+         }
+-        const int threads = stv ? std::clamp(std::atoi(stv), 1, 32) : files ? 32 : std::max(2, std::min(4, hw / 4));
++        int threads = stv ? std::clamp(std::atoi(stv), 1, 32) : files ? 32 : std::max(2, std::min(4, hw / 4));
++        // STRATA_STAGER_PROBE=1 (opt-in; LEADS.md B69, Project Maya MAYA_EXPERT_STAGERS "probed per drive"): with the
++        // SSD profile and no STRATA_STAGER_THREADS, the thread count comes from a start-up timing of each drive the
++        // expert files sit on instead of the fixed 32 (the ring follows it below).  Unset: as before.
++        static const bool stager_probe = [] { const char* v = std::getenv("STRATA_STAGER_PROBE"); return v != nullptr && v[0] == '1'; }();
++        if (stager_probe && files && !stv) {
++            std::vector<std::string> paths;
++            for (const auto& in : src->model_inputs())
++                if (std::find(paths.begin(), paths.end(), in.second) == paths.end()) paths.push_back(in.second);
++            std::string note;
++            const int probed = strata::core::stager_drive_probe_threads(paths, note);
++            if (probed > 0) threads = probed;
++            std::fprintf(stderr, "prefill: STRATA_STAGER_PROBE: %d stager threads (%s)\n", threads, note.c_str());
++        }
+         if (files && std::getenv("STRATA_STAGER_RING") == nullptr) m.stager->kRing = 4 * threads;
+         // pp-opt: with files, each thread claims runs of neighbouring blobs and reads them as one request (copy_blobs);
+         // STRATA_STAGER_BATCH=1 is the A/B arm (one blob per request, as before)
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 503bac04d..b017d2e53 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -8386,7 +8386,20 @@ int main(int argc, char** argv) {
+ #endif
+         if (io_pf_default || (io_pf_env != nullptr && std::atoi(io_pf_env) != 0)) {
+             const char* th = std::getenv("STRATA_IO_PF_THREADS");
+-            src.set_io_prefetch(true, th != nullptr ? std::atoi(th) : 0);
++            int io_threads = th != nullptr ? std::atoi(th) : 0;
++            // STRATA_STAGER_PROBE=1 (opt-in; LEADS.md B69, Project Maya MAYA_EXPERT_STAGERS "probed per drive"): the
++            // decode I/O threads from the per-drive timing too, when STRATA_IO_PF_THREADS is unset (else its 8)
++            if (const char* sp = std::getenv("STRATA_STAGER_PROBE"); sp != nullptr && sp[0] == '1' && th == nullptr) {
++                std::vector<std::string> paths;
++                for (const auto& in : src.model_inputs())
++                    if (std::find(paths.begin(), paths.end(), in.second) == paths.end()) paths.push_back(in.second);
++                std::string note;
++                const int probed = strata::core::stager_drive_probe_threads(paths, note);
++                if (probed > 0) io_threads = probed;
++                std::fprintf(stderr, "strata generate: STRATA_STAGER_PROBE: %d io prefetch threads (%s)\n",
++                             io_threads > 0 ? io_threads : 8, note.c_str());
++            }
++            src.set_io_prefetch(true, io_threads);
+             io_pf_by_default = io_pf_default && src.io_prefetch();
+             if (src.io_prefetch() && io_pf_default) {
+                 const char* cv = std::getenv("STRATA_COLD_OVERLAP");

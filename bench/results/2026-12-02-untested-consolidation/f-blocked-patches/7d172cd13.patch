@@ -1,0 +1,552 @@
+From 7d172cd13ede40198759a3c98e236a3b7b833e6c Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 18:19:45 +0200
+Subject: [PATCH] [Docs] Consolidate the plan: MOD_PLAN + TEST_LEDGER + LEADS
+ replace ~340 side docs
+
+MOD_PLAN.md rewritten from 3,984 to ~330 lines after an item-by-item audit of the old
+plan against code, presets, specs and result archives: what the daily preset runs (with
+test ids), decisions waiting for the owner, the GPU queue of coded-but-unmeasured items,
+code to write, defects and stale claims found (FK-28 ADAPT_PROMPT is dead code; Phase 18
+item 9 changed the default path without spec 30; specs 33/34 have a broken base path;
+spec 40 wmma-attn arm was a no-op), parked items and the do-not-repeat list.
+
+TEST_LEDGER.md: 549 tests (T-001..T-549) with numbers, spec, tier, verdict and archive,
+plus the data conflicts found while merging. LEADS.md: ~600 unported leads.
+
+Removed (folded into the three files; in git history at 5ab3d2db): PANCAKE_STATUS.md,
+the root *_OPTIMIZATION_REPORT.md / OPTIMIZATION_SUMMARY.md / REMAINING_ANALYSIS.md
+(grep surveys, recommendations verified wrong), docs/PANCAKE_FINDINGS.md,
+pancake-docs/*.md, pancake-docs/batch2-5, pancake-docs/research reports and notes,
+reports/ and research_notes/ (duplicates). NetworkPancake docs moved out of the repo.
+Raw evidence kept: bench/specs, bench/results, pancake-docs/research/bench.
+Code comments and spec notes that cited deleted docs now carry @5ab3d2db. The
+corpus-recorder engine patch moved to tools/pancake/trace/ (stale: no longer applies).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/defer_auto.hpp          | 2 +-
+ include/strata/kernels/bfla.hpp             | 2 +-
+ include/strata/program/prefill_plan.hpp     | 2 +-
+ include/strata/program/promo_chunk.hpp      | 2 +-
+ include/strata/program/route_prior_auto.hpp | 2 +-
+ run-pancake.sh                              | 2 +-
+ serve/agent_loop.py                         | 2 +-
+ serve/park_divergence.py                    | 2 +-
+ serve/request_capture.py                    | 2 +-
+ serve/test_park_divergence_review.py        | 2 +-
+ src/core/conversation_disk_env.def          | 2 +-
+ src/kernels/cuda/iq_kernels.cu              | 2 +-
+ tests/hip/gdn_stage_bench.cpp               | 2 +-
+ tools/pancake/block_reading_sim.py          | 2 +-
+ tools/pancake/build_quality_set.py          | 2 +-
+ tools/pancake/gate_power.py                 | 2 +-
+ tools/pancake/kernel_gate.py                | 2 +-
+ tools/pancake/night_queue_plan.json         | 2 +-
+ tools/pancake/nq_clients.py                 | 2 +-
+ tools/pancake/poly_kl.py                    | 2 +-
+ tools/pancake/prefix_check.py               | 2 +-
+ tools/pancake/probes/gdn_chunk_model.py     | 2 +-
+ tools/pancake/promote.py                    | 4 ++--
+ tools/pancake/prose_gap.py                  | 2 +-
+ tools/pancake/quality_gate.py               | 2 +-
+ tools/pancake/record_session.py             | 4 ++--
+ tools/pancake/restore_check.py              | 2 +-
+ tools/pancake/selftune.py                   | 2 +-
+ tools/pancake/test_disk_env_table.py        | 2 +-
+ tools/pancake/test_kernel_gate.py           | 2 +-
+ tools/pancake/test_lds_lut_conflicts.py     | 2 +-
+ tools/pancake/test_restore_check.py         | 2 +-
+ tools/pancake/thinking_probe.py             | 2 +-
+ tools/pancake/time_model_bootstrap.py       | 2 +-
+ tools/pancake/trace/recording.py            | 2 +-
+ tools/pancake/ttft_audit.py                 | 4 ++--
+ 36 files changed, 39 insertions(+), 39 deletions(-)
+
+diff --git a/include/strata/core/defer_auto.hpp b/include/strata/core/defer_auto.hpp
+index c95e6b8ea..7d61b5a9e 100644
+--- a/include/strata/core/defer_auto.hpp
++++ b/include/strata/core/defer_auto.hpp
+@@ -1,7 +1,7 @@
+ #pragma once
+ // MOD_PLAN 17.1 note (STRATA_VERIFY_DEFER_AUTO=1, opt-in): expert deferral (STRATA_VERIFY_DEFER_CPU=1) only in the verify
+ // windows whose drafts are a lookup copy, every CPU row on time in every other window.  Header-only, no GPU, no model:
+-// tests/core/defer_auto_test.cpp.  Design note: pancake-docs/VERIFY_DEFER_AUTO.md.
++// tests/core/defer_auto_test.cpp.  Design note: pancake-docs/VERIFY_DEFER_AUTO.md @5ab3d2db.
+ //
+ // Why: on the RX 7900 XT (Q2_0, fast-hip preset, 2026-11-11, warm pass, 10 decode samples per row) removing the deferral
+ // gave prose +8-9% and code -1..-3%; the 2026-11-09 test phase had edit +15.8% and short no difference with it.  So it seems
+diff --git a/include/strata/kernels/bfla.hpp b/include/strata/kernels/bfla.hpp
+index 5792b8c22..bd53de115 100644
+--- a/include/strata/kernels/bfla.hpp
++++ b/include/strata/kernels/bfla.hpp
+@@ -3,7 +3,7 @@
+ //
+ // BFLA: "Block-Filtered Long-Context Attention Mechanism", Chong Wu et al. (City University of Hong Kong lead),
+ // arXiv 2605.12193 (May 2026); reference code github.com/Alicewithrabbit/BFLA (Apache-2.0), read, not copied.
+-// Design: docs/BFLA_RDNA3.md; where the selection differs from the paper: pancake-docs/batch4/bfla-dense.md.
++// Design: docs/BFLA_RDNA3.md; where the selection differs from the paper: pancake-docs/batch4/bfla-dense.md @5ab3d2db.
+ //
+ // Switches (read once by bfla_config(); with neither set nothing here runs and the caller's path is unchanged):
+ //   STRATA_BFLA_DENSE=1   the fused kernel over every causal block: exact attention (no cell dropped), the numerics class
+diff --git a/include/strata/program/prefill_plan.hpp b/include/strata/program/prefill_plan.hpp
+index 61e5caa8a..51a6cafa6 100644
+--- a/include/strata/program/prefill_plan.hpp
++++ b/include/strata/program/prefill_plan.hpp
+@@ -158,7 +158,7 @@ inline int64_t balanced_chunk(int64_t tokens, int64_t cap, int64_t plan) {
+ // shorter one is STAGED: each layer copies its routed, non-resident experts only after its routing is known.  The
+ // segment keeps the loan of its full chunk while it reads its last chunk too (88% of the expert cache on the 7900 XT at
+ // 32768 tokens: 9,413 of 10,733 slots), so a staged last chunk of a long segment copies nearly every expert of every
+-// layer with nothing to hide the copies behind.  Unconfirmed: read from the code; pancake-docs/PREFILL_LEVERS.md.
++// layer with nothing to hide the copies behind.  Unconfirmed: read from the code; pancake-docs/PREFILL_LEVERS.md @5ab3d2db.
+ 
+ /// The chunk lengths Prefill::run_impl reads a segment of `tokens` in when its chunk is `chunk`: full chunks, then the rest.
+ inline std::vector<int64_t> chunk_lengths(int64_t tokens, int64_t chunk) {
+diff --git a/include/strata/program/promo_chunk.hpp b/include/strata/program/promo_chunk.hpp
+index 2b4fac657..5134af083 100644
+--- a/include/strata/program/promo_chunk.hpp
++++ b/include/strata/program/promo_chunk.hpp
+@@ -13,7 +13,7 @@
+ //   - each promotion lands (becomes resident, so the GPU computes it from the next window on) as soon as its own last chunk
+ //     has landed, not when the whole batch has: the window-granular form of ProMoE's "cached -> finished in flight -> CPU"
+ //     order.  ProMoE's in-window form (the GPU picks up an expert whose copy finishes during the layer) needs a per-slot
+-//     ready flag read by the expert kernels and is not built (pancake-docs/batch2/A7-A46-promotions.md).
++//     ready flag read by the expert kernels and is not built (pancake-docs/batch2/A7-A46-promotions.md @5ab3d2db).
+ // Exact: scheduling and placement only, no output depends on it (which window first computes an expert on the GPU may
+ // move, as with any tier timing; the tier is not bit-exact run to run already).
+ // Plain arithmetic on per-swap progress, so a host test walks it without a GPU (tests/program/promo_chunk_test.cpp).
+diff --git a/include/strata/program/route_prior_auto.hpp b/include/strata/program/route_prior_auto.hpp
+index 95dbe0353..e0df0e17d 100644
+--- a/include/strata/program/route_prior_auto.hpp
++++ b/include/strata/program/route_prior_auto.hpp
+@@ -1,7 +1,7 @@
+ #pragma once
+ // MOD_PLAN 17.1 (STRATA_ROUTE_PRIOR_AUTO=1, opt-in, lossy only through turbo): the route prior (STRATA_ROUTE_PRIOR, "turbo")
+ // only in the verify windows whose drafts are a lookup copy, exact routing in every other window.  Header-only, no GPU, no
+-// model: tests/program/route_prior_auto_test.cpp.  Design note: pancake-docs/ROUTE_PRIOR_AUTO.md.
++// model: tests/program/route_prior_auto_test.cpp.  Design note: pancake-docs/ROUTE_PRIOR_AUTO.md @5ab3d2db.
+ //
+ // Why: on the RX 7900 XT (IQ2_XS, 2026-11-11, one warm pass per prompt) turbo was +9% decode on a copy-heavy code prompt and
+ // -15% / -25% on two prose prompts against the exact fast-hip preset, with the same draft acceptance, so a global switch loses.
+diff --git a/run-pancake.sh b/run-pancake.sh
+index c0ac6d605..209b904a0 100755
+--- a/run-pancake.sh
++++ b/run-pancake.sh
+@@ -9,7 +9,7 @@
+ #   qwen38-35b  Qwen3.8-35B-A3B-Distill Q4_K_M (empero: Qwen3.6 fine-tuned on Qwen3.8 answers) - strata-poly, the
+ #               MTP drafting layer borrowed from the Qwen3.6 Q4_K_XL file
+ # Flash-Next defaults to the fast preset (Speedy's switches: ~13% faster writing after long prompts; it passed the
+-# token-forcing quality check, docs/PANCAKE_FINDINGS.md 10e).  `exact`: the same answers as plain decoding.
++# token-forcing quality check, TEST_LEDGER.md T-543).  `exact`: the same answers as plain decoding.
+ # `turbo` (IQ2_XS only, lossy opt-in): fast + cache-aware routing (STRATA_ROUTE_PRIOR=0.5), +25% decode on the 3060
+ # but 2.9% of tokens differ from exact decoding (stock noise 1.2-1.3%, no large-margin errors; MOD_PLAN 8.9).
+ # RX 7900 XT (no NVIDIA card): build-hip and the *-hip presets where they exist - iq2_xs fast (default, ~126 tok/s), exact,
+diff --git a/serve/agent_loop.py b/serve/agent_loop.py
+index ad85ceacb..1c27cc2f1 100644
+--- a/serve/agent_loop.py
++++ b/serve/agent_loop.py
+@@ -22,7 +22,7 @@ default request path is untouched.
+     A43  edit_old_state()     an edit call whose oldString is in none of the file's earlier read results (nor in text
+                               the conversation itself wrote into the file) is flagged: counted in the turn log and
+                               /metrics (STRATA_EDIT_OLDSTRING_CHECK=log), plus a note after the failed result in
+-                              "note" mode.  Constrained decoding is not built (see pancake-docs/batch2).
++                              "note" mode.  Constrained decoding is not built (see pancake-docs/batch2 @5ab3d2db).
+ 
+ Settings (environment only, all default off): STRATA_AGENT_COUNTERS=1, STRATA_TEST_BEFORE_DONE=1,
+ STRATA_EDIT_OLDSTRING_CHECK=off|log|note, STRATA_EXTERNALIZE_TOKENS=N (0: off), STRATA_EXTERNALIZE_DIR=path,
+diff --git a/serve/park_divergence.py b/serve/park_divergence.py
+index a65021d4a..dd1889e40 100644
+--- a/serve/park_divergence.py
++++ b/serve/park_divergence.py
+@@ -4,7 +4,7 @@ Opt-in: STRATA_PARK_DIVERGENCE_LOG=1.  Off (the default) nothing is recorded and
+ 
+ The engine continues its live conversation only when the new prompt starts with ALL of its tokens (the last prompt plus
+ the reply it generated).  When it does not, the engine falls back to a checkpoint, a parked conversation or a full read,
+-and the analysis in pancake-docs/TTFT_LEVERS.md found that 6 of 46 warm agent turns did this for a reason nobody knew.
++and the analysis in pancake-docs/TTFT_LEVERS.md @5ab3d2db found that 6 of 46 warm agent turns did this for a reason nobody knew.
+ This module sees what the server sends and what the engine answers, so it can say where the two token streams part.
+ 
+ For every request after the first, when the new prompt does not extend the previous request's prompt + reply, one line
+diff --git a/serve/request_capture.py b/serve/request_capture.py
+index 99628a5eb..445daa8eb 100644
+--- a/serve/request_capture.py
++++ b/serve/request_capture.py
+@@ -13,7 +13,7 @@ this writes one JSON line per /v1/chat/completions or /v1/messages request to a
+      "response": {"message": {...the assistant message in the API's own wire format...}, "finish_reason": "...",
+                   "usage": {...}}, "http_status": 200}
+ 
+-Read it with tools/pancake/prefix_check.py (pancake-docs/PREFIX_CHECK.md).
++Read it with tools/pancake/prefix_check.py (pancake-docs/PREFIX_CHECK.md @5ab3d2db).
+ 
+ PRIVACY: the request body is the user's prompts, code and tool output, and the response is the model's answer.  The file
+ is the FULL text.  It goes to the local directory the operator names and nowhere else: this module opens no socket and
+diff --git a/serve/test_park_divergence_review.py b/serve/test_park_divergence_review.py
+index 31a069127..afbeede46 100644
+--- a/serve/test_park_divergence_review.py
++++ b/serve/test_park_divergence_review.py
+@@ -1,4 +1,4 @@
+-"""Phase 17 review (pancake-docs/REVIEW_P17.md, findings R7 and R8): regression tests for serve/park_divergence.py.
++"""Phase 17 review (pancake-docs/REVIEW_P17.md @5ab3d2db, findings R7 and R8): regression tests for serve/park_divergence.py.
+ 
+ R7: once the tracker has turned itself off (an error in the log line: `broken`), begin() and end() return at once and
+ never clear `_gen`, but token() still appends every streamed token to it, so the list grows for the rest of the
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index b3121c30a..d3d19bd44 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -1,7 +1,7 @@
+ // src/core/conversation_disk_env.def - every STRATA_* name that appears in src/ and include/, classified for the conversation disk
+ // tier's key (conversation_disk_tier.cpp builds the key lists from this table; tests/core/conversation_disk_env_test.cpp fails when a
+ // name in the sources is missing here or a class and the key disagree).  MOD_PLAN 16b "disk-key"; the audit and its evidence are in
+-// pancake-docs/batch4/disk-key.md.
++// pancake-docs/batch4/disk-key.md @5ab3d2db.
+ //
+ // A NEW switch (any "STRATA_..." string in src/ or include/) needs one line below.  The question to answer: with the same token ids,
+ // can the switch change a single bit of the state the tier saves (K/V, recurrent state, tails)?
+diff --git a/src/kernels/cuda/iq_kernels.cu b/src/kernels/cuda/iq_kernels.cu
+index 930d2116c..ca935a899 100644
+--- a/src/kernels/cuda/iq_kernels.cu
++++ b/src/kernels/cuda/iq_kernels.cu
+@@ -4302,7 +4302,7 @@ bool iq_sign_fast(int ty) { return ty >= 0 && ty < 32 && ((iq_sign_fast_mask() >
+ // its 2 KB codebook staged as 16 (32 KB) or 8 (16 KB) copies, FLUTE-style, so the 16 lanes of a sub-warp, which look
+ // up random entries, hit their own bank pairs (16 copies: never a conflict; 8: two lanes per copy).  A static model of
+ // the 8-byte lookups on 32 x 4-byte banks puts the plain table at ~6.1 LDS clocks per wave lookup against an ideal 2
+-// (pancake-docs/batch2/A37-gpu-kernels.md); the copies cost LDS per block (13.5 -> 43.5 / 27.5 KB), i.e. occupancy,
++// (pancake-docs/batch2/A37-gpu-kernels.md @5ab3d2db); the copies cost LDS per block (13.5 -> 43.5 / 27.5 KB), i.e. occupancy,
+ // so only the screen says whether it pays.  Not for IQ2_S / IQ2_XS: their 8 / 4 KB tables cannot be copied 16 times
+ // (128 / 64 KB), and fewer copies barely help (balls in bins: 4 copies of IQ2_S, 32 KB, ~5.3 clocks).  Value: unset
+ // or 0 = off; 16 (or 1) = 16 copies; 8 = 8 copies; anything else = off with a note.  Read at first use;
+diff --git a/tests/hip/gdn_stage_bench.cpp b/tests/hip/gdn_stage_bench.cpp
+index 0b89688dc..f4fc30210 100644
+--- a/tests/hip/gdn_stage_bench.cpp
++++ b/tests/hip/gdn_stage_bench.cpp
+@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
+         }
+         std::printf("STAGE T=%lld gates_conv_ms=%.4f rec_out_ms=%.4f sum_ms=%.4f y_hash=%016llx state_hash=%016llx split_same=%d\n",
+                     (long long) T, cm, rm, cm + rm, (unsigned long long) hy, (unsigned long long) hs, same);
+-        // MOD_PLAN A31's decision number (pancake-docs/batch2/A37-gpu-kernels.md): the gfx11 chunked scan
++        // MOD_PLAN A31's decision number (pancake-docs/batch2/A37-gpu-kernels.md @5ab3d2db): the gfx11 chunked scan
+         // (gdn_wmma_scan_kernel, STRATA_GDN_CHUNKED=1) does 26 WMMAs per wave and 16-token chunk, 8 waves per head; at
+         // 32 clocks per 16x16x16 WMMA on a SIMD32 and 4 SIMDs per WGP that is >= 1664 clocks per chunk, times the
+         // heads a WGP must take (ceil(48 / WGPs); WGP = 2 CUs).  rec_out near the floor: WMMA-bound (chunk 64 adds WMMAs);
+diff --git a/tools/pancake/block_reading_sim.py b/tools/pancake/block_reading_sim.py
+index 5c2f8a571..98e41d81b 100644
+--- a/tools/pancake/block_reading_sim.py
++++ b/tools/pancake/block_reading_sim.py
+@@ -12,7 +12,7 @@ power_sim.py's, fitted on bench/results/2026-11-11-gpu/*.jsonl, the --outlier ro
+ 
+ Prints, per case, ICC (the share of a pass's variance that is between starts: the weakest number of the fit, see power_sim.py), slow-start
+ setting (as fitted / none) and design (k x N): P(PROMOTE) % at a true gain of 0 (false PROMOTE) and at --gain.  Result and decision:
+-pancake-docs/batch5/promote-block.md.
++pancake-docs/batch5/promote-block.md @5ab3d2db.
+ """
+ import argparse
+ import glob
+diff --git a/tools/pancake/build_quality_set.py b/tools/pancake/build_quality_set.py
+index 02071419c..a1d662fc1 100644
+--- a/tools/pancake/build_quality_set.py
++++ b/tools/pancake/build_quality_set.py
+@@ -2,7 +2,7 @@
+ """build_quality_set.py - grows the token-forcing set (bench/quality/set.json, 20 requests) to 48 requests for tools/pancake/quality_gate.py.
+ 
+ Why: with 20 requests (5,322 tokens) an arm identical to stock is INCONCLUSIVE 22% of the time and a real +1.0 point deviation is rejected only
+-62% (MOD_PLAN "Test-protocol findings", pancake-docs/batch3/promotion.md); with 40+ requests (~10,600 tokens) both reach ~92%.  The old requests
++62% (MOD_PLAN "Test-protocol findings", pancake-docs/batch3/promotion.md @5ab3d2db); with 40+ requests (~10,600 tokens) both reach ~92%.  The old requests
+ are 650-1,500 tokens long; the real agent requests of the opencode history (qwen3.8-flash-next-iq2_xs, 2,036 requests, 25 sessions; measured as
+ numbers only, no text) are 11K-100K tokens with a ~11K system+tools prefix, a median step of +525 tokens (bash / read results), and a reply of
+ ~115-340 tokens.  So the 28 new requests are synthetic but have those shapes, assembled from this repository's own files at a pinned commit
+diff --git a/tools/pancake/gate_power.py b/tools/pancake/gate_power.py
+index 5e54e4afc..2e97d7565 100644
+--- a/tools/pancake/gate_power.py
++++ b/tools/pancake/gate_power.py
+@@ -20,7 +20,7 @@ Token-forcing noise models (rows are what force_check.load_arm returns: (mismatc
+         weight, the same for every arm.  A lossy arm adds `extra` points of independent mismatches (scaled by the same request weight).  The
+         margins of the stock flips are small (median 0.06, 90% 0.19, max 2.2 nats): a margin is drawn from an exponential with mean 0.1, so the
+         event rule stays quiet unless an arm adds large-margin events, which these arms do not.
+-  iid   what pancake-docs/batch3/promotion.md simulated: every position mismatches independently with probability p (the worst case: the same
++  iid   what pancake-docs/batch3/promotion.md @5ab3d2db simulated: every position mismatches independently with probability p (the worst case: the same
+         positions are NOT shared between arms, no request effect).
+ Task-gate model: every arm run draws every task independently from its pass rate (no seed pairing: a lossy arm leaves the sampled path at its
+ first different token, so independent draws are the realistic case); a true loss of d points scales every rate by 1 - d / mean rate.
+diff --git a/tools/pancake/kernel_gate.py b/tools/pancake/kernel_gate.py
+index 1c7845e53..c84031044 100644
+--- a/tools/pancake/kernel_gate.py
++++ b/tools/pancake/kernel_gate.py
+@@ -540,7 +540,7 @@ def build_candidates(prof, ev=None, e2e=None):
+     out.append(Candidate("A31", "GDN prefill chunk 64", "(not built)", "prefill", "gpu", None, share_bound * frac_bound, False,
+                          basis, missing))
+ 
+-    # BFLA dense kern-gdn.md / PANCAKE_STATUS P2b: 128K prompt 386.9 off -> 771.2 dense tok/s (measured, one run each)
++    # BFLA dense kern-gdn.md / PANCAKE_STATUS @5ab3d2db P2b: 128K prompt 386.9 off -> 771.2 dense tok/s (measured, one run each)
+     c = Candidate("BFLA", "BFLA dense (exact fused attention)", "STRATA_BFLA_DENSE=1", "prefill", "gpu", 1 - 386.9 / 771.2,
+                   1 - 386.9 / 771.2, True,
+                   "e2e measured, qwen35 engine, 128K prompt: 386.9 -> 771.2 tok/s (1 run each); the kernel model (283 s -> 96 s "
+diff --git a/tools/pancake/night_queue_plan.json b/tools/pancake/night_queue_plan.json
+index c2699ec0f..fd0db8b19 100644
+--- a/tools/pancake/night_queue_plan.json
++++ b/tools/pancake/night_queue_plan.json
+@@ -2,7 +2,7 @@
+  "name": "night-queue-2026-11-11",
+  "schema": 1,
+  "version": 1,
+- "note": "MOD_PLAN Phase 17 'Night queue', items 1-5 (item 5's ablate_greedy core group is NOT in this plan: it starts its own servers, see pancake-docs/NIGHT_QUEUE_RUNNER.md). Estimated minutes are the plan's own guesses (engine start + client passes + stop), not measurements; the first start after a cold page cache can be much slower. Written 2026-11-11, never run on a GPU.",
++ "note": "MOD_PLAN Phase 17 'Night queue', items 1-5 (item 5's ablate_greedy core group is NOT in this plan: it starts its own servers, see pancake-docs/NIGHT_QUEUE_RUNNER.md @5ab3d2db). Estimated minutes are the plan's own guesses (engine start + client passes + stop), not measurements; the first start after a cold page cache can be much slower. Written 2026-11-11, never run on a GPU.",
+  "paths": {
+   "data": "/home/dan/clone-of-d/Strata-data",
+   "models": "/home/dan/clone-of-d/models",
+diff --git a/tools/pancake/nq_clients.py b/tools/pancake/nq_clients.py
+index 2d3a0e141..4852ec5d3 100644
+--- a/tools/pancake/nq_clients.py
++++ b/tools/pancake/nq_clients.py
+@@ -10,7 +10,7 @@ GPU: they only send HTTP requests to the port they are given.  One invocation =
+   session  the ttft_bench scenario B agent session (10 turns, about 1,500 words added per turn, the whole conversation
+            resent) with SIDE requests between the turns: short, unrelated conversations of their own (a sub-agent or a
+            title request).  Without them a conversation cache never has to choose, and the admission / park levers of
+-           pancake-docs/TTFT_LEVERS.md would show nothing.  Output: {"kind": "session", "sessions": [...], "summary": {...}}.
++           pancake-docs/TTFT_LEVERS.md @5ab3d2db would show nothing.  Output: {"kind": "session", "sessions": [...], "summary": {...}}.
+   depth    single prompts of a given depth (--sizes 1k,32k,...), then a decode of --max-tokens: TTFT, prompt tok/s and
+            decode tok/s / draft acceptance AT that depth (what the K/V ring changes).  Run 1 of each size is discarded.
+            Output: {"kind": "depth", "sizes": [...]}.
+diff --git a/tools/pancake/poly_kl.py b/tools/pancake/poly_kl.py
+index bc2d28d7a..c672a5e27 100644
+--- a/tools/pancake/poly_kl.py
++++ b/tools/pancake/poly_kl.py
+@@ -13,7 +13,7 @@ of the answer to stderr ("top id:p id:p ...").  This runs it.
+      distributions, so a lower bound of the full KL when both lists hold those ids; an id of the base's list that the
+      arm's list lacks gets the smaller of the arm's N-th probability and its rest mass shared out).
+   Verdict per arm: PASS when mean KL <= --max-kl and top-1 agreement >= --min-top1, else HOLD (the switch stays opt-in).
+-  The defaults (KL 1e-3, top-1 0.99) are a proposal: q8_0 KV costs < 0.00012 KL (docs/PANCAKE_FINDINGS.md, the KV
++  The defaults (KL 1e-3, top-1 0.99) are a proposal: q8_0 KV costs < 0.00012 KL (MOD_PLAN.md section 10, the KV
+   study), BFLA's sparse prompt attention measured 0.0014 / 0.0045 at 64K / 128K; the owner sets the bar.
+ 
+     python tools/pancake/poly_kl.py --config pancake-qwen36-ud-q4_k_xl.json --tokenizer <pack>/tokenizer \\
+diff --git a/tools/pancake/prefix_check.py b/tools/pancake/prefix_check.py
+index 35c9f74d1..51c51e6d7 100644
+--- a/tools/pancake/prefix_check.py
++++ b/tools/pancake/prefix_check.py
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env python3
+ """prefix_check.py - does a chat client resend a byte-identical prefix between consecutive agent turns?  (MOD_PLAN 17.0,
+-measurement M4 of pancake-docs/TTFT_LEVERS.md; how to use it: pancake-docs/PREFIX_CHECK.md).  Stdlib only; reads files,
++measurement M4 of pancake-docs/TTFT_LEVERS.md @5ab3d2db; how to use it: pancake-docs/PREFIX_CHECK.md @5ab3d2db).  Stdlib only; reads files,
+ runs no model, no server, no GPU, sends nothing anywhere.
+ 
+     python tools/pancake/prefix_check.py CAPTURE [CAPTURE ...] [--link auto|consecutive] [--json OUT]
+diff --git a/tools/pancake/probes/gdn_chunk_model.py b/tools/pancake/probes/gdn_chunk_model.py
+index d0ff4614d..94ddb2bd1 100644
+--- a/tools/pancake/probes/gdn_chunk_model.py
++++ b/tools/pancake/probes/gdn_chunk_model.py
+@@ -2,7 +2,7 @@
+ """gdn_chunk_model.py - MOD_PLAN A31 numerical model: chunk 16 (today's gfx11 WMMA scan) against the chunk-64 design with a
+ blockwise 16x16 inverse, both against the FP64 token-by-token gated delta rule.
+ 
+-WHY        The A31 design (pancake-docs/batch2/A37-gpu-kernels.md) replaces T = (I + A)^-1 over 16 tokens by a blockwise inverse over
++WHY        The A31 design (pancake-docs/batch2/A37-gpu-kernels.md @5ab3d2db) replaces T = (I + A)^-1 over 16 tokens by a blockwise inverse over
+            64: T_bb = (I + A_bb)^-1 and T_ba = -T_bb * sum_{a <= c < b} A_bc T_ca.  This checks, on the CPU and before any kernel is
+            written, that the algebra is exact and that FP16 operands (k, q, T, P, D, state; the kernel's WMMA inputs) with the
+            inverse itself done in FP16 stay in the chunk-16 error class.  It says nothing about speed (that is the stage bench).
+diff --git a/tools/pancake/promote.py b/tools/pancake/promote.py
+index 252e51b26..0623d5795 100644
+--- a/tools/pancake/promote.py
++++ b/tools/pancake/promote.py
+@@ -61,7 +61,7 @@ Thresholds (constants below; each cites where it comes from):
+               starts - 1 degrees of freedom) and MIN_PAIRS starts per arm are needed: run with reps >= 3 x N (abtest runs max(2, ceil(reps / N))
+               starts per arm, so --block 3 --reps 6 gives 2 pairs and always HOLDs).  abtest's own summary counts every pass as a pair and widens
+               its interval by the design effect; promote.py does not: on the simulated noise of this box that reading promotes a true 0% item
+-              1-7% of the time (35 of 64 cells above 1%), this one 0.9% at most (block_reading_sim.py, pancake-docs/batch5/promote-block.md).
++              1-7% of the time (35 of 64 cells above 1%), this one 0.9% at most (block_reading_sim.py, pancake-docs/batch5/promote-block.md @5ab3d2db).
+   tier        a comparison whose arms ran on different tiers (arena vs mmap differ by ~8%) -> HOLD, nothing else judged.  The tier is the
+               `tier` field of the abtest jsonl rows; rows without it (before abtest recorded it) are unknown: one warning, no check.
+   --noise     per case: base CV, paired SD per arm, and the pairs needed to see a 1% / 3% gain, from existing abtest jsonl files.
+@@ -375,7 +375,7 @@ def judge_task_gate(a, summary, arm):
+         a.reject.append("task gate REJECT")
+     elif e["verdict"] not in ("BETTER", "PASS"):
+         a.hold.append(f"task gate {e['verdict']}: the interval straddles the margin; more tasks help more than repetitions "
+-                      f"({d.get('tasks', '?')} tasks here; a simulation in pancake-docs/batch3/promotion.md: 18 tasks x 5 reps passes an identical arm "
++                      f"({d.get('tasks', '?')} tasks here; a simulation in pancake-docs/batch3/promotion.md @5ab3d2db: 18 tasks x 5 reps passes an identical arm "
+                       "in about 3% of runs, 100+ tasks x 10 reps in about 85%)")
+     for w in summary.get("warnings", []):
+         if "base runs differ" in w:
+diff --git a/tools/pancake/prose_gap.py b/tools/pancake/prose_gap.py
+index b41b0de47..b4424f2f5 100644
+--- a/tools/pancake/prose_gap.py
++++ b/tools/pancake/prose_gap.py
+@@ -2,7 +2,7 @@
+ """prose_gap.py - MOD_PLAN 17.2: measure one engine on one fixed prose prompt, the same way for pancake and Avalon.
+ 
+ Background (measured 2026-11-11, bench/results/2026-11-11-vs-avalon/ on port/rdna3-decode): on the same IQ2_XS GGUF
+-Avalon decoded prose 5-10% faster than pancake.  Read from that file's draft counters (pancake-docs/PROSE_GAP_AVALON.md,
++Avalon decoded prose 5-10% faster than pancake.  Read from that file's draft counters (pancake-docs/PROSE_GAP_AVALON.md @5ab3d2db,
+ "what the old numbers already say"): Avalon commits more tokens per verify window on prose; the cost per window is
+ about the same.  This harness measures exactly those quantities, per request, on any OpenAI-compatible server:
+ 
+diff --git a/tools/pancake/quality_gate.py b/tools/pancake/quality_gate.py
+index 7b56a98e2..fb7fffb5e 100644
+--- a/tools/pancake/quality_gate.py
++++ b/tools/pancake/quality_gate.py
+@@ -10,7 +10,7 @@ placement-only switch) does not need this; lossy ones (route prior, deferral ran
+     python tools/pancake/quality_gate.py SPEC.json --out ... --set bench/quality/set-v2.json --fill     first use of a grown set
+     python tools/pancake/quality_gate.py SPEC.json --out ... --set bench/quality/set-v2.json --dry-run  the plan and the set, no engine
+ 
+-The 20-request set (5,322 tokens) is INCONCLUSIVE 22% of the time for an arm identical to stock (pancake-docs/batch3/promotion.md);
++The 20-request set (5,322 tokens) is INCONCLUSIVE 22% of the time for an arm identical to stock (pancake-docs/batch3/promotion.md @5ab3d2db);
+ bench/quality/set-v2.json (tools/pancake/build_quality_set.py: the 20 old requests + 28 agent-shaped ones, ~11K scored tokens) is the grown set.  Its
+ new requests have "cont": null: the continuation is the STOCK arm's greedy output (tools/force_check.py gen), so a set with pending
+ requests refuses to run unless --fill is given; --fill generates them with the first arm (one engine start, before the scoring),
+diff --git a/tools/pancake/record_session.py b/tools/pancake/record_session.py
+index 8b07bede5..9200b0701 100644
+--- a/tools/pancake/record_session.py
++++ b/tools/pancake/record_session.py
+@@ -16,7 +16,7 @@ weights.  This is the one command that gets a real trace.  Three steps, none of
+            replay commands.
+                python tools/pancake/record_session.py convert DIR [--weights auto|valid|none] [--all-windows]
+ 
+-What is recorded (see pancake-docs/batch4/corpus-recorder.md for the source lines):
++What is recorded (see pancake-docs/batch4/corpus-recorder.md @5ab3d2db for the source lines):
+   session.stwt   STRATA_WINDOW_TRACE: per verify window every layer's ids, placement, router weights; drafts, row misses, ms
+   turns.jsonl    the server's turn log (config "turn_log"; numbers only), with STRATA_AGENT_COUNTERS=1 the behaviour counters
+   routing.bin    --dump-routing: ids per token and layer, the legacy file (its weights are zeros on purpose in the serve path;
+@@ -149,7 +149,7 @@ def preflight(cfg, repo, out, a):
+         add("WARN", "router weights: this preset's doorbell publishes none (default path), so the trace will carry zeros "
+                     "unless the engine has the patch in the notes (verify.cpp); add --publish-weights to turn the deferral on")
+     if a.norms:
+-        add("WARN", "--norms: STRATA_WINDOW_TRACE_NORMS is read only by an engine with the record-6 patch (pancake-docs/batch4/"
++        add("WARN", "--norms: STRATA_WINDOW_TRACE_NORMS is read only by an engine with the record-6 patch (pancake-docs/batch4 @5ab3d2db/"
+                     "corpus-recorder-engine.patch); any other build ignores it and `check` will say no norms were recorded")
+     if env.get("STRATA_CPU_PRESUM") == "1" and a.norms:
+         add("FAIL", "STRATA_CPU_PRESUM=1 pre-sums the CPU rows: per-entry output norms cannot be taken")
+diff --git a/tools/pancake/restore_check.py b/tools/pancake/restore_check.py
+index 1dd6bab7c..7af03492a 100644
+--- a/tools/pancake/restore_check.py
++++ b/tools/pancake/restore_check.py
+@@ -277,7 +277,7 @@ def compare(arms, reread):
+ ALPHA = 0.05            # one-sided level of the divergence-rate test
+ BUG_POS = 3             # a run must be able to flag a cache arm that splits from the re-read arm here (text unit) in every turn
+ TOP_LOGPROBS = 5        # --teacher-forced: alternatives listed per token (the flip check needs both tokens of a split listed)
+-LP_TOL = 0.05           # nats, UNCALIBRATED (pancake-docs/batch4/equiv-gate.md): below this a logprob difference is float noise
++LP_TOL = 0.05           # nats, UNCALIBRATED (pancake-docs/batch4/equiv-gate.md @5ab3d2db): below this a logprob difference is float noise
+ LP_NOISE_FACTOR = 2.0   # a cache arm may deviate this many times as far as the control did
+ MIN_LP_TOKENS = 32      # shared tokens over the hit turns below which the logprob check cannot clear an arm
+ UNIT = re.compile(r"\w+|\s+|[^\w\s]")   # the saved runs hold text, not token ids: positions count these pieces (about one token each)
+diff --git a/tools/pancake/selftune.py b/tools/pancake/selftune.py
+index 13814a836..2ccea2730 100644
+--- a/tools/pancake/selftune.py
++++ b/tools/pancake/selftune.py
+@@ -20,7 +20,7 @@ One pass of the loop, offline (no GPU):
+         --slots 10909 --out bench/selftune/<day> [--folds 4] [--blend 0.3] [--min-gain 2] [--min-positive 0.75]
+ 
+ Limits (measured on the one recorded trace, bench/prefetch/routing.bin, 219 windows, 4 contiguous blocks; see
+-pancake-docs/batch3/selftune.md): the gain of a candidate varies from -3% to +12% between blocks, grows with the learning
++pancake-docs/batch3/selftune.md @5ab3d2db): the gain of a candidate varies from -3% to +12% between blocks, grows with the learning
+ windows (27 windows: +1.7%, 54: +4.7%, 109: +9.7%, 191: +9.9%) and is positive in only ~3 of 4 held-out blocks, so the gate wants
+ >= --min-windows windows.  The model is an edit-window model (short chat has no validated trace).  The profile matters most at
+ a cold start: the adaptive tier moves 32 experts per window and forgets the profile within the session.
+diff --git a/tools/pancake/test_disk_env_table.py b/tools/pancake/test_disk_env_table.py
+index a0be3be98..1b2fdba98 100644
+--- a/tools/pancake/test_disk_env_table.py
++++ b/tools/pancake/test_disk_env_table.py
+@@ -1,4 +1,4 @@
+-"""Phase 17 review (pancake-docs/REVIEW_P17.md, finding R1): every "STRATA_NAME" string literal in src/ and include/ must
++"""Phase 17 review (pancake-docs/REVIEW_P17.md @5ab3d2db, finding R1): every "STRATA_NAME" string literal in src/ and include/ must
+ have a line in src/core/conversation_disk_env.def.  This is the source-scan half of the C++ ctest
+ conversation_disk_env_test (tests/core/conversation_disk_env_test.cpp), in pure Python, so it can be run without a
+ build (the daytime rule).  The C++ test stays the authority; keep the two scans the same if it changes.
+diff --git a/tools/pancake/test_kernel_gate.py b/tools/pancake/test_kernel_gate.py
+index 362b770af..87395c386 100644
+--- a/tools/pancake/test_kernel_gate.py
++++ b/tools/pancake/test_kernel_gate.py
+@@ -64,7 +64,7 @@ EXPDEC = """# device 0: AMD Radeon RX 7900 XT, 10 reps
+ expdec_bench: ok (0 choice comparisons differ)
+ """
+ 
+-# q2_rows_bench, nt=1: the single-thread DRAM / L2 rows of pancake-docs/batch3/kern-cpu.md (down 31.9 -> 21.8, gate/up 111.3 -> 89.3
++# q2_rows_bench, nt=1: the single-thread DRAM / L2 rows of pancake-docs/batch3/kern-cpu.md @5ab3d2db (down 31.9 -> 21.8, gate/up 111.3 -> 89.3
+ # ns/row, floors 5.45 / 21.82 ns at 33 GB/s); the 8-thread block is synthetic (the open A48 measurement)
+ Q2_ROWS = """Q2_0 row kernels, one thread, nt=1, chunk=64 rows, AVX-VNNI no; dispatcher picks FAST (STRATA_Q2_FAST / STRATA_Q2_LEGACY)
+ 
+diff --git a/tools/pancake/test_lds_lut_conflicts.py b/tools/pancake/test_lds_lut_conflicts.py
+index ccd19002c..e77806a18 100644
+--- a/tools/pancake/test_lds_lut_conflicts.py
++++ b/tools/pancake/test_lds_lut_conflicts.py
+@@ -40,7 +40,7 @@ def test_uniform_model_numbers():
+     rng = np.random.default_rng(1)
+     v1 = L.uniform(1024, 1, 4000, rng)
+     v16 = L.uniform(256, 16, 500, rng)
+-    assert 5.6 < v1 < 6.4, v1      # ~6.07 (pancake-docs/batch2/A37-gpu-kernels.md)
++    assert 5.6 < v1 < 6.4, v1      # ~6.07 (pancake-docs/batch2/A37-gpu-kernels.md @5ab3d2db)
+     assert v16 == 2.0
+ 
+ 
+diff --git a/tools/pancake/test_restore_check.py b/tools/pancake/test_restore_check.py
+index 06a8ddaf4..2740b6f36 100644
+--- a/tools/pancake/test_restore_check.py
++++ b/tools/pancake/test_restore_check.py
+@@ -506,7 +506,7 @@ class ChatRequest(unittest.TestCase):
+ 
+ class Simulation(unittest.TestCase):
+     """The error rates of the position rule on the noise model fitted to the 11-11 runs (h = 0.0122 per text unit, the five
+-    hit turns' lengths): numbers quoted in pancake-docs/batch4/equiv-gate.md.  Seeded, so exact; the bounds leave room."""
++    hit turns' lengths): numbers quoted in pancake-docs/batch4/equiv-gate.md @5ab3d2db.  Seeded, so exact; the bounds leave room."""
+     H, LENGTHS, TRIALS = 0.0122, [112, 175, 128, 145, 143], 1500
+ 
+     def rates(self, bug, h=H):
+diff --git a/tools/pancake/thinking_probe.py b/tools/pancake/thinking_probe.py
+index 67a4cc8a0..c67e24bf0 100644
+--- a/tools/pancake/thinking_probe.py
++++ b/tools/pancake/thinking_probe.py
+@@ -14,7 +14,7 @@ Commands
+     train <dump|dir>... [options]            labels -> probe -> held-out calibration report -> SPRB weights (--out)
+     labels-plan <dump|dir>... --out F.jsonl  the forced-stop replay plan for ground-truth labels (one line per check point)
+ 
+-Labels (see pancake-docs/batch2/A19-thinking-probe.md for the full procedure)
++Labels (see pancake-docs/batch2/A19-thinking-probe.md @5ab3d2db for the full procedure)
+     ground truth (--labels F.jsonl): one JSON line per check point, {"file": "hd-....bin", "think_index": t, "label": 0|1},
+         label 1 = the final answer is already correct / unchanged when the thinking is cut after t tokens.  Made by the
+         forced-stop replay: for every line of `labels-plan`, send the request's prompt with the thinking prefix ids[:t]
+diff --git a/tools/pancake/time_model_bootstrap.py b/tools/pancake/time_model_bootstrap.py
+index 39c1344db..6fb52c105 100644
+--- a/tools/pancake/time_model_bootstrap.py
++++ b/tools/pancake/time_model_bootstrap.py
+@@ -8,7 +8,7 @@ a measured interval that overlaps the spread is consistent with the model, one t
+ noise explains it).
+ 
+     python tools/pancake/time_model_bootstrap.py TRACE.bin PROFILE.bin 10909 [--boot 40] [--block 20]
+-Result on bench/prefetch/routing.bin (pancake-docs/batch3/selftune.md): k-th miss 2,8 +2.7% point, resampled -6.3 .. +1.9
++Result on bench/prefetch/routing.bin (pancake-docs/batch3/selftune.md @5ab3d2db): k-th miss 2,8 +2.7% point, resampled -6.3 .. +1.9
+ (5-95%, so the sign is not settled by the trace); FUSE_PHASES +1.1% (+1.0 .. +1.2) against +2.5 +-1.7; rank guard +12.0% (+11.6 ..
+ +13.6) against +20.1 +-3.3 measured: a model miss, not trace noise; the fitted deferred-layer cost 91 us (52 .. 103 us).
+ """
+diff --git a/tools/pancake/trace/recording.py b/tools/pancake/trace/recording.py
+index d07f0b91f..7383b3259 100644
+--- a/tools/pancake/trace/recording.py
++++ b/tools/pancake/trace/recording.py
+@@ -14,7 +14,7 @@ Why a second reader (wtrace.py stays the one the replay tools use): the check ne
+   - the weights of a layer record are only the router's when the doorbell published them (see the weights verdict below);
+     wtrace.read hands over whatever bytes are there.
+   - the file may end in the middle of a record (the engine was killed): the cut is reported, not an error.
+-  - record 6 (the proposed per-entry expert output norms, pancake-docs/batch4/corpus-recorder.md) is read when present.
++  - record 6 (the proposed per-entry expert output norms, pancake-docs/batch4/corpus-recorder.md @5ab3d2db) is read when present.
+ 
+ Weights verdict of a layer record (state): ok | missing (flag bit 0 clear) | zero (all zero: the doorbell published none) |
+ stale (bit for bit the previous record's weights: the host buffer was not rewritten for this layer) | bad (NaN, Inf,
+diff --git a/tools/pancake/ttft_audit.py b/tools/pancake/ttft_audit.py
+index 235f76c5b..821f55585 100644
+--- a/tools/pancake/ttft_audit.py
++++ b/tools/pancake/ttft_audit.py
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env python3
+ """ttft_audit.py - where an agent turn's time to first token went, from the logs a pancake server already writes
+-(MOD_PLAN 17.0, pancake-docs/TTFT_LEVERS.md).  Read only: no model, no GPU, no server.
++(MOD_PLAN 17.0, pancake-docs/TTFT_LEVERS.md @5ab3d2db).  Read only: no model, no GPU, no server.
+ 
+     python tools/pancake/ttft_audit.py [--turns pancake-turns.jsonl] [--engine-log pancake-flashnext.log]
+                                        [--min-reused 8192] [--since 2026-11-11T10:00] [--json OUT]
+@@ -176,7 +176,7 @@ def summarize_engine_log(lines):
+ 
+ 
+ def report(ts, es, min_reused=8192):
+-    lines = ["TTFT audit (pancake-docs/TTFT_LEVERS.md)", "",
++    lines = ["TTFT audit (pancake-docs/TTFT_LEVERS.md @5ab3d2db)", "",
+              "class        n   prompt s  median ms  tokens read / prompt tokens"]
+     for cls, v in ts["classes"].items():
+         med = "-" if v["median_prompt_ms"] is None else f"{v['median_prompt_ms']:.0f}"

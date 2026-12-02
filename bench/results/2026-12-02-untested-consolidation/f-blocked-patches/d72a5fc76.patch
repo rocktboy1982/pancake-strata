@@ -1,0 +1,92 @@
+From d72a5fc760ac6066043a74d8daf0afe5c26a50fd Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:56:08 +0200
+Subject: [PATCH] [Engine] Stale-drop in the foresight swap filler:
+ STRATA_FS_STALE_DROP (opt-in)
+
+LEADS.md Part D item 53. The filler skips a queued copy whose slot was
+dropped by an exchange or that aged more than N windows; unset = every
+copy issued as before. Placement only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/foresight_swap.hpp |  6 ++++++
+ src/core/conversation_disk_env.def     |  1 +
+ src/core/expert_source.cpp             | 21 +++++++++++++++++++++
+ 3 files changed, 28 insertions(+)
+
+diff --git a/include/strata/core/foresight_swap.hpp b/include/strata/core/foresight_swap.hpp
+index 93f4c675a..d8a9e151f 100644
+--- a/include/strata/core/foresight_swap.hpp
++++ b/include/strata/core/foresight_swap.hpp
+@@ -65,6 +65,12 @@ struct ForesightSwap {
+     bool verify = false;                     ///< STRATA_FS_VERIFY=1: read every landed slot back and compare (slow, tests)
+     uint64_t verify_ok = 0, verify_bad = 0;
+     uint64_t dropped = 0;                    ///< slots dropped because an exchange moved their expert's bytes (under smu_)
++    /// STRATA_FS_STALE_DROP=N (opt-in, 0 = off: the filler issues every queued copy as before).  N > 0: the filler skips
++    /// a queued copy whose slot was dropped by an exchange meanwhile, or that waited more than N finished windows in the
++    /// queue; the slot goes back to the free pool and the CPU computes the expert as for any slot not landed.  Placement
++    /// only (LEADS.md Part D item 53 "stale-drop in fill_loop").
++    int stale_drop = 0;
++    uint64_t stale_skipped = 0;              ///< copies the filler skipped under STRATA_FS_STALE_DROP (under smu_)
+     static constexpr int16_t kHeld = -2;     ///< `where`: an exchange is moving this expert's bytes, no copy now (#2134)
+     static constexpr int32_t kDropped = -2;  ///< Slot::expert: dropped by `hold`, reusable under the same depth rule
+ 
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 25ad59a6f..d4cd6cdc5 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -422,6 +422,7 @@ STRATA_ENV("STRATA_FS_AHEAD", Speed, "placement/tiering of experts (same math, G
+ STRATA_ENV("STRATA_FS_BUDGET", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FS_DEPTH", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FS_SLOTS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_FS_STALE_DROP", Speed, "placement: the swap filler skips copies dropped or aged in its queue; the CPU computes those experts (LEADS.md Part D item 53)")
+ STRATA_ENV("STRATA_FS_VERIFY", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FUSE_COMBINE", Speed, "this-cute-world ed87ad46af: CPU rows' wait+copy folded into the hits combine; the same sums (bitwise)")
+ STRATA_ENV("STRATA_FUSE_DECODE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 78fab0da1..89c684a3e 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -7079,6 +7079,25 @@ void ForesightSwap::fill_loop() {
+         }
+         Slot& sl = slot[(size_t) idx];
+         const int64_t l = idx / slots;
++        if (stale_drop > 0) {   // STRATA_FS_STALE_DROP (LEADS.md Part D item 53); off: this block is skipped
++            // While queued the slot has loading=true and issued=false, so request_locked never reassigns it: only
++            // hold() (expert -> kDropped) or age can make the copy useless.  Clearing `loading` returns the slot to
++            // the reuse rule (a kDropped slot waits `depth` windows like any used one; an aged one is freed now).
++            std::lock_guard<std::mutex> smu_lk(smu_);
++            const uint64_t now = completed.load(std::memory_order_acquire);
++            const bool held = sl.expert == kDropped;
++            const bool aged = now > sl.last_ref + (uint64_t) stale_drop;
++            if (held || aged) {
++                if (!held && sl.expert >= 0) {
++                    where[(size_t) (l * n_expert + sl.expert)] = -1;
++                    sl.expert = -1;
++                }
++                sl.loading = false;
++                sl.ready = false;
++                ++stale_skipped;
++                continue;
++            }
++        }
+         const int dev = layer_dev[(size_t) l];
+         if (dev != cur_dev) { cudaSetDevice(dev); cur_dev = dev; }
+         cudaStream_t s = (cudaStream_t) card_stream[(size_t) layer_card[(size_t) l]];
+@@ -7221,6 +7240,7 @@ std::string ForesightSwap::report() const {
+                   (unsigned long long) pending, (unsigned long long) busy, (unsigned long long) over_budget, verify ? "" : "");
+     std::string r = buf;
+     if (dropped > 0) r += ", " + std::to_string(dropped) + " dropped by exchanges";
++    if (stale_drop > 0) r += ", " + std::to_string(stale_skipped) + " stale copies skipped (STRATA_FS_STALE_DROP)";
+     if (verify) r += ", verified " + std::to_string(verify_ok) + " ok / " + std::to_string(verify_bad) + " BAD";
+     return r;
+ }
+@@ -7241,6 +7261,7 @@ ForesightSwap* foresight_swap_from_env(int64_t layers, int64_t experts, const st
+     f->admit = env_int("STRATA_FS_ADMIT", 1, 1);
+     f->depth = env_int("STRATA_FS_DEPTH", 4, 2);
+     f->verify = env_int("STRATA_FS_VERIFY", 0, 0) != 0;
++    f->stale_drop = env_int("STRATA_FS_STALE_DROP", 0, 0);   // opt-in (LEADS.md Part D item 53); set before the filler starts
+     std::string err;
+     if (!f->init(std::min(slots, 64), layers, experts, card_of_layer, devices, err)) {
+         std::fprintf(stderr, "strata serve: foresight swap: %s - swap space off\n", err.c_str());

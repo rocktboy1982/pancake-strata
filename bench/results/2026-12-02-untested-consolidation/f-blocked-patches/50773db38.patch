@@ -1,0 +1,217 @@
+From 50773db384ff377733355e6ce8a929b191b8179a Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 04:07:13 +0200
+Subject: [PATCH] [Engine] AcceptMoE effective-rank utility set:
+ STRATA_ROUTE_PRIOR_ERANK (opt-in)
+
+route_prior_k protects the router's first ceil(x exp(H)) picks per token (H:
+entropy of its top-10 probabilities), the larger of that and PROTECT; the rest
+are rerouted by the residency bonus as before. Off: the kernel as before.
+route_prior_test checks x = 1 and 0.5 against a host reference. LEADS.md.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/kernels/route_prior.hpp |  6 +++
+ src/core/conversation_disk_env.def     |  1 +
+ src/kernels/cuda/route_prior.cu        | 53 ++++++++++++++++++++++++--
+ src/kernels/route_prior_test.cpp       | 48 +++++++++++++++++++++++
+ 4 files changed, 104 insertions(+), 4 deletions(-)
+
+diff --git a/include/strata/kernels/route_prior.hpp b/include/strata/kernels/route_prior.hpp
+index 05e811a82..5178634fe 100644
+--- a/include/strata/kernels/route_prior.hpp
++++ b/include/strata/kernels/route_prior.hpp
+@@ -26,4 +26,10 @@ void route_prior_top10(const float* logits, const int32_t* res_layer, float lamb
+ ///    displaced either (an adaptive rank: more are protected when the router is sure).  0: off.
+ void route_prior_configure(const float* gate, int protect, float keep_p);
+ 
++/// STRATA_ROUTE_PRIOR_ERANK=x (LEADS.md, AcceptMoE's effective-rank utility set; opt-in, lossy): per token the router's
++/// first k = ceil(x exp(H)) picks are protected (H: entropy of its top-10 probabilities renormalised; k in 1..10, the
++/// larger of k and `protect` holds).  The env value is read at the first route_prior_top10; this setter overrides it
++/// (tests).  <= 0: off.  Set before any window graph is captured.
++void route_prior_set_erank(float scale);
++
+ }  // namespace strata::kernels
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 9a69c1402..8debb5572 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -181,6 +181,7 @@ STRATA_ENV("STRATA_SELECT_SIMT", KeyIfSet, "FP32 tiled scorer, another summation
+ STRATA_ENV("STRATA_SELECT_WMMA", KeyIfSet, "matrix-core block scorer (not bitwise, cutoff cells flip)")
+ STRATA_ENV("STRATA_SELECT_SPLIT2", KeyIfSet, "bsorensen110 ebc1265241: WMMA block scorer with hi/mid pieces only; near-tie selections can flip (lossy)")
+ STRATA_ENV("STRATA_ROUTE_PRIOR_DELTA", KeyIfSet, "gputier abcbc67e60 --cache-prior: route-prior bonus in units of the layer running logit range (lossy)")
++STRATA_ENV("STRATA_ROUTE_PRIOR_ERANK", KeyIfSet, "AcceptMoE effective-rank utility set: the router's first ceil(x exp(H)) picks protected per token (lossy)")
+ STRATA_ENV("STRATA_SM120_PERF", KeyIfSet, "gates sm_120 defaults incl. GR_V3 (another summation order)")
+ STRATA_ENV("STRATA_SM121_PERF", KeyIfSet, "gates the sm_121 table: PF_FUSED, PREFILL_NVFP4=w4a4 (round differently)")
+ STRATA_ENV("STRATA_ROUTE_TAIL_SKIP_LAYERS", KeyIfSet, "per-layer rank of ROUTE_TAIL_SKIP (HookMoE layer-dependent skip; changes the output)")
+diff --git a/src/kernels/cuda/route_prior.cu b/src/kernels/cuda/route_prior.cu
+index 941f5e9b5..079f826b0 100644
+--- a/src/kernels/cuda/route_prior.cu
++++ b/src/kernels/cuda/route_prior.cu
+@@ -12,6 +12,7 @@
+ // 8d7042ad97) are taken from the router's own order and never displaced; the bonus only reorders what is left.  A
+ // per-window `gate` (STRATA_ROUTE_PRIOR_SCOPE: the serve loop writes 1 / 0 into a mapped float before each window) turns
+ // the whole kernel off for a window: it returns at once and the router's own top-10, already in ids / weights, stands.
++// STRATA_ROUTE_PRIOR_ERANK (AcceptMoE's effective-rank utility set size, LEADS.md) makes `protect` a per-token number.
+ #include "strata/kernels/route_prior.hpp"
+ 
+ #include <cuda_runtime.h>
+@@ -67,7 +68,7 @@ __global__ void route_prior_delta_k(const float* __restrict__ logits, int n_tok,
+ // one warp per token; 512 experts = 16 values per lane (as the native router)
+ __global__ void route_prior_k(const float* __restrict__ logits, const int32_t* __restrict__ res, float lambda,
+                                   int32_t* __restrict__ ids, float* __restrict__ weights, float depth_acc, int row0,
+-                                  const float* gate, int protect, float keep_p, int delta_layer) {
++                                  const float* gate, int protect, float keep_p, int delta_layer, float erank) {
+     if (gate != nullptr) {   // STRATA_ROUTE_PRIOR_SCOPE: this window's scale, 0 = out of scope (a tool call, a code fence, ...)
+         const float g = *(volatile const float*) gate;
+         if (!(g > 0.0f)) return;   // the router's own top-10 stands (whole warp, before any shuffle)
+@@ -120,9 +121,44 @@ __global__ void route_prior_k(const float* __restrict__ logits, const int32_t* _
+     // probability is at least `keep_p` of the top one's (p is exp(logit - max): the top one is 1.0) - in the router's
+     // order; the first pick that is neither ends the phase and the rest are chosen by the biased score.  Both guards off:
+     // own_phase is false from the start (the earlier kernel).  Finite logits select exactly as before.
++    // STRATA_ROUTE_PRIOR_ERANK=x (LEADS.md, AcceptMoE's effective-rank utility set; opt-in, lossy): the router's own
++    // top-10 probabilities q (in its order) give the set size k = ceil(x exp(H)), H the entropy of q renormalised
++    // (H = log S - sum q log q / S, S = sum q), clamped to 1..10: the router's first k picks (the root anchor, rank 0,
++    // always among them) are kept like STRATA_ROUTE_PRIOR_PROTECT, so a sure router keeps few and an unsure one many,
++    // and only the ranks after them are rerouted to resident experts.  The larger of k and `protect` holds.  erank <= 0:
++    // prot = protect (this kernel as before).  Degenerate q (sum not finite or 0): k = 0, no change.
++    int prot = protect;
++    if (erank > 0.0f) {
++        unsigned tk = 0;
++        float qs = 0.0f, ql = 0.0f;
++        for (int rank = 0; rank < 10; ++rank) {
++            float best = -INFINITY, bp = 0.0f;
++            int be = 1 << 30;
++#pragma unroll
++            for (int i = 0; i < 16; ++i) {
++                const float v = p[i] == p[i] ? p[i] : -INFINITY;
++                if (!((tk >> i) & 1u) && (be == (1 << 30) || v > best)) { best = v; be = lane + 32 * i; bp = p[i]; }
++            }
++#pragma unroll
++            for (int m = 16; m; m >>= 1) {
++                const float ob = __shfl_xor_sync(0xffffffffu, best, m, 32);
++                const int oe = __shfl_xor_sync(0xffffffffu, be, m, 32);
++                const float op = __shfl_xor_sync(0xffffffffu, bp, m, 32);
++                if (ob > best || (ob == best && oe < be)) { best = ob; be = oe; bp = op; }
++            }
++            if ((be & 31) == lane) tk |= 1u << (be >> 5);
++            if (bp > 0.0f && bp <= FLT_MAX) { qs += bp; ql += bp * logf(bp); }   // the same on every lane
++        }
++        if (qs > 0.0f && qs <= FLT_MAX) {
++            const float h = logf(qs) - ql / qs;
++            const float kf = ceilf(erank * expf(h > 0.0f ? h : 0.0f));
++            const int k = kf >= 10.0f ? 10 : kf <= 1.0f ? 1 : (int) kf;
++            prot = k > prot ? k : prot;
++        }
++    }
+     unsigned taken = 0;
+     float sel_p = 0.0f, sel_sum = 0.0f;
+-    bool own_phase = protect > 0 || keep_p > 0.0f;
++    bool own_phase = prot > 0 || keep_p > 0.0f;
+     for (int rank = 0; rank < 10; ++rank) {
+         float best = -INFINITY, bp = 0.0f;
+         int be = 1 << 30;
+@@ -140,7 +176,7 @@ __global__ void route_prior_k(const float* __restrict__ logits, const int32_t* _
+                 const float op = __shfl_xor_sync(0xffffffffu, bp, m, 32);
+                 if (ob > best || (ob == best && oe < be)) { best = ob; be = oe; bp = op; }
+             }
+-            if (rank < protect || (keep_p > 0.0f && bp >= keep_p)) picked = true;   // (the same on every lane)
++            if (rank < prot || (keep_p > 0.0f && bp >= keep_p)) picked = true;   // (the same on every lane)
+             else { own_phase = false; best = -INFINITY; bp = 0.0f; be = 1 << 30; }
+         }
+         if (!picked) {
+@@ -169,9 +205,12 @@ __global__ void route_prior_k(const float* __restrict__ logits, const int32_t* _
+ const float* g_prior_gate = nullptr;   // set once, before any window graph is captured (launch arguments are baked in)
+ int g_prior_protect = 0;
+ float g_prior_keep_p = 0.0f;
++float g_prior_erank = -1.0f;   // STRATA_ROUTE_PRIOR_ERANK (< 0: not read yet); route_prior_set_erank overrides
+ 
+ }  // namespace
+ 
++void route_prior_set_erank(float scale) { g_prior_erank = scale > 0.0f ? scale : 0.0f; }
++
+ void route_prior_configure(const float* gate, int protect, float keep_p) {
+     g_prior_gate = gate;
+     g_prior_protect = protect < 0 ? 0 : protect > 10 ? 10 : protect;
+@@ -184,8 +223,14 @@ void route_prior_top10(const float* logits, const int32_t* res_layer, float lamb
+     // STRATA_ROUTE_PRIOR_DELTA=1 (opt-in, read once): the bonus scaled by the layer's running logit range (see above)
+     static const bool delta_on = [] { const char* v = std::getenv("STRATA_ROUTE_PRIOR_DELTA"); return v != nullptr && v[0] == '1'; }();
+     const int dl = delta_on && layer >= 0 && layer < kDeltaLayers ? layer : -1;
++    // STRATA_ROUTE_PRIOR_ERANK=x (opt-in, read once; x > 0, e.g. 1): AcceptMoE's effective-rank utility set (see the kernel)
++    if (g_prior_erank < 0.0f) {
++        const char* v = std::getenv("STRATA_ROUTE_PRIOR_ERANK");
++        const float x = v != nullptr ? (float) std::atof(v) : 0.0f;
++        g_prior_erank = x > 0.0f && x <= 10.0f ? x : 0.0f;
++    }
+     route_prior_k<<<n_tok, 32, 0, (cudaStream_t) stream>>>(logits, res_layer, lambda, ids, weights, depth_acc, row0,
+-                                                           g_prior_gate, g_prior_protect, g_prior_keep_p, dl);
++                                                           g_prior_gate, g_prior_protect, g_prior_keep_p, dl, g_prior_erank);
+     if (dl >= 0) route_prior_delta_k<<<1, 32, 0, (cudaStream_t) stream>>>(logits, n_tok, dl);
+ }
+ 
+diff --git a/src/kernels/route_prior_test.cpp b/src/kernels/route_prior_test.cpp
+index 47f096320..2c69ef046 100644
+--- a/src/kernels/route_prior_test.cpp
++++ b/src/kernels/route_prior_test.cpp
+@@ -39,6 +39,33 @@ void reference(const float* lg, const std::vector<int32_t>& res, float lambda, i
+     for (int k = 0; k < kK; ++k) sum += std::exp(lg[order[k]] - mx);
+     for (int k = 0; k < kK; ++k) { ids[k] = order[k]; w[k] = (float) (std::exp(lg[order[k]] - mx) / sum); }
+ }
++
++// STRATA_ROUTE_PRIOR_ERANK=x: the router's first k = ceil(x exp(H)) picks (its own order, lower id first on ties) kept,
++// the rest by the biased score.  Returns false when x exp(H) is within 1e-3 of an integer (the GPU's expf / logf may
++// round to the other side; the row's ids are then not compared).
++bool reference_erank(const float* lg, const std::vector<int32_t>& res, float lambda, float x, int32_t* ids, float* w) {
++    std::vector<int> own(kE);
++    std::iota(own.begin(), own.end(), 0);
++    std::stable_sort(own.begin(), own.end(), [&](int a, int b) { return lg[a] > lg[b]; });
++    const float mx = *std::max_element(lg, lg + kE);
++    double qs = 0.0, ql = 0.0;
++    for (int k = 0; k < kK; ++k) { const double q = std::exp((double) lg[own[k]] - mx); qs += q; ql += q * std::log(q); }
++    const double h = std::max(0.0, std::log(qs) - ql / qs), kf = x * std::exp(h);
++    const bool clear = std::fabs(kf - std::round(kf)) > 1e-3;
++    const int keep = std::min(10, std::max(1, (int) std::ceil(kf)));
++    std::vector<int> order(own.begin(), own.begin() + keep), rest(kE);
++    std::iota(rest.begin(), rest.end(), 0);
++    auto score = [&](int e) { return lg[e] + (res[e] >= 0 ? lambda : 0.0f); };
++    std::stable_sort(rest.begin(), rest.end(), [&](int a, int b) { return score(a) > score(b); });
++    for (int e : rest) {
++        if ((int) order.size() == kK) break;
++        if (std::find(order.begin(), order.end(), e) == order.end()) order.push_back(e);
++    }
++    double sum = 0.0;
++    for (int k = 0; k < kK; ++k) sum += std::exp(lg[order[k]] - mx);
++    for (int k = 0; k < kK; ++k) { ids[k] = order[k]; w[k] = (float) (std::exp(lg[order[k]] - mx) / sum); }
++    return clear;
++}
+ }  // namespace
+ 
+ int main() {
+@@ -101,6 +128,27 @@ int main() {
+             }
+         }
+     }
++    // STRATA_ROUTE_PRIOR_ERANK (AcceptMoE's effective-rank utility set, LEADS.md): x = 1 and x = 0.5, then off again
++    for (const float x : {1.0f, 0.5f}) {
++        strata::kernels::route_prior_set_erank(x);
++        strata::kernels::route_prior_top10(d_lg, d_res, lambda, d_ids, d_w, n_tok, nullptr);
++        ck(cudaGetLastError(), "launch");
++        ck(cudaDeviceSynchronize(), "sync");
++        ck(cudaMemcpy(ids.data(), d_ids, ids.size() * sizeof(int32_t), cudaMemcpyDeviceToHost), "down");
++        ck(cudaMemcpy(w.data(), d_w, w.size() * sizeof(float), cudaMemcpyDeviceToHost), "down");
++        for (int t = 0; t < n_tok; ++t) {
++            std::set<int> seen(ids.begin() + t * kK, ids.begin() + (t + 1) * kK);
++            check((int) seen.size() == kK && *seen.begin() >= 0 && *seen.rbegin() < kE, "erank: 10 distinct ids", t);
++            if (t < 4) continue;   // rows 0-3: degenerate or all equal (checked above without the set size)
++            int32_t rid[kK]; float rw[kK];
++            if (!reference_erank(&lg[(size_t) t * kE], res, lambda, x, rid, rw)) continue;
++            for (int k = 0; k < kK; ++k) {
++                check(ids[t * kK + k] == rid[k], "erank: id matches the host reference", t);
++                check(std::fabs(w[t * kK + k] - rw[k]) < 1e-5f, "erank: weight matches the host reference", t);
++            }
++        }
++    }
++    strata::kernels::route_prior_set_erank(0.0f);
+     for (void* p : {(void*) d_lg, (void*) d_res, (void*) d_ids, (void*) d_w}) ck(cudaFree(p), "free");
+     std::printf("route_prior_test: %d checks passed\n", checks);
+     return 0;

@@ -1,0 +1,36 @@
+From 2eeffed221efb016b164369dd231e34cc733a232 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 17:45:25 +0200
+Subject: [PATCH] Retire the ambiguous iq2_xs presets (turbo, turbo-hip, hip)
+ into configs/pancake/retired with a README; run-pancake.sh turbo fails with a
+ clear message; spec 57 stacked ECAP=1 result
+
+Nothing in specs, tests, tools, src or CMake referenced the retired presets. Spec 57: nothing in the stack beats ECAP=1 alone except an unproven lookup-16 add-on.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ run-pancake.sh | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/run-pancake.sh b/run-pancake.sh
+index c0ac6d605..fdb8659fc 100755
+--- a/run-pancake.sh
++++ b/run-pancake.sh
+@@ -10,7 +10,7 @@
+ #               MTP drafting layer borrowed from the Qwen3.6 Q4_K_XL file
+ # Flash-Next defaults to the fast preset (Speedy's switches: ~13% faster writing after long prompts; it passed the
+ # token-forcing quality check, docs/PANCAKE_FINDINGS.md 10e).  `exact`: the same answers as plain decoding.
+-# `turbo` (IQ2_XS only, lossy opt-in): fast + cache-aware routing (STRATA_ROUTE_PRIOR=0.5), +25% decode on the 3060
++# `turbo`: RETIRED 2026-11-15 (see configs/pancake/retired/README.md). It was (IQ2_XS only, lossy opt-in): fast + cache-aware routing (STRATA_ROUTE_PRIOR=0.5), +25% decode on the 3060
+ # but 2.9% of tokens differ from exact decoding (stock noise 1.2-1.3%, no large-margin errors; MOD_PLAN 8.9).
+ # RX 7900 XT (no NVIDIA card): build-hip and the *-hip presets where they exist - iq2_xs fast (default, ~126 tok/s), exact,
+ # turbo (~168, lossy); q2_0 fast (~135 tok/s) / turbo: a lower-quality quant (80.6% same top token as Q8_0, docs/QUANTS.md).
+@@ -26,7 +26,7 @@ for a in "$@"; do
+   case "$a" in
+     fast) FAST=-fast ;;
+     exact) FAST= ;;
+-    turbo) FAST=-turbo ;;
++    turbo) echo "the turbo presets were retired 2026-11-15 (configs/pancake/retired/README.md); the lossy speed-up is STRATA_VERIFY_ECAP=1 in the fast preset" >&2; exit 2 ;;
+     iq2_xs|q2_0|qwen36|qwen36-q3|qwen38-35b) MODEL=$a ;;
+     *) echo "usage: $0 [iq2_xs|q2_0|qwen36|qwen36-q3|qwen38-35b] [fast|exact|turbo]" >&2; exit 2 ;;
+   esac

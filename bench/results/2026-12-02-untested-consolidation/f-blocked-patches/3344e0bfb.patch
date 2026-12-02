@@ -1,0 +1,326 @@
+From 3344e0bfb1d0554feb6c05f8096f8651dd25f18b Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 02:48:09 +0200
+Subject: [PATCH] [Engine] FK-33 draft suffix skip (mandoof1 868841cb32):
+ STRATA_DRAFT_SUFFIX_SKIP (opt-in)
+
+The serve loop's MTP chain ends after draft 0 when the policy forecasts a suffix
+window for every MTP size; the next top re-checks and resumes the steps on a miss
+(MtpDrafter::draft_resume). Step-by-step path only, not with a chain rule, entropy
+stop, gated proposals, DFlash2, DISCO, SSD-lite, recycle, shared index, coupled or
+probabilistic drafts. Speed class (drafting policy). LEADS.md FK-33.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/core/mtp.hpp        | 24 ++++++++
+ src/core/conversation_disk_env.def |  1 +
+ src/core/mtp.cpp                   | 94 +++++++++++++++++++++++++++++-
+ src/program/generate.cpp           | 71 ++++++++++++++++++++++
+ 4 files changed, 189 insertions(+), 1 deletion(-)
+
+diff --git a/include/strata/core/mtp.hpp b/include/strata/core/mtp.hpp
+index a5ba92958..e6f0fd96a 100644
+--- a/include/strata/core/mtp.hpp
++++ b/include/strata/core/mtp.hpp
+@@ -152,6 +152,20 @@ public:
+                       DraftResult* result = nullptr);
+     bool draft_launched() const { return run_.live; }
+ 
++    /// ---- STRATA_DRAFT_SUFFIX_SKIP (mandoof1 868841cb32; LEADS.md FK-33; the serve loop): a chain that ends after draft 0
++    /// when the next window will take the suffix lookup whatever the chain would draft.  `fn` is asked once draft 0 and
++    /// its probability are known and the host rule (min_p) would go on; true ends the round there: no step graph is
++    /// launched, the drafts past 0 read 0, and the chain's state (the step inputs, the staged step rows) is kept so
++    /// draft_resume() can still run the steps.  One-shot: the next draft_finish() takes and clears it.  Only on the
++    /// step-by-step path without a chain rule or an entropy stop (their calls have side effects); elsewhere never asked.
++    typedef bool (*SkipAfterFirstFn)(void* user, int32_t draft0, float p0);
++    void set_skip_after_first(SkipAfterFirstFn fn, void* user) { skip_fn_ = fn; skip_user_ = user; }
++    /// True after a draft() that ended on the predicate: draft_resume() may follow (before the next draft()).
++    bool draft_resumable() const { return resume_.valid; }
++    /// The steps the last draft() left out, by the same host rule, into `drafts` / `probs` (draft 0 is written again):
++    /// what that draft() would have returned had the predicate said no.
++    bool draft_resume(int32_t* drafts, std::string& err, float* probs = nullptr, int* n_drafts = nullptr);
++
+     /// --lookup-max-t: draft() for a window of up to kVerifyLongT rows (T may pass max_t()).  When the last accepted
+     /// row is past max_t() rows, rows 0..a-1 are caught up as prefill() does and row a runs as a one-row round, so the
+     /// drafter's K/V holds every accepted cell and its graphs keep max_t() rows.
+@@ -338,6 +352,16 @@ private:
+         int32_t ple_prev[2] = {0, 0};    ///< the PLE prefetch's history along the chain
+     } run_;
+     void ple_prefetch(int32_t tok);      ///< a PLE page prefetch hint for one token of the round's chain (run_.ple_prev)
++    // STRATA_DRAFT_SUFFIX_SKIP: the predicate, and the chain a draft() ended after draft 0 (draft_resume)
++    SkipAfterFirstFn skip_fn_ = nullptr;
++    void* skip_user_ = nullptr;
++    struct ResumeState {
++        bool valid = false, cp = false, do_ple = false;
++        int max_steps = 0;
++        int32_t tok0 = 0;
++        float p0 = 0.0f, min_p = 0.0f;
++        int32_t ple_prev[2] = {0, 0};
++    } resume_;
+     bool force_on_ = false, chain_live_ = false;
+     const float* src_R_ = nullptr;
+     int32_t *h_force_ = nullptr, *m_force_ = nullptr;   ///< the forced tokens (mapped), -1 = the step's own pick
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 3e3a3b914..f1aef1823 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -452,6 +452,7 @@ STRATA_ENV("STRATA_DQ_FAST", Speed, "bitwise: Q6_K/IQ4_XS warp dequant, group32'
+ STRATA_ENV("STRATA_DRAFT_SCALE", Speed, "drafting policy: window cost = shared scale x per-size base; greedy output unchanged")
+ STRATA_ENV("STRATA_DRAFT_CLIP", Speed, "drafting policy: round-time outliers clipped before the DraftPolicy cost update; greedy output unchanged (MOD_PLAN.md section 6 item 17)")
+ STRATA_ENV("STRATA_DRAFT_EARLY", Speed, "mandoof1 b8004eb8d7: MTP draft round launched before the commit/emit, finished after; same drafts, greedy output unchanged")
++STRATA_ENV("STRATA_DRAFT_SUFFIX_SKIP", Speed, "mandoof1 868841cb32: MTP chain ends after draft 0 before a forecast suffix window, resumed on a miss; drafting policy, greedy output unchanged")
+ STRATA_ENV("STRATA_DRAFT_KEEP", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_DUMMY_NODES", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_EARLY_REMOTE_CONTEXTS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+diff --git a/src/core/mtp.cpp b/src/core/mtp.cpp
+index 503df8ec9..c0c070188 100644
+--- a/src/core/mtp.cpp
++++ b/src/core/mtp.cpp
+@@ -1837,6 +1837,7 @@ bool MtpDrafter::prefill(const float* R_rows, const int32_t* next_tokens, int64_
+     const OnDevice on_device(device_);
+     const Clock::time_point t0 = Clock::now();
+     const int64_t HCN = g_->hc * g_->n_embd;
++    resume_.valid = false;   // (STRATA_DRAFT_SUFFIX_SKIP: a prompt's rows end any chain left to resume)
+     // cells the window can never reach again need no K/V
+     const int64_t first_needed = this->first_needed();
+     // E-4: every group's token / step / position records uploaded at once; each group is then device copies and a
+@@ -2014,6 +2015,7 @@ bool MtpDrafter::draft_launch(int T, const int32_t* tokens, int64_t p, int a, fl
+     if (run_.live) { err = "mtp: a draft round is already launched"; return false; }
+     if (T < 1 || T > max_t_ || a < 0 || a >= T) { err = "mtp: draft arguments out of range"; return false; }
+     if (chain_live_) { err = "mtp: a pipelined chain is still in flight"; return false; }
++    resume_.valid = false;   // (STRATA_DRAFT_SUFFIX_SKIP: a new round ends any chain left to resume)
+     // #783 PR-i (stuchapin909): the round runs for the cells up to the accepted row a (T = a + 1): the K/V of the rejected
+     // rows is not caught up - no later read reaches a cell past the one being drafted and the next round writes it first
+     if (!mtp_catchup_all()) T = a + 1;
+@@ -2124,6 +2126,11 @@ bool MtpDrafter::draft_finish(int32_t* drafts, std::string& err, float* probs, i
+     const OnDevice on_device(device_);
+     if (!run_.live) { err = "mtp: no draft round is launched"; return false; }
+     run_.live = false;
++    // STRATA_DRAFT_SUFFIX_SKIP: this round's predicate (one-shot)
++    const SkipAfterFirstFn skip_fn = skip_fn_;
++    void* const skip_user = skip_user_;
++    skip_fn_ = nullptr;
++    skip_user_ = nullptr;
+     const Clock::time_point tf0 = Clock::now();
+     const bool cp = run_.cp;
+     const int max_steps = run_.max_steps;
+@@ -2193,7 +2200,12 @@ bool MtpDrafter::draft_finish(int32_t* drafts, std::string& err, float* probs, i
+         n = 1;
+         // STRATA_SPEC_ENTROPY: draft j - 1's entropy is in the mapped row (copied before its token was published, same stream)
+         auto ent_keep = [&](int jj) { return !ent_stop_.on() || ent_stop_.keep((double) ((volatile float*) h_ent_)[jj]); };
+-        for (int j = 1; j < max_steps && (chain_rule_ ? chain_rule_(j - 1, pj) : pj >= min_p) && ent_keep(j - 1); ++j) {
++        // STRATA_DRAFT_SUFFIX_SKIP (mandoof1 868841cb32): asked only where the plain min_p rule would launch step 1 (no
++        // chain rule, no entropy stop: their calls change state); true ends the chain here - the steps stay unlaunched,
++        // their inputs and staged rows untouched, so draft_resume can run them
++        const bool skip = skip_fn != nullptr && !chain_rule_ && !ent_stop_.on() && max_steps > 1 && pj >= min_p &&
++                          skip_fn(skip_user, drafts[0], pj);
++        for (int j = 1; !skip && j < max_steps && (chain_rule_ ? chain_rule_(j - 1, pj) : pj >= min_p) && ent_keep(j - 1); ++j) {
+             if (dt) cudaEventRecord(g_dt.eb[j], cs_);
+             tl = Clock::now();
+             if (cudaGraphLaunch(cp ? step_exec_c_[j] : step_exec_[j], cs_) != cudaSuccess) {
+@@ -2214,6 +2226,17 @@ bool MtpDrafter::draft_finish(int32_t* drafts, std::string& err, float* probs, i
+         }
+         if (chain_rule_ && n >= max_steps) (void) chain_rule_(n - 1, pj);   // the last step of a full chain
+         ple_prefetch(drafts[n - 1]);
++        if (skip) {   // STRATA_DRAFT_SUFFIX_SKIP: the chain's state for draft_resume (the PLE prefetch has seen tokens[a] and draft 0)
++            resume_.valid = true;
++            resume_.cp = cp;
++            resume_.do_ple = run_.do_ple;
++            resume_.max_steps = max_steps;
++            resume_.tok0 = drafts[0];
++            resume_.p0 = pj;
++            resume_.min_p = min_p;
++            resume_.ple_prev[0] = run_.ple_prev[0];
++            resume_.ple_prev[1] = run_.ple_prev[1];
++        }
+         const Clock::time_point t_pre_sync = Clock::now();
+         if (cudaStreamSynchronize(cs_) != cudaSuccess) {
+             err = std::string("mtp draft: ") + cudaGetErrorString(cudaGetLastError());
+@@ -2252,6 +2275,75 @@ bool MtpDrafter::draft_finish(int32_t* drafts, std::string& err, float* probs, i
+     return true;
+ }
+ 
++// STRATA_DRAFT_SUFFIX_SKIP (mandoof1 868841cb32; LEADS.md FK-33): the steps a draft_finish() ended before
++// (set_skip_after_first), run as its host loop would have run them.  Step j's graph copies its row from the mapped step
++// records draft_launch staged and reads the residual and token the round left in the step inputs; nothing has touched
++// them since - a round or a prefill clears resume_ first.  The mapped outputs past draft 0 still read -1 from
++// draft_launch's reset.
++bool MtpDrafter::draft_resume(int32_t* drafts, std::string& err, float* probs, int* n_drafts) {
++#if defined(STRATA_GPU_METAL)
++    (void) drafts; (void) probs; (void) n_drafts;
++    err = "mtp: no chain to resume";
++    return false;
++#else
++    const OnDevice on_device(device_);
++    if (!resume_.valid) { err = "mtp: no chain to resume"; return false; }
++    resume_.valid = false;
++    if (!decode_ready(err)) return false;
++    if (run_.live || chain_live_) { err = "mtp: a round is still in flight"; return false; }
++    const Clock::time_point t0 = Clock::now();
++    const bool cp = resume_.cp;
++    const int max_steps = resume_.max_steps;
++    const float min_p = resume_.min_p;
++    run_.do_ple = resume_.do_ple;   // the PLE history where the chain stopped (ple_prefetch reads run_)
++    run_.ple_prev[0] = resume_.ple_prev[0];
++    run_.ple_prev[1] = resume_.ple_prev[1];
++    auto wait_step = [&](int j) {
++        uint32_t spins = 0;
++        while (((volatile int32_t*) h_out_)[j] < 0) {
++#if defined(_WIN32) || defined(__x86_64__)
++            strata_cpu_pause();
++#endif
++            if ((++spins & 1023u) == 0 && cudaStreamQuery(cs_) != cudaErrorNotReady) break;
++        }
++        strata_load_fence();
++    };
++    drafts[0] = resume_.tok0;
++    float pj = resume_.p0;
++    if (probs) probs[0] = pj;
++    int n = 1;
++    progress_at("mtp draft: waiting for the GPU");
++    for (int j = 1; j < max_steps && pj >= min_p; ++j) {
++        if (cudaGraphLaunch(cp ? step_exec_c_[j] : step_exec_[j], cs_) != cudaSuccess) {
++            err = std::string("mtp draft step: ") + cudaGetErrorString(cudaGetLastError());
++            return false;
++        }
++        (void) cudaStreamQuery(cs_);
++        if (j > 1) ple_prefetch(drafts[j - 1]);   // (draft 0 was prefetched when the chain stopped)
++        wait_step(j);
++        drafts[j] = ((volatile int32_t*) h_out_)[j];
++        pj = ((volatile float*) h_prob_)[j];
++        if (probs) probs[j] = pj;
++        ++n;
++    }
++    if (n > 1) ple_prefetch(drafts[n - 1]);
++    if (cudaStreamSynchronize(cs_) != cudaSuccess) {
++        err = std::string("mtp draft: ") + cudaGetErrorString(cudaGetLastError());
++        return false;
++    }
++    for (int j = n; j < max_t_ - 1; ++j) { drafts[j] = 0; if (probs) probs[j] = 0.0f; }
++    if (h_ent_ != nullptr)   // STRATA_DRAFT_ENTROPY: the resumed round's entropies, as draft_finish copies them
++        for (int j = 0; j < 16; ++j) {
++            const bool have = j < n && j < max_t_;
++            round_ent_[j] = have ? ((volatile float*) h_ent_)[j] : std::numeric_limits<float>::quiet_NaN();
++            round_top2_[j] = have ? ((volatile float*) h_top2_)[j] : std::numeric_limits<float>::quiet_NaN();
++        }
++    if (n_drafts) *n_drafts = n;
++    ms_draft += ms_since(t0);
++    return true;
++#endif
++}
++
+ bool MtpDrafter::draft_long(int T, const int32_t* tokens, int64_t p, int a, int32_t* drafts, std::string& err,
+                             float* probs, float min_p, int* n_drafts, DraftResult* result) {
+     if (T < 1 || T > strata::kernels::kVerifyLongT || a < 0 || a >= T) {
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 9fb77bb62..57b4ca8d2 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -20454,6 +20454,7 @@ int main(int argc, char** argv) {
+             // emit), no coupled drafts with penalties, one stage.  Unset: draft_long as before.
+             static const bool draft_early = [] { const char* e = std::getenv("STRATA_DRAFT_EARLY"); return e != nullptr && e[0] == '1'; }();
+             int64_t early_windows = 0;
++            int64_t dsk_windows = 0, dsk_resumed = 0;   // STRATA_DRAFT_SUFFIX_SKIP: chains ended after draft 0, of them resumed
+             int64_t defer_auto_windows = 0, defer_auto_deferred = 0;   // MOD_PLAN 17.1 note, STRATA_VERIFY_DEFER_AUTO: the request's
+                                                                          // decode windows, and those that deferred
+             int64_t t2_rej[8] = {}, t2_hit[8] = {};   // STRATA_MTP_TOP2: rejections inside the MTP drafts by depth, runner-up hits
+@@ -21348,9 +21349,48 @@ int main(int argc, char** argv) {
+             auto draft_df2 = [&](int) -> bool { return false; };
+ #endif
+             if (df2_trace != nullptr) std::fprintf(df2_trace, "# request prompt %lld df2 %d spec %d\n", (long long) n, req_df2 ? 1 : 0, S_mtp);
++            // STRATA_DRAFT_SUFFIX_SKIP=1 (mandoof1 868841cb32, LEADS.md FK-33; opt-in, exact): on a window whose successor
++            // will be a suffix window, the MTP chain ends after draft 0 - its later steps were computed and thrown away.
++            // The forecast is the policy's own choose(), which must pick the lookup (with one window size) for EVERY MTP
++            // window size the chain could have produced; the loop's top checks the same thing on the policy as it stands
++            // then and resumes the chain's remaining steps when the forecast missed, so the window it verifies is the one
++            // the plain loop would have verified.  Only where the top's lookup pick depends on nothing else (no gated
++            // proposal, DFlash2, DISCO, SSD-lite, token recycle, cross-session index, probabilistic or coupled drafts,
++            // trace-nopick, early draft).  Off: nothing below runs.
++            static const bool draft_sfx_skip = [] {
++                const char* e = std::getenv("STRATA_DRAFT_SUFFIX_SKIP");
++                return e != nullptr && e[0] != '\0' && e[0] != '0';
++            }();
++            auto sfx_all_lookup = [&](const strata::spec::DraftPolicy& pol, int k, int match) -> bool {
++                const strata::spec::DraftPolicy::Pick p1 = pol.choose(1, k, match);
++                if (!p1.lookup) return false;
++                for (int t = 2; t <= S_mtp; ++t) {
++                    const strata::spec::DraftPolicy::Pick pt = pol.choose(t, k, match);
++                    if (!pt.lookup || pt.t != p1.t) return false;
++                }
++                return true;
++            };
++            std::vector<int32_t> skbuf(draft_sfx_skip ? (size_t) std::max(S, S_look) : 0, 0);   // the predicate's own proposal buffer
++            bool draft_skipped = false;
+             while (!pl_ran && !cancelled && produced_n < max_new) {
+                 int T = 1;
+                 policy.set_context(p);
++                if (draft_skipped) {
++                    // STRATA_DRAFT_SUFFIX_SKIP: the last chain ended after draft 0 on this top's forecast.  The policy as it
++                    // stands now: the same suffix pick for every MTP window size, or the chain's remaining steps first, as
++                    // draft() would have run them, and the plain rule below from there
++                    draft_skipped = false;
++                    const int k = sfx.propose(S_look - 1, skbuf.data());
++                    if (k > 0 && skbuf[0] == drafts[0] && sfx_all_lookup(policy, k, sfx.last_match())) {
++                        ++dsk_windows;
++                    } else {
++                        ++dsk_resumed;
++                        if (!mtp.draft_resume(drafts.data(), err, dprob.data())) {
++                            std::printf("ERR %s\n", err.c_str());
++                            return 1;
++                        }
++                    }
++                }
+                 const bool merged = first_window && merge_T > 0;   // the prompt's last tokens and the first token
+                 bool from_sfx = false;
+                 bool from_sidx = false;   // A24: the lookup draft in sbuf is the cross-session index's
+@@ -22125,12 +22165,39 @@ int main(int argc, char** argv) {
+                     const int spec_lk_n = spec_lookup_q > 0.0 && sfx_on ? sfx.propose(std::min(8, S_mtp), spec_lk) : 0;
+                     disco.set_stop_hint(spec_lk, spec_lk_n, spec_lookup_q, spec_depth_decay > 0.0 ? spec_depth_decay : 1.0);
+                 }
++                // STRATA_DRAFT_SUFFIX_SKIP: the forecast draft 0 is judged by - the top of this loop takes the suffix lookup
++                // whatever the chain drafts: the same choose() it makes there, for every MTP window size it could see, on the
++                // policy as it will be then (this round observed with its time so far, the next window's position; the real
++                // observation adds the chain's last fraction of a millisecond, which is why the top checks again)
++                std::function<bool(int32_t, float)> sfx_skip_pred;
++                if (draft_sfx_skip && use_mtp && draft_on && !req_df2 && !draft_launched && !gated_proposal && !disco.enabled() &&
++                    o.suffix_draft > 0 && sfx_on && !eos && produced_n < max_new && !rd_ssd && !rd_recycle && sidx == nullptr &&
++                    !mtp.prob() && !mtp.coupled() && !trace_nopick) {
++                    sfx_skip_pred = [&](int32_t draft0, float) -> bool {
++                        const int k = sfx.propose(S_look - 1, skbuf.data());
++                        if (k <= 0 || skbuf[0] != draft0) return false;
++                        const int m = sfx.last_match();
++                        strata::spec::DraftPolicy pol = policy;
++                        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - round0).count();
++                        if (timed_round && chain_n == 0) pol.observe(from_sfx, T, a, sfx_match, ms);
++                        else if (timed_round) pol.observe_chain(T_mtp, chain_n, a, cm, ms);
++                        pol.set_context(p + a + 1);
++                        return sfx_all_lookup(pol, k, m);
++                    };
++                    mtp.set_skip_after_first(
++                        [](void* u, int32_t d0, float p0) -> bool { return (*static_cast<std::function<bool(int32_t, float)>*>(u))(d0, p0); },
++                        &sfx_skip_pred);
++                }
+                 // (STRATA_DRAFT_EARLY: a launched round is always finished here, so the drafter never keeps one across windows)
+                 const bool drafted = draft_launched
+                                          ? mtp.draft_finish(drafts.data(), err, dprob.data(), &mtp_nd)
+                                          : !draft_on || eos || produced_n >= max_new ||
+                                      (req_df2 ? ((!merged && defer_df2(a)) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p,
+                                                                                &mtp_nd, gated_proposal ? &generation : nullptr));
++                if (sfx_skip_pred) {   // STRATA_DRAFT_SUFFIX_SKIP: the predicate is one-shot and must not outlive this scope
++                    mtp.set_skip_after_first(nullptr, nullptr);
++                    draft_skipped = drafted && mtp.draft_resumable();
++                }
+                 {
+                     const Clock::time_point tw3 = Clock::now();
+                     auto msd = [](Clock::time_point a0, Clock::time_point b0) { return std::chrono::duration<double, std::milli>(b0 - a0).count(); };
+@@ -22825,6 +22892,10 @@ int main(int argc, char** argv) {
+             if (draft_early && early_windows > 0)
+                 std::fprintf(stderr, "strata serve: STRATA_DRAFT_EARLY: the draft round was launched before the commit on %lld of "
+                                      "%lld windows\n", (long long) early_windows, (long long) dec_windows);
++            if (dsk_windows + dsk_resumed > 0)
++                std::fprintf(stderr, "strata serve: STRATA_DRAFT_SUFFIX_SKIP: %lld chains ended after draft 0 before a suffix "
++                                     "window, %lld resumed (the forecast missed)\n",
++                             (long long) dsk_windows, (long long) dsk_resumed);
+             if (std::getenv("STRATA_SPEC_DEPTH") != nullptr)
+                 std::fprintf(stderr, "strata serve: spec depth: accepted/tested %lld/%lld %lld/%lld %lld/%lld %lld/%lld %lld/%lld\n",
+                              (long long) dp_ok[0], (long long) dp_tested[0], (long long) dp_ok[1], (long long) dp_tested[1],

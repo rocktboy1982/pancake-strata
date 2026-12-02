@@ -1,0 +1,53 @@
+From 06bbd7be65f6b523758a12ce3ee900a47ac77b8f Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:01:27 +0200
+Subject: [PATCH] [Engine] Coalesce adjacent PCIe-share copies:
+ STRATA_DMA_COALESCE (opt-in)
+
+LEADS.md Part D (STRATA_COPY_HIP_PRIO + coalesce row). In fetch_dma, runs of
+host-adjacent blobs go up as one cudaMemcpyAsync into the contiguous staging;
+unset = per-blob loop as before. Bitwise: same bytes, same offsets.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/verify.cpp                | 14 +++++++++++++-
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 548cc544d..b58b89618 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -393,6 +393,7 @@ STRATA_ENV("STRATA_DF_QB_Q4", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DISCO", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_DISJOINT_ADAPT", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_DMA_BATCH", Speed, "copy batching")
++STRATA_ENV("STRATA_DMA_COALESCE", Speed, "copy batching: host-adjacent blobs of the PCIe share go up as one copy, same bytes at the same staging offsets (LEADS.md Part D)")
+ STRATA_ENV("STRATA_DMA_FLAG_WRITE", Speed, "graph/stream/doorbell plumbing: flag B written by the copy stream, same values in stream order (android-imdad caa9b00115)")
+ STRATA_ENV("STRATA_DOMAIN_PROFILES", Speed, "expert seeding (placement)")
+ STRATA_ENV("STRATA_DOORBELL_STORE", Speed, "graph/stream/doorbell plumbing")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index e158f30d2..6617e1586 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -4782,7 +4782,19 @@ void Verifier::fetch_dma(void* ctx, const uint8_t* const* src, int n, size_t byt
+     // cannot be submitted stops the engine: flag B must not release the consumers to expert weights that were never
+     // copied.
+     const int batch_mode = strata::core::dma_batch_mode();
+-    if (batch_mode == 0) {
++    // STRATA_DMA_COALESCE=1 (opt-in; unset = the per-blob loop below, as always): runs of blobs that sit back to back in
++    // host memory (src[i + 1] == src[i] + bytes) go up as one copy; the staging side is contiguous already, so the same
++    // bytes land at the same offsets in fewer, larger transfers.  Lead: LEADS.md Part D "coalesce adjacent promotion
++    // copies" (data-path report).
++    static const bool coalesce = [] { const char* e = std::getenv("STRATA_DMA_COALESCE"); return e != nullptr && std::atoi(e) != 0; }();
++    if (batch_mode == 0 && coalesce) {
++        for (int i = 0; i < n;) {
++            int j = i + 1;
++            while (j < n && src[j] == src[j - 1] + bytes) ++j;
++            cudaMemcpyAsync(stage + (size_t) i * bytes, src[i], (size_t) (j - i) * bytes, cudaMemcpyHostToDevice, v->copy_);
++            i = j;
++        }
++    } else if (batch_mode == 0) {
+         for (int i = 0; i < n; ++i) cudaMemcpyAsync(stage + (size_t) i * bytes, src[i], bytes, cudaMemcpyHostToDevice, v->copy_);
+     } else {
+         const auto copied = strata::core::copy_expert_blobs(stage, src, n, bytes, v->copy_, batch_mode);

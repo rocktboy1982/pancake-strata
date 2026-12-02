@@ -1,0 +1,24 @@
+From ec3abccc9f2da19537824122bbb06d5069e877c0 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 18:15:24 +0200
+Subject: [PATCH] Credit ExTV (patch 02 second rule, set_rewrite_supersede) in
+ README section 9 and the findings table; classify STRATA_B6_WIDE
+ (test_disk_env_table passes)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index b3121c30a..bdf1b70b1 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -305,6 +305,7 @@ STRATA_ENV("STRATA_AUTO_NOBORROW", Speed, "prompt-path scheduling")
+ STRATA_ENV("STRATA_AUX_CPUS", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_AUX_STAGER", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_B6_MMVQ_ROWS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_B6_WIDE", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_BATCH_ATTN_ROWS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_BATCH_CONCURRENT_READ", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
+ STRATA_ENV("STRATA_BATCH_DECODE_SHARE", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")

@@ -1,0 +1,41 @@
+From cc5d7a5c4587eff6fa15fa250d72b2a2f5ecfda5 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 18:50:08 +0200
+Subject: [PATCH] Port from optimize-kernel-hip: restore the STRATA_USE_HIP
+ guard in generate.cpp (stray #endif broke the build); gpu_profile.py fills
+ the preset placeholders
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+---
+ src/program/generate.cpp     | 1 +
+ tools/pancake/gpu_profile.py | 5 ++++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index a26b89b10..40da027c3 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -20736,6 +20736,7 @@ int main(int argc, char** argv) {
+                     if (!ver.window_logprobs(fol_tg.data(), a + 1, p, 248046, fol_lp, fe))
+                         std::fprintf(stderr, "strata serve: STRATA_FOLLOW_LOGPOS: %s\n", fe.c_str());
+                 }
++#if defined(STRATA_USE_HIP)
+                 // A merged window contains prompt rows: every one must still be committed.
+                 // Otherwise do not cache accepted rows whose outputs this request cannot emit.
+                 if (stop_bound && !merged)
+diff --git a/tools/pancake/gpu_profile.py b/tools/pancake/gpu_profile.py
+index ccbd0b6a2..740e8bcde 100644
+--- a/tools/pancake/gpu_profile.py
++++ b/tools/pancake/gpu_profile.py
+@@ -65,7 +65,10 @@ def system_snapshot(out):
+ 
+ 
+ def run(cfg_path, out, case, envs, extra_args):
+-    c = json.load(open(cfg_path))
++    # the placeholders <REPO>, <STRATA_DATA> and <MODELS> are filled the way abtest.render_preset does
++    rendered = open(cfg_path, encoding="utf-8").read().replace("<REPO>", str(ROOT)) \
++        .replace("<STRATA_DATA>", "/home/dan/clone-of-d/Strata-data").replace("<MODELS>", "/home/dan/clone-of-d/models")
++    c = json.loads(rendered)
+     env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+     env.update(c.get("env") or {})
+     for kv in envs:

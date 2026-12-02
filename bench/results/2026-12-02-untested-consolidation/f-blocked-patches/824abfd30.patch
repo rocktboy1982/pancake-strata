@@ -1,0 +1,181 @@
+From 824abfd30739397e8c7f6e6629341467ac2430ac Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:16:21 +0200
+Subject: [PATCH] [Engine] llama.cpp #31047 linearized MoE tiles (host-side
+ form): STRATA_MMQ_LINEAR (opt-in)
+
+LEADS.md row "llama.cpp #31047" (JohannesGaessler, linearize MoE data layout
+for MMQ/MMF). The PR precomputes per-expert tile specs inside ggml's MMQ so
+small experts do not carry the group's largest tile count; our pinned ggml
+(3cf03257) is 1082 commits behind it and its mmq.cuh differs, so the first
+version does the same at our call level: mmq::Context::run_linear cuts an MMQ
+group into runs of consecutive experts with row counts within 2x, one launch
+per run sized by its own largest expert (bounds + z0, w + z0 * expert_bytes).
+Wired on the main grouped prompt path (gate/up and down) via Product::host_rows.
+Unset: host_rows is ignored, one launch as before. KeyIfSet (tile width per
+launch may differ). Test: prefill_mmq_linear_test / hip_prefill_mmq_linear.
+The PR's RDNA3 smaller-tile choice is already upstream's RDNA3 default.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                     | 12 +++++++++
+ include/strata/prefill/moe_mmq.hpp |  8 ++++++
+ src/core/conversation_disk_env.def |  1 +
+ src/prefill/moe_mmq.cu             | 42 ++++++++++++++++++++++++++++++
+ src/prefill/prefill.cpp            |  6 +++++
+ 5 files changed, 69 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 595f5db93..33206e3b0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2885,6 +2885,11 @@ if(STRATA_NATIVE_EXPERTS)
+       target_link_libraries(prefill_mmq_scatter_test PRIVATE strata_mmq ggml-base ${_strata_gpu_runtime_target})
+       add_test(NAME prefill_mmq_scatter_test COMMAND prefill_mmq_scatter_test)
+       set_tests_properties(prefill_mmq_scatter_test PROPERTIES TIMEOUT 120)
++      # STRATA_MMQ_LINEAR (llama.cpp #31047, host-side form): the split launches against the one launch
++      add_executable(prefill_mmq_linear_test tests/cuda/prefill_mmq_linear_test.cpp)
++      target_link_libraries(prefill_mmq_linear_test PRIVATE strata_mmq ggml-base ${_strata_gpu_runtime_target})
++      add_test(NAME prefill_mmq_linear_test COMMAND prefill_mmq_linear_test)
++      set_tests_properties(prefill_mmq_linear_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+       if(STRATA_EXPERIMENTAL_SM60)
+         # mmq::swiglu_quant: swiglu + the down product's q8_1 rows in one kernel against the two, byte for byte
+         add_executable(prefill_swiglu_quant_test tests/cuda/prefill_swiglu_quant_test.cpp)
+@@ -3054,6 +3059,13 @@ if(STRATA_NATIVE_EXPERTS)
+     add_test(NAME hip_prefill_mmq_parity COMMAND hip_prefill_mmq_parity)
+     set_tests_properties(hip_prefill_mmq_parity PROPERTIES TIMEOUT 120)
+     list(APPEND _strata_hip_tests hip_prefill_mmq_parity)
++    # STRATA_MMQ_LINEAR (llama.cpp #31047, host-side form): the split launches against the one launch (exit 77 without a card)
++    add_executable(hip_prefill_mmq_linear tests/cuda/prefill_mmq_linear_test.cpp)
++    target_include_directories(hip_prefill_mmq_linear PRIVATE "${_strata_gg}/include")
++    target_link_libraries(hip_prefill_mmq_linear PRIVATE strata_mmq ggml-base strata_hip_runtime)
++    add_test(NAME hip_prefill_mmq_linear COMMAND hip_prefill_mmq_linear)
++    set_tests_properties(hip_prefill_mmq_linear PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
++    list(APPEND _strata_hip_tests hip_prefill_mmq_linear)
+   endif()
+   if(STRATA_ENABLE_HIP)
+     # Optional real-model diagnostic: pass the GGUF shard containing the native PLE key.
+diff --git a/include/strata/prefill/moe_mmq.hpp b/include/strata/prefill/moe_mmq.hpp
+index 2f2aba9bb..8638f6562 100644
+--- a/include/strata/prefill/moe_mmq.hpp
++++ b/include/strata/prefill/moe_mmq.hpp
+@@ -83,6 +83,8 @@ struct Product {
+     /// set: expert z's matrix starts at tab->p[z] (w and expert_bytes are not used for addressing).  CUDA only,
+     /// and only where `tab_fits` said so.
+     const WeightTab* tab = nullptr;
++    /// STRATA_MMQ_LINEAR=1 (opt-in): the host's row count of each of the n experts (null: one launch, as always).
++    const int32_t* host_rows = nullptr;
+ };
+ 
+ /// The launch context (llama.cpp's MMQ keeps a small scratch pool for its stream-k fixup).  One per prompt path.
+@@ -93,6 +95,12 @@ public:
+     Context(const Context&) = delete;
+     Context& operator=(const Context&) = delete;
+     void run(const Product& p, void* stream);
++    /// STRATA_MMQ_LINEAR=1 (opt-in; `run` calls it when the switch is set and p.host_rows is given): the group cut into
++    /// runs of consecutive experts whose row counts are within 2x of each other, one MMQ launch a run sized by the
++    /// run's own largest expert, so a launch does not carry empty tiles for its small experts up to the group's
++    /// largest one.  Host-side form of llama.cpp PR #31047's linearized MoE tile layout (JohannesGaessler).  Public
++    /// for prefill_mmq_linear_test.
++    void run_linear(const Product& p, void* stream);
+ 
+ private:
+     void* ctx_ = nullptr;
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 541d0a0fe..a5416886f 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -114,6 +114,7 @@ STRATA_ENV("STRATA_KVA_SKIP", KeyIfSet, "what an approximated chunk skips")
+ STRATA_ENV("STRATA_KVA_SPLIT", KeyIfSet, "first approximated layer")
+ STRATA_ENV("STRATA_KVA_SUFFIX", KeyIfSet, "exact tail length")
+ STRATA_ENV("STRATA_MMQ_KQ", KeyIfSet, "K-quant experts on MMQ (first-token KL ~0.03)")
++STRATA_ENV("STRATA_MMQ_LINEAR", KeyIfSet, "MMQ group split into launches by expert size (llama.cpp #31047); tile width may differ per launch, bits not proven equal")
+ STRATA_ENV("STRATA_NAN_INJECT", KeyIfSet, "test hook: injects NaN into the state")
+ STRATA_ENV("STRATA_NV_KQ_DEFAULT", KeyIfSet, "sets MMQ_KQ=1 on NVIDIA (first-token KL 0.024-0.035)")
+ STRATA_ENV("STRATA_PA_FAST", KeyIfSet, "single FP16 q and p prompt attention (rounding level)")
+diff --git a/src/prefill/moe_mmq.cu b/src/prefill/moe_mmq.cu
+index a26bcb1e4..7e059449a 100644
+--- a/src/prefill/moe_mmq.cu
++++ b/src/prefill/moe_mmq.cu
+@@ -470,8 +470,50 @@ Context::Context() {
+ }
+ Context::~Context() { delete (ggml_backend_cuda_context*) ctx_; }
+ 
++namespace {
++// STRATA_MMQ_LINEAR=1 (opt-in, LEADS.md row "llama.cpp #31047"): read once
++bool mmq_linear_on() {
++    static const bool on = [] { const char* e = std::getenv("STRATA_MMQ_LINEAR"); return e != nullptr && e[0] == '1'; }();
++    return on;
++}
++}  // namespace
++
++void Context::run_linear(const Product& p, void* stream) {
++    // llama.cpp PR #31047 (JohannesGaessler, "CUDA: linearize MoE data layout for MMQ/MMF") gives each expert only the
++    // tiles its own rows need, instead of the group's largest expert's tile count for every expert.  Without touching
++    // the pinned MMQ kernel: consecutive experts whose row counts are within 2x of each other share a launch sized by
++    // their own largest one.  Each launch reads its experts at w + z0 * expert_bytes with bounds + z0 (the bounds are
++    // absolute rows, so the rows, the ids and the destination stay where they were).
++    int z0 = 0;
++    while (z0 < p.n) {
++        int64_t mx = p.host_rows[z0], mn = mx;
++        int z1 = z0 + 1;
++        for (; z1 < p.n; ++z1) {
++            const int64_t r = p.host_rows[z1];
++            const int64_t nmx = std::max(mx, r), nmn = std::min(mn, r);
++            if (nmx > 2 * std::max<int64_t>(nmn, 1)) break;
++            mx = nmx;
++            mn = nmn;
++        }
++        if (mx > 0) {
++            Product q = p;
++            q.w = (const char*) p.w + (size_t) z0 * p.expert_bytes;
++            q.bounds = p.bounds + z0;
++            q.n = z1 - z0;
++            q.max_rows = std::min<int64_t>(mx, p.max_rows);
++            q.host_rows = nullptr;
++            run(q, stream);
++        }
++        z0 = z1;
++    }
++}
++
+ void Context::run(const Product& p, void* stream) {
+     if (p.n <= 0 || p.max_rows <= 0) return;
++    if (p.host_rows != nullptr && p.tab == nullptr && p.n > 1 && mmq_linear_on()) {   // STRATA_MMQ_LINEAR (opt-in)
++        run_linear(p, stream);
++        return;
++    }
+ #if !defined(GGML_USE_HIP)
+     // STRATA_IQ4_W4A8=1 (opt-in; =2: the IQ4_NL down products only): IQ4_XS / IQ4_NL products through the pipelined int8
+     // kernel of moe_iq4_w4a8.cu where it gives MMQ's tiling-mode bits (sm_80..sm_88, no stream-k split); it declines
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index 7aad62178..935a49e47 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -6762,6 +6762,10 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                 const int64_t r0 = m.bounds_host[j0], nr = m.bounds_host[j + 1] - r0;
+                                 int64_t maxr = 0;
+                                 for (size_t i = j0; i <= j; ++i) maxr = std::max<int64_t>(maxr, m.cnt[(size_t) order[i]]);
++                                // STRATA_MMQ_LINEAR (opt-in, llama.cpp #31047): each expert's rows for the split launches
++                                int32_t lin_rows[MMQ_GROUP];
++                                for (size_t i = j0; i <= j && i - j0 < (size_t) MMQ_GROUP; ++i)
++                                    lin_rows[i - j0] = (int32_t) m.cnt[(size_t) order[i]];
+                                 pt.mark(kPfGemmGU, cs);
+                                 if (wmma_l) {   // pf_wmma: gate/up, SwiGLU to FP16, down - the group in 2 tile launches
+                                     const int32_t* dnb = m.bounds_dev + n + 1 + g * (MMQ_GROUP + 1);
+@@ -6791,6 +6795,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                 gu.total_rows = T * K; gu.max_rows = maxr; gu.dst = m.GU; gu.ld_dst = 1280;
+                                 gu.y_scale = mmq::fp4_activations(mmq_gt) ? m.Xscale : nullptr;
+                                 if (direct) gu.tab = &tgu;
++                                if (ngx <= MMQ_GROUP) gu.host_rows = lin_rows;   // read only with STRATA_MMQ_LINEAR=1
+                                 m.mmq_ctx->run(gu, m.cs);
+                                 if (lay.native && lay.fmt[(size_t) l].tail_off)   // gate/up scales applied as read
+                                     mmq::swiglu_scaled(m.GU + r0 * 1280, m.H + r0 * 640, nr, 640, m.bounds_dev + j0, ngx,
+@@ -6808,6 +6813,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+                                 dn.ld_dst = N;
+                                 dn.y_scale = mmq::fp4_activations(mmq_dt) ? m.Hscale : nullptr;
+                                 if (direct) dn.tab = &td;
++                                if (ngx <= MMQ_GROUP) dn.host_rows = lin_rows;   // read only with STRATA_MMQ_LINEAR=1
+                                 m.mmq_ctx->run(dn, m.cs);
+                                 if (lay.native && lay.fmt[(size_t) l].tail_off)   // s_down: applied by the combine
+                                     mmq::down_row_scales(m.row_sd + r0, dn.bounds, ngx, m.grp_tail, nr, m.cs);

@@ -1,0 +1,352 @@
+From 0437eaa19768d7168e911025547146cd503cd9e1 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 03:45:50 +0200
+Subject: [PATCH] [Engine] gfx1030 decode MMVQ_SET: STRATA_MMVQ_SET (opt-in)
+
+A layer's projections of one q8_1 input in one launch on wave32 HIP (GDN qkv + gate,
+QSA k + v + q), after jstamagal/Strata-gfx1030 324081287b. Each output replays the
+default four-wavefront layout inside one wavefront, so it is meant to be bitwise
+native_mmvq (new gpu test mmvq_set_parity, plain and STRATA_TSUM=1). Declines (and
+the per-matrix calls run as before) off, on CUDA / gfx906, past 8 columns, with
+STRATA_RDNA_MMVQ_WAVE / B6 rows / packed copies / interleaved kernels. The fork's
+MMVQ_ROW is our STRATA_RDNA_MMVQ_WAVE=3 and is not duplicated. LEADS.md row
+"gfx1030 decode". Unset: byte-identical (env read once).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                         |   8 ++
+ include/strata/kernels/native_mmvq.hpp |  12 ++
+ src/core/conversation_disk_env.def     |   1 +
+ src/core/verify.cpp                    |  38 +++++-
+ src/kernels/cuda/native_mmvq.cu        | 172 +++++++++++++++++++++++++
+ 5 files changed, 228 insertions(+), 3 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 781b99a6b..d7650cad1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2046,6 +2046,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+     add_test(NAME rdna_mmvq_parity COMMAND rdna_mmvq_parity)
+     # the sweep goes to 32 columns; the kernel takes 17..32 only with this (default limit 16): 193 false FAILs without it
+     set_tests_properties(rdna_mmvq_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT "STRATA_RDNA_KQ_MAXCOLS=32")
++    # STRATA_MMVQ_SET (jstamagal/Strata-gfx1030 324081287b): the one-launch projection set bitwise native_mmvq, both reductions
++    add_executable(mmvq_set_parity src/kernels/mmvq_set_parity.cpp)
++    target_include_directories(mmvq_set_parity PRIVATE ${_strata_gpu_include_directories})
++    target_link_libraries(mmvq_set_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
++    add_test(NAME mmvq_set_parity COMMAND mmvq_set_parity)
++    add_test(NAME mmvq_set_parity_tsum COMMAND mmvq_set_parity)
++    set_tests_properties(mmvq_set_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
++    set_tests_properties(mmvq_set_parity_tsum PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT "STRATA_TSUM=1")
+   endif()
+   if(STRATA_HIP_GFX906)
+     # the S6 router (STRATA_HIP_ROUTER_FAST=1 on gfx906) against the portable kernel, bitwise, on wave64
+diff --git a/include/strata/kernels/native_mmvq.hpp b/include/strata/kernels/native_mmvq.hpp
+index a9c787119..ecc10c436 100644
+--- a/include/strata/kernels/native_mmvq.hpp
++++ b/include/strata/kernels/native_mmvq.hpp
+@@ -229,4 +229,16 @@ bool native_q8_1_il_check_init(int max_in);
+ void native_q8_1_il_check(const void* x_q8_1, const void* x_il, int n_in, int ncols, void* stream);
+ void native_q8_1_il_check_report();
+ 
++// STRATA_MMVQ_SET=1 (wave32 HIP, opt-in; jstamagal/Strata-gfx1030 324081287b, LEADS.md "gfx1030 decode"): 2 or 3
++// matrices that read the same q8_1 activations (n_in, ncols) in one launch; each y[c * n_out + r] is meant to be bitwise
++// its own native_mmvq call's (mmvq_set_parity).  False (nothing launched: call native_mmvq for each) when the switch is
++// off, the build is not wave32 HIP, a type is not Q4_0 / Q8_0 / Q4_K / Q5_K / Q6_K / IQ4_XS, n_in is not a multiple of
++// 256, ncols > 8, another layout switch is on (STRATA_RDNA_MMVQ_WAVE, STRATA_B6_MMVQ_ROWS, the non-exact multi layout),
++// or a matrix has a packed copy registered.
++struct NativeMmvqItem { int type; const void* weights; float* y; int n_out; };
++bool native_mmvq_set(const NativeMmvqItem* items, int n_items, const void* x_q8_1, int n_in, int ncols, void* stream);
++bool native_mmvq_set_enabled();
++// Tests: 1 / 0 = on / off whatever the environment says, -1 = the environment again.
++void native_mmvq_set_tune(int on);
++
+ } // namespace strata::kernels
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 80c4429e8..d6cdb7e83 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -594,6 +594,7 @@ STRATA_ENV("STRATA_MMVQ_ILP_ROWS", Speed, "android-imdad caa9b00115: plain-colum
+ STRATA_ENV("STRATA_MMVQ_IL_ROWS", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_MMVQ_IL_SM80", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_MMVQ_WAVE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_MMVQ_SET", Speed, "jstamagal/Strata-gfx1030 324081287b: a layer's 2-3 projections of one input in one launch; bitwise (mmvq_set_parity)")
+ STRATA_ENV("STRATA_MTP_BATCH", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_MTP_BATCH_F16", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_MTP_BATCH_RING", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 2cb64270b..75b106a44 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -94,6 +94,8 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <exception>
++#include <initializer_list>
++#include <utility>
+ #include "strata/platform/cpu_relax.hpp"
+ 
+ #if defined(STRATA_GPU_METAL)
+@@ -2218,6 +2220,22 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 native_mmvq(w->native_type, w->native_data, xq_, out, n_in, n_out, n, cs);
+             }
+         };
++        // STRATA_MMVQ_SET=1 (opt-in, wave32 HIP; jstamagal/Strata-gfx1030 324081287b, LEADS.md "gfx1030 decode"): the
++        // projections that read the layer's input together in one launch (GDN: qkv and gate; QSA: k, v and q), bitwise
++        // their own calls.  Not under the stage profiler (its stamps sit between them), not where mm would take an
++        // interleaved kernel, and not for a projection already on a side stream.  Off: false, mm as before.
++        bool set_done = false;
++        auto mm_set = [&](std::initializer_list<std::pair<const WeightRef*, std::pair<float*, int>>> ms) -> bool {
++            if (!strata::kernels::native_mmvq_set_enabled() || prof_on_ || (g_il_plain() && n >= 2 && n <= 4)) return false;
++            strata::kernels::NativeMmvqItem it[3];
++            int k = 0;
++            for (const auto& m : ms) {
++                if (k == 3 || (g_mmvq_il() && strata::kernels::native_mmvq_il_supported(m.first->native_type, n, m.second.second)))
++                    return false;
++                it[k++] = {m.first->native_type, m.first->native_data, m.second.first, m.second.second};
++            }
++            return strata::kernels::native_mmvq_set(it, k, xq_, (int) N, n, cs);
++        };
+         try {
+             if (!is_qsa_layer(g, l)) {
+                 // ======================= GDN =======================
+@@ -2274,7 +2292,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 const bool fuse_ab = fuse_convab_on() && !br && !batch_rec_ && !prof_on_ && !sidem;   // the side mixer computes the gates on its branch
+                 strata::dispatch::notef("gdn layer: side_gates=%ld side_proj=%ld df_branch=%ld", (long) sidem, (long) side_proj, (long) br);
+                 strata::dispatch::notef("gdn layer: conv+ab fused=%ld batch_rows=%ld", (long) fuse_ab, (long) batch_rec_);
+-                if (!side_proj) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
++                // STRATA_MMVQ_SET: qkv and gate in one launch (not with STRATA_DF_BRANCH / the side projection: gate is on a branch)
++                set_done = !br && !side_proj && mm_set({{wqkv, {qkv + (size_t) tb * C, (int) C}}, {wg, {z_ + (size_t) tb * ZV, (int) ZV}}});
++                if (!side_proj && !set_done) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
+                 stamp(l, 2, grp);
+                 if (batch_rec_) {   // contiguous rows may be proposals for the same slot
+                     for (int t = tb; t < te;) {
+@@ -2307,7 +2327,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                              (const float*) wsa->data, gate + (size_t) tb * HV, beta + (size_t) tb * HV, (int) N, (int) HV,
+                              n, cs);
+                 stamp(l, 4, grp);
+-                if (!side_proj) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
++                if (!side_proj && !set_done) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
+                 stamp(l, 5, grp);
+                 if (side_proj && cudaStreamWaitEvent(cs, pjoin_, 0) != cudaSuccess) {
+                     err = "verify: the gate projection's branch could not join";
+@@ -2519,8 +2539,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 // split with norm and RoPE, the rotation
+                 const bool q_il = side_proj && g_mmvq_il() &&
+                                   strata::kernels::native_mmvq_il_supported(wq->native_type, n, (int) (NH * 2 * HD));
++                bool q_set_done = false;   // STRATA_MMVQ_SET computed q with k and v
+                 auto q_chain = [&](cudaStream_t ns) -> bool {
+-                    if (ns == cs) mm(wq, qfull_ + tb * NH * 2 * HD, (int) N, (int) (NH * 2 * HD));
++                    if (ns == cs) { if (!q_set_done) mm(wq, qfull_ + tb * NH * 2 * HD, (int) N, (int) (NH * 2 * HD)); }
+                     else if (q_il) strata::kernels::native_mmvq_il(wq->native_type, wq->native_data, xq_, xil_,
+                                                                    qfull_ + tb * NH * 2 * HD, (int) N, (int) (NH * 2 * HD), n, ns);
+                     else native_mmvq(wq->native_type, wq->native_data, xq_, qfull_ + tb * NH * 2 * HD, (int) N,
+@@ -2574,8 +2595,19 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 }
+                 if (!sidem) idx_key(cs);
+                 stamp(l, 7, grp);
++                // STRATA_MMVQ_SET: k, v (and q when no branch computes it) in one launch; q_chain then skips its mm
++                {
++                    const std::pair<const WeightRef*, std::pair<float*, int>> mk{wk, {kcur_ + tb * NKV * HD, (int) (NKV * HD)}},
++                        mv{wv, {vcur_ + tb * NKV * HD, (int) (NKV * HD)}}, mq{wq, {qfull_ + tb * NH * 2 * HD, (int) (NH * 2 * HD)}};
++                    const bool q_here = !side_proj && !qbr;
++                    set_done = q_here && mm_set({mk, mv, mq});
++                    q_set_done = set_done;
++                    if (!set_done) set_done = mm_set({mk, mv});
++                }
++                if (!set_done) {
+                 mm(wk, kcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
+                 mm(wv, vcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
++                }
+                 if (qb) norm_rope(kcur_ + tb * NKV * HD, wkn, (int) (n * NKV), (int) HD, pos_k + tb * NKV);
+                 else for (int t = tb; t < te; ++t) norm_rope(kcur_ + t * NKV * HD, wkn, (int) NKV, (int) HD, pos_ + t * NH);
+                 if (st.kv_rot) {   // K and V rotated before they are stored (kv_q4.hpp)
+diff --git a/src/kernels/cuda/native_mmvq.cu b/src/kernels/cuda/native_mmvq.cu
+index 322c0e338..c24aa9419 100644
+--- a/src/kernels/cuda/native_mmvq.cu
++++ b/src/kernels/cuda/native_mmvq.cu
+@@ -2742,6 +2742,119 @@ __global__ void native_mmvq_wave_exact_kernel(const typename F::Block* __restric
+         if (lane == 0) y[std::size_t(j) * n_out + row] = v;
+     }
+ }
++
++// ---- STRATA_MMVQ_SET=1 (opt-in, wave32 HIP; LEADS.md "gfx1030 decode", jstamagal/Strata-gfx1030 324081287b): two or
++// three matrices that read the SAME q8_1 activations (a GDN layer's qkv and gate, a QSA layer's k, v and q) in ONE
++// launch.  The grid is the matrices' row blocks one after the other; a block (one wavefront) picks its matrix and format
++// at run time.  A wavefront does R rows: lane x plays the four threads (wavefront v = 0..3, lane x) of the default
++// native_mmvq_multi_kernel layout one after the other (the same weight blocks kbx = tid / T, stride BPI, the same
++// F::load / F::apply), adds the four partial sums in the order wavefront 0 adds the LDS partials, then the same
++// butterfly (or STRATA_TSUM's reduction).  So every output is meant to be BITWISE the default kernels' (mmvq_set_parity
++// checks it).  The fork's STRATA_MMVQ_ROW (the same body as a one-matrix launch) is our STRATA_RDNA_MMVQ_WAVE=3 and is
++// not duplicated here.  gfx1030 and gfx11 are both wave32 RDNA.
++template<typename F, int NCOLS, int R, bool TS>
++__device__ __forceinline__ void mmvq_set_row_body(const typename F::Block* __restrict__ w, const Q81Block* __restrict__ x,
++                                                  float* __restrict__ y, int n_in, int n_out, int row0, int lane) {
++    const int blocks_per_row = n_in / F::DIV;
++    const int x_stride = n_in / Q8K;
++    float tot[NCOLS][R];
++#pragma unroll
++    for (int v = 0; v < WARPS; ++v) {                 // the default layout's wavefront v, lane `lane`
++        const int tid = WARP * v + lane;
++        const int kqs = F::kqs(tid);
++        float tmp[NCOLS][R] = {};
++        for (int kbx = tid / F::T; kbx < blocks_per_row; kbx += F::BPI) {
++            const int kby = kbx * F::KBY;
++#pragma unroll
++            for (int i = 0; i < R; ++i) {
++                if (row0 + i < n_out) {
++                    const typename F::W wv = F::load(w + std::size_t(row0 + i) * blocks_per_row + kbx, kqs);
++#pragma unroll
++                    for (int j = 0; j < NCOLS; ++j) tmp[j][i] += F::apply(wv, x + std::size_t(j) * x_stride + kby, kqs);
++                }
++            }
++        }
++#pragma unroll
++        for (int j = 0; j < NCOLS; ++j)
++#pragma unroll
++            for (int i = 0; i < R; ++i) tot[j][i] = v == 0 ? tmp[j][i] : tot[j][i] + tmp[j][i];
++    }
++    if constexpr (TS) {
++        constexpr int V = NCOLS * R, P = s26ts::pow2_ceil(V);
++        float vv[P];
++#pragma unroll
++        for (int k = 0; k < P; ++k) vv[k] = k < V ? tot[k / R][k % R] : 0.0f;
++        const float sum = s26ts::tsum<P>(vv, lane);
++        const int k = s26ts::tsum_token<P>(lane);
++        const int j = k / R, i = k % R;
++        if (lane == s26ts::tsum_lane<P>(k) && k < V && row0 + i < n_out) y[std::size_t(j) * n_out + row0 + i] = sum;
++        return;
++    }
++#pragma unroll
++    for (int j = 0; j < NCOLS; ++j)
++#pragma unroll
++        for (int i = 0; i < R; ++i) {
++            const float sum = warp_sum(tot[j][i]);
++            if (lane == 0 && row0 + i < n_out) y[std::size_t(j) * n_out + row0 + i] = sum;
++        }
++}
++// Rows a wavefront, the fork's gfx1030 table (kind 2: 1 row up to 3 columns; kind 1: up to 2 columns; else 2 rows).
++template<typename F> struct MmvqSetKind { static constexpr int kind = 0; };
++template<> struct MmvqSetKind<Q6KTraits> { static constexpr int kind = 2; };
++template<> struct MmvqSetKind<Q5KTraits> { static constexpr int kind = 1; };
++template<> struct MmvqSetKind<Q4KTraits> { static constexpr int kind = 1; };
++template<> struct MmvqSetKind<IQ4XSTraits> { static constexpr int kind = 1; };
++template<> struct MmvqSetKind<SmallTraits<Q40Block, 4>> { static constexpr int kind = 1; };
++template<typename F> constexpr int mmvq_set_rows(int ncols) {
++    return MmvqSetKind<F>::kind == 0 ? 2 : ncols <= (MmvqSetKind<F>::kind == 2 ? 3 : 2) ? 1 : 2;
++}
++struct MmvqSetArgs {
++    const void* w[3];
++    float* y[3];
++    int n_out[3], type[3], end[3];   // end[i]: one past matrix i's last block
++};
++template<typename F, int NCOLS, bool TS>
++__device__ __forceinline__ void mmvq_set_item(const MmvqSetArgs& a, int it, int blk, const Q81Block* __restrict__ x, int n_in,
++                                              int lane) {
++    constexpr int R = mmvq_set_rows<F>(NCOLS);
++    const int row0 = blk * R;
++    if (row0 >= a.n_out[it]) return;
++    mmvq_set_row_body<F, NCOLS, R, TS>(static_cast<const typename F::Block*>(a.w[it]), x, a.y[it], n_in, a.n_out[it], row0,
++                                       lane);
++}
++template<int NCOLS, bool TS>
++__launch_bounds__(WARP)
++__global__ void native_mmvq_set_kernel(MmvqSetArgs a, const Q81Block* __restrict__ x, int n_in) {
++    int blk = int(blockIdx.x);
++    const int it = blk < a.end[0] ? 0 : blk < a.end[1] ? 1 : 2;
++    if (it > 0) blk -= a.end[it - 1];
++    const int lane = int(threadIdx.x);
++    switch (a.type[it]) {
++        case 14: mmvq_set_item<Q6KTraits, NCOLS, TS>(a, it, blk, x, n_in, lane); break;
++        case 13: mmvq_set_item<Q5KTraits, NCOLS, TS>(a, it, blk, x, n_in, lane); break;
++        case 12: mmvq_set_item<Q4KTraits, NCOLS, TS>(a, it, blk, x, n_in, lane); break;
++        case 23: mmvq_set_item<IQ4XSTraits, NCOLS, TS>(a, it, blk, x, n_in, lane); break;
++        case 2: mmvq_set_item<SmallTraits<Q40Block, 4>, NCOLS, TS>(a, it, blk, x, n_in, lane); break;
++        default: mmvq_set_item<SmallTraits<Q80Block, 8>, NCOLS, TS>(a, it, blk, x, n_in, lane); break;   // 8
++    }
++}
++int mmvq_set_rows_of(int type, int ncols) {
++    switch (type) {
++        case 14: return mmvq_set_rows<Q6KTraits>(ncols);
++        case 13: return mmvq_set_rows<Q5KTraits>(ncols);
++        case 12: return mmvq_set_rows<Q4KTraits>(ncols);
++        case 23: return mmvq_set_rows<IQ4XSTraits>(ncols);
++        case 2: return mmvq_set_rows<SmallTraits<Q40Block, 4>>(ncols);
++        case 8: return mmvq_set_rows<SmallTraits<Q80Block, 8>>(ncols);
++        default: return 0;
++    }
++}
++template<int NCOLS>
++void mmvq_set_launch(const MmvqSetArgs& a, const Q81Block* x, int n_in, unsigned blocks, cudaStream_t s) {
++    if (s26_tsum_on()) native_mmvq_set_kernel<NCOLS, true><<<blocks, WARP, 0, s>>>(a, x, n_in);
++    else native_mmvq_set_kernel<NCOLS, false><<<blocks, WARP, 0, s>>>(a, x, n_in);
++}
++int g_mmvq_set_force = -1;   // native_mmvq_set_tune: -1 = the environment
+ #endif
+ 
+ // STRATA_MMVQ_WAVE_ROWS (opt-in, read once; MOD_PLAN.md section 6 item 10, LEADS.md): a per-shape rows-per-wave table for
+@@ -3545,6 +3658,65 @@ void native_mmvq_set_multi_exact(bool exact) { g_multi_exact = exact; }
+ bool native_mmvq_multi_exact() { return g_multi_exact; }
+ void native_mmvq_set_b6_rows(int mode) { g_b6_rows = mode; }
+ 
++// STRATA_MMVQ_SET (opt-in; jstamagal/Strata-gfx1030 324081287b; LEADS.md "gfx1030 decode"): see native_mmvq_set_kernel.
++void native_mmvq_set_tune(int on) {
++#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
++    g_mmvq_set_force = on;
++#else
++    (void) on;
++#endif
++}
++bool native_mmvq_set_enabled() {
++#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
++    static const bool env = [] { const char* v = std::getenv("STRATA_MMVQ_SET"); return v != nullptr && std::atoi(v) != 0; }();
++    return g_mmvq_set_force >= 0 ? g_mmvq_set_force != 0 : env;
++#else
++    return false;
++#endif
++}
++bool native_mmvq_set(const NativeMmvqItem* items, int n_items, const void* x_q8_1, int n_in, int ncols, void* stream) {
++#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
++    if (!native_mmvq_set_enabled()) return false;
++    // the default layout is what the set reproduces: not with another layout switched on (RDNA wave kernels, B6 rows,
++    // the non-exact multi-column layout), and not past 8 columns
++    if (items == nullptr || n_items < 2 || n_items > 3 || ncols < 1 || ncols > 8 || n_in <= 0 || n_in % QK != 0 ||
++        x_q8_1 == nullptr || stream == nullptr || !g_multi_exact || !g_wave_off || b6_rows_mode() > 0)
++        return false;
++    MmvqSetArgs a{};
++    long long blocks = 0;
++    for (int i = 0; i < 3; ++i) {
++        if (i < n_items) {
++            const NativeMmvqItem& it = items[i];
++            const int r = mmvq_set_rows_of(it.type, ncols);
++            // a matrix with a packed copy registered (STRATA_Q8_PACKED / STRATA_Q6_PACKED) keeps its own kernel
++            if (r == 0 || it.weights == nullptr || it.y == nullptr || it.n_out <= 0 ||
++                q8_packed_registry().count(it.weights) != 0 || q6_packed_registry().count(it.weights) != 0)
++                return false;
++            a.w[i] = it.weights; a.y[i] = it.y; a.n_out[i] = it.n_out; a.type[i] = it.type;
++            blocks += (it.n_out + r - 1) / r;
++        }
++        a.end[i] = (int) blocks;
++    }
++    const auto* x = static_cast<const Q81Block*>(x_q8_1);
++    const auto s = static_cast<cudaStream_t>(stream);
++    switch (ncols) {
++        case 1: mmvq_set_launch<1>(a, x, n_in, (unsigned) blocks, s); break;
++        case 2: mmvq_set_launch<2>(a, x, n_in, (unsigned) blocks, s); break;
++        case 3: mmvq_set_launch<3>(a, x, n_in, (unsigned) blocks, s); break;
++        case 4: mmvq_set_launch<4>(a, x, n_in, (unsigned) blocks, s); break;
++        case 5: mmvq_set_launch<5>(a, x, n_in, (unsigned) blocks, s); break;
++        case 6: mmvq_set_launch<6>(a, x, n_in, (unsigned) blocks, s); break;
++        case 7: mmvq_set_launch<7>(a, x, n_in, (unsigned) blocks, s); break;
++        default: mmvq_set_launch<8>(a, x, n_in, (unsigned) blocks, s); break;
++    }
++    launch_check();
++    return true;
++#else
++    (void) items; (void) n_items; (void) x_q8_1; (void) n_in; (void) ncols; (void) stream;
++    return false;
++#endif
++}
++
+ std::size_t native_q8_1_bytes(int n_in, int ncols) {
+     validate_shape(n_in, ncols);
+     return std::size_t(ncols) * std::size_t(n_in / Q8K) * sizeof(Q81Block);

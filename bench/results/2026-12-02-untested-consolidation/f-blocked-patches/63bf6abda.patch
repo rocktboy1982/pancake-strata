@@ -1,0 +1,829 @@
+From 63bf6abda87ed2367b15fad8b2c04fe3cee024fd Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 03:02:54 +0200
+Subject: [PATCH] [Engine] A29 compressed expert tier:
+ STRATA_EXPERT_ENTROPY_TIER (opt-in)
+
+LEADS.md A29, step 2 (step 1 was the coder and STRATA_EXPERT_ENTROPY=N). With
+STRATA_EXPERT_ENTROPY_TIER=1 the arena's cold blobs (not registered with the GPU,
+never-routed first, then the pin priority from the lowest up; up to
+STRATA_EXPERT_ENTROPY_TIER_GIB raw GiB, only blobs that save at least
+STRATA_EXPERT_ENTROPY_TIER_MIN, default 0.03) are kept entropy-coded in RAM
+and their whole arena pages go back to the OS (munlock + MADV_DONTNEED; Linux,
+a private RAM arena, not 2 MB pages). Built after the profile fill.
+
+Reads: blob() decodes on demand into a page-locked staging ring
+(STRATA_EXPERT_ENTROPY_TIER_SLOTS, default 32; a slot is reused 4 begin_layer
+calls later and only once the copy queued out of it has finished - the
+note_async_read events of FileExpertSource's stage buffers), split across
+STRATA_EXPERT_ENTROPY_TIER_THREADS helper threads (default 3) plus the caller;
+copy_blob() decodes into the caller's buffer (the prompt stager's threads);
+blob_stable() / blob_at() (pointers kept: fills, the adaptive tier's copies)
+decode the blob back into its arena pages for good, as does a full ring;
+transient() is true for a coded blob, warm() skips it, and the single-token
+path no longer asks a coded GPU hit's blob. The stream format
+(core/expert_entropy_tier.hpp): one canonical-Huffman table per blob, 64 KiB
+independent segments, a 15-bit table decoder. Exact: every byte read is the
+original (round trip checked per blob at build). Speed class.
+
+Tests: expert_entropy_test (ggml Q8_0 / Q4_0 / IQ-like blocks, segment sizes,
+decode pool with 0-7 helpers, malformed streams, slot rule: passes, MSVC);
+pool_test_entropy (pack fixture: real blobs through the coder, the pool on the
+decoded copies bitwise vs serial on raw). Not built for HIP here.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                        |   6 +-
+ include/strata/core/expert_source.hpp |  30 ++-
+ src/core/conversation_disk_env.def    |   5 +
+ src/core/expert_entropy_test.cpp      | 161 ++++++++++++
+ src/core/expert_source.cpp            | 363 +++++++++++++++++++++++++-
+ src/kernels/cpu/pool_test.cpp         |  38 ++-
+ src/program/generate.cpp              |  12 +
+ 7 files changed, 609 insertions(+), 6 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 19c17041c..669b3f609 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2375,6 +2375,8 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+   add_test(NAME tier_policy_score_test COMMAND tier_policy_score_test)
+   add_executable(expert_entropy_test src/core/expert_entropy_test.cpp)   # LEADS.md A29 lossless expert-byte coder
+   target_include_directories(expert_entropy_test PRIVATE include)
++  find_package(Threads REQUIRED)
++  target_link_libraries(expert_entropy_test PRIVATE Threads::Threads)   # the tier's decode pool (STRATA_EXPERT_ENTROPY_TIER)
+   add_test(NAME expert_entropy_test COMMAND expert_entropy_test)
+   # the window limits (8 rows, or 16 in a wide CUDA / HIP build) and the pipelined-window probe (header-only, CPU)
+   add_executable(window_limits_test src/core/window_limits_test.cpp)
+@@ -3426,6 +3428,8 @@ if(STRATA_BUILD_TESTS)
+   add_executable(pool_test src/kernels/cpu/pool_test.cpp)
+   target_link_libraries(pool_test PRIVATE strata_kernels_cpu)
+   strata_add_pack_test(pool_test pack/full/experts.bin pool_test --selftest)
++  # LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER: the real blobs through the tier's coder and decode pool, then the pool on the decoded copies
++  strata_add_pack_test(pool_test_entropy pack/full/experts.bin pool_test --selftest --entropy)
+   # where the workers are placed (one per physical core by default) and --pool-cores (real pools, no model)
+   add_executable(pool_cores_test src/kernels/cpu/pool_cores_test.cpp)
+   target_link_libraries(pool_cores_test PRIVATE strata_kernels_cpu)
+@@ -3798,7 +3802,7 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+     q8k_quant_parity q8k_quant_parity_avx ggml_tq_overlay nvfp4_cpu_parity pool_affinity_test expert_multi_test
+     q2_bitplane_parity q2_fast_parity_test q2_skip_parity q2_hi_parity iq_sign_fast_test native_hadamard_test shadow_pack_test tq_cpu_parity tq_cpu_parity_avx2
+     tqp_cpu_test tqp_cpu_test_avx2
+-    expert_parity pool_test pool_cores_test pool_plan_test numa_pool_test warm_policy_test copy_events_test
++    expert_parity pool_test pool_test_entropy pool_cores_test pool_plan_test numa_pool_test warm_policy_test copy_events_test
+     pool_stress isa_guard_check direct_file_async_test aux_cpus_test poly_workers_test poly_cpu_kernels_test
+     poly_mxfp4_test
+     gpu_rewrite_parity_test
+diff --git a/include/strata/core/expert_source.hpp b/include/strata/core/expert_source.hpp
+index 736b5a999..6247c3dff 100644
+--- a/include/strata/core/expert_source.hpp
++++ b/include/strata/core/expert_source.hpp
+@@ -1552,8 +1552,36 @@ public:
+     double load_read_seconds() const { return load_read_s_; }
+     double load_copy_seconds() const { return load_copy_s_; }
+ 
++    /// LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER=1 (opt-in; after open): the compressed tier.  Cold blobs - not
++    /// registered with the GPU (pinned() false), lowest pin priority first, up to STRATA_EXPERT_ENTROPY_TIER_GIB of raw
++    /// bytes (unset or 0: all of them), each only when the lossless coder saves at least
++    /// STRATA_EXPERT_ENTROPY_TIER_MIN (a fraction, default 0.03) - are kept entropy-coded in RAM and their arena pages
++    /// handed back to the OS (munlock + MADV_DONTNEED; Linux, a private RAM arena only).  blob() then decodes a coded
++    /// blob on demand into a page-locked staging ring (STRATA_EXPERT_ENTROPY_TIER_SLOTS slots, default 32; decoded by
++    /// STRATA_EXPERT_ENTROPY_TIER_THREADS helper threads plus the caller, default 3), copy_blob() decodes straight into
++    /// the caller's buffer, and a caller that keeps the pointer (blob_stable / blob_at: the adaptive tier's copies)
++    /// gets the blob decoded back into its arena pages for good.  Every byte the engine reads is the original byte.
++    /// Returns false (nothing changed) when the tier cannot run here; `note` says what it did or why not.
++    bool entropy_tier_build(std::string& note);
++    bool transient(int64_t layer, int64_t expert) const override;
++    double cached_share(int64_t samples) const override;
++    bool copy_blob(int64_t layer, int64_t expert, uint8_t* dst) override;
++    const uint8_t* blob_stable(int64_t layer, int64_t expert) override;
++    void begin_layer(int64_t layer, const int32_t* ids, int64_t k) override;
++    void note_async_read(const uint8_t* blob, void* stream) override;
++    /// the tier's counters for the exit line ("" when the tier is off)
++    std::string entropy_tier_summary() const;
++
+ private:
+-    void* arena_ = nullptr;          ///< the PinnedArena, owned
++    struct EntropyTier;              ///< STRATA_EXPERT_ENTROPY_TIER state (expert_source.cpp); null = the tier is off
++    EntropyTier* et_ = nullptr;      ///< owned (a raw pointer, as arena_: the type is complete only in the .cpp); close() frees it
++    /// the coded blob's raw bytes back in its arena pages (state -> raw); false on a decode failure
++    bool entropy_restore(int64_t idx) const;
++    /// blob() of a coded blob: decoded into a staging slot of the ring (or restored when every slot may still be read)
++    const uint8_t* entropy_ring(int64_t idx);
++    /// whether blob `idx` is coded right now (its arena pages handed back)
++    bool entropy_coded(int64_t idx) const;
++    void* arena_ = nullptr;         ///< the PinnedArena, owned
+     void* map_ = nullptr;            ///< STRATA_ARENA_MMAP: the arena file, mapped read-only (not the PinnedArena)
+     uint64_t map_bytes_ = 0;
+     std::vector<const uint8_t*> dev_slice_;   ///< device alias of each registered slice (or of the whole range)
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 3e3a3b914..da3059c3e 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -982,6 +982,11 @@ STRATA_ENV("STRATA_DF2_TIMING", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_DIRECT_LOAD_FAULT", Inert, "io/memory/limits/paths")
+ STRATA_ENV("STRATA_DISCO_TRACE", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_EXPERT_ENTROPY", Inert, "measurement: sample experts coded losslessly, ratio logged at load (LEADS.md A29)")
++STRATA_ENV("STRATA_EXPERT_ENTROPY_TIER", Speed, "LEADS.md A29: cold arena blobs kept entropy-coded in RAM, decoded on demand; lossless, every byte read is the original")
++STRATA_ENV("STRATA_EXPERT_ENTROPY_TIER_GIB", Speed, "LEADS.md A29: raw GiB the tier may code (0 = all eligible)")
++STRATA_ENV("STRATA_EXPERT_ENTROPY_TIER_MIN", Speed, "LEADS.md A29: least saving fraction for a blob to be coded")
++STRATA_ENV("STRATA_EXPERT_ENTROPY_TIER_SLOTS", Speed, "LEADS.md A29: staging ring slots for on-demand decodes")
++STRATA_ENV("STRATA_EXPERT_ENTROPY_TIER_THREADS", Speed, "LEADS.md A29: decode helper threads")
+ STRATA_ENV("STRATA_DISPATCH_REPORT", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_DISPATCH_STATS", Inert, "diagnostic/test hook")
+ STRATA_ENV("STRATA_DRAFT_LOG", Inert, "diagnostic/test hook")
+diff --git a/src/core/expert_entropy_test.cpp b/src/core/expert_entropy_test.cpp
+index 8430a92db..b0d64e5d3 100644
+--- a/src/core/expert_entropy_test.cpp
++++ b/src/core/expert_entropy_test.cpp
+@@ -1,8 +1,14 @@
+ // LEADS.md A29: include/strata/core/expert_entropy.hpp round trips bit for bit (empty, one symbol, uniform, skewed
+ // 2-bit-code-like bytes, a skewed histogram that needs the 15-bit length limit) and codes skewed bytes smaller.  CPU only.
++// STRATA_EXPERT_ENTROPY_TIER (expert_entropy_tier.hpp): segmented streams of real block layouts round trip through the
++// single-thread decoder and the decode pool, malformed streams are refused, and the staging ring's slot rule holds.
+ #include "strata/core/expert_entropy.hpp"
++#include "strata/core/expert_entropy_tier.hpp"
+ 
+ #include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstring>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <random>
+@@ -20,6 +26,160 @@ void round_trip(const std::vector<uint8_t>& v, const char* what, double max_rati
+     if (max_ratio > 0.0 && r > max_ratio) { std::fprintf(stderr, "FAIL %s: ratio %.3f > %.3f\n", what, r, max_ratio); ++fails; }
+     std::printf("%s: %zu -> %zu bytes (%.3f)\n", what, v.size(), c.size(), r);
+ }
++
++// ---- STRATA_EXPERT_ENTROPY_TIER (core/expert_entropy_tier.hpp): segmented streams on blobs in the real block layouts
++// (ggml's Q8_0 and Q4_0 bytes from Gaussian weights, and IQ-like grid indices), the decode pool, the ring's slot rule.
++
++uint16_t to_half(float f) {   // IEEE binary16, round to nearest even (enough for block scales)
++    uint32_t x;
++    std::memcpy(&x, &f, 4);
++    const uint32_t sign = (x >> 16) & 0x8000u;
++    int32_t exp = (int32_t) ((x >> 23) & 0xff) - 127 + 15;
++    uint32_t man = x & 0x7fffffu;
++    if (exp <= 0) return (uint16_t) sign;
++    if (exp >= 31) return (uint16_t) (sign | 0x7c00u);
++    uint32_t h = sign | ((uint32_t) exp << 10) | (man >> 13);
++    const uint32_t rest = man & 0x1fffu;
++    if (rest > 0x1000u || (rest == 0x1000u && (h & 1u))) ++h;
++    return (uint16_t) h;
++}
++
++// n_blocks of ggml block_q8_0 (half d, int8 qs[32]) from N(0, 1) weights
++std::vector<uint8_t> q8_0_blob(std::mt19937& rng, int n_blocks) {
++    std::normal_distribution<float> g(0.0f, 1.0f);
++    std::vector<uint8_t> out;
++    for (int b = 0; b < n_blocks; ++b) {
++        float x[32], amax = 0.0f;
++        for (float& v : x) { v = g(rng); amax = std::max(amax, std::fabs(v)); }
++        const float d = amax / 127.0f, id = d > 0.0f ? 1.0f / d : 0.0f;
++        const uint16_t dh = to_half(d);
++        out.push_back((uint8_t) dh);
++        out.push_back((uint8_t) (dh >> 8));
++        for (float v : x) out.push_back((uint8_t) (int8_t) std::lround(v * id));
++    }
++    return out;
++}
++
++// n_blocks of ggml block_q4_0 (half d, uint8 qs[16]: low nibbles weights 0..15, high nibbles 16..31), ggml's rounding
++std::vector<uint8_t> q4_0_blob(std::mt19937& rng, int n_blocks) {
++    std::normal_distribution<float> g(0.0f, 1.0f);
++    std::vector<uint8_t> out;
++    for (int b = 0; b < n_blocks; ++b) {
++        float x[32], amax = 0.0f, mx = 0.0f;
++        for (float& v : x) {
++            v = g(rng);
++            if (std::fabs(v) > amax) { amax = std::fabs(v); mx = v; }
++        }
++        const float d = mx / -8.0f, id = d != 0.0f ? 1.0f / d : 0.0f;
++        const uint16_t dh = to_half(d);
++        out.push_back((uint8_t) dh);
++        out.push_back((uint8_t) (dh >> 8));
++        for (int j = 0; j < 16; ++j) {
++            const int q0 = std::min(15, (int) (x[j] * id + 8.5f));
++            const int q1 = std::min(15, (int) (x[j + 16] * id + 8.5f));
++            out.push_back((uint8_t) (q0 | (q1 << 4)));
++        }
++    }
++    return out;
++}
++
++// IQ2_XS-like: half d, 32 uint16 grid indices (9-bit index + 7 sign bits, near uniform), 8 scale bytes
++std::vector<uint8_t> iq_like_blob(std::mt19937& rng, int n_blocks) {
++    std::vector<uint8_t> out;
++    std::uniform_int_distribution<int> u(0, 65535), s(0, 255);
++    for (int b = 0; b < n_blocks; ++b) {
++        const uint16_t dh = to_half(0.01f + 0.001f * (float) (b % 7));
++        out.push_back((uint8_t) dh);
++        out.push_back((uint8_t) (dh >> 8));
++        for (int j = 0; j < 32; ++j) { const int v = u(rng); out.push_back((uint8_t) v); out.push_back((uint8_t) (v >> 8)); }
++        for (int j = 0; j < 8; ++j) out.push_back((uint8_t) (s(rng) & 0x77));
++    }
++    return out;
++}
++
++void seg_round_trip(const std::vector<uint8_t>& v, const char* what, uint32_t seg, double max_ratio,
++                    e::SegDecodePool* pool) {
++    const std::vector<uint8_t> c = e::encode_segmented(v.data(), v.size(), seg);
++    std::vector<uint8_t> d(v.size(), 0xAB);
++    if (!e::decode_segmented(c.data(), c.size(), d.data(), d.size()) || d != v) {
++        std::fprintf(stderr, "FAIL %s (seg %u): segmented round trip\n", what, seg);
++        ++fails;
++        return;
++    }
++    if (e::seg_decoded_bytes(c.data(), c.size()) != v.size()) { std::fprintf(stderr, "FAIL %s: decoded size\n", what); ++fails; }
++    if (pool != nullptr) {
++        std::vector<uint8_t> p(v.size(), 0xCD);
++        if (!pool->decode(c.data(), c.size(), p.data(), p.size()) || p != v) {
++            std::fprintf(stderr, "FAIL %s (seg %u): pool decode (%d helpers)\n", what, seg, pool->helpers());
++            ++fails;
++        }
++    }
++    const double r = v.empty() ? 0.0 : (double) c.size() / (double) v.size();
++    if (max_ratio > 0.0 && r > max_ratio) { std::fprintf(stderr, "FAIL %s: ratio %.3f > %.3f\n", what, r, max_ratio); ++fails; }
++    std::printf("tier %s (seg %u%s): %zu -> %zu bytes (%.3f)\n", what, seg, pool ? ", pool" : "", v.size(), c.size(), r);
++}
++
++void tier_tests(std::mt19937& rng) {
++    const std::vector<uint8_t> q8 = q8_0_blob(rng, 8192);      // 278,528 B
++    const std::vector<uint8_t> q4 = q4_0_blob(rng, 16384);     // 294,912 B
++    const std::vector<uint8_t> iq = iq_like_blob(rng, 4096);   // 303,104 B
++    std::vector<uint8_t> mixed = q4;                           // a blob of gate/up/down in different formats
++    mixed.insert(mixed.end(), q8.begin(), q8.end());
++    mixed.insert(mixed.end(), iq.begin(), iq.end());
++    for (int helpers : {0, 1, 3, 7}) {
++        e::SegDecodePool pool(helpers);
++        for (uint32_t seg : {1u << 10, 1u << 16, 100000u, 1u << 20}) {
++            seg_round_trip(q8, "q8_0", seg, 0.0, &pool);
++            seg_round_trip(q4, "q4_0", seg, 0.0, &pool);
++            seg_round_trip(iq, "iq-like", seg, 0.0, &pool);
++            seg_round_trip(mixed, "mixed", seg, 0.0, &pool);
++        }
++        // repeated decodes through one pool (the park/wake of the helpers), and a one-segment stream
++        for (int r = 0; r < 50; ++r) seg_round_trip(q4, "q4_0 repeat", 1u << 14, 0.0, &pool);
++        seg_round_trip(std::vector<uint8_t>(5000, 3), "one symbol", 1u << 16, 0.2, &pool);
++        seg_round_trip({}, "empty", 1u << 16, 0.0, &pool);
++        seg_round_trip(std::vector<uint8_t>(1, 9), "one byte", 1u << 16, 0.0, &pool);
++    }
++    // Q4_0's nibbles of Gaussian weights are not uniform: the coder must save something on them; Q8_0 too
++    seg_round_trip(q4, "q4_0 saves", 1u << 16, 0.97, nullptr);
++    seg_round_trip(q8, "q8_0 saves", 1u << 16, 0.97, nullptr);
++    // malformed streams are refused, never half-decoded into a success
++    {
++        std::vector<uint8_t> c = e::encode_segmented(q4.data(), q4.size(), 1u << 16);
++        std::vector<uint8_t> d(q4.size());
++        std::vector<uint8_t> t = c;
++        t.resize(t.size() - 200);
++        if (e::decode_segmented(t.data(), t.size(), d.data(), d.size())) { std::fprintf(stderr, "FAIL truncated tier stream decoded\n"); ++fails; }
++        t = c;
++        t[0] ^= 1;
++        if (e::decode_segmented(t.data(), t.size(), d.data(), d.size())) { std::fprintf(stderr, "FAIL bad magic decoded\n"); ++fails; }
++        if (e::decode_segmented(c.data(), c.size(), d.data(), d.size() - 1)) { std::fprintf(stderr, "FAIL wrong size decoded\n"); ++fails; }
++        t = c;
++        for (int k = 4; k < 132; ++k) t[(size_t) k] = 0x11;   // every length 1: not a prefix code
++        if (e::decode_segmented(t.data(), t.size(), d.data(), d.size())) { std::fprintf(stderr, "FAIL non-prefix lengths decoded\n"); ++fails; }
++        e::SegDecodePool pool(3);
++        t = c;
++        t.resize(t.size() - 200);
++        if (pool.decode(t.data(), t.size(), d.data(), d.size())) { std::fprintf(stderr, "FAIL pool decoded a truncated stream\n"); ++fails; }
++        if (!pool.decode(c.data(), c.size(), d.data(), d.size()) || d != q4) { std::fprintf(stderr, "FAIL pool after a refusal\n"); ++fails; }
++    }
++    // the ring's slot rule
++    {
++        e::SlotState s[4];
++        int hit = 0;
++        if (e::pick_slot(s, 4, 7, 10, 4, &hit) != 0 || hit) { std::fprintf(stderr, "FAIL pick_slot: free slot\n"); ++fails; }
++        for (int i = 0; i < 4; ++i) { s[i].idx = 100 + i; s[i].seq = 10; }
++        if (e::pick_slot(s, 4, 102, 11, 4, &hit) != 2 || !hit) { std::fprintf(stderr, "FAIL pick_slot: hit\n"); ++fails; }
++        if (e::pick_slot(s, 4, 7, 13, 4, &hit) != -1) { std::fprintf(stderr, "FAIL pick_slot: too young\n"); ++fails; }
++        s[1].seq = 8;
++        s[3].seq = 9;
++        if (e::pick_slot(s, 4, 7, 13, 4, &hit) != 1 || hit) { std::fprintf(stderr, "FAIL pick_slot: oldest\n"); ++fails; }
++        s[1].busy = true;
++        if (e::pick_slot(s, 4, 7, 13, 4, &hit) != 3) { std::fprintf(stderr, "FAIL pick_slot: busy skipped\n"); ++fails; }
++        s[3].busy = true;
++        if (e::pick_slot(s, 4, 7, 13, 4, &hit) != -1) { std::fprintf(stderr, "FAIL pick_slot: all busy\n"); ++fails; }
++    }
++}
+ }  // namespace
+ 
+ int main() {
+@@ -42,6 +202,7 @@ int main() {
+     bad.resize(140);
+     std::vector<uint8_t> d;
+     if (e::decode(bad.data(), bad.size(), d)) { std::fprintf(stderr, "FAIL truncated stream decoded\n"); ++fails; }
++    tier_tests(rng);
+     if (fails) return 1;
+     std::printf("expert_entropy_test: passed\n");
+     return 0;
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 269288772..2a7648f9e 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -1,5 +1,6 @@
+ // src/core/expert_source.cpp - the adapter.  See the header for the three clauses of the contract.
+ #include "strata/core/expert_source.hpp"
++#include "strata/core/expert_entropy_tier.hpp"   // LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER
+ #include "strata/core/defer_rank.hpp"
+ #include "strata/core/verify_ecap.hpp"
+ #include "strata/core/expert_nibble.hpp"
+@@ -4936,8 +4937,14 @@ void expert_pool_dispatch(void* user, const float* x_f, const int32_t* ids, cons
+             d.fail_expert = e;
+             return;
+         }
+-        const uint8_t* b = d.src->blob(d.layers, e);
+-        if (b == nullptr) {
++        // LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER: a GPU hit's blob is never read below, so a coded one (transient) is not
++        // decoded for nothing.  Unset: blob() for every entry, as before.
++        static const bool a29_tier = [] { const char* v = std::getenv("STRATA_EXPERT_ENTROPY_TIER"); return v != nullptr && v[0] == '1'; }();
++        const bool a29_skip = a29_tier && use_hits && d.src->transient(d.layers, e) &&
++                              (graph_hits ? d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0
++                                          : d.is_hit[(size_t) i] != 0);
++        const uint8_t* b = a29_skip ? nullptr : d.src->blob(d.layers, e);
++        if (b == nullptr && !a29_skip) {
+             // The one failure the loop cannot see.  Leaving `out` at its previous contents would feed the NEXT
+             // layer a stale expert vector, which `moe_combine` would weight and add - the token would still be
+             // finite and would still be wrong, 48 layers deep.
+@@ -6732,6 +6739,347 @@ LoadStats load_experts_gguf(const std::string& gguf, uint8_t* dst, const strata:
+     return st;
+ }
+ 
++// ---- LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER=1 (opt-in): the compressed tier of the arena --------------------------
++// Cold blobs live entropy-coded (core/expert_entropy_tier.hpp, lossless) and their arena pages go back to the OS.  Every
++// path that reads a blob goes through blob / blob_at / blob_stable / copy_blob / warm below, and none of them ever hands
++// out a handed-back page: a coded blob is decoded first (into the staging ring, into the caller's buffer, or back into
++// its own arena pages for good).  With the switch unset et_ stays null and every function below is the old one.
++struct ArenaExpertSource::EntropyTier {
++    std::vector<std::vector<uint8_t>> coded;          ///< per blob index; empty = never coded (kept until close)
++    std::unique_ptr<std::atomic<uint8_t>[]> state;    ///< 1: coded, its arena pages handed back; 0: raw in the arena
++    uint64_t page = 4096;
++    std::mutex restore_mu;
++    // the staging ring blob() decodes into (page-locked when cudaHostAlloc allows; see note_async_read)
++    std::mutex ring_mu;
++    std::vector<uint8_t*> slot_ptr;
++    std::vector<uint8_t> slot_pinned;                 ///< 1: cudaHostAlloc, 0: std::malloc
++    std::vector<strata::core::entropy::SlotState> slot;
++    std::vector<void*> slot_ev;                       ///< cudaEvent_t of the last copy queued out of the slot, lazily made
++    uint64_t slot_bytes = 0;
++    std::atomic<uint64_t> seq{1};                     ///< begin_layer count: a slot is reused only `keep` layers later
++    uint64_t keep = 4;
++    std::unique_ptr<strata::core::entropy::SegDecodePool> dec;
++    // counters (the exit line)
++    std::atomic<uint64_t> n_ring{0}, n_hit{0}, n_copy{0}, n_restore{0}, n_full{0}, n_fail{0}, n_wait{0};
++    uint64_t coded_blobs = 0, raw_bytes = 0, coded_bytes = 0, released_bytes = 0, skipped = 0;
++    ~EntropyTier() {
++        for (size_t i = 0; i < slot_ptr.size(); ++i) {
++            if (i < slot_ev.size() && slot_ev[i] != nullptr) (void) cudaEventDestroy((cudaEvent_t) slot_ev[i]);
++            if (slot_ptr[i] == nullptr) continue;
++            if (slot_pinned[i]) (void) cudaFreeHost(slot_ptr[i]);
++            else std::free(slot_ptr[i]);
++        }
++        (void) cudaGetLastError();
++    }
++};
++
++bool ArenaExpertSource::entropy_coded(int64_t idx) const {
++    return et_ != nullptr && idx >= 0 && idx < blobs_ && et_->state[(size_t) idx].load(std::memory_order_acquire) != 0;
++}
++
++bool ArenaExpertSource::entropy_tier_build(std::string& note) {
++    namespace ent = strata::core::entropy;
++    if (et_ != nullptr) { note = "already on"; return true; }
++#if !defined(__linux__)
++    note = "off: the arena pages are handed back with munlock + madvise (Linux only)";
++    return false;
++#else
++    PinnedArena* a = (PinnedArena*) arena_;
++    if (base_ == nullptr || a == nullptr || map_ != nullptr) { note = "off: not a RAM arena (STRATA_ARENA_MMAP, or no arena)"; return false; }
++    if (a->shared_state != nullptr) { note = "off: a shared arena file (other engines map the same pages)"; return false; }
++    if (a->backing == PageBacking::LargePages) { note = "off: 2 MB pages cannot be handed back per blob"; return false; }
++    const auto& lay = strata::kernels::cpu::expert_layout();
++    const auto envd = [](const char* k, double d) { const char* v = std::getenv(k); return v != nullptr && v[0] != '\0' ? std::atof(v) : d; };
++    const double gib = std::max(0.0, envd("STRATA_EXPERT_ENTROPY_TIER_GIB", 0.0));
++    const double min_save = std::clamp(envd("STRATA_EXPERT_ENTROPY_TIER_MIN", 0.03), 0.0, 0.9);
++    const int n_slots = std::clamp((int) envd("STRATA_EXPERT_ENTROPY_TIER_SLOTS", 32.0), 4, 1024);
++    const int helpers = std::clamp((int) envd("STRATA_EXPERT_ENTROPY_TIER_THREADS", 3.0), 0, 32);
++    const uint64_t budget = gib > 0.0 ? (uint64_t) (gib * 1073741824.0) : 0;
++    auto t = std::make_unique<EntropyTier>();
++    const long ps = sysconf(_SC_PAGESIZE);
++    t->page = ps > 0 ? (uint64_t) ps : 4096;
++    t->coded.resize((size_t) blobs_);
++    t->state.reset(new std::atomic<uint8_t>[(size_t) blobs_]);
++    for (int64_t i = 0; i < blobs_; ++i) t->state[(size_t) i].store(0, std::memory_order_relaxed);
++    // the order: experts no pin priority names first (the profile never routed them), then the ranked pairs from the
++    // lowest priority up (the GPU-resident ones come last in set_pin_priority's list, so they go first here)
++    std::vector<int64_t> order;
++    order.reserve((size_t) blobs_);
++    {
++        std::vector<uint8_t> ranked((size_t) blobs_, 0);
++        for (const auto& p : pin_pairs_) {
++            const int64_t i = (int64_t) p.first * n_expert_ + p.second;
++            if (i >= 0 && i < blobs_) ranked[(size_t) i] = 1;
++        }
++        for (int64_t i = 0; i < blobs_; ++i) if (!ranked[(size_t) i]) order.push_back(i);
++        for (size_t k = pin_pairs_.size(); k-- > 0;) {
++            const int64_t i = (int64_t) pin_pairs_[k].first * n_expert_ + pin_pairs_[k].second;
++            if (i >= 0 && i < blobs_ && ranked[(size_t) i] == 1) { order.push_back(i); ranked[(size_t) i] = 2; }
++        }
++    }
++    // pages registered with the GPU driver are never handed back: the by-need ranges (even when their device aliases were
++    // dropped), else the registered prefix
++    const auto registered = [&](uint64_t off, uint64_t end) {
++        if (a->by_need) {
++            for (const auto& r : a->pin_ranges)
++                if (off < r.first + r.second && r.first < end) return true;
++            return false;
++        }
++        return off < a->registered_bytes;
++    };
++    std::atomic<size_t> next{0};
++    std::atomic<uint64_t> taken{0}, coded_b{0}, raw_b{0}, released_b{0}, n_coded{0}, n_skip{0}, n_bad{0};
++    uint8_t* const base = const_cast<uint8_t*>(base_);
++    auto work = [&] {
++        std::vector<uint8_t> back;
++        for (;;) {
++            const size_t k = next.fetch_add(1, std::memory_order_relaxed);
++            if (k >= order.size()) break;
++            if (budget > 0 && taken.load(std::memory_order_relaxed) >= budget) break;
++            const int64_t idx = order[k];
++            const int64_t l = idx / n_expert_, e = idx % n_expert_;
++            if (pinned(l, e)) continue;
++            const uint64_t nb = lay.blob_bytes(l);
++            const uint64_t boff = arena_off(l, e);
++            const uint64_t off_a = (boff + t->page - 1) / t->page * t->page;
++            const uint64_t end_a = (boff + nb) / t->page * t->page;
++            if (end_a <= off_a || registered(off_a, end_a)) continue;
++            const uint8_t* raw = base_ + boff;
++            std::vector<uint8_t> enc = ent::encode_segmented(raw, nb);
++            if ((double) enc.size() > (double) nb * (1.0 - min_save)) { n_skip.fetch_add(1, std::memory_order_relaxed); continue; }
++            back.resize((size_t) nb);
++            if (!ent::decode_segmented(enc.data(), enc.size(), back.data(), nb) || std::memcmp(back.data(), raw, (size_t) nb) != 0) {
++                n_bad.fetch_add(1, std::memory_order_relaxed);
++                continue;
++            }
++            if (budget > 0 && taken.fetch_add(nb, std::memory_order_relaxed) >= budget) break;
++            // the blob's whole pages back to the OS: unlocked first (the holes are locked resident), then dropped; a refusal
++            // leaves the pages and their bytes as they were, and the blob stays raw
++            (void) munlock(base + off_a, (size_t) (end_a - off_a));
++            if (madvise(base + off_a, (size_t) (end_a - off_a), MADV_DONTNEED) != 0) continue;
++            coded_b.fetch_add(enc.size(), std::memory_order_relaxed);
++            raw_b.fetch_add(nb, std::memory_order_relaxed);
++            released_b.fetch_add(end_a - off_a, std::memory_order_relaxed);
++            n_coded.fetch_add(1, std::memory_order_relaxed);
++            t->coded[(size_t) idx] = std::move(enc);
++            t->state[(size_t) idx].store(1, std::memory_order_release);
++        }
++    };
++    {
++        const int hw = (int) std::thread::hardware_concurrency();
++        const int nt = std::clamp(hw - 1, 1, 16);
++        std::vector<std::thread> th;
++        for (int i = 1; i < nt; ++i) th.emplace_back(work);
++        work();
++        for (auto& x : th) x.join();
++    }
++    t->coded_blobs = n_coded.load();
++    t->raw_bytes = raw_b.load();
++    t->coded_bytes = coded_b.load();
++    t->released_bytes = released_b.load();
++    t->skipped = n_skip.load();
++    // the staging ring
++    t->slot_bytes = (uint64_t) lay.max_blob;
++    int pinned_slots = 0;
++    for (int i = 0; i < n_slots && t->coded_blobs > 0; ++i) {
++        void* p = nullptr;
++        uint8_t pin = 0;
++        if (cudaHostAlloc(&p, (size_t) t->slot_bytes, cudaHostAllocDefault) == cudaSuccess && p != nullptr) {
++            pin = 1;
++            ++pinned_slots;
++        } else {
++            (void) cudaGetLastError();
++            p = std::malloc((size_t) t->slot_bytes);
++        }
++        if (p == nullptr) break;
++        t->slot_ptr.push_back((uint8_t*) p);
++        t->slot_pinned.push_back(pin);
++        t->slot.push_back({});
++        t->slot_ev.push_back(nullptr);
++    }
++    if (t->coded_blobs > 0) t->dec = std::make_unique<ent::SegDecodePool>(helpers);
++    char buf[512];
++    std::snprintf(buf, sizeof buf,
++                  "%llu blobs coded (%.2f GiB raw -> %.2f GiB coded), %.2f GiB of arena pages handed back; %llu skipped (saving "
++                  "below %.0f%%)%s; staging ring %zu x %.1f MiB (%d page-locked), %d decode helper threads",
++                  (unsigned long long) t->coded_blobs, (double) t->raw_bytes / 1073741824.0, (double) t->coded_bytes / 1073741824.0,
++                  (double) t->released_bytes / 1073741824.0, (unsigned long long) t->skipped, min_save * 100.0,
++                  n_bad.load() ? ", A ROUND TRIP DIFFERED (those blobs stay raw)" : "", t->slot_ptr.size(),
++                  (double) t->slot_bytes / 1048576.0, pinned_slots, helpers);
++    note = buf;
++    if (t->coded_blobs == 0) return false;   // nothing coded: the tier stays off (et_ null), the arena untouched
++    if (t->slot_ptr.empty()) {
++        // no staging memory at all: put every coded blob back (blob() could not hand any of them out)
++        et_ = t.release();
++        for (int64_t i = 0; i < blobs_; ++i) if (entropy_coded(i)) (void) entropy_restore(i);
++        delete et_;
++        et_ = nullptr;
++        note += " - no staging memory, every blob restored, tier off";
++        return false;
++    }
++    et_ = t.release();
++    return true;
++#endif
++}
++
++bool ArenaExpertSource::entropy_restore(int64_t idx) const {
++    EntropyTier& t = *et_;
++    std::lock_guard<std::mutex> lk(t.restore_mu);
++    if (t.state[(size_t) idx].load(std::memory_order_acquire) == 0) return true;
++    const int64_t l = idx / n_expert_, e = idx % n_expert_;
++    const uint64_t nb = strata::kernels::cpu::expert_layout().blob_bytes(l);
++    const std::vector<uint8_t>& c = t.coded[(size_t) idx];
++    std::vector<uint8_t> tmp((size_t) nb);
++    if (!strata::core::entropy::decode_segmented(c.data(), c.size(), tmp.data(), nb)) {
++        t.n_fail.fetch_add(1, std::memory_order_relaxed);
++        return false;
++    }
++    // only the pages that were handed back are written (the partial pages at the ends were never dropped, and a
++    // neighbour's reader may be on them)
++    const uint64_t boff = arena_off(l, e);
++    const uint64_t off_a = (boff + t.page - 1) / t.page * t.page;
++    const uint64_t end_a = (boff + nb) / t.page * t.page;
++    if (end_a > off_a) std::memcpy(const_cast<uint8_t*>(base_) + off_a, tmp.data() + (off_a - boff), (size_t) (end_a - off_a));
++    t.state[(size_t) idx].store(0, std::memory_order_release);
++    t.n_restore.fetch_add(1, std::memory_order_relaxed);
++    return true;
++}
++
++const uint8_t* ArenaExpertSource::entropy_ring(int64_t idx) {
++    namespace ent = strata::core::entropy;
++    EntropyTier& t = *et_;
++    const int64_t l = idx / n_expert_, e = idx % n_expert_;
++    const uint64_t nb = strata::kernels::cpu::expert_layout().blob_bytes(l);
++    {
++        std::lock_guard<std::mutex> lk(t.ring_mu);
++        if (!entropy_coded(idx)) return base_ + arena_off(l, e);   // restored meanwhile
++        // slots whose last queued copy has finished are free again (FileExpertSource's stage buffers do the same, #1237)
++        for (size_t i = 0; i < t.slot.size(); ++i) {
++            if (!t.slot[i].busy || t.slot_ev[i] == nullptr) { t.slot[i].busy = false; continue; }
++            const cudaError_t q = cudaEventQuery((cudaEvent_t) t.slot_ev[i]);
++            if (q == cudaErrorNotReady) continue;
++            if (q != cudaSuccess) (void) cudaGetLastError();
++            t.slot[i].busy = false;
++        }
++        const uint64_t now = t.seq.load(std::memory_order_relaxed);
++        int hit = 0;
++        int s = ent::pick_slot(t.slot.data(), (int) t.slot.size(), idx, now, t.keep, &hit);
++        if (s < 0) {   // every old-enough slot is under a copy: wait for the oldest such copy
++            for (size_t i = 0; i < t.slot.size(); ++i)
++                if (t.slot[i].busy && now >= t.slot[i].seq && now - t.slot[i].seq >= t.keep &&
++                    (s < 0 || t.slot[i].seq < t.slot[(size_t) s].seq)) s = (int) i;
++            if (s >= 0) {
++                (void) cudaEventSynchronize((cudaEvent_t) t.slot_ev[(size_t) s]);
++                (void) cudaGetLastError();
++                t.slot[(size_t) s].busy = false;
++                t.n_wait.fetch_add(1, std::memory_order_relaxed);
++            }
++        }
++        if (s >= 0) {
++            ent::SlotState& ss = t.slot[(size_t) s];
++            if (hit) {
++                ss.seq = now;
++                t.n_hit.fetch_add(1, std::memory_order_relaxed);
++                return t.slot_ptr[(size_t) s];
++            }
++            ss.idx = -1;   // (a failed decode leaves the slot empty, never half-written under a valid tag)
++            const std::vector<uint8_t>& c = t.coded[(size_t) idx];
++            if (nb <= t.slot_bytes && t.dec->decode(c.data(), c.size(), t.slot_ptr[(size_t) s], nb)) {
++                ss.idx = idx;
++                ss.seq = now;
++                ss.busy = false;
++                t.n_ring.fetch_add(1, std::memory_order_relaxed);
++                return t.slot_ptr[(size_t) s];
++            }
++            t.n_fail.fetch_add(1, std::memory_order_relaxed);
++            return nullptr;
++        }
++        t.n_full.fetch_add(1, std::memory_order_relaxed);
++    }
++    // every slot may still be read: the blob goes back into its arena pages for good (always correct, it only gives up
++    // this blob's saving); STRATA_EXPERT_ENTROPY_TIER_SLOTS sizes the ring
++    if (!entropy_restore(idx)) return nullptr;
++    return base_ + arena_off(l, e);
++}
++
++bool ArenaExpertSource::transient(int64_t layer, int64_t expert) const {
++    if (et_ == nullptr || layer < 0 || expert < 0 || expert >= n_expert_) return false;
++    return entropy_coded(layer * n_expert_ + expert);   // CS-T: a coded blob comes out of a reused staging slot
++}
++
++double ArenaExpertSource::cached_share(int64_t samples) const {
++    (void) samples;
++    return et_ != nullptr ? 1.0 : -1.0;   // the coded blobs are in RAM: the prompt stager keeps its RAM profile
++}
++
++bool ArenaExpertSource::copy_blob(int64_t layer, int64_t expert, uint8_t* dst) {
++    if (et_ != nullptr && layer >= 0 && expert >= 0 && expert < n_expert_ && entropy_coded(layer * n_expert_ + expert)) {
++        // decoded straight into the caller's buffer on the calling thread (the prompt stager's threads decode in parallel)
++        const int64_t idx = layer * n_expert_ + expert;
++        const std::vector<uint8_t>& c = et_->coded[(size_t) idx];
++        reads_.fetch_add(1, std::memory_order_relaxed);
++        if (strata::core::entropy::decode_segmented(c.data(), c.size(), dst, strata::kernels::cpu::expert_layout().blob_bytes(layer))) {
++            et_->n_copy.fetch_add(1, std::memory_order_relaxed);
++            return true;
++        }
++        et_->n_fail.fetch_add(1, std::memory_order_relaxed);
++        return false;
++    }
++    return ExpertSource::copy_blob(layer, expert, dst);
++}
++
++const uint8_t* ArenaExpertSource::blob_stable(int64_t layer, int64_t expert) {
++    if (et_ != nullptr && layer >= 0 && expert >= 0 && expert < n_expert_ && entropy_coded(layer * n_expert_ + expert))
++        if (!entropy_restore(layer * n_expert_ + expert)) return nullptr;   // a kept pointer: the blob back in its pages
++    return blob(layer, expert);
++}
++
++void ArenaExpertSource::begin_layer(int64_t layer, const int32_t* ids, int64_t k) {
++    (void) layer; (void) ids; (void) k;
++    if (et_ != nullptr) et_->seq.fetch_add(1, std::memory_order_relaxed);
++}
++
++void ArenaExpertSource::note_async_read(const uint8_t* blob, void* stream) {
++    if (et_ == nullptr || blob == nullptr) return;
++    EntropyTier& t = *et_;
++    std::lock_guard<std::mutex> lk(t.ring_mu);
++    for (size_t i = 0; i < t.slot_ptr.size(); ++i) {
++        if (t.slot_ptr[i] != blob) continue;
++        if (!t.slot_pinned[i]) return;   // pageable: the driver copied it before the call returned
++        if (t.slot_ev[i] == nullptr) {
++            cudaEvent_t ev = nullptr;
++            if (cudaEventCreateWithFlags(&ev, cudaEventDisableTiming) != cudaSuccess) {
++                (void) cudaGetLastError();
++                (void) cudaStreamSynchronize((cudaStream_t) stream);   // no event: wait for the copy itself
++                return;
++            }
++            t.slot_ev[i] = ev;
++        }
++        if (cudaEventRecord((cudaEvent_t) t.slot_ev[i], (cudaStream_t) stream) != cudaSuccess) {
++            (void) cudaGetLastError();
++            (void) cudaStreamSynchronize((cudaStream_t) stream);
++            return;
++        }
++        t.slot[i].busy = true;
++        return;
++    }
++}
++
++std::string ArenaExpertSource::entropy_tier_summary() const {
++    if (et_ == nullptr) return {};
++    const EntropyTier& t = *et_;
++    uint64_t still = 0;
++    for (int64_t i = 0; i < blobs_; ++i) still += entropy_coded(i) ? 1 : 0;
++    char buf[400];
++    std::snprintf(buf, sizeof buf,
++                  "STRATA_EXPERT_ENTROPY_TIER: %llu of %llu coded blobs still coded; decodes: %llu into the ring (%llu slot hits, "
++                  "%llu waits), %llu into callers' buffers, %llu restored for good (%llu with the ring full), %llu failed",
++                  (unsigned long long) still, (unsigned long long) t.coded_blobs, (unsigned long long) t.n_ring.load(),
++                  (unsigned long long) t.n_hit.load(), (unsigned long long) t.n_wait.load(), (unsigned long long) t.n_copy.load(),
++                  (unsigned long long) t.n_restore.load(), (unsigned long long) t.n_full.load(), (unsigned long long) t.n_fail.load());
++    return buf;
++}
++
+ ArenaExpertSource::~ArenaExpertSource() { close(); }
+ 
+ bool ArenaExpertSource::open(const std::string& pack_dir, int64_t n_layers, int64_t n_expert, int threads,
+@@ -7252,6 +7600,11 @@ bool ArenaExpertSource::open(const std::string& pack_dir, int64_t n_layers, int6
+ }
+ 
+ void ArenaExpertSource::close() {
++    if (et_ != nullptr) {   // LEADS.md A29: the tier's counters, then its memory (before the arena it points into)
++        std::fprintf(stderr, "strata: %s\n", entropy_tier_summary().c_str());
++        delete et_;
++        et_ = nullptr;
++    }
+ #if !defined(_WIN32)
+     if (map_ != nullptr) munmap(map_, (size_t) map_bytes_);
+ #endif
+@@ -7294,7 +7647,8 @@ void ArenaExpertSource::warm(int64_t layer, const int64_t* experts, int64_t n) {
+             const uint8_t* ptrs[strata::kernels::cpu::ExpertPool::kPrereadMax];
+             int m = 0;
+             for (int64_t i = 0; i < n && m < strata::kernels::cpu::ExpertPool::kPrereadMax; ++i)
+-                if (experts[i] >= 0 && experts[i] < n_expert_) ptrs[m++] = blob_at(layer, experts[i]);
++                if (experts[i] >= 0 && experts[i] < n_expert_ && !entropy_coded(layer * n_expert_ + experts[i]))   // (A29: a coded blob is not read ahead)
++                    ptrs[m++] = blob_at(layer, experts[i]);
+             pool->post_preread(ptrs, m, (size_t) bytes);
+         }
+     }
+@@ -7371,6 +7725,7 @@ const uint8_t* ArenaExpertSource::blob(int64_t layer, int64_t expert) {
+     const int64_t idx = layer * n_expert_ + expert;
+     if (idx < 0 || idx >= blobs_) return nullptr;
+     reads_.fetch_add(1, std::memory_order_relaxed);
++    if (et_ != nullptr && entropy_coded(idx)) return entropy_ring(idx);   // LEADS.md A29: decoded into the staging ring
+     // Pointer arithmetic into resident memory.  No fault, no copy, no mapping - which is the entire point of
+     // this class over `FileExpertSource`.
+     return base_ + arena_off(layer, expert);
+@@ -7380,6 +7735,8 @@ const uint8_t* ArenaExpertSource::blob_at(int64_t layer, int64_t expert) const {
+     if (base_ == nullptr || layer < 0 || expert < 0 || expert >= n_expert_) return nullptr;
+     const int64_t idx = layer * n_expert_ + expert;
+     if (idx < 0 || idx >= blobs_) return nullptr;
++    // LEADS.md A29: the callers keep this pointer (the adaptive tier's chunked copies): a coded blob goes back into its pages
++    if (et_ != nullptr && entropy_coded(idx) && !entropy_restore(idx)) return nullptr;
+     return base_ + arena_off(layer, expert);   // (the padded layout of pin by need too)
+ }
+ 
+diff --git a/src/kernels/cpu/pool_test.cpp b/src/kernels/cpu/pool_test.cpp
+index dbc7288a1..dddf0c5d7 100644
+--- a/src/kernels/cpu/pool_test.cpp
++++ b/src/kernels/cpu/pool_test.cpp
+@@ -15,6 +15,7 @@
+ //      nothing and `n > workers` is the real case (10 experts, 5 workers).
+ #include "strata/kernels/cpu/pool.hpp"
+ #include "strata/kernels/cpu/expert.hpp"
++#include "strata/core/expert_entropy_tier.hpp"   // LEADS.md A29: the --entropy path
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -53,14 +54,16 @@ double now_ms() {
+ 
+ int main(int argc, char** argv) {
+     bool selftest = false;
++    bool entropy = false;   // LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER: the pool on blobs decoded from the tier's coded form
+     const char* path = "pack/full/experts.bin";
+     long long layer = 0;
+     for (int i = 1; i < argc; ++i) {
+         const std::string a = argv[i];
+         if (a == "--selftest") selftest = true;
++        else if (a == "--entropy") entropy = true;
+         else if (a == "--file" && i + 1 < argc) path = argv[++i];
+         else if (a == "--layer" && i + 1 < argc) layer = std::atoll(argv[++i]);
+-        else { std::fprintf(stderr, "usage: pool_test [--selftest] [--file P] [--layer N]\n"); return 2; }
++        else { std::fprintf(stderr, "usage: pool_test [--selftest] [--entropy] [--file P] [--layer N]\n"); return 2; }
+     }
+ 
+     const cpu::CpuFeatures feat = cpu::cpu_features();
+@@ -144,6 +147,39 @@ int main(int argc, char** argv) {
+                 diff ? "*** NO ***" : "yes", diff, NEXP * cpu::H, (double) worst);
+     if (diff) ++bad;
+ 
++    // ---- LEADS.md A29 (--entropy): the real blobs through the compressed tier's coder - segmented, decoded by the decode
++    //      pool into staging buffers (as ArenaExpertSource's ring does) - must come back bit for bit, and the pool run on
++    //      the decoded copies must give the serial reference's bits exactly.
++    if (entropy) {
++        strata::core::entropy::SegDecodePool dec(3);
++        std::vector<std::vector<uint8_t>> staged((size_t) NEXP);
++        uint64_t raw_b = 0, coded_b = 0;
++        int bytes_bad = 0;
++        for (int e = 0; e < NEXP; ++e) {
++            const std::vector<uint8_t>& b = blobs[(size_t) e];
++            const std::vector<uint8_t> c = strata::core::entropy::encode_segmented(b.data(), b.size());
++            staged[(size_t) e].assign(b.size(), 0xEE);
++            if (!dec.decode(c.data(), c.size(), staged[(size_t) e].data(), b.size()) || staged[(size_t) e] != b) ++bytes_bad;
++            raw_b += b.size();
++            coded_b += c.size();
++        }
++        std::printf("  %-44s %s (%.4f of the raw bytes)\n", "tier round trip of the real blobs",
++                    bytes_bad ? "*** NO ***" : "yes", raw_b ? (double) coded_b / (double) raw_b : 0.0);
++        if (bytes_bad) ++bad;
++        for (int e = 0; e < NEXP; ++e) {
++            jobs[(size_t) e].blob = staged[(size_t) e].data();
++            std::fill(jobs[(size_t) e].out, jobs[(size_t) e].out + cpu::H, SENTINEL);
++        }
++        pool.run(jobs.data(), NEXP);
++        long long ediff = 0;
++        for (int e = 0; e < NEXP; ++e)
++            for (int i = 0; i < cpu::H; ++i)
++                if (std::memcmp(&ref[(size_t) e * cpu::H + i], &got[(size_t) e * cpu::H + i], 4) != 0) ++ediff;
++        std::printf("  %-44s %s (%lld of %d differ)\n", "pool on decoded blobs = serial on raw",
++                    ediff ? "*** NO ***" : "yes", ediff, NEXP * cpu::H);
++        if (ediff) ++bad;
++        for (int e = 0; e < NEXP; ++e) jobs[(size_t) e].blob = blobs[(size_t) e].data();
++    }
+     // ---- 3: repeated batches.  A park protocol that works once and corrupts on the second call is the
+     //        exact failure this loop is here to catch.
+     {
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 9fb77bb62..a4a19cb81 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -9459,6 +9459,18 @@ int main(int argc, char** argv) {
+                          sl.size(), copy_ok ? "" : ", A READ-BACK FAILED");
+         }
+     }
++    // LEADS.md A29 STRATA_EXPERT_ENTROPY_TIER=1 (opt-in, read once; exact): the arena's cold blobs entropy-coded in RAM, their
++    // pages handed back, decoded on demand (ArenaExpertSource::entropy_tier_build).  After the profile fill on purpose: the
++    // fill keeps blob_stable pointers, which would decode every GPU-resident blob back into its pages.
++    if (const char* et = std::getenv("STRATA_EXPERT_ENTROPY_TIER"); et != nullptr && et[0] == '1' && srcp == &arena_src) {
++        std::string et_note;
++        const auto t0 = std::chrono::steady_clock::now();
++        const bool on = arena_src.entropy_tier_build(et_note);
++        std::fprintf(stderr, "strata generate: STRATA_EXPERT_ENTROPY_TIER %s: %s (%.1f s)\n", on ? "on" : "off", et_note.c_str(),
++                     std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
++    } else if (et != nullptr && et[0] == '1') {
++        std::fprintf(stderr, "strata generate: STRATA_EXPERT_ENTROPY_TIER off: the experts are not in the arena (it codes the arena's blobs)\n");
++    }
+ 
+     for (auto& stp : stages) {
+         GpuStage& st = *stp;

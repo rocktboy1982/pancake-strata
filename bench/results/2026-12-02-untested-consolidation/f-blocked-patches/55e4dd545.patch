@@ -1,0 +1,94 @@
+From 55e4dd545b84a99a368c9c34b168f76d7da1cd68 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:09:47 +0200
+Subject: [PATCH] [Engine] MTP draft SpinWait (basalt idea): STRATA_MTP_SPIN_US
+ (opt-in)
+
+MTP draft waits pause-spin N us, then yield between checks. Timing only.
+LEADS.md A4.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/mtp.cpp                   | 29 +++++++++++++++++++++++++++--
+ 2 files changed, 28 insertions(+), 2 deletions(-)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 3f506fa7f..231d90b13 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -536,6 +536,7 @@ STRATA_ENV("STRATA_MTP_HIP_PRIO", Speed, "drafting/stop policy: the tokens chang
+ STRATA_ENV("STRATA_MTP_KEEP", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_MTP_MULTI_COPY", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_ACTQ_SKIP", Speed, "CPU activation quant skipped for tokens with no CPU expert entry (the jobs read the same values)")
++STRATA_ENV("STRATA_MTP_SPIN_US", Speed, "MTP draft wait: pause-spin N us, then yield between checks (timing only)")
+ STRATA_ENV("STRATA_ROWS_LOADS_FIRST", Speed, "the verify CPU rows copy reads all of a thread's mapped float4s before storing: same values, timing only")
+ STRATA_ENV("STRATA_MTP_SELECT_WIDE", Speed, "the drafter row copy launched over up to 40 blocks of the same grid-stride loop: the same bytes, timing only")
+ STRATA_ENV("STRATA_MTP_PREFILL_SYNC", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+diff --git a/src/core/mtp.cpp b/src/core/mtp.cpp
+index 6e3d0ca0f..406f7b0c9 100644
+--- a/src/core/mtp.cpp
++++ b/src/core/mtp.cpp
+@@ -45,6 +45,7 @@
+ #include <exception>
+ #include <fstream>
+ #include <sstream>
++#include <thread>
+ #include <vector>
+ #include "strata/platform/cpu_relax.hpp"
+ #include <map>
+@@ -85,6 +86,18 @@ namespace {
+ 
+ constexpr float EPS = 1e-6f;
+ 
++// STRATA_MTP_SPIN_US=N (opt-in, read once; LEADS.md A4 "SpinWait (pause 50 us then yield) in MTP draft wait", a
++// basalt idea, N = 50 there): the draft waits below pause-spin for N microseconds, then yield the core between checks
++// (another runnable thread - a pool worker, the issuer - gets it).  0 / unset: the plain pause spin, as before.
++// Timing only: the same tokens are read.
++int64_t mtp_spin_us() {
++    static const int64_t v = [] {
++        const char* e = std::getenv("STRATA_MTP_SPIN_US");
++        return e != nullptr ? (std::max)((int64_t) 0, (int64_t) std::atoll(e)) : (int64_t) 0;
++    }();
++    return v;
++}
++
+ // #783 PR-i: STRATA_MTP_CATCHUP_ALL=1 catches the drafter's K/V up for the whole verified window, rejected rows included
+ bool mtp_catchup_all() {
+     static const bool on = [] {
+@@ -1877,10 +1890,16 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t*
+         progress_at("mtp draft: waiting for the GPU");   // #2065
+         for (int j = 0; j + 1 < max_steps; ++j) {
+             uint32_t spins = 0;
++            const int64_t spin_us = mtp_spin_us();   // STRATA_MTP_SPIN_US: pause, then yield
++            const Clock::time_point ts = spin_us > 0 ? Clock::now() : Clock::time_point{};
++            bool yielding = false;
+             while (((volatile int32_t*) h_out_)[j] < 0) {
++                if (yielding) std::this_thread::yield();
+ #if defined(_WIN32) || defined(__x86_64__)
+-                strata_cpu_pause();
++                else strata_cpu_pause();
+ #endif
++                if (spin_us > 0 && !yielding && (spins & 63u) == 63u &&
++                    Clock::now() - ts > std::chrono::microseconds(spin_us)) yielding = true;
+                 if ((++spins & 1023u) == 0 && cudaStreamQuery(cs_) != cudaErrorNotReady) break;
+             }
+             strata_load_fence();   // the token was seen: its probability is read after it (a no-op on x86)
+@@ -1918,10 +1937,16 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t*
+         progress_at("mtp draft: waiting for the GPU");   // #2065: a stall here read as "decode", the verify window before it
+         auto wait_step = [&](int j) {
+             uint32_t spins = 0;
++            const int64_t spin_us = mtp_spin_us();   // STRATA_MTP_SPIN_US: pause, then yield
++            const Clock::time_point ts = spin_us > 0 ? Clock::now() : Clock::time_point{};
++            bool yielding = false;
+             while (((volatile int32_t*) h_out_)[j] < 0) {
++                if (yielding) std::this_thread::yield();
+ #if defined(_WIN32) || defined(__x86_64__)
+-                strata_cpu_pause();
++                else strata_cpu_pause();
+ #endif
++                if (spin_us > 0 && !yielding && (spins & 63u) == 63u &&
++                    Clock::now() - ts > std::chrono::microseconds(spin_us)) yielding = true;
+                 if ((++spins & 1023u) == 0 && cudaStreamQuery(cs_) != cudaErrorNotReady) break;
+             }
+             strata_load_fence();

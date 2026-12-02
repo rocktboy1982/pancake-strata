@@ -1,0 +1,98 @@
+From e9fe06348e60cc27a1dd0328f6c163d4024d3dc7 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 19:39:08 +0200
+Subject: [PATCH] [Docs] Fold the box's 2026-11-12..15 discussion log into the
+ three files
+
+- MOD_PLAN.md: owner rules verbatim with dates (full paths, promote from 0%, read the code
+  before every assessment, build-and-test, KERNEL/MODEL/ENGINE/WORKLOAD tags, two-card
+  kept, same model in both engines, sudo option 2); D9 resolved (A29: owner chose build,
+  research first); D11 open owner questions (caveman-proxy hooks vs quiet gate, A15 rule
+  wording, A20, boot enable, LAN bind, CUDA test header, 27B GGUF); small open checks and
+  the R1-R9 research topics; llama.cpp v1.0.0 candidate status; bring-up adds the forced
+  ntfs3 mount and the GPU clock pin; origin/main recorded as merged; screen tier now says
+  promote from 0%.
+- TEST_LEDGER.md: T-059 / T-158 / T-179 filled with their results (tonight chain, full
+  prose set pancake vs Avalon, TTFT rerun); T-565..T-571 (item 1 profiles, first GPU suite,
+  Avalon smoke, 17.3 ablation abort, V6 / U3 / U1 reads); A8 and rank-guard conflict rows
+  corrected.
+- AGENTS.md: promotion rule matches the owner rule (screen from 0%, confirm bar 2%/3%).
+- LEADS.md: A41 registered, A28 decision, item 1 done, report fact-check verdicts.
+- Probe references cite the item title, not its number.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                          | 2 +-
+ tools/pancake/probes/empty_grid.hip.cpp | 2 +-
+ tools/pancake/probes/expert_bw.py       | 2 +-
+ tools/pancake/probes/kernel_share.py    | 2 +-
+ tools/pancake/probes/launch_shapes.py   | 2 +-
+ tools/pancake/probes/q2_rows_bench.cpp  | 2 +-
+ 6 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fccdacd6f..21940e5fb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3121,7 +3121,7 @@ if(STRATA_ENABLE_CUDA AND STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_
+   target_link_libraries(hit_cpu_order_parity PRIVATE strata_kernels strata_kernels_cpu ${_strata_gpu_runtime_target})
+ endif()
+ 
+-# MOD_PLAN.md section 5 item 7 probes (tools/pancake/probes/): OFF by default, never part of "all"; each has its build line in
++# MOD_PLAN.md section 5 "Probes before ports" probes (tools/pancake/probes/): OFF by default, never part of "all"; each has its build line in
+ # its header.  q2_rows_bench = 4.2.4 (x86 CPU, no engine), empty_grid_probe = 4.2.1 (HIP build, needs a GPU to run).
+ option(STRATA_BUILD_PROBES "Add the 4.2 probe targets (q2_rows_bench, empty_grid_probe) to the build graph" OFF)
+ if(STRATA_BUILD_PROBES)
+diff --git a/tools/pancake/probes/empty_grid.hip.cpp b/tools/pancake/probes/empty_grid.hip.cpp
+index 857e4a14c..40b272938 100644
+--- a/tools/pancake/probes/empty_grid.hip.cpp
++++ b/tools/pancake/probes/empty_grid.hip.cpp
+@@ -1,4 +1,4 @@
+-// empty_grid.hip.cpp - probe 4.2.1 (MOD_PLAN.md section 5 item 7): what does an EMPTY kernel launch cost on the 7900 XT as a
++// empty_grid.hip.cpp - probe 4.2.1 (MOD_PLAN.md section 5 "Probes before ports"): what does an EMPTY kernel launch cost on the 7900 XT as a
+ // function of its block count?  Decides F20 (resize the decode graph's launch shapes; unimatrix099 d0c8d6c3e2 found
+ // that 384 x 256 on a 48-WGP 7900 XTX cost 14-16 us even when empty, while 352 or 320 blocks cost 2.7 us).
+ //
+diff --git a/tools/pancake/probes/expert_bw.py b/tools/pancake/probes/expert_bw.py
+index a8bdfa495..0f348fa35 100644
+--- a/tools/pancake/probes/expert_bw.py
++++ b/tools/pancake/probes/expert_bw.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""expert_bw.py - probe 4.2.3 (MOD_PLAN.md section 5 item 7): achieved bandwidth of the expert GEMV kernels vs the card's peak.
++"""expert_bw.py - probe 4.2.3 (MOD_PLAN.md section 5 "Probes before ports"): achieved bandwidth of the expert GEMV kernels vs the card's peak.
+ Decides F12, F14, F16: there is little headroom above ~85% of peak.
+ 
+ QUESTION   How close do the GPU expert kernels (gate/up: IQ2_S / IQ2_XXS / IQ1_M, down: Q2_0) run to the memory
+diff --git a/tools/pancake/probes/kernel_share.py b/tools/pancake/probes/kernel_share.py
+index 51b913335..8e0ea73c4 100644
+--- a/tools/pancake/probes/kernel_share.py
++++ b/tools/pancake/probes/kernel_share.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""kernel_share.py - probe 4.2.2 (MOD_PLAN.md section 5 item 7): per-kernel time share of route_publish_res and the top-10, from a
++"""kernel_share.py - probe 4.2.2 (MOD_PLAN.md section 5 "Probes before ports"): per-kernel time share of route_publish_res and the top-10, from a
+ rocprofv3 trace of a decode run.  Decides F9 (the router's publish: worth porting if >= 2% of GPU time stays).
+ 
+ QUESTION   How much of the decode GPU time does route_publish_res take (mean us per call, share of kernel time and of
+diff --git a/tools/pancake/probes/launch_shapes.py b/tools/pancake/probes/launch_shapes.py
+index b4becc8a3..3c16f01d3 100644
+--- a/tools/pancake/probes/launch_shapes.py
++++ b/tools/pancake/probes/launch_shapes.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""launch_shapes.py - probe 4.2.1, second half (MOD_PLAN.md section 5 item 7): the block counts our decode graph launches.
++"""launch_shapes.py - probe 4.2.1, second half (MOD_PLAN.md section 5 "Probes before ports"): the block counts our decode graph launches.
+ 
+ QUESTION   Which grid shapes (blocks x threads) does one decoded token launch, how often, and how many of them sit on a
+            block count that empty_grid.hip.cpp found slow on this card (F20: unimatrix099 d0c8d6c3e2)?
+diff --git a/tools/pancake/probes/q2_rows_bench.cpp b/tools/pancake/probes/q2_rows_bench.cpp
+index 0e9ccf19d..613587790 100644
+--- a/tools/pancake/probes/q2_rows_bench.cpp
++++ b/tools/pancake/probes/q2_rows_bench.cpp
+@@ -1,4 +1,4 @@
+-// q2_rows_bench.cpp - probe 4.2.4 (MOD_PLAN.md section 5 item 7): the CPU Q2_0 row kernel, legacy vs the fast one
++// q2_rows_bench.cpp - probe 4.2.4 (MOD_PLAN.md section 5 "Probes before ports"): the CPU Q2_0 row kernel, legacy vs the fast one
+ // (STRATA_Q2_FAST=1, imanu86 c3fc8f34d3, F7), single thread, random blocks, no engine, no model file.
+ //
+ // QUESTION   How many Q2_0 rows per second does one thread compute with the legacy AVX-2 kernel and with the fast one

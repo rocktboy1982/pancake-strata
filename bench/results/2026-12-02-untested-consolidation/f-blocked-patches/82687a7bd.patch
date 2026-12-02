@@ -1,0 +1,154 @@
+From 82687a7bdfb24d9e158d0ca2c094652fa9f637c2 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 12:37:52 +0200
+Subject: [PATCH] RDNA K-quant kernels take 9-16 columns
+ (Q4_K/Q5_K/Q6_K/IQ4_XS): parity 192/192, 1.5-2.5x faster than the native
+ fallback at 12/16 columns; bench and parity extended
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ src/kernels/b6_mmvq_bench.cpp    | 15 ++++++++-------
+ src/kernels/cuda/rdna_mmvq.cu    | 29 +++++++++++++++++++++++------
+ src/kernels/rdna_mmvq_parity.cpp |  2 +-
+ 3 files changed, 32 insertions(+), 14 deletions(-)
+
+diff --git a/src/kernels/b6_mmvq_bench.cpp b/src/kernels/b6_mmvq_bench.cpp
+index 75e136d98..0a12eb651 100644
+--- a/src/kernels/b6_mmvq_bench.cpp
++++ b/src/kernels/b6_mmvq_bench.cpp
+@@ -56,7 +56,8 @@ const Case CASES[] = {
+     {"router BF16", 30, 2560, 512, 1, 2, {-1, -1}},
+     {"head Q5_K", 13, 2560, 248320, 256, 176, {0, 2}},
+ };
+-const int WIDTHS[] = {1, 2, 3, 4, 5, 8};
++const int WIDTHS[] = {1, 2, 3, 4, 5, 8, 12, 16};
++constexpr int kCols = 16;   // the widest window the bench calls (buffers hold this many columns)
+ 
+ bool ck(cudaError_t e, const char* what) {
+     if (e == cudaSuccess) return true;
+@@ -77,9 +78,9 @@ uint16_t bf16(float x) {
+ struct Buf {
+     std::vector<void*> w;   // weight copies
+     std::size_t wbytes = 0;
+-    void* xq = nullptr;     // Q8_1 of 8 columns
++    void* xq = nullptr;     // Q8_1 of kCols columns
+     float* xf = nullptr;    // the float activations (BF16 path)
+-    float* y = nullptr;     // 8 columns of output
++    float* y = nullptr;     // kCols columns of output
+ };
+ 
+ // one call of the case at `ncols` on weight copy `k` into y
+@@ -167,16 +168,16 @@ int main(int argc, char** argv) {
+                 ok = ck(cudaMalloc(&d, b.wbytes), "malloc w") && ck(cudaMemcpy(d, w.data(), b.wbytes, cudaMemcpyHostToDevice), "copy w");
+                 b.w.push_back(d);
+             }
+-            std::vector<float> x((size_t) 8 * c.n_in);
++            std::vector<float> x((size_t) kCols * c.n_in);
+             std::normal_distribution<float> nx(0.f, 1.f);
+             for (auto& v : x) v = nx(rng);
+-            const size_t ybytes = (size_t) 8 * c.n_out * 4;
++            const size_t ybytes = (size_t) kCols * c.n_out * 4;
+             ok = ok && ck(cudaMalloc(&b.xf, x.size() * 4), "malloc x") &&
+                  ck(cudaMemcpy(b.xf, x.data(), x.size() * 4, cudaMemcpyHostToDevice), "copy x") &&
+                  ck(cudaMalloc(&b.y, ybytes), "malloc y");
+             if (ok && c.type != 30) {
+-                ok = ck(cudaMalloc(&b.xq, K::native_q8_1_bytes(c.n_in, 8)), "malloc xq");
+-                if (ok) K::quantize_q8_1_rows(b.xf, 8, c.n_in, b.xq, s);
++                ok = ck(cudaMalloc(&b.xq, K::native_q8_1_bytes(c.n_in, kCols)), "malloc xq");
++                if (ok) K::quantize_q8_1_rows(b.xf, kCols, c.n_in, b.xq, s);
+             }
+             float *ya = nullptr, *yb = nullptr, *y1 = nullptr;
+             ok = ok && ck(cudaMalloc(&ya, ybytes), "ya") && ck(cudaMalloc(&yb, ybytes), "yb") && ck(cudaMalloc(&y1, ybytes), "y1");
+diff --git a/src/kernels/cuda/rdna_mmvq.cu b/src/kernels/cuda/rdna_mmvq.cu
+index 3f2d8c1d2..0cc6660d2 100644
+--- a/src/kernels/cuda/rdna_mmvq.cu
++++ b/src/kernels/cuda/rdna_mmvq.cu
+@@ -13,6 +13,7 @@
+ namespace strata::kernels {
+ namespace {
+ struct Q81 { half2 ds; int8_t qs[32]; };
++constexpr int kRdnaMaxCols = 16;   // 9..16 columns: the verify windows of 12 rows (and up to the engine's STRATA_VERIFY_MAX_T)
+ constexpr int QK = 256, BB = 210;   // Q6_K: ql[128] qh[64] scales[16] d(2)
+ 
+ __device__ __forceinline__ float wsum32(float v) {
+@@ -25,7 +26,7 @@ __device__ __forceinline__ uint32_t ld32u(const uint8_t* p) {   // gfx11: unalig
+     return *reinterpret_cast<const uint32_t*>(p);
+ }
+ 
+-template <int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)>
++template <int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1)>
+ __global__ void __launch_bounds__(256) rdna_q6k_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
+                                                        float* __restrict__ y, int n_in, int n_out) {
+     const int lane = threadIdx.x & 31;
+@@ -93,7 +94,7 @@ template <> struct KFmt<12> { static constexpr int B = 144; };
+ template <> struct KFmt<13> { static constexpr int B = 176; };
+ template <> struct KFmt<23> { static constexpr int B = 136; };
+ 
+-template <int FMT, int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)>
++template <int FMT, int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1)>
+ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
+                                                       float* __restrict__ y, int n_in, int n_out) {
+     constexpr int BB_ = KFmt<FMT>::B;
+@@ -169,13 +170,21 @@ void kq_launch(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, i
+         case 5: rdna_kq_kernel<FMT, 5><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+         case 6: rdna_kq_kernel<FMT, 6><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+         case 7: rdna_kq_kernel<FMT, 7><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+-        default: rdna_kq_kernel<FMT, 8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 8: rdna_kq_kernel<FMT, 8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 9: rdna_kq_kernel<FMT, 9><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 10: rdna_kq_kernel<FMT, 10><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 11: rdna_kq_kernel<FMT, 11><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 12: rdna_kq_kernel<FMT, 12><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 13: rdna_kq_kernel<FMT, 13><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 14: rdna_kq_kernel<FMT, 14><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 15: rdna_kq_kernel<FMT, 15><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        default: rdna_kq_kernel<FMT, 16><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+     }
+ }
+ }  // namespace
+ 
+ bool rdna_kq_mmvq(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream) {
+-    if (n_in % QK != 0 || ncols < 1 || ncols > 8) return false;
++    if (n_in % QK != 0 || ncols < 1 || ncols > kRdnaMaxCols) return false;
+     const auto* wb = static_cast<const uint8_t*>(w);
+     const auto* x = static_cast<const Q81*>(xq);
+     cudaStream_t s = (cudaStream_t) stream;
+@@ -198,7 +207,7 @@ bool rdna_q6k_enabled() {
+ }
+ 
+ bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream) {
+-    if (n_in % QK != 0 || ncols < 1 || ncols > 8) return false;
++    if (n_in % QK != 0 || ncols < 1 || ncols > kRdnaMaxCols) return false;
+     const auto* wb = static_cast<const uint8_t*>(w);
+     const auto* x = static_cast<const Q81*>(xq);
+     const unsigned blocks = (unsigned) ((n_out + 7) / 8);
+@@ -211,7 +220,15 @@ bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out,
+         case 5: rdna_q6k_kernel<5><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+         case 6: rdna_q6k_kernel<6><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+         case 7: rdna_q6k_kernel<7><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+-        default: rdna_q6k_kernel<8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 8: rdna_q6k_kernel<8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 9: rdna_q6k_kernel<9><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 10: rdna_q6k_kernel<10><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 11: rdna_q6k_kernel<11><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 12: rdna_q6k_kernel<12><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 13: rdna_q6k_kernel<13><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 14: rdna_q6k_kernel<14><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        case 15: rdna_q6k_kernel<15><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
++        default: rdna_q6k_kernel<16><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out); break;
+     }
+     return true;
+ }
+diff --git a/src/kernels/rdna_mmvq_parity.cpp b/src/kernels/rdna_mmvq_parity.cpp
+index 0b9c7e7e7..632aa8619 100644
+--- a/src/kernels/rdna_mmvq_parity.cpp
++++ b/src/kernels/rdna_mmvq_parity.cpp
+@@ -48,7 +48,7 @@ constexpr Fmt kFmts[] = {
+ };
+ struct Shape { int n_in, n_out; };
+ constexpr Shape kShapes[] = {{2560, 1000}, {4096, 257}, {256, 8}};
+-constexpr int kMaxCols = 8;
++constexpr int kMaxCols = 16;   // 9..16 columns: the RDNA kernels now take them (verify windows of 12 rows)
+ }  // namespace
+ 
+ int main() {

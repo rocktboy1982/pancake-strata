@@ -1,0 +1,888 @@
+From 4e86e295cec50f01d77e7926417cd4640769d2dc Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:29:44 +0200
+Subject: [PATCH] [Engine] Port launch fusions
+ STRATA_FUSE_PLAN/COMBINE/SHGATE/QGEMV/SWIGLU_DOWN (opt-in)
+
+this-cute-world/Strata's verify-window launch fusions (LEADS.md; MOD_PLAN.md
+section 6 item 9), each default off (=1 only), read once, bitwise the launches
+they replace (the fork's kernels and expressions, same order). Unset: no path
+changes.
+
+- STRATA_FUSE_PLAN (bdc2369a28): device plan's wait_flag_ge_or +
+  copy_i32_from_mapped_unless -> wait_copy_i32_from_mapped_unless.
+- STRATA_FUSE_COMBINE (ed87ad46af): CPU rows' wait + copy (fused-wait copy, or
+  the device plan's wait_or + copy_or_zero) folded into the hits combine
+  (native_moe_combine_multi_hits_mapped). STRATA_COMBINE_CPU wins where it acts;
+  not in STRATA_VERIFY_DEFER_CPU layers. One extra per-wave system fence before
+  the mapped reads (ours, as combine_cpu_k10_vec4; values unchanged).
+- STRATA_FUSE_SHGATE (93c97cc230): with FUSE_COMBINE off the all-resident path,
+  the shared gate row in the router GEMV (multi_aux) and its sigmoid + scale in
+  that combine; a deferred gate with no such combine is an error.
+- STRATA_FUSE_QGEMV (818a1eaa57): router bf16 rows GEMV + the MoE input's q8_1
+  (native_quantize_q8_1's body) in one launch; the shared expert reads it.
+  Only under STRATA_MMVF_ROWS=1 without STRATA_TSUM (RPB 4).
+- STRATA_FUSE_SWIGLU_DOWN (7d1a446927 + d33b540ddb): calls with grid_groups
+  1..4 only; expdec_down_kernel<..., SW> stages h from gate/up, else our
+  STRATA_DOWN_SWIGLU staging (the fork's native_down_multi merge).
+
+STRATA_FUSE_ROUTEBELL (2693040f8d) is not ported: STRATA_ROUTE_PUBLISH's
+route_publish_res is the same top-10 + doorbell_publish_res launch.
+Not built here (Windows box); no parity target added.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/kernels/bf16_gemv.hpp      |   7 ++
+ include/strata/kernels/native_moe.hpp     |  13 ++
+ include/strata/kernels/verify_kernels.hpp |   4 +
+ src/core/conversation_disk_env.def        |   5 +
+ src/core/verify.cpp                       | 108 +++++++++++++++-
+ src/kernels/cuda/iq_kernels.cu            | 130 ++++++++++++++++++--
+ src/kernels/cuda/native_bf16.cu           | 143 ++++++++++++++++++++++
+ src/kernels/cuda/native_moe.cu            | 102 +++++++++++++++
+ src/kernels/cuda/verify_kernels.cu        |  24 ++++
+ 9 files changed, 517 insertions(+), 19 deletions(-)
+
+diff --git a/include/strata/kernels/bf16_gemv.hpp b/include/strata/kernels/bf16_gemv.hpp
+index 199f83058..d156a4cdf 100644
+--- a/include/strata/kernels/bf16_gemv.hpp
++++ b/include/strata/kernels/bf16_gemv.hpp
+@@ -66,6 +66,13 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
+ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* w, float* y, int64_t ldy,
+                                    int64_t n_in, int64_t n_out, int n_tok, const uint16_t* w_aux, float* y_aux,
+                                    int64_t ldy_aux, void* stream);
++/// STRATA_FUSE_QGEMV=1 (this-cute-world/Strata 818a1eaa57): bf16_gemv_fp32_mmvf_multi(_aux, w_aux non-null) and
++/// native_quantize_q8_1(q_x, q_out, n_in, n_tok) in ONE launch; the GEMV's blocks first, then the quantizer's.  Every GEMV
++/// output and every q8_1 byte is the two calls'.  Returns false (nothing launched) unless the rows kernel at 256 threads
++/// without STRATA_TSUM would run the GEMV (STRATA_MMVF_ROWS=1, n_out >= 64, 2-8 rows, ldx == n_in, q_elems = n_in n_tok).
++bool bf16_gemv_fp32_mmvf_multi_quant(const float* x, int64_t ldx, const uint16_t* w, float* y, int64_t ldy,
++                                     int64_t n_in, int64_t n_out, int n_tok, const uint16_t* w_aux, float* y_aux,
++                                     int64_t ldy_aux, const float* q_x, void* q_out, int64_t q_elems, void* stream);
+ 
+ /// MOD_PLAN item 48 (STRATA_ROUTER_FUSE=1): arm route_publish_res (top-10 + doorbell, native_router_top10_publish_res's
+ /// arguments) as the epilogue of the NEXT bf16_gemv_fp32_mmvf_multi[_aux] call on this thread; afterwards
+diff --git a/include/strata/kernels/native_moe.hpp b/include/strata/kernels/native_moe.hpp
+index 7b964bbff..3f262f7cd 100644
+--- a/include/strata/kernels/native_moe.hpp
++++ b/include/strata/kernels/native_moe.hpp
+@@ -23,6 +23,19 @@ bool native_moe_combine_hits_supported(const float* parts, const float* shared,
+ void native_moe_combine_multi_hits_added(const float* parts, const float* hits, const int32_t* dst, const int32_t* count,
+                                          const float* weights, const float* shared, float* output, int64_t n_embd, int64_t k,
+                                          int n_tok, void* stream);
++/// STRATA_FUSE_COMBINE (this-cute-world/Strata ed87ad46af): native_moe_combine_multi_hits_added with the CPU share's wait
++/// and copy folded in - the parts are read from `mapped_parts` (the pool's mapped rows, device alias) once every block has
++/// seen *flag >= value:
++///   skip == nullptr: as copy_rows_from_mapped_after(flag, value, parts, mapped_parts, n * k, n_embd, dst, count) then
++///                    the combine (a hit row's part +0.0, the others the mapped row);
++///   skip != nullptr: as wait_flag_ge_or + copy_or_zero_from_mapped(parts, mapped_parts, .., skip, value) then the
++///                    combine (*skip == value: every part +0.0, no wait; else every part the mapped row).
++/// shared_gate != nullptr (STRATA_FUSE_SHGATE, 93c97cc230): `shared` unscaled, scaled by sigmoid(shared_gate[t]) as
++/// shared_expert_multi's sigmoid_scale_rows did.  Bitwise the launches it replaces; one kernel node for two or three.
++void native_moe_combine_multi_hits_mapped(const float* mapped_parts, const float* hits, const int32_t* dst,
++                                          const int32_t* count, const float* weights, const float* shared, float* output,
++                                          int64_t n_embd, int64_t k, int n_tok, const uint32_t* flag, uint32_t value,
++                                          const uint32_t* skip, const float* shared_gate, void* stream);
+ /// android-imdad caa9b00115 (its STRATA_COMBINE_HITS): native_moe_combine_multi_hits_added under the fork's name and
+ /// contract - k = 10, 1-8 tokens, 16-byte aligned rows only: false (nothing launched) otherwise.  Bitwise the fork's.
+ bool native_moe_combine_multi_add_hits(const float* parts, const float* hit, const int32_t* dst, const int32_t* count,
+diff --git a/include/strata/kernels/verify_kernels.hpp b/include/strata/kernels/verify_kernels.hpp
+index ec967d691..91b9a6682 100644
+--- a/include/strata/kernels/verify_kernels.hpp
++++ b/include/strata/kernels/verify_kernels.hpp
+@@ -142,6 +142,10 @@ void wait_flag_ge_or(const uint32_t* flag, uint32_t value, const uint32_t* skip,
+ /// copy_i32_from_mapped unless *skip == value.
+ void copy_i32_from_mapped_unless(int32_t* dst, const int32_t* src, long long n, const uint32_t* skip, uint32_t value,
+                                  void* stream);
++/// STRATA_FUSE_PLAN (this-cute-world/Strata bdc2369a28): wait_flag_ge_or(flag, value, skip) then
++/// copy_i32_from_mapped_unless(dst, src, n, skip, value) in one launch (the same words copied, the same wait).
++void wait_copy_i32_from_mapped_unless(const uint32_t* flag, uint32_t value, const uint32_t* skip, int32_t* dst,
++                                      const int32_t* src, long long n, void* stream);
+ /// copy_from_mapped, or zeros when *skip == value (n a multiple of 4, 16-byte aligned).
+ void copy_or_zero_from_mapped(float* dst, const float* src, long long n, const uint32_t* skip, uint32_t value,
+                               void* stream);
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 3b69e0849..d647ef493 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -411,8 +411,13 @@ STRATA_ENV("STRATA_FS_BUDGET", Speed, "placement/tiering of experts (same math,
+ STRATA_ENV("STRATA_FS_DEPTH", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FS_SLOTS", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
+ STRATA_ENV("STRATA_FS_VERIFY", Speed, "placement/tiering of experts (same math, GPU vs CPU)")
++STRATA_ENV("STRATA_FUSE_COMBINE", Speed, "this-cute-world ed87ad46af: CPU rows' wait+copy folded into the hits combine; the same sums (bitwise)")
+ STRATA_ENV("STRATA_FUSE_DECODE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_FUSE_HITS", Speed, "graph/stream/doorbell plumbing")
++STRATA_ENV("STRATA_FUSE_PLAN", Speed, "this-cute-world bdc2369a28: device-plan wait+copy in one launch; the same words (bitwise)")
++STRATA_ENV("STRATA_FUSE_QGEMV", Speed, "this-cute-world 818a1eaa57: router GEMV + MoE input q8_1 in one launch; the same bytes (bitwise)")
++STRATA_ENV("STRATA_FUSE_SHGATE", Speed, "this-cute-world 93c97cc230: shared gate in the router GEMV, sigmoid+scale in the combine (bitwise)")
++STRATA_ENV("STRATA_FUSE_SWIGLU_DOWN", Speed, "this-cute-world 7d1a446927/d33b540ddb: SwiGLU+q8_1 staged in the down kernel, PCIe call (bitwise)")
+ STRATA_ENV("STRATA_FUSE_WAIT", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_GDN_CONV_SERIAL", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_GDN_HEAD", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 760707b0c..e596ea795 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -496,6 +496,37 @@ bool fuse_rows_on() {
+ #endif
+ }
+ 
++// Launch fusions after this-cute-world/Strata (LEADS.md; MOD_PLAN.md section 6 item 9), each opt-in (=1), read once,
++// bitwise the launches they replace (the same expressions in the same order):
++// STRATA_FUSE_PLAN=1 (bdc2369a28): with the device plan, the wait for the host's plan and its copy in one launch
++// (wait_copy_i32_from_mapped_unless).  Without the device plan our STRATA_FUSE_WAIT / STRATA_WAIT_FUSE already fold them.
++bool fuse_plan_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_PLAN"); return v != nullptr && std::atoi(v) != 0; }();
++    return on;
++}
++// STRATA_FUSE_COMBINE=1 (ed87ad46af): the CPU share's wait and copy (copy_rows_from_mapped_after, or with the device plan
++// wait_flag_ge_or + copy_or_zero_from_mapped) folded into the hits-added combine, which reads the pool's mapped rows
++// itself (native_moe_combine_multi_hits_mapped).  Where STRATA_COMBINE_CPU's fused combine acts, ours wins; without the
++// device plan STRATA_WAIT_COMBINE is the same merge (android-imdad's name), with it only this switch folds the launches.
++bool fuse_combine_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_COMBINE"); return v != nullptr && std::atoi(v) != 0; }();
++    return on;
++}
++// STRATA_FUSE_SHGATE=1 (93c97cc230; with STRATA_FUSE_COMBINE, outside the all-resident path): the shared expert's gate
++// row rides in the router's GEMV launch (bf16_gemv_fp32_mmvf_multi_aux, as S26 STRATA_LFUSE on the all-resident path) and
++// its sigmoid + row scale in that combine (native_moe_combine_multi_hits_mapped's shared_gate)
++bool fuse_shgate_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_SHGATE"); return v != nullptr && std::atoi(v) != 0; }();
++    return on;
++}
++// STRATA_FUSE_QGEMV=1 (818a1eaa57): the router's bf16 rows GEMV and the q8_1 image of the same MoE input (the shared
++// expert's gate/up input) in one launch (bf16_gemv_fp32_mmvf_multi_quant); shared_expert_multi then reads that image
++// (x_q8_1_ready) instead of quantizing.  Acts only where the rows kernel runs (STRATA_MMVF_ROWS=1, no STRATA_TSUM).
++bool fuse_qgemv_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_QGEMV"); return v != nullptr && std::atoi(v) != 0; }();
++    return on;
++}
++
+ // 143-amdk: STRATA_FUSE_CONVAB=1 - the GDN conv and the a/b projections in one launch.  Opt-in: measured -0.3% on gfx1201 (the a/b dot chain is the longer one).
+ bool fuse_convab_on() {
+ #if defined(STRATA_USE_HIP)
+@@ -1729,6 +1760,22 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+     // weight >= defer_heavy_; late_add takes the others (copy_rows_by_weight, the plan's GPU rows zeroed as by
+     // copy_rows_from_mapped).  The host's side is heavy_layer (the same layers).
+     const bool heavy = dfr && defer_heavy_ > 0.0f;
++    // STRATA_FUSE_COMBINE (this-cute-world ed87ad46af / 93c97cc230's comb_fusable): post(l) folds the CPU share's wait + copy
++    // into the hits-added combine; the same conditions decide in the router step whether STRATA_FUSE_SHGATE leaves the
++    // shared gate to that combine.  The fork's conditions (the hits-in-combine path - STRATA_FUSE_HITS, or our
++    // STRATA_COMBINE_HITS which forces it -, 2..8 rows, k 10 and 16-byte rows, no profile, no --remote-expert-opt, no PCIe
++    // balance, the device plan or a folded CPU-row wait), plus ours: not where STRATA_COMBINE_CPU's fused combine acts
++    // (it wins) and not in a STRATA_VERIFY_DEFER_CPU layer (its rows join a layer later).
++    auto comb_fusable = [&](int n, int tb, int64_t l) {
++        return fuse_combine_on() && (g_combine_hits || fuse_hits_on()) && !prof_on_ && !remote_opt_ && !ar_on() && dec_batch &&
++               n > 1 && n <= 8 && native_moe_combine_enabled() && m_bal_ == nullptr && (device_plan_ || fuse_rows_on()) &&
++               !cfuse_on(n) && !deferred(l) &&
++               native_moe_combine_hits_supported(m_ymiss_ + (size_t) tb * K * N, shared_ + tb * N, bo_ + tb * N, N, K, n);
++    };
++    // STRATA_FUSE_SHGATE (93c97cc230): only where that combine runs, with the native BF16 shared expert
++    auto shgate_on = [&](int n, int tb, int64_t l) {
++        return fuse_shgate_on() && comb_fusable(n, tb, l) && shared_expert_native_bf16_enabled();
++    };
+     // STRATA_VERIFY_DEFER_CPU: layer dl's CPU rows, the copy post(dl) would have made, weighted as its combine weights them
+     // and added to every stream as its pending write would have.  Where: pre(dl+1) before its FFN-side read (=1), or
+     // post(dl) itself after its combine (=check: the default path's sums in another order, so a run that differs from
+@@ -2604,7 +2651,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+         const WeightRef* w_router = v.get("ffn_gate_inp.weight");
+         // S26 STRATA_LFUSE=1: the shared expert's gate row rides in the router GEMV launch, its sigmoid + row scale
+         // move into the combine, gate + up share one launch (all bitwise; resident combine path, 2-8 rows only)
+-        const WeightRef* w_sgi = (lfuse_on(n) || cfuse_on(n)) && g_lfuse_gate() ? v.get("ffn_gate_inp_shexp.weight") : nullptr;
++        // STRATA_FUSE_SHGATE (this-cute-world 93c97cc230): also outside the all-resident path, where STRATA_FUSE_COMBINE's
++        // combine applies the gate
++        const WeightRef* w_sgi = ((lfuse_on(n) || cfuse_on(n)) && g_lfuse_gate()) || shgate_on(n, tb, l)
++                                     ? v.get("ffn_gate_inp_shexp.weight") : nullptr;
+         bool sg_ready = false;
+         // STRATA_ROUTE_PUBLISH=1: the top-10 and the doorbell publish in one launch (the path doorbell_publish_res takes)
+         static const bool g_rpub = [] { const char* v = std::getenv("STRATA_ROUTE_PUBLISH"); return v != nullptr && v[0] == '1'; }();
+@@ -2646,6 +2696,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+ #endif
+             ;
+         bool rfuse = false, rdone = false, rows_on_host = false;
++        bool qgemv_done = false;              // STRATA_FUSE_QGEMV took the router GEMV
++        const void* sh_q8_ready = nullptr;    // ... and the MoE input's q8_1 image it made there
+         if (dec_batch && n > 1 && w_router != nullptr && native_router_enabled() && NE == 512 && K == 10) {
+             try {
+                 // item 48 (STRATA_ROUTER_FUSE=1): the publish rides in the router GEMV's last block when its kernel takes it
+@@ -2656,6 +2708,24 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 // STRATA_ROUTE_FAST: the router GEMV's blocks copy the rows (xm = its x) to the host when its kernel can
+                 // (the multi kernel, contiguous aligned rows); else the publish launch below copies them
+                 if (rfast) bf16_router_xpub_arm(xm, N, N, n, m_x_ + tb * N);
++                // STRATA_FUSE_QGEMV (this-cute-world 818a1eaa57): the MoE input's q8_1 image made in the router GEMV's
++                // launch, into the buffer the shared expert would quantize into (STRATA_VERIFY_QDEDUP: nat_xq_, which
++                // the experts read too).  Not with STRATA_QFUSE's image (q8_ffn) nor a shared expert forked before the
++                // router (its stream would read the image before this launch wrote it).
++                if (fuse_qgemv_on() && !q8_ffn && (!sh_fork || sh_fork_late)) {
++                    const bool qd = g_qdedup() && !sh_fork && strata::kernels::cpu::expert_layout().native;   // = qdedup below
++                    void* q8 = qd ? (void*) (nat_xq_ + (size_t) tb * (N / 32) * 36) : (void*) (sh_fork ? sh_xq_ : xq_);
++                    const bool aux = w_sgi != nullptr;
++                    qgemv_done = bf16_gemv_fp32_mmvf_multi_quant(
++                        mixed_ + tb * N, N, (const uint16_t*) w_router->data, logits_ + tb * NE, NE, N, NE, n,
++                        aux ? (const uint16_t*) w_sgi->data : nullptr, aux ? sh_g_ + tb : nullptr, aux ? 1 : 0, mixed_ + tb * N,
++                        q8, (int64_t) n * N, cs);
++                    if (qgemv_done) {
++                        sg_ready = aux;
++                        sh_q8_ready = q8;
++                    }
++                }
++                if (!qgemv_done) {
+                 if (w_sgi != nullptr)
+                     sg_ready = bf16_gemv_fp32_mmvf_multi_aux(mixed_ + tb * N, N, (const uint16_t*) w_router->data,
+                                                              logits_ + tb * NE, NE, N, NE, n,
+@@ -2663,6 +2733,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 if (!sg_ready)
+                 bf16_gemv_fp32_mmvf_multi(mixed_ + tb * N, N, (const uint16_t*) w_router->data, logits_ + tb * NE, NE, N,
+                                           NE, n, cs);
++                }
+                 rdone = rfuse && bf16_router_publish_used();
+                 rows_on_host = rfast && bf16_router_xpub_used();
+                 if (rdone) {
+@@ -2816,7 +2887,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             // experts' q8_1 image of xm is made first and the shared expert's gate/up read it (quantize_q8_1_rows and
+             // native_quantize_q8_1 write the same bytes)
+             qdedup = g_qdedup() && !sh_fork && strata::kernels::cpu::expert_layout().native;
+-            if (qdedup && !q8_ffn) quantize_q8_1_rows(xm, n, N, nat_xq_ + (size_t) tb * (N / 32) * 36, cs);
++            // (STRATA_FUSE_QGEMV: the router's launch made this image already)
++            if (qdedup && !q8_ffn && !qgemv_done) quantize_q8_1_rows(xm, n, N, nat_xq_ + (size_t) tb * (N / 32) * 36, cs);
+             if (!shared_expert_native_bf16_enabled()) {
+                 if (dec_batch) f32_to_bf16_bulk(mixed_ + tb * N, sh_bf16_ + tb * N, (int64_t) n * N, sh_stream);   // contiguous rows
+                 else for (int t = tb; t < te; ++t) f32_to_bf16_bulk(mixed_ + t * N, sh_bf16_ + t * N, N, sh_stream);
+@@ -2824,7 +2896,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             try {
+                 shared_expert_multi(n, xm, sh_bf16_ + tb * N, nsw, (const uint16_t*) wgi->data, sh_gate_ + (size_t) tb * g.n_ff,
+                                     sh_up_ + (size_t) tb * g.n_ff, sh_g_ + tb, shared_ + tb * N, N, g.n_ff, sh_stream,
+-                                    qdedup ? (const void*) (nat_xq_ + (size_t) tb * (N / 32) * 36) : nullptr,
++                                    sh_q8_ready != nullptr ? sh_q8_ready   // STRATA_FUSE_QGEMV's image
++                                    : qdedup ? (const void*) (nat_xq_ + (size_t) tb * (N / 32) * 36) : nullptr,
+                                     (sg_ready ? 1 : 0) | (lfuse_on(n) && g_lfuse_pair() ? 2 : 0));
+                 sg_gated_[grp] = sg_ready;
+             } catch (const std::exception& e) {
+@@ -2912,6 +2985,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                sink_.pcie_mode != 2 && lay.native;
+         bool hits_in_combine = false;
+         bool wc_fused = false;   // STRATA_WAIT_COMBINE: the CPU rows' wait and copy and the hit add left to the combine
++        // STRATA_FUSE_COMBINE (this-cute-world ed87ad46af): the combine waits for the CPU's rows and reads them where they are
++        const bool fuse_comb = comb_fusable(n, tb, l);
+         if (ar_on()) {
+             strata::dispatch::note("experts layer: all-resident device plan, grouped experts straight into the parts (no doorbell, no CPU rows)");
+             if (g_copy256) switch_report::will_not_act(switch_report::wait_copy256, "every expert is resident in VRAM: no plan copy");
+@@ -2920,7 +2995,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             stamp(l, 20, grp);
+         } else {
+             strata::dispatch::notef("experts layer: partial residency, plan from %ld (1 = device plan, 0 = host pool), pcie_mode=%ld, remote_opt=%ld", (long) device_plan_, (long) sink_.pcie_mode, (long) (remote_opt_ != nullptr));
+-            if (device_plan_) {   // E-6: skipped when the device planned this group (all its experts resident)
++            if (device_plan_ && fuse_plan_on()) {   // STRATA_FUSE_PLAN (this-cute-world bdc2369a28): the two below in one launch
++                wait_copy_i32_from_mapped_unless(m_flagA_, ring, skip_ + grp, pl, m_plan_ + (size_t) grp * (size_t) plan_i32_,
++                                                 plan_i32_, cs);
++            } else if (device_plan_) {   // E-6: skipped when the device planned this group (all its experts resident)
+                 wait_flag_ge_or(m_flagA_, ring, skip_ + grp, cs);
+                 copy_i32_from_mapped_unless(pl, m_plan_ + (size_t) grp * (size_t) plan_i32_, plan_i32_, skip_ + grp, ring, cs);
+                 if (g_copy256)
+@@ -2994,6 +3072,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 else
+                     fill_zero(parts_out, (long long) n * K * N, cs);
+ #endif
++            } else if (fuse_comb) {   // STRATA_FUSE_COMBINE: no wait, copy or hit add here - the combine below does them
++                stamp(l, 23, grp);
+             } else if (device_plan_) {   // no CPU share when the device planned the group: its rows are zeros
+                 wait_flag_ge_or(m_flag_, ring, skip_ + grp, cs);
+                 copy_or_zero_from_mapped(parts_out, m_ymiss_ + (size_t) tb * K * N, (long long) n * K * N,
+@@ -3057,10 +3137,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+             // 143-amdk: the add of the GPU's hit rows is done by the combine that follows (one launch fewer);
+             // STRATA_COMBINE_CPU (Strata-rdna3): the fused CPU-row combine below reads the hit rows itself;
+             // STRATA_COMBINE_HITS=1 (android-imdad caa9b00115) forces the path on; STRATA_WAIT_COMBINE's combine adds them
+-            hits_in_combine = !cfuse_on(n) && !wc_fused && (g_combine_hits || (fuse_hits_on() && !prof_on_ && !remote_opt_)) &&
++            // STRATA_FUSE_COMBINE: its combine adds the hits (fuse_comb)
++            hits_in_combine = fuse_comb ||
++                              (!cfuse_on(n) && !wc_fused && (g_combine_hits || (fuse_hits_on() && !prof_on_ && !remote_opt_)) &&
+                               !sg_gated_[grp] && dec_batch && n > 1 &&
+                               native_moe_combine_enabled() && n <= 8 &&
+-                              native_moe_combine_hits_supported(parts_ + (size_t) tb * K * N, shared_ + tb * N, bo_ + tb * N, N, K, n);
++                              native_moe_combine_hits_supported(parts_ + (size_t) tb * K * N, shared_ + tb * N, bo_ + tb * N, N, K, n));
+             strata::dispatch::notef("experts layer: cpu rows via %ld (1 = fused wait+copy, 0 = wait then copy), hits in combine=%ld", (long) (fuse_rows_on() && !prof_on_ && !remote_opt_ && dec_batch && m_bal_ == nullptr), (long) hits_in_combine);
+             if (!hits_in_combine && !wc_fused && !cfuse_on(n)) moe_hit_add(parts_out, hit_out, p_dst, p_counts + 1, cap, N, cs);
+         }
+@@ -3088,6 +3170,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 switch_report::will_not_act(switch_report::ic_warm, "the fused CPU combine is off (%s): the reads ride in "
+                                             "its CPU wait", why);
+         }
++        // STRATA_FUSE_SHGATE defers the shared gate outside the all-resident path only to STRATA_FUSE_COMBINE's combine (or
++        // STRATA_COMBINE_CPU's): a deferred gate with neither is an error, not a silently ungated row (as the fork checks)
++        if (sg_gated_[grp] && !ar_on() && !cfuse_on(n) && !fuse_comb) {
++            err = "verify: the shared gate was deferred to a combine that did not run";
++            return false;
++        }
+         if (!ar_on() && cfuse_on(n)) {
+             // item 51 (STRATA_CPU_PRESUM=1, not bit-identical): the host pre-sums each token's CPU rows (weighted); recorded per
+             // window size and group so the pool writes what this captured combine reads
+@@ -3107,6 +3195,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                 switch_report::will_not_act(switch_report::wait_combine, "STRATA_COMBINE_CPU's fused combine acts in this "
+                                             "window (it wins)");
+         } else
++        if (fuse_comb) {   // STRATA_FUSE_COMBINE (+ STRATA_FUSE_SHGATE: the shared gate applied here), this-cute-world ed87ad46af
++            try {
++                native_moe_combine_multi_hits_mapped(m_ymiss_ + (size_t) tb * K * N, hit_out, p_dst, p_counts + 1, w_ + tb * K,
++                                                     shared_ + tb * N, bo_ + tb * N, N, K, n, m_flag_, ring,
++                                                     device_plan_ ? skip_ + grp : nullptr, sg_gated_[grp] ? sh_g_ + tb : nullptr,
++                                                     cs);
++            } catch (const std::exception& e) { err = "verify combine: " + std::string(e.what()); return false; }
++        } else
+         if (wc_fused) {   // STRATA_WAIT_COMBINE (android-imdad caa9b00115): wait for the CPU rows, read them, add the hits
+             try {
+                 native_moe_wait_combine_multi_add_hits(m_flag_, ring, m_ymiss_ + (size_t) tb * K * N, hit_out, p_dst,
+diff --git a/src/kernels/cuda/iq_kernels.cu b/src/kernels/cuda/iq_kernels.cu
+index 78e730279..8cc3b0df5 100644
+--- a/src/kernels/cuda/iq_kernels.cu
++++ b/src/kernels/cuda/iq_kernels.cu
+@@ -2939,15 +2939,77 @@ __device__ __forceinline__ void ed_d42_rows(const uint8_t* const* wr, const int4
+         }
+ }
+ 
++// STRATA_FUSE_SWIGLU_DOWN (this-cute-world/Strata 7d1a446927 + d33b540ddb, LEADS.md): expdec_down_kernel makes the q8_1
++// h of the entries it stages itself, from gate / up, instead of reading what swiglu_q8_1_entries_kernel wrote.  Value
++// i = (entry, column) is that kernel's: the same SwiGLU expression with contraction off (the product rounded on its
++// own), then q8_1_store's block (the same XOR-tree max and sum over the 32 lanes of the block, d, the quantized value
++// and ds).  A warp makes one block; 256 threads, 8 warps.
++// sw_q8_1_value: lane's h = SwiGLU(g, u) and its block's q / ds (the whole warp calls it, one q8_1 block of 32
++// consecutive values)
++__device__ __forceinline__ void sw_q8_1_value(const float g, const float u, int8_t& q, half2& ds) {
++#if defined(__HIPCC__)
++#pragma clang fp contract(off)
++    const float xi = (g / (1.0f + __expf(-g))) * u;
++#else
++    const float xi = __fmul_rn(g / (1.0f + __expf(-g)), u);
++#endif
++    float amax = fabsf(xi), sum = xi;
++#pragma unroll
++    for (int o = 16; o > 0; o >>= 1) {
++        amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
++        sum += __shfl_xor_sync(0xffffffffu, sum, o);
++    }
++    const float d = q8_1_finite(amax / 127.0f);
++    q = q8_1_quant(xi, d, amax);
++    ds = q8_1_ds(d, sum);
++}
++// the n entries from e (XB = n_ff / 32 blocks each) in ed_stage_entry<XB, HALVES>'s layout: the quantized bytes in their
++// planes of s_u (HALVES: bytes 16h..16h+15 of block (c, k) in int4 (2c + h) XB + k; else the block's 32 bytes at int4
++// pair (c XB + k) 2) and s_ds[c XB + k] = __low2float(ds), what ed_stage_entry reads from hq.  Blocks idx = warp,
++// warp + 8, ... < n XB (at most NI per warp): every gate / up load of the warp is issued before the first reduction.
++template<int XB, bool HALVES, int NC>
++__device__ __forceinline__ void sw_stage_ed(int4* s_u, float* s_ds, const float* __restrict__ gate, const float* __restrict__ up,
++                                            int e, int n, int tid) {
++    constexpr int NI = (NC * XB + 7) / 8;
++    const int warp = tid >> 5, lane = tid & 31, nblk = n * XB;
++    int8_t* b = reinterpret_cast<int8_t*>(s_u);
++    float gv[NI], uv[NI];
++#pragma unroll
++    for (int j = 0; j < NI; ++j) {
++        const int idx = warp + 8 * j;
++        if (idx < nblk) {
++            const long long i = (long long) e * (XB * 32) + (long long) idx * 32 + lane;   // entry e + idx / XB, block idx % XB
++            gv[j] = gate[i];
++            uv[j] = up[i];
++        }
++    }
++#pragma unroll
++    for (int j = 0; j < NI; ++j) {
++        const int idx = warp + 8 * j;
++        if (idx < nblk) {   // warp-uniform
++            int8_t q;
++            half2 ds;
++            sw_q8_1_value(gv[j], uv[j], q, ds);
++            const int c = idx / XB, k = idx - c * XB;
++            if constexpr (HALVES) b[((c * 2 + (lane >> 4)) * XB + k) * 16 + (lane & 15)] = q;
++            else b[(c * XB + k) * 32 + lane] = q;
++            if (lane == 0) s_ds[idx] = __low2float(ds);
++        }
++    }
++}
++
+ // down (IQ4_NL: 32 sub-warps of 8 lanes; Q2_0: 16 of 16), R rows per lane, `rb` rows per block (a multiple of the
+ // rows per pass; n_embd too).  The entries' h rows are contiguous in hq (entry e at e * ED_HB).
+-template<int TD, int R>
++// SW (STRATA_FUSE_SWIGLU_DOWN): the staged activations are made from gate / up (sw_stage_ed), hq is not read.
++template<int TD, int R, bool SW = false>
+ __global__ void __launch_bounds__(256, STRATA_EXPDEC_MINB) expdec_down_kernel(const unsigned long long* __restrict__ grp_ptr,
+                                                                               const int32_t* __restrict__ grp_start,
+                                                                               const int32_t* __restrict__ n_groups,
+                                                                               const int32_t* __restrict__ ent_dst,
+                                                                               const block_q8_1* __restrict__ hq, NativeExpertLayout L,
+-                                                                              float* __restrict__ out, int rb) {
++                                                                              float* __restrict__ out, int rb,
++                                                                              const float* __restrict__ sw_gate = nullptr,
++                                                                              const float* __restrict__ sw_up = nullptr) {
+     const int ng = *n_groups;
+     if (blockIdx.y >= ng) return;
+     constexpr int LANES = TD == 20 ? 8 : 16;
+@@ -2964,6 +3026,8 @@ __global__ void __launch_bounds__(256, STRATA_EXPDEC_MINB) expdec_down_kernel(co
+         for (int e = e0; e < e1; e += ED_NC) {
+             const int n = min(ED_NC, e1 - e);
+             if (g > (int) blockIdx.y || e > e0) iq_sync_lds();
++            if constexpr (SW) sw_stage_ed<ED_HB, TD == 42, ED_NC>(s_u, s_ds, sw_gate, sw_up, e, n, tid);   // STRATA_FUSE_SWIGLU_DOWN
++            else
+             for (int c = 0; c < n; ++c) ed_stage_entry<ED_HB, TD == 42>(s_u, s_ds, c, hq + (size_t) (e + c) * ED_HB, tid);
+             iq_sync_lds();
+             for (int p = 0; p * RPP < rb; ++p) {
+@@ -4560,29 +4624,38 @@ bool expdec_gu(const NativeExpertLayout& L, int64_t gy, int64_t cap_groups, cuda
+ }
+ template<int TD, int R>
+ void expdec_down_r(int64_t gy, int64_t cap_groups, cudaStream_t s, const unsigned long long* grp_ptr, const int32_t* grp_start,
+-                   const int32_t* n_groups, const int32_t* ent_dst, const block_q8_1* hq, const NativeExpertLayout& L, float* out) {
++                   const int32_t* n_groups, const int32_t* ent_dst, const block_q8_1* hq, const NativeExpertLayout& L, float* out,
++                   const float* sw_gate, const float* sw_up) {
+     constexpr int LANES = TD == 20 ? 8 : 16;
+     const int nrow = (int) L.n_embd;
+     const int rb = expdec_rows_per_block(nrow, (256 / LANES) * R, cap_groups, g_expdec_drb);
+     const dim3 grid((unsigned) ((nrow + rb - 1) / rb), (unsigned) gy);
++    if (sw_gate != nullptr)   // STRATA_FUSE_SWIGLU_DOWN: h staged from gate / up
++        expdec_down_kernel<TD, R, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, rb, sw_gate, sw_up);
++    else
+     expdec_down_kernel<TD, R><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, rb);
+ }
+ template<int TD>
+ void expdec_down_t(int64_t gy, int64_t cap_groups, cudaStream_t s, const unsigned long long* grp_ptr, const int32_t* grp_start,
+-                   const int32_t* n_groups, const int32_t* ent_dst, const block_q8_1* hq, const NativeExpertLayout& L, float* out) {
++                   const int32_t* n_groups, const int32_t* ent_dst, const block_q8_1* hq, const NativeExpertLayout& L, float* out,
++                   const float* sw_gate, const float* sw_up) {
+     switch (expdec_dr()) {
+-        case 1: expdec_down_r<TD, 1>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+-        case 2: expdec_down_r<TD, 2>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+-        default: expdec_down_r<TD, 4>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
++        case 1: expdec_down_r<TD, 1>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sw_gate, sw_up); break;
++        case 2: expdec_down_r<TD, 2>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sw_gate, sw_up); break;
++        default: expdec_down_r<TD, 4>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sw_gate, sw_up); break;
+     }
+ }
++// STRATA_FUSE_SWIGLU_DOWN: expdec_down below takes this layer's down (when the down step reaches it)
++bool expdec_down_takes(const NativeExpertLayout& L) { return expdec_mode() && !g_old_kernels && expdec_down_ok(L); }
++// sw_gate / sw_up non-null (STRATA_FUSE_SWIGLU_DOWN): the kernel stages h from them, hq is not read
+ bool expdec_down(const NativeExpertLayout& L, int64_t gy, int64_t cap_groups, cudaStream_t s, const unsigned long long* grp_ptr,
+-                 const int32_t* grp_start, const int32_t* n_groups, const int32_t* ent_dst, const block_q8_1* hq, float* out) {
++                 const int32_t* grp_start, const int32_t* n_groups, const int32_t* ent_dst, const block_q8_1* hq, float* out,
++                 const float* sw_gate = nullptr, const float* sw_up = nullptr) {
+     if (!expdec_mode() || g_old_kernels) return false;
+     if (!expdec_down_ok(L)) { expdec_note(L, false, false, s, gy, cap_groups); return false; }
+     expdec_note(L, false, true, s, gy, cap_groups);
+-    if (L.d_type == 20) expdec_down_t<20>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+-    else expdec_down_t<42>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
++    if (L.d_type == 20) expdec_down_t<20>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sw_gate, sw_up);
++    else expdec_down_t<42>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sw_gate, sw_up);
+     return true;
+ }
+ 
+@@ -6779,6 +6852,31 @@ bool down_swiglu_takes(const NativeExpertLayout& L, int em0d) {
+     if (expdec_mode() && expdec_down_ok(L)) return false;
+     return true;
+ }
++// STRATA_FUSE_SWIGLU_DOWN=1 (this-cute-world/Strata 7d1a446927 + d33b540ddb, LEADS.md; default off): in a call launched
++// for a few groups (grid_groups 1..4: the verify window's PCIe call; over a VRAM call's groups every down block making
++// its group's h again costs more than the launch saves, the author's R9700 bench) the down launch makes h's q8_1 blocks
++// itself and swiglu_q8_1_entries_kernel is not launched.  The down kernel is expdec_down_kernel<..., SW> where the
++// expdec down takes the layer (expdec_sw_takes), else STRATA_DOWN_SWIGLU's staging of launch_down's 8- / 16-lane kernel
++// (down_swiglu_takes: ours, the fork's native_down_multi_kernel<20, ..., SW> merge).  The same h bytes: bitwise.
++bool fuse_sw_down_on() {
++    static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_SWIGLU_DOWN"); return v != nullptr && std::atoi(v) != 0; }();
++    return on;
++}
++// the down step reaches expdec_down (none of the forms ahead of it: STRATA_DOWN_WS, mode 10, the LDS / AMD layouts)
++bool expdec_sw_takes(const NativeExpertLayout& L, int em0d) {
++    if (!expdec_down_takes(L) || L.n_ff != 640 || (L.d_type != 20 && L.d_type != 42)) return false;
++#if STRATA_DOWN_WS_BUILT
++    if (down_ws_on(L)) return false;
++#endif
++#if STRATA_EXP_LAYOUTS
++    if (em0d == 7 || em0d == 8 || em0d == 10) return false;
++    const int em = em0d >= 5 ? kExpFallback : em0d;
++    if (em == 1 || em == 2 || em == 4) return false;
++#else
++    (void) em0d;
++#endif
++    return true;
++}
+ }  // namespace
+ 
+ void native_grouped_set_v1(bool v1) { g_grouped_v1 = v1; }
+@@ -6965,6 +7063,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
+         strata::dispatch::kernel(strata::dispatch::kExpert, gu_form, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+     }
+     bool fuse_sw = false;   // STRATA_DOWN_SWIGLU (down_swiglu_takes): the down launch makes the q8_1 rows from gate / up
++    bool sw_ed = false;     // STRATA_FUSE_SWIGLU_DOWN (expdec_sw_takes): expdec_down_kernel makes them
+ #if STRATA_EXP_LAYOUTS
+     if (g_exp_phase != 2 && !fused_gu && !gs_done) {
+ #else
+@@ -7029,7 +7128,10 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
+ #endif
+     // STRATA_DOWN_SWIGLU (android-imdad caa9b00115): only over the fused one-pass SwiGLU, the whole call (not the bench's
+     // phases), and a down step that goes to launch_down's staging kernel (down_swiglu_takes, with the down mode below)
+-    if (down_swiglu_on() && !sw_v1 && L.had_block <= 0 && g_exp_phase == 0) {
++    // STRATA_FUSE_SWIGLU_DOWN (this-cute-world 7d1a446927 + d33b540ddb): the same, only in a call for grid_groups 1..4,
++    // and also into expdec_down_kernel (sw_ed)
++    const bool fsd = fuse_sw_down_on() && grid_groups > 0 && grid_groups <= 4;
++    if ((down_swiglu_on() || fsd) && !sw_v1 && L.had_block <= 0 && g_exp_phase == 0) {
+ #if STRATA_EXP_LAYOUTS
+ #if defined(STRATA_HIP_GFX906)
+         const int em0d_sw = sm75_down_em(em0, cap_groups);
+@@ -7040,6 +7142,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
+         const int em0d_sw = 0;
+ #endif
+         fuse_sw = down_swiglu_takes(L, em0d_sw);
++        if (fsd && !fuse_sw) sw_ed = expdec_sw_takes(L, em0d_sw);
+     }
+     // APR: Hadamard-folded down weights take the rotated h, so h exists as floats first (the separate passes)
+     if (sw_v1 || L.had_block > 0) {
+@@ -7047,7 +7150,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
+         if (L.had_block > 0)   // APR: the down weights are Hadamard-folded, so is their input (in place, every entry row)
+             hadamard_rows(h, h, cap_entries, L.n_ff, L.had_block, L.d_signs, s);
+         quantize_q8_1_kernel<<<(unsigned) ((nh + 255) / 256), 256, 0, s>>>(h, hq, nh);
+-    } else if (!fuse_sw) {   // (STRATA_DOWN_SWIGLU: the down kernel's staging makes these rows)
++    } else if (!fuse_sw && !sw_ed) {   // (STRATA_DOWN_SWIGLU / STRATA_FUSE_SWIGLU_DOWN: the down kernel's staging makes these rows)
+         swiglu_q8_1_entries_kernel<<<(unsigned) ((nh + 255) / 256), 256, 0, s>>>(gate, up, grp_start, n_groups,
+                                                                                 (int) L.n_ff, hq);
+     }
+@@ -7106,7 +7209,8 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
+     } else
+ #undef STRATA_D_AMD
+ #endif
+-    if (!expdec_down(L, gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, out))   // STRATA_EXPDEC=1
++    if (!expdec_down(L, gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, out,
++                     sw_ed ? gate : nullptr, sw_ed ? up : nullptr))   // STRATA_EXPDEC=1 (STRATA_FUSE_SWIGLU_DOWN: sw_ed)
+     switch (L.d_type) {
+ #define STRATA_DOWN(T) case T: launch_down<T>(gd, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, \
+                                               fuse_sw ? gate : nullptr, up); break;
+diff --git a/src/kernels/cuda/native_bf16.cu b/src/kernels/cuda/native_bf16.cu
+index cd0480c8a..cd5ab8e49 100644
+--- a/src/kernels/cuda/native_bf16.cu
++++ b/src/kernels/cuda/native_bf16.cu
+@@ -4,6 +4,7 @@
+ #include "s26_tsum.cuh"
+ #include "strata/kernels/bf16_bits.hpp"
+ #include "strata/kernels/pdl.hpp"
++#include "strata/kernels/q8_1_finite.hpp"   // STRATA_FUSE_QGEMV: native_quantize_q8_1_kernel's quantizer
+ 
+ #include <cuda_runtime.h>
+ #include <cstdio>
+@@ -50,6 +51,18 @@ __device__ __forceinline__ float mmvf_warp_sum(float value) {
+         value += __shfl_xor_sync(0xffffffffu, value, offset, 32);
+     return value;
+ }
++// STRATA_FUSE_QGEMV (this-cute-world/Strata 818a1eaa57): native_mmvq.cu's warp_max (the same XOR tree at width 32)
++__device__ __forceinline__ float mmvf_warp_max(float value) {
++#pragma unroll
++    for (int offset = 16; offset > 0; offset >>= 1)
++        value = fmaxf(value, __shfl_xor_sync(0xffffffffu, value, offset, 32));
++    return value;
++}
++// native_quantize_q8_1_kernel's block (native_mmvq.cu's Q81Block): 32 int8 values and their (d, sum) half2
++struct Bf16Q81 {
++    half2 ds;
++    int8_t qs[32];
++};
+ 
+ // STRATA_MMVF_CHECK=1 (diagnostic): the constant-trip fast path also runs the plain loop with volatile loads (so the loads happen again, later) and
+ // compares each thread's accumulator bit for bit: g_mmvf_chk[0] checks, [1] differing accumulators, [2..4] block / thread / n_in of the first one.
+@@ -397,6 +410,94 @@ void launch_rows(const float* x, int64_t ldx, const uint16_t* w, float* y, int64
+     else bf16_f32_mmvf_rows_kernel<B, 8, RPB><<<nb, B, 0, st>>>(x, ldx, w, y, ldy, n_in, n_out, n_tok);
+ }
+ 
++// STRATA_FUSE_QGEMV (this-cute-world/Strata 818a1eaa57, LEADS.md): the router's bf16 rows GEMV and
++// native_quantize_q8_1_kernel in ONE launch.  The first gemv_blocks blocks are bf16_f32_mmvf_rows_kernel's body (TS off,
++// block for block, AUX's last block included), the rest are the quantizer's; both read x and neither depends on the
++// other.  The quantizer body is native_quantize_q8_1_kernel's (32-value warp max/sum, q8_1_finite, q8_1_quant, q8_1_ds;
++// native_mmvq.cu and this file build with the same flags): the same q8_1 bytes.  BLOCK_SIZE is 256 here (= QUANT_THREADS),
++// so both halves use the same block width (the launch requires mmvf_block_size(n_in) == 256).
++template <int BLOCK_SIZE, int NT, int RPB, bool AUX = false>
++__global__ void bf16_f32_mmvf_rows_quant_kernel(const float* __restrict__ x, int64_t ldx,
++                                                const uint16_t* __restrict__ w, float* __restrict__ y, int64_t ldy,
++                                                int n_in, int n_out, int n_tok, const uint16_t* __restrict__ w_aux,
++                                                float* __restrict__ y_aux, int64_t ldy_aux, int gemv_blocks,
++                                                const float* __restrict__ q_x, Bf16Q81* __restrict__ q_y, int q_n) {
++    if ((int) blockIdx.x < gemv_blocks) {
++        const int t = threadIdx.x;
++        int o0 = blockIdx.x * RPB;
++        if constexpr (AUX) {
++            if ((int) blockIdx.x == gemv_blocks - 1) { w = w_aux; y = y_aux; ldy = ldy_aux; n_out = 1; o0 = 0; }
++        }
++        __shared__ float partials[RPB][NT][32];
++        if constexpr (BLOCK_SIZE > 32) {
++            if (t < 32)
++#pragma unroll
++                for (int r = 0; r < RPB; ++r)
++#pragma unroll
++                    for (int k = 0; k < NT; ++k) partials[r][k][t] = 0.0f;
++            __syncthreads();
++        }
++        float acc[RPB][NT];
++#pragma unroll
++        for (int r = 0; r < RPB; ++r)
++#pragma unroll
++            for (int k = 0; k < NT; ++k) acc[r][k] = 0.0f;
++        for (int pair = t; pair < n_in / 2; pair += BLOCK_SIZE) {
++            float2 in[NT];
++#pragma unroll
++            for (int k = 0; k < NT; ++k)
++                if (k < n_tok) in[k] = reinterpret_cast<const float2*>(x + (size_t) k * ldx)[pair];
++#pragma unroll
++            for (int r = 0; r < RPB; ++r) {
++                if (o0 + r >= n_out) break;
++                const uint32_t weight = reinterpret_cast<const uint32_t*>(w + (size_t) (o0 + r) * n_in)[pair];
++                const float w0 = f32_from_bf16((uint16_t) weight), w1 = f32_from_bf16((uint16_t) (weight >> 16));
++#pragma unroll
++                for (int k = 0; k < NT; ++k) {
++                    if (k < n_tok) {
++                        acc[r][k] = __fmaf_rn(w0, in[k].x, acc[r][k]);
++                        acc[r][k] = __fmaf_rn(w1, in[k].y, acc[r][k]);
++                    }
++                }
++            }
++        }
++#pragma unroll
++        for (int r = 0; r < RPB; ++r)
++#pragma unroll
++            for (int k = 0; k < NT; ++k) acc[r][k] = mmvf_warp_sum(acc[r][k]);
++        if constexpr (BLOCK_SIZE > 32) {
++            if ((t & 31) == 0)
++#pragma unroll
++                for (int r = 0; r < RPB; ++r)
++#pragma unroll
++                    for (int k = 0; k < NT; ++k) partials[r][k][t / 32] = acc[r][k];
++            __syncthreads();
++            if (t < 32)
++#pragma unroll
++                for (int r = 0; r < RPB; ++r)
++#pragma unroll
++                    for (int k = 0; k < NT; ++k) acc[r][k] = mmvf_warp_sum(partials[r][k][t]);
++        }
++        if (t == 0)
++#pragma unroll
++            for (int r = 0; r < RPB; ++r)
++                if (o0 + r < n_out)
++#pragma unroll
++                    for (int k = 0; k < NT; ++k)
++                        if (k < n_tok) y[(size_t) k * ldy + o0 + r] = acc[r][k];
++        return;
++    }
++    const int i = ((int) blockIdx.x - gemv_blocks) * BLOCK_SIZE + (int) threadIdx.x;
++    if (i >= q_n) return;   // n_in is a multiple of 32, so only whole warps return
++    const float xi = q_x[i];
++    const float amax = mmvf_warp_max(fabsf(xi));
++    const float sum = mmvf_warp_sum(xi);
++    const float d = q8_1_finite(amax / 127.0f);
++    const int8_t q = q8_1_quant(xi, d, amax);
++    q_y[i / 32].qs[i % 32] = q;
++    if (i % 32 == 0) q_y[i / 32].ds = q8_1_ds(d, sum);
++}
++
+ void mmvf_chk_report() {
+     unsigned long long h[8] = {};
+     if (cudaMemcpyFromSymbol(h, g_mmvf_chk, sizeof(h)) != cudaSuccess) return;
+@@ -590,6 +691,48 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t*
+     return true;
+ }
+ 
++// STRATA_FUSE_QGEMV (this-cute-world/Strata 818a1eaa57): only where the calls it replaces take launch_rows<256> (RPB 4,
++// TS off: STRATA_MMVF_ROWS=1, no STRATA_TSUM, n_out >= 64, 2-8 rows) - else false and nothing launched
++bool bf16_gemv_fp32_mmvf_multi_quant(const float* x, int64_t ldx, const uint16_t* w, float* y, int64_t ldy,
++                                     int64_t n_in, int64_t n_out, int n_tok, const uint16_t* w_aux, float* y_aux,
++                                     int64_t ldy_aux, const float* q_x, void* q_out, int64_t q_elems, void* stream) {
++    static const bool rows = [] { const char* v = std::getenv("STRATA_MMVF_ROWS"); return v && v[0] == '1'; }();
++    static const bool ts = [] { const char* v = std::getenv("STRATA_TSUM"); return v && v[0] == '1'; }();
++    if (!rows || ts || n_out < 64 || n_tok < 2 || n_tok > 8 || n_in <= 0 || (n_in & 1) != 0 || (n_in % 32) != 0 ||
++        (ldx & 1) != 0 || !x || !w || !y || (reinterpret_cast<uintptr_t>(x) & 7u) != 0 || !q_x || !q_out || ldx != n_in ||
++        q_elems != n_in * n_tok || q_elems > 0x7fffffff || mmvf_block_size(n_in) != 256 ||
++        (w_aux != nullptr && (!y_aux || ldy_aux <= 0)))
++        return false;
++    const cudaStream_t st = (cudaStream_t) stream;
++    const int ni = (int) n_in, no = (int) n_out;
++    constexpr int RPB = 4;   // launch_rows' RPB
++    const int nb = (no + RPB - 1) / RPB;
++    const int gemv_blocks = nb + (w_aux != nullptr ? 1 : 0);
++    const int q_n = (int) q_elems;
++    const int q_blocks = (q_n + 255) / 256;
++    const dim3 grid((unsigned) (gemv_blocks + q_blocks));
++    Bf16Q81* q_y = static_cast<Bf16Q81*>(q_out);
++    if (n_tok <= 4) {
++        if (w_aux != nullptr)
++            bf16_f32_mmvf_rows_quant_kernel<256, 4, RPB, true><<<grid, 256, 0, st>>>(x, ldx, w, y, ldy, ni, no, n_tok, w_aux,
++                                                                                   y_aux, ldy_aux, gemv_blocks, q_x, q_y, q_n);
++        else
++            bf16_f32_mmvf_rows_quant_kernel<256, 4, RPB, false><<<grid, 256, 0, st>>>(x, ldx, w, y, ldy, ni, no, n_tok, w_aux,
++                                                                                    y_aux, ldy_aux, gemv_blocks, q_x, q_y, q_n);
++    } else {
++        if (w_aux != nullptr)
++            bf16_f32_mmvf_rows_quant_kernel<256, 8, RPB, true><<<grid, 256, 0, st>>>(x, ldx, w, y, ldy, ni, no, n_tok, w_aux,
++                                                                                   y_aux, ldy_aux, gemv_blocks, q_x, q_y, q_n);
++        else
++            bf16_f32_mmvf_rows_quant_kernel<256, 8, RPB, false><<<grid, 256, 0, st>>>(x, ldx, w, y, ldy, ni, no, n_tok, w_aux,
++                                                                                    y_aux, ldy_aux, gemv_blocks, q_x, q_y, q_n);
++    }
++    const cudaError_t result = cudaGetLastError();
++    if (result != cudaSuccess)
++        throw std::runtime_error(std::string("bf16_gemv_fp32_mmvf_multi_quant launch: ") + cudaGetErrorString(result));
++    return true;
++}
++
+ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, float* y, int64_t ldy,
+                                int64_t n_in, int64_t n_out, int n_tok, void* stream) {
+     if (n_tok == 1 && ldy >= n_out) { bf16_gemv_fp32_mmvf(x, w, y, n_in, n_out, stream); return; }
+diff --git a/src/kernels/cuda/native_moe.cu b/src/kernels/cuda/native_moe.cu
+index 567c93689..2fdf9ef50 100644
+--- a/src/kernels/cuda/native_moe.cu
++++ b/src/kernels/cuda/native_moe.cu
+@@ -144,6 +144,86 @@ __global__ void combine_k10_vec4_hits(const float4* __restrict__ parts4, const f
+     sum.w += sh.w;
+     output4[c4] = sum;
+ }
++// STRATA_FUSE_COMBINE (this-cute-world/Strata ed87ad46af, LEADS.md): the CPU share's wait and copy folded into
++// combine_k10_vec4_hits.  The parts are read where the copy put them from: the mapped rows `src4` (the pool's), after
++// thread 0 of every block has seen *flag >= value:
++//   !DP (copy_rows_from_mapped_after): a hit row's part is +0.0 (the copy wrote zeros there), the others the mapped row;
++//   DP (wait_flag_ge_or + copy_or_zero_from_mapped): *skip == value - every part +0.0, nothing waited for or read -
++//       else every part the mapped row.
++// Then a hit's part gets its hit added and the combine is combine_k10_vec4_hits' (the same ops in the same order).
++// GATED (STRATA_FUSE_SHGATE, 93c97cc230): `shared` is unscaled and sg[t] the raw gate logit: the row is scaled as
++// sigmoid_scale_rows_vec4_kernel did (the same gate expression, one rounded multiply) before it is added.
++template<bool DP, bool GATED>
++__global__ void combine_k10_vec4_hits_mapped(const float4* src4, const float4* __restrict__ hits4,
++                                             const int32_t* __restrict__ dst, const int32_t* __restrict__ count,
++                                             const float* __restrict__ weights, const float4* __restrict__ shared4,
++                                             float4* __restrict__ output4, int64_t n4, const volatile uint32_t* flag,
++                                             uint32_t value, const uint32_t* skip, const float* __restrict__ sg) {
++#pragma clang fp contract(off)
++    const int64_t tk = blockIdx.y;
++    __shared__ int hit_mask, zero;
++    if (threadIdx.x == 0) {
++        hit_mask = 0;
++        const bool z = DP && *(const volatile uint32_t*) skip == value;
++        zero = z;
++        if (!z) {
++            while (*flag < value) strata_spin_pause();
++            __threadfence_system();
++        }
++    }
++    __syncthreads();
++    const int nh = *count;
++    for (int h = threadIdx.x; h < nh; h += blockDim.x) {
++        const int r = dst[h];
++        if (r / 10 == (int) tk) atomicOr(&hit_mask, 1 << (r % 10));
++    }
++    __syncthreads();
++    const int mask = hit_mask;
++    const bool z = zero;
++    // ours, not the fork's: every wave's acquire before it reads the mapped rows (as combine_cpu_k10_vec4 does: no stale
++    // line of the reused mapped rows); memory order only, the values are the same
++    if (!z) __threadfence_system();
++    src4 += tk * 10 * n4;
++    hits4 += tk * 10 * n4;
++    weights += tk * 10;
++    shared4 += tk * n4;
++    output4 += tk * n4;
++    const int64_t c4 = int64_t(blockIdx.x) * blockDim.x + threadIdx.x;
++    if (c4 >= n4) return;
++    float4 p[10];
++#pragma unroll
++    for (int e = 0; e < 10; ++e) {   // every mapped load first, so they are in flight together
++        const bool hit = (mask >> e) & 1;
++        if (DP ? z : hit) p[e] = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
++        else p[e] = src4[int64_t(e) * n4 + c4];
++    }
++    const float w0 = __ldg(weights + 0);
++    if (mask & 1) { const float4 hh = hits4[c4]; p[0].x += hh.x; p[0].y += hh.y; p[0].z += hh.z; p[0].w += hh.w; }
++    float4 sum = make_float4(p[0].x * w0, p[0].y * w0, p[0].z * w0, p[0].w * w0);
++#pragma unroll
++    for (int expert = 1; expert < 10; ++expert) {
++        const float w = __ldg(weights + expert);
++        float4 q = p[expert];
++        if ((mask >> expert) & 1) { const float4 hh = hits4[int64_t(expert) * n4 + c4]; q.x += hh.x; q.y += hh.y; q.z += hh.z; q.w += hh.w; }
++        sum.x = fmaf(q.x, w, sum.x);
++        sum.y = fmaf(q.y, w, sum.y);
++        sum.z = fmaf(q.z, w, sum.z);
++        sum.w = fmaf(q.w, w, sum.w);
++    }
++    float4 sh = shared4[c4];
++    if constexpr (GATED) {
++        const float gt = __fdividef(1.0f, 1.0f + __expf(-__ldg(sg + tk)));
++        sh.x *= gt;
++        sh.y *= gt;
++        sh.z *= gt;
++        sh.w *= gt;
++    }
++    sum.x += sh.x;
++    sum.y += sh.y;
++    sum.z += sh.z;
++    sum.w += sh.w;
++    output4[c4] = sum;
++}
+ // MOD_PLAN item 46 (STRATA_COMBINE_POLL1=1, opt-in): one block polls the host flag over PCIe, the others spin on a VRAM
+ // word.  Per stream slot: [0] poller elected, [1] flag seen, [2] blocks past the wait (the last one resets the slot, so
+ // the next launch on that stream - stream-ordered after this one - starts clean; also inside captured graphs).  The
+@@ -330,6 +410,28 @@ void native_moe_combine_multi_hits_added(const float* parts, const float* hits,
+     const auto error = cudaGetLastError();
+     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+ }
++// STRATA_FUSE_COMBINE / STRATA_FUSE_SHGATE (this-cute-world ed87ad46af / 93c97cc230): combine_k10_vec4_hits_mapped, the
++// grid and block of combine_k10_vec4_hits
++void native_moe_combine_multi_hits_mapped(const float* mapped_parts, const float* hits, const int32_t* dst,
++                                          const int32_t* count, const float* weights, const float* shared, float* output,
++                                          int64_t n_embd, int64_t k, int n_tok, const uint32_t* flag, uint32_t value,
++                                          const uint32_t* skip, const float* shared_gate, void* stream) {
++    if (!stream || !flag || !native_moe_combine_hits_supported(mapped_parts, shared, output, n_embd, k, n_tok) ||
++        ((uintptr_t) hits & 15u) != 0)
++        throw std::invalid_argument("native MoE combine (mapped parts) requires k = 10, aligned spans, 1..8 tokens");
++    const int64_t n4 = n_embd >> 2;
++    const dim3 grid(unsigned((n4 + 127) / 128), (unsigned) n_tok);
++    const auto st = static_cast<cudaStream_t>(stream);
++#define STRATA_CMB(DP, G) combine_k10_vec4_hits_mapped<DP, G><<<grid, 128, 0, st>>>( \
++        reinterpret_cast<const float4*>(mapped_parts), reinterpret_cast<const float4*>(hits), dst, count, weights, \
++        reinterpret_cast<const float4*>(shared), reinterpret_cast<float4*>(output), n4, (const volatile uint32_t*) flag, value, skip, \
++        shared_gate)
++    if (skip != nullptr) { if (shared_gate != nullptr) STRATA_CMB(true, true); else STRATA_CMB(true, false); }
++    else { if (shared_gate != nullptr) STRATA_CMB(false, true); else STRATA_CMB(false, false); }
++#undef STRATA_CMB
++    const auto error = cudaGetLastError();
++    if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
++}
+ // android-imdad caa9b00115 (STRATA_COMBINE_HITS / STRATA_WAIT_COMBINE in its verifier): the fork's entry points onto
+ // this tree's kernels, which already compute the same thing expression for expression - combine_k10_vec4_hits is the
+ // fork's combine_k10_vec4_add_hits (a row dst[0, *count) reads parts + hit, then the combine), and combine_cpu_k10_vec4
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index 638744a46..b00d4e76d 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -1760,6 +1760,23 @@ __global__ void copy_i32_unless_kernel(int32_t* __restrict__ dst, const volatile
+     if (*skip == value) return;
+     for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
+ }
++// STRATA_FUSE_PLAN (this-cute-world/Strata bdc2369a28, LEADS.md): wait_flag_ge_or_kernel then copy_i32_unless_kernel in
++// one launch - nothing when *skip == value, else thread 0 waits for the flag (the same spin and system fence), then the
++// block copies the words (the same 128-thread loop): the same destination words as the two launches
++__global__ void wait_copy_i32_unless_kernel(const volatile uint32_t* flag, uint32_t value, const volatile uint32_t* skip,
++                                            int32_t* __restrict__ dst, const volatile int32_t* src, int n) {
++    __shared__ int s_skip;
++    if (threadIdx.x == 0) {
++        s_skip = *skip == value;
++        if (!s_skip) {
++            while (*flag < value) strata_spin_pause();
++            __threadfence_system();
++        }
++    }
++    __syncthreads();
++    if (s_skip) return;
++    for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
++}
+ __global__ void copy_or_zero_kernel(float4* __restrict__ dst, const volatile float4* src, long long n4,
+                                     const uint32_t* skip, uint32_t value) {
+     const bool zero = *skip == value;
+@@ -1795,6 +1812,13 @@ void copy_i32_from_mapped_unless(int32_t* dst, const int32_t* src, long long n,
+     copy_i32_unless_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(dst, (const volatile int32_t*) src, (int) n, skip, value);
+     check("copy_i32_from_mapped_unless");
+ }
++void wait_copy_i32_from_mapped_unless(const uint32_t* flag, uint32_t value, const uint32_t* skip, int32_t* dst,
++                                      const int32_t* src, long long n, void* stream) {
++    wait_copy_i32_unless_kernel<<<1, 128, 0, (cudaStream_t) stream>>>((const volatile uint32_t*) flag, value,
++                                                                     (const volatile uint32_t*) skip, dst,
++                                                                     (const volatile int32_t*) src, (int) (n > 0 ? n : 0));
++    check("wait_copy_i32_from_mapped_unless");
++}
+ void copy_or_zero_from_mapped(float* dst, const float* src, long long n, const uint32_t* skip, uint32_t value,
+                               void* stream) {
+     if (n <= 0) return;

@@ -1,0 +1,27 @@
+From f1acc1799ee008b9ea1f0779e75f722a0a578601 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Mon, 16 Nov 2026 03:20:36 +0200
+Subject: [PATCH] [Engine] Static compile review (CUDA, MSVC, CPU variants
+ clean; non-x86 q2_hi_rows_avx2 stub); disco_test setenv shim for MSVC
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/spec/disco_test.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/spec/disco_test.cpp b/src/spec/disco_test.cpp
+index 548fcc3fe..24371ff14 100644
+--- a/src/spec/disco_test.cpp
++++ b/src/spec/disco_test.cpp
+@@ -19,6 +19,11 @@
+ #include <string>
+ #include <vector>
+ 
++#if defined(_WIN32)   // MSVC has no setenv / unsetenv
++#define setenv(k, v, o) _putenv_s((k), (v))
++#define unsetenv(k) _putenv_s((k), "")
++#endif
++
+ using namespace strata::spec;
+ 
+ namespace {

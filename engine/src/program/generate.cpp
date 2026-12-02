@@ -124,6 +124,7 @@
 #include "strata/prefill/gemm.hpp"
 #include "strata/prefill/kva.hpp"
 #include "strata/prefill/kva_floor.hpp"
+#include "strata/core/expert_entropy.hpp"
 #include "strata/prefill/prefill.hpp"
 #include "strata/prefill/pf_fused_override.hpp"
 #include "strata/prefill/own_only_switches.hpp"
@@ -9212,6 +9213,41 @@ int main(int argc, char** argv) {
         srcp = &arena_src;
     }
     }   // the arena / file pass loop (#4846)
+    // LEADS.md A29 STRATA_EXPERT_ENTROPY=N (opt-in, measurement only; read once): N sample experts per layer (1..64) coded
+    // with the lossless order-0 coder (core/expert_entropy.hpp, decoded back and compared), the coded / raw bytes per
+    // layer and in total: the measured bound for an entropy-coded expert tier.  Nothing the engine computes changes.
+    // Port-F2a: re-applied after the arena / file pass loop of the v0.2.23 layout; untested.
+    if (const char* ee = std::getenv("STRATA_EXPERT_ENTROPY"); ee != nullptr && std::atoi(ee) > 0 && srcp != nullptr) {
+        const int ns = std::min(64, std::atoi(ee));
+        const auto& el = strata::kernels::cpu::expert_layout();
+        uint64_t raw_all = 0, coded_all = 0;
+        bool bad = false;
+        for (int64_t l = 0; l < el.n_layers && !bad; ++l) {
+            uint64_t raw = 0, coded = 0;
+            for (int s = 0; s < ns; ++s) {
+                const int64_t e = ns == 1 ? 0 : (int64_t) s * (el.n_expert - 1) / (ns - 1);
+                const uint8_t* b = srcp->blob(l, e);
+                if (b == nullptr) continue;
+                const uint64_t nb = el.blob_bytes(l);
+                const std::vector<uint8_t> c = strata::core::entropy::encode(b, nb);
+                std::vector<uint8_t> back;
+                if (!strata::core::entropy::decode(c.data(), c.size(), back) || back.size() != nb ||
+                    std::memcmp(back.data(), b, nb) != 0) { bad = true; break; }
+                raw += nb;
+                coded += c.size();
+            }
+            raw_all += raw;
+            coded_all += coded;
+            if (raw > 0)
+                std::fprintf(stderr, "strata: STRATA_EXPERT_ENTROPY layer %lld: %.4f of the raw bytes (%d experts)\n",
+                             (long long) l, (double) coded / (double) raw, ns);
+        }
+        if (bad) std::fprintf(stderr, "strata: STRATA_EXPERT_ENTROPY: a round trip differed - the coder is wrong, ignore the ratios\n");
+        else if (raw_all > 0)
+            std::fprintf(stderr, "strata: STRATA_EXPERT_ENTROPY total: %.4f of %llu raw bytes (saving %.2f%%)\n",
+                         (double) coded_all / (double) raw_all, (unsigned long long) raw_all,
+                         100.0 * (1.0 - (double) coded_all / (double) raw_all));
+    }
     // The picture reader's room in the resident RAM mode (strata/core/reader_room.hpp): there the cache refuses the server's VRAM
     // command, so an on-demand reader keeps its room in the reserve, as before the reader went on demand.  Decided here, once, before
     // the cache is sized; the mode is not entered later.
@@ -9734,6 +9770,15 @@ int main(int argc, char** argv) {
                                  "%zu slots (the profile is the ceiling on a native pack; a profile that ranks every "
                                  "(layer, expert) pair lifts it - tools/make_profile.py)\n", o.expert_cache,
                          profile.size(), o.expert_profile.c_str(), profile.size());
+        // STRATA_EXPERT_SLOTS_MAX=N (opt-in test knob; port of android-imdad caa9b00115, LEADS.md): at most N slots, the
+        // profile's hottest first - two runs whose free VRAM differs by a few MB then hold the same experts, so a bitwise
+        // comparison is not moved by placement.  Read once here, at startup; unset, nothing changes.
+        if (const char* v = std::getenv("STRATA_EXPERT_SLOTS_MAX"); v != nullptr && std::atoll(v) > 0 &&
+            sized_slots.size() > (size_t) std::atoll(v)) {
+            sized_slots.resize((size_t) std::atoll(v));
+            std::fprintf(stderr, "strata generate: STRATA_EXPERT_SLOTS_MAX: the expert cache capped at %zu slots\n",
+                         sized_slots.size());
+        }
         o.expert_cache = (int) sized_slots.size();
 #if !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)
         // ---- AUTO NO-BORROW (0.2.10).  With batch slots on one NVIDIA card the prompt path lent cache slots to its own
@@ -19117,49 +19162,24 @@ int main(int argc, char** argv) {
                 std::fflush(stdout);
                 continue;
             }
-            // a command may touch the expert cache (a request lends slots, a K/V growth moves them, a session restore
-            // quiesces it): a round of the asynchronous tier that the batch windows left in flight lands first
-            if (!adapt_tick(true)) {
-                std::printf("ERR an adaptive refill failed\n");
-                return 1;
+            // SLEEP / WAKE (LEADS.md B74, basalt 64167ba73 "sleep in place", jesdga95/basalt, Jesus Gulfo; the server's
+            // opt-in --idle-sleep sends them): between requests the expert cache gives its VRAM back down to its
+            // smallest size (every expert keeps its RAM copy and the slot it held is remembered, #533's vram_evicted),
+            // so the server can have the driver suspend the process with little VRAM left to save; WAKE maps the cache
+            // again and puts each expert back in its slot.  The same path as `VRAM <huge>` / `VRAM`: a segmented cache
+            // (--vram-elastic) is needed, and the resident low-RAM mode and --peer-device are refused as for VRAM (so
+            // basalt's peer-tier sleep and its RAM-copy re-registration have nothing to do here).  Reply: a VRAM line,
+            // or ERR.  A server that never sends them changes nothing.  Port-F2a: re-applied to the v0.2.23 loop; untested.
+            if (line == "SLEEP" || line == "WAKE") {
+                std::string verr;
+                if (batch_on()) verr = line + ": not while batch slots are decoding";
+                else if (!vram_command(line == "SLEEP" ? "VRAM " + std::to_string(1ll << 30) : std::string("VRAM"), verr) &&
+                         verr.rfind("VRAM", 0) == 0)
+                    verr = line + verr.substr(4);   // "SLEEP: ..." / "WAKE: ..." instead of "VRAM: ..."
+                if (!verr.empty()) std::printf("ERR %s\n", verr.c_str());
+                std::fflush(stdout);
+                continue;
             }
-            admit_slot = -1;
-            bool bgen_rewritten = false, bgen_img = false;
-            char* bgen_tail = nullptr;
-            if (line.rfind("BGEN ", 0) == 0 || line.rfind("BGENI ", 0) == 0) {
-                const bool bimg = line.rfind("BGENI ", 0) == 0;
-                char* e1 = nullptr;
-                const long b = std::strtol(line.c_str() + (bimg ? 6 : 5), &e1, 10);
-                char* e2 = nullptr;
-                const long long mn = std::strtoll(e1, &e2, 10);
-                if (bs.empty() || b < 0 || b >= (long) bs.size() || bs[(size_t) b].active || mn < 1 || e2 == e1) {
-                    std::printf("ERR BGEN: no such free slot (--batch %d) or a bad max_new\n", o.batch);
-                    std::fflush(stdout);
-                    continue;
-                }
-                admit_slot = (int) b;
-                admit_max_new = mn;
-                adm_drain_ms = line_drain_ms;
-                co_set = std::move(co_pending);
-                co_pending.clear();
-                // Keep `line` intact and point directly at its tail `e2` to avoid copying a multi-megabyte prompt.
-                bgen_rewritten = true;
-                bgen_img = bimg;
-                bgen_tail = e2;
-            }
-            // #477: every --expert-profile-save-every minutes, before the next request (at QUIT: after the loop)
-            if (!heat.empty() && line != "QUIT" && o.expert_profile_save_min > 0 &&
-                Clock::now() - profile_saved_at >= std::chrono::duration<double>(o.expert_profile_save_min * 60.0))
-                save_profile("periodic");
-            if (line != "QUIT" && !line.empty()) {   // STRATA_PSI_SHED (Speedy C4, Basalt PR #113; off by default)
-                if (std::string why; strata::platform::memory_pressure_sheds(&why)) {
-                    strata::core::conversation_park_join();   // (STRATA_PARK_ASYNC: no background copy into an entry about to go)
-                    if (conversations.evict_oldest())
-                        std::fprintf(stderr, "strata serve: conversation cache: shed 1 parked conversation (%s; STRATA_PSI_SHED)\n",
-                                     why.c_str());
-                }
-            }
-            if (line == "QUIT") break;
             // Runtime retune between requests (Strata PR #5516, rwkeyes e929c26411, LEADS.md "POST /v1/tune + --conv-route"):
             // `TUNE k=v ...` -> `TUNED k=v ... [refused: k=v(why) ...]`.  Not a request, so it is handled before the
             // busy scope and touches no session.  Only fields read out of `o` when they are used are accepted; keys
@@ -19167,6 +19187,7 @@ int main(int argc, char** argv) {
             // native flags) are refused per key.  prefill_chunk may only go down (its buffers were sized at start).
             // Opt-in by protocol: the server sends TUNE only for POST /v1/tune (STRATA_TUNE=1) or
             // STRATA_CONV_ROUTE; an engine that never reads a TUNE line behaves exactly as before.
+            // Port-F2a: re-applied to the v0.2.23 loop (after the VRAM command, as a control line); untested.
             if (line.rfind("TUNE", 0) == 0 && (line.size() == 4 || line[4] == ' ')) {
                 static const int64_t tune_prefill_max = o.prefill_chunk > 0 ? o.prefill_chunk : 0;
                 if (batch_on()) {
@@ -19228,6 +19249,49 @@ int main(int argc, char** argv) {
                 std::fflush(stdout);
                 continue;
             }
+            // a command may touch the expert cache (a request lends slots, a K/V growth moves them, a session restore
+            // quiesces it): a round of the asynchronous tier that the batch windows left in flight lands first
+            if (!adapt_tick(true)) {
+                std::printf("ERR an adaptive refill failed\n");
+                return 1;
+            }
+            admit_slot = -1;
+            bool bgen_rewritten = false, bgen_img = false;
+            char* bgen_tail = nullptr;
+            if (line.rfind("BGEN ", 0) == 0 || line.rfind("BGENI ", 0) == 0) {
+                const bool bimg = line.rfind("BGENI ", 0) == 0;
+                char* e1 = nullptr;
+                const long b = std::strtol(line.c_str() + (bimg ? 6 : 5), &e1, 10);
+                char* e2 = nullptr;
+                const long long mn = std::strtoll(e1, &e2, 10);
+                if (bs.empty() || b < 0 || b >= (long) bs.size() || bs[(size_t) b].active || mn < 1 || e2 == e1) {
+                    std::printf("ERR BGEN: no such free slot (--batch %d) or a bad max_new\n", o.batch);
+                    std::fflush(stdout);
+                    continue;
+                }
+                admit_slot = (int) b;
+                admit_max_new = mn;
+                adm_drain_ms = line_drain_ms;
+                co_set = std::move(co_pending);
+                co_pending.clear();
+                // Keep `line` intact and point directly at its tail `e2` to avoid copying a multi-megabyte prompt.
+                bgen_rewritten = true;
+                bgen_img = bimg;
+                bgen_tail = e2;
+            }
+            // #477: every --expert-profile-save-every minutes, before the next request (at QUIT: after the loop)
+            if (!heat.empty() && line != "QUIT" && o.expert_profile_save_min > 0 &&
+                Clock::now() - profile_saved_at >= std::chrono::duration<double>(o.expert_profile_save_min * 60.0))
+                save_profile("periodic");
+            if (line != "QUIT" && !line.empty()) {   // STRATA_PSI_SHED (Speedy C4, Basalt PR #113; off by default)
+                if (std::string why; strata::platform::memory_pressure_sheds(&why)) {
+                    strata::core::conversation_park_join();   // (STRATA_PARK_ASYNC: no background copy into an entry about to go)
+                    if (conversations.evict_oldest())
+                        std::fprintf(stderr, "strata serve: conversation cache: shed 1 parked conversation (%s; STRATA_PSI_SHED)\n",
+                                     why.c_str());
+                }
+            }
+            if (line == "QUIT") break;
             // the watchdog watches a request from here until this iteration ends, whichever way it ends
             struct BusyScope {
                 BusyScope() {
