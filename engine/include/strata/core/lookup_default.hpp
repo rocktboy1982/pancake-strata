@@ -34,4 +34,13 @@ inline int dflash2_lookup_cap(bool dflash2, int lookup_max_t, int drafter_rows) 
     return dflash2 && lookup_max_t > drafter_rows ? drafter_rows : lookup_max_t;
 }
 
+/// --draft auto (both drafters resident) with --lookup-max-t N: the cap above is per REQUEST, not per engine.  A DFlash2 request keeps its lookup
+/// windows at the drafter's rows; a request on the MTP layer may use the whole --lookup-max-t (the engine's --spec).  Without --lookup-max-t the
+/// widest lookup window is the old one (DFlash2: --spec; MTP: its own narrow window).
+inline int auto_request_lookup_window(bool request_dflash2, int spec, int mtp_narrow, bool lookup_on, int drafter_rows) {
+    const int dflash2 = spec < drafter_rows ? spec : drafter_rows;
+    const int mtp = lookup_on ? spec : (spec < mtp_narrow ? spec : mtp_narrow);
+    return request_dflash2 ? (lookup_on ? dflash2 : spec) : mtp;
+}
+
 }  // namespace strata::core

@@ -5200,7 +5200,8 @@ int main(int argc, char** argv) {
         }
     }
     {
-        const int capped = strata::core::dflash2_lookup_cap(o.draft == "dflash2", o.lookup_max_t, strata::core::Dflash2Drafter::kRows);
+        // --draft auto (both drafters resident): the cap is per request (S_look below: a DFlash2 request stops at the drafter's rows, an MTP request takes the whole window)
+        const int capped = strata::core::dflash2_lookup_cap(o.draft == "dflash2" && !o.draft_auto, o.lookup_max_t, strata::core::Dflash2Drafter::kRows);
         if (capped != o.lookup_max_t) {
             std::fprintf(stderr, "strata generate: DFlash2 takes %d rows per round: --lookup-max-t %d is clamped to %d\n",
                          strata::core::Dflash2Drafter::kRows, o.lookup_max_t, capped);
@@ -20189,14 +20190,23 @@ int main(int argc, char** argv) {
                 else if (d == "dflash2" || d == "df2") req_df2 = true;
                 else if (d == "route" && req_draft.empty()) {   // by prompt size class and what each drafter did there (draft_route.hpp); a draft= key still wins
                     const int bucket = strata::program::draft_route::size_bucket(n);
+                    // STRATA_DRAFT_ROUTE_MTP_MIN=<tokens> (default 16384, the size classes' own prior): prompts under it start on DFlash2, from it up on the MTP;
+                    // the statistics then also split at the threshold, so a class that holds both sides keeps one table per side
+                    static const int64_t mtp_min = [] {
+                        const char* e = std::getenv("STRATA_DRAFT_ROUTE_MTP_MIN");
+                        const long long v = e != nullptr ? std::atoll(e) : 0;
+                        return v > 0 && v != strata::program::draft_route::kMtpMinDefault ? (int64_t) v : (int64_t) -1;
+                    }();
+                    const int prior_override = mtp_min < 0 ? -1 : strata::program::draft_route::prior_df2_by_size(n, mtp_min) ? 1 : 0;
                     route_key = 1469598103934665603ull;
                     for (int64_t i = 1; i < std::min<int64_t>(n, 33); ++i) route_key = (route_key ^ (uint64_t) ids[(size_t) i]) * 1099511628211ull;
                     route_key = (route_key ^ (uint64_t) (bucket + 1)) * 1099511628211ull;
+                    if (prior_override >= 0) route_key = (route_key ^ (uint64_t) (prior_override + 7)) * 1099511628211ull;
                     strata::program::draft_route::Stats& rs = route_stats[route_key];
-                    const strata::program::draft_route::Decision rd = strata::program::draft_route::choose(rs, bucket, rs.reqs++);
+                    const strata::program::draft_route::Decision rd = strata::program::draft_route::choose(rs, bucket, rs.reqs++, prior_override);
                     req_df2 = rd.df2;
-                    std::fprintf(stderr, "strata serve: draft route: %s (prompt %lld tokens, size class %d): %s\n", req_df2 ? "dflash2" : "mtp", (long long) n, bucket,
-                                 rd.reason.c_str());
+                    std::fprintf(stderr, "strata serve: draft route: %s (prompt %lld tokens, size class %d%s): %s\n", req_df2 ? "dflash2" : "mtp", (long long) n, bucket,
+                                 mtp_min < 0 ? "" : (", STRATA_DRAFT_ROUTE_MTP_MIN=" + std::to_string((long long) mtp_min)).c_str(), rd.reason.c_str());
                 }
                 else if (d == "learn") {   // what this kind of request (its first prompt tokens: the system prompt of the app) did best so far, with some exploring
                     bandit_key = 1469598103934665603ull;
@@ -20220,7 +20230,7 @@ int main(int argc, char** argv) {
                 if (spec_adapt_req) { spec_adapt.begin_request(); req_spec_min_p = spec_adapt.cutoff(); }
                 if (req_df2 != policy_is_df2) { std::swap(policy, policy_idle); policy_is_df2 = req_df2; }
                 S_mtp = req_df2 ? S_mtp_wide : S_mtp_narrow;
-                S_look = req_df2 ? S : std::min(S, S_mtp_narrow);
+                S_look = strata::core::auto_request_lookup_window(req_df2, S, S_mtp_narrow, o.lookup_max_t > 0, strata::core::Dflash2Drafter::kRows);
                 if (use_mtp) mtp.set_max_drafts(S_mtp - 1);
             }
             if (req_prefill_only && (geni || o.batch > 0 || n < 2)) {
@@ -21740,7 +21750,7 @@ int main(int argc, char** argv) {
                 for (int64_t q = a; q < b;) {
                     if (stop_req.load()) { e = "cancelled"; return false; }
                     pp_exact = false;   // until this window and the drafter's rows are in
-                    int T = (int) std::min<int64_t>(S, b - q);
+                    int T = (int) std::min<int64_t>(use_df2 && req_df2 && o.draft_auto && o.lookup_max_t > 0 ? std::min(S, strata::core::Dflash2Drafter::kRows) : S, b - q);   // (--draft auto: a DFlash2 request's windows stop at the drafter's rows)
                     // --lookup-max-t: the prompt's windows take the allowed sizes too (each size is a graph of its own);
                     // one whose graph finds no VRAM is dropped as in decode
                     if (o.lookup_max_t > 0) {

@@ -50,6 +50,15 @@ int main() {
     record(m, true, 200.0);
     CHECK(m.tps[1] > 134.9 && m.tps[1] < 135.1 && m.n[1] == 2);
 
+    // the threshold of the prior (STRATA_DRAFT_ROUTE_MTP_MIN): the default is the size classes' prior, a caller's threshold moves it
+    for (int64_t n : {0, 4095, 16383, 16384, 49152, 200000})
+        CHECK(prior_df2_by_size(n, kMtpMinDefault) == prior_df2(size_bucket(n)));
+    CHECK(prior_df2_by_size(24575, 24576) && !prior_df2_by_size(24576, 24576) && prior_df2_by_size(20000, 32768) && !prior_df2_by_size(40000, 12288));
+    Stats o;                                               // override 1 / 0 decide the first request and the tie-break; -1 keeps the class's prior
+    CHECK(choose(o, 2, 0).df2 == false && choose(o, 2, 0, 1).df2 && !choose(o, 2, 0, 0).df2);   // a 16K..48K prompt below a 24K threshold starts on DFlash2
+    CHECK(choose(o, 1, 0).df2 && !choose(o, 1, 0, 0).df2 && choose(o, 1, 0, -1).df2);          // a 12K prompt above a 12K threshold starts on the MTP
+    CHECK(choose(o, 2, 0, -1).df2 == choose(o, 2, 0).df2);
+
     if (failed) { std::fprintf(stderr, "draft_route_test: %d failure(s)\n", failed); return 1; }
     std::printf("draft_route_test: ok\n");
     return 0;

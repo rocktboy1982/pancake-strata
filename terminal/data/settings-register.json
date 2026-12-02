@@ -9903,6 +9903,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DRAFT_ROUTE_MTP_MIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 20196,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "16384",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": null,
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program",
+   "note": "token threshold of the --draft auto size prior (--draft-rule route): prompts under it start on DFlash2, from it up on the MTP (default 16384; unset keeps the size classes' own prior). The box tests 12288 / 24576 / 32768 without a rebuild. [engine/include/strata/program/draft_route.hpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DRAFT_TIMING",
    "backends": [
     "cuda-hip",

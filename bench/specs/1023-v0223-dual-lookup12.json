@@ -1,0 +1,181 @@
+{
+  "note": "DUAL DRAFTER PAIRED WITH THE MTP WINDOW (owner order 2026-12-02): DFlash2 takes edits and short chat, the MTP with --lookup-max-t 12 takes long decode, routing keyed on the prompt size (--draft-rule route: <16K DFlash2, >=16K MTP). Spec 1022 (single runs, fast rows): the stack with MTP + --lookup-max-t 12 gave longdec32k 73.5 (+25% vs base 58.7) and longdec64k 85.6 (+3% vs base 83.1) with edit 143.7/149.0 (-6..-10% vs the DFlash2 stack 152.6/165.2); the DFlash2 stack gave longdec64k 73.8 (-11%); the dual size prior WITHOUT lookup-12 gave longdec64k 63.2 (-24%: 64K prompts went to the MTP with plain windows); the dual learn rule with lookup12 gave 77.6. That last arm did NOT have the lookup window: with --draft auto the engine clamped --lookup-max-t 12 to the DFlash2 rows (8) and the MTP requests' lookup window was the narrow MTP width (generate.cpp: dflash2_lookup_cap on o.draft == dflash2, S_look = min(S, S_mtp_narrow)). This spec runs the fixed engine (dev-dual2: the cap is per request: a DFlash2 request keeps lookup windows at 8 rows, an MTP request takes --lookup-max-t) and the launcher pairing (STRATA_DRAFT_DUAL=1 alone adds --lookup-max-t 12; STRATA_DUAL_LOOKUP_T=N overrides, 0 disables). Arms: base (stock v0.2.23 preset), plus-all (stack, DFlash2: reference), plus-all-mtp-lookup12 (stack, drafting mtp + --lookup-max-t 12: reference), plus-all-dual-auto (stack + STRATA_DRAFT_DUAL=1 ONLY: the launcher adds lookup 12), plus-all-dual-mt-24k (the same with STRATA_DRAFT_ROUTE_MTP_MIN=24576: prompts under 24K tokens start on DFlash2), base-late / plus-all-dual-auto-late for drift. Reads: dual-auto vs plus-all on short / edit (the dual must not lose: the DFlash2 requests are unchanged), dual-auto vs plus-all-mtp-lookup12 on longdec32k / longdec64k (the dual should reach the MTP+lookup12 rows 73.5 / 85.6; the 32K and 64K prompts are routed to the MTP by the prior, the first request of each class starts on it), mt-24k vs dual-auto on longdec32k (the 32K prompt is above both thresholds: equal expected; a difference is noise). The route lines of the engine log (draft route: mtp|dflash2) say which drafter ran each case. Judge on fast-regime rows only. Needs the merged dev build with this change (env-mrg.sh).",
+  "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+  "drift_check": true,
+  "lossy": true,
+  "prefill": true,
+  "cases": [
+    "short",
+    "edit",
+    "longdec32k",
+    "longdec64k"
+  ],
+  "reps": 1,
+  "proof": {
+    "plus-all": [
+      "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+      "STRATA_PROMPT_TAIL: \\d+-token prompt",
+      "STRATA_ADAPT_KMISS=2,4: the tier admits",
+      "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+      "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+    ],
+    "plus-all-mtp-lookup12": [
+      "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+      "STRATA_PROMPT_TAIL: \\d+-token prompt",
+      "STRATA_ADAPT_KMISS=2,4: the tier admits",
+      "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+      "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+      "strata serve: --lookup-max-t 12: MTP windows up to \\d+ tokens"
+    ],
+    "plus-all-dual-auto": [
+      "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+      "STRATA_PROMPT_TAIL: \\d+-token prompt",
+      "STRATA_ADAPT_KMISS=2,4: the tier admits",
+      "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+      "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+      "draft route:",
+      "the MTP layer stays",
+      "strata serve: --lookup-max-t 12: MTP windows up to \\d+ tokens"
+    ],
+    "plus-all-dual-mt-24k": [
+      "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+      "STRATA_PROMPT_TAIL: \\d+-token prompt",
+      "STRATA_ADAPT_KMISS=2,4: the tier admits",
+      "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+      "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+      "draft route:",
+      "the MTP layer stays",
+      "strata serve: --lookup-max-t 12: MTP windows up to \\d+ tokens",
+      "STRATA_DRAFT_ROUTE_MTP_MIN=24576"
+    ],
+    "plus-all-dual-auto-late": [
+      "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+      "STRATA_PROMPT_TAIL: \\d+-token prompt",
+      "STRATA_ADAPT_KMISS=2,4: the tier admits",
+      "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+      "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+      "draft route:",
+      "the MTP layer stays",
+      "strata serve: --lookup-max-t 12: MTP windows up to \\d+ tokens"
+    ]
+  },
+  "predict": [
+    {
+      "arm": "plus-all",
+      "case": "edit",
+      "lo": 35.0,
+      "hi": 120.0,
+      "why": "ECAP plus the exact members"
+    }
+  ],
+  "stop": [
+    "a plus arm whose proof line count is 0 is INERT for that member: not a result for it",
+    "plus-exact-stack text differs from base: an exact member is not exact, bisect before anything else",
+    "plus-all below plus-ecap on edit or longdec32k: remove the last exact member and rerun",
+    "plus-all-dual-auto below plus-all-mtp-lookup12 by more than 5% on longdec32k or longdec64k: read the draft route lines (which drafter ran) before anything else",
+    "a dual arm without the lookup-12 line (--lookup-max-t 12: MTP windows) in its engine log is INERT for the pairing: not a result for it"
+  ],
+  "arms": {
+    "warmup": {
+      "env": {
+        "STRATA_DECODE_TIMING": "1"
+      }
+    },
+    "base": {
+      "env": {
+        "STRATA_DECODE_TIMING": "1"
+      }
+    },
+    "plus-all": {
+      "args": {
+        "--adapt-every": "1",
+        "--adapt-swaps": "32"
+      },
+      "env": {
+        "STRATA_DECODE_TIMING": "1",
+        "STRATA_ADAPT_SWAPS_AUTO": "1",
+        "STRATA_PROMPT_TAIL": "1",
+        "STRATA_PROMPT_TAIL_W": "64",
+        "STRATA_ADAPT_KMISS": "2,4",
+        "STRATA_DF2_GEMM_NCOLS": "1",
+        "STRATA_VERIFY_ECAP": "0",
+        "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+      }
+    },
+    "plus-all-mtp-lookup12": {
+      "args": {
+        "--adapt-every": "1",
+        "--adapt-swaps": "32",
+        "--lookup-max-t": "12"
+      },
+      "env": {
+        "STRATA_DECODE_TIMING": "1",
+        "STRATA_ADAPT_SWAPS_AUTO": "1",
+        "STRATA_PROMPT_TAIL": "1",
+        "STRATA_PROMPT_TAIL_W": "64",
+        "STRATA_ADAPT_KMISS": "2,4",
+        "STRATA_DF2_GEMM_NCOLS": "1",
+        "STRATA_VERIFY_ECAP": "0",
+        "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+      },
+      "drafting": "mtp"
+    },
+    "plus-all-dual-auto": {
+      "args": {
+        "--adapt-every": "1",
+        "--adapt-swaps": "32"
+      },
+      "env": {
+        "STRATA_DECODE_TIMING": "1",
+        "STRATA_ADAPT_SWAPS_AUTO": "1",
+        "STRATA_PROMPT_TAIL": "1",
+        "STRATA_PROMPT_TAIL_W": "64",
+        "STRATA_ADAPT_KMISS": "2,4",
+        "STRATA_DF2_GEMM_NCOLS": "1",
+        "STRATA_VERIFY_ECAP": "0",
+        "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+        "STRATA_DRAFT_DUAL": "1"
+      }
+    },
+    "plus-all-dual-mt-24k": {
+      "args": {
+        "--adapt-every": "1",
+        "--adapt-swaps": "32"
+      },
+      "env": {
+        "STRATA_DECODE_TIMING": "1",
+        "STRATA_ADAPT_SWAPS_AUTO": "1",
+        "STRATA_PROMPT_TAIL": "1",
+        "STRATA_PROMPT_TAIL_W": "64",
+        "STRATA_ADAPT_KMISS": "2,4",
+        "STRATA_DF2_GEMM_NCOLS": "1",
+        "STRATA_VERIFY_ECAP": "0",
+        "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+        "STRATA_DRAFT_DUAL": "1",
+        "STRATA_DRAFT_ROUTE_MTP_MIN": "24576"
+      }
+    },
+    "base-late": {
+      "env": {
+        "STRATA_DECODE_TIMING": "1"
+      }
+    },
+    "plus-all-dual-auto-late": {
+      "args": {
+        "--adapt-every": "1",
+        "--adapt-swaps": "32"
+      },
+      "env": {
+        "STRATA_DECODE_TIMING": "1",
+        "STRATA_ADAPT_SWAPS_AUTO": "1",
+        "STRATA_PROMPT_TAIL": "1",
+        "STRATA_PROMPT_TAIL_W": "64",
+        "STRATA_ADAPT_KMISS": "2,4",
+        "STRATA_DF2_GEMM_NCOLS": "1",
+        "STRATA_VERIFY_ECAP": "0",
+        "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+        "STRATA_DRAFT_DUAL": "1"
+      }
+    }
+  }
+}

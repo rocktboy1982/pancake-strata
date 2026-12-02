@@ -23,6 +23,12 @@ inline int size_bucket(int64_t prompt_tokens) {
 /// What a request of this class is given before any request of the class was measured: the MTP from the 16K class up, DFlash2 below.
 inline bool prior_df2(int bucket) { return bucket < 2; }
 
+/// The default token threshold of the prior: prompts under it start on DFlash2, from it up on the MTP (the same as prior_df2 of the size classes).
+inline constexpr int64_t kMtpMinDefault = 16384;
+
+/// The prior by the prompt's own size against a threshold (STRATA_DRAFT_ROUTE_MTP_MIN, read by the caller): with the default it equals prior_df2(size_bucket(n)).
+inline bool prior_df2_by_size(int64_t prompt_tokens, int64_t mtp_min) { return prompt_tokens < mtp_min; }
+
 /// Decode tok/s of finished requests of one (app, size class), [1] = DFlash2, [0] = MTP; reqs counts the choices made.
 struct Stats {
     double tps[2] = {0, 0};
@@ -38,9 +44,10 @@ struct Decision {
 /// The choice for the next request of the class.  Until each drafter has two samples the prior's drafter is used, then the other one is tried until it has two;
 /// after that the faster wins (the prior's drafter unless the other is ahead by more than 1 percent), and the other is tried every 6th request when they are
 /// within 4 percent, every 12th otherwise, so a changed regime is noticed.  `r` is the request's number in the class (Stats::reqs before the increment).
-inline Decision choose(const Stats& b, int bucket, int64_t r) {
+/// `prior_override`: -1 = the size class's prior (prior_df2), 1 = DFlash2 is the prior, 0 = the MTP is (prior_df2_by_size with a threshold of the caller's).
+inline Decision choose(const Stats& b, int bucket, int64_t r, int prior_override = -1) {
     Decision d;
-    const bool prior = prior_df2(bucket);
+    const bool prior = prior_override < 0 ? prior_df2(bucket) : prior_override != 0;
     const int pi = prior ? 1 : 0, oi = prior ? 0 : 1;
     char buf[160];
     if (b.n[pi] < 2) {
