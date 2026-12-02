@@ -1,0 +1,65 @@
+From 757215de409c6a0d9e6fc0bd3aa1c7625c88abbb Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:11:02 +0200
+Subject: [PATCH] [Engine] llama.cpp #31746 RDNA3 WMMA sched fence:
+ STRATA_PA_SCHED_FENCE build macro (opt-in)
+
+LEADS.md row "llama.cpp #31746" (ravel7524, D256 MMA FA tune for gfx1100).
+Our gfx11 prompt attention (qsa_prompt_attn.cu wmma_f16) and decode chunk
+pass (qsa_decode_attn_wmma.cu) get __builtin_amdgcn_sched_barrier(0) after
+each WMMA when built with -DSTRATA_PA_SCHED_FENCE=1 (cmake
+-DCMAKE_HIP_FLAGS=-DSTRATA_PA_SCHED_FENCE=1), as the PR's
+GGML_CUDA_FATTN_MMA_SCHED_FENCE. Scheduling only, same bits (existing
+qsa prompt/decode WMMA parity tests cover it). The PR's KV block 64->32 is
+already our WMMA kernel's chunk (WCH = 32); its Q-from-LDS config is
+ggml-tile specific (our q lives in registers) and is not ported.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/kernels/cuda/qsa_decode_attn_wmma.cu |  8 +++++++-
+ src/kernels/cuda/qsa_prompt_attn.cu      | 11 ++++++++++-
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/src/kernels/cuda/qsa_decode_attn_wmma.cu b/src/kernels/cuda/qsa_decode_attn_wmma.cu
+index bb2fae6ea..ae796d62a 100644
+--- a/src/kernels/cuda/qsa_decode_attn_wmma.cu
++++ b/src/kernels/cuda/qsa_decode_attn_wmma.cu
+@@ -44,8 +44,14 @@ typedef float f8 __attribute__((ext_vector_type(8)));
+ 
+ // gfx11 wave32 16x16x16 layout: A lane l holds row l % 16, all 16 k (lanes 16..31 repeat 0..15); B lane l holds
+ // column l % 16, all 16 k; C/D lane l holds D[2 * i + l / 16][l % 16], i = 0..7.
++// STRATA_PA_SCHED_FENCE=1 (compile time, opt-in): a scheduling barrier after every WMMA (llama.cpp PR #31746, ravel7524;
++// see qsa_prompt_attn.cu's wmma_f16).  Same bits.
+ __device__ __forceinline__ f8 wmma(h16 a, h16 b, f8 c) {
+-#if STRATA_DW_GFX11
++#if STRATA_DW_GFX11 && defined(STRATA_PA_SCHED_FENCE)
++    const f8 d = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(a, b, c);
++    __builtin_amdgcn_sched_barrier(0);
++    return d;
++#elif STRATA_DW_GFX11
+     return __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(a, b, c);
+ #else
+     __builtin_trap();
+diff --git a/src/kernels/cuda/qsa_prompt_attn.cu b/src/kernels/cuda/qsa_prompt_attn.cu
+index 5cbb3dec3..53de005e0 100644
+--- a/src/kernels/cuda/qsa_prompt_attn.cu
++++ b/src/kernels/cuda/qsa_prompt_attn.cu
+@@ -1934,8 +1934,17 @@ struct alignas(16) SmemWT {
+ };
+ using SmemW = SmemWT<16>;
+ 
++// STRATA_PA_SCHED_FENCE=1 (compile time, opt-in, gfx11 only; cmake -DCMAKE_HIP_FLAGS=-DSTRATA_PA_SCHED_FENCE=1): a
++// scheduling barrier after every WMMA, so the compiler cannot hoist the operand loads of later WMMAs above the current one
++// and raise register pressure until the kernel spills.  Port of llama.cpp PR #31746 (ravel7524, D256 MMA FlashAttention
++// on RDNA3: GGML_CUDA_FATTN_MMA_SCHED_FENCE); LEADS.md row "llama.cpp #31746".  Scheduling only: the same instructions
++// and the same bits.  The PR's other parts (KV block 64 -> 32) are already this kernel's shape (WCH = 32).
+ __device__ __forceinline__ wf8 wmma_f16(wh8 a, wh8 b, wf8 c) {
+-#if STRATA_PA_WMMA && STRATA_PA_GFX11
++#if STRATA_PA_WMMA && STRATA_PA_GFX11 && defined(STRATA_PA_SCHED_FENCE)
++    const wf8 d = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(a, b, c);
++    __builtin_amdgcn_sched_barrier(0);
++    return d;
++#elif STRATA_PA_WMMA && STRATA_PA_GFX11
+     return __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(a, b, c);
+ #elif STRATA_PA_WMMA
+     return __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(a, b, c);
