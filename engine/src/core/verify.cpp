@@ -2872,14 +2872,37 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         // does not carry.  Unset: the two launches as before.
 #if defined(STRATA_GPU_METAL)
         constexpr bool rpub = false;   // (the Metal window records no CUDA router)
+        constexpr bool rfast = false;
+        constexpr uint32_t ring_step = 0;
 #else
+        // STRATA_ROUTE_FAST=1 (F9, opt-in, default off; untested): the router GEMV copies the MoE input rows to the host, and
+        // one launch makes the top-10, publishes ids AND weights and STORES this step's ring
+        // (native_router_top10_publish_fast); every other publish below is skipped.  It publishes what doorbell_publish does
+        // (every row, the ids, the weights), so unlike ROUTE_PUBLISH it also runs under STRATA_VERIFY_DEFER_CPU.  The ring
+        // value is the step's number, as doorbell_publish_value / device_plan_ use it.  Not with the lookahead router (its
+        // rows must be published before the ring), the route prior, a resident margin, a device plan, helper GPUs,
+        // always-publish or STRATA_VERIFY_DEVICE_HITS (not tested together).  Wins over ROUTE_PUBLISH and DOORBELL_STORE.
+        static const bool g_rfast = native_router_fast_enabled();
+        const bool rfast = g_rfast && dec_batch && n > 1 && n <= 8 && w_router != nullptr && native_router_enabled() &&
+                           NE == 512 && K == 10 && !ar_on() && !device_plan_ && remote_opt_ == nullptr && !always_publish_ &&
+                           la_out_ == nullptr && !dev_hits && std::getenv("STRATA_ROUTE_PRIOR") == nullptr &&
+                           route_resident_cfg().margin <= 0.0f;
+        const uint32_t ring_step = (uint32_t) ((l - lb_) * G + grp + 1);
+        if (rfast) {
+            static bool said = false;
+            if (!said) {
+                said = true;
+                std::fprintf(stderr, "strata verify: STRATA_ROUTE_FAST=1: top-10, ids + weights to the host and the step's "
+                                     "ring stored in one launch, the rows copied by the router GEMV (F9)\n");
+            }
+        }
         static const bool g_rpub = [] { const char* v = std::getenv("STRATA_ROUTE_PUBLISH"); return v != nullptr && v[0] == '1'; }();
         // pancake STRATA_VERIFY_DEFER_CPU: the fused publish stays off in a window that defers.  It publishes x and the ids but not the
         // routing weights (it has no m_w_ argument), and the old line's bisect on the 7900 XT (item 8, non-finite logits) found
         // STRATA_ROUTE_PUBLISH=0 the only change that removed them while the deferral split its CPU rows by weight (_BELOW, read by the
         // host from the doorbell).  This minimal form reads no weight on the host, so the gate is the cautious one; it costs the 0.4 %
         // the fused publish measured (README-PANCAKE.md).  Lift it only after a box run with STRATA_VERIFY_DEFER_CHECK=1 stays clean.
-        const bool rpub_shape = g_rpub && !dfr && dec_batch && n > 1 && n <= 8 && w_router != nullptr && native_router_enabled() &&
+        const bool rpub_shape = !rfast && g_rpub && !dfr && dec_batch && n > 1 && n <= 8 && w_router != nullptr && native_router_enabled() &&
                                 NE == 512 && K == 10 && !ar_on() && !device_plan_ && remote_opt_ == nullptr && !always_publish_ &&
                                 std::getenv("STRATA_ROUTE_PRIOR") == nullptr && route_resident_cfg().margin <= 0.0f
 #if defined(STRATA_USE_HIP)
@@ -2914,6 +2937,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
         if (dec_batch && n > 1 && w_router != nullptr && native_router_enabled() && NE == 512 && K == 10) {
             try {
+#if !defined(STRATA_GPU_METAL)
+                // STRATA_ROUTE_FAST: the router GEMV's blocks copy the rows (xm = its x) to the host when its kernel can
+                // (the multi kernel, contiguous aligned rows); else the publish launch below copies them
+                if (rfast) bf16_router_xpub_arm(xm, N, N, n, m_x_ + tb * N);
+#endif
                 if (w_sgi != nullptr)
                     sg_ready = bf16_gemv_fp32_mmvf_multi_aux(mixed_ + tb * N, N, (const uint16_t*) w_router->data,
                                                              logits_ + tb * NE, NE, N, NE, n,
@@ -2922,7 +2950,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 bf16_gemv_fp32_mmvf_multi(mixed_ + tb * N, N, (const uint16_t*) w_router->data, logits_ + tb * NE, NE, N,
                                           NE, n, cs);
 #if !defined(STRATA_GPU_METAL)
-                if (rpub)
+                const bool rows_on_host = rfast && bf16_router_xpub_used();
+                if (rfast)
+                    native_router_top10_publish_fast(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, n,
+                                                     rows_on_host ? nullptr : xm, (int64_t) n * N, m_x_ + tb * N,
+                                                     m_ids_ + tb * K, m_w_ + tb * K, m_seq_, ring_step, cs);
+                else if (rpub)
                     native_router_top10_publish_res(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, n, xm,
                                                     hits_.d_res != nullptr ? (hits_.d_res + l * g.n_expert) : nullptr,
                                                     (int) g.n_expert, (int64_t) n * N, m_x_ + tb * N, m_ids_ + tb * K,
@@ -2984,6 +3017,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                               hits_.cache_base, slot_off_d_, (long long) hits_.blob,
                               plan_ + (size_t) grp * (size_t) (plan_i32_ + 16), (long long) max_t_ * K, skip_ + grp,
                               (uint32_t) ((l - lb_) * G + grp + 1), cs);
+            if (rfast) {
+                // STRATA_ROUTE_FAST: the router's launch published this step (rows, ids, weights) and stored its ring
+            } else
 #if defined(STRATA_USE_HIP)
             if (g_doorbell_store)   // #649 A/B: the step's ring stored, not incremented over PCIe
                 doorbell_publish_value(xm, ids_ + tb * K, w_ + tb * K, (int64_t) n * N, (int64_t) n * K, m_x_ + tb * N,
