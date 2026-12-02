@@ -41790,6 +41790,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PF_NTSTORE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/wmma_gemm.cu",
+     "line": 905,
+     "backend": "cuda-hip",
+     "fn": "pf_env_int"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "opt-in, default off: kernel_bk64 epilogue, 1 = nontemporal stores, 2 = accumulators through LDS and 128-bit row stores; bit-identical (hip_prefill_wmma_gemm_parity)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PF_OCC",
    "backends": [
     "hip"
@@ -42583,6 +42616,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PF_SCHED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/wmma_gemm.cu",
+     "line": 905,
+     "backend": "cuda-hip",
+     "fn": "pf_env_int"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "opt-in, default off: kernel_bk64 variant, 3 = s_setprio during the WMMA phase, 1 = sched_group_barrier interleave (needs STRATA_PF_XSWZ=1: spills on the padded layout); bit-identical (hip_prefill_wmma_gemm_parity)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PF_SHARE_OWN",
    "backends": [
     "cuda-hip"
@@ -42873,6 +42939,39 @@
    "status": "research",
    "owner": "inkling2/cuda",
    "note": "Debug: synchronise after every prefill step to find which kernel faults (FIX-ENGINE).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_TILESEL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/wmma_gemm.cu",
+     "line": 905,
+     "backend": "cuda-hip",
+     "fn": "pf_env_int"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "opt-in, default off: the 128 x 128 BK 32 tile where the wave-quantization model says the tail wave fills better; tile order only, bit-identical (hip_prefill_wmma_gemm_parity)",
    "retire_after": "",
    "retired_in": ""
   },
@@ -43193,6 +43292,39 @@
    "status": "default",
    "owner": "sycl/prefill",
    "note": "[auto] tunable with a built-in default 200 (sycl/src/prefill/prefill.cpp:4464)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_XSWZ",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/wmma_gemm.cu",
+     "line": 905,
+     "backend": "cuda-hip",
+     "fn": "pf_env_int"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "opt-in, default off: kernel_bk64 LDS tile XOR-swizzled (128 B rows) instead of the 144 B padded stride; bit-identical (hip_prefill_wmma_gemm_parity)",
    "retire_after": "",
    "retired_in": ""
   },

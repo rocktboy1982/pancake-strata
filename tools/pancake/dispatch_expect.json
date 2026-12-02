@@ -112,6 +112,51 @@
    ],
    "why": "the hyper-connection down + inject as one WMMA GEMM (wmma_gemm.cu)"
   },
+  "STRATA_PF_NTSTORE": {
+   "up": [
+    "pf.gemm.pf.bk64.ntstore",
+    "pf.gemm.pf.bk64.ldsstore",
+    "pf.gemm.pf.bk64.all_nt",
+    "pf.gemm.pf.bk64.all_lds"
+   ],
+   "down": [
+    "pf.gemm.pf.bk64"
+   ],
+   "why": "kernel_bk64_v with the nontemporal (1) / LDS-staged 128-bit (2) epilogue in place of kernel_bk64 (needs STRATA_PF_GEMM)"
+  },
+  "STRATA_PF_SCHED": {
+   "up": [
+    "pf.gemm.pf.bk64.setprio",
+    "pf.gemm.pf.bk64.sched_xswz",
+    "pf.gemm.pf.bk64.all_nt",
+    "pf.gemm.pf.bk64.all_lds"
+   ],
+   "down": [
+    "pf.gemm.pf.bk64"
+   ],
+   "why": "kernel_bk64_v with s_setprio (3) / the sched_group_barrier interleave (1, needs STRATA_PF_XSWZ=1) in place of kernel_bk64 (needs STRATA_PF_GEMM)"
+  },
+  "STRATA_PF_TILESEL": {
+   "up": [
+    "pf.gemm.pf.bk64.tilesel128"
+   ],
+   "down": [
+    "pf.gemm.pf.bk64"
+   ],
+   "why": "the 128 x 128 BK 32 kernel for the shapes whose tail wave it fills better (chunk 21667 N 2560); needs STRATA_PF_GEMM"
+  },
+  "STRATA_PF_XSWZ": {
+   "up": [
+    "pf.gemm.pf.bk64.xswz",
+    "pf.gemm.pf.bk64.sched_xswz",
+    "pf.gemm.pf.bk64.all_nt",
+    "pf.gemm.pf.bk64.all_lds"
+   ],
+   "down": [
+    "pf.gemm.pf.bk64"
+   ],
+   "why": "kernel_bk64_v with the XOR-swizzled LDS tile in place of kernel_bk64 (needs STRATA_PF_GEMM)"
+  },
   "STRATA_RDNA_Q6K": {
    "up": [
     "rdna.q6k.wave"
