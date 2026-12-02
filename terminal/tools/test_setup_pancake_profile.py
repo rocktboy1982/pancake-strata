@@ -496,7 +496,7 @@ class Iq3Setup(Setup):
         """The real write_run_script: a cap makes the scope script, no cap is the script setup always wrote."""
         with mock.patch.object(setup, "home", lambda: self.t), mock.patch.object(setup, "WIN", False), mock.patch.object(setup, "ROOT", self.t):
             plain = setup.write_run_script("IQ3_S", self.t / "strata-iq3_s.json", 8080, True).read_text()
-            capped = setup.write_run_script("IQ3_S", self.t / "strata-iq3_s.json", 8080, True, "58G").read_text()
+            capped = setup.write_capped_run_script("IQ3_S", self.t / "strata-iq3_s.json", 8080, True, "58G").read_text()
         self.assertNotIn("systemd-run", plain)
         self.assertTrue(plain.startswith("#!/bin/sh\ncd "))
         self.assertTrue(capped.startswith("#!/bin/sh\n# profile pancake-iq3 (experimental)"))

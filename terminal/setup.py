@@ -9462,10 +9462,8 @@ def use_cuda12(cards, cfg_path: Path, cfg: dict, yes: bool) -> dict:
     return cfg
 
 
-def write_run_script(model, cfg_path, port, open_browser=True, cap=None):
-    """run-<model>.bat / .sh: the server with this config; `open_browser` False (#609: --no-browser) leaves --open out.
-    `cap` ("58G", only `--profile pancake-iq3`, Linux): the .sh starts the server in a memory-capped systemd scope, as tools/pancake/capped.sh does;
-    None (every other setup) writes the script as always."""
+def write_run_script(model, cfg_path, port, open_browser=True):
+    """run-<model>.bat / .sh: the server with this config; `open_browser` False (#609: --no-browser) leaves --open out."""
     serve = [sys.executable, str(ROOT / "serve" / "server.py"), "--engine", "strata", "--config", str(cfg_path),
              "--port", str(port)] + (["--open"] if open_browser else [])
     home().mkdir(parents=True, exist_ok=True)           # #7012: the Terminal's install folder may not exist yet
@@ -9474,21 +9472,30 @@ def write_run_script(model, cfg_path, port, open_browser=True, cap=None):
         script.write_bytes(("@echo off\r\ntitle Strata " + model + "\r\ncd /d \"" + str(ROOT) + "\"\r\n" +
                             " ".join(f'"{x}"' for x in serve) + "\r\nif errorlevel 1 pause\r\n").encode("utf-8"))
         # bytes, not text: the \r\n is written here, and text mode on Windows would turn each one into \r\r\n (#1939)
-    elif cap:
-        script = home() / f"run-{model.lower()}.sh"
-        words = " ".join(f'"{x}"' for x in serve)
-        scope = " ".join(pancake_profile.scope_prefix(cap))
-        script.write_text("#!/bin/sh\n# profile pancake-iq3 (experimental): the server runs in a " + cap + " memory scope (needs >= 62 GB RAM)\n"
-                          "cd \"" + str(ROOT) + "\"\nif command -v systemd-run >/dev/null 2>&1; then\n  exec " + scope + " " + words + "\nfi\n"
-                          "echo \"pancake-iq3: systemd-run not found; the arena needs the " + cap + " cap, so it does not start without it. "
-                          "The command: " + scope + " <server command>; PANCAKE_IQ3_NOCAP=1 starts it uncapped\" >&2\n"
-                          "[ \"${PANCAKE_IQ3_NOCAP:-0}\" = 1 ] || exit 1\nexec " + words + "\n", encoding="utf-8")
-        script.chmod(0o755)
     else:
         script = home() / f"run-{model.lower()}.sh"
         script.write_text("#!/bin/sh\ncd \"" + str(ROOT) + "\"\nexec " + " ".join(f'"{x}"' for x in serve) + "\n",
                           encoding="utf-8")
         script.chmod(0o755)
+    return script
+
+
+def write_capped_run_script(model, cfg_path, port, open_browser, cap):
+    """run-<model>.sh for `--profile pancake-iq3` (Linux): the same server command as write_run_script, started in a memory-capped systemd scope
+    (`cap`, "58G"; the scope tools/pancake/capped.sh makes).  A separate function on purpose: write_run_script's signature is replaced by other
+    setups (sycl/setup_intel.py), so it stays as it was.  Without systemd-run the script does not start unless PANCAKE_IQ3_NOCAP=1."""
+    serve = [sys.executable, str(ROOT / "serve" / "server.py"), "--engine", "strata", "--config", str(cfg_path),
+             "--port", str(port)] + (["--open"] if open_browser else [])
+    home().mkdir(parents=True, exist_ok=True)
+    script = home() / f"run-{model.lower()}.sh"
+    words = " ".join(f'"{x}"' for x in serve)
+    scope = " ".join(pancake_profile.scope_prefix(cap))
+    script.write_text("#!/bin/sh\n# profile pancake-iq3 (experimental): the server runs in a " + cap + " memory scope (needs >= 62 GB RAM)\n"
+                      "cd \"" + str(ROOT) + "\"\nif command -v systemd-run >/dev/null 2>&1; then\n  exec " + scope + " " + words + "\nfi\n"
+                      "echo \"pancake-iq3: systemd-run not found; the arena needs the " + cap + " cap, so it does not start without it. "
+                      "The command: " + scope + " <server command>; PANCAKE_IQ3_NOCAP=1 starts it uncapped\" >&2\n"
+                      "[ \"${PANCAKE_IQ3_NOCAP:-0}\" = 1 ] || exit 1\nexec " + words + "\n", encoding="utf-8")
+    script.chmod(0o755)
     return script
 
 
@@ -12943,8 +12950,9 @@ def main() -> int:
     cfg, cfg_path, cal, args, ctx, kv, resident = (_built.cfg, _built.cfg_path, _built.cal, _built.args, _built.ctx, _built.kv, _built.resident)
     write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a),
                        after_carry=(lambda c: uma_cache_guard(c, model, gpu)) if gpu.get("uma") else None)
-    cap = None if WIN else pancake_profile.scope_cap(cfg)          # --profile pancake-iq3 only; every other setup calls it as always
-    script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False, *([cap] if cap else []))
+    cap = None if WIN else pancake_profile.scope_cap(cfg)          # --profile pancake-iq3 only; every other setup writes the script as always
+    script = (write_capped_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False, cap) if cap
+              else write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False))
     # offered only when someone answers: --yes installs and adopted earlier installs are not held up by it
     # P12: Skip is the default, as in the Terminal's first launch (T5): a person who presses Enter all the way does not wait 15-30 minutes
     if cal is None and not hip and not a.no_start and not a.yes and ask(TUNE_QUESTION.format(again=setup_command()), ["y", "n"], "n", a.yes, shown=TUNE_DEFAULT_SHOWN) == "y":
