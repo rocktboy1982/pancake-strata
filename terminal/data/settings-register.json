@@ -16949,6 +16949,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIP_VRAM_ELASTIC",
+   "backends": [
+    "cuda-hip",
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_cache.cpp",
+     "line": 409,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 9674,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/expert_cache",
+   "note": "off unless 1 (LEADS.md Part N N4, origin 3c72c6221; untested, ported into dev-port-b2): --vram-elastic on HIP, the segmented expert cache built on VmmRange (hipMem*). CUDA branch compiled on a 1660 Ti on the old line, never run. Test: expert_cache_segmented_vmmrange_test; specs 207/208.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIP_WMMA",
    "backends": [
     "cuda-hip",
@@ -17801,6 +17836,80 @@
    "status": "opt-in",
    "owner": "sycl/prefill",
    "note": "[auto] documented for users (docs/INTEL_INT8_EXPERTS.md:26)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IC_WARM_DEFER",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1148,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1192,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1741,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless a positive layer offset N (LEADS.md Part L L14, origin 3c72c6221; untested, ported into dev-port-b2): the IC_WARM side-stream reads of layer l + N's pre-doorbell weights during the deferral's late wait for layer l's CPU rows. Exact (reads only). Needs STRATA_IC_WARM_MB for the cap. Compile-only evidence; specs 203/204.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IC_WARM_MB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1149,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1154,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless a number of MiB (item 47, origin 269a06ed9; untested - T-018 PASS, n.s., OPEN-NO-DECISION - ported into dev-port-b2 only as the base of STRATA_IC_WARM_DEFER): the next layer's pre-doorbell weights read on a side stream during the fused CPU combine's wait to warm the Infinity Cache; reads only. Inert under STRATA_VERIFY_DEFER_CPU (see STRATA_IC_WARM_DEFER).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -46768,6 +46877,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_FA_HEAVY_FIRST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2008,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (LEADS.md Part L L8, origin 3c72c6221; untested, ported into dev-port-b2): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, exact (causal_order_test). Needs STRATA_Q36_FA=1. Specs 205/206.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_Q36_FIXED_SLOTS",
    "backends": [
     "cuda-hip"
@@ -61062,6 +61199,34 @@
    "status": "opt-in",
    "owner": "core/volta",
    "note": "override volta-forever shim detection on sm_70 (1 forces LAZY loading and 512-thread graph cap, 0 disables)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_VRAM_ELASTIC_VMMRANGE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_cache.cpp",
+     "line": 410,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/expert_cache",
+   "note": "off unless 1 (origin 3c72c6221; untested, ported into dev-port-b2): the test hook that selects the VmmRange segmented-cache backend on any build (used by expert_cache_segmented_vmmrange_test).",
    "retire_after": "",
    "retired_in": ""
   },
