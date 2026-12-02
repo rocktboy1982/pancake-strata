@@ -39096,6 +39096,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PA_KCVT",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+     "line": 2445,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "[reviewed] Opt-in, exact, default off (gfx11 matrix-core prompt attention, STRATA_HIP_WMMA=1): the K fragments convert int8 to f16 with the perm + magic-add trick of the expert kernel (one v_perm and one v_pk_add per two codes). Same bits as the original kernel (test hip_prompt_attn_wmma). Needs STRATA_PA_TRIM >= 2 and STRATA_PA_RPF on. Untested on the box.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PA_RPF",
    "backends": [
     "hip"
@@ -39228,6 +39261,39 @@
    "status": "opt-in",
    "owner": "kernels/cuda",
    "note": "[auto] documented for users (docs/DETAILS.md:1158)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PA_VFRAG",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+     "line": 2444,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "[reviewed] Opt-in, exact, default off (gfx11 matrix-core prompt attention, STRATA_HIP_WMMA=1): the P.V B fragments come from one dword read per cell and a register byte transpose instead of 16 byte reads, V scales as float4. Same bits as the original kernel (test hip_prompt_attn_wmma). Needs STRATA_PA_TRIM >= 2 and STRATA_PA_RPF on. Untested on the box.",
    "retire_after": "",
    "retired_in": ""
   },

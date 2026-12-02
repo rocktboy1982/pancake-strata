@@ -777,6 +777,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(hip_prompt_attn_wmma PRIVATE strata_kernels strata_hip_runtime)
     add_test(NAME hip_prompt_attn_wmma COMMAND hip_prompt_attn_wmma 32768 2048 3)
     set_tests_properties(hip_prompt_attn_wmma PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+    # the same under STRATA_PA_FAST=1 (SPLIT = false, the production kernel): gates the bit-identity of STRATA_PA_VFRAG / STRATA_PA_KCVT only
+    add_test(NAME hip_prompt_attn_wmma_fast COMMAND hip_prompt_attn_wmma 32768 2048 3)
+    set_tests_properties(hip_prompt_attn_wmma_fast PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 ENVIRONMENT "STRATA_PA_FAST=1")
     list(APPEND _strata_hip_tests hip_prompt_attn_wmma)
     # pancake: the BitDecoding-style decode attention on gfx11 matrix cores (STRATA_ATTN_WMMA; and its STRATA_ATTN_WMMA_ROWS
     # rows kernel, bit for bit against the one-row kernel) vs the FP32 kernel and FP64, int8 / q4_0 / K8V4 pools (GPU,

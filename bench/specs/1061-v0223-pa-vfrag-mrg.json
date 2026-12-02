@@ -1,0 +1,67 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "PROMPT ATTENTION FRAGMENT VARIANTS (prefill study 2026-12-02, branch dev-attn). prompt_attn_wmma_kernel<false,true,true,2> is 9.5% of a cold 64K read (36 launches x ~62 ms, ~750 GB/s of K/V gather, ~18 useful TFLOPS). STRATA_PA_VFRAG=1: the P.V B fragments from one dword LDS read per cell + a register byte transpose (perm + xor + one pk_add of -1152) instead of 16 ds_read_u8 + 16 cvt per fragment, and the V scales as float4 reads (VGPR 254 -> 222 and 5 -> 6 waves a SIMD in the gfx1100 compile, ds_load_i8 128 -> 0, v_cvt 415 -> 287). STRATA_PA_KCVT=1: the K fragments' int8 -> f16 through the perm + magic-add trick of native_h11p (v_cvt 415 -> 159). Both are EXACT: the output bits are the original kernel's (ctest hip_prompt_attn_wmma and hip_prompt_attn_wmma_fast compare by memcmp, ungated and gated), so lossy=false and the answer text must equal base. Arms: plus-vfrag, plus-kcvt, plus-vfrag-kcvt each vs base on long64k (the cold prompt tok/s; the kernel is only prompt prefill), base / base-late bracket drift. Judge the fast-regime rows only. Expected: kernel -10..-25% = 1..3% of the 64K read; 0 is plausible if the gather (global K/V loads) is the bound rather than the LDS / convert issue. Proof line prints once at the first launch: 'strata: the prompt attention fragment variants: STRATA_PA_VFRAG on|off, STRATA_PA_KCVT on|off'; an arm without it is INERT (the variants need STRATA_PA_TRIM >= 2 and STRATA_PA_RPF on, both the defaults, and the gfx11 matrix-core prompt attention, STRATA_HIP_WMMA=1, a gfx1100 default). Needs the merged dev build with this commit (env-mrg.sh). Written by the PC session, NOT RUN.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-vfrag": [
+   "strata: the prompt attention fragment variants: STRATA_PA_VFRAG on, STRATA_PA_KCVT off"
+  ],
+  "plus-kcvt": [
+   "strata: the prompt attention fragment variants: STRATA_PA_VFRAG off, STRATA_PA_KCVT on"
+  ],
+  "plus-vfrag-kcvt": [
+   "strata: the prompt attention fragment variants: STRATA_PA_VFRAG on, STRATA_PA_KCVT on"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT: not a result for it (build without this commit, or STRATA_PA_TRIM / STRATA_PA_RPF changed)",
+  "an arm whose answer text differs from base: the variants are meant to be bit-exact, stop and run ctest hip_prompt_attn_wmma first"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0"
+   }
+  },
+  "plus-vfrag": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_PA_VFRAG": "1"
+   }
+  },
+  "plus-kcvt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_PA_KCVT": "1"
+   }
+  },
+  "plus-vfrag-kcvt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_PA_VFRAG": "1",
+    "STRATA_PA_KCVT": "1"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0"
+   }
+  }
+ }
+}
