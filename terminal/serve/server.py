@@ -361,6 +361,7 @@ from serve import logit_bias as bias_api  # noqa: E402
 from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, TEST_LEDGER.md T-315)
 from serve import agent_loop  # noqa: E402
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
+from serve import knob_trial  # noqa: E402  (STRATA_KNOB_TRIAL=1: MOD_PLAN item 36, per-request knob trial; default off)
 from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, loop_guard_setting  # noqa: E402,F401
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
 from serve import lifeline  # noqa: E402
@@ -4435,6 +4436,9 @@ INKLING_REWRAP_BUDGET = 512
 INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the model's text turn (finish_prompt's, the empty-reply retry's)
 
 
+KNOB_TRIAL = knob_trial.from_env(os.environ)   # None unless STRATA_KNOB_TRIAL=1: then nothing below changes
+
+
 class Service(LoopGuardService):
     def __init__(self, engine: Engine, tokenizer, template: ChatTemplate, model_name: str = "qwen3.8-flash-next",
                  vision: Vision | None = None, sampling_defaults: dict | None = None,
@@ -6420,6 +6424,9 @@ class Service(LoopGuardService):
         img_keys, self.embeddings.keys = getattr(self.embeddings, "keys", None), None
         if emb and img_keys:
             sampling = {**(sampling or {}), "strata_img_keys": img_keys}   # #2228: sent beside the embeddings file
+        trial_arm = None
+        if KNOB_TRIAL is not None:                      # STRATA_KNOB_TRIAL=1 (opt-in): this request is a trial window
+            sampling, trial_arm = KNOB_TRIAL.assign(sampling)
         hy4_images = getattr(self.embeddings, "hy4", None)                 # Hy4-Flash: the picture files of this request (kept until drop_embeddings)
         if hy4_images:
             sampling = {**(sampling or {}), "strata_hy4_images": list(hy4_images)}
@@ -7231,6 +7238,8 @@ class Service(LoopGuardService):
                             el = now - st.get("started", now)
                             ft = st.get("first_token")
                             rate = answer_speed(last, n, now - ft if ft else None)
+                            if trial_arm is not None and finish in ("stop", "length", "tool_calls") and not cancel.is_set():
+                                KNOB_TRIAL.feed(trial_arm, n, rate, hit_rate)
                             hit_msg = f", expert cache {hit_rate*100:.1f}% hit" if hit_rate is not None else ""
                             if hit_msg and pcie_share:
                                 hit_msg += f" (+{pcie_share*100:.1f}% of the routed experts over PCIe)"

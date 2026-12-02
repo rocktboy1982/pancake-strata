@@ -13,6 +13,7 @@
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/core/verify.hpp"
 #include "strata/core/pending_cuda_error.hpp"
+#include "strata/program/fork_bugfix_rules.hpp"   // STRATA_CAPTURE_BEAT, STRATA_WINDOW_EVICT_LONG
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
@@ -3883,6 +3884,10 @@ bool Verifier::capture(int T, std::string& err) {
     std::fprintf(stderr, "strata verify: captured the %d-token window (upload %s, sync %s) in %.1f ms\n", T,
                  cudaGetErrorString(ue), cudaGetErrorString(us),
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cap_t0).count());
+    // STRATA_CAPTURE_BEAT=1 (opt-in; 0FL01/Strata d3a7502d): a graph that uploaded and synchronized is progress for the request
+    // watchdog (a first request captures every window size in turn).  Unset: no beat, as before.
+    static const bool capture_beat = strata::program::fork_fix_env("STRATA_CAPTURE_BEAT");
+    if (strata::program::capture_beats(capture_beat, ue == cudaSuccess, us == cudaSuccess)) progress_beat();
     // The upload only warms the graph; the first launch does it otherwise. A failed one (out of memory on a full card)
     // must not stay pending: the next kernel wrapper's cudaGetLastError would read it and end the engine (#3702).
     if (ue != cudaSuccess || us != cudaSuccess) {
@@ -5668,8 +5673,11 @@ bool Verifier::drop_window_graphs(int& dropped, std::string& err) {
 bool Verifier::evict_window_graph(int keep_t, bool& evicted, std::string& err) {
     evicted = false;
     if (no_window_eviction_ || keep_t < 1) return true;
-    bool have[strata::kernels::kWindowMaxT + 1] = {};
-    const int top = std::min<int>(max_t_, strata::kernels::kWindowMaxT);
+    // STRATA_WINDOW_EVICT_LONG=1 (opt-in; ElXreno/Strata c01bb2a4): the sizes past kWindowMaxT (--lookup-max-t, up to
+    // kVerifyLongT) are eviction candidates too.  Unset: kWindowMaxT, as before.
+    static const bool evict_long = strata::program::fork_fix_env("STRATA_WINDOW_EVICT_LONG");
+    bool have[strata::kernels::kVerifyLongT + 1] = {};
+    const int top = strata::program::window_evict_top(max_t_, strata::kernels::kWindowMaxT, strata::kernels::kVerifyLongT, evict_long);
     for (int t = 1; t <= top; ++t) have[t] = (ar_off_ ? exec_nr_[sel_long_][t] : exec_[sel_long_][t]) != nullptr;
     const int victim = strata::core::pick_window_victim(have, top, keep_t, prelaunched_);
     if (victim == 0) return true;
