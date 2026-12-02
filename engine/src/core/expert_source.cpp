@@ -1,6 +1,8 @@
 // src/core/expert_source.cpp - the adapter.  See the header for the three clauses of the contract.
 #include "strata/core/expert_source.hpp"
 #include "strata/core/miss_budget.hpp"   // STRATA_MISS_BUDGET
+#include "strata/core/resident_dup.hpp"   // STRATA_RESIDENT_DUP
+#include "strata/core/resident_commit.hpp"   // STRATA_RESIDENT_COMMIT_THREADS
 #include "strata/program/tier_miss_budget.hpp"   // (its STRATA_TIER_MISS_FILE table, read here only)
 #include "strata/program/lookahead_weights.hpp"   // STRATA_PRED_DUMP (the rpd2 trace writer; the LOOKAHEAD_WEIGHTS loader is not wired here)
 #include "strata/core/verify_ecap.hpp"
@@ -4501,11 +4503,74 @@ bool FileExpertSource::pin_cache_complement(
         stage_lent_bytes = bytes - before;
     }
 
+    // STRATA_RESIDENT_DUP (resident_dup.hpp, default off): the GPU-cached experts the adaptive tier is most likely to evict (the coldest by
+    // profile rank) get a slot in the copy too, so evicting one needs no copy back from its GPU slot and no commit memcpy: the swap is
+    // the one H2D copy of the arena mode (resident_stage_swaps sees `out` held in RAM and stages no exchange, as for a lend-region expert).
+    // The weights are read-only: the RAM slot of a GPU-cached expert is as valid as the slot's bytes.  Bounded by the RAM left after the
+    // copy: the request (a GiB value, `<n>n` experts, or `auto` = 8 GiB) cut to what is free less the reserve (4 GiB, at least the resident
+    // headroom; STRATA_RESIDENT_DUP_RESERVE_GIB), read again here, so a host with nothing to spare keeps today's copy.
+    int64_t dup_kept = 0;
+    uint64_t dup_taken = 0;
+    if (const strata::core::ResidentDupSpec dup = strata::core::parse_resident_dup(std::getenv("STRATA_RESIDENT_DUP")); dup.on) {
+        const char* sw = std::getenv("STRATA_RESIDENT_DUP");
+        uint64_t physical = 0, commit = std::numeric_limits<uint64_t>::max();
+        std::string dup_why;
+        const bool read_ok = available_memory_bytes(physical, &commit, &dup_why);
+#if defined(_WIN32)
+        const bool shared_segment = pin;   // the page-locked copy is charged to the WDDM shared segment: no extra bytes there
+#else
+        const bool shared_segment = false;
+#endif
+        if (!read_ok || shared_segment) {
+            std::fprintf(stderr, "FileExpertSource: resident dup (STRATA_RESIDENT_DUP=%s): none kept: %s\n", sw,
+                         shared_segment ? "a page-locked copy on Windows is charged to the GPU's shared segment" : dup_why.c_str());
+        } else {
+            uint64_t reserve = strata::core::kResidentDupReserve;
+            if (const char* r = std::getenv("STRATA_RESIDENT_DUP_RESERVE_GIB"); r != nullptr && std::atof(r) >= 0.0)
+                reserve = (uint64_t) (std::atof(r) * 1073741824.0);
+            reserve = std::max<uint64_t>(reserve, headroom_bytes);
+            const uint64_t available = std::min(physical, commit);
+            const uint64_t cap = strata::core::resident_dup_cap_bytes(dup, available, bytes, reserve);
+            std::vector<uint32_t> pos(offsets.size(), UINT32_MAX);
+            if (rank != nullptr)
+                for (size_t k = 0; k < rank->size(); ++k) {
+                    const auto& pr = (*rank)[k];
+                    if (pr.first < 0 || pr.second < 0 || pr.first >= n_layers_ || pr.second >= n_expert_) continue;
+                    const size_t i = (size_t) pr.first * (size_t) n_expert_ + (size_t) pr.second;
+                    if (pos[i] == UINT32_MAX && k < (size_t) UINT32_MAX) pos[i] = (uint32_t) k;
+                }
+            std::vector<strata::core::ResidentDupCandidate> cands;
+            cands.reserve(primary_gpu_pairs.size() + additional_gpu_pairs.size());
+            for (size_t i = 0; i < primary_gpu_pairs.size(); ++i) {
+                const auto& pr = primary_gpu_pairs[i];
+                const size_t idx = (size_t) pr.first * (size_t) n_expert_ + (size_t) pr.second;
+                if (idx < offsets.size() && offsets[idx] == kNoComplement) cands.push_back({idx, pos[idx], (int32_t) pair_slot[i]});
+            }
+            for (const auto& pr : additional_gpu_pairs) {   // another stage's cache: no slot number here, ranked by the profile alone
+                if (pr.first < 0 || pr.second < 0 || pr.first >= n_layers_ || pr.second >= n_expert_) continue;
+                const size_t idx = (size_t) pr.first * (size_t) n_expert_ + (size_t) pr.second;
+                if (offsets[idx] == kNoComplement) cands.push_back({idx, pos[idx], -1});
+            }
+            const uint64_t before = bytes;
+            dup_kept = strata::core::append_resident_dup(offsets, bytes, n_expert_, layer_blob_bytes_,
+                                                         strata::core::order_resident_dup(std::move(cands)), cap,
+                                                         dup.by_count ? dup.count : std::numeric_limits<uint64_t>::max(), dup_taken);
+            std::fprintf(stderr, "FileExpertSource: resident dup (STRATA_RESIDENT_DUP=%s): %lld GPU-cached experts (%.2f GiB) also kept in "
+                                 "RAM, the coldest by %s first; the copy grows %.2f -> %.2f GiB (spare after the copy %.2f GiB, reserve "
+                                 "%.2f GiB, room %.2f GiB); evicting them needs no copy back%s\n",
+                         sw, (long long) dup_kept, (double) dup_taken / 1073741824.0, rank != nullptr ? "profile rank" : "slot",
+                         (double) before / 1073741824.0, (double) bytes / 1073741824.0,
+                         (double) (available > before ? available - before : 0) / 1073741824.0, (double) reserve / 1073741824.0,
+                         (double) cap / 1073741824.0, dup_kept == 0 ? " (nothing fits: the copy is as without the switch)" : "");
+        }
+    }
+
     void* arena = nullptr;
     const uint8_t* host = nullptr;
     const uint8_t* device = nullptr;
     bool pinned_ok = false;
     bool paced = false;         ///< #1250: the pages are taken in steps and page-locked afterwards
+    bool thp_whole = false;
     uint64_t locked = 0;
     uint64_t partial_pin = 0;   ///< CS-T: a registered prefix of a locked arena
     uint64_t lock_off = 0;      ///< where the working-set lock starts (after the registered prefix)
@@ -4608,7 +4673,38 @@ bool FileExpertSource::pin_cache_complement(
                                  "nothing placed\n");
         }
 #endif
-        if (pin && !paced) {
+#if defined(__linux__)
+        if (pin && !paced && bytes > 0) {
+            std::string thp_note;
+            const strata::core::ThpRequest thp = strata::core::thp_request_for(bytes, thp_note);
+            constexpr size_t kHuge = 2u << 20;
+            const size_t len = (size_t) ((bytes + kHuge - 1) / kHuge * kHuge);
+            void* p = nullptr;
+            if (thp != strata::core::ThpRequest::Skip && posix_memalign(&p, kHuge, len) == 0) {
+                if (thp == strata::core::ThpRequest::Madvise) (void) madvise(p, len, MADV_HUGEPAGE);
+                void* alias = nullptr;
+                if (cudaHostRegister(p, (size_t) bytes, cudaHostRegisterMapped | cudaHostRegisterPortable) == cudaSuccess) {
+                    if (cudaHostGetDevicePointer(&alias, p, 0) == cudaSuccess && alias != nullptr) {
+                        arena = p;
+                        device = (const uint8_t*) alias;
+                        partial_pin = bytes;
+                        thp_whole = true;
+                        note = "registered 2 MiB-aligned memory, " + thp_note;
+                    } else {
+                        (void) cudaGetLastError();
+                        (void) cudaHostUnregister(p);
+                    }
+                } else {
+                    (void) cudaGetLastError();
+                }
+                if (arena == nullptr) std::free(p);
+            }
+            if (arena == nullptr && thp != strata::core::ThpRequest::Skip)
+                std::fprintf(stderr, "FileExpertSource: the huge-page resident copy was refused (%s); page-locked by the driver\n",
+                             thp_note.c_str());
+        }
+#endif
+        if (pin && !paced && arena == nullptr) {
             const cudaError_t allocated = cudaHostAlloc(&arena, (size_t) bytes,
                                                          cudaHostAllocMapped | cudaHostAllocPortable);
             if (allocated == cudaSuccess) {
@@ -4962,11 +5058,13 @@ bool FileExpertSource::pin_cache_complement(
     complement_pin_limit_ = pinned_ok ? bytes : partial_pin;
     complement_registered_ = !pinned_ok && partial_pin > 0;
     // a paced registration that covers the whole arena is as good as a cudaHostAlloc'd one
-    complement_partial_ = complement_registered_ && !(paced && partial_pin >= bytes);
+    complement_partial_ = complement_registered_ && !((paced || thp_whole) && partial_pin >= bytes);
     complement_locked_ = locked;
     complement_lock_off_ = lock_off;
     complement_lent_slots_ = lend ? n_slots - keep_from : budget_lent;   // a budget keeps its own tail of the region
     complement_lent_slots_ += stage_lent;   // and the split stages' regions: pairs the copy kept of them
+    dup_kept_ = dup_kept;                   // STRATA_RESIDENT_DUP
+    dup_bytes_ = dup_taken;
     complement_ready_ = true;
     std::fprintf(stderr, "FileExpertSource: %s cache complement ready: resident %.2f GiB, pinned %.2f GiB in %.0f s%s%s\n",
                  complement_pinned_ ? "mapped pinned" : pin ? "locked resident" : "pageable resident",
@@ -5137,9 +5235,30 @@ void FileExpertSource::fs_hold_staged(bool hold) {
         }
 }
 
+bool FileExpertSource::batch_commit_copies() {
+    static const int threads = strata::core::resident_commit_threads(std::getenv("STRATA_RESIDENT_COMMIT_THREADS"));
+    if (threads < 2 || staged_.empty() || exchange_storage_.active() || complement_host_ == nullptr) return false;
+    std::vector<strata::core::CommitCopy> copies;
+    copies.reserve(staged_.size());
+    for (const Exchange& x : staged_) {   // the serial loops' own test, per exchange
+        const uint8_t* src = override_.empty() ? nullptr : override_[x.out];
+        const uint64_t at = complement_offsets_[x.in];
+        if (src != nullptr && at != kNoComplement && at <= complement_bytes_ && x.bytes <= complement_bytes_ - at)
+            copies.push_back({(uint8_t*) complement_host_ + (size_t) at, src, (size_t) x.bytes});
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    strata::core::run_commit_copies(copies, threads);
+    static const bool say = std::getenv("STRATA_RESIDENT_COMMIT_LOG") != nullptr;
+    if (say)
+        std::fprintf(stderr, "FileExpertSource: batched commit: %zu copies, %.1f ms on %d threads\n", copies.size(),
+                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), threads);
+    return true;
+}
+
 int64_t FileExpertSource::commit_exchanges() {
     int64_t n = 0;
     fs_hold_staged(true);   // #2134: both experts' bytes move (in's place takes out's bytes, out leaves its buffer)
+    const bool batched = batch_commit_copies();   // STRATA_RESIDENT_COMMIT_THREADS: the bytes are in already
     for (const Exchange& x : staged_)
         if (!soft_in_.empty()) soft_in_[x.out] = SIZE_MAX;
     for (const Exchange& x : staged_) {
@@ -5157,7 +5276,7 @@ int64_t FileExpertSource::commit_exchanges() {
         const uint64_t at = complement_offsets_[x.in];
         if (src != nullptr && at != kNoComplement && at <= complement_bytes_ && x.bytes <= complement_bytes_ - at &&
             complement_host_ != nullptr) {
-            std::memcpy((uint8_t*) complement_host_ + (size_t) at, src, (size_t) x.bytes);
+            if (!batched) std::memcpy((uint8_t*) complement_host_ + (size_t) at, src, (size_t) x.bytes);
             if (detail::exchange_cache_complement(complement_offsets_, x.in, x.out)) ++n;
         }
         override_[x.out] = nullptr;
@@ -5358,6 +5477,7 @@ int FileExpertSource::tier_of(int64_t layer, int64_t expert) const {
 void FileExpertSource::commit_copies() {
     fs_hold_staged(true);   // #2134: held until commit_flip has pointed `out` at its new place
     if (exchange_storage_.active()) return;   // STRATA_EXCHANGE_ROTATE: ownership moves in commit_flip, nothing to copy
+    if (batch_commit_copies()) return;        // STRATA_RESIDENT_COMMIT_THREADS
     for (const Exchange& x : staged_) {
         const uint8_t* src = override_.empty() ? nullptr : override_[x.out];
         const uint64_t at = complement_offsets_[x.in];
