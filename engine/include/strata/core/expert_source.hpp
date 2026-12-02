@@ -466,6 +466,16 @@ struct GpuPlanSink {
     /// prompt, batch and pipelined window): off.  Verifier::run sets it around its own pool call only.
     int ecap = -1;
     int ecap_first = 1;
+    /// ECAP v2 (core/verify_ecap.hpp verify_ecap_drop_rows): the per-window-row cap list (the last value repeats; it
+    /// replaces `ecap` for every row), the window row of this group's local row 0, and the MTP draft probabilities
+    /// (conf[r]: window row r + 1) with the gate.  Defaults: the scalar rule, as before.  The pool acts when `ecap >= 0`
+    /// or a list or gate is set.
+    const int8_t* ecap_rows = nullptr;
+    int ecap_rows_n = 0;
+    int ecap_base = 0;
+    const float* ecap_conf = nullptr;
+    int ecap_conf_n = 0;
+    float ecap_minp = -1.0f;
     /// pancake STRATA_PCIE_OFF (verify.cpp set_pcie_off, opt-in): the window graphs have no PCIe path, so the pool never
     /// plans a PCIe group (counts[2] stays 0): a miss the PCIe share would have taken stays a CPU miss.  False: as upstream.
     bool no_pcie = false;

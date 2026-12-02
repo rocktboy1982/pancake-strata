@@ -1080,6 +1080,53 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
                                  "together): off\n", c);
         else
             ecap_ = c;
+        // ECAP v2: the per-row list and the confidence gate (opt-in, changes the output; MOD_PLAN section 6 item 21).  Not
+        // with the remote expert path, as the scalar cap (the peer / helper GPU is refused where the pool applies it).
+        ecap_rows_n_ = 0;
+        ecap_minp_ = -1.0f;
+        const char* rv = std::getenv("STRATA_VERIFY_ECAP_ROWS");
+        const int rn = strata::core::verify_ecap_rows_parse(rv, ecap_rows_);
+        const float mp = strata::core::verify_ecap_minp_parse(std::getenv("STRATA_VERIFY_ECAP_MINP"));
+        if (rn == -2)
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_ROWS=%s is not a list of up to %d caps in -1..63: off\n",
+                         rv, strata::core::kEcapRowsMax);
+        if (mp == -2.0f)
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_MINP is not a probability in (0, 1]: off\n");
+        if ((rn > 0 || mp > 0.0f) && remote_opt_ != nullptr)
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_ROWS/_MINP are not taken with --remote-expert-opt: off\n");
+        else {
+            if (rn > 0) ecap_rows_n_ = rn;
+            if (mp > 0.0f) ecap_minp_ = mp;
+        }
+        {   // STRATA_WINDOW_POLICY (opt-in, changes the output)
+            const char* wv = std::getenv("STRATA_WINDOW_POLICY");
+            const strata::spec::WindowPolicyCfg wc = strata::spec::window_policy_parse(wv);
+            wpol_ = strata::spec::WindowPolicy();
+            if (wc.n < 0)
+                std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY=%s is not N[,margin[,cap]] (N 1..64, margin "
+                                     "0..16, cap 0..63): off\n", wv);
+            else if (wc.n > 0 && remote_opt_ != nullptr)
+                std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY is not taken with --remote-expert-opt: off\n");
+            else if (wc.n > 0) {
+                wpol_ = strata::spec::WindowPolicy(wc);
+                std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY=%d,%d,%d (changes the output; MOD_PLAN section 6 "
+                                     "item 21): each decode window keeps ceil(mean accepted drafts of the last %d windows) "
+                                     "+ 1 + %d rows and caps the CPU experts of the later draft rows at %d each (the ECAP "
+                                     "row rule; replaces STRATA_VERIFY_ECAP and _ROWS; the first window keeps every row)\n",
+                             wc.n, wc.margin, wc.cap, wc.n, wc.margin, wc.cap);
+            }
+        }
+        if (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f) {
+            char list[96] = "";
+            size_t at = 0;
+            for (int i = 0; i < ecap_rows_n_ && at + 5 < sizeof(list); ++i)
+                at += (size_t) std::snprintf(list + at, sizeof(list) - at, "%s%d", i ? "," : "", (int) ecap_rows_[i]);
+            std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP v2 (changes the output): per-row caps [%s] (window row 1 "
+                                 "first, the last value repeats, -1 uncapped; %s), confidence gate %g (a draft row whose MTP "
+                                 "probability is below it gets cap 0; 0 = off).  Same windows as STRATA_VERIFY_ECAP\n",
+                         list, ecap_rows_n_ > 0 ? "replaces STRATA_VERIFY_ECAP" : "no list: the scalar cap",
+                         ecap_minp_ > 0.0f ? (double) ecap_minp_ : 0.0);
+        }
         if (ecap_ >= 0)
             std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP=%d (changes the output): in a decode window each draft row "
                                  "(rows 1..T-1, never row 0) reads at most %d CPU expert(s) that row 0 and the rows before it do "
@@ -4240,8 +4287,35 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         const int n = v != nullptr ? std::atoi(v) : 2;
         return n < 2 ? 2 : n;
     }();
-    const bool ecap_win = ecap_next_ && ecap_ >= 0 && T >= ecap_min_rows && head_sampling_;
+    static const int ecap_max_rows = [] {   // STRATA_VERIFY_ECAP_MAX_ROWS=N (ECAP v2, default off): only windows of N rows or fewer
+        const char* v = std::getenv("STRATA_VERIFY_ECAP_MAX_ROWS");
+        const int n = v != nullptr ? std::atoi(v) : 0;
+        return n < 2 ? 0 : n;
+    }();
+    const bool ecap_win = ecap_next_ && ecap() >= 0 && T >= ecap_min_rows && (ecap_max_rows == 0 || T <= ecap_max_rows) &&
+                          head_sampling_;
     ecap_next_ = false;
+    // STRATA_WINDOW_POLICY: this window's row list from the last windows' acceptance (observed at the end of the run)
+    wp_rows_n_ = 0;
+    if (ecap_win && wpol_.on()) {
+        wp_rows_n_ = wpol_.rows_list(T, wp_rows_, strata::core::kEcapRowsMax);
+        ++wp_windows_;
+        if (wp_rows_n_ > 1 || wp_rows_[0] >= 0) ++wp_capped_;
+        if ((wp_windows_ & 255) == 0)
+            std::fprintf(stderr, "strata verify: STRATA_WINDOW_POLICY: %lld windows decided, %lld with a cap\n",
+                         (long long) wp_windows_, (long long) wp_capped_);
+    }
+    // ECAP v2: take the MTP draft probabilities of this window (the board is cleared on every run); they count only when
+    // the board holds at least this window's draft count
+    ecap_conf_n_ = 0;
+    {
+        strata::core::EcapConfBoard& cb = strata::core::ecap_conf_board();
+        if (ecap_minp_ > 0.0f && cb.n >= T - 1 && T - 1 <= 8) {
+            for (int i = 0; i < T - 1; ++i) ecap_conf_[i] = cb.p[i];
+            ecap_conf_n_ = T - 1;
+        }
+        cb.n = 0;
+    }
     const bool measure = spec_measure_;
     // Clear this borrow and propagated stage borrows on every exit.
     struct ProposalBorrow {
@@ -4548,6 +4622,12 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         // synchronous, so the sink carries the cap for this call only and every other pool call sees -1
         sink_.ecap = ecap_win ? ecap_ : -1;
         sink_.ecap_first = tb == 0 ? 1 : 0;
+        sink_.ecap_rows = ecap_win && wp_rows_n_ > 0 ? wp_rows_ : (ecap_win && ecap_rows_n_ > 0 ? ecap_rows_ : nullptr);   // ECAP v2
+        sink_.ecap_rows_n = ecap_win ? (wp_rows_n_ > 0 ? wp_rows_n_ : ecap_rows_n_) : 0;
+        sink_.ecap_base = (int) tb;
+        sink_.ecap_conf = ecap_win && ecap_conf_n_ > 0 ? ecap_conf_ : nullptr;
+        sink_.ecap_conf_n = ecap_win ? ecap_conf_n_ : 0;
+        sink_.ecap_minp = ecap_win ? ecap_minp_ : -1.0f;
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW: this layer's split, if post(l) waits for it
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
@@ -4557,6 +4637,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
         sink_.ecap = -1;
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         sink_.weights = nullptr;
         sink_.partial = nullptr;
         if (remote_opt_) remote_opt_->end();
@@ -4722,6 +4803,11 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             }
     }
     for (int t = 0; t < T; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
+    if (ecap_win && wpol_.on()) {   // STRATA_WINDOW_POLICY: the accepted drafts of this window (the matching prefix)
+        int acc = 0;
+        while (acc < T - 1 && out[acc] == tokens[acc + 1]) ++acc;
+        wpol_.observe(acc);
+    }
     if (tap_file_ != nullptr && !batch_rec_) tap_write(T, tokens, pos0);
     note_nonfinite(T, nullptr);
     // STRATA_LOGITS_DUMP=<path> (debug tap, off by default): the window's logits as the sampler saw them, written
@@ -5957,6 +6043,7 @@ bool Verifier::run_slot_rows(const int* rows, int S, const int32_t* tokens, cons
         // the solo graph does. Reset both and supply this layer's routing weights.
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: a batch window's rows are every slot's committed row)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, l);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
@@ -6180,6 +6267,7 @@ int Verifier::batch_serve(PoolMultiFn pool, void* user) {
         set_plan_slot(0);
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: never in a batch window)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, lb_ + k);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
@@ -6598,6 +6686,7 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
         const int tb = gtb[grp], n = gte[grp] - gtb[grp];
         progress_at("verify window (pipelined): the CPU experts of layer", l);
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: no decode loop opts a pipelined window in)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW (as run)
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;

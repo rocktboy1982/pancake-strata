@@ -27,6 +27,8 @@
 #include "strata/core/flag_order.hpp"
 #include "strata/core/layer.hpp"
 #include "strata/core/session.hpp"
+#include "strata/core/verify_ecap.hpp"
+#include "strata/spec/window_policy.hpp"
 #include "strata/kernels/sampler.hpp"
 #include "strata/kernels/window_limits.hpp"
 #include "strata/kernels/verify_kernels.hpp"
@@ -209,7 +211,7 @@ public:
     /// prompt read, a batch or pipelined window) is never capped.
     void set_ecap_window(bool drafts) { ecap_next_ = drafts; if (next_) next_->set_ecap_window(drafts); }
     /// STRATA_VERIFY_ECAP as init took it: the cap per draft row, -1 off.
-    int ecap() const { return ecap_; }
+    int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || wpol_.on() ? 0 : -1); }
     /// pancake STRATA_LOOKAHEAD_GPU=1 (opt-in; TEST_LEDGER.md T-189 / T-192), the router lookahead on the GPU: in every
     /// window that publishes a doorbell, layer l + 1's router runs on layer l's MoE input (own scratch) BEFORE layer l's
     /// routing and writes each token's top-10 to `out + l * stride` (device pointer of mapped pinned memory,
@@ -617,6 +619,19 @@ private:
     // captured graphs do not change, so it costs no new capture
     int ecap_ = -1;                        ///< init: the cap per draft row, -1 off
     bool ecap_next_ = false;               ///< set_ecap_window: the next run's draft rows may be capped
+    // ECAP v2 (verify_ecap.hpp): STRATA_VERIFY_ECAP_ROWS=c1,c2,... (the cap per window row, the last value repeating) and
+    // STRATA_VERIFY_ECAP_MINP=<p> (a draft row whose MTP probability is below p gets cap 0), STRATA_VERIFY_ECAP_MAX_ROWS=N
+    int8_t ecap_rows_[strata::core::kEcapRowsMax] = {};
+    int ecap_rows_n_ = 0;                  ///< init: values in ecap_rows_, 0 off
+    float ecap_minp_ = -1.0f;              ///< init: the confidence gate, <= 0 off
+    float ecap_conf_[8] = {};              ///< this run's draft probabilities (the board, taken in run)
+    int ecap_conf_n_ = 0;
+    // STRATA_WINDOW_POLICY=N[,margin[,cap]] (spec/window_policy.hpp, MOD_PLAN section 6 item 21): the causal last-N-windows
+    // controller picks the ECAP row list of each window; it replaces the list and the scalar cap while on
+    strata::spec::WindowPolicy wpol_;
+    int8_t wp_rows_[strata::core::kEcapRowsMax] = {};   ///< this run's list from wpol_
+    int wp_rows_n_ = 0;
+    int64_t wp_windows_ = 0, wp_capped_ = 0;            ///< windows decided / windows with a cap
     int32_t* la_out_ = nullptr;            ///< pancake set_lookahead_out (null: off, nothing below is allocated)
     int64_t la_stride_ = 0;
     float *la_logits_ = nullptr, *la_w_ = nullptr;   ///< the lookahead router's scratch (carved by init only with la_out_)
