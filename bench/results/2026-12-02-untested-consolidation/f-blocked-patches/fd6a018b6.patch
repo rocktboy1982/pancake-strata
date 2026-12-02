@@ -1,0 +1,66 @@
+From fd6a018b60e67b1063904db9c384dbf827d2bb5f Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 23:11:38 +0200
+Subject: [PATCH] [Engine] FK-26 fill-stall grid: STRATA_FETCH_BLOCKS (opt-in)
+
+unimatrix099/Strata d0c8d6c3e2: the PCIe share's copy kernels launch N
+blocks (author: 96) instead of 384; an empty 384x256 launch costs 14-16 us
+on gfx1100. Grid-stride loops: the same bytes. Unset: 384. LEADS.md FK-26.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/kernels/cuda/verify_kernels.cu | 17 +++++++++++++++--
+ 2 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index d6b59b8ee..2bb151c05 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -740,6 +740,7 @@ STRATA_ENV("STRATA_SAMPLER_ONE_BLOCK", Speed, "sampling path (same note)")
+ STRATA_ENV("STRATA_EXPDEC_V2", Speed, "V2 grouped expert kernels (issue-first global loads, 24-bit scale products): each sum the replaced kernel's tree, bitwise (fork parity), timing only")
+ STRATA_ENV("STRATA_MMVQ_WAVE_ROWS", Speed, "per-shape rows per wave for native_mmvq_wave_kernel: each row's reduction order unchanged, bitwise the R = 1 launch (phoenixclyde 5a76830ebd), timing only")
+ STRATA_ENV("STRATA_SAMPLER_X8", Speed, "penalized greedy / one-block top-k rounds / multi-block argmax and top-probability scans load eight logits before their compares/adds in the same order: same pick, list and sum, timing only")
++STRATA_ENV("STRATA_FETCH_BLOCKS", Speed, "PCIe share copy kernels' block count (grid-stride loops: the same bytes), timing only (unimatrix099 d0c8d6c3e2)")
+ STRATA_ENV("STRATA_ROWS_ACC2", Speed, "AVX2 IQ row dots: two int32 accumulators a token for NT <= 2; integer sums, bitwise (Argon AVX2), timing only")
+ STRATA_ENV("STRATA_SLOTS_WARP", Speed, "native_mmvq slots launch: a warp per row pair where a row's blocks fit the first warp; same lanes' terms, zero partials and warp_sum, bitwise (RandoTeam 7b6e93d1e4), timing only")
+ STRATA_ENV("STRATA_SCAN_UNROLL", Speed, "greedy pick / top-probability scans load eight logits before their compares/adds in the same order: same pick and sum, timing only")
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index 90e4a73de..2360fedda 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -944,11 +944,24 @@ __global__ void force_token_kernel(int32_t* tok, const int32_t* force, int j) {
+ 
+ }  // namespace
+ 
++// STRATA_FETCH_BLOCKS=N (opt-in, bitwise; unimatrix099/Strata d0c8d6c3e2, LEADS.md FK-26): the PCIe share's copy kernels
++// (fetch_blobs, wait_fetch_blobs) launch N blocks instead of 48 x 8 = 384.  Author, 2x RX 7900 XTX: an empty 384 x 256
++// launch costs 14-16 us on gfx1100 (352 or fewer: 2.7-3.0 us) and the share is nearly always empty; 96 blocks decode +6%,
++// same text.  The kernels are grid-stride loops: the same bytes land for any N.  Unset / out of 1..1024: 384, as before.
++static unsigned fetch_grid_blocks() {
++    static const unsigned n = [] {
++        const char* v = std::getenv("STRATA_FETCH_BLOCKS");
++        const int x = v != nullptr ? std::atoi(v) : 0;
++        return x >= 1 && x <= 1024 ? (unsigned) x : 48u * 8u;
++    }();
++    return n;
++}
++
+ void fetch_blobs(const unsigned long long* src, const int32_t* n, uint8_t* dst, int64_t blob_bytes, int cap, void* stream,
+                  const unsigned long long* dst2) {
+     if (cap <= 0) return;
+     if (blob_bytes % 16 != 0) { std::fprintf(stderr, "fetch_blobs: blob size must be a multiple of 16\n"); std::exit(1); }
+-    fetch_blobs_kernel<<<48 * 8, 256, 0, (cudaStream_t) stream>>>(src, n, (uint4*) dst, (long long) (blob_bytes / 16), dst2);
++    fetch_blobs_kernel<<<fetch_grid_blocks(), 256, 0, (cudaStream_t) stream>>>(src, n, (uint4*) dst, (long long) (blob_bytes / 16), dst2);
+     check("fetch_blobs");
+ }
+ void fetch_blobs(const unsigned long long* src, const int32_t* n, uint8_t* dst, int64_t blob_bytes, int cap, void* stream) {
+@@ -2266,7 +2279,7 @@ void wait_fetch_blobs(const uint32_t* flag, uint32_t value, const unsigned long
+                       int64_t blob_bytes, int cap, void* stream, const unsigned long long* dst2) {
+     if (cap <= 0) { wait_flag_ge(flag, value, stream); return; }
+     if (blob_bytes % 16 != 0) { std::fprintf(stderr, "wait_fetch_blobs: blob size must be a multiple of 16\n"); std::exit(1); }
+-    wfr_wait_fetch_blobs_kernel<<<48 * 8, 256, 0, (cudaStream_t) stream>>>(flag, value, src, n, (uint4*) dst,
++    wfr_wait_fetch_blobs_kernel<<<fetch_grid_blocks(), 256, 0, (cudaStream_t) stream>>>(flag, value, src, n, (uint4*) dst,
+                                                                           (long long) (blob_bytes / 16), dst2);
+     check("wait_fetch_blobs");
+ }
