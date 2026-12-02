@@ -12,6 +12,7 @@
 #include "strata/core/device_hits_plan.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/core/verify.hpp"
+#include "strata/artifact/gguf_reader.hpp"
 #include "strata/core/pending_cuda_error.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
@@ -852,6 +853,10 @@ Verifier::~Verifier() {
     if (arena_) cudaFree(arena_);
     if (mk_counters_) cudaFree(mk_counters_);
     if (hcount_d_) cudaFree(hcount_d_);
+    if (warm_segs_) cudaFree(warm_segs_);
+    if (warm_) cudaStreamDestroy(warm_);
+    if (warm_fork_) cudaEventDestroy(warm_fork_);
+    if (warm_join_) cudaEventDestroy(warm_join_);
     void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
                      h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_dfin_, h_pflag_, h_ysum_, h_xflag_, h_xfell_};
     for (void* h : hosts)
@@ -1140,6 +1145,56 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
     if (!ok) { err = "verify: mapped staging allocation failed " + strata::core::pin_exhausted_hint(); return false; }
     if (h_mk_stall_ != nullptr) *h_mk_stall_ = 0u;
     if (g_megakernel() && mk_counters_ == nullptr) mk_counters_ = strata::kernels::mk_counters_alloc();
+    if (const char* wd = std::getenv("STRATA_IC_WARM_DEFER"); wd != nullptr && std::atoi(wd) > 0) {
+        const char* wm0 = std::getenv("STRATA_IC_WARM_MB");
+        static bool said_warm_defer = false;
+        if ((wm0 == nullptr || std::atoi(wm0) <= 0) && !said_warm_defer && (said_warm_defer = true))
+            std::fprintf(stderr, "strata verify: STRATA_IC_WARM_DEFER=%s ignored (it needs STRATA_IC_WARM_MB=<MiB per layer> for the cap)\n", wd);
+    }
+    if (const char* wm = std::getenv("STRATA_IC_WARM_MB"); wm != nullptr && std::atoi(wm) > 0 && warm_segs_ == nullptr) {
+        // item 47: per layer, the matrices its window reads before the doorbell (mixer projections, router), as the kernels
+        // read them (the native GGUF copy where there is one)
+        static const char* names[] = {"attn_qkv.weight", "attn_gate.weight", "ssm_out.weight", "ssm_alpha.weight",
+                                      "ssm_beta.weight", "attn_q.weight", "attn_k.weight", "attn_v.weight",
+                                      "attn_output.weight", "indexer.q_proj.weight", "ffn_gate_inp.weight"};
+        std::vector<strata::kernels::WarmSeg> segs;
+        warm_off_.assign((size_t) g.n_layers + 1, 0);
+        for (int64_t l = 0; l < g.n_layers; ++l) {
+            warm_off_[(size_t) l] = (int) segs.size();
+            const LayerView v(wt, l);
+            for (const char* nm : names) {
+                const WeightRef* w = v.get(nm);
+                if (w == nullptr) continue;
+                int be = 0, bb = 0;
+                if (w->native_data != nullptr && w->native_type >= 0 && strata::block_geometry((uint32_t) w->native_type, be, bb) && be > 0)
+                    segs.push_back({(unsigned long long) (uintptr_t) w->native_data,
+                                    (unsigned long long) (w->ne0 * w->ne1 / be * bb)});
+                else if (w->data != nullptr)
+                    segs.push_back({(unsigned long long) (uintptr_t) w->data, (unsigned long long) w->bytes});
+            }
+        }
+        warm_off_[(size_t) g.n_layers] = (int) segs.size();
+        warm_cap_ = (unsigned long long) std::atoi(wm) << 20;
+        if (segs.empty() || cudaMalloc((void**) &warm_segs_, segs.size() * sizeof(segs[0])) != cudaSuccess ||
+            cudaMemcpy(warm_segs_, segs.data(), segs.size() * sizeof(segs[0]), cudaMemcpyHostToDevice) != cudaSuccess ||
+            cudaStreamCreateWithFlags(&warm_, cudaStreamNonBlocking) != cudaSuccess ||
+            cudaEventCreateWithFlags(&warm_fork_, cudaEventDisableTiming) != cudaSuccess ||
+            cudaEventCreateWithFlags(&warm_join_, cudaEventDisableTiming) != cudaSuccess) {
+            std::fprintf(stderr, "strata verify: STRATA_IC_WARM_MB: setup failed, off\n");
+            if (warm_segs_) cudaFree(warm_segs_);
+            warm_segs_ = nullptr;
+        } else {
+            uint64_t tot = 0;
+            for (const auto& sg : segs) tot += sg.bytes;
+            std::fprintf(stderr, "strata verify: STRATA_IC_WARM_MB=%d: the next layer's pre-doorbell weights (%.1f MiB per layer "
+                                 "on average) read during the CPU wait (item 47)\n", std::atoi(wm),
+                         (double) tot / (double) g.n_layers / 1048576.0);
+            if (const char* wd = std::getenv("STRATA_IC_WARM_DEFER"); wd != nullptr && std::atoi(wd) > 0)
+                std::fprintf(stderr, "strata verify: STRATA_IC_WARM_DEFER=%d: also in the deferral's late wait (layer l + %d's weights while "
+                                     "layer l's CPU rows are awaited; acts only where STRATA_VERIFY_DEFER_CPU does) (LEADS.md L14)\n",
+                             std::atoi(wd), std::atoi(wd));
+        }
+    }
     // DFlash2 taps: set_taps (the drafter) or STRATA_TAP_FILE (the research dump); off, and nothing is allocated or captured, otherwise
     const char* tap_path = std::getenv("STRATA_TAP_FILE");
     if (tap_path != nullptr && tap_path[0] == '\0') tap_path = nullptr;
@@ -1678,6 +1733,24 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
     // from the default by more than its own run-to-run noise has a wrong copy or wrong arithmetic; it does not exercise the host
     // computing layer dl while the GPU runs layer dl+1)
     auto late_add = [&](int64_t dl, int grp) {
+        // STRATA_IC_WARM_DEFER=N (LEADS.md Part L L14, opt-in, exact; needs STRATA_IC_WARM_MB for the cap): STRATA_IC_WARM_MB forks its
+        // reads only beside the fused CPU combine's wait, which STRATA_VERIFY_DEFER_CPU turns off, so on the preset it never ran.  Here the
+        // fork sits at the deferral's own wait: while this late add waits for layer dl's CPU rows, the side stream reads layer dl + N's
+        // pre-doorbell weights (mixer projections, router) into the Infinity Cache, and the stream rejoins after the add (graph capture needs
+        // the join).  Reads only: the same bits.  N = 1 re-reads what layer dl + 1's mixer has just used, N = 2 the layer after it.
+        static const int g_warm_defer = [] { const char* v = std::getenv("STRATA_IC_WARM_DEFER"); return v != nullptr ? std::atoi(v) : 0; }();
+        bool warm_late = false;
+        if (g_warm_defer > 0 && warm_segs_ != nullptr && grp == 0 && dl + g_warm_defer < le_ && !prof_on_ &&
+            cudaEventRecord(warm_fork_, cs) == cudaSuccess && cudaStreamWaitEvent(warm_, warm_fork_, 0) == cudaSuccess) {
+            const size_t wl = (size_t) (dl + g_warm_defer);
+            strata::kernels::ic_warm(warm_segs_ + warm_off_[wl], warm_off_[wl + 1] - warm_off_[wl], warm_cap_, warm_);
+            cudaEventRecord(warm_join_, warm_);
+            warm_late = true;
+            static bool said_warm_late = false;
+            if (!said_warm_late && (said_warm_late = true))
+                std::fprintf(stderr, "strata verify: STRATA_IC_WARM_DEFER: layer %lld's pre-doorbell weights read on a side stream during the "
+                                     "late wait for layer %lld's CPU rows (LEADS.md L14)\n", (long long) wl, (long long) dl);
+        }
         const int tb = tb_[grp], n = te_[grp] - tb_[grp];
         const uint32_t ring_d = (uint32_t) ((dl - lb_) * G + grp + 1);
         const int32_t* pl = plan_ + (size_t) grp * (size_t) (plan_i32_ + 16);   // layer dl's plan (the next layer's is copied later)
@@ -1695,6 +1768,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                        (int) dl, cs);
         if (defer_finite_) copy_i32_from_mapped(m_dfin_, def_fin_, strata::core::defer_fold::kFinWords, cs);   // publish the record
 #endif
+        if (warm_late) cudaStreamWaitEvent(cs, warm_join_, 0);   // L14: the side branch rejoins
     };
     // Programmatic dependent launch (pdl.hpp; sm_90+, opt-in: STRATA_DF_PDL=1): the window's quantizations and dense
     // projections may start while the kernel before them finishes, loading their weights before they wait for its
@@ -3295,6 +3369,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
         strata::dispatch::notef("combine layer: kind %ld (0 per-token, 1 multi, 2 multi+hits, 3 multi+hits gated)", (long) (sg_gated_[grp] ? 3 : hits_in_combine ? 2 : (dec_batch && n > 1 && native_moe_combine_enabled()) ? 1 : 0));
 #if !defined(STRATA_GPU_METAL)
+        // item 47: while the combine below waits for the CPU, warm_ reads layer l+1's pre-doorbell weights (joined after it)
+        const bool warm_now = warm_segs_ != nullptr && grp == 0 && l + 1 < le_ && !ar_on() && !xr_on(n) && cfuse_on(n) &&
+                              cudaEventRecord(warm_fork_, cs) == cudaSuccess && cudaStreamWaitEvent(warm_, warm_fork_, 0) == cudaSuccess;
+        if (warm_now) {
+            strata::kernels::ic_warm(warm_segs_ + warm_off_[(size_t) (l + 1)], warm_off_[(size_t) (l + 2)] - warm_off_[(size_t) (l + 1)],
+                                     warm_cap_, warm_);
+            cudaEventRecord(warm_join_, warm_);
+        }
         if (!ar_on() && xr_on(n)) {   // STRATA_CPU_REDUCE_MISS: the GPU's rows in order, then the host's sum of the CPU rows, then the shared expert
             try {
                 native_moe_combine_multi_cpu_sum(m_ymiss_ + (size_t) tb * K * N, m_ysum_ + (size_t) tb * N, hit_out, p_dst, p_counts + 1, w_ + tb * K,
@@ -3308,6 +3390,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                              shared_ + tb * N, sg_gated_[grp] ? sh_g_ + tb : nullptr, bo_ + tb * N, N, n, cs,
                                              g_wait_fuse ? m_flag_ : nullptr, ring);   // (STRATA_WAIT_FUSE: the CPU-share wait inside)
             } catch (const std::exception& e) { err = "verify combine: " + std::string(e.what()); return false; }
+            if (warm_now) cudaStreamWaitEvent(cs, warm_join_, 0);   // item 47: the branch rejoins (graph capture needs it)
         } else
 #endif
         if (sg_gated_[grp]) {   // STRATA_LFUSE: the shared expert's gate was not applied: the combine applies it (all rows are hits)

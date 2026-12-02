@@ -202,6 +202,20 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
   endforeach()
   target_link_libraries(fold_merge_test PRIVATE Threads::Threads)
   set_tests_properties(fold_merge_test PROPERTIES TIMEOUT 120)
+  # MOD_PLAN F12: STRATA_IQ_SIGN_FAST's sign step (iq_signs.hpp) vs llama.cpp's __vcmpne4/__vsub4 form, CUDA semantics and the HIP emulation,
+  # every codebook word x every one-bit-per-byte sign word (host only, no GPU)
+  add_executable(iq_sign_fast_test tests/core/iq_sign_fast_test.cpp)
+  target_include_directories(iq_sign_fast_test PRIVATE include third_party/ggml)
+  add_test(NAME iq_sign_fast_test COMMAND iq_sign_fast_test)
+  # LEADS.md Part L L3 / L4: Q2_0 -> int4 exact, IQ2_XS -> odd int4 levels (error measured), the iu4 tile loop with the expert gather
+  # (STRATA_PF_IU4 host side), synthetic, header only
+  add_executable(int4_iq2_test src/kernels/cpu/int4_iq2_test.cpp)
+  target_include_directories(int4_iq2_test PRIVATE include third_party/ggml)
+  add_test(NAME int4_iq2_test COMMAND int4_iq2_test)
+  # LEADS.md Part L L8: the causal block order (bijection + dispatcher model) of STRATA_Q36_FA_HEAVY_FIRST, synthetic, header only
+  add_executable(causal_order_test src/kernels/cpu/causal_order_test.cpp)
+  target_include_directories(causal_order_test PRIVATE include)
+  add_test(NAME causal_order_test COMMAND causal_order_test)
   # MOD_PLAN 86 / T-595: STRATA_PSI_SHED (PSI parsing, the cgroup path, the switches, the loader guard on fixture files, no GPU)
   add_executable(mem_pressure_test tests/platform/mem_pressure_test.cpp src/platform/mem_pressure.cpp)
   target_include_directories(mem_pressure_test PRIVATE include)
