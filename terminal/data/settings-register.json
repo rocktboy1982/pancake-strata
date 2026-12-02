@@ -8678,6 +8678,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ENV_DUMP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/env_dump.hpp",
+     "line": 33,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ESIMD_DBG",
    "backends": [
     "sycl"
@@ -10264,6 +10297,111 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_FORK_FIX_TEST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 64,
+     "backend": "cuda-hip",
+     "fn": "fork_fix_env"
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 66,
+     "backend": "cuda-hip",
+     "fn": "fork_fix_env"
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 68,
+     "backend": "cuda-hip",
+     "fn": "fork_fix_env"
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 70,
+     "backend": "cuda-hip",
+     "fn": "fork_fix_env"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 63
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 65
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 67
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 69
+    },
+    {
+     "file": "engine/src/program/fork_bugfix_rules_test.cpp",
+     "line": 71
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_FREE_SETTLE_MS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/free_settle.hpp",
+     "line": 72,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_FS_ADMIT",
    "backends": [
     "cuda-hip"
@@ -11555,6 +11693,39 @@
    "status": "research",
    "owner": "prefill",
    "note": "[reviewed] Warp recurrence is the measured-fast Volta path; chunk variant opt-in; arch tuning switch. [src comment v100/gdn-chunk]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_GDN_SNAP_IN_CHUNK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/prefill/gdn_snap.hpp",
+     "line": 21,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
    "retire_after": "",
    "retired_in": ""
   },
@@ -45772,6 +45943,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_EXPERTS_USED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 1410,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_Q36_FIXED_SLOTS",
    "backends": [
     "cuda-hip"
@@ -50900,6 +51104,39 @@
    "status": "research",
    "owner": "core",
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SESSION_KEEP_ROOT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/conversation_file.cpp",
+     "line": 1222,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "",
+   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
    "retire_after": "",
    "retired_in": ""
   },
