@@ -33,6 +33,8 @@ Sources: `docs/HOW_IT_WORKS.md`, `docs/DETAILS.md`, `MOD_PLAN.md` section 10, `e
 
 **Prompt.** The prompt is cut at turn boundaries and read in chunks (auto up to 32768 tokens); next-layer experts stream over PCIe into a ring while attention runs; GEMMs use hipBLASLt (upstream's gfx1100 table); 64 tokens or fewer use decode windows (`--short-read`).
 
+**Measured bounds (5950X, 7900 XT; dev ledger T-1986, T-1987).** DRAM read tops out at 48.0 GB/s (94% of 51.2), PCIe H2D at 28.4 GB/s; while the CPU pool streams and expert copies run, CPU reads lose 29-34% and copies 40-46% (host DRAM is shared); in decode the GPU is busy only about 52% of the wall, the idle time sits mostly between windows (CPU-expert wait, sync).
+
 **Decode.** Each step is a **verify window**: row 0 is the last committed token (always kept); rows 1..T-1 are draft tokens, committed only if the drafts before them are accepted. Drafts come from the MTP head, DFlash2 (8 rows) or prompt lookup. The GPU runs routers, dense layers and VRAM-hit experts while the CPU pool computes missed experts; the results combine and the agreeing prefix is committed. Lossy switches act on draft rows: ECAP drops CPU experts only a draft row needs; deferral lets CPU rows join half a layer late.
 
 **Adaptive tier.** Routing statistics move experts into VRAM: a learned start profile, `--adapt-swaps` per round, `ADAPT_KMISS`, `ADAPT_SWAPS_AUTO`, `PROMPT_TAIL` (the last prompt chunk counts as usage).
@@ -213,7 +215,7 @@ Reading (dev ledger T-1982 / T-1983): with ECAP, edit +95% cold and +33% warm, s
 
 - Box (RX 7900 XT, ROCm 10.0): HIP gfx1100 build rc=0 and `ctest` 402 of 404 on `origin/positives` (`b22caf3a4`; dev ledger T-1973);
   the two failures are known: `native_grouped_parity` (T-1185) and `ple_parity` (environment).
-- Architecture review 2026-12-02 (analysis, no box run; dev ledger T-1984): edit is at its CPU-free bound; the "33 GB/s CPU bound" was measured on the Ryzen 7 5700G, not on this 5950X; the bandwidth kit and a decode census are queued, not run (T-1985).
+- Architecture review 2026-12-02 (dev ledger T-1984 analysis, T-1986 bandwidth kit, T-1987 decode census): edit is at its CPU-free bound; the old "33 GB/s CPU bound" was the Ryzen 7 5700G, the 5950X measures 48.0 GB/s DRAM read (94% of 51.2) and PCIe 28.4 GB/s; the GPU is busy about 52% of the decode wall, so the limit is CPU pool efficiency and sync, not DRAM or GPU kernels (raw files not archived yet).
 - Never run on a GPU on this base: the switches marked "not measured"; loop guard and grammar beyond host tests; the 5-rep final of `positives` against stock with gates (pending; single runs in section 4b); the ECAP gates on `positives` itself (they ran on the consolidated build `1d6c0aeec`).
 
 ## 6. Build, run, test
