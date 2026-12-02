@@ -68,6 +68,7 @@ from urllib.parse import parse_qs, urlsplit, unquote
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))   # run as a script (run-<model>.bat) as well as a module
+from serve.domain_classify import DOMAIN_NAME, classify_domain, domain_profiles_on  # noqa: F401  (group E3: STRATA_DOMAIN_PROFILES, opt-in)
 from serve.server_parts.anthropic_api import (  # noqa: F401  (moved unchanged, file split)
     anthropic_collect,
 )
@@ -360,10 +361,12 @@ from serve import launch_identity  # noqa: E402
 from serve import logit_bias as bias_api  # noqa: E402
 from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, TEST_LEDGER.md T-315)
 from serve import agent_loop  # noqa: E402
+from serve import context_dedup  # noqa: E402  (group E3: ported from ContextPilot, Apache-2.0; lossy opt-in, default off)
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
 from serve.server_parts.loop_guard_api import LOOP_STOP_NOTE, LoopGuardService, loop_guard_setting  # noqa: E402,F401
 from serve.server_parts.loop_guard_api import THINK_GRACE, budget_grace, budget_grace_setting, think_boundary  # noqa: E402,F401
 from serve import lifeline  # noqa: E402
+from serve.prompt_normalize import normalize_prompt_newlines, prompt_nl_normalize_enabled  # noqa: E402
 from serve import prefill_warm  # noqa: E402  (STRATA_PREFILL_TYPING, opt-in; LEADS.md Part Q1)
 from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
 from serve import responses as responses_api  # noqa: E402
@@ -475,6 +478,12 @@ try:
 except ValueError:
     ADMIT_SHORT_FIRST = 0
 ADMIT_MAX_WAIT_S = _timeout_env("STRATA_ADMIT_MAX_WAIT_S", 30.0) or 0.0
+# STRATA_ADMIT_CACHE_AWARE=1 (--batch, opt-in, exact: only the order changes, never what is read; group E3): ContextPilot's cache-aware
+# scheduling (Edinburgh, MLSys 2026; SGLang's longest-prefix-match).  New requests waiting for the control lines are
+# ordered by the tokens they still have to READ - the prompt minus the longest start a free slot already holds - instead
+# of arrival; with STRATA_ADMIT_SHORT_FIRST also set, "short" counts those uncached tokens.  A request that waited
+# STRATA_ADMIT_MAX_WAIT_S goes first whatever its cost.  Solo serving (no --batch) has no admission queue: no effect.
+ADMIT_CACHE_AWARE = os.environ.get("STRATA_ADMIT_CACHE_AWARE", "").strip().lower() in ("1", "on", "true", "yes")
 
 
 VISION_READY_S = _timeout_env("STRATA_VISION_READY_S", 300.0)
@@ -1411,7 +1420,60 @@ class StrataEngine:
         with self._exclusive_control():
             return self._vram(reserve_mib, timeout, device)
 
-    def _vram(self, reserve_mib: int | None, timeout: float = 120.0, device: int | None = None) -> dict:
+    # ---- LEADS.md B74, sleep in place (opt-in: --idle-sleep / "idle_sleep_s"; basalt 64167ba73, jesdga95/basalt).  The
+    # engine's SLEEP gives its expert cache's VRAM back (every expert stays in RAM), then the driver suspends the rest
+    # of the process's GPU state (serve/suspend.py: CUDA's process checkpoint, Linux + NVIDIA only); the next request's
+    # wake restores it and WAKE refills the cache.  Never used unless the server is started with --idle-sleep.
+    asleep = False                   # its GPU state suspended by the driver
+    restore_s = 0.0                  # the driver's part of the last wake
+    _sleep_lock = threading.RLock()  # sleep, wake and close never overlap
+
+    def can_sleep(self) -> bool:
+        from serve import suspend
+        return suspend.available()
+
+    def sleep(self, ram_check=None, timeout: float = 120.0) -> dict:
+        """SLEEP, then the driver's suspend.  `ram_check()`, asked once the cache is down, says why the rest would not
+        fit in RAM (None: it fits).  Caller holds the service FIFO and the control lines.  ValueError: not asleep (the
+        engine is as it was)."""
+        from serve import suspend
+        with self._sleep_lock:
+            out = self._vram_command("SLEEP", timeout)
+            why = ram_check() if ram_check is not None else None
+            if why is None:
+                why = suspend.suspend(self.proc.pid)
+            if why is not None:
+                self._vram_command("WAKE", timeout)
+                raise ValueError(why)
+            self.asleep = True
+            return out
+
+    def wake(self, timeout: float = 120.0) -> dict:
+        """The driver puts the GPU state back, then WAKE refills the expert cache from RAM.  EngineDied when it cannot
+        come back (the engine is ended, so the next request starts it again)."""
+        from serve import suspend
+        with self._sleep_lock:
+            t = time.time()
+            why = suspend.resume(self.proc.pid)
+            self.restore_s = time.time() - t
+            self.asleep = False
+            if why is None:
+                try:
+                    return self._vram_command("WAKE", timeout)
+                except ValueError as e:              # its cache could not come back: start it again
+                    why = str(e)
+            try:
+                self.close()
+            except EngineStuck:
+                pass
+            raise EngineDied(why)
+
+    def _vram_command(self, command: str, timeout: float) -> dict:
+        """Send a VRAM, SLEEP or WAKE line and read the engine's VRAM answer (the VRAM path, `_vram`)."""
+        return self._vram(None, timeout, None, command=command)
+
+    def _vram(self, reserve_mib: int | None, timeout: float = 120.0, device: int | None = None,
+              command: str | None = None) -> dict:
         """#533: `VRAM <reserve_mib>` between requests (the caller holds the service's FIFO): the engine shrinks its
         expert cache until that much VRAM is free, or grows it back when more is free; None: back to the reserve it
         started with.  -> the engine's figures (expert_slots, expert_cache_mib, vram_free_mib, ...); raises ValueError
@@ -1420,24 +1482,25 @@ class StrataEngine:
             raise EngineDied("the engine is not running")
         if device is not None and reserve_mib is None:   # per-GPU (#533): a device only makes sense with an explicit reserve.
             raise ValueError("VRAM with a device needs an explicit reserve_mib")
-        cmd = "VRAM" + ("" if reserve_mib is None else f" {int(reserve_mib)}" + (f" {int(device)}" if device is not None else ""))
+        cmd = command or ("VRAM" + ("" if reserve_mib is None else f" {int(reserve_mib)}" + (f" {int(device)}" if device is not None else "")))
+        what = cmd.split()[0]                            # VRAM, or SLEEP / WAKE (B74, --idle-sleep): the same path
         try:                                             # a pipe that is gone (or a close() on another thread) is the engine ending, not a 500
             with (getattr(self, "wlock", None) or contextlib.nullcontext()):
                 self.proc.stdin.write(cmd + "\n")
                 self.proc.stdin.flush()
         except (OSError, ValueError, AttributeError):
-            raise EngineDied("the engine ended before the VRAM command") from None
+            raise EngineDied(f"the engine ended before the {what} command") from None
         deadline = time.time() + timeout
         while True:
             try:
                 line = self.lines.get(timeout=max(0.1, deadline - time.time()))
             except queue.Empty:
-                raise EngineDied("the engine did not answer the VRAM command") from None
+                raise EngineDied(f"the engine did not answer the {what} command") from None
             if line is None:
                 raise EngineDied("the engine ended")
             line = line.strip()
             if line.startswith("ERR"):
-                raise ValueError(line[4:].strip() or "the engine refused the VRAM command")
+                raise ValueError(line[4:].strip() or f"the engine refused the {what} command")
             if line.startswith("VRAM "):
                 out = {}
                 for kv in line.split()[1:]:
@@ -1457,7 +1520,7 @@ class StrataEngine:
                 self.info["vram"] = out
                 return out
             if time.time() > deadline:
-                raise EngineDied("the engine did not answer the VRAM command")
+                raise EngineDied(f"the engine did not answer the {what} command")
 
     def pen_from_key(self, orig_len: int, prompt_len: int) -> str:
         """` pen_from=N` for a leg that continues a request (prompt + what it generated): where the reply began, Strata's penalty window start. The all-cards split engine
@@ -1566,6 +1629,11 @@ class StrataEngine:
         if isinstance(ik, list) and ik and all(isinstance(k, str) and k and all(c in "0123456789abcdef" for c in k)
                                                for k in ik):
             keys += " img_keys=" + ",".join(ik)
+        # MOD_PLAN 11 item 4 (group E3): the request's kind for the engine's expert-tier seed (STRATA_DOMAIN_PROFILES; classify_domain).
+        # Engines without it skip the key (unknown keys are skipped); absent = as before.
+        dom = sampling.get("strata_domain")
+        if isinstance(dom, str) and DOMAIN_NAME.match(dom):
+            keys += f" domain={dom}"
         # "strata_prefix" (resolved by Service.resolve_prefix to {"tokens": N}): the first N prompt tokens are a shared
         # prefix - the engine pins the checkpoint there.  Absent or unresolved = as before.
         prefix = sampling.get("strata_prefix")
@@ -1974,11 +2042,11 @@ class StrataEngine:
                     raise EngineDied("the engine stopped while this request waited; it was not sent")
                 with self.slot_cv:
                     turn = after_epoch is None or self.ctl_epoch > after_epoch or self.waiting <= 1
-                    if turn and new and ADMIT_SHORT_FIRST > 0:
+                    if turn and new and self._admit_ordered():
                         turn = self._admit_next() is entry
                 left = deadline - time.monotonic() if deadline is not None else 0.5
                 if turn and left > 0 and self.ctl.acquire(timeout=min(0.5, left)):
-                    if new and ADMIT_SHORT_FIRST > 0:
+                    if new and self._admit_ordered():
                         with self.slot_cv:              # a shorter one came while this one waited in acquire()
                             first = self._admit_next() is entry
                         if not first:
@@ -1999,7 +2067,7 @@ class StrataEngine:
                         # notification sent in between is gone.  Read it again under the lock and only wait when this
                         # request still has to.
                         eligible = after_epoch is None or self.ctl_epoch > after_epoch or self.waiting <= 1
-                        if eligible and new and ADMIT_SHORT_FIRST > 0:
+                        if eligible and new and self._admit_ordered():
                             eligible = self._admit_next() is entry
                         if not eligible or not self.alive():
                             self.slot_cv.wait(timeout=min(0.5, max(0, left)))
@@ -2014,7 +2082,7 @@ class StrataEngine:
                 self.waiting = max(0, self.waiting - 1)
                 if entry in self.wait_lens:
                     self.wait_lens.remove(entry)
-                if (previous_waiting > 1 and self.waiting <= 1) or (new and ADMIT_SHORT_FIRST > 0):
+                if (previous_waiting > 1 and self.waiting <= 1) or (new and self._admit_ordered()):
                     # a waiter that leaves (cancelled, closed) can make another one the next in turn: tell it
                     self.slot_cv.notify_all()
         with self.slot_cv:
@@ -2086,8 +2154,44 @@ class StrataEngine:
         ordered = [e for e in self.wait_lens if len(e) > 2 and e[2]]
         if not ordered:
             return None
+        if ADMIT_CACHE_AWARE:
+            def key(e):
+                waited = now - e[1] >= ADMIT_MAX_WAIT_S
+                cost = e[0] - self._cached_prefix(e[3] if len(e) > 3 else None)
+                if ADMIT_SHORT_FIRST > 0:
+                    return (0 if cost <= ADMIT_SHORT_FIRST or waited else 1, 0, e[1])
+                return (0 if waited else 1, 0 if waited else cost, e[1])
+            return min(ordered, key=key)
         return min(ordered, key=lambda e: (0 if e[0] <= ADMIT_SHORT_FIRST or now - e[1] >= ADMIT_MAX_WAIT_S else 1,
                                            e[1]))
+
+    @staticmethod
+    def _admit_ordered() -> bool:
+        """New requests are admitted in an order of their own (STRATA_ADMIT_SHORT_FIRST / STRATA_ADMIT_CACHE_AWARE)."""
+        return ADMIT_SHORT_FIRST > 0 or ADMIT_CACHE_AWARE
+
+    def _cached_prefix(self, prompt) -> int:
+        """STRATA_ADMIT_CACHE_AWARE (the caller holds slot_cv): the longest start of `prompt` a free slot holds (0 when
+        the prompt is unknown).  An estimate for ordering only - the engine's own source search decides what it reuses."""
+        if not prompt:
+            return 0
+        best = 0
+        held = getattr(self, "slot_held", None) or []
+        busy = getattr(self, "slot_busy", None) or []
+        for b, h in enumerate(held):
+            if not h or (b < len(busy) and busy[b]):
+                continue
+            lo, hi = 0, min(len(h), len(prompt))
+            if hi <= best:
+                continue
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if h[:mid] == prompt[:mid]:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            best = max(best, lo)
+        return best
 
     SOLO_AGAIN_MAX = 2      # how often a request left alone in a slot goes back to the solo path
     SOLO_AGAIN_MIN_LEFT = 32  # ... only with at least this many tokens still allowed (max_tokens)
@@ -3193,6 +3297,11 @@ class StrataEngine:
         EngineStuck when it still runs after all three."""
         if self.proc is None:
             return
+        with self._sleep_lock:                       # B74 (--idle-sleep): a sleep in progress ends first, and a
+            if self.asleep:                          # sleeping engine gets its GPU state back first (QUIT runs GPU calls)
+                self.asleep = False
+                from serve import suspend
+                suspend.resume(self.proc.pid)
         try:
             if self.proc.poll() is None:
                 try:
@@ -4353,6 +4462,24 @@ def hip_env_guard(env: dict, cfg: dict) -> list[str]:
     return said
 
 
+def budget_by_effort_setting(value) -> dict:
+    """The config's "reasoning_budget_by_effort": {level: whole number of thinking tokens >= 0 (0: no cap)}.  Levels
+    are the words clients send (low, medium, high, xhigh, max ...); Service.reasoning_budget maps them onto the
+    template's levels when a request arrives (the family's table is chosen after the config is read)."""
+    if not isinstance(value, dict):
+        raise SystemExit("[strata] config \"reasoning_budget_by_effort\" must be an object such as "
+                         "{\"low\": 2048, \"medium\": 8192, \"high\": 0}, not " + repr(value))
+    out = {}
+    for k, v in value.items():
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        if not isinstance(k, str) or not k.strip() or isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise SystemExit(f"[strata] config \"reasoning_budget_by_effort\": {k!r}: {v!r} - expected a level name "
+                             "and a whole number of tokens >= 0 (0: no cap)")
+        out[k.strip().lower()] = v
+    return out
+
+
 def igpu_split_warning(cfg: dict, archs: dict[int, str] | None = None) -> str | None:
     """A plain line when the layers are split over built-in Radeon graphics AND a card with memory of its own.  A recommendation, not a
     refusal: the split runs as asked.  The iGPU's memory is the RAM, it usually draws the desktop, and compute on it can freeze the screen."""
@@ -4516,6 +4643,10 @@ class Service(LoopGuardService):
         self.turn_log_lock = threading.Lock()
         self.agent_loop = agent_loop.Settings()          # A38 (STRATA_AGENT_COUNTERS=1): counters in the turn log
         self.agent_loop_counts = {"counted": 0}
+        # ContextPilot's block dedup (serve/context_dedup.py; LOSSY opt-in: STRATA_CONTEXT_DEDUP=1 / "context_dedup": true, or a request's
+        # "context_dedup": true|false) and what it saved since the start (group E3)
+        self.context_dedup = False
+        self.context_dedup_counts = {"requests": 0, "blocks": 0, "results": 0, "chars_saved": 0}
         self.history = collections.deque(maxlen=500)    # the last finished requests, newest last (GET /metrics)
         # the traffic-class profile (serve/class_profile.py; LEADS.md Part X X14, TwoAnts ab6e6edfe8, MIT): STRATA_CLASS_POLICY 1/2 - every GEN
         # line carries the family's class, the engine refuses to park dead classes (and at 2 also sacrifices them first); the classes
@@ -4565,10 +4696,12 @@ class Service(LoopGuardService):
         self.reasoning_loop_recovery = False
         self.reasoning_budget_configured = False         # the config named reasoning_budget_tokens (0 included): no family default
         self.reasoning_budget_tokens = 0                 # #123: the config's default thinking budget (0: none)
+        self.reasoning_budget_by_effort = {}             # group E3 (opt-in): {level: budget} for requests without a budget of their own
         self.reasoning_budget_grace = 0                  # Maya #613 (opt-in): the budget closes at a sentence's or line's end, this many tokens at most later
         self.repeat_stop_tokens = REPEAT_STOP_TOKENS     # #606: one token this many times in a row ends a reply (0: off)
         self.init_loop_guard(THINK_END)                  # serve/loop_guard.py (server_parts/loop_guard_api.py)
         self.anthropic_think_unasked = True               # #278: "anthropic_thinking": "on_request" -> False
+        self.canonical_tools = False                      # Speedy 2bc7a7e06f71: config "canonical_tools": true sorts tools (names, keys) for rendering only
         self.undeclared_tool_calls = "text"               # #4622: config "undeclared_tool_calls": "call" hands a call of an undeclared name to the client
         self.tool_call_recovery = True                    # default on (0.2.8): tool calls in forms next to the template's; config "tool_call_recovery": false turns it off
         # (a): a reply to a request with tools that ends in tool-call markup that is no call is written again once (default
@@ -4938,6 +5071,16 @@ class Service(LoopGuardService):
             if value is None:                            # a null does not hide the other names
                 value = req.get(alias)
         from_client = value is not None
+        if value is None and self.reasoning_budget_by_effort:
+            # group E3 (pancake): a cap per thinking level (s1, arXiv 2501.19393: a hard cap with the model's own close keeps the
+            # answer and cuts the long tails), so a "low" agent turn stops thinking sooner than an "xhigh" one
+            from serve.frontend import EFFORT
+            level = self.request_effort(req)
+            if level is not None:
+                for name, tokens in self.reasoning_budget_by_effort.items():
+                    if EFFORT.get(name) == level:
+                        value = tokens               # 0: this level has no cap (the global budget does not apply)
+                        break
         if value is None:
             value = self.reasoning_budget_tokens
             if not value and not self.reasoning_budget_configured and getattr(self, "inkling", False):
@@ -5201,6 +5344,8 @@ class Service(LoopGuardService):
     def ensure_loaded(self):
         """Start the engine if it is not running (unloaded, or it died - issue #27), after the before_load hook and
         the free-VRAM check.  The caller holds self.fifo."""
+        if getattr(self.engine, "asleep", False) is True:   # B74 (--idle-sleep): a sleeping engine wakes first
+            self._wake()
         if self.loaded() and not self._vision_down():
             return
         hook_failed = None
@@ -5347,7 +5492,7 @@ class Service(LoopGuardService):
         """POST /load and every generation request: start the engine now if it is unloaded (raises GpuBusy)."""
         # a request is on its way: the idle thread must not unload between this and the request's own start
         self.last_request_at = time.time()
-        if self.loaded() and not self._vision_down():
+        if self.loaded() and not self._vision_down() and getattr(self.engine, "asleep", False) is not True:
             return
         trace = getattr(self.request_trace, "record", None)
         waiting = time.perf_counter()
@@ -5422,6 +5567,8 @@ class Service(LoopGuardService):
                     return "busy"
             if idle_for is not None and time.time() - (self.last_request_at or self.started_at) < idle_for:
                 return "busy"
+            if getattr(self.engine, "asleep", False) is True:   # B74: its GPU state back before it is ended
+                self._wake()
             self.engine.unload()
             if self.vision is not None and hasattr(self.vision, "unload"):
                 self.vision.unload()
@@ -5444,6 +5591,112 @@ class Service(LoopGuardService):
                     self.unload(idle_for=self.idle_unload_s)
                 except EngineStuck as e:                # tried again at the next turn; the thread keeps running
                     print(f"[strata] idle unload: {e}", flush=True)
+        threading.Thread(target=loop, daemon=True).start()
+
+    # ---- LEADS.md B74, sleep in place (opt-in: --idle-sleep SECONDS / "idle_sleep_s"; basalt 64167ba73, jesdga95/basalt,
+    # Jesus Gulfo).  After that long without requests the engine gives its expert cache's VRAM back (SLEEP) and the
+    # driver suspends the rest of its GPU state (serve/suspend.py); its process, RAM copy, conversations and learned
+    # placement stay, and the next request wakes it.  Needs the engine's segmented cache (--vram-elastic) and the CUDA
+    # driver's process checkpoint (Linux + NVIDIA): elsewhere the server says so once and stays awake.  0: off.
+    idle_sleep_s = 0
+    SLEEP_RAM_MARGIN_MIB = 8192                          # RAM left free once the GPU state is in host memory
+
+    def _wake(self):
+        """Wake a sleeping engine (caller holds fifo); a failed wake ends it, and the next start loads it again."""
+        t = time.time()
+        try:
+            self.engine.wake()
+        except (ValueError, EngineDied) as e:
+            print(f"[strata] warning: waking the model failed ({e}); loading it again", flush=True)
+            return
+        print(f"[strata] model awake in {time.time() - t:.1f} s (driver restore {self.engine.restore_s:.1f} s)",
+              flush=True)
+
+    def sleep(self, idle_for: float | None = None) -> str:
+        """Put the engine to sleep between requests: "asleep", "not loaded", "busy", "no ram" or "unsupported"."""
+        if not hasattr(self.engine, "sleep") or not self.engine.can_sleep():
+            return "unsupported"
+        if not self.fifo.acquire(blocking=False):
+            return "busy"
+        ctl = getattr(self.engine, "ctl", None) if getattr(self.engine, "batch", 0) else None
+        if ctl is not None and not ctl.acquire(blocking=False):
+            self.fifo.release()
+            return "busy"
+        if ctl is not None:
+            self.engine._ctl_held = True
+        try:
+            if not self.engine.alive():
+                return "not loaded"
+            if getattr(self.engine, "asleep", False) is True:
+                return "asleep"
+            with self.status_lock:
+                if self.status.get("busy") or self.status.get("queued"):
+                    return "busy"
+            if idle_for is not None and time.time() - (self.last_request_at or self.started_at) < idle_for:
+                return "busy"
+            t = time.time()
+            try:
+                self.engine.sleep(ram_check=self._sleep_fits)
+            except ValueError as e:
+                print(f"[strata] warning: the model stays awake ({e})", flush=True)
+                return "no ram" if "RAM" in str(e) else "unsupported"
+            print(f"[strata] model asleep{f' after {idle_for:.0f} s idle' if idle_for else ''} in {time.time() - t:.1f} s: "
+                  "its VRAM is free, the next request wakes it", flush=True)
+            return "asleep"
+        finally:
+            if ctl is not None:
+                self.engine._ctl_held = False
+                ctl.release()
+            self.fifo.release()
+
+    def _sleep_fits(self) -> str | None:
+        """Whether the GPU memory still in use fits in RAM with the margin left; None if so, else why not."""
+        used = 0
+        try:
+            from serve.telemetry import gpu_reader
+            for i in getattr(self, "gpu_indices", None) or [int(getattr(self, "gpu_index", 0) or 0)]:
+                g = gpu_reader(int(i))
+                m = g.read().get("mem_used") if g.ok() else None
+                if m is None:
+                    used = None
+                    break
+                used += int(m) >> 20
+        except Exception:
+            used = None
+        avail = None
+        try:
+            with open("/proc/meminfo", encoding="ascii") as f:
+                for line in f:
+                    if line.startswith("MemAvailable:"):
+                        avail = int(line.split()[1]) >> 10
+                        break
+        except (OSError, ValueError, IndexError):
+            pass
+        if avail is None:
+            return "RAM unreadable"
+        if used is not None and avail - used < self.SLEEP_RAM_MARGIN_MIB:
+            return f"RAM: {avail} MiB free, {used} MiB of GPU state to hold and {self.SLEEP_RAM_MARGIN_MIB} MiB to keep"
+        return None
+
+    def start_idle_sleep(self):
+        if not self.idle_sleep_s or not hasattr(self.engine, "sleep"):
+            return
+        if not self.engine.can_sleep():
+            print("[strata] warning: idle sleep is not available here (the driver cannot suspend a process: Linux with "
+                  "an NVIDIA card only); use idle_unload", flush=True)
+            return
+        print(f"[strata] the model sleeps after {self.idle_sleep_s:g} s without requests", flush=True)
+
+        def loop():
+            while True:
+                time.sleep(max(1.0, min(30.0, self.idle_sleep_s / 4)))
+                try:
+                    if self.sleep(idle_for=self.idle_sleep_s) == "unsupported":
+                        print("[strata] idle sleep: off for this run (the engine or the driver refused it; see above)",
+                              flush=True)
+                        return
+                except (EngineDied, EngineStuck) as e:  # the next request starts it again
+                    print(f"[strata] warning: idle sleep failed ({e})", flush=True)
         threading.Thread(target=loop, daemon=True).start()
 
     def set_shared(self, defaults) -> dict:
@@ -5639,6 +5892,8 @@ class Service(LoopGuardService):
             state = "generating"
         elif not self.loaded():
             state = "unloaded"
+        elif getattr(self.engine, "asleep", False) is True:   # B74 (--idle-sleep)
+            state = "asleep"
         else:
             state = "idle"
         live = {"state": state, "queued": s.get("queued", 0), "phase": s.get("phase") if s.get("busy") else None,
@@ -5684,6 +5939,7 @@ class Service(LoopGuardService):
         with self.status_lock:
             guard = self.loop_guard_view()               # (what the loop guard did since start)
             agent_view = dict(self.agent_loop_counts, **self.agent_loop._asdict()) if self.agent_loop.active else None
+            dedup_view = dict(self.context_dedup_counts, on=True) if self.context_dedup else None   # group E3: only when STRATA_CONTEXT_DEDUP is on
         out = {"engine": engine, "live": live, "classes": self.class_profile.snapshot()
                if self.class_profile is not None else None,
                "requests": hist[::-1][:None if all_requests else 12],
@@ -5693,6 +5949,8 @@ class Service(LoopGuardService):
                tel["static"], "history": tel["history"], "time": now}
         if agent_view is not None:                       # A38: only when STRATA_AGENT_COUNTERS is on
             out["agent_loop"] = agent_view
+        if dedup_view is not None:                       # group E3: only when STRATA_CONTEXT_DEDUP is on
+            out["context_dedup"] = dedup_view
         return out
 
     def prometheus(self) -> str:
@@ -5800,6 +6058,12 @@ class Service(LoopGuardService):
                         "total_gib": scaled(hw.get("ram_total"), 2 ** 30, 1)} if hw.get("ram_total") else None}}
 
     def render_prompt(self, messages, tools, kwargs) -> str:
+        """The template rendered; with STRATA_PROMPT_NL_NORMALIZE=1 (opt-in, LEADS.md Part P L2, hipfire prompt_normalize)
+        every run of 3 or more newlines is rendered as 2 (serve/prompt_normalize.py).  Unset: `_render_prompt_raw`."""
+        text = self._render_prompt_raw(messages, tools, kwargs)
+        return normalize_prompt_newlines(text) if prompt_nl_normalize_enabled() else text
+
+    def _render_prompt_raw(self, messages, tools, kwargs) -> str:
         """The template rendered.  #458: with `effort_end`, a request with a non-default effort (low, medium or no
         thinking) is rendered as a default one up to the answer - the same prompt start, so the conversation cache
         keeps it - and its effort follows in a short system turn right before the answer (thinking off: the template's
@@ -5820,7 +6084,13 @@ class Service(LoopGuardService):
             return inkling_dialect.finish_prompt(rendered + tail, has_tools=bool(tools), thinking=on)
         effort = kwargs.get("reasoning_effort")
         off = kwargs.get("enable_thinking") is False
-        if not self.effort_end or (not off and effort in (None, "", "xhigh", "high")):
+        # STRATA_TRAILING_REMINDER=1 (opt-in; Ben1078 8b90ab8077): a reminder-only LAST user message goes into the
+        # trailing system turn instead, so the engine checkpoints the conversation in front of it.  Unset: None here,
+        # and everything below runs as before.
+        reminder = _trailing_reminder(messages) if self.effort_end else None
+        if reminder is not None:
+            messages = messages[:-1]
+        if not self.effort_end or (reminder is None and not off and effort in (None, "", "xhigh", "high")):
             return self.template.render(messages, tools=tools, **kwargs)
         base = {k: v for k, v in kwargs.items() if k not in ("reasoning_effort", "enable_thinking")}
         history = self.template.render(messages, tools=tools, add_generation_prompt=False, **base)
@@ -5828,7 +6098,15 @@ class Service(LoopGuardService):
         mine = self.template.render(messages, tools=tools, add_generation_prompt=False, **kwargs)
         if not full.startswith(mine):                  # a template this cannot take apart: rendered as asked
             return full
-        tail = "" if off else EFFORT_TURN.format(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
+        if reminder is None:
+            tail = "" if off else EFFORT_TURN.format(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
+            return history + tail + full[len(mine):]
+        texts = [reminder]
+        if not off and effort not in (None, "", "xhigh", "high"):
+            texts.append(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
+        tail = EFFORT_TURN.format("\n\n".join(texts))
+        if not texts[1:] and not off:
+            history = mine                             # default effort: the history exactly as a default request renders
         return history + tail + full[len(mine):]
 
     def encode_prompt(self, messages, tools, kwargs, store: bool = True) -> list[int]:
@@ -5837,6 +6115,8 @@ class Service(LoopGuardService):
         A control token's text (<|im_start|>, <|im_end|>, <|endoftext|>, ...) inside a message is text as well: only
         the control tokens the template writes are control tokens.  `store=False` (a token count) reuses the kept
         prompts without adding or replacing one."""
+        if getattr(self, "canonical_tools", False):   # opt-in (Speedy 2bc7a7e06f71): tools in a stable order
+            tools = canonical_tools(tools)
         marked, marked_tools, changed = mark_think_literals(messages, tools, self.literals)
         prompt = self.render_prompt(marked, marked_tools, kwargs)
         req_tl.mark("rendered")
@@ -5909,6 +6189,28 @@ class Service(LoopGuardService):
             self.prompts.forget(ids)
 
 
+    # ---------------------------------------------------------------- ContextPilot block dedup (serve/context_dedup.py)
+    def _dedup_on(self, req) -> bool:
+        own = (req or {}).get("context_dedup") if isinstance(req, dict) else None
+        return own if isinstance(own, bool) else bool(self.context_dedup)
+
+    def _deduped(self, messages, req, count: bool = True):
+        """The messages with blocks repeated from earlier in the request replaced by references (LOSSY, opt-in; off:
+        the same list, untouched)."""
+        if not self._dedup_on(req):
+            return messages
+        out, res = context_dedup.dedup_messages(messages)
+        if count and (res.blocks_deduped or res.results_deduped):
+            with self.status_lock:
+                c = self.context_dedup_counts
+                c["requests"] += 1
+                c["blocks"] += res.blocks_deduped
+                c["results"] += res.results_deduped
+                c["chars_saved"] += res.chars_saved
+            print(f"[strata] context dedup: {res.blocks_deduped} block(s), {res.results_deduped} whole tool result(s) "
+                  f"replaced, {res.chars_saved:,} characters fewer", flush=True)
+        return out
+
     def prepare(self, messages, tools, kwargs, max_new=None, force=None, req=None, cancel=None):
         """-> (ids, thinking, max_new). An unset or non-positive max_new (some clients send -1) means "unlimited":
         the rest of the context.  `force` (forced_call): without thinking the reply starts with it, so it ends the
@@ -5940,6 +6242,7 @@ class Service(LoopGuardService):
         if guarded:                                      # the loop guard across turns (Maya's prepare)
             messages, blocked, looping, asked = self._guarded_messages(messages)
             messages, behaviour = self._behaviour(asked, messages)
+        messages = self._deduped(messages, req)           # ContextPilot block dedup (lossy opt-in; after the loop guard read them; group E3)
         fetched = self._note_unreadable_tool_images(messages, cancel)
         ids = encoded_ids = self.encode_prompt(messages, tools, kwargs)
         if isinstance(req, dict):                        # (the request is also the sampling dict _run reads)
@@ -6140,6 +6443,8 @@ class Service(LoopGuardService):
                 n = req["strata_prefix"].get("tokens", 0)
                 n = (n // chunk) * chunk if chunk > 0 else 0
                 req["strata_prefix"] = {"tokens": n} if n > 0 else {}
+        if req is not None and domain_profiles_on() and "strata_domain" not in req:   # MOD_PLAN 11 item 4 (group E3, classify_domain)
+            req["strata_domain"] = classify_domain(messages, tools)
         if self.inkling:                       # the thinking level decides (a forced call skips the thinking)
             word, level = inkling_dialect.effort_of(kwargs)
             if isinstance(req, dict):
@@ -6181,7 +6486,8 @@ class Service(LoopGuardService):
 
         def head_ids(msgs):
             """The ids the rendered `msgs` start with (a message's trailing marker cut at PREFIX_END when it is there)."""
-            marked, marked_tools, changed = mark_think_literals(msgs, tools, self.literals)
+            marked, marked_tools, changed = mark_think_literals(
+                msgs, canonical_tools(tools) if getattr(self, "canonical_tools", False) else tools, self.literals)
             effort = kwargs.get("reasoning_effort")
             off = kwargs.get("enable_thinking") is False        # render_prompt's rule for #458's effort_end
             kw = ({k: v for k, v in kwargs.items() if k not in ("reasoning_effort", "enable_thinking")}
@@ -9344,6 +9650,7 @@ def make_handler(svc: Service):
             messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked)
             stop_strings(req)                                 # the same 400 as the request itself would get
             check_request_sampling(req)                       # ... likewise a sampling field of the wrong type
+            messages = svc._deduped(messages, req, count=False)   # the prompt the request itself would read (group E3)
             self._json(200, {"input_tokens": len(svc.encode_prompt(messages, tools, kw, store=False))})
 
         def _anthropic(self, req):
@@ -9982,6 +10289,59 @@ def thinking_level_line(config_effort: str | None, inkling: bool) -> str | None:
     return None
 
 
+def _trailing_reminder(messages):
+    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
+    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
+    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
+    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
+    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
+    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
+        return None
+    last = messages[-1]
+    if not isinstance(last, dict) or last.get("role") != "user":
+        return None
+    c = last.get("content")
+    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
+        c = "".join(x.get("text") or "" for x in c)
+    if not isinstance(c, str) or "<system-reminder>" not in c:
+        return None
+    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
+        return None
+    return c.strip()
+
+
+def _sorted_keys(x):
+    """`x` with every dict's keys in sorted order, recursively (lists keep their order)."""
+    if isinstance(x, dict):
+        return {k: _sorted_keys(x[k]) for k in sorted(x, key=str)}
+    if isinstance(x, list):
+        return [_sorted_keys(v) for v in x]
+    return x
+
+
+def canonical_tools(tools):
+    """Config "canonical_tools" (ported from DevDock-AI/Speedy 2bc7a7e06f71; LEADS.md): the tools as the template
+    renders them: sorted by function name (stable) and each tool's keys sorted recursively, so the same set of tools
+    renders byte-identically whatever order or key order a client sends; the prompt then keeps its cached start.  Only
+    order changes; the parser keeps the request's tools."""
+    if not tools:
+        return tools
+
+    def name(t):
+        f = t.get("function") if isinstance(t, dict) and isinstance(t.get("function"), dict) else t
+        n = f.get("name") if isinstance(f, dict) else None
+        return n if isinstance(n, str) else ""
+    return [_sorted_keys(t) for t in sorted(tools, key=name)]
+
+
+def canonical_tools_setting(cfg: dict) -> bool:
+    """The config's "canonical_tools" (true/false); without it, the environment's STRATA_CANONICAL_TOOLS=1.  Off
+    unless one of them asks (Speedy 2bc7a7e06f71)."""
+    if "canonical_tools" in cfg:
+        return cfg.get("canonical_tools") is True
+    return os.environ.get("STRATA_CANONICAL_TOOLS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> int:
     try:                                               # files made by a run as administrator still belong to the user
         from strata_control import private_files as _pf
@@ -10065,6 +10425,11 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
                     help="unload the model after this many seconds without requests, so other programs (games, other "
                          "model servers) can use the VRAM; the next request loads it again (also \"idle_unload_s\" "
                          "in the config; default: never)")
+    ap.add_argument("--idle-sleep", type=float, default=None, metavar="SECONDS",
+                    help="put the model to sleep after this many seconds without requests: its VRAM is freed, its RAM "
+                         "copy, conversations and learned expert placement stay, and the next request wakes it (also "
+                         "\"idle_sleep_s\" in the config; default: never).  Needs --vram-elastic and the CUDA driver's "
+                         "process checkpoint (Linux, NVIDIA); elsewhere the model stays awake")
     ap.add_argument("--min-free-vram-mib", type=int, default=None,
                     help="load an unloaded model only when this much VRAM is free, else answer 503 (also "
                          "\"min_free_vram_mib\" in the config; default: always load)")
@@ -10283,6 +10648,13 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         igpu_line = igpu_split_warning(cfg)
         if igpu_line:
             print(igpu_line, flush=True)
+        try:
+            from serve.iommu_check import note as iommu_note        # A53 (group E3): a log line only, nothing is changed; STRATA_IOMMU_CHECK=1
+            iommu_line = iommu_note()
+        except Exception:                                            # a start-up note must never stop a start
+            iommu_line = None
+        if iommu_line:
+            print(iommu_line, flush=True)
         if layer_split_of(cfg):
             try:
                 split = layer_split_value(cfg)          # #644: before the (minutes-long) start
@@ -10431,6 +10803,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         print(line, flush=True)
     svc.codex_thread_titles = cfg.get("codex_thread_titles") is True    # #923: opt-in, off by default
     svc.codex_compaction_cache = cfg.get("codex_compaction_cache") is True   # #924: opt-in, off by default
+    svc.canonical_tools = canonical_tools_setting(cfg)  # Speedy 2bc7a7e06f71, opt-in: tools rendered in a canonical order
     try:
         svc.set_aliases(cfg.get("aliases"))             # #297: other names the model answers to
     except ValueError as e:
@@ -10488,6 +10861,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
               + ("" if svc.api_key or "*" not in svc.cors_origins else
                  " - WARNING: any web page may use the model (no API key)"), flush=True)
     svc.idle_unload_s = a.idle_unload if a.idle_unload is not None else float(cfg.get("idle_unload_s") or 0)
+    svc.idle_sleep_s = a.idle_sleep if a.idle_sleep is not None else float(cfg.get("idle_sleep_s") or 0)   # B74
     svc.min_free_vram_mib = a.min_free_vram_mib if a.min_free_vram_mib is not None else \
         int(cfg.get("min_free_vram_mib") or 0)
     svc.before_load = a.before_load or cfg.get("before_load") or None
@@ -10536,11 +10910,26 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     svc.agent_loop = agent_loop.settings()               # A38: STRATA_AGENT_COUNTERS=1 (default off)
     if svc.agent_loop.active:
         print("[strata] agent-loop counters in the turn log (STRATA_AGENT_COUNTERS)", flush=True)
+    by_effort = cfg.get("reasoning_budget_by_effort")   # group E3 (pancake, opt-in): {"low": 2048, "medium": 8192, "high": 0}
+    if by_effort is not None:
+        svc.reasoning_budget_by_effort = budget_by_effort_setting(by_effort)
+        if svc.reasoning_budget_by_effort:
+            print("[strata] thinking budget per level: " + ", ".join(
+                f"{k} {v or 'no cap'}" for k, v in svc.reasoning_budget_by_effort.items()) +
+                " (reasoning_budget_by_effort; a request's own budget wins)", flush=True)
     svc.reasoning_budget_grace = budget_grace_setting(cfg)   # Maya #613 (opt-in; Maya uses 512)
     if svc.reasoning_budget_grace:
         print(f"[strata] thinking budget: closed at a sentence or line end, at most {svc.reasoning_budget_grace} tokens "
               "past it (reasoning_budget_grace)", flush=True)
     svc.loop_guard = loop_guard_setting(cfg)            # (off unless STRATA_LOOP_GUARD=1 or "loop_guard": true)
+    try:
+        svc.context_dedup = context_dedup.dedup_setting(cfg)   # LOSSY opt-in (ContextPilot block dedup; group E3)
+    except ValueError as e:
+        raise SystemExit(f"[strata] {e}")
+    if svc.context_dedup:
+        print("[strata] context dedup: ON - LOSSY: a block of lines repeated from earlier in a request (a file read again, "
+              "a tool result sent twice) is replaced by a one-line reference to the earlier copy, so the model does not "
+              "see the copy (ContextPilot, serve/context_dedup.py)", flush=True)
     if not svc.loop_guard:
         print("[strata] loop guard: off (a request's \"loop_guard\": true turns it on for that request)", flush=True)
     try:                                                # item 33: the behaviour counters (default: log only)
@@ -10621,6 +11010,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     httpd = serve(svc, host=a.host, port=a.port)
     bound_port = httpd.server_address[1]               # --port 0: report the port the OS actually assigned
     svc.start_idle_unload()
+    svc.start_idle_sleep()
     svc.start_vision_idle()
     here = "[::1]" if a.host == "::" else "127.0.0.1" if a.host in ("0.0.0.0", "") else f"[{a.host}]" if ":" in a.host else a.host
     print(f"ready: http://{here}:{bound_port}/v1  (OpenAI: /v1/chat/completions, Anthropic: /v1/messages, "

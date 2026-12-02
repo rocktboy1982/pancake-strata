@@ -630,6 +630,14 @@ def check_request_sampling(req) -> None:
             req["loop_guard"] = bool(guard)
         else:
             raise ValueError("loop_guard: true or false")
+    dedup = (req or {}).get("context_dedup")        # ContextPilot block dedup for this request only (lossy opt-in; group E3)
+    if dedup is not None and not isinstance(dedup, bool):
+        if isinstance(dedup, str) and dedup.strip().lower() in ("true", "false", "on", "off", "1", "0"):
+            req["context_dedup"] = dedup.strip().lower() in ("true", "on", "1")
+        elif isinstance(dedup, int) and dedup in (0, 1):
+            req["context_dedup"] = bool(dedup)
+        else:
+            raise ValueError("context_dedup: true or false")
 
 
 # the API's model name per model family (the GGUF architecture, "arch" in the config) when the config names none

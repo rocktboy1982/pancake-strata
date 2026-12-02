@@ -18,6 +18,7 @@
 // [--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N.
 #include "strata/artifact/dequant.hpp"
 #include "strata/artifact/gguf_reader.hpp"
+#include "strata/core/experts_used.hpp"
 #include "strata/core/family_layout.hpp"
 #include "strata/kernels/fused_gdn.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -1401,6 +1402,17 @@ bool load(const std::string& path, Model& m, std::string& err, bool want_mtp) {
     if (g.head_dim != 256 || g.ssm_state_size != 128 || g.ssm_d_conv != 4 || g.n_expert > 512 || m.top_k > 15) {
         err = "a geometry this driver's kernels do not take (head 256, state 128, conv 4, <= 512 experts, top-k <= 15)";
         return false;
+    }
+    // STRATA_Q36_EXPERTS_USED=K (opt-in, lossy; serboox/strata f8fb28ca1f08, recovered from the old line 055abadaa): K of the file's routed experts
+    // per token for every pass, the MTP block included; read once here.  Unset: m.top_k stays the file's count (no change).
+    {
+        const int64_t file_top_k = m.top_k;
+        if (!strata::core::resolve_experts_used(std::getenv("STRATA_Q36_EXPERTS_USED"), file_top_k, m.top_k, err)) return false;
+        if (m.top_k != file_top_k) {
+            m.g.n_expert_used = m.top_k;
+            std::fprintf(stderr, "strata-q36: %s: %lld of the model's %lld routed experts per token\n", strata::core::kExpertsUsedEnv,
+                         (long long) m.top_k, (long long) file_top_k);
+        }
     }
     const std::string p = "qwen35moe.";
     if (const strata::MetaValue* v = gm.meta().get(p + "attention.layer_norm_rms_epsilon")) m.eps = (float) v->num();

@@ -1,0 +1,589 @@
+old_path_on_archive/port/rdna3-decode-2026-12-01	dev_path_if_ported	disposition	non_dev_env_names_with_class
+LICENSES/hipfire-Apache-2.0.txt		NO-ENV (library / harness / test; classify with its family)	
+ablate.json		ON-DEV names only (file-level missing; wiring/infra)	
+cmake/qsa_wave32_parity.cmake		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_QSA_WAVE32=docs-mention-only
+cmake/strata_ggml_rdna3_j32.cmake		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_RDNA3_J32_OK=unknown
+configs/pancake/flashnext-iq2_xs-fast-hip.json		TESTED-NONPOSITIVE (stays out)	STRATA_PREFILL_EQUAL_TAIL=M:MUDDY|D13
+configs/pancake/flashnext-iq2_xs-fast.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-iq2_xs-rdna3test.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-q2_0-fast-hip-adopted.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-q2_0-fast-hip.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-q2_0-fast.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-q2_0-turbo-hip-adopted.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-q2_0-turbo-hip.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/flashnext-q2_0.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/qwen36-35b-a3b-fast-candidate.json		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_Q36_ATT_GROUPED=pending(no verdict) STRATA_Q36_FA=pending(no verdict)
+configs/pancake/qwen36-35b-a3b-fast-lossy-candidate.json		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_Q36_ATT_GROUPED=pending(no verdict) STRATA_Q36_EXPERTS_USED=pending(no verdict) STRATA_Q36_FA=pending(no verdict)
+configs/pancake/qwen36-ud-q3_k_m.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/qwen36-ud-q4_k_xl-q36.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/qwen36-ud-q4_k_xl.json		ON-DEV names only (file-level missing; wiring/infra)	
+configs/pancake/qwen38-35b-distill-q4_k_m.json		ON-DEV names only (file-level missing; wiring/infra)	
+data/draft_vocab_zh60k.bin		NO-ENV (library / harness / test; classify with its family)	
+data/expert-profile-pancake-tracecount.bin		NO-ENV (library / harness / test; classify with its family)	
+include/strata/artifact/shadow_pack.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/core/calibrate_ratio.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_CALIBRATE=tested-negative STRATA_CALIBRATE_MIN_SHARE=tested-negative
+include/strata/core/conversation_disk_tier.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONVERSATION_DISK_KEY_ENV=unknown STRATA_CONV_DISK_ONLY=pending(no verdict) STRATA_CONV_DUAL_PARK=docs-mention-only
+include/strata/core/defer_auto.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_IC_WARM_MB=unknown STRATA_ROUTE_PRIOR_AUTO=tested-mixed
+include/strata/core/diag_rules.hpp	engine/include/strata/core/diag_rules.hpp	PORTED	STRATA_ADAPT_IDLE_COPY_TRACE=tested-unclear(ledger row) STRATA_LAUNCH_CHECK_VERBOSE=tested-unclear(ledger row) STRATA_MMVQ_IL_PLAIN=tested-negative
+include/strata/core/env_dump.hpp	engine/include/strata/core/env_dump.hpp	PORTED	STRATA_ENV_DUMP=docs-mention-only
+include/strata/core/epoch_bandit.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_BANDIT=tested-negative STRATA_BANDIT_CORRECT=docs-mention-only STRATA_BANDIT_DECAY=tested-negative STRATA_BANDIT_EPOCH=tested-negative STRATA_BANDIT_EXACT=tested-negative STRATA_BANDIT_LOG=tested-negative STRATA_BANDIT_MARGIN=tested-unclear(ledger row) STRATA_BANDIT_RULE=tested-negative STRAT
+include/strata/core/expert_entropy.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_EXPERT_ENTROPY=no-mention
+include/strata/core/expert_entropy_tier.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_EXPERT_ENTROPY=no-mention STRATA_EXPERT_ENTROPY_TIER=docs-verdict-neg
+include/strata/core/expert_tiers.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_LIGHT_EXPERT_CPU=docs-mention-only
+include/strata/core/experts_used.hpp	engine/include/strata/core/experts_used.hpp	PORTED	STRATA_Q36_EXPERTS_USED=pending(no verdict)
+include/strata/core/fragile_recheck.hpp	engine/include/strata/core/fragile_recheck.hpp	PORTED	STRATA_FRAGILE_BRAKE=no-mention STRATA_FRAGILE_K0=no-mention STRATA_FRAGILE_RECHECK=docs-mention-only STRATA_ROUTE_BUDGET_AUTO=docs-mention-only STRATA_ROUTE_BUDGET_AUTO_B0=docs-mention-only
+include/strata/core/kv_ring.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_KV_RING_ADAPT=tested-negative
+include/strata/core/live_knobs.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_BANDIT=tested-negative STRATA_POOL_PREREAD=unknown
+include/strata/core/lqer.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_LQER=docs-mention-only
+include/strata/core/miss_budget.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_MISS_BUDGET=tested-mixed STRATA_MISS_SKIP_W=tested-mixed STRATA_TIER_MISS_BUDGET=tested-mixed STRATA_TIER_MISS_FILE=tested-mixed
+include/strata/core/row_miss.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DISCO=no-mention STRATA_DISCO_TRACE=no-mention STRATA_WINDOW_TRACE=unknown
+include/strata/core/standin_pool.hpp	engine/include/strata/core/standin_pool.hpp	PORTED	STRATA_STANDIN_APPLY=docs-mention-only STRATA_STANDIN_LEARN=docs-mention-only
+include/strata/core/subfit_learn.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUBFIT_APPLY=tested-negative STRATA_SUBFIT_GAIN_FIT=docs-mention-only STRATA_SUBFIT_GAIN_REVOKE=no-mention STRATA_SUBFIT_LADDER=docs-mention-only STRATA_SUBFIT_PAIRS=no-mention STRATA_SUBFIT_PAIR_MIN_SEEN=docs-mention-only STRATA_SUBFIT_RANK=docs-mention-only
+include/strata/core/subfit_rule.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ROUTE_BUDGET=docs-mention-only STRATA_SUBFIT_HD=scaffolding/no-mention
+include/strata/core/subfit_samples.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUBFIT_LOG=docs-verdict-neg STRATA_SUBFIT_PROBE_EVERY=docs-mention-only
+include/strata/core/subfit_shadow.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_FRAGILE_RECHECK=docs-mention-only STRATA_SUBFIT_SHADOW=docs-mention-only STRATA_SUBFIT_SHADOW_CPU_YE=docs-mention-only
+include/strata/core/subfit_trace.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUBFIT_LEARN=tested-mixed STRATA_SUBFIT_TRACE=tested-mixed
+include/strata/core/switch_report.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_EXPDEC_SWIGLU=unknown STRATA_HIP_GLOBAL_WEIGHTS=tested-unclear(ledger row) STRATA_IC_WARM_DEFER=tested-negative STRATA_IC_WARM_MB=unknown STRATA_ROUTE_FAST=tested-unclear(ledger row) STRATA_SWITCH_PRINTF=scaffolding/no-mention STRATA_WAIT_COMBINE=tested-unclear(ledger row) STRATA_WAIT_FUSE_RO
+include/strata/core/window_trace.hpp		UNCLEAR (stays out)	STRATA_DRAFT_ENTROPY=docs-mention-only STRATA_SPEC_CUM=M:untested| STRATA_SPEC_ENTROPY=docs-mention-only STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_EVERY=unknown STRATA_WINDOW_TRACE_MAX_MB=unknown STRATA_WINDOW_TRACE_TARGET=tested-unclear(ledger row)
+include/strata/kernels/bfla.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_BFLA=docs-mention-only STRATA_BFLA_DENSE=docs-mention-only STRATA_BFLA_ETA=docs-mention-only STRATA_BFLA_HD=docs-mention-only STRATA_BFLA_KMAX=docs-mention-only STRATA_BFLA_KMIN=docs-mention-only STRATA_BFLA_LOCAL=docs-mention-only STRATA_BFLA_MIN=docs-mention-only STRATA_BFLA_QGLOBAL=docs-me
+include/strata/kernels/causal_order.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_Q36_FA_HEAVY_FIRST=tested-negative
+include/strata/kernels/ffn_sparse.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DOWN_T=docs-mention-only STRATA_LQER=docs-mention-only STRATA_LQER_MATCH=docs-mention-only STRATA_TEAL=docs-mention-only STRATA_TEAL_UNION=docs-mention-only
+include/strata/kernels/fold_merge.hpp	engine/include/strata/kernels/fold_merge.hpp	PORTED	STRATA_ATTN_MERGE_FOLD=pending(no verdict)
+include/strata/kernels/head_fmt.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_ARGMAX_FUSED=tested-negative STRATA_HEAD_SHORTLIST_GATHER=pending(no verdict)
+include/strata/kernels/head_gather_ref.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_SHORTLIST=tested-negative STRATA_HEAD_SHORTLIST_GATHER=pending(no verdict)
+include/strata/kernels/head_shortlist.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_SHORTLIST=tested-negative STRATA_HEAD_SHORTLIST_GATHER=pending(no verdict)
+include/strata/kernels/head_wide.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HEAD_WIDE=docs-mention-only STRATA_HEAD_WIDE_GRID=docs-mention-only STRATA_HEAD_WIDE_V=docs-mention-only
+include/strata/kernels/int4_iq2.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/kernels/int4_moe.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PF_IU4=tested-negative
+include/strata/kernels/int4_rot.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/kernels/iq_signs.hpp		UNCLEAR (stays out)	STRATA_IQ_SIGNS_HD=scaffolding/no-mention STRATA_IQ_SIGN_FAST=tested-unclear(ledger row)
+include/strata/kernels/klog.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/kernels/kv_ring_model.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_KV_GROW_RING=tested-negative
+include/strata/kernels/lds_barrier.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_BAR=pending(no verdict) STRATA_LDS_ONLY_BARRIER=pending(no verdict)
+include/strata/kernels/packed_byte.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/kernels/persist_dev.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PERSIST_LAYER=tested-negative
+include/strata/kernels/q5k_head.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/kernels/qsa_decode_attn_wmma.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ATTN_WMMA=tested-mixed STRATA_ATTN_WMMA_ROWS=tested-negative
+include/strata/kernels/raw_buffer.hpp		UNCLEAR (stays out)	STRATA_GBLOB=tested-unclear(ledger row) STRATA_HIP_GLOBAL_WEIGHTS=tested-unclear(ledger row) STRATA_HIP_RAW_BUFFER_WEIGHTS=tested-unclear(ledger row)
+include/strata/kernels/rkv.hpp		UNCLEAR (stays out)	STRATA_RKV=tested-unclear(ledger row) STRATA_RKV_BUFFER=tested-unclear(ledger row) STRATA_RKV_LAMBDA=tested-unclear(ledger row) STRATA_RKV_RECENT=tested-unclear(ledger row) STRATA_RKV_SINK=tested-unclear(ledger row)
+include/strata/kernels/route_plan.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ROUTE_PLAN=docs-mention-only
+include/strata/kernels/subfit_apply.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUBFIT_LOG=docs-verdict-neg
+include/strata/kernels/subfit_capture.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_FRAGILE_RECHECK=docs-mention-only STRATA_SUBFIT_LEARN=tested-mixed STRATA_SUBFIT_LOG=docs-verdict-neg
+include/strata/kernels/xattn.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_XATTN=tested-negative STRATA_XATTN_MIN=tested-negative STRATA_XATTN_STRIDE=tested-negative STRATA_XATTN_TAU=tested-negative
+include/strata/platform/direct_io.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/platform/iommu_note.hpp		NO-ENV (library / harness / test; classify with its family)	
+include/strata/platform/mem_pressure.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PSI_GUARD=unknown STRATA_PSI_MAX_PAUSE_MS=unknown STRATA_PSI_PARK_PCT=unknown STRATA_PSI_PAUSE_PCT=unknown STRATA_PSI_RESUME_PCT=unknown STRATA_PSI_SHED=tested-negative
+include/strata/prefill/combine_write_rule.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PF_COMBINE_WRITE=tested-negative
+include/strata/prefill/gdn_snap.hpp	engine/include/strata/prefill/gdn_snap.hpp	PORTED	STRATA_CKPT_STRIDE=pending(no verdict) STRATA_GDN_SNAP_IN_CHUNK=pending(no verdict)
+include/strata/prefill/gu_exact.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_PF_GU_EXACT=docs-mention-only STRATA_PF_GU_TENSILE=no-mention
+include/strata/prefill/pf_ahead_rule.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PF_AHEAD_DEPTH=tested-negative
+include/strata/prefill/stop_rule.hpp	engine/include/strata/prefill/stop_rule.hpp	PORTED	
+include/strata/program/ckpt_async_plan.hpp	engine/include/strata/program/ckpt_async_plan.hpp	PORTED	
+include/strata/program/ckpt_stride.hpp	engine/include/strata/program/ckpt_stride.hpp	PORTED	STRATA_CKPT_STRIDE=pending(no verdict) STRATA_CKPT_STRIDE_MAX=pending(no verdict)
+include/strata/program/classlru_score.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ADAPT_CLASSLRU=docs-mention-only
+include/strata/program/expert_seed.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONV_WORKSET_MATCH=docs-mention-only STRATA_CONV_WORKSET_TOKENS=unknown STRATA_DOMAIN_PROFILES=unknown STRATA_SEED_HOLD=unknown STRATA_SEED_SCALE=unknown
+include/strata/program/fork_bugfix_rules.hpp	engine/include/strata/program/fork_bugfix_rules.hpp	PORTED	STRATA_CACHE_ROOT_PAST=tested-mixed STRATA_CAPTURE_BEAT=pending(no verdict) STRATA_CONV_DISK_ONLY=pending(no verdict) STRATA_CONV_DISK_WANTS=pending(no verdict) STRATA_DISK_NO_DRAFT=pending(no verdict) STRATA_WINDOW_EVICT_LONG=pending(no verdict)
+include/strata/program/free_settle.hpp	engine/include/strata/program/free_settle.hpp	PORTED	STRATA_FREE_SETTLE_MS=pending(no verdict)
+include/strata/program/head_shortlist.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_SHORTLIST=tested-negative STRATA_HEAD_SHORTLIST_CLUSTERS_SCORED=pending(no verdict)
+include/strata/program/knob_trial.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_KNOB_TRIAL=tested-mixed
+include/strata/program/lookahead_ctrl.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKAHEAD_CTRL=tested-mixed
+include/strata/program/lookahead_skip.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKAHEAD_SKIP_DROPPED=tested-mixed STRATA_MISS_SKIP_CUM=docs-mention-only STRATA_MISS_SKIP_W=tested-mixed STRATA_MOBILE=docs-mention-only
+include/strata/program/lookahead_weights.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKAHEAD_B=tested-negative STRATA_LOOKAHEAD_TAU=tested-negative STRATA_LOOKAHEAD_WEIGHTS=tested-mixed STRATA_PRED_DUMP=tested-mixed
+include/strata/program/persist_launch.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PERSIST_LAYER=tested-negative
+include/strata/program/persist_tape.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PERSIST_LAYER=tested-negative
+include/strata/program/ple_warm.hpp	engine/include/strata/program/ple_warm.hpp	PORTED	STRATA_PLE_WARM=pending(no verdict)
+include/strata/program/prefetch_prev.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PREFETCH_PREV=tested-mixed
+include/strata/program/promo_chunk.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_PROMO_CHUNK=M:MUDDY|T-1
+include/strata/program/route_prior_auto.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ROUTE_PRIOR_AUTO=tested-mixed STRATA_ROUTE_PRIOR_AUTO_MIN_T=tested-mixed STRATA_ROUTE_PRIOR_SCOPE=tested-mixed
+include/strata/program/route_prior_scope.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ROUTE_PRIOR_MARKS=tested-mixed STRATA_ROUTE_PRIOR_ON_PROMPT=tested-mixed STRATA_ROUTE_PRIOR_SCOPE=tested-mixed
+include/strata/program/route_range.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ROUTE_PRIOR_DELTA=docs-verdict-neg STRATA_ROUTE_RANGE=tested-mixed
+include/strata/program/think_probe.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_HIDDEN_DUMP=tested-negative STRATA_THINK_BRAKE=docs-mention-only STRATA_THINK_PROBE=docs-mention-only
+include/strata/program/tier_miss_budget.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_TIER_MISS_BUDGET=tested-mixed STRATA_TIER_MISS_FILE=tested-mixed
+include/strata/program/tier_policy_score.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ADAPT_FORECAST=docs-mention-only STRATA_ADAPT_LEARNED=docs-mention-only STRATA_ADAPT_SIEVE=docs-mention-only STRATA_ADAPT_SIEVE_SMALL=docs-mention-only
+include/strata/program/tier_protect.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_PROTECT=tested-negative
+include/strata/program/tier_spec_copy.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_SPEC_AGE=no-mention STRATA_ADAPT_SPEC_CONF=no-mention STRATA_ADAPT_SPEC_COPY=tested-negative STRATA_ADAPT_SPEC_MAX=no-mention STRATA_ADAPT_SPEC_SLOTS=no-mention
+include/strata/program/tier_stat_policy.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_FILL_FIRST=tested-negative STRATA_ADAPT_PROTECT=tested-negative STRATA_ADAPT_TRANSITION=tested-negative STRATA_ADAPT_TRANSITION_DECAY=tested-negative STRATA_ADAPT_TRANSITION_SWITCH=tested-negative
+include/strata/program/tier_victim.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_DIRECT_SWAP=tested-negative STRATA_ADAPT_VICTIM_FALLBACK=docs-verdict-neg STRATA_ADAPT_VICTIM_K=docs-verdict-neg STRATA_ADAPT_VICTIM_UNUSED=tested-negative
+include/strata/program/vram_calib.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_VRAM_CALIB=docs-mention-only STRATA_VRAM_CALIB_MARGIN_MIB=docs-mention-only
+include/strata/spec/copy_lane.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKUP_COPYLANE=M:BAD|T-169
+include/strata/spec/disco.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DISCO=no-mention STRATA_DISCO_ENTROPY=docs-mention-only STRATA_DISCO_TRACE=no-mention STRATA_SPEC_CUM=M:untested| STRATA_SPEC_DEPTH_DECAY=docs-mention-only STRATA_SPEC_LOOKUP_Q=docs-mention-only STRATA_WINDOW_TRACE=unknown
+include/strata/spec/ngram_mod.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_NGRAM_MOD=pending(no verdict)
+include/strata/spec/recycle_drafts.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HYDRA_TOP2=docs-mention-only STRATA_SSD_LITE=docs-mention-only STRATA_TOKEN_RECYCLE=docs-mention-only
+include/strata/spec/spec_reason.hpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_SPEC_REASON=docs-mention-only STRATA_SPEC_REASON_FLOOR=docs-mention-only
+include/strata/spec/suffix_index.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUFFIX_INDEX=tested-mixed STRATA_SUFFIX_INDEX_FACTOR=tested-mixed STRATA_SUFFIX_INDEX_FILE=tested-mixed STRATA_SUFFIX_INDEX_MB=tested-mixed STRATA_SUFFIX_INDEX_MIN_PROB=tested-mixed STRATA_SUFFIX_INDEX_RULE=tested-mixed
+include/strata/spec/window_policy.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_WINDOW_POLICY=tested-mixed
+pancake-11437.out		NO-ENV (library / harness / test; classify with its family)	
+pancake-final-run.out		NO-ENV (library / harness / test; classify with its family)	
+pancake-hip-run.out		NO-ENV (library / harness / test; classify with its family)	
+run-pancake.sh		ON-DEV names only (file-level missing; wiring/infra)	
+serve/async_compact.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ASYNC_COMPACT=unknown STRATA_ASYNC_COMPACT_KEEP=unknown STRATA_ASYNC_COMPACT_MARK=unknown
+serve/async_stream.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_SERVE_ASYNC_STREAM=unknown
+serve/context_dedup.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONTEXT_DEDUP=unknown
+serve/conv_router.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONV_ROUTE=docs-mention-only STRATA_CONV_ROUTE_BATCH_AFTER=unknown STRATA_CONV_ROUTE_CACHE_ON=unknown STRATA_TUNE=docs-mention-only
+serve/early_stop.py		TESTED-NONPOSITIVE (stays out)	STRATA_MCP_EARLY_STOP=tested-negative
+serve/iommu_check.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_IOMMU_CHECK=unknown
+serve/knob_trial.py		TESTED-NONPOSITIVE (stays out)	STRATA_KNOB_TRIAL=tested-mixed STRATA_KNOB_TRIAL_CANDIDATES=unknown STRATA_KNOB_TRIAL_MIN_TOKENS=unknown
+serve/mcp_async.py		TESTED-NONPOSITIVE (stays out)	STRATA_MCP_ASYNC=tested-negative STRATA_MCP_SPEC=tested-negative
+serve/mcp_spec.py		TESTED-NONPOSITIVE (stays out)	STRATA_MCP_SPEC=tested-negative STRATA_MCP_SPEC_MAX=unknown STRATA_MCP_SPEC_TOOLS=unknown STRATA_MCP_SPEC_TTL_S=unknown
+serve/park_divergence.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_PARK_DIVERGENCE_CHARS=unknown STRATA_PARK_DIVERGENCE_LOG=scaffolding/no-mention
+serve/prompt_kind.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_THINKING_POLICY=unknown
+serve/prompt_normalize.py		ON-DEV names only (file-level missing; wiring/infra)	
+serve/request_capture.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_REQUEST_CAPTURE=scaffolding/no-mention STRATA_REQUEST_CAPTURE_MAX_MB=unknown
+serve/rumination.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TURN_MARGINS=unknown
+serve/suspend.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_async_compact.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ASYNC_COMPACT=unknown
+serve/test_async_stream.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_SERVE_ASYNC_STREAM=unknown
+serve/test_budget_by_effort.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_canonical_tools.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CANONICAL_TOOLS=unknown
+serve/test_context_dedup.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ADMIT_CACHE_AWARE=unknown STRATA_CONTEXT_DEDUP=unknown
+serve/test_conv_router.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONV_ROUTE=docs-mention-only STRATA_TUNE=docs-mention-only
+serve/test_domain_classify.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DOMAIN_PROFILES=unknown
+serve/test_early_stop.py		TESTED-NONPOSITIVE (stays out)	STRATA_MCP_EARLY_STOP=tested-negative
+serve/test_idle_sleep.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_iommu_check.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_IOMMU_CHECK=unknown
+serve/test_keep_reasoning.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_knob_trial.py		TESTED-NONPOSITIVE (stays out)	STRATA_KNOB_TRIAL=tested-mixed
+serve/test_mcp_async.py		TESTED-NONPOSITIVE (stays out)	STRATA_MCP_ASYNC=tested-negative
+serve/test_mcp_spec.py		TESTED-NONPOSITIVE (stays out)	STRATA_MCP_SPEC=tested-negative
+serve/test_park_divergence.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_PARK_DIVERGENCE_CHARS=unknown STRATA_PARK_DIVERGENCE_LOG=scaffolding/no-mention
+serve/test_park_divergence_review.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_prompt_kind.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_prompt_normalize.py		ON-DEV names only (file-level missing; wiring/infra)	
+serve/test_request_capture.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_REQUEST_CAPTURE=scaffolding/no-mention STRATA_REQUEST_CAPTURE_MAX_MB=unknown
+serve/test_rumination.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TURN_MARGINS=unknown
+serve/test_think_probe.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_THINK_PROBE=docs-mention-only
+serve/test_thinking_policy.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_THINKING_POLICY=unknown
+serve/test_tolerant_tool_calls.py		NO-ENV (library / harness / test; classify with its family)	
+serve/test_tool_boundary_marks.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CACHE_TOOL_BOUNDARY=unknown
+serve/test_tool_idle.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TOOL_IDLE=unknown STRATA_TOOL_IDLE_PREWARM=unknown
+serve/test_tool_snip.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TOOL_SNIP=unknown
+serve/test_tool_steps.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TOOL_STEP_SPLIT=unknown
+serve/test_trailing_reminder.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TRAILING_REMINDER=unknown
+serve/tool_idle.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ASYNC_COMPACT=unknown STRATA_TOOL_IDLE=unknown STRATA_TOOL_IDLE_ALPHA=unknown STRATA_TOOL_IDLE_DEFAULT_S=unknown STRATA_TOOL_IDLE_LEAD_S=unknown STRATA_TOOL_IDLE_MIN_S=unknown STRATA_TOOL_IDLE_PREWARM=unknown
+serve/tool_snip.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TOOL_SNIP=unknown STRATA_TOOL_SNIP_HEAD=unknown STRATA_TOOL_SNIP_KEEP=unknown STRATA_TOOL_SNIP_TAIL=unknown
+src/artifact/shadow_pack.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/artifact/shadow_pack_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/core/calibrate_ratio_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/core/conversation_disk_env.def		TESTED-NONPOSITIVE (stays out)	STRATA_ACTQ_SKIP=tested-negative STRATA_ACTQ_SKIP_NOCPU=docs-mention-only STRATA_ACT_DUMP_RAW=unknown STRATA_ACT_DUMP_RAW_MAX=unknown STRATA_ADAPT_CLASSLRU=docs-mention-only STRATA_ADAPT_COPY2=docs-verdict-neg STRATA_ADAPT_DIRECT_SWAP=tested-negative STRATA_ADAPT_FILL_FIRST=tested-negative STRATA_AD
+src/core/conversation_disk_tier.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONVERSATION_DISK_KEY_ENV=unknown STRATA_CONV_DISK_ONLY=pending(no verdict) STRATA_CONV_DUAL_PARK=docs-mention-only STRATA_ENV=docs-mention-only
+src/core/diag_rules_test.cpp	engine/src/core/diag_rules_test.cpp	PORTED	
+src/core/epoch_bandit_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_BANDIT=tested-negative STRATA_BANDIT_CORRECT=docs-mention-only STRATA_BANDIT_DECAY=tested-negative STRATA_BANDIT_EPOCH=tested-negative STRATA_BANDIT_EXACT=tested-negative STRATA_BANDIT_LOG=tested-negative STRATA_BANDIT_MARGIN=tested-unclear(ledger row) STRATA_BANDIT_RULE=tested-negative STRAT
+src/core/expert_entropy_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_EXPERT_ENTROPY_TIER=docs-verdict-neg
+src/core/expert_tiers_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_LIGHT_EXPERT_CPU=docs-mention-only
+src/core/fragile_recheck_test.cpp	engine/src/core/fragile_recheck_test.cpp	PORTED	STRATA_ROUTE_BUDGET_AUTO=docs-mention-only
+src/core/head_gather_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HEAD_SHORTLIST_GATHER=pending(no verdict)
+src/core/kv_ring_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_KV_RING_ADAPT=tested-negative
+src/core/lqer_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_LQER=docs-mention-only
+src/core/miss_budget_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_MISS_BUDGET=tested-mixed
+src/core/park_replay_sim.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PARK_TRUNCATE=tested-mixed STRATA_PARK_TTL_S=tested-negative
+src/core/row_miss_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_WINDOW_TRACE=unknown
+src/core/session_keep_root_test.cpp	engine/src/core/session_keep_root_test.cpp	PORTED	STRATA_SESSION_KEEP_ROOT=pending(no verdict)
+src/core/subfit_learn.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_SUBFIT_PAIR_MIN_SEEN=docs-mention-only
+src/core/subfit_samples.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/core/subfit_shadow.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/core/subfit_trace_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUBFIT_TRACE=tested-mixed
+src/kernels/act_f16_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ACT_F16=docs-mention-only
+src/kernels/bfla_cpu_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_BFLA=docs-mention-only STRATA_BFLA_DENSE=docs-mention-only STRATA_BFLA_ETA=docs-mention-only STRATA_BFLA_KMAX=docs-mention-only STRATA_BFLA_KMIN=docs-mention-only STRATA_BFLA_LOCAL=docs-mention-only STRATA_BFLA_MIN=docs-mention-only STRATA_BFLA_SINK=docs-mention-only STRATA_BFLA_SPARSE=docs-m
+src/kernels/cpu/causal_order_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_Q36_FA_HEAVY_FIRST=tested-negative
+src/kernels/cpu/fold_merge_test.cpp	engine/src/kernels/cpu/fold_merge_test.cpp	PORTED	
+src/kernels/cpu/int4_iq2_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PF_IU4=tested-negative
+src/kernels/cpu/int4_rot_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cpu/iq_r4_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CPU_R4=docs-mention-only
+src/kernels/cpu/kv_ring_live_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cpu/pool_fuse_race_test.cpp		ON-DEV names only (file-level missing; wiring/infra)	
+src/kernels/cpu/q2_hi_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_SLICE_MISS=docs-mention-only
+src/kernels/cpu/q2_skip_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CPU_ACT_SPARSE=docs-mention-only STRATA_CPU_ACT_SPARSE_UNION=docs-mention-only
+src/kernels/cpu/raw_buffer_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cpu/swiglu_skim_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_SWIGLU_SKIM=tested-negative
+src/kernels/cuda/bfla.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_BFLA=docs-mention-only STRATA_BFLA_DENSE=docs-mention-only STRATA_BFLA_GFX11=docs-mention-only STRATA_BFLA_QGLOBAL=docs-mention-only STRATA_BFLA_SPARSE=docs-mention-only
+src/kernels/cuda/bfla_test.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_BFLA_DENSE=docs-mention-only STRATA_BFLA_SPARSE=docs-mention-only
+src/kernels/cuda/ffn_sparse.cu		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cuda/head_argmax_parity.cu		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_ARGMAX_FUSED=tested-negative
+src/kernels/cuda/head_fmt.cu		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_ARGMAX_FUSED=tested-negative STRATA_HEAD_SHORTLIST_GATHER=pending(no verdict) STRATA_HIP_HEAD_FMT=unknown
+src/kernels/cuda/head_fmt_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cuda/head_gather_parity.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HEAD_SHORTLIST_GATHER=pending(no verdict)
+src/kernels/cuda/head_proxy.cuh		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HIP_HEAD_FMT=unknown STRATA_PX_LDCG=scaffolding/no-mention STRATA_PX_LDCS=scaffolding/no-mention
+src/kernels/cuda/head_shortlist.cu		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_SHORTLIST=tested-negative
+src/kernels/cuda/head_wide.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HEAD_WIDE=docs-mention-only STRATA_HEAD_WIDE_GRID=docs-mention-only STRATA_HEAD_WIDE_V=docs-mention-only
+src/kernels/cuda/q5k_head.cu		ON-DEV names only (file-level missing; wiring/infra)	
+src/kernels/cuda/q5k_head_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cuda/qsa_decode_attn_wmma.cu		TESTED-NONPOSITIVE (stays out)	STRATA_ATTN_WMMA=tested-mixed STRATA_ATTN_WMMA_ROWS=tested-negative STRATA_BAR=pending(no verdict) STRATA_DW_GFX11=scaffolding/no-mention STRATA_DW_L=scaffolding/no-mention STRATA_DW_R=scaffolding/no-mention STRATA_DW_RM=scaffolding/no-mention STRATA_PA_SCHED_FENCE=tested-mixed
+src/kernels/cuda/rkv.cu		UNCLEAR (stays out)	STRATA_RKV=tested-unclear(ledger row)
+src/kernels/cuda/route_plan.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ROUTE_PLAN=docs-mention-only
+src/kernels/cuda/route_row.cuh		ON-DEV names only (file-level missing; wiring/infra)	
+src/kernels/cuda/smem_opt_in.cuh		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cuda/subfit_apply.cu		NO-ENV (library / harness / test; classify with its family)	
+src/kernels/cuda/subfit_capture.cu		TESTED-NONPOSITIVE (stays out)	STRATA_SUBFIT_LOG=docs-verdict-neg
+src/kernels/cuda/xattn.cu		TESTED-NONPOSITIVE (stays out)	STRATA_XATTN=tested-negative
+src/kernels/device_accept_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DEVICE_ACCEPT=docs-mention-only
+src/kernels/ffn_sparse_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_LQER=docs-mention-only
+src/kernels/head_wide_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HEAD_SAMPLE=docs-mention-only STRATA_HEAD_WIDE=docs-mention-only
+src/kernels/mmvq_set_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_MMVQ_SET=docs-mention-only
+src/kernels/oea_route_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_OEA=docs-mention-only
+src/kernels/persist_layer_parity.cu		TESTED-NONPOSITIVE (stays out)	STRATA_PERSIST_LAYER=tested-negative
+src/kernels/qsa_decode_attn_wmma_parity.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ATTN_WMMA=tested-mixed STRATA_ATTN_WMMA_ROWS=tested-negative STRATA_QSA_WAVE32=docs-mention-only
+src/kernels/qsa_page_select_recall.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_QSA_PAGE_SEL=tested-negative STRATA_QSA_PARTIAL_TOPK=tested-negative
+src/kernels/rkv_parity.cpp		UNCLEAR (stays out)	STRATA_RKV=tested-unclear(ledger row)
+src/kernels/route_plan_parity.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ROUTE_PLAN=docs-mention-only
+src/kernels/route_prior_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ROUTE_PRIOR_ERANK=docs-mention-only
+src/kernels/xattn_parity.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_XATTN=tested-negative
+src/platform/mem_pressure.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PSI_GUARD=unknown STRATA_PSI_MAX_PAUSE_MS=unknown STRATA_PSI_PARK_PCT=unknown STRATA_PSI_PAUSE_PCT=unknown STRATA_PSI_RESUME_PCT=unknown STRATA_PSI_SHED=tested-negative
+src/poly/attend_split_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/conversation_disk.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/conversation_disk.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/conversations.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/conversations_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/cpu_experts.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CPU_STATS=unknown
+src/poly/cpu_experts.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/cpu_experts_bench.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/cpu_kernels_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/deepseek4.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/draft_race_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/dsv4_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/engine.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ROUTE_TRACE=M:untested| STRATA_SWAP_HALF=unknown
+src/poly/expert_list_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/fattn_mma.cuh		NO-ENV (library / harness / test; classify with its family)	
+src/poly/fattn_mma.patch		NO-ENV (library / harness / test; classify with its family)	
+src/poly/fattn_test.cu		TESTED-NONPOSITIVE (stays out)	STRATA_FDEC=tested-negative
+src/poly/gdn_cols_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/gemm_small_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/gemma4.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/glm5next.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/glm5next.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/guesses.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/guesses_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/kernels_dsv4.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/kv_q4_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/main.cpp		ON-DEV names only (file-level missing; wiring/infra)	
+src/poly/mxfp4_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/qwen35.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_FATTN=tested-negative STRATA_FDEC=tested-negative STRATA_FDEC_FROM=tested-negative
+src/poly/resume_replay.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/route_test.cu		NO-ENV (library / harness / test; classify with its family)	
+src/poly/stage_ahead_parity_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_POLY_TEST_MODEL=no-mention
+src/poly/suffix_index.hpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/suffix_index_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/suffix_replay.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/poly/workers_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/prefill/combine_write_parity.cu		TESTED-NONPOSITIVE (stays out)	STRATA_PF_COMBINE_WRITE=tested-negative
+src/prefill/gated16_parity.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HC_GATED16=docs-mention-only
+src/prefill/gdn_snap_parity.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_GDN_SNAP_IN_CHUNK=pending(no verdict)
+src/prefill/gdn_snap_test.cpp	engine/src/prefill/gdn_snap_test.cpp	PORTED	STRATA_GDN_SNAP_IN_CHUNK=pending(no verdict)
+src/prefill/gr_wn4_parity.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HC_WN4=M:untested|
+src/prefill/gu_exact.cu		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_PF_GU_EXACT=docs-mention-only STRATA_PF_GU_TENSILE=no-mention
+src/prefill/gu_tensile_gfx1100.inc		NO-ENV (library / harness / test; classify with its family)	
+src/prefill/gu_tensile_gfx1100.s		NO-ENV (library / harness / test; classify with its family)	
+src/prefill/moe_tile_rule.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_MOE_MAX_BM=tested-negative STRATA_PF_F16_VAR_BM=tested-negative STRATA_PF_F16_VAR_BM16=docs-verdict-neg STRATA_TILE_HD=scaffolding/no-mention
+src/prefill/moe_tile_rule_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_MOE_MAX_BM=tested-negative STRATA_PF_F16_VAR_BM=tested-negative STRATA_PF_F16_VAR_BM16=docs-verdict-neg
+src/program/ckpt_async_plan_test.cpp	engine/src/program/ckpt_async_plan_test.cpp	PORTED	
+src/program/ckpt_stride_test.cpp	engine/src/program/ckpt_stride_test.cpp	PORTED	STRATA_CKPT_STRIDE=pending(no verdict)
+src/program/fork_bugfix_rules_test.cpp	engine/src/program/fork_bugfix_rules_test.cpp	PORTED	STRATA_FORK_FIX_TEST=no-mention
+src/program/free_settle_test.cpp	engine/src/program/free_settle_test.cpp	PORTED	STRATA_FREE_SETTLE_MS=pending(no verdict)
+src/program/head_shortlist_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_HEAD_SHORTLIST=tested-negative
+src/program/knob_trial_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_KNOB_TRIAL=tested-mixed
+src/program/lookahead_ctrl_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKAHEAD_CTRL=tested-mixed
+src/program/lookahead_skip_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKAHEAD_SKIP_DROPPED=tested-mixed
+src/program/lookahead_weights_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/program/persist_launch_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PERSIST_LAYER=tested-negative
+src/program/persist_tape_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/program/ple_warm_test.cpp	engine/src/program/ple_warm_test.cpp	PORTED	STRATA_PLE_WARM=pending(no verdict)
+src/program/prefetch_prev_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PREFETCH_PREV=tested-mixed
+src/program/route_range_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ROUTE_RANGE=tested-mixed
+src/program/tier_miss_budget_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_TIER_MISS_BUDGET=tested-mixed
+src/program/tier_policy_score_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+src/program/tier_protect_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_PROTECT=tested-negative
+src/program/tier_spec_copy_gpu_test.cu		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_SPEC_COPY=tested-negative
+src/program/tier_spec_copy_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_SPEC_AGE=no-mention STRATA_ADAPT_SPEC_CONF=no-mention STRATA_ADAPT_SPEC_COPY=tested-negative STRATA_ADAPT_SPEC_MAX=no-mention STRATA_ADAPT_SPEC_SLOTS=no-mention
+src/program/tier_stat_policy_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_FILL_FIRST=tested-negative STRATA_ADAPT_TRANSITION=tested-negative
+src/program/tier_victim_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ADAPT_DIRECT_SWAP=tested-negative STRATA_ADAPT_VICTIM_FALLBACK=docs-verdict-neg STRATA_ADAPT_VICTIM_K=docs-verdict-neg STRATA_ADAPT_VICTIM_UNUSED=tested-negative
+src/qwen35/q36_prompt_swaps.hpp		TESTED-NONPOSITIVE (stays out)	STRATA_Q36_PROMPT_SWAPS=tested-negative
+src/qwen35/q36_prompt_swaps_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_Q36_PROMPT_SWAPS=tested-negative
+src/spec/copy_lane_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_LOOKUP_COPYLANE=M:BAD|T-169
+src/spec/disco.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DISCO=no-mention STRATA_DISCO_ENTROPY=docs-mention-only STRATA_DISCO_TRACE=no-mention STRATA_SPEC_CUM=M:untested| STRATA_SPEC_LOOKUP_Q=docs-mention-only
+src/spec/disco_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_DISCO=no-mention STRATA_DISCO_ENTROPY=docs-mention-only STRATA_SPEC_CUM=M:untested|
+src/spec/ngram_mod_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_NGRAM_MOD=pending(no verdict)
+src/spec/recycle_drafts.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HYDRA_TOP2=docs-mention-only STRATA_SSD_LITE=docs-mention-only STRATA_TOKEN_RECYCLE=docs-mention-only
+src/spec/recycle_drafts_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_HYDRA_TOP2=docs-mention-only STRATA_SPEC_REASON=docs-mention-only STRATA_SSD_LITE=docs-mention-only STRATA_TOKEN_RECYCLE=docs-mention-only
+src/spec/suffix_index.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUFFIX_INDEX=tested-mixed STRATA_SUFFIX_INDEX_FACTOR=tested-mixed STRATA_SUFFIX_INDEX_FILE=tested-mixed STRATA_SUFFIX_INDEX_MB=tested-mixed STRATA_SUFFIX_INDEX_MIN_PROB=tested-mixed STRATA_SUFFIX_INDEX_RULE=tested-mixed
+src/spec/suffix_index_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_SUFFIX_INDEX=tested-mixed STRATA_SUFFIX_INDEX_FILE=tested-mixed
+src/spec/window_policy_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_WINDOW_POLICY=tested-mixed
+tests/core/conversation_disk_env_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_CONVERSATION_DISK_KEY_ENV=unknown STRATA_EXP9_DOWN=no-mention STRATA_EXP9_GU=no-mention STRATA_Q2_FAST=tested-positive STRATA_Q2_LEGACY=no-mention STRATA_SRC_DIR=unknown
+tests/core/conversation_disk_tier_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_BANDIT=tested-negative STRATA_BANDIT_EXACT=tested-negative STRATA_CONVERSATION_DISK_KEY_ENV=unknown STRATA_CONV_DISK_ONLY=pending(no verdict) STRATA_CONV_DUAL_PARK=docs-mention-only STRATA_CPU_PRESUM=unknown STRATA_PRESUM_VRAM=unknown STRATA_ROUTE_PRIOR_PROTECT=docs-mention-only STRATA_ROUTE_
+tests/core/defer_auto_test.cpp		ON-DEV names only (file-level missing; wiring/infra)	
+tests/core/gpu_rewrite_parity_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_EXP9_DOWN=no-mention STRATA_SRC_DIR=unknown
+tests/core/iq_own1_parity_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_CPU_IQ_OWN1=tested-negative
+tests/core/iq_sign_fast_test.cpp		UNCLEAR (stays out)	STRATA_IQ_SIGN_FAST=tested-unclear(ledger row)
+tests/core/pool_micro_parity_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_POOL_MICRO_Q2FMA2=tested-negative STRATA_POOL_MICRO_SWIGLU=tested-negative
+tests/core/q2_fast_parity_test.cpp		UNCLEAR (stays out)	STRATA_HOST_NATIVE=tested-unclear(ledger row) STRATA_Q2_FAST=tested-positive STRATA_Q2_LEGACY=no-mention
+tests/core/subfit_apply_host_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tests/core/subfit_ladder_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tests/core/subfit_learn_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tests/core/subfit_samples_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tests/core/switch_report_test.cpp		UNCLEAR (stays out)	STRATA_EXPDEC_SWIGLU=unknown STRATA_HIP_GLOBAL_WEIGHTS=tested-unclear(ledger row) STRATA_IC_WARM_MB=unknown STRATA_ROUTE_FAST=tested-unclear(ledger row) STRATA_TEST_A=unknown STRATA_TEST_B=unknown STRATA_TEST_C=unknown STRATA_TEST_THREADS=unknown
+tests/cuda/prefill_mmq_linear_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_MMQ_LINEAR=docs-mention-only
+tests/cuda/subfit_apply_test.cu		NO-ENV (library / harness / test; classify with its family)	
+tests/fuzz/env_parsers_fuzz_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_CKPT=unknown STRATA_LOOKAHEAD_WEIGHTS=tested-mixed STRATA_MISS_BUDGET=tested-mixed STRATA_PREFETCH_PREV=tested-mixed STRATA_ROUTE_RANGE=tested-mixed STRATA_WINDOW_POLICY=tested-mixed
+tests/fuzz/fuzz_common.hpp		NO-ENV (library / harness / test; classify with its family)	
+tests/fuzz/head_shortlist_fuzz_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tests/fuzz/tier_miss_budget_fuzz_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_TIER_MISS_FILE=tested-mixed
+tests/hip/wait_copy.cpp		ON-DEV names only (file-level missing; wiring/infra)	
+tests/platform/mem_pressure_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PSI_GUARD=unknown STRATA_PSI_MAX_PAUSE_MS=unknown STRATA_PSI_SHED=tested-negative
+tests/prefill/combine_write_rule_test.cpp		ON-DEV names only (file-level missing; wiring/infra)	
+tests/prefill/pf_ahead_rule_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PF_AHEAD_DEPTH=tested-negative
+tests/prefill/stop_rule_test.cpp	engine/tests/prefill/stop_rule_test.cpp	PORTED	
+tests/program/expert_seed_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tests/program/promo_chunk_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_PROMO_CHUNK=M:MUDDY|T-1
+tests/program/route_prior_auto_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ROUTE_PRIOR_AUTO=tested-mixed STRATA_ROUTE_PRIOR_SCOPE=tested-mixed
+tests/program/route_prior_scope_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_ROUTE_PRIOR_SCOPE=tested-mixed
+tests/program/think_probe_test.cpp		TESTED-NONPOSITIVE (stays out)	STRATA_HIDDEN_DUMP=tested-negative STRATA_THINK_BRAKE=docs-mention-only STRATA_THINK_PROBE=docs-mention-only
+tests/program/vram_calib_test.cpp		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_TRACEX=unknown STRATA_TRACE_X=unknown STRATA_VRAM_CALIB=docs-mention-only STRATA_VRAM_CALIB_MARGIN_MIB=docs-mention-only
+tests/tools/subfit_fit_math_test.cpp		NO-ENV (library / harness / test; classify with its family)	
+tools/forks/fork_kb.py	tools/forks/fork_kb.py	PORTED	
+tools/pancake/a41/read_before_edit_hook.py	tools/pancake/a41/read_before_edit_hook.py	PORTED	
+tools/pancake/a41/replay_warnings.py	tools/pancake/a41/replay_warnings.py	PORTED	
+tools/pancake/a41/test_read_before_edit.py	tools/pancake/a41/test_read_before_edit.py	PORTED	
+tools/pancake/ablate_expdec.py	tools/pancake/ablate_expdec.py	PORTED	STRATA_KERNEL_ABLATE=tested-negative
+tools/pancake/ablate_greedy.py	tools/pancake/ablate_greedy.py	PORTED	STRATA_COMBINE_POLL1=unknown
+tools/pancake/abtest_kfd.py	tools/pancake/abtest_kfd.py	PORTED	
+tools/pancake/apply_triage.py	tools/pancake/apply_triage.py	PORTED	
+tools/pancake/belady_ceiling.py	tools/pancake/belady_ceiling.py	PORTED	
+tools/pancake/bench_engines.py	tools/pancake/bench_engines.py	PORTED	
+tools/pancake/bench_win.py	tools/pancake/bench_win.py	PORTED	STRATA_MODEL=unknown STRATA_POLY_EXE=unknown
+tools/pancake/bench_win_ab.py	tools/pancake/bench_win_ab.py	PORTED	STRATA_MODEL=unknown STRATA_POLY_EXE=unknown
+tools/pancake/bench_win_prompt.py	tools/pancake/bench_win_prompt.py	PORTED	STRATA_MODEL=unknown STRATA_POLY_EXE=unknown STRATA_POLY_PF_F16=tested-unclear(ledger row)
+tools/pancake/bfla_recall.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_BFLA_DENSE=docs-mention-only STRATA_BFLA_MIN=docs-mention-only STRATA_BFLA_SPARSE=docs-mention-only
+tools/pancake/block_reading_sim.py	tools/pancake/block_reading_sim.py	PORTED	
+tools/pancake/box_chains/bench-diagUS.sh	tools/pancake/box_chains/bench-diagUS.sh	PORTED	
+tools/pancake/box_chains/bench-final-us.sh	tools/pancake/box_chains/bench-final-us.sh	PORTED	
+tools/pancake/box_chains/bench-hwq.v2.sh	tools/pancake/box_chains/bench-hwq.v2.sh	PORTED	
+tools/pancake/box_chains/bench-prefill-ablate.v1.sh	tools/pancake/box_chains/bench-prefill-ablate.v1.sh	PORTED	
+tools/pancake/box_chains/bench-prefill-regress.v1.sh	tools/pancake/box_chains/bench-prefill-regress.v1.sh	PORTED	
+tools/pancake/box_chains/bench-prefill-regress.v2.sh	tools/pancake/box_chains/bench-prefill-regress.v2.sh	PORTED	
+tools/pancake/box_chains/bench-rdgate.sh	tools/pancake/box_chains/bench-rdgate.sh	PORTED	
+tools/pancake/box_chains/bench-retest.sh	tools/pancake/box_chains/bench-retest.sh	PORTED	
+tools/pancake/box_chains/bench-retest.v6.sh	tools/pancake/box_chains/bench-retest.v6.sh	PORTED	
+tools/pancake/box_chains/bench-sweep.sh	tools/pancake/box_chains/bench-sweep.sh	PORTED	
+tools/pancake/box_chains/bench-sweep.v9.sh	tools/pancake/box_chains/bench-sweep.v9.sh	PORTED	
+tools/pancake/box_chains/bench-updatedRD.sh	tools/pancake/box_chains/bench-updatedRD.sh	PORTED	STRATA_PEER_TRANSPORT=M:untested|
+tools/pancake/box_chains/bench_updatedRD_conf.py	tools/pancake/box_chains/bench_updatedRD_conf.py	PORTED	
+tools/pancake/box_chains/chainT-decide.py	tools/pancake/box_chains/chainT-decide.py	PORTED	
+tools/pancake/box_chains/force-rescreen.py	tools/pancake/box_chains/force-rescreen.py	PORTED	
+tools/pancake/box_chains/gate-dev/turbo-hip.json	tools/pancake/box_chains/gate-dev/turbo-hip.json	PORTED	
+tools/pancake/box_chains/gate-dev/updated-hip.json	tools/pancake/box_chains/gate-dev/updated-hip.json	PORTED	
+tools/pancake/box_chains/prefill_ablate.py	tools/pancake/box_chains/prefill_ablate.py	PORTED	
+tools/pancake/box_chains/prefill_regress.py	tools/pancake/box_chains/prefill_regress.py	PORTED	
+tools/pancake/box_chains/redo-chainAA.sh	tools/pancake/box_chains/redo-chainAA.sh	PORTED	STRATA_ADAPT_FILL_FIRST=tested-negative STRATA_ADAPT_TRANSITION=tested-negative STRATA_ATTN_LAZY_NOSKIP=pending(no verdict) STRATA_ATTN_LAZY_RESCALE=pending(no verdict) STRATA_KERNEL_ABLATE=tested-negative STRATA_LDS_ONLY_BARRIER=pending(no verdict) STRATA_MMQ_TQ_OVERLAY=M:scaffoldi STRATA_MMVQ_IL_P
+tools/pancake/box_chains/retest_groups.json	tools/pancake/box_chains/retest_groups.json	PORTED	
+tools/pancake/box_chains/rocm102-install.v1.sh	tools/pancake/box_chains/rocm102-install.v1.sh	PORTED	
+tools/pancake/box_chains/run-queue-us-backlog.sh	tools/pancake/box_chains/run-queue-us-backlog.sh	PORTED	
+tools/pancake/box_chains/run-queue-us.sh	tools/pancake/box_chains/run-queue-us.sh	PORTED	
+tools/pancake/box_chains/run-queue-us10.sh	tools/pancake/box_chains/run-queue-us10.sh	PORTED	
+tools/pancake/box_chains/run-queue-us11.sh	tools/pancake/box_chains/run-queue-us11.sh	PORTED	
+tools/pancake/box_chains/run-queue-us12.sh	tools/pancake/box_chains/run-queue-us12.sh	PORTED	
+tools/pancake/box_chains/run-queue-us13.sh	tools/pancake/box_chains/run-queue-us13.sh	PORTED	
+tools/pancake/box_chains/run-queue-us14.sh	tools/pancake/box_chains/run-queue-us14.sh	PORTED	
+tools/pancake/box_chains/run-queue-us15.sh	tools/pancake/box_chains/run-queue-us15.sh	PORTED	
+tools/pancake/box_chains/run-queue-us16.sh	tools/pancake/box_chains/run-queue-us16.sh	PORTED	
+tools/pancake/box_chains/run-queue-us17.sh	tools/pancake/box_chains/run-queue-us17.sh	PORTED	
+tools/pancake/box_chains/run-queue-us2.sh	tools/pancake/box_chains/run-queue-us2.sh	PORTED	
+tools/pancake/box_chains/run-queue-us3.sh	tools/pancake/box_chains/run-queue-us3.sh	PORTED	
+tools/pancake/box_chains/run-queue-us4.sh	tools/pancake/box_chains/run-queue-us4.sh	PORTED	
+tools/pancake/box_chains/run-queue-us5.sh	tools/pancake/box_chains/run-queue-us5.sh	PORTED	
+tools/pancake/box_chains/run-queue-us6.sh	tools/pancake/box_chains/run-queue-us6.sh	PORTED	
+tools/pancake/box_chains/run-queue-us7.sh	tools/pancake/box_chains/run-queue-us7.sh	PORTED	
+tools/pancake/box_chains/run-queue-us8.sh	tools/pancake/box_chains/run-queue-us8.sh	PORTED	
+tools/pancake/box_chains/run-queue-us9.sh	tools/pancake/box_chains/run-queue-us9.sh	PORTED	
+tools/pancake/box_chains/startdiag_report.py	tools/pancake/box_chains/startdiag_report.py	PORTED	
+tools/pancake/box_chains/sweep_candidates.json	tools/pancake/box_chains/sweep_candidates.json	PORTED	STRATA_HC_WN4=M:untested| STRATA_MMVF_AUX=M:supersede STRATA_PREFILL_EQUAL_TAIL=M:MUDDY|D13 STRATA_RDNA_KQ_MAXCOLS=M:MUDDY|T-0
+tools/pancake/box_chains/us-backlog.json	tools/pancake/box_chains/us-backlog.json	PORTED	
+tools/pancake/box_chains/win-chainS.sh	tools/pancake/box_chains/win-chainS.sh	PORTED	
+tools/pancake/box_chains/win-chainT.sh	tools/pancake/box_chains/win-chainT.sh	PORTED	STRATA_ATTN_WMMA_ROWS=tested-negative STRATA_HIP_VRAM_ELASTIC=tested-mixed STRATA_IC_WARM_DEFER=tested-negative STRATA_IC_WARM_MB=unknown STRATA_LOOKUP_COPYLANE=M:BAD|T-169 STRATA_Q36_FA_HEAVY_FIRST=tested-negative
+tools/pancake/box_chains/win-chainU.sh	tools/pancake/box_chains/win-chainU.sh	PORTED	
+tools/pancake/box_chains/win-chainV.sh	tools/pancake/box_chains/win-chainV.sh	PORTED	STRATA_ADAPT_PROB_MASS=M:BAD|T-929 STRATA_ADAPT_TRANSITION=tested-negative STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_WEIGHTS=tested-mixed
+tools/pancake/box_chains/xtail-chainX.sh	tools/pancake/box_chains/xtail-chainX.sh	PORTED	STRATA_ADAPT_FILL_FIRST=tested-negative STRATA_ADAPT_TRANSITION=tested-negative STRATA_ATTN_LAZY_NOSKIP=pending(no verdict) STRATA_ATTN_LAZY_RESCALE=pending(no verdict) STRATA_KERNEL_ABLATE=tested-negative STRATA_LDS_ONLY_BARRIER=pending(no verdict) STRATA_MMQ_TQ_OVERLAY=M:scaffoldi STRATA_PF_MOE_XL
+tools/pancake/box_chains/ytail-chainY.sh	tools/pancake/box_chains/ytail-chainY.sh	PORTED	STRATA_ADAPT_DIRECT_SWAP=tested-negative STRATA_ADAPT_VICTIM_UNUSED=tested-negative
+tools/pancake/box_chains/ztail-chainZ.sh	tools/pancake/box_chains/ztail-chainZ.sh	PORTED	STRATA_ADAPT_SPEC_COPY=tested-negative
+tools/pancake/build_task_set.py	tools/pancake/build_task_set.py	PORTED	
+tools/pancake/cache_learn.py	tools/pancake/cache_learn.py	PORTED	
+tools/pancake/chain_model.py	tools/pancake/chain_model.py	PORTED	
+tools/pancake/chain_time.py	tools/pancake/chain_time.py	PORTED	
+tools/pancake/chunk_plan.py	tools/pancake/chunk_plan.py	PORTED	STRATA_PREFILL_EQUAL_TAIL=M:MUDDY|D13 STRATA_PREFILL_EQUAL_TAIL_MIN=M:MUDDY|D13
+tools/pancake/conv_cache_sim.py	tools/pancake/conv_cache_sim.py	PORTED	
+tools/pancake/conv_trace.py	tools/pancake/conv_trace.py	PORTED	STRATA_DOMAIN_PROFILES=unknown STRATA_WINDOW_TRACE=unknown
+tools/pancake/decode_context.py	tools/pancake/decode_context.py	PORTED	
+tools/pancake/decode_curve.py	tools/pancake/decode_curve.py	PORTED	
+tools/pancake/dedup_savings.py	tools/pancake/dedup_savings.py	PORTED	
+tools/pancake/direct_read_probe.py	tools/pancake/direct_read_probe.py	PORTED	
+tools/pancake/disco_fit.py	tools/pancake/disco_fit.py	PORTED	STRATA_DISCO=no-mention STRATA_DISCO_TRACE=no-mention STRATA_SPEC_CUM=M:untested| STRATA_WINDOW_TRACE=unknown
+tools/pancake/disco_parity_driver.cpp	tools/pancake/disco_parity_driver.cpp	PORTED	
+tools/pancake/draft_report.py	tools/pancake/draft_report.py	PORTED	STRATA_WINDOW_TRACE=unknown
+tools/pancake/ecospec_sim.py	tools/pancake/ecospec_sim.py	PORTED	STRATA_SPEC_CUM=M:untested| STRATA_WINDOW_TRACE=unknown
+tools/pancake/expert_entropy.py		NO-ENV (library / harness / test; classify with its family)	
+tools/pancake/finemoe_replay.py	tools/pancake/finemoe_replay.py	PORTED	
+tools/pancake/fit_lookahead.py	tools/pancake/fit_lookahead.py	PORTED	STRATA_LOOKAHEAD_WEIGHTS=tested-mixed STRATA_PRED_DUMP=tested-mixed
+tools/pancake/gate_importance.py	tools/pancake/gate_importance.py	PORTED	STRATA_TIER_MISS_BUDGET=tested-mixed STRATA_TIER_MISS_FILE=tested-mixed STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_WEIGHTS=tested-mixed
+tools/pancake/gate_power.py		NO-ENV (library / harness / test; classify with its family)	
+tools/pancake/gen_bases.sh	tools/pancake/gen_bases.sh	PORTED	
+tools/pancake/gpu_profile.py	tools/pancake/gpu_profile.py	PORTED	
+tools/pancake/head_bound.py	tools/pancake/head_bound.py	PORTED	STRATA_HEAD_DUMP=pending(no verdict) STRATA_HEAD_SHORTLIST=tested-negative
+tools/pancake/head_cluster.py	tools/pancake/head_cluster.py	PORTED	STRATA_HEAD_SHORTLIST=tested-negative
+tools/pancake/hip_resources.py	tools/pancake/hip_resources.py	PORTED	
+tools/pancake/hipblaslt_extend.py	tools/pancake/hipblaslt_extend.py	PORTED	
+tools/pancake/kernel_axis.py	tools/pancake/kernel_axis.py	PORTED	
+tools/pancake/kernel_gate.py	tools/pancake/kernel_gate.py	PORTED	STRATA_BFLA_DENSE=docs-mention-only STRATA_EXPDEC_SWIGLU=unknown STRATA_HIP_GLOBAL_WEIGHTS=tested-unclear(ledger row) STRATA_IQ_LUT_DUP=tested-negative STRATA_IQ_SIGN_FAST=tested-unclear(ledger row) STRATA_Q2_FAST=tested-positive STRATA_ROUTE_FAST=tested-unclear(ledger row)
+tools/pancake/kfd_evict.py	tools/pancake/kfd_evict.py	PORTED	
+tools/pancake/learn_domain_profiles.py	tools/pancake/learn_domain_profiles.py	PORTED	STRATA_DOMAIN_PROFILES=unknown
+tools/pancake/learn_profile.py	tools/pancake/learn_profile.py	PORTED	
+tools/pancake/load_time.py	tools/pancake/load_time.py	PORTED	
+tools/pancake/lookahead_ctrl.py	tools/pancake/lookahead_ctrl.py	PORTED	STRATA_LOOKAHEAD_CTRL=tested-mixed
+tools/pancake/mcp_bench_server.py	tools/pancake/mcp_bench_server.py	PORTED	STRATA_MCP_ASYNC=tested-negative STRATA_MCP_EARLY_STOP=tested-negative STRATA_MCP_SPEC=tested-negative
+tools/pancake/mid_edit_bench.py	tools/pancake/mid_edit_bench.py	PORTED	STRATA_CKPT_STRIDE=pending(no verdict)
+tools/pancake/night_queue_plan.json	tools/pancake/night_queue_plan.json	PORTED	STRATA_KV_RING_ADAPT=tested-negative STRATA_PARK_DIVERGENCE_LOG=scaffolding/no-mention STRATA_PARK_REWIND_MAX=tested-negative STRATA_PARK_TRUNCATE=tested-mixed
+tools/pancake/pancake.service	tools/pancake/pancake.service	PORTED	
+tools/pancake/park_sim.py	tools/pancake/park_sim.py	PORTED	STRATA_PARK_TRUNCATE=tested-mixed
+tools/pancake/percache_sim.py	tools/pancake/percache_sim.py	PORTED	
+tools/pancake/plan_auto.py		TESTED-NONPOSITIVE (stays out)	STRATA_CALIBRATE=tested-negative
+tools/pancake/poly_kl.py	tools/pancake/poly_kl.py	PORTED	STRATA_FATTN=tested-negative STRATA_FDEC=tested-negative
+tools/pancake/power_calc.py	tools/pancake/power_calc.py	PORTED	
+tools/pancake/power_sim.py	tools/pancake/power_sim.py	PORTED	
+tools/pancake/predict_experts.py	tools/pancake/predict_experts.py	PORTED	
+tools/pancake/prefill_bisect_for_reporter.sh	tools/pancake/prefill_bisect_for_reporter.sh	PORTED	
+tools/pancake/prefix_check.py	tools/pancake/prefix_check.py	PORTED	STRATA_KEEP_REASONING=scaffolding/no-mention STRATA_REQUEST_CAPTURE=scaffolding/no-mention
+tools/pancake/probes/act_f16.hip.cpp	tools/pancake/probes/act_f16.hip.cpp	PORTED	STRATA_ACT_F16=docs-mention-only
+tools/pancake/probes/attn_fold.hip.cpp	tools/pancake/probes/attn_fold.hip.cpp	PORTED	STRATA_ATTN_MERGE_FOLD=pending(no verdict)
+tools/pancake/probes/empty_grid.hip.cpp	tools/pancake/probes/empty_grid.hip.cpp	PORTED	STRATA_BUILD_PROBES=M:scaffoldi
+tools/pancake/probes/expert_bw.py	tools/pancake/probes/expert_bw.py	PORTED	
+tools/pancake/probes/gdn_chunk64_rule.py	tools/pancake/probes/gdn_chunk64_rule.py	PORTED	
+tools/pancake/probes/gdn_chunk_model.py	tools/pancake/probes/gdn_chunk_model.py	PORTED	
+tools/pancake/probes/hit_critical.py	tools/pancake/probes/hit_critical.py	PORTED	
+tools/pancake/probes/int4_moe.hip.cpp	tools/pancake/probes/int4_moe.hip.cpp	PORTED	STRATA_PF_IU4=tested-negative
+tools/pancake/probes/int4_wmma.hip.cpp	tools/pancake/probes/int4_wmma.hip.cpp	PORTED	STRATA_BUILD_PROBES=M:scaffoldi
+tools/pancake/probes/kernel_share.py	tools/pancake/probes/kernel_share.py	PORTED	
+tools/pancake/probes/launch_shapes.py	tools/pancake/probes/launch_shapes.py	PORTED	
+tools/pancake/probes/lds_lut_conflicts.py	tools/pancake/probes/lds_lut_conflicts.py	PORTED	STRATA_IQ_LUT_DUP=tested-negative
+tools/pancake/probes/link_touch.hip.cpp	tools/pancake/probes/link_touch.hip.cpp	PORTED	
+tools/pancake/probes/persist_tape.hip.cpp	tools/pancake/probes/persist_tape.hip.cpp	PORTED	STRATA_BUILD_PROBES=M:scaffoldi STRATA_PERSIST_LAYER=tested-negative
+tools/pancake/probes/q2_rows_bench.cpp	tools/pancake/probes/q2_rows_bench.cpp	PORTED	STRATA_BUILD_PROBES=M:scaffoldi STRATA_Q2_FAST=tested-positive STRATA_Q2_LEGACY=no-mention
+tools/pancake/probes/raw_buffer.hip.cpp	tools/pancake/probes/raw_buffer.hip.cpp	PORTED	STRATA_EXPDEC_NT=docs-mention-only STRATA_GBLOB=tested-unclear(ledger row) STRATA_HIP_GLOBAL_WEIGHTS=tested-unclear(ledger row) STRATA_HIP_RAW_BUFFER_WEIGHTS=tested-unclear(ledger row)
+tools/pancake/probes/retained_replay.hip.cpp	tools/pancake/probes/retained_replay.hip.cpp	PORTED	STRATA_PROBE_HSA=docs-mention-only
+tools/pancake/probes/rotation_probe.py	tools/pancake/probes/rotation_probe.py	PORTED	
+tools/pancake/probes/trace_common.py	tools/pancake/probes/trace_common.py	PORTED	
+tools/pancake/probes/wmma_rate.hip.cpp	tools/pancake/probes/wmma_rate.hip.cpp	PORTED	STRATA_BUILD_PROBES=M:scaffoldi
+tools/pancake/prose_gap.py	tools/pancake/prose_gap.py	PORTED	
+tools/pancake/quality_ab.sh	tools/pancake/quality_ab.sh	PORTED	
+tools/pancake/quality_hip.sh	tools/pancake/quality_hip.sh	PORTED	
+tools/pancake/reap_saliency.py	tools/pancake/reap_saliency.py	PORTED	STRATA_WINDOW_TRACE=unknown
+tools/pancake/record_session.py	tools/pancake/record_session.py	PORTED	STRATA_CPU_PRESUM=unknown STRATA_HIDDEN_DUMP=tested-negative STRATA_ROUTE_FAST=tested-unclear(ledger row) STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_EVERY=unknown STRATA_WINDOW_TRACE_MAX_MB=unknown STRATA_WINDOW_TRACE_NORMS=tested-mixed
+tools/pancake/regression_watch.py	tools/pancake/regression_watch.py	PORTED	
+tools/pancake/replay_fill_transition.py	tools/pancake/replay_fill_transition.py	PORTED	STRATA_ADAPT_DIRECT_SWAP=tested-negative STRATA_ADAPT_FILL_FIRST=tested-negative STRATA_ADAPT_PROB_MASS=M:BAD|T-929 STRATA_ADAPT_TRANSITION=tested-negative STRATA_ADAPT_VICTIM_UNUSED=tested-negative STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_WEIGHTS=tested-mixed
+tools/pancake/replay_seeding.py	tools/pancake/replay_seeding.py	PORTED	STRATA_CONV_WORKSET_TOKENS=unknown STRATA_DOMAIN_PROFILES=unknown STRATA_SEED_HOLD=unknown STRATA_SEED_SCALE=unknown
+tools/pancake/replay_spec_copy.py	tools/pancake/replay_spec_copy.py	PORTED	STRATA_ADAPT_SPEC_AGE=no-mention STRATA_ADAPT_SPEC_CONF=no-mention STRATA_ADAPT_SPEC_COPY=tested-negative STRATA_ADAPT_SPEC_MAX=no-mention STRATA_ADAPT_SPEC_SLOTS=no-mention
+tools/pancake/restore_check.py	tools/pancake/restore_check.py	PORTED	STRATA_CACHE_TOOL_BOUNDARY=unknown STRATA_CACHE_TOOL_BOUNDARY_GAP=unknown STRATA_CONVERSATION_DISK_DIR=unknown STRATA_CONVERSATION_DISK_MAX_GIB=unknown STRATA_CONVERSATION_DISK_MIN_GAIN=unknown STRATA_CONVERSATION_DISK_MIN_TOKENS=unknown
+tools/pancake/rotate_gptq.py	tools/pancake/rotate_gptq.py	PORTED	
+tools/pancake/selftune.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_WINDOW_TRACE=unknown
+tools/pancake/sparsity_masks.py	tools/pancake/sparsity_masks.py	PORTED	STRATA_ACT_DUMP_RAW=unknown STRATA_ACT_DUMP_RAW_MAX=unknown
+tools/pancake/spec_cost.py	tools/pancake/spec_cost.py	PORTED	
+tools/pancake/stack_select.py	tools/pancake/stack_select.py	PORTED	
+tools/pancake/state_cost.py	tools/pancake/state_cost.py	PORTED	
+tools/pancake/stop_rule_replay.py	tools/pancake/stop_rule_replay.py	PORTED	
+tools/pancake/suffix_sim.py	tools/pancake/suffix_sim.py	PORTED	STRATA_SUFFIX_INDEX=tested-mixed
+tools/pancake/sweep-knobs-fast-hip.json	tools/pancake/sweep-knobs-fast-hip.json	PORTED	STRATA_Q2_PREFETCH=unknown
+tools/pancake/tail_rows.py	tools/pancake/tail_rows.py	PORTED	
+tools/pancake/test_ablate_expdec.py	tools/pancake/test_ablate_expdec.py	PORTED	STRATA_KERNEL_ABLATE=tested-negative
+tools/pancake/test_ablate_greedy.py	tools/pancake/test_ablate_greedy.py	PORTED	STRATA_COMBINE_POLL1=unknown STRATA_FAKE_=scaffolding/no-mention STRATA_FAKE_EXACT_ONE=scaffolding/no-mention STRATA_FAKE_LOSSY_ONE=scaffolding/no-mention STRATA_FAKE_PAIR_A=scaffolding/no-mention STRATA_FAKE_PAIR_B=scaffolding/no-mention STRATA_FAKE_WINNER=scaffolding/no-mention STRATA_NO_SUCH_SWIT
+tools/pancake/test_apply_triage.py	tools/pancake/test_apply_triage.py	PORTED	
+tools/pancake/test_bfla_recall.py		UNTESTED-CODED, NOT PORTED (blocked: engine wiring / kernel / old-line dependency)	STRATA_ATTN_WINDOW=tested-positive STRATA_BFLA_DENSE=docs-mention-only STRATA_BFLA_MIN=docs-mention-only STRATA_BFLA_SPARSE=docs-mention-only
+tools/pancake/test_block_reading_sim.py	tools/pancake/test_block_reading_sim.py	PORTED	
+tools/pancake/test_box_chains.py	tools/pancake/test_box_chains.py	PORTED	STRATA_ADAPT_DIRECT_SWAP=tested-negative STRATA_ADAPT_VICTIM_UNUSED=tested-negative STRATA_ENV=docs-mention-only STRATA_F1=scaffolding/no-mention STRATA_F2=scaffolding/no-mention STRATA_GDN_CHUNK_GDV=M:untested| STRATA_L=scaffolding/no-mention STRATA_NEW_FLAG=scaffolding/no-mention STRATA_O=scaffold
+tools/pancake/test_box_hours.py	tools/pancake/test_box_hours.py	PORTED	
+tools/pancake/test_build_task_set.py	tools/pancake/test_build_task_set.py	PORTED	
+tools/pancake/test_cache_learn.py	tools/pancake/test_cache_learn.py	PORTED	
+tools/pancake/test_chunk_plan.py	tools/pancake/test_chunk_plan.py	PORTED	
+tools/pancake/test_conv_cache_sim.py	tools/pancake/test_conv_cache_sim.py	PORTED	
+tools/pancake/test_conv_validate_e2e.py	tools/pancake/test_conv_validate_e2e.py	PORTED	
+tools/pancake/test_decode_context.py	tools/pancake/test_decode_context.py	PORTED	
+tools/pancake/test_direct_read_probe.py	tools/pancake/test_direct_read_probe.py	PORTED	
+tools/pancake/test_disco_fit.py	tools/pancake/test_disco_fit.py	PORTED	STRATA_SPEC_CUM=M:untested|
+tools/pancake/test_disco_parity.py	tools/pancake/test_disco_parity.py	PORTED	
+tools/pancake/test_disk_env_table.py		TESTED-NONPOSITIVE (stays out)	STRATA_ENV=docs-mention-only STRATA_KV_RING_ADAPT=tested-negative STRATA_PARK_REWIND_MAX=tested-negative STRATA_ROUTE_PRIOR_AUTO=tested-mixed STRATA_ROUTE_PRIOR_AUTO_MIN_T=tested-mixed
+tools/pancake/test_draft_report.py	tools/pancake/test_draft_report.py	PORTED	
+tools/pancake/test_ecospec_sim.py	tools/pancake/test_ecospec_sim.py	PORTED	STRATA_SPEC_CUM=M:untested|
+tools/pancake/test_expert_entropy.py		NO-ENV (library / harness / test; classify with its family)	
+tools/pancake/test_fake_engine.py	tools/pancake/test_fake_engine.py	PORTED	STRATA_NO=scaffolding/no-mention STRATA_ON=scaffolding/no-mention
+tools/pancake/test_final_round.py	tools/pancake/test_final_round.py	PORTED	
+tools/pancake/test_finemoe_replay.py	tools/pancake/test_finemoe_replay.py	PORTED	
+tools/pancake/test_fit_lookahead.py	tools/pancake/test_fit_lookahead.py	PORTED	
+tools/pancake/test_force_ear.py		NO-ENV (library / harness / test; classify with its family)	
+tools/pancake/test_gate_importance.py	tools/pancake/test_gate_importance.py	PORTED	
+tools/pancake/test_gate_importance_weighted.py	tools/pancake/test_gate_importance_weighted.py	PORTED	STRATA_WINDOW_TRACE=unknown
+tools/pancake/test_gate_power.py		NO-ENV (library / harness / test; classify with its family)	
+tools/pancake/test_gdn_chunk64_rule.py	tools/pancake/test_gdn_chunk64_rule.py	PORTED	
+tools/pancake/test_gdn_chunk_model.py	tools/pancake/test_gdn_chunk_model.py	PORTED	
+tools/pancake/test_head_bound.py	tools/pancake/test_head_bound.py	PORTED	
+tools/pancake/test_head_cluster.py	tools/pancake/test_head_cluster.py	PORTED	
+tools/pancake/test_hipblaslt_extend.py	tools/pancake/test_hipblaslt_extend.py	PORTED	
+tools/pancake/test_hit_critical.py	tools/pancake/test_hit_critical.py	PORTED	
+tools/pancake/test_kernel_axis.py	tools/pancake/test_kernel_axis.py	PORTED	
+tools/pancake/test_kernel_gate.py	tools/pancake/test_kernel_gate.py	PORTED	STRATA_Q2_FAST=tested-positive STRATA_Q2_LEGACY=no-mention
+tools/pancake/test_kfd_evict.py	tools/pancake/test_kfd_evict.py	PORTED	
+tools/pancake/test_lds_lut_conflicts.py	tools/pancake/test_lds_lut_conflicts.py	PORTED	
+tools/pancake/test_load_time.py	tools/pancake/test_load_time.py	PORTED	
+tools/pancake/test_lookahead_ctrl.py	tools/pancake/test_lookahead_ctrl.py	PORTED	
+tools/pancake/test_mcp_bench_server.py	tools/pancake/test_mcp_bench_server.py	PORTED	
+tools/pancake/test_mid_edit_bench.py	tools/pancake/test_mid_edit_bench.py	PORTED	
+tools/pancake/test_park_sim.py	tools/pancake/test_park_sim.py	PORTED	
+tools/pancake/test_percache_sim.py	tools/pancake/test_percache_sim.py	PORTED	
+tools/pancake/test_phase.sh	tools/pancake/test_phase.sh	PORTED	STRATA_DEVICE_SPIN=unknown
+tools/pancake/test_plan_auto.py		ON-DEV names only (file-level missing; wiring/infra)	
+tools/pancake/test_power_sim.py	tools/pancake/test_power_sim.py	PORTED	
+tools/pancake/test_predict_experts.py	tools/pancake/test_predict_experts.py	PORTED	
+tools/pancake/test_prefix_check.py	tools/pancake/test_prefix_check.py	PORTED	
+tools/pancake/test_prose_gap.py	tools/pancake/test_prose_gap.py	PORTED	
+tools/pancake/test_reap_saliency.py	tools/pancake/test_reap_saliency.py	PORTED	
+tools/pancake/test_record_session.py	tools/pancake/test_record_session.py	PORTED	STRATA_HIDDEN_DUMP=tested-negative STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_EVERY=unknown STRATA_WINDOW_TRACE_MAX_MB=unknown STRATA_WINDOW_TRACE_NORMS=tested-mixed
+tools/pancake/test_regression_watch.py	tools/pancake/test_regression_watch.py	PORTED	
+tools/pancake/test_replay_fill_transition.py	tools/pancake/test_replay_fill_transition.py	PORTED	STRATA_ADAPT_VICTIM_UNUSED=tested-negative
+tools/pancake/test_replay_spec_copy.py	tools/pancake/test_replay_spec_copy.py	PORTED	
+tools/pancake/test_restore_check.py	tools/pancake/test_restore_check.py	PORTED	STRATA_TEST_TOKENIZER=scaffolding/no-mention
+tools/pancake/test_rigor.py	tools/pancake/test_rigor.py	PORTED	STRATA_BASE=scaffolding/no-mention STRATA_KEEPME=scaffolding/no-mention STRATA_NEWF=scaffolding/no-mention STRATA_TRUSTED_OPT=scaffolding/no-mention STRATA_UNTRUSTED_OPT=scaffolding/no-mention
+tools/pancake/test_rocm102_install.py	tools/pancake/test_rocm102_install.py	PORTED	
+tools/pancake/test_rotation_probe.py	tools/pancake/test_rotation_probe.py	PORTED	
+tools/pancake/test_selftune.py		ON-DEV names only (file-level missing; wiring/infra)	
+tools/pancake/test_stack_select.py	tools/pancake/test_stack_select.py	PORTED	
+tools/pancake/test_state_cost.py	tools/pancake/test_state_cost.py	PORTED	STRATA_PARK_TRUNCATE=tested-mixed
+tools/pancake/test_suffix_sim.py	tools/pancake/test_suffix_sim.py	PORTED	
+tools/pancake/test_sweep.py	tools/pancake/test_sweep.py	PORTED	STRATA_Q2_PREFETCH=unknown
+tools/pancake/test_task_gate_effort.py	tools/pancake/test_task_gate_effort.py	PORTED	
+tools/pancake/test_thinking_caps.py	tools/pancake/test_thinking_caps.py	PORTED	
+tools/pancake/test_thinking_probe.py	tools/pancake/test_thinking_probe.py	PORTED	
+tools/pancake/test_tier_evolve.py	tools/pancake/test_tier_evolve.py	PORTED	
+tools/pancake/test_tier_laws.py	tools/pancake/test_tier_laws.py	PORTED	
+tools/pancake/test_time_model_bootstrap.py	tools/pancake/test_time_model_bootstrap.py	PORTED	
+tools/pancake/test_ttft_audit.py	tools/pancake/test_ttft_audit.py	PORTED	
+tools/pancake/test_turn_budget.py	tools/pancake/test_turn_budget.py	PORTED	
+tools/pancake/test_turn_pipeline.py	tools/pancake/test_turn_pipeline.py	PORTED	
+tools/pancake/test_win_cuda_queue.py	tools/pancake/test_win_cuda_queue.py	PORTED	
+tools/pancake/test_window_policy.py	tools/pancake/test_window_policy.py	PORTED	
+tools/pancake/thinking_caps.py	tools/pancake/thinking_caps.py	PORTED	
+tools/pancake/thinking_probe.py	tools/pancake/thinking_probe.py	PORTED	STRATA_HIDDEN_DUMP=tested-negative STRATA_THINK_PROBE=docs-mention-only
+tools/pancake/tier_evolve.py	tools/pancake/tier_evolve.py	PORTED	
+tools/pancake/tier_laws.py	tools/pancake/tier_laws.py	PORTED	STRATA_ADAPT_PROTECT=tested-negative
+tools/pancake/time_ceiling.py	tools/pancake/time_ceiling.py	PORTED	
+tools/pancake/time_model_bootstrap.py	tools/pancake/time_model_bootstrap.py	PORTED	
+tools/pancake/trace/corpus-recorder-engine.patch	tools/pancake/trace/corpus-recorder-engine.patch	PORTED	STRATA_CPU_PRESUM=unknown STRATA_DISCO=no-mention STRATA_DISCO_TRACE=no-mention STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_NORMS=tested-mixed
+tools/pancake/trace/draft_costs.py	tools/pancake/trace/draft_costs.py	PORTED	
+tools/pancake/trace/recording.py	tools/pancake/trace/recording.py	PORTED	STRATA_HIDDEN_DUMP=tested-negative STRATA_WINDOW_TRACE=unknown STRATA_WINDOW_TRACE_EVERY=unknown
+tools/pancake/trace/tail_replay.py	tools/pancake/trace/tail_replay.py	PORTED	STRATA_SPEC_CUM=M:untested| STRATA_WINDOW_TRACE=unknown
+tools/pancake/trace/wtrace.py	tools/pancake/trace/wtrace.py	PORTED	STRATA_DRAFT_ENTROPY=docs-mention-only STRATA_WINDOW_TRACE_TARGET=tested-unclear(ledger row)
+tools/pancake/turn_budget.py	tools/pancake/turn_budget.py	PORTED	
+tools/pancake/turn_pipeline.py	tools/pancake/turn_pipeline.py	PORTED	
+tools/pancake/turn_thinking.py	tools/pancake/turn_thinking.py	PORTED	
+tools/pancake/vmm_probe.cpp	tools/pancake/vmm_probe.cpp	PORTED	STRATA_VMM_ZERO_BACK=tested-mixed
+tools/pancake/win_cuda_queue.ps1	tools/pancake/win_cuda_queue.ps1	PORTED	
+tools/pancake/win_cuda_queue_plan.json	tools/pancake/win_cuda_queue_plan.json	PORTED	STRATA_MODEL=unknown STRATA_POLY_EXE=unknown
+tools/pancake/window_policy.py	tools/pancake/window_policy.py	PORTED	STRATA_WINDOW_POLICY=tested-mixed STRATA_WINDOW_TRACE=unknown
+tools/replay_classlru.py	tools/replay_classlru.py	PORTED	
+tools/subfit_fit/fit_math.cpp		NO-ENV (library / harness / test; classify with its family)	
+tools/subfit_fit/fit_math.hpp		NO-ENV (library / harness / test; classify with its family)	
+tools/subfit_fit/subfit_fit.cpp		NO-ENV (library / harness / test; classify with its family)	
+tools/test_fattn_sync.py	tools/test_fattn_sync.py	PORTED	
+tools/test_replay_classlru.py	tools/test_replay_classlru.py	PORTED	

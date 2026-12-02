@@ -7,6 +7,7 @@
 #include "strata/core/geometry.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm120_series.hpp"
+#include "strata/core/switch_report.hpp"   // group E3: the once-only "strata switch:" lines
 #define STRATA_Q81_FASTMATH_DIV 1   // #3948: the q8_1 stores divide as native_mmvq.cu (--use_fast_math) does, see q8_1_finite.hpp
 #include "strata/kernels/q8_1_finite.hpp"   // #606: q8_1_ds
 #include "strata/kernels/window_start.hpp"  // KVA: the draft layer's window floor
@@ -1486,10 +1487,58 @@ __global__ void wait_flag_copy_i32_kernel(const volatile uint32_t* flag, uint32_
     __threadfence_system();   // every wave's acquire, not only the spinning thread's
     for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
 }
+// STRATA_WAIT_COPY256=1 (group E3 hand-port of F21, fork android-imdad/Strata-7900xtx caa9b00115; opt-in, default off): the same wait as
+// wait_flag_copy_i32_kernel, then 16-byte reads where both pointers allow (else the 4-byte loop); a word tail (n % 4) is copied one word per
+// thread.  Launched with 256 threads: a 16-row window's plan (1,320 words) is 330 int4 reads, two rounds over PCIe instead of 11 dependent
+// 4-byte rounds.  The 16-byte reads are plain loads, so every wave makes its own system-scope acquire after the barrier: no wave reads a plan
+// word from a cache line older than the flag.  Used by both plan copies (wait_flag_copy_i32 and wait_copy_i32_from_mapped).
+__global__ void wait_copy_i32_wide_kernel(const volatile uint32_t* flag, uint32_t value, int32_t* __restrict__ dst,
+                                          const volatile int32_t* src, int n) {
+    if (threadIdx.x == 0) {
+#if defined(__HIPCC__) && defined(_WIN32)
+        constexpr unsigned long long kWddmTdrEscapeNs = 1'200'000'000ull;   // as wait_flag_ge_kernel
+        const unsigned long long t0 = strata_now_ns();
+        uint32_t iter = 0;
+        while (*flag < value) {
+            strata_spin_pause();
+            if ((++iter & 255u) == 0u && strata_now_ns() - t0 > kWddmTdrEscapeNs) break;
+        }
+#else
+        while (*flag < value) strata_spin_pause();
+#endif
+        __threadfence_system();
+    }
+    __syncthreads();
+    __threadfence_system();
+    if (((reinterpret_cast<uintptr_t>(dst) | reinterpret_cast<uintptr_t>(src)) & 15) == 0) {
+        const int n4 = n >> 2;
+        const int4* s4 = reinterpret_cast<const int4*>(const_cast<const int32_t*>(src));
+        int4* d4 = reinterpret_cast<int4*>(dst);
+        for (int i = threadIdx.x; i < n4; i += blockDim.x) d4[i] = s4[i];
+        for (int i = 4 * n4 + threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
+        return;
+    }
+    for (int i = threadIdx.x; i < n; i += blockDim.x) dst[i] = src[i];
+}
+// STRATA_WAIT_COPY256=1 (opt-in, read once): plans of more than 512 words go through wait_copy_i32_wide_kernel.  The log says once whether it acted
+// (an invisible switch is how the copy256 arms of specs 18/23 measured nothing on the old line).
+bool wait_copy_wide(int64_t n) {
+    static const bool on = [] { const char* v = std::getenv("STRATA_WAIT_COPY256"); return v != nullptr && v[0] == '1'; }();
+    const bool wide = on && n > 512;
+    if (wide)
+        switch_report::acted(switch_report::wait_copy256, "plans of %lld words use the 256-thread wide copy", (long long) n);
+    else if (on)
+        switch_report::will_not_act(switch_report::wait_copy256, "a plan of %lld words (it takes plans of more than 512)", (long long) n);
+    return wide;
+}
 }  // namespace
 
 void wait_flag_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n, void* stream) {
-    wait_flag_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, (const volatile int32_t*) src, (int) n);
+    // STRATA_WAIT_COPY256 also here: STRATA_WAIT_FUSE=1 (the fast-hip preset) copies the plan with this launch
+    if (wait_copy_wide(n))
+        wait_copy_i32_wide_kernel<<<1, 256, 0, (cudaStream_t) stream>>>(flag, value, dst, (const volatile int32_t*) src, (int) n);
+    else
+        wait_flag_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, (const volatile int32_t*) src, (int) n);
     check("wait_flag_copy_i32");
 }
 
@@ -2052,7 +2101,10 @@ __global__ void wait_copy_i32_kernel(const volatile uint32_t* flag, uint32_t val
 }  // namespace
 void wait_copy_i32_from_mapped(const uint32_t* flag, uint32_t value, int32_t* dst, const int32_t* src, int64_t n,
                                void* stream) {
-    wait_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, src, (int) n);
+    if (wait_copy_wide(n))   // STRATA_WAIT_COPY256 (group E3)
+        wait_copy_i32_wide_kernel<<<1, 256, 0, (cudaStream_t) stream>>>(flag, value, dst, src, (int) n);
+    else
+        wait_copy_i32_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(flag, value, dst, src, (int) n);
     check("wait_copy_i32_from_mapped");
 }
 

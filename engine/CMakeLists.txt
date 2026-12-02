@@ -1108,6 +1108,8 @@ if(STRATA_ENABLE_CUDA AND STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_
 endif()
 
 strata_cpu_tests()
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/backends/untested_e.cmake)   # host tests of the untested old-line rules recovered into dev (group E)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/backends/untested_e3.cmake)   # group E3: DISCO, row_miss, IOMMU note, expert seed (default off)
 
 # CUDA release kernels must not spill or keep a per-thread array in local memory: every access there is a round trip
 # to device memory in the hottest loops the engine has, and nothing on the build machine says so without -Xptxas -v

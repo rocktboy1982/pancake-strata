@@ -193,14 +193,14 @@ def cmd_score(a):
         with open(follow, "w") as ff:
             for it in items:
                 ff.write(",".join(map(str, it["cont"])) + chr(10))
-        env.update({"STRATA_FOLLOW": follow, "STRATA_FOLLOW_LOGPOS": str(out), "STRATA_LOGPOS_TOPK": "2"})
+        env.update({"STRATA_FOLLOW": follow, "STRATA_FOLLOW_LOGPOS": str(out), "STRATA_LOGPOS_TOPK": str(getattr(a, "topk", 2))})
         args = list(cfg["args"])
         if "--prompt-cache" in args:
             i = args.index("--prompt-cache")
             del args[i:i + 2]
         args += ["--prompt-cache", "0"] + extra
     else:
-        env.update({"STRATA_LOGPOS": str(out), "STRATA_LOGPOS_TOPK": "2", "STRATA_ROUTE_TAIL_SKIP": env.get("STRATA_ROUTE_TAIL_SKIP", "0")})
+        env.update({"STRATA_LOGPOS": str(out), "STRATA_LOGPOS_TOPK": str(getattr(a, "topk", 2)), "STRATA_ROUTE_TAIL_SKIP": env.get("STRATA_ROUTE_TAIL_SKIP", "0")})
         args = scorer_args(cfg, total, extra)
     if mem_available_gb() < a.min_free_gb:
         raise SystemExit("only %.0f GB available (< %d): not starting an engine" % (mem_available_gb(), a.min_free_gb))
@@ -332,6 +332,11 @@ def cmd_check(a):
     if len(stock) < 2:
         print("warning: one stock arm only: the noise between stock runs is not measured", file=sys.stderr)
     r = check(stock, cand, a.delta)
+    if getattr(a, "ear", False):   # A56: the candidate vs stock arm 1 (and stock 1 vs stock 2: the noise), next to the mismatch rates
+        d0 = load_dists(a.stock[0])
+        r["ear"] = ear_compare(d0, load_dists(a.cand), a.topk)
+        if len(a.stock) > 1:
+            r["ear_stock1_vs_stock2"] = ear_compare(d0, load_dists(a.stock[1]), a.topk)
     print(json.dumps(r, indent=1))
     if a.json:
         json.dump(r, open(a.json, "w"), indent=1)
@@ -363,6 +368,159 @@ def cmd_selftest(a):
     assert ok["verdict"] != "REJECT" and bad["verdict"] == "REJECT" and ev["event_rule"] == "REJECT", "selftest failed"
     print("selftest ok")
     return 0
+
+
+# ------------------------------------------------------------------------------------------------ EAR (A56)
+def load_dists(tsv):
+    """-> {request id: {position: (argmax id, {id: probability})}}: the listed ids of every scored continuation position (the forced token
+    and the argmax from the fixed columns, the STRATA_LOGPOS_TOPK list from column 8 on)."""
+    meta = json.load(open(tsv + ".meta.json"))
+    lines = open(tsv).read().splitlines()
+    out = {}
+    for it in meta["items"]:
+        ids, P = it["ids"], it["prompt_len"]
+        rows = {}
+        for ln in lines[it["first_line"]:it["end_line"]]:
+            f = ln.split("\t")
+            pos = int(f[0])
+            if pos < P - 1 or pos + 1 >= len(ids):
+                continue
+            d = {int(f[1]): math.exp(float(f[2])), int(f[3]): math.exp(float(f[4]))}
+            for x in f[8:]:
+                i, _, v = x.partition(":")
+                if v:
+                    d[int(i)] = math.exp(float(v))
+            rows[pos] = (int(f[3]), d)
+        out[it["id"]] = rows
+    return out
+
+
+def ear_position(ref, cand, k):
+    """One position: (EAR_pos, substitutions).  ref / cand = {id: probability} of the listed ids.  S = the reference's k most likely listed ids;
+    p, q renormalised over S; an id of S that cand does not list gets cand's smallest listed probability (an upper bound)."""
+    top = sorted(ref, key=ref.get, reverse=True)[:k]
+    floor = min(cand.values())
+    miss = sum(1 for v in top if v not in cand)
+    p = [ref[v] for v in top]
+    q = [cand.get(v, floor) for v in top]
+    sp, sq = sum(p), sum(q)
+    if sp <= 0 or sq <= 0:
+        return 0.0, miss
+    return sum(min(a / sp, b / sq) for a, b in zip(p, q)), miss
+
+
+def ear_compare(ref, cand, k=10, seed=1, boots=2000):
+    """ref, cand: load_dists() results over the same set.  -> dict: EAR and the same-top-token rate, token-weighted over the positions both
+    arms scored, with a 95% bootstrap interval over requests."""
+    per = []   # per request: (positions, sum EAR, same-top count, substitutions)
+    for rid, rrows in ref.items():
+        crows = cand.get(rid)
+        if not crows:
+            continue
+        n = e = same = miss = 0
+        for pos, (am_r, dr) in rrows.items():
+            if pos not in crows:
+                continue
+            am_c, dc = crows[pos]
+            ep, m = ear_position(dr, dc, k)
+            n += 1
+            e += ep
+            same += am_r == am_c
+            miss += m
+        if n:
+            per.append((n, e, same, miss))
+    if not per:
+        raise SystemExit("ear: no position scored by both arms")
+    tot = sum(x[0] for x in per)
+
+    def agg(sel):
+        t = sum(per[j][0] for j in sel)
+        return sum(per[j][1] for j in sel) / t, sum(per[j][2] for j in sel) / t
+    ear, same = agg(range(len(per)))
+    rng = random.Random(seed)
+    es, ss = [], []
+    for _ in range(boots):
+        a, b = agg([rng.randrange(len(per)) for _ in per])
+        es.append(a)
+        ss.append(b)
+    es.sort()
+    ss.sort()
+    lo, hi = int(0.025 * boots), int(0.975 * boots) - 1
+    return {"requests": len(per), "positions": tot, "topk": k, "ear": round(ear, 5), "ear_ci95": [round(es[lo], 5), round(es[hi], 5)],
+            "same_top_token": round(same, 5), "same_top_token_ci95": [round(ss[lo], 5), round(ss[hi], 5)],
+            "substituted_ids": sum(x[3] for x in per)}
+
+
+def cmd_ear(a):
+    r = ear_compare(load_dists(a.stock), load_dists(a.cand), a.topk)
+    print(json.dumps(r, indent=1))
+    if a.json:
+        json.dump(r, open(a.json, "w"), indent=1)
+    return 0
+
+
+def ceil8(x):
+    return max(0.125, math.ceil(x * 8.0 - 1e-12) / 8.0)
+
+
+def binom_tail_ge(k, n, p):
+    return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k, n + 1))
+
+
+def check(stock, cand, delta=None, seed=1, boots=4000):
+    """stock: list of arms, cand: one arm (each {request: rows}); the requests are the same. -> dict"""
+    ids = [i for i in cand if all(i in s for s in stock)]
+    # delta: largest margin at stock's first departure per request (every stock arm), rounded up to 1/8
+    if delta is None:
+        firsts = []
+        for s in stock:
+            for i in ids:
+                for mm, mg, _ in s[i]:
+                    if mm:
+                        firsts.append(mg)
+                        break
+        delta = ceil8(max(firsts)) if firsts else 0.125
+
+    def counts(arm):
+        return [(len(arm[i]), sum(1 for r in arm[i] if r[0]), sum(1 for r in arm[i] if r[0] and r[1] > 2 * delta)) for i in ids]
+    sc = [counts(s) for s in stock]
+    cc = counts(cand)
+    n_s = [sum(c[0] for c in a) for a in sc]
+    n_c = sum(c[0] for c in cc)
+
+    def rate(cs):
+        return 100.0 * sum(c[1] for c in cs) / max(1, sum(c[0] for c in cs))
+    r_stock = [rate(a) for a in sc]
+    r_cand = rate(cc)
+    r_s = sum(r_stock) / len(r_stock)
+    rng = random.Random(seed)
+    diffs = []
+    for _ in range(boots):
+        pick = [rng.randrange(len(ids)) for _ in ids]
+        dn = sum(cc[j][0] for j in pick)
+        dc = 100.0 * sum(cc[j][1] for j in pick) / max(1, dn)
+        ds = sum(100.0 * sum(a[j][1] for j in pick) / max(1, sum(a[j][0] for j in pick)) for a in sc) / len(sc)
+        diffs.append(dc - ds)
+    diffs.sort()
+    lo, hi = diffs[int(0.05 * boots)], diffs[int(0.95 * boots) - 1]
+    if lo > 0.5:
+        rate_v = "REJECT"
+    elif hi <= 0.5:
+        rate_v = "PASS"
+    else:
+        rate_v = "INCONCLUSIVE"
+    ev_c = sum(c[2] for c in cc)
+    ev_s = sum(sum(c[2] for c in a) for a in sc)
+    N_s = sum(n_s)
+    p0 = n_c / (n_c + N_s)
+    n = ev_c + ev_s
+    p = binom_tail_ge(ev_c, n, p0) if n > 0 else 1.0
+    event_v = "REJECT" if p < 0.05 else "PASS"
+    # stock-vs-stock spread (the noise): per-arm rates and large-margin events
+    return {"requests": len(ids), "tokens_cand": n_c, "tokens_stock_arms": n_s, "delta": delta, "mismatch_rate_stock_arms_pct": [round(x, 3) for x in r_stock],
+            "mismatch_rate_cand_pct": round(r_cand, 3), "diff_pts": round(r_cand - r_s, 3), "diff_ci90_pts": [round(lo, 3), round(hi, 3)],
+            "rate_rule": rate_v, "events_cand": ev_c, "events_stock_arms": [sum(c[2] for c in a) for a in sc], "events_p": round(p, 5),
+            "event_rule": event_v, "verdict": "REJECT" if "REJECT" in (rate_v, event_v) else ("PASS" if rate_v == "PASS" else "INCONCLUSIVE")}
 
 
 # ------------------------------------------------------------------------------------------------ the neutral writer (the gate, owner 11-10)
@@ -494,8 +652,13 @@ def main():
     s = sp.add_parser("score"); s.add_argument("config"); s.add_argument("set"); s.add_argument("out")
     s.add_argument("--path", choices=["decode", "prompt"], default="decode", help="decode: the real verify windows with the forced tokens (STRATA_FOLLOW); prompt: the text read as a prompt (STRATA_LOGPOS)")
     s.add_argument("--env", action="append"); s.add_argument("--arg", action="append"); s.add_argument("--min-free-gb", type=int, default=20)
+    s.add_argument("--topk", type=int, default=2, help="top-K ids and log-probabilities per position in the TSV (2: the gate's need; 10: EAR as SLQ defines it)")
     c = sp.add_parser("check"); c.add_argument("--stock", nargs="+", required=True); c.add_argument("--cand", required=True)
     c.add_argument("--delta", type=float); c.add_argument("--json")
+    c.add_argument("--ear", action="store_true", help="also print EAR and the same-top-token rate (A56)")
+    c.add_argument("--topk", type=int, default=10, help="with --ear: the K of EAR (the TSV must hold that many ids; see score --topk)")
+    e = sp.add_parser("ear"); e.add_argument("--stock", required=True); e.add_argument("--cand", required=True)
+    e.add_argument("--topk", type=int, default=10); e.add_argument("--json")
     sp.add_parser("selftest")
     u = sp.add_parser("cut"); u.add_argument("ids"); u.add_argument("out"); u.add_argument("--sizes", default="4096,8192,20000")
     u.add_argument("--n", type=int, default=16)
@@ -514,7 +677,7 @@ def main():
     t.add_argument("--path", choices=["decode", "prompt"], default="decode"); t.add_argument("--delta", type=float)
     t.add_argument("--min-free-gb", type=int, default=20); t.add_argument("--allow-engine-writer", action="store_true")
     a = ap.parse_args()
-    return {"gen": cmd_gen, "score": cmd_score, "check": cmd_check, "selftest": cmd_selftest, "cut": cmd_cut, "gen-neutral": cmd_gen_neutral,
+    return {"gen": cmd_gen, "score": cmd_score, "check": cmd_check, "ear": cmd_ear, "selftest": cmd_selftest, "cut": cmd_cut, "gen-neutral": cmd_gen_neutral,
             "gate": cmd_gate}[a.cmd](a)
 
 
