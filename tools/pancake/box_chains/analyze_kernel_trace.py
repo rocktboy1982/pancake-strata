@@ -7,7 +7,7 @@ phases.json is written by profile_driver.py: {"clock": "CLOCK_MONOTONIC ns", "ph
 For every phase it prints, over the kernels whose start lies in the phase window: the wall time of the window, the kernel time (sum of durations),
 the BUSY time (union of all kernel intervals, queues merged: what the GPU was working), the GAP (wall - busy: launch gaps, host waits, copies without
 kernels), the number of launches, and the top N kernels by total time with their share of the kernel time, launches and mean duration (us).
-Prefix of a kernel name up to the first '(' or '<' is what the table groups by (template arguments of one kernel are summed, `--by full` keeps them).
+Prefix of a kernel name up to the first '(' or '<' (after dropping '(anonymous namespace)' markers and a leading 'void') is what the table groups by (template arguments of one kernel are summed, `--by full` keeps them).
 No GPU needed; tests: python -m pytest -q tools/pancake/test_analyze_kernel_trace.py.
 """
 from __future__ import annotations
@@ -31,13 +31,23 @@ def pick(row, keys):
     return None
 
 
+_ANON = re.compile(r"\((?:anonymous|anonymous namespace|unnamed)\)|\{(?:anonymous|anonymous namespace|unnamed)\}|<(?:anonymous|anonymous namespace|unnamed)>")
+_QUALS = re.compile(r"^(?:(?:__global__|static|inline|extern|const|volatile)\s+)*(?:void\s+)?")
+
+
 def short_name(name: str, by: str = "short") -> str:
+    """Kernel name up to its template arguments / parameter list.  Anonymous-namespace markers inside the qualified name
+    ('strata::kernels::(anonymous namespace)::foo<float>(int*)') are dropped first, otherwise the cut at the first '(' or '<'
+    leaves only the 'strata::kernels::' prefix and every such kernel lands in one bucket."""
     n = name.strip().strip('"')
     if by == "full":
         return n
-    n = re.sub(r"^void\s+", "", n)
+    n = _QUALS.sub("", n)
+    n = _ANON.sub("", n)
+    n = re.sub(r"::{2,}", "::", n).lstrip(":")
     cut = min([i for i in (n.find("("), n.find("<")) if i >= 0] or [len(n)])
-    return n[:cut].strip() or n[:60]
+    out = n[:cut].strip().rstrip(":")
+    return out or n[:60]
 
 
 def load_trace(path):

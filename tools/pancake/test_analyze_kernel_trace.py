@@ -24,6 +24,17 @@ def test_short_name_groups_template_arguments():
     assert A.short_name("k<1>(x)", "full") == "k<1>(x)"
 
 
+def test_short_name_synthetic_namespaced_and_anonymous():
+    f = A.short_name
+    assert f("void strata::kernels::foo_kernel<float, 4>(int*, int)") == "strata::kernels::foo_kernel"
+    assert f("void strata::kernels::(anonymous namespace)::native_gu_fused_kernel<(Q)3, 8>(int*)") == "strata::kernels::native_gu_fused_kernel"
+    assert f("strata::kernels::{anonymous}::copy_rows_from_mapped(char*, int)") == "strata::kernels::copy_rows_from_mapped"
+    assert f("__global__ void strata::kernels::<unnamed>::doorbell_publish_res(int*)") == "strata::kernels::doorbell_publish_res"
+    assert f('"void (anonymous namespace)::k<1>(x)"') == "k"
+    assert f("native_down_lds_kernel") == "native_down_lds_kernel"
+    assert f("void strata::kernels::foo_kernel<float, 4>(int*, int)", "full") == "void strata::kernels::foo_kernel<float, 4>(int*, int)"
+
+
 def test_union_and_gap(tmp_path):
     assert A.union_ns([(0, 10), (5, 20), (30, 40)]) == 30
     tr = tmp_path / "t.csv"
