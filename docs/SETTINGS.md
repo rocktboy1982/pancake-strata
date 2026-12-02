@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (509)
+## Switches you can turn on (516)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -71,9 +71,12 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_DF2_RING_F16` | on / off | NVIDIA and AMD | - |
 | `STRATA_DF2_SELQ_REUSE` | on / off | NVIDIA and AMD | - |
 | `STRATA_DF2_TOPK_REG` | on / off | NVIDIA and AMD | - |
+| `STRATA_DISCO` | on / off | NVIDIA and AMD | - |
+| `STRATA_DISCO_TRACE` | on / off | NVIDIA and AMD | - |
 | `STRATA_DISJOINT_ADAPT` | number | NVIDIA and AMD, Intel Arc | [DISJOINT_EXPERT_CACHE.md](DISJOINT_EXPERT_CACHE.md), [README.md](bench-results/2026-10-09-community-rtx-5080-4060ti-0.1.41/README.md) |
 | `STRATA_DISPATCH_SERVED` | on / off | NVIDIA and AMD | - |
 | `STRATA_DMA_BATCH` | number | NVIDIA and AMD | [BATCHED_DMA.md](BATCHED_DMA.md), [DETAILS.md](DETAILS.md) |
+| `STRATA_DOMAIN_PROFILES` | on / off | NVIDIA and AMD | - |
 | `STRATA_DOWN_WS` | on / off | NVIDIA and AMD | [OLDER_GPUS.md](OLDER_GPUS.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_DUMP_FIRST_LOGITS` | on / off | NVIDIA and AMD, Intel Arc | [DGX_SPARK_LINUX.md](DGX_SPARK_LINUX.md) |
 | `STRATA_DUMP_MOE_INPUT` | text | NVIDIA and AMD | [NVFP4.md](NVFP4.md) |
@@ -244,6 +247,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_TC_ATTN_SPLITS` | number | NVIDIA and AMD | - |
 | `STRATA_INK_VERIFY_SHARED_KV` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_VERIFY_SHARED_ROWS` | number | NVIDIA and AMD | - |
+| `STRATA_IOMMU_CHECK` | on / off | NVIDIA and AMD | - |
 | `STRATA_IO_PF_AHEAD` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_IO_PF_GATE` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.0.md](release-notes-0.2.0.md) |
 | `STRATA_IO_PF_GATE_LO` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -453,6 +457,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ROUTE_TAIL_RENORM` | text | NVIDIA and AMD | - |
 | `STRATA_SCORES_HALVE` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md) |
 | `STRATA_SCORES_THREAD_TRACE` | text | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-11-gfx1100-qsa-scores/README.md) |
+| `STRATA_SEED_HOLD` | number | NVIDIA and AMD | - |
+| `STRATA_SEED_SCALE` | number | NVIDIA and AMD | - |
 | `STRATA_SELECT_LONG` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_SELECT_LONG_AT` | number | NVIDIA and AMD | [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_SELECT_SIMT` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md), [DETAILS.md](DETAILS.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
@@ -470,6 +476,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SPEC_ADAPT_PERIOD` | number | NVIDIA and AMD | - |
 | `STRATA_SPEC_ADAPT_TOL` | number | NVIDIA and AMD | - |
 | `STRATA_SPEC_COUPLED` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `STRATA_SPEC_CUM` | text | NVIDIA and AMD | - |
 | `STRATA_SPEC_FIXED` | on / off | NVIDIA and AMD | - |
 | `STRATA_SPEC_FIXED_TABLE` | number | NVIDIA and AMD | - |
 | `STRATA_SPEC_GUMBEL` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-08-community-rtx4090-iq3xxs-200k-code/README.md), [README.md](bench-results/2026-10-08-community-rtx4090-iq3xxs-200k-ru/README.md) |

@@ -20,6 +20,9 @@
 #include "strata/platform/numa_balancing.hpp"
 #include "strata/core/win_hip_risky.hpp"
 #include "strata/platform/io_priority.hpp"
+#include "strata/platform/iommu_note.hpp"
+#include "strata/spec/disco.hpp"
+#include "strata/program/expert_seed.hpp"
 #include "strata/core/adapt_async_default.hpp"
 #include "strata/core/arch_defaults.hpp"
 #include "strata/core/prompt_checkpoint_grid.hpp"
@@ -3720,6 +3723,8 @@ int main(int argc, char** argv) {
     if (const std::string numa = strata::platform::numa_balancing::keep_scanner_off(); !numa.empty())
         std::fprintf(stderr, "%s\n", numa.c_str());
 #endif
+    if (strata::platform::iommu_note_enabled())   // A53 (group E3, STRATA_IOMMU_CHECK=1): a start-up line when the GPU's DMA is IOMMU-translated; changes nothing
+        if (const std::string iommu = strata::platform::iommu_gpu_note(); !iommu.empty()) std::fprintf(stderr, "%s\n", iommu.c_str());
     strata::platform::restore_normal_io_priority();   // #4733: not the low disk priority of the program that started this one
 #if defined(STRATA_USE_HIP) && defined(_WIN32)
     {   // 0.2.1.2: hipblas / libhipblaslt / rocblas are delay-loaded (CMakeLists.txt) and live in <exe folder>\rocm\bin, which only the
@@ -15160,6 +15165,40 @@ int main(int argc, char** argv) {
         }
         if (o.adapt_every > 0 && o.adapt_swaps > 0 && !all_experts_resident && live_gpu_slots > 0)
             drive.d.usage.assign((size_t) (g.n_layers * g.n_expert), 0.0f);
+        // MOD_PLAN 11 item 4 (group E3, opt-in, placement only): seed the adaptive tier at a request's start from a per-domain profile
+        // (STRATA_DOMAIN_PROFILES=<dir>, the GEN key domain=<name>; STRATA_SEED_SCALE, STRATA_SEED_HOLD).  The rules and defaults:
+        // include/strata/program/expert_seed.hpp.  The synchronous and the asynchronous tier of this --serve loop take it; the batch
+        // slots' and the pipelined loop's rounds do not.  (The conversation work-set half, STRATA_CONV_WORKSET, was tested non-positive.)
+        strata::program::ExpertSeeder seeder;
+        if (!drive.d.usage.empty()) {
+            std::string sdir;
+            const auto scfg = strata::program::ExpertSeeder::from_env(sdir);
+            seeder = strata::program::ExpertSeeder(g.n_layers, g.n_expert, g.n_expert_used, scfg);
+            if (!sdir.empty()) {
+                std::error_code ec;
+                std::vector<std::string> names;
+                // the seed covers as many pairs as the cache holds (replay: the top M = slots beat the top M / 2)
+                const int64_t seed_top = std::count_if(host_res.begin(), host_res.end(), [](int32_t r) { return r >= 0; });
+                for (const auto& f : std::filesystem::directory_iterator(sdir, ec)) {
+                    if (f.path().extension() != ".bin") continue;
+                    std::vector<std::pair<int32_t, int32_t>> ranked;
+                    int64_t pslots = 0;
+                    std::string perr;
+                    if (!strata::core::read_expert_profile(f.path().string(), g.n_layers, g.n_expert, ranked, pslots, perr)) {
+                        std::fprintf(stderr, "strata serve: STRATA_DOMAIN_PROFILES: %s skipped (%s)\n", f.path().string().c_str(), perr.c_str());
+                        continue;
+                    }
+                    seeder.add_domain(f.path().stem().string(), ranked, seed_top);
+                    names.push_back(f.path().stem().string());
+                }
+                std::string list;
+                for (const auto& nm : names) list += (list.empty() ? "" : ", ") + nm;
+                std::fprintf(stderr, "strata serve: STRATA_DOMAIN_PROFILES=%s: %zu domain profile%s (%s), seed scale %.2g held %d "
+                                     "rounds over the top %lld pairs%s\n", sdir.c_str(), names.size(), names.size() == 1 ? "" : "s",
+                             list.empty() ? "none" : list.c_str(), (double) scfg.domain_scale, scfg.domain_hold,
+                             (long long) seed_top, ec ? " (the directory could not be read)" : "");
+            }
+        }
         PcieAuto pcie_auto;
         if (o.pcie_frac_auto && !all_experts_resident && o.batch == 0 && o.peer_device < 0 && (n_stages == 1 || pcie_auto_split_ok())) {
             const auto& pl = strata::kernels::cpu::expert_layout();
@@ -15531,6 +15570,7 @@ int main(int argc, char** argv) {
         // #6560: request thread owns drive.d.usage exclusively (no race with expert_pool_dispatch_multi's += 1.0f
         // under --pipeline-windows 2); snapshot + heat + decay run on the request thread before spawning adapt().
         auto snapshot_usage = [&]() -> std::vector<float> {
+            if (seeder.on()) seeder.round_begin(drive.d.usage);   // (group E3, expert_seed.hpp; before any tier reads the counts)
             std::vector<float> snap = drive.d.usage;
             for (size_t i = 0; i < heat.size(); ++i) heat[i] += (double) snap[i];
             for (float& v : drive.d.usage) v *= o.adapt_decay;
@@ -16058,6 +16098,7 @@ int main(int argc, char** argv) {
                     a_t0 = Clock::now();
                     sbud.round(o.adapt_every);
                     if (kmiss.on()) kmiss.observe(drive.d.usage, host_res.data());   // (as in adapt(): before the decay)
+                    if (seeder.on()) seeder.round_begin(drive.d.usage);   // (group E3, expert_seed.hpp, as in snapshot_usage())
                     a_usage = drive.d.usage;
                     a_res = host_res;
                     // #477: the routing counted, as adapt() counts it (--expert-profile-save; else `heat` is empty)
@@ -16715,6 +16756,19 @@ int main(int argc, char** argv) {
             mtp.set_chain_rule([&](int idx, float pj) {
                 const bool k = policy.keep_draft(chain_st, idx, pj, S_mtp);
                 chain_rows = chain_st.best_rows;
+                return k;
+            });
+        // DISCO (spec/disco.hpp, group E3, opt-in, default off): STRATA_DISCO=<weights> or STRATA_SPEC_CUM=<s> - a learned stop rule for the MTP chain,
+        // replacing the cost rule and the request's spec_min_p for MTP windows (DFlash2 requests keep theirs); STRATA_DISCO_TRACE=<csv> - its training
+        // data.  Exact: the rule only decides how many drafts are verified.  Not wired (needs ports from other groups): the per-row CPU-miss feature
+        // (window trace's record 5, row_miss.hpp is ported; feature 6 reads 0) and STRATA_SPEC_LOOKUP_Q / _DEPTH_DECAY (MtpDrafter::chain_draft).
+        strata::spec::DiscoPolicy disco;
+        disco.init_from_env("strata serve");
+        const bool disco_on = disco.active() && use_mtp;
+        if (disco_on)
+            mtp.set_chain_rule([&](int idx, float pj) {
+                const bool k = disco.keep_draft(idx, pj, S_mtp);
+                chain_rows = disco.rows();
                 return k;
             });
         policy.set_sizes(lookup_size_mask(o));
@@ -19188,6 +19242,7 @@ int main(int argc, char** argv) {
             // the missed experts and the draft-probability floor, for this request only
             double req_pcie_frac = o.pcie_frac, req_spec_min_p = o.spec_min_p;
             bool spec_adapt_req = false;   // STRATA_SPEC_ADAPT: this request's cutoff is the controller's
+            std::string req_domain;   // domain=<name> (group E3): the request's kind from terminal/serve classify_domain; read only with STRATA_DOMAIN_PROFILES
             std::string req_draft;   // draft=mtp|dflash2 (--draft auto): which drafter this request uses
             bool req_min_p_set = false;
             double req_pipe = -1.0;   // --prefill-pipe for this request (setup's calibration of a layer split)
@@ -19254,6 +19309,7 @@ int main(int argc, char** argv) {
                     else if (key == "pcie_frac") { req_pcie_frac = std::clamp((double) fv, 0.0, 1.0); req_pcie_set = true; }
                     else if (key == "spec_min_p") { req_spec_min_p = std::clamp((double) fv, 0.0, 1.0); req_min_p_set = true; }
                     else if (key == "draft") req_draft = tok.substr(eq + 1);
+                    else if (key == "domain") req_domain = tok.substr(eq + 1);   // (group E3: the expert-tier seed, STRATA_DOMAIN_PROFILES)
                     else if (key == "pipe") req_pipe = std::max(0.0, (double) fv);
                     else if (key == "aux_cpus") req_aux_cpus = std::atoi(tok.c_str() + eq + 1) != 0 ? 1 : 0;
                     else if (key == "slot_read") req_slot_read = std::atoi(tok.c_str() + eq + 1) != 0;
@@ -19501,6 +19557,13 @@ int main(int argc, char** argv) {
                 wait_before[(size_t) r] = remote_experts[(size_t) r].ms_wait();
             }
             cur = ids;
+            // MOD_PLAN 11 item 4 (group E3, expert_seed.hpp): the tier's seed for this request, before its prompt is read.  `live` is still
+            // the conversation the previous request left.  A one-shot request (ckpt=0: a title, a probe) is a side request: it does not seed.
+            if (seeder.on() && req_ckpt) {
+                static const std::vector<int32_t> none;
+                const std::string what = seeder.begin_request(drive.d.usage, ids, live_ok ? live : none, req_domain);
+                if (!what.empty()) std::fprintf(stderr, "strata serve: adaptive tier seeded from the %s\n", what.c_str());
+            }
             const Clock::time_point r0 = Clock::now();
             Clock::time_point read_t0 = r0;   // where the prompt pass itself starts (after a park and a restore): the SSD tier's cost rule
             tr("r0");
@@ -21882,7 +21945,7 @@ int main(int argc, char** argv) {
             if (use_mtp) mtp.set_draft_sampling(req_sp);   // STRATA_SPEC_COUPLED=1: sampled drafts (a no-op otherwise)
             const bool gated_proposal = use_mtp && mtp.prob() && strata::core::spec_gate_pick() &&
                 gated_proposal_usable(o.pipeline_windows < 2 && o.batch == 0 && n_stages == 1 && !multi_gpu && drive.d.remote_count == 0,
-                                      o.lookup_chain, o.adapt_swaps, req_pcie_frac != 0.0 || o.pcie_frac_auto, spec_cost || req_df2, S,
+                                      o.lookup_chain, o.adapt_swaps, req_pcie_frac != 0.0 || o.pcie_frac_auto, spec_cost || disco_on || req_df2, S,
                                       req_spec_min_p);
             {   // aux_cpus=0|1: where the non-pool, non-host threads run for this request (-1 = the start-up --aux-cpus); moves
                 // threads only.  An enabled placement is swept at every request: it catches threads created since.
@@ -23295,7 +23358,7 @@ int main(int argc, char** argv) {
                     {   // the window rule of this request's ACTIVE source (spec/window_rule.hpp), as in the CLI loop: the MTP chain's cost rule
                         // and probabilities do not govern DFlash2's candidates, though the MTP may stay loaded beside it
                         strata::spec::WindowRuleIn wr;
-                        wr.use_mtp = use_mtp; wr.draft_on = draft_on; wr.df2_active = req_df2; wr.spec_cost = spec_cost; wr.first_window = first_window;
+                        wr.use_mtp = use_mtp; wr.draft_on = draft_on; wr.df2_active = req_df2; wr.spec_cost = spec_cost || disco_on; wr.first_window = first_window;
                         wr.chain_rows = chain_rows; wr.cap = S_mtp; wr.start = T; wr.spec_min_p = req_spec_min_p;
                         wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                         T = strata::spec::choose_window(wr);
@@ -23797,6 +23860,15 @@ int main(int argc, char** argv) {
                     keep_pending = true;
                 }
 #endif
+                if (disco.enabled()) {   // DISCO: this window's trace lines, then the state the next chain's stop rule reads
+                    strata::spec::DiscoPolicy::Round dr;
+                    dr.p = dwin_s.data(); dr.T = std::min(T_mtp, (int) dwin_s.size() + 1); dr.accepted = std::min(a, dr.T - 1);
+                    dr.mtp_window = use_mtp && draft_on && !req_df2 && !from_sfx && !merged && chain_n == 0 && !initial_round && !gated_proposal;
+                    dr.round_ms = std::chrono::duration<double, std::milli>(Clock::now() - round0).count();
+                    dr.match = sfx_match; dr.misses_total = drive.d.multi_misses; dr.n_layers = (int) g.n_layers;
+                    dr.pos = (long long) p; dr.policy = &policy;
+                    disco.end_round(dr);
+                }
                 const GatedDraftLimit draft_limit(mtp, gated_proposal, S_mtp, p + a + 1, o.max_context);
                 const bool drafted = !draft_on || eos || produced_n >= cap_now() ||
                                      (req_df2 ? ((!merged && defer_df2(a)) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p,
@@ -25550,10 +25622,15 @@ int main(int argc, char** argv) {
 #else
         const bool spec_uses_df2 = false;   // no DFlash2 drafter in this build (Metal)
 #endif
+        // DISCO (spec/disco.hpp, group E3, opt-in): STRATA_DISCO=<weights> / STRATA_SPEC_CUM=<s> picks the MTP window with a learned per-draft stop rule;
+        // STRATA_DISCO_TRACE=<csv> logs its training data.  Exact (the verifier accepts what the target would have produced).
+        strata::spec::DiscoPolicy disco;
+        disco.init_from_env("strata generate");
+        const bool disco_on = disco.active() && use_mtp && !spec_uses_df2;
         const bool gated_proposal = use_mtp && mtp.prob() && strata::core::spec_gate_pick() &&
             gated_proposal_usable(o.pipeline_windows < 2 && o.batch == 0 && !multi_gpu && drive.d.remote_count == 0,
                                   o.lookup_chain, o.adapt_swaps, o.pcie_frac != 0.0 || o.pcie_frac_auto,
-                                  spec_cost || spec_uses_df2 || !t_cycle.empty() || o.spec_corrupt > 0, o.spec, o.spec_min_p);
+                                  spec_cost || disco_on || spec_uses_df2 || !t_cycle.empty() || o.spec_corrupt > 0, o.spec, o.spec_min_p);
         if (gated_proposal && !follow.empty())
             std::fprintf(stderr, "strata generate: --spec-follow replaces outputs before acceptance (teacher-forced diagnostic, not sampling-law evidence)\n");
         strata::core::MtpDrafter::DraftResult generation;
@@ -25603,6 +25680,12 @@ int main(int argc, char** argv) {
             mtp.set_chain_rule([&](int idx, float pj) {
                 const bool k = policy.keep_draft(chain_st, idx, pj, S_mtp);
                 chain_rows = chain_st.best_rows;
+                return k;
+            });
+        if (disco_on)   // DISCO's rule replaces the cost rule and --spec-min-p for the MTP chain (DraftPolicy still picks lookup vs MTP)
+            mtp.set_chain_rule([&](int idx, float pj) {
+                const bool k = disco.keep_draft(idx, pj, S_mtp);
+                chain_rows = disco.rows();
                 return k;
             });
         policy.set_sizes(lookup_size_mask(o));
@@ -25743,7 +25826,7 @@ int main(int argc, char** argv) {
             {   // the window rule of the round's ACTIVE source (spec/window_rule.hpp): the MTP chain's cost rule and probabilities do not
                 // govern DFlash2's candidates, though the MTP may stay loaded beside it as the fallback (use_mtp)
                 strata::spec::WindowRuleIn wr;
-                wr.use_mtp = use_mtp; wr.draft_on = draft_on; wr.df2_active = spec_uses_df2; wr.spec_cost = spec_cost; wr.first_window = first_window;
+                wr.use_mtp = use_mtp; wr.draft_on = draft_on; wr.df2_active = spec_uses_df2; wr.spec_cost = spec_cost || disco_on; wr.first_window = first_window;
                 wr.chain_rows = chain_rows; wr.cap = S_mtp; wr.start = T; wr.spec_min_p = o.spec_min_p;
                 wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                 T = strata::spec::choose_window(wr);
@@ -25926,6 +26009,16 @@ int main(int argc, char** argv) {
                 if (adapt_thr.joinable()) adapt_thr.join();
                 total_ms += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
                 break;
+            }
+            if (disco.enabled()) {   // DISCO: this window's trace lines, then the state the next chain's stop rule reads
+                strata::spec::DiscoPolicy::Round dr;
+                dr.p = dwin.data(); dr.T = T_mtp; dr.accepted = std::min(a, T_mtp - 1);
+                dr.mtp_window = use_mtp && draft_on && !spec_uses_df2 && !from_sfx && chain_n == 0 && !initial_round &&
+                                !gated_proposal && o.spec_corrupt <= 0 && follow.empty();
+                dr.round_ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+                dr.match = sfx_match; dr.misses_total = drive.d.multi_misses; dr.n_layers = (int) g.n_layers;
+                dr.pos = (long long) p; dr.policy = &policy;
+                disco.end_round(dr);
             }
             generation = {};
             const GatedDraftLimit draft_limit(mtp, gated_proposal, S_mtp, p + a + 1, o.max_context);

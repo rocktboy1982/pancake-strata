@@ -68,6 +68,7 @@ from urllib.parse import parse_qs, urlsplit, unquote
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))   # run as a script (run-<model>.bat) as well as a module
+from serve.domain_classify import DOMAIN_NAME, classify_domain, domain_profiles_on  # noqa: F401  (group E3: STRATA_DOMAIN_PROFILES, opt-in)
 from serve.server_parts.anthropic_api import (  # noqa: F401  (moved unchanged, file split)
     anthropic_collect,
 )
@@ -1621,6 +1622,11 @@ class StrataEngine:
         if isinstance(ik, list) and ik and all(isinstance(k, str) and k and all(c in "0123456789abcdef" for c in k)
                                                for k in ik):
             keys += " img_keys=" + ",".join(ik)
+        # MOD_PLAN 11 item 4 (group E3): the request's kind for the engine's expert-tier seed (STRATA_DOMAIN_PROFILES; classify_domain).
+        # Engines without it skip the key (unknown keys are skipped); absent = as before.
+        dom = sampling.get("strata_domain")
+        if isinstance(dom, str) and DOMAIN_NAME.match(dom):
+            keys += f" domain={dom}"
         # "strata_prefix" (resolved by Service.resolve_prefix to {"tokens": N}): the first N prompt tokens are a shared
         # prefix - the engine pins the checkpoint there.  Absent or unresolved = as before.
         prefix = sampling.get("strata_prefix")
@@ -6335,6 +6341,8 @@ class Service(LoopGuardService):
                 n = req["strata_prefix"].get("tokens", 0)
                 n = (n // chunk) * chunk if chunk > 0 else 0
                 req["strata_prefix"] = {"tokens": n} if n > 0 else {}
+        if req is not None and domain_profiles_on() and "strata_domain" not in req:   # MOD_PLAN 11 item 4 (group E3, classify_domain)
+            req["strata_domain"] = classify_domain(messages, tools)
         if self.inkling:                       # the thinking level decides (a forced call skips the thinking)
             word, level = inkling_dialect.effort_of(kwargs)
             if isinstance(req, dict):
@@ -10537,6 +10545,13 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         igpu_line = igpu_split_warning(cfg)
         if igpu_line:
             print(igpu_line, flush=True)
+        try:
+            from serve.iommu_check import note as iommu_note        # A53 (group E3): a log line only, nothing is changed; STRATA_IOMMU_CHECK=1
+            iommu_line = iommu_note()
+        except Exception:                                            # a start-up note must never stop a start
+            iommu_line = None
+        if iommu_line:
+            print(iommu_line, flush=True)
         if layer_split_of(cfg):
             try:
                 split = layer_split_value(cfg)          # #644: before the (minutes-long) start
