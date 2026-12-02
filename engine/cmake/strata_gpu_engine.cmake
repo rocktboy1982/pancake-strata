@@ -782,6 +782,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(rdna_mmvq_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1")
     set_tests_properties(rdna_mmvq_parity_native PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=0")
     set_tests_properties(rdna_mmvq_parity rdna_mmvq_parity_native PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # STRATA_RDNA_KQ_MAXCOLS=16 (pancake 82687a7bd / b9b34ca1e, default off): the dedicated 9..16-column K-quant kernels in one launch,
+    # same reference and bound as rdna_mmvq_parity (the old line's 192 / 192 parity run, T-372)
+    add_test(NAME rdna_mmvq_parity_maxcols16 COMMAND rdna_mmvq_parity)
+    set_tests_properties(rdna_mmvq_parity_maxcols16 PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1;STRATA_RDNA_KQ_MAXCOLS=16" SKIP_RETURN_CODE 77 TIMEOUT 300)
     # upstream's RDNA hyper-connection read (rdna_gr.cu) against the default multi read (bounded): BF16 rows, the int8 rows with
     # fp32 scales (STRATA_HC_REQ8 layout; the RDNA read's int8 activations make it lossy: 3e-2), and that with STRATA_GR_FUSED=1
     add_executable(rdna_gr_parity src/kernels/rdna_gr_parity.cpp)
