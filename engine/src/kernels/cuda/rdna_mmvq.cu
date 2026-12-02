@@ -79,7 +79,7 @@ __device__ __forceinline__ int dot2(int w0, int w1, const int* q, int acc) {
     return dot4_s8(w1, q[1], acc);
 }
 
-template <int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)>
+template <int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1)>
 __global__ void __launch_bounds__(256) rdna_q6k_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                        float* __restrict__ y, int n_in, int n_out,
                                                        const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -158,7 +158,7 @@ template <> struct KFmt<13> { static constexpr int B = 176; };
 template <> struct KFmt<23> { static constexpr int B = 136; };
 template <> struct KFmt<21> { static constexpr int B = 110; };
 
-template <int FMT, int NC, int UNR = (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : 2))>
+template <int FMT, int NC, int UNR = (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1))>
 __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                       float* __restrict__ y, int n_in, int n_out,
                                                       const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -249,6 +249,19 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
     }
 }
 
+// STRATA_RDNA_KQ_MAXCOLS=N (pancake 82687a7bd / b9b34ca1e, ledger T-079..T-081, T-372, T-699; ported at owner order despite
+// verdict NO DIFFERENCE at origin, default off): the widest column count one K-quant launch takes.  8 (the default, and any value
+// below 8 or above 16) is the chunked behaviour of this tree: 9..16 columns run as launches of 8 and the rest.  9..16 selects the
+// dedicated kernels with that many columns in one launch (the old line's default, A/B knob there).
+inline int rdna_kq_maxcols() {
+    static const int v = [] {
+        const char* e = std::getenv("STRATA_RDNA_KQ_MAXCOLS");
+        const int n = e != nullptr ? std::atoi(e) : 8;
+        return n >= 9 && n <= 16 ? n : 8;
+    }();
+    return v;
+}
+
 template <int FMT>
 void kq_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, int ncols, cudaStream_t s,
                      const uint8_t* w2, float* y2, int n_out2) {
@@ -261,7 +274,15 @@ void kq_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_
         case 5: rdna_kq_kernel<FMT, 5><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
         case 6: rdna_kq_kernel<FMT, 6><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
         case 7: rdna_kq_kernel<FMT, 7><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        default: rdna_kq_kernel<FMT, 8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 8: rdna_kq_kernel<FMT, 8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 9: rdna_kq_kernel<FMT, 9><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 10: rdna_kq_kernel<FMT, 10><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 11: rdna_kq_kernel<FMT, 11><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 12: rdna_kq_kernel<FMT, 12><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 13: rdna_kq_kernel<FMT, 13><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 14: rdna_kq_kernel<FMT, 14><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 15: rdna_kq_kernel<FMT, 15><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        default: rdna_kq_kernel<FMT, 16><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
     }
 }
 
@@ -399,8 +420,10 @@ bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, 
     const auto* x = static_cast<const Q81*>(xq);
     cudaStream_t s = (cudaStream_t) stream;
     const int xs = n_in / 32;
-    for (int c0 = 0; c0 < ncols; c0 += 8) {
-        const int nc = (ncols - c0) < 8 ? (ncols - c0) : 8;
+    // Q8_0 / Q8_1-kind types (8, 18) go through hip_unsloth_dp4a_mmvq, which takes 8 columns a call: STRATA_RDNA_KQ_MAXCOLS does not touch them
+    const int step = (type == 8 || type == 18) ? 8 : rdna_kq_maxcols();
+    for (int c0 = 0; c0 < ncols; c0 += step) {
+        const int nc = (ncols - c0) < step ? (ncols - c0) : step;
         const Q81* xc = x + (size_t) c0 * xs;
         float* yc = y + (size_t) c0 * n_out;
         float* y2c = y2 ? (y2 + (size_t) c0 * n_out2) : nullptr;
@@ -448,8 +471,9 @@ bool rdna_q6k_mmvq2(const void* w, const void* xq, float* y, int n_in, int n_out
     const unsigned blocks = (unsigned) ((n_out + 7) / 8 + (w2 ? (n_out2 + 7) / 8 : 0));
     cudaStream_t s = (cudaStream_t) stream;
     const int xs = n_in / 32;
-    for (int c0 = 0; c0 < ncols; c0 += 8) {
-        const int nc = (ncols - c0) < 8 ? (ncols - c0) : 8;
+    const int step = rdna_kq_maxcols();   // STRATA_RDNA_KQ_MAXCOLS, default 8
+    for (int c0 = 0; c0 < ncols; c0 += step) {
+        const int nc = (ncols - c0) < step ? (ncols - c0) : step;
         const Q81* xc = x + (size_t) c0 * xs;
         float* yc = y + (size_t) c0 * n_out;
         float* y2c = y2 ? (y2 + (size_t) c0 * n_out2) : nullptr;
@@ -461,7 +485,15 @@ bool rdna_q6k_mmvq2(const void* w, const void* xq, float* y, int n_in, int n_out
             case 5: rdna_q6k_kernel<5><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
             case 6: rdna_q6k_kernel<6><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
             case 7: rdna_q6k_kernel<7><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            default: rdna_q6k_kernel<8><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 8: rdna_q6k_kernel<8><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 9: rdna_q6k_kernel<9><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 10: rdna_q6k_kernel<10><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 11: rdna_q6k_kernel<11><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 12: rdna_q6k_kernel<12><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 13: rdna_q6k_kernel<13><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 14: rdna_q6k_kernel<14><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 15: rdna_q6k_kernel<15><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            default: rdna_q6k_kernel<16><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
         }
     }
     return true;
