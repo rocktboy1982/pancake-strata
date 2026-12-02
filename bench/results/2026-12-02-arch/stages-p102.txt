@@ -1,0 +1,58 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-rocm102.txt / stages-up24.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-r102, NOT RUN)
+#
+# ROCm 10.0 vs 10.2 for the v0.2.24 PORT (owner order 2026-12-02 night: bring ROCm 10.2 into a working state and tune it with our pancake, priority 0 after the flag tests).
+# The box has BOTH trees (/opt/rocm/core-10.0: HIP 7.15, LLVM 23, hipBLASLt 1.4.1 = key 100401; /opt/rocm/core-10.2: HIP 7.17, LLVM 24, hipBLASLt 1.5.0 = key 100500).  EVERYTHING so far (build-p24, env-p24.sh, every ledger number) ran on 10.0.
+# Nothing here touches build-p24, env-p24.sh, build4.sh or p24wt's checkout (the one exception is stage p102install, which applies a patch to p24wt/tools/pancake/abtest.py: needed by the mixed screens only; undo: git -C $D/p24wt apply -R <patch>).
+# D = /home/dan/clone-of-d/pancake-box/leads-test (every line sets it itself, so the lines run from any shell).
+#
+# INSTALL (box sync convention: tar xmf so the mtimes are reset; the tar of the PC session is made with `git archive` of branch dev-r102 so that the files are LF, see the report; all paths relative to $D/p24wt):
+#     bench/results/2026-12-02-arch/{p102_make.sh, p102_tests.sh, p102_xs.sh, env-p24-102.sh, screenp.sh, tune615-report.py, tune615-bf16.sh, gpu_clock_log.sh, gpu_clock_sample.py, grwn_scalar_xs.patch, abtest-rocm-root-p24.patch, stages-p102.txt}
+#     bench/specs/{1110-v24-rocm-100-vs-102-tuned.json, 1111-v24-pf-gemm-vs-hipblaslt-100-102.json}
+#     tools/pancake/box_chains/tune-hipblaslt.v1.sh                      (the port tree does not have it)
+#     engine/tests/hip/prefill_gr_write_norm_parity.cpp                   (only for stage p102xs: the extended odd-ldx cases; the file of the port is the old one.  NOT needed for p102make / p102tests)
+#   and ALSO copy bench/results/2026-12-02-arch/env-p24-102.sh to $D/env-p24-102.sh (beside env-p24.sh; the stages source it from there).  Then append the stage lines below to the box stages.txt.
+#   p24wt must be at the commit build-p24 was built from (p102_make.sh compares it with the last results/*p24*head*.txt, warns when none exists, stops on a difference unless ALLOW_HEAD_DIFF=1).
+#   The kernels.cu fix (grwn_scalar_xs.patch, default off) is NOT applied to p24wt by any stage: p102xs applies it to a separate worktree $D/p24xswt.
+# PRECONDITIONS: pancake.service stopped; nothing else running; no sudo needed; the ssh lines of the coordinator must keep gate words out (the stage lines are files, they may carry them).
+#
+# ORDER (and what each answers; every duration marked (m) is MEASURED in an earlier box log of the v0.2.23-era dev build, (g) is a GUESS):
+#   1. p102make     build-p24-102: the port tree p24wt as it stands, core-10.2 for PATH / LD_LIBRARY_PATH / ROCM_PATH / HIP_PATH / CMAKE_PREFIX_PATH / hip_DIR / hipblaslt_DIR / compiler, every STRATA_* option copied from build-p24's cache, tests ON.
+#                   Ends P102MAKE_DONE rc=N; rc 4 = a core-10.0 string leaked into the configuration, rc 5 = the binary resolves a ROCm library outside core-10.2 with the 10.2 library path, rc 6 = p24wt is not the recorded build-p24 commit,
+#                   rc 3 = box busy.  Prints sha256 and the ldd of the binary.  Duration: (m) 3.5 min for the v0.2.23-era dev build (m102make, 2026-12-02); (g) 4-6 min for the port (larger tree).  quiet_min 30: ninja writes to build.log, not to the stage.
+#   2. p102res      ctest-only gate (kres.sh found 0 kernels and is dropped): ctest -N of both builds, the test names of the 37-name list that the port does not build.  ~0.2 min (g).  Always ends true.
+#   3. p102tests    ctest subset of build-p24-102 (37 names, --timeout 120 -j1) + the same-session CONTROL of hip_prefill_gr_write_norm_parity / native_grouped_parity on build-p24 (10.0) + direct runs of the parity binary on both builds + the hipBLASLt smoke test with the
+#                   shipped 100500 table (and the tuned one if it exists) and with the 100401 table on 10.0.  (m) 3 min for the 37 names on the dev build; (g) 4-5 min with the control and the direct runs.  Expected: the T-2000 picture (35 of 37; native_grouped_parity on both;
+#                   gr_write_norm parity only on 10.2, only the odd-ldx cases).  p102tests-iq (optional, MODE=iq): the six hip_prefill_fused_iq* tests, (m) 5.5 min.
+#   4. p102xs       (optional) the odd-ldx fix: builds ONLY the parity test target twice in a separate worktree (macro STRATA_GRWN_SCALAR_XS on / off) and runs the extended cases on 10.2.  (g) 10 min (two target builds 3-5 min each + runs).
+#                   Answers: does the fix make the 10.2 result equal the 10.0 result?  (the production path never reaches an odd ldx: ldx is D or D + 64, both 16-byte aligned: this is robustness, not speed.)
+#   5. tune102p     tune_hipblaslt MODE=full on 10.2 -> $D/tune102p/gfx1100-hipblaslt-100500.txt (the table the engine loads on 10.2).  Idle box.  (g) up to 60 min (the script header's own estimate, never measured).
+#      tune102p-rep reads the tuner's own log: per case hipblasGemmEx time against the best hipBLASLt solution, in TFLOPS.  ~0 min.
+#   6. p102install  applies abtest-rocm-root-p24.patch to p24wt/tools/pancake/abtest.py (idempotent; the port's abtest.py hard-wires LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib, so without it a 10.2 arm would silently run on 10.0).  ~0 min.
+#   7. a102p        spec 1110: rocm100 (100401 table) vs rocm102-notable vs rocm102-shipped vs rocm102-tuned (+ two drift arms), tuned daily stack on every arm, cases long64k long100k short edit longdec32k.  6 starts, (g) 9-10 min a start = about 55-60 min
+#                   (the 1100 note's 8-9 min per arm for six cases; this spec has five cases, two of them long).  Answers: is 10.2 faster for cold prefill when tuned, what does the shipped nightly table give, and does decode move under the LLVM 24 compile.
+#   8. a1111        spec 1111: the f16 projections on our pfg kernel vs hipBLASLt (STRATA_PF_GEMM=0) on BOTH builds.  5 starts, two long cases each, (g) 6-7 min a start = about 35 min (spec 1071's own guess: 25-30 min).  No dispatch census on the port.
+#   9. tune102pb / tune102pb-rep (optional)  bf16 rows at the real chunk sizes on 10.2, merged into the tune102p table -> $D/tune102pb/.  (g) 8-20 min.  Only worth it if tune102p-rep shows >= 3% on the bf16 N 320 / N 512 shapes.
+#   TOTAL critical path (p102make .. a1111, without the optional stages) about 3.5 h (g): 5 + 0.2 + 5 + 60 + 60 + 35 min plus the engine start overheads.  A failed p102make (rc != 0) stops the chain: env-p24-102.sh refuses without build-p24-102/strata.
+#   ORDER NOTE: tune102p (5) must precede a102p / a1111 (their tuned arms read $D/tune102p/gfx1100-hipblaslt-100500.txt; the stage lines refuse to run without it).  p102install (6) must precede them as well.
+#
+# WHAT THE PORT DOES WITH A VERSION-MISMATCHED / ABSENT TABLE (src/prefill/gemm.cu create_hipblaslt_state + hipblaslt_tuning.hpp, v0.2.24 = v0.2.23 byte for byte in both files; read, not run):
+#   - the table is keyed by hipblasLtGetVersion() of the library actually loaded (100500 on 10.2).  A V1 header 'STRATA_HIPBLASLT_TUNING_V1 gfx1100 100401' on a 100500 runtime prints 'prefill gemm: hipBLASLt version mismatch: file=100401 runtime=100500; using hipBLASEx'
+#     and every prompt GEMM runs on hipBLASEx (T-096 measured up to -28%).  A V2 file (kernel names) with both versions >= 100500 may cross; the tuner writes V1.  An absent file prints 'prefill gemm: cannot open tuning file; using hipBLASEx'.
+#   - UNLIKE dev, the port has NO 'hipBLASLt table status=...' line and none of STRATA_HIPBLASLT_WARN_MISSING / _HEURISTIC / _WARM / _TABLE_STRICT / _TABLE_NEAREST (dev's hipblaslt_policy.hpp).  The loaded-table line is the same: 'prefill gemm: hipBLASLt tuning enabled (N rows, gfx1100, version V)'.
+#   - the preset sets STRATA_HIPBLASLT_TUNING to the 100401 file, so a plain move to 10.2 silently runs on hipBLASEx: every 10.2 arm of specs 1110 / 1111 sets the variable itself.
+#   - the port already carries upstream's 10.2.0 provisions: the hipBLASLt workspace is clamped to UINT32_MAX (1.5.0 32-bit overflow known issue) and the V2 kernel-name tables.
+# KEY: 1.4.1 -> 100401, 1.5.0 -> 100500 (major*100000 + minor*100 + patch); tune-hipblaslt.v1.sh stops unless the header says EXPECT_VER=100500.
+#
+# Stage lines:
+p102make|30|D=/home/dan/clone-of-d/pancake-box/leads-test; sh $D/p24wt/bench/results/2026-12-02-arch/p102_make.sh > $D/results/p102make.stdout 2>&1
+p102res|3|D=/home/dan/clone-of-d/pancake-box/leads-test; MODE=gate sh $D/p24wt/bench/results/2026-12-02-arch/p102_tests.sh > $D/results/p102res.stdout 2>&1; true
+p102tests|8|D=/home/dan/clone-of-d/pancake-box/leads-test; sh $D/p24wt/bench/results/2026-12-02-arch/p102_tests.sh > $D/results/p102tests.stdout 2>&1
+p102tests-iq|8|D=/home/dan/clone-of-d/pancake-box/leads-test; MODE=iq sh $D/p24wt/bench/results/2026-12-02-arch/p102_tests.sh > $D/results/p102tests-iq.stdout 2>&1
+p102xs|15|D=/home/dan/clone-of-d/pancake-box/leads-test; sh $D/p24wt/bench/results/2026-12-02-arch/p102_xs.sh > $D/results/p102xs.stdout 2>&1
+tune102p|10|D=/home/dan/clone-of-d/pancake-box/leads-test; . $D/env-p24-102.sh && mkdir -p $D/results && ROCM=/opt/rocm/core-10.2 BUILD=$D/build-p24-102 OUT=$D/tune102p EXPECT_VER=100500 MODE=full sh $D/p24wt/tools/pancake/box_chains/tune-hipblaslt.v1.sh > $D/results/tune102p.stdout 2>&1
+tune102p-rep|1|D=/home/dan/clone-of-d/pancake-box/leads-test; python3 $D/p24wt/bench/results/2026-12-02-arch/tune615-report.py $D/tune102p/tune.log > $D/results/tune102p-report.txt 2>&1; true
+p102install|1|D=/home/dan/clone-of-d/pancake-box/leads-test; cd $D/p24wt && { git apply --check -R $D/p24wt/bench/results/2026-12-02-arch/abtest-rocm-root-p24.patch 2>/dev/null && echo 'abtest patch already applied'; } || { git apply $D/p24wt/bench/results/2026-12-02-arch/abtest-rocm-root-p24.patch && echo 'abtest patch applied'; }; grep -c STRATA_ROCM_ROOT $D/p24wt/tools/pancake/abtest.py
+a102p|1|D=/home/dan/clone-of-d/pancake-box/leads-test; { [ -f $D/tune102p/gfx1100-hipblaslt-100500.txt ] || { echo 'ERROR: no tune102p table (run stage tune102p first)'; false; }; } && grep -q rocm_root_for_config $D/p24wt/tools/pancake/abtest.py && . $D/env-p24.sh && . $D/p24wt/bench/results/2026-12-02-arch/screenp.sh && screenp a102p 1110-v24-rocm-100-vs-102-tuned 1000; rc=$?; echo "ROCM_ROOT 10.2 proof lines (expect >= 4, one per 10.2 start): $(grep -c 'ROCM_ROOT /opt/rocm/core-10.2' $D/results/a102p.stdout)" >> $D/results/a102p.stdout; [ $rc -eq 0 ]
+a1111|1|D=/home/dan/clone-of-d/pancake-box/leads-test; { [ -f $D/tune102p/gfx1100-hipblaslt-100500.txt ] || { echo 'ERROR: no tune102p table (run stage tune102p first)'; false; }; } && grep -q rocm_root_for_config $D/p24wt/tools/pancake/abtest.py && . $D/env-p24.sh && . $D/p24wt/bench/results/2026-12-02-arch/screenp.sh && screenp a1111 1111-v24-pf-gemm-vs-hipblaslt-100-102 1000; rc=$?; echo "ROCM_ROOT 10.2 proof lines (expect >= 2): $(grep -c 'ROCM_ROOT /opt/rocm/core-10.2' $D/results/a1111.stdout)" >> $D/results/a1111.stdout; [ $rc -eq 0 ]
+tune102pb|10|D=/home/dan/clone-of-d/pancake-box/leads-test; . $D/env-p24-102.sh && mkdir -p $D/results && ROCM=/opt/rocm/core-10.2 BUILD=$D/build-p24-102 OUT=$D/tune102pb EXPECT_VER=100500 SRC_TABLE=$D/tune102p/gfx1100-hipblaslt-100500.txt sh $D/p24wt/bench/results/2026-12-02-arch/tune615-bf16.sh > $D/results/tune102pb.stdout 2>&1
+tune102pb-rep|1|D=/home/dan/clone-of-d/pancake-box/leads-test; python3 $D/p24wt/bench/results/2026-12-02-arch/tune615-report.py $D/tune102pb/tune.log > $D/results/tune102pb-report.txt 2>&1; true

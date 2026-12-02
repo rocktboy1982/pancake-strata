@@ -260,6 +260,23 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
         }
     }
     float v[GRW_PER];
+#if defined(STRATA_GRWN_SCALAR_XS)
+    int k = 0;
+    // STRATA_GRWN_SCALAR_XS (compile-time, default off; LEADS.md AC47, branch dev-r102): the scalar fallback (a row that is not
+    // 16-byte aligned, e.g. ldx odd) sums x*x in a separate d = tid + 256 k pass over shared memory, the same code shape as the
+    // vector path above and as gr_norm_rs_kernel's loop (bsorensen110 c0d54e3aa3, our b2af11adb).  Off, the loop below is
+    // byte-identical to before (ISA digest checked with the ROCm 6.2 clang).
+#pragma unroll
+    for (int d = threadIdx.x; d < N; d += 256, ++k) {
+        const float x = fmaf(bo[t * N + d], sc, r[d]);
+        r[d] = x;
+        v[k] = x;
+        xs[d] = x;
+    }
+    __syncthreads();
+    float ss = 0.0f;
+    for (int d = threadIdx.x; d < N; d += 256) ss += xs[d] * xs[d];
+#else
     float ss = 0.0f;
     int k = 0;
 #pragma unroll
@@ -269,6 +286,7 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
         v[k] = x;
         ss += x * x;
     }
+#endif
     const float rs = rsqrtf(block_sum(ss, sh) / (float) N + eps);
     if (threadIdx.x == 0) rs_out[row] = rs;
     k = 0;
