@@ -155,7 +155,7 @@ Rows marked "not measured on this base" stay default off and carry no claimed ga
 ## 3. Recommended daily settings (Qwen3.8-Flash-Next IQ2_XS, RX 7900 XT)
 
 Base: preset `configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json` (upstream's arguments: `--spec 4 --spec-min-p 0.5 --mtp`, int8 KV, `--kv-resident 32768`,
-`STRATA_HIPBLASLT_TUNING` = upstream's gfx1100 table; the file name still says v0223 and ROCm core-10.0, the presets were measured on v0.2.23 / v0.2.24 with ROCm 10.0 and there is no `v0224` variant in this tree, a to-do). Measured opt-ins, set as environment variables:
+`STRATA_HIPBLASLT_TUNING` = upstream's gfx1100 table; the file name still says v0223; the presets were measured on v0.2.23 / v0.2.24 with ROCm 10.0, `lib_dirs` core-10.0). Measured opt-ins, set as environment variables:
 
 | opt-in | effect (fast-regime rows, box) | class |
 |---|---|---|
@@ -163,6 +163,16 @@ Base: preset `configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json` (upstream's
 | `STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64`; `STRATA_ADAPT_KMISS=2,4 --adapt-every 1 --adapt-swaps 32`; `STRATA_GR_DOWN_PF=2` | numbers in section 2 (PROMPT_TAIL +4.2 +-3.6%, KMISS +2..+5% over two runs, the adapt arguments alone edit +14%/+9.5% T-1962; GR_DOWN_PF no gain above noise T-1746) | exact; add +2..7% at most, single runs |
 
 **Tuned stack measured on v0.2.24 (tune24, T-2006):** `STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5 STRATA_ADAPT_SWAPS_AUTO=1 STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64 STRATA_ADAPT_KMISS=2,4` with `--adapt-every 1 --adapt-swaps 32`: against the base mean edit +124% cold / +41% warm, 32K decode +22%, 64K +6% (single runs, stack spread at 64K 88-96 tok/s); the v0.2.23 stack carries over unchanged. Leads, not settings: ECAP `MIN_ROWS` 4 / 3 (32K +6% / +3%, within 1-2x noise, lossy, gates needed); removing `SWAPS_AUTO` (fixswaps16) is worse on edit (-19%). The ECAP quality and task gates were NOT rerun on v0.2.24.
+
+**Setup profiles (opt-in; the default stays stock, nothing changes unless asked).** Presets made from the base above, measured on v0.2.24, ROCm 10.0, RX 7900 XT, not yet run end to end through setup:
+
+| command | what it writes |
+|---|---|
+| `./setup.sh --profile pancake` (Windows: `START-HERE.bat --profile pancake`) | the tuned stack (`flashnext-iq2_xs-v0224-pancake-hip.json`): the exact members below plus the **lossy** speculative-window cap `STRATA_VERIFY_ECAP=0`, `MIN_ROWS=5` (edit about +92% cold / +40% warm; gates not rerun on v0.2.24) |
+| `./setup.sh --profile pancake-exact` | `flashnext-iq2_xs-v0224-pancake-exact-hip.json`: `STRATA_ADAPT_SWAPS_AUTO=1`, `STRATA_PROMPT_TAIL=1` `_W=64`, `STRATA_ADAPT_KMISS=2,4`, `--adapt-every 1 --adapt-swaps 32`; exact (output as stock), `STRATA_GR_DOWN_PF` left out (flat) |
+| `./setup.sh --profile stock` (default) | the run config exactly as before |
+
+HIP only (another backend keeps stock with one warning); setup prints one `profile ...` line; a re-run without `--profile` goes back to stock. The profile is what the preset has beyond the stock preset (one source). Without setup: `./run-pancake-v0224.sh [stock|pancake-exact|pancake] [-n]`. `--no-tuned-flags` / `STRATA_TUNED_FLAGS=0` belong to the server's per-hardware file and are untouched.
 
 Exact members add little on top of ECAP (T-1962: edit +3% cold / -6% warm, longdec32k +2.7%) and are optional. Deferral is +8..+13% alone (T-1874) and adds nothing on top of ECAP (T-1927).
 
