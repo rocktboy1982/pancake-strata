@@ -749,6 +749,11 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_prefill_wmma_gemm_parity COMMAND hip_prefill_wmma_gemm_parity)
     set_tests_properties(hip_prefill_wmma_gemm_parity PROPERTIES SKIP_RETURN_CODE 77)   # no matrix cores: skipped
     list(APPEND _strata_hip_tests hip_prefill_wmma_gemm_parity)
+    # the prompt's dense FP16 GEMM (pfg::kernel_bk64 and its STRATA_PF_SCHED / NTSTORE / XSWZ / TILESEL variants) timed per shape in TFLOPS, with
+    # --check (memcmp against the default) and --sclk (shader clock sampling); a measurement tool, not a ctest
+    add_executable(hip_pf_gemm_bench tests/hip/pf_gemm_bench.cpp)
+    target_include_directories(hip_pf_gemm_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")
+    target_link_libraries(hip_pf_gemm_bench PRIVATE strata_prefill strata_hip_runtime)
     # S (STRATA_HCD_EXACT): the exact HC down kernel against hipBLASLt solution 1176 / 1177 (needs STRATA_HIPBLASLT_TUNING; exit 77 else)
     add_executable(hip_prefill_hcd_exact_parity tests/hip/prefill_hcd_exact_parity.cpp)
     target_link_libraries(hip_prefill_hcd_exact_parity PRIVATE strata_prefill strata_hip_runtime)
@@ -777,6 +782,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(hip_prompt_attn_wmma PRIVATE strata_kernels strata_hip_runtime)
     add_test(NAME hip_prompt_attn_wmma COMMAND hip_prompt_attn_wmma 32768 2048 3)
     set_tests_properties(hip_prompt_attn_wmma PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+    # the same under STRATA_PA_FAST=1 (SPLIT = false, the production kernel): gates the bit-identity of STRATA_PA_VFRAG / STRATA_PA_KCVT only
+    add_test(NAME hip_prompt_attn_wmma_fast COMMAND hip_prompt_attn_wmma 32768 2048 3)
+    set_tests_properties(hip_prompt_attn_wmma_fast PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 ENVIRONMENT "STRATA_PA_FAST=1")
     list(APPEND _strata_hip_tests hip_prompt_attn_wmma)
     # pancake: the BitDecoding-style decode attention on gfx11 matrix cores (STRATA_ATTN_WMMA; and its STRATA_ATTN_WMMA_ROWS
     # rows kernel, bit for bit against the one-row kernel) vs the FP32 kernel and FP64, int8 / q4_0 / K8V4 pools (GPU,
