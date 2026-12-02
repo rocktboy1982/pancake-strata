@@ -58,7 +58,7 @@ PC tooling note: OpenViking is installed on the PC as an extra search layer over
 
 | area | item | status |
 |---|---|---|
-| decode | `diet1044` launch diet (COMBINE_CPU, WAIT_FUSE, ROUTE_PUBLISH, MMVF_EXACT78, RDNA_MMVQ_WAVE, LOOKAHEAD_GPU) on the stack, then `diet1044b` | RUNNING since 19:04 (T-2009), result pending |
+| decode | `diet1044` launch diet (COMBINE_CPU, WAIT_FUSE, ROUTE_PUBLISH, MMVF_EXACT78, RDNA_MMVQ_WAVE, LOOKAHEAD_GPU) on the stack, then `diet1044b` | DONE on v0.2.23 (T-2009) and on v0.2.24 (T-2027): no exact switch beats the stack beyond noise; COMBINE_CPU is the only single-run lead |
 | decode | ECAP MIN_ROWS 3 / 4 (lead from tune24, T-2006) and the ECAP quality / task gates ON THE v0.2.24 STACK (lossy, `qg` / `tg`; AC29) | gates NOT run on v0.2.24; MIN_ROWS 3 / 4 need them first |
 | decode | draft overlap (the draft is 9% of the round, serial, T-2008; `DRAFT_AHEAD` was flat before) | idea; flat before, retest only with a new design |
 | decode | CPU adaptive tier / pool: static rows flat (T-1991), L3 prefetch flat / negative (T-1992), pcie-frac verdict not recorded (T-1994) | CLOSED as gains unless a repeat says otherwise |
@@ -67,9 +67,9 @@ PC tooling note: OpenViking is installed on the PC as an extra search layer over
 | prefill | expert `STRATA_NH_DYNQ` + `PREFILL_RING=192` screen (spec 1063); XLDS REJECTED (LDS 73,728 B > 65,536 B) | QUEUED (T-2019) |
 | prefill | dense variants (PF_SCHED / NTSTORE / XSWZ / TILESEL, spec 1062); wave quantization CLOSED (T-2010) | QUEUED (T-2018), low prospects |
 | prefill | `gr_write_norm_rs4` (`STRATA_HC_WN4`, commit 2b76efb3f on `dev`) | coded; QUEUED (T-2023) |
-| prefill | hipBLASLt table for ROCm 10.2 (retune is mandatory, T-2002) | PARKED |
+| prefill | hipBLASLt table for ROCm 10.2 (retune is mandatory, T-2002; retuned table = 10.0 within ~1%, shipped table useless, T-2033) | PARKED (10.0 stays the default) |
 | prefill | power cap 290 W A/B (card power-capped at 257 W, T-1996 / T-1997) | needs the owner's sudo on the box |
-| capacity | IQ3_S pack / screen (`iq3chk`, `iq3pack`, `iq3s`, spec 1091) | owner decision pending (T-2021) |
+| capacity | IQ3_S program: baseline T-2028, diagnosis T-2029, arena + overlap CONFIRMED lead (n=2 pairs, T-2035 / T-2036), knob screen T-2037, code leads T-2039 | see 'IQ3_S program' above; owner decisions pending (profile + 58G cap, gates) |
 | capacity | mixed precision only after a gate-weight trace (redundancy is negative, T-2014) | LEAD only |
 | line | `dev24` build / tests (`d24make`, `d24tests`) and then the dev cutover | QUEUED (T-2022) |
 | screens | untested coded flags `m980` .. `m1000` (lean grouping) | QUEUED |
@@ -100,6 +100,74 @@ The arm of a switch is the switch set to 1 unless a value is shown; the fragment
 
 Night update: the stages ctxgate, tune3, sr1040, l3pf1041, pleio, pciefrac, mrgmake4 / mrgtests4, clk613, pwr257a, m102*, a102n, p24*, tune24, cmp24 and wsplit have RUN since this state line was written (ledger T-1989 .. T-2008, evening results table above); diet1044 is running (T-2009). Box queue state (2026-12-02 15:30, updated): tune3 RUNNING (spec 1023, no result yet, not in the ledger); then dualwc2, sr1040, l3pf1041, pleio, pciefrac, then tune1, the dry gates, m974c, x22, dprobe, m980 .., FINAL, the guarded gates. DONE since the afternoon: bwkit / bwkit-an (T-1986) and gpuprof2 (T-1987), raw not archived yet. Earlier state (2026-12-02 afternoon): DONE with a row: devbuild, devctest, sc1, the s753 family, s522, s512 / s512c, s525 / s525c, s523, s524b, s610, s950, gpuprof (T-1925 .. T-1941), posmake, postests, s951, cpk1, cpk1c, s537, s537c, s504, s500, r501f, x16test, mrgmake, mrgtests, mrgmake2 / mrgtests2, m974, tune1d, tune2 (T-1944 .. T-1963), pos2make / pos2tests / pos2k / pos2n, benchpos0 / benchmrg / pos2bench / pos3bench, pos4make / pos4tests, attrib64 / attrib64b, dualwc, bandit, stockmake (T-1969 .. T-1980), cmp1 / cmp2 (T-1982 / T-1983, single runs, raw stdout not archived). x22 REFUSED (T-1955), left failed. RUNNING / PENDING in this order: mrgmake3 (build with the lookup fix 100966a39) and mrgtests3 (`ctest -R draft_route_test|lookup_default_test`), tune3 (spec 1023), dualwc2 (spec 1024 arms warmup + stack-dual with a real lookup-12), tune1 (spec 1020 on the positives build), the dry gate runs (qg1020dry, tg1020dry, qg1020ddry, tg1020ddry), stocksmoke, the architecture stages bwkit / bwkit-an / gpuprof2 (queued before mrgmake3) and sr1040 / l3pf1041 / pleio / pciefrac (after tune3; T-1985), m974c (rerun of the MUDDY dual size-prior arm), dprobe (install-time MTP probe), m980 .. m1000 (22 screens of the new `dev` flags), `s_recover_*`, `s_untested_*`, FINAL (3 reps, 4 cases, gates on the lossy arms); guarded gate stages qg1020, tg1020, qg1020d, tg1020d last (they wait for `state/NAME.go` markers). The integration code (T-1942) has run only through the merged-dev build and ctest (T-1957 .. T-1960), not in any speed screen yet.
 <!-- TOP-END -->
+
+## IQ3_S program, ROCm 10.2 conclusions and weak spots by model/quant (2026-12-03 night; ledger T-2027 .. T-2043; raw in `bench/results/2026-12-03-box/`)
+
+**Status line (2026-12-03 00:10):** finished: diet24, iq3s24, up24, p102 chain, tune102p, a102p, a1111, iq3a24, iq3a24b, iq3t24, d24iq3-make (T-2027 .. T-2039). RUNNING: `iq3ctl` (spec 1130, started 00:02). QUEUED in this order: `iq3swap24` (spec 1131), `iq3place24` (spec 1132), `d24tests`, `pleram`. Everything below is default off. Words: MEASURED = a ledger row of ours; ESTIMATE = arithmetic or a paper number; the harness PROMOTE / drop lines are NOT used when a base start was slow (box regime note above).
+
+### IQ3_S program
+
+| step | result | ledger | status |
+|---|---|---|---|
+| baseline | IQ3_S is 20-30% slower than IQ2_XS at equal settings (short -25%, edit -13..-20%, 32K -25%, 64K prefill -22.8%); the v0.2.24 stack gives IQ3_S only +3..6% (IQ2_XS: +100% on edit) | T-2028 | MEASURED |
+| diagnosis | resident RAM mode: the adaptive tier is synchronous: adapt wait 6.6-26.6 ms + join 0.6-5.9 ms per window (33-72 ms/window) vs 0.3-0.5 ms in the IQ2_XS arena (21-23 ms/window); CPU 6.6-10.9 ms vs 2.0-2.9 ms per window; 192 swaps x 2.05 MB = 394 MB = about 14 ms one way, 28 ms both ways at 28 GB/s (ESTIMATE, matches the 26.6 ms) | T-2029, T-1986 | MEASURED + ESTIMATE |
+| arena + overlap | `STRATA_RAM_KEEP_GIB=2` + `STRATA_ADAPT_OVERLAP=1` under a 58G scope cap: edit 178-182 vs 83 tok/s (+113..119%), short +18..50%, 32K +41%, 64K decode +9%, 64K prefill +31%, n=2 independent pairs; text differs from the stack | T-2035, T-2036 | CONFIRMED LEAD, quality gates NOT run, NOT a default |
+| knob screen (resident mode) | fixed swap caps 8 / 16: short +25..28%, edit +82..85%, 32K +34..45% (single run, low base mean); every2 / every4 / overlap-res / ecap-rows3 +8..+66%; pcie0 and swaps-auto-clock small; harness 64K column is PREFILL (flat); 64K DECODE of fixed caps UNRESOLVED (45-52 vs bases 50-71; the earlier 'flat' reading was about prefill) | T-2037 | PROMOTED-CONFIRM-PENDING (iq3ctl) |
+| pack facts | 0 duplicate blocks in 332,800; entropy ceiling 3.2%; container = none (3.3 KB index, contiguous per-layer blobs); the pack is a per-layer MIXED quant | T-2038 | MEASURED (one layer): dedup and entropy coding CLOSED |
+| one-piece layout | NO-GO: the arena already holds one blob per expert, swaps are one copy; RAID / coded transfer not pursued | T-2040 | ANALYSIS |
+| code leads | controller `dev24-iq3-ctl` 7a11b712c (`STRATA_SWAP_BUDGET_FIX`, `STRATA_ADAPT_COST_GUARD`, `STRATA_ADAPT_COST_SHARE`); swap `dev24-iq3-swap` 2b760314d (`STRATA_RESIDENT_DUP`, `STRATA_RESIDENT_DUP_RESERVE_GIB`, `STRATA_RESIDENT_THP`, `STRATA_RESIDENT_COMMIT_THREADS`, `STRATA_RESIDENT_COMMIT_LOG`); placement `dev24-iq3-place` a7430b065 (`STRATA_ADAPT_PLACE`, `STRATA_PLACE_*`); merged superset `dev24-iq3` c725ee3b2; all LOCAL, unpushed (bundle `dev24-iq3p.bundle` on the box); the box build of the superset passed (rc 0, 5 host tests) | T-2039 | CODED, built on the box, speed NOT tested |
+| not yet coded | async double-buffer commit, spare GPU slots, hysteresis / TinyLFU, transient scratch, CPU IQ3_S multi-row kernel (a branch for it may appear later: document it only when it is a commit), partial inclusive copies phase 2 | LEADS.md Part AD | unported |
+
+**ROCm 10.2 conclusions (v0.2.24 port; T-2002, T-2031 .. T-2034):** with our retuned 73-row 100500 table ROCm 10.2 equals 10.0 on prefill within about 1% and decode is unchanged; no table = -23% prefill (1950 vs 2544 at 64K); the repo's shipped nightly table is as useless as no table on release 10.2.0; the retune takes 205 s (not 60 min); the dense kernel beats the library path by about 6% on the 100K read on both versions (n=1); a gr_write_norm numerics difference exists on 10.2 only at odd leading dims (production aligned). Status: 10.0 stays the default (10.2 gives about 1%); 10.2 only with the retuned table (lead: ship `gfx1100-hipblaslt-100500.txt` in `terminal/tools/hip` and a retune stage in the recipe, dev).
+
+**Pending owner decisions (this program):** (1) `pancake-iq3` profile with the 58G scope cap (box 63.6 GB RAM, about 5.6 GB left for the OS) and the quality gates on the IQ3_S pack before it can be more than opt-in (T-2041); (2) the ECAP quality / task gates on v0.2.24 before any default includes ECAP (setup default stays `pancake-exact`, T-2026); (3) sudo on the box for `os_tune.sh compact` / `install` (free 2 MiB-block RAM was 14-18 GiB against 33 GiB requested: slow starts) and for the 290 W power test (T-1996 / T-1997); (4) disk space for a Q4 pack test (27 GB free, floor 25).
+
+### Weak spots by model/quant (what is weak on OUR box, evidence, status)
+
+Status tags: solved / coded not box-tested / open / owner action. ESTIMATE labels mark arithmetic or paper numbers; everything else is a ledger row.
+
+**Copies and memcpy (data movements per expert move)**
+
+| path | movements per expert move | cost | status |
+|---|---|---|---|
+| arena (IQ2_XS default; IQ3_S arena) | 1 H2D of the whole blob (one cudaMemcpyAsync) | slot 1,408,000 B takes 55-63 us (22-25.5 GB/s effective, 6-13.5 us fixed + 35 us/MB) (T-1986, MEASURED); about 85-90 us for the 2.05 MB IQ3_S average (ESTIMATE from the same fit) | solved (one piece already, T-2040) |
+| resident RAM mode (IQ3_S default) | 3: GPU->RAM copy-back (D2H about 85 us) + RAM->GPU (H2D about 85 us) + host memcpy commit (about 170 us at about 10 GB/s single thread) | about 2.8x the arena traffic (ESTIMATE, from the swap agent's read); the commit is single threaded | `STRATA_RESIDENT_DUP` (clean duplicates: eviction without copy-back) and `STRATA_RESIDENT_COMMIT_THREADS` coded, speed not tested (T-2039, T-2043) |
+| `STRATA_REFILL_PARTS=1` | 3 H2D pieces per expert | about 10-30 us extra per expert (ESTIMATE) | off by default, no change needed |
+| GGUF-in-place file path without experts.bin | 3 preads, then 1 H2D | load / miss path only | `iq_pack.py --experts-bin` writes one blob per expert (about 33 GiB disk, zero code) |
+| arena load | 96 reads per layer + 3 memcpys per expert | load time only (seconds) | accepted |
+| DRAM wall | CPU expert reads and expert copies share DRAM: CPU alone 43-45 GB/s falls to 29.1-32.2 with H2D (-29..-34%), H2D 21.3-24.7 falls to 11.9-14.9 (-40..-46%) | host memcpy at about 10 GB/s vs DRAM read 48.0 GB/s (94% of 51.2); PCIe H2D 28.4-28.6 GB/s measured (T-1986) | open: ECAP lowers both (inference); window-level overlap flat so far |
+| swap budget | cost = swaps x 2.05 MB: 192 swaps = 394 MB, about 14 ms one way, about 28 ms both ways at 28 GB/s (ESTIMATE) = the measured 26.6 ms adapt wait (T-2029) | the auto budget ratchets to 192 (defect C2: idle gap and prompt read counted as windows; no back-off below `--adapt-swaps`) | `STRATA_SWAP_BUDGET_FIX` + `STRATA_ADAPT_COST_GUARD` coded, built on the box, speed untested (T-2039; screen iq3ctl running) |
+| one-piece layout rework | none to save (arena already one blob) | 2-4 days of work, no gain on arena paths | NO-GO (T-2040) |
+
+**IQ3_S (per-layer mixed pack, mean 2.046 MB per expert, 46.84 GiB; 6,919 GPU slots = 13.13 GiB = 28% of 24,576 experts)**
+
+| weak spot | evidence | status |
+|---|---|---|
+| resident mode: synchronous adaptive tier, 6.6-26.6 ms wait + 0.6-5.9 ms join per 33-72 ms window | T-2029 | coded not box-tested (ctl / swap / place, T-2039); arena + overlap bypasses it (T-2035, T-2036) |
+| auto swap budget ratchet (defect C2) | T-2039 sim: old clock ends 192, FIX ends 32 | coded (`STRATA_SWAP_BUDGET_FIX`), not box-tested |
+| only 28% of experts GPU-resident; CPU experts 2.1-3.4 per layer-window vs 1.0-2.0 on IQ2_XS | T-2029 (2.08 / 2.49 vs 0.79-1.08) | open |
+| CPU time per window 6.6-10.9 ms vs 2.0-2.9 ms (IQ2_XS) | T-2029 | open; multi-row IQ3_S kernel is a lead (LEADS.md Part AD); ik_llama numbers (IQ3_S 4.47 vs Q4_0 12.92 t/s at 2 threads) are indicative, other CPU (ESTIMATE) |
+| RAM pressure: about 37 GiB resident copy (38,349 MiB in the engine log; the coordinator note said 36.85 GiB) + page cache for PLE + clean duplicates budget; about 13 GiB spare (ESTIMATE from the swap agent) | T-2029 log lines, T-2015 | open; DUP reserve is `STRATA_RESIDENT_DUP_RESERVE_GIB` |
+| memory fragmentation: only 14-18 GiB free in 2 MiB blocks against a 33 GiB arena request: slow starts (retried by the harness) | STARTDIAG / warning lines in T-2034, T-2035 | owner action: sudo `os_tune.sh compact` / `install` |
+| arena mode needs a 58G scope cap (default 54G; box 63.6 GB, about 5.6 GB left for the OS) and its text differs from the stack | T-2035, T-2036 | owner action (profile + cap) and quality gates NOT run |
+| slow cold disk starts: pack load 0.14-0.97 GiB/s depending on the box state | T-1873, T-2034, T-2035 | open (regime rule: judge fast rows) |
+| quality: author-card KLD 0.144 (IQ3_S pack) against 0.117 (IQ2_XS pack), Q2_0 0.315 vs Q8: these numbers are the author's, not ours, and the IQ3_S pack mixes IQ2_XS layers; by these numbers IQ3_S is NOT better than the IQ2_XS pack (lower is better). The statement 'IQ2_XS is worse' is NOT supported by the ledger | T-2015 (docs/QUANTS.md) | open: no KL run of ours; quality_gate / task_gate needed |
+
+**IQ2_XS (33 GiB of experts, 24,576 experts, about 10.9k GPU slots = 44%, pinned arena; the daily preset)**
+
+| weak spot | evidence | status |
+|---|---|---|
+| the verify window is GPU-wait bound: period about 22 ms = GPU-reach wait 15.4 ms (69%) + exposed CPU pool 2.8 ms (12%) + draft 2.05 ms (9%) + stage 0.6 ms; the GPU path is at about half of its memory floor (15.4 ms vs 8-11 ms, ESTIMATE) | T-2008 (window split), T-1987 (census: GPU busy 52.4% of decode wall, about 790 launches per token) | open: launch diet flat (T-2009, T-2027), kernel work queued (T-2017 .. T-2023, T-2043) |
+| ECAP is the biggest edit win (cold edit +92%, warm +40%, long3k +28%, 32K +12% over stock v0.2.24) but lossy; gates not rerun on v0.2.24 | T-2007, T-2024, T-2026 | owner action: gates, then the default may include ECAP |
+| quality at 2 bits (author-card KLD 0.117, Q2_0 0.315 vs Q8; not measured by us) | T-2015 | open |
+| prefill about 2,550 tok/s cold (64K): dense GEMM at a sustained 2.4 GHz under a 257 W cap (max 290 W); 74 TFLOPS = 72% of peak | T-1996, T-1997, T-2033 | owner action: sudo 290 W test; no gain from ROCm 10.2 (T-2033) |
+| long-prompt TTFT / prefill unchanged by our work (edit cold prefill 939 vs 955 tok/s, 32K 2448 vs 2443) | T-2007 | open (prefill levers queued T-2017 .. T-2023) |
+| CPU-resident experts 1.0-2.0 per layer-window are read every window; pool burst efficiency (54-140 us per expert vs about 30 us at 48 GB/s, inferred) is the limit, not DRAM | T-1986, T-2029 | open; static rows / L3 prefetch flat (T-1991, T-1992) |
+| PLE direct I/O bypasses the page cache; the table is never cached | T-2015 | open: `pleram` queued (T-2021) |
+| odd-stride gr_write_norm parity difference on ROCm 10.2 only (production strides aligned) | T-2031, T-2000, T-2001 | open (10.0 is the default) |
+| flat or negative switches (kept on dev until owner review): MTP drafter +4..+8% on long decode but -8% on warm edit (so per-workload, default off; the coordinator note said -2..-5%: the ledger number is used), PLE_EARLY (short -2.6%, replay prompt time +17.1% worse), DF2 ring f16 (edit -1.6%, 32K -6.2%), SPEC_ADAPT (no gain), launch diet and v0.2.24 flag combinations (no gain beyond the stack) | T-1878, T-1837 (rows T-1928 .. T-1931), T-1936, T-1932, T-2027, T-2030 | closed as gains; code stays on dev |
+
+**Q4 and above (not testable on this box; documented limit):** a Q4_K pack of this model is about 61 GiB (ESTIMATE; the IQ3_S pack is 46.84 GiB at about 3.2 bits per weight on average); with 63.6 GB RAM the resident copy plus the 13 GiB GPU cache plus the OS and PLE leave no headroom, so only a mostly-disk mode would run and the arena (33 GiB locked) cannot hold it; Q5 and above are out of reach; 27 GB of disk is free (floor 25), so even a second pack does not fit without removing an old build. Status: owner action (disk) before any Q4 test; no evidence of ours.
 
 ## Box results of 2026-12-02 on `dev` (ledger T-1925 .. T-1941 and T-1944 .. T-1983; raw output in `bench/results/2026-12-02-box/`, numbers verified against raw data (bench/results/2026-12-02-box); RX 7900 XT, fast-regime rows judged, harness verdict lines NOT trusted when a base start was slow)
 

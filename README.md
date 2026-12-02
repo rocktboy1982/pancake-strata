@@ -240,11 +240,25 @@ Source: bench specs 1010 / 1011, stages cmp1 and cmp2, box 2026-12-02 (ledger T-
 
 Reading: with ECAP edit +95% cold and +33% warm; exact members only edit +8..+15%, long3k flat; prefill unchanged (993 / 994 tok/s). Stock warm edit swings 82..123 between starts. Single runs.
 
+## 4d IQ3_S pack (opt-in, measured 2026-12-02 / 03; not the default)
+
+Source: bench specs 1092, 1121, 1122, 1120, ledger T-2028 and T-2035 .. T-2037, raw stdout archived in `bench/results/2026-12-03-box/`. Same box (RX 7900 XT, Ryzen 9 5950X, 63.6 GB RAM, ROCm 10.0), this port, per-layer mixed IQ3_S pack of the same model (46.84 GiB of experts, 6,919 GPU slots = 28% of the experts, against 44% for IQ2_XS). Decode tok/s, fast-regime starts, single runs per arm; the harness verdict lines were not used (base drift, slow first starts).
+
+| evidence level | claim | numbers |
+|---|---|---|
+| measured, single run | IQ3_S is slower than IQ2_XS at equal settings, and the tuned stack barely helps it in the default resident RAM mode | short -25%, edit -13..-20%, 32K -25%, 64K prefill -22.8% against IQ2_XS; the stack adds +3..6% on IQ3_S (T-2028) |
+| measured, cause | the adaptive tier is synchronous in the resident mode | adapt wait 6.6-26.6 ms + join 0.6-5.9 ms per 33-72 ms window against 0.3-0.5 ms with the IQ2_XS arena (T-2029) |
+| **confirmed, n=2 independent pairs** | arena + overlap (`STRATA_RAM_KEEP_GIB=2`, `STRATA_ADAPT_OVERLAP=1`, 58G scope cap) | edit 177.7 / 182.1 against 83.5 / 83.1 (+113..119%), short +18..50%, 32K decode +41%, 64K decode +9%, 64K prefill +31% (T-2035, T-2036) |
+| measured, single run, inflated base mean | fixed swap budgets 8 / 16 in the resident mode | short +25..28%, edit +82..85%, 32K +34..45%; 64K decode unresolved (T-2037) |
+
+What this is NOT: the generated text of the arena arms differs from the stack's, and `quality_gate.py` and `task_gate.py` have not been run on the IQ3_S pack, so it is an opt-in measurement, not a default and not a profile of `./setup.sh`. It needs a 58G scope cap (the default cap is 54G), 62+ GB of RAM (about 5.6 GB are left for the OS on the box) and free 2 MiB-block RAM (a fragmented box loads slowly). Our own quality measurement of the pack does not exist; the author card lists KLD 0.144 for the IQ3_S pack against 0.117 for the IQ2_XS pack (author numbers, lower is better). Code for the resident-mode swap cost (cost guard, clean duplicates, placement) exists only on `dev` branches and is not in this build.
+
 ## 5. Validation status of this build
 
 - **Port of the positives line to Strata v0.2.24 (this tree).** Box (RX 7900 XT, ROCm 10.0): HIP gfx1100 build OK, 2.5 min, 0 failed targets (T-2003); `ctest` 418 of 421 (T-2004). The three failures: `native_grouped_parity` (known, T-1185) and `ple_parity` (known, environment): both also fail on the previous line; `batch_rows_parity` (**upstream failure**: 'sync: unspecified launch failure', a GPU launch failure; it fails identically on this port (two runs) and on the old v0.2.23-era dev build (T-2005), and the control on STOCK upstream v0.2.24 (box 2026-12-02 19:46, stage p24sctl, T-2025) fails the same three tests in two runs, so it is not a regression of the port; the previous positives build passed it).
 - Comparison with stock v0.2.24 (section 4b, T-2007) and the tuned stack (T-2006) were run on this port. NOT re-run on v0.2.24: the ECAP quality and task gates (they passed on build `1d6c0aeec`, T-1889 / T-1896; rerun is LEADS AC29) and the 5-rep final with gates (pending).
 - Setup default (T-2026, DECISION/CHANGE row, no box run): `./setup.sh` writes the pancake-exact profile on HIP / gfx1100 / Flash-Next IQ2_XS; unit tests and a byte-identical comparison of every other setup only. Its box smoke stage (`run-pancake-v0224.sh` default against stock, short and edit) is queued.
+- ROCm 10.2 (v0.2.24 port, ledger T-2031 .. T-2034, T-2002; not the default, ROCm 10.0 stays): it builds and runs, and with a RETUNED hipBLASLt table it equals 10.0 on prefill within about 1% (64K 2573 against 2544 tok/s, 100K 3038 against 3018) with unchanged decode; without a table prefill is -23% (1950) and the repo's shipped nightly table is no better; the retune takes 205 s on the box. One numerics difference exists on 10.2 only: `hip_prefill_gr_write_norm_parity` differs at odd leading dimensions (production strides are aligned and identical). Single runs.
 - Previous line (v0.2.23 `positives` b22caf3a4): build rc=0 and `ctest` 402 of 404 (T-1973), same two known failures.
 - Architecture review 2026-12-02 (T-1984 analysis, T-1986 bandwidth kit, T-1987 decode census, T-2008 per-round split): edit is at its CPU-free bound; the old "33 GB/s CPU bound" was the Ryzen 7 5700G, the 5950X measures 48.0 GB/s DRAM read (94% of 51.2) and PCIe 28.4 GB/s; the GPU is busy about 52% of the decode wall; 69% of a verify round is the GPU path.
 - Never run on a GPU on this base: the switches marked "not measured"; loop guard and grammar beyond host tests.
