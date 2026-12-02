@@ -330,6 +330,8 @@ from serve import appendlog  # noqa: E402
 from serve import aux_placement  # noqa: E402
 from serve import log_guard  # noqa: E402
 from serve import runconfig  # noqa: E402
+from serve import park_divergence  # noqa: E402
+from serve import request_capture  # noqa: E402
 from serve import expert_heat  # noqa: E402
 from serve import commit_limit  # noqa: E402
 from serve import oomd_pacer  # noqa: E402
@@ -884,6 +886,7 @@ class StrataEngine:
         self.progress = None             # (read, total) prompt tokens while a prompt is read, from PP lines
         self.progress_ms = 0             # PP's own milliseconds since the prompt started (its third field)
         self.reused = 0                  # RESUME: prompt tokens not read again (a client takes them out of the work)
+        self.divergence = park_divergence.tracker_from_env()   # M3: None unless STRATA_PARK_DIVERGENCE_LOG=1 (default off)
         self.silent_note = None
         self.last_err = None
         self._last_exit_code = None
@@ -2852,6 +2855,12 @@ class StrataEngine:
             if embeddings or int(max_new) != 0:
                 raise ValueError("prefill_only is a text prompt and max_new 0")
             head = "GEN 0 prefill=1"
+        div = getattr(self, "divergence", None)          # M3 (opt-in STRATA_PARK_DIVERGENCE_LOG=1): serve/park_divergence.py
+        if div is not None:
+            if not embeddings and not prefill_only:
+                div.begin(id(self.proc), ids)
+            else:
+                div.forget()                             # a request the log cannot follow: the next one has nothing to compare
         if gen_line_api.ENABLED:                         # STRATA_GEN_LINE_CACHE: the same text, the earlier prompt's join reused
             if getattr(self, "gen_lines", None) is None:
                 self.gen_lines = gen_line_api.GenLineCache()
@@ -2937,6 +2946,8 @@ class StrataEngine:
                         if isinstance(carry, str) and carry.startswith("LP "):
                             self.lp_lines.append((t, carry))
                             carry = NO_LINE
+                    if div is not None:
+                        div.token(t)
                     yield t
                 elif line.startswith("PP "):
                     f = line.split()
@@ -2956,6 +2967,9 @@ class StrataEngine:
                         read_to = self.reused = int(line.split()[1])
                     except (IndexError, ValueError):
                         pass
+                    else:
+                        if div is not None:
+                            div.resumed(self.reused)      # M3: says where the prompt parts from the last conversation
                 elif line.startswith("DONE"):
                     self._parse_done(line)
                     done = True
@@ -2982,6 +2996,8 @@ class StrataEngine:
                     self._swallow_trailing_done(lines_q)  # an engine that ended the request on ERR may still print its DONE
                     raise ValueError(line[4:].strip())
         finally:
+            if div is not None:
+                div.end()                                 # M3: what the engine now holds (prompt + the tokens streamed back)
             if not done:                                  # the consumer stopped early: stop the engine, drain to DONE
                 # the engine can be ended or restarted on another thread meanwhile: Engine.close() closes stdin (a
                 # write then raises ValueError) before it clears `proc` (None then) - the STOP has nobody to reach, and
@@ -4456,6 +4472,7 @@ class Service(LoopGuardService):
                  vision: Vision | None = None, sampling_defaults: dict | None = None,
                  fit_max_tokens: bool = True):
         self.engine, self.tok, self.template, self.model, self.vision = engine, tokenizer, template, model_name, vision
+        park_divergence.attach_decoder(engine, tokenizer)   # M3: the text windows of STRATA_PARK_DIVERGENCE_LOG (no-op when off)
         self.literals = literal_tags(getattr(tokenizer, "control_tokens", ()))   # texts that stay text inside a message
         self.fit_max_tokens = fit_max_tokens          # default: clamp the output cap to the room left; False (--no-fit-max-tokens) = 400
         self.aliases: list[str] = []                  # #297: other names of the model (the config's `aliases`)
@@ -4531,6 +4548,7 @@ class Service(LoopGuardService):
         self.turn_log = None                             # item 73: path of the per-turn JSONL log (None: off)
         self.turn_log_lock = threading.Lock()
         self.reasoning_keeper = None                     # item 31: frontend.ReasoningKeeper ("keep_reasoning"; None: off)
+        self.request_capture = None                      # M4 (opt-in STRATA_REQUEST_CAPTURE=DIR): serve/request_capture.py; None: off
         self.agent_loop = agent_loop.Settings()          # A38 (STRATA_AGENT_COUNTERS=1): counters in the turn log
         self.agent_loop_counts = {"counted": 0}
         self.history = collections.deque(maxlen=500)    # the last finished requests, newest last (GET /metrics)
@@ -7806,6 +7824,7 @@ def make_handler(svc: Service):
         disable_nagle_algorithm = tcp_nodelay_enabled()
 
         record = None                                       # #332: this request's monitor record, if kept
+        capture = None                                      # M4: this request's STRATA_REQUEST_CAPTURE entry, if any
         watch_done = None                                   # #430 #431: stops this request's disconnect watcher
         watch_lock = None                                   # 5.10: set with watch_done (_watch_client)
         cancel_event = None                                 # active generation owned by this handler
@@ -8047,6 +8066,8 @@ def make_handler(svc: Service):
             self.end_headers()
 
         def _json(self, code, obj, headers=None, retry_after=None):
+            if self.capture is not None:
+                self.capture["http_status"] = code
             path = self.path.split("?")[0].rstrip("/")
             if code >= 400 and isinstance(obj.get("error"), dict) and \
                     V1_V1_ALIASES.get(path, path) in ("/v1/messages", "/v1/messages/count_tokens"):
@@ -8682,6 +8703,7 @@ def make_handler(svc: Service):
                                        if path == "/v1/responses" else {"error": model_err})
                             return
                     self.record = svc.begin_request(path, req)
+                self.capture = svc.request_capture.begin(path, req, self.headers) if svc.request_capture else None
                 if path == "/v1/responses":
                     self._responses(req)
                 elif path.startswith("/slots/"):
@@ -8769,6 +8791,9 @@ def make_handler(svc: Service):
                 if self.cancel_event is not None:
                     with svc.status_lock:
                         svc.active_cancels.discard(self.cancel_event)
+                if self.capture is not None:                 # M4: one JSON line, full text, local file only
+                    svc.request_capture.finish(self.capture)
+                    self.capture = None
                 record = self.record
                 if record is not None:
                     with svc.status_lock:
@@ -8965,6 +8990,8 @@ def make_handler(svc: Service):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("X-Accel-Buffering", "no")   # nginx and similar proxies pass each event at once
+            if self.capture is not None:
+                self.capture["http_status"] = 200
             self._cors()
             self.end_headers()
             if req_tl.ENABLED:
@@ -8980,10 +9007,20 @@ def make_handler(svc: Service):
 
         def _capture(self, items, api):
             """Retain bounded input/output for the monitor without changing the API response (the items as they
-            are when the monitor is off)."""
+            are when the monitor is off).  M4: with STRATA_REQUEST_CAPTURE the items are also copied to that entry."""
+            if self.capture is not None:
+                items = self._tee_capture(items, api)
             if self.record is None:
                 return items
             return self._captured(items, api)
+
+        def _tee_capture(self, items, api):
+            try:
+                for item in items:
+                    svc.request_capture.observe(self.capture, api, item)    # never raises
+                    yield item
+            finally:
+                items.close()
 
         def _captured(self, items, api):
             try:
@@ -10574,6 +10611,15 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             raise SystemExit(f"[strata] config \"turn_log\" must be a file path, not {tl!r}")
         svc.turn_log = os.path.abspath(os.path.expanduser(tl))
         print(f"[strata] per-turn log: {svc.turn_log} (numbers only, no prompt or answer text)", flush=True)
+    try:
+        svc.request_capture = request_capture.from_env()     # M4: opt-in STRATA_REQUEST_CAPTURE=DIR; unset = nothing changes
+    except OSError as e:
+        raise SystemExit(f"[strata] STRATA_REQUEST_CAPTURE: cannot use that directory: {e}")
+    if svc.request_capture:
+        print(f"[strata] request capture ON: {svc.request_capture.path} - FULL request bodies (your prompts and code) and the "
+              f"replies, one JSON line per chat request, written to this local file only (mode 0600, nothing is sent anywhere, "
+              f"at most {svc.request_capture.max_bytes >> 20} MiB); delete it when done; share only after "
+              f"tools/pancake/prefix_check.py --redact", flush=True)
     svc.agent_loop = agent_loop.settings()               # A38: STRATA_AGENT_COUNTERS=1 (default off)
     if svc.agent_loop.active:
         print("[strata] agent-loop counters in the turn log (STRATA_AGENT_COUNTERS)", flush=True)
