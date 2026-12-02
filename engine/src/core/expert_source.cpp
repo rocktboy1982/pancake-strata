@@ -1,5 +1,6 @@
 // src/core/expert_source.cpp - the adapter.  See the header for the three clauses of the contract.
 #include "strata/core/expert_source.hpp"
+#include "strata/program/lookahead_weights.hpp"   // STRATA_PRED_DUMP (the rpd2 trace writer; the LOOKAHEAD_WEIGHTS loader is not wired here)
 #include "strata/core/verify_ecap.hpp"
 #include "strata/core/defer_rank.hpp"   // pancake STRATA_VERIFY_DEFER_CPU_BELOW
 #include "strata/core/actq_skip.hpp"
@@ -3545,6 +3546,36 @@ static inline int la_pc64(uint64_t x) {   // (portable: no compiler builtin)
     return n;
 }
 
+// STRATA_LOOKAHEAD_CTRL: the router GEMV on the host, nt rows of x -> logits [nt][n_expert].  The same dispatch as the
+// predictor thread's own (AVX2 / AVX1 / plain), kept separate so that thread's loop is untouched.
+static void la_router_logits(const uint16_t* rw, int64_t n_expert, int64_t n_embd, const float* x, int64_t nt, float* logits) {
+#if defined(__aarch64__) && !defined(STRATA_GPU_METAL)
+    strata::kernels::cpu::bf16_rows_dot_multi(rw, (int) n_expert, (int) n_embd, x, (int) nt, logits);
+#else
+    if (strata::kernels::cpu::cpu_avx2_ok()) {
+        strata::kernels::cpu::bf16_rows_dot_multi(rw, (int) n_expert, (int) n_embd, x, (int) nt, logits);
+    } else if (strata::kernels::cpu::cpu_avx1_ok()) {
+        strata::kernels::cpu::bf16_rows_dot_multi_avx1(rw, (int) n_expert, (int) n_embd, x, (int) nt, logits);
+    } else {
+        for (int64_t r = 0; r < n_expert; ++r) {
+            const uint16_t* wr = rw + (size_t) r * (size_t) n_embd;
+            for (int64_t t = 0; t < nt; ++t) {
+                const float* xr = x + (size_t) t * (size_t) n_embd;
+                float acc = 0.0f;
+                for (int64_t c = 0; c < n_embd; ++c) {
+                    const uint32_t bits = (uint32_t) wr[c] << 16;
+                    float wf;
+                    std::memcpy(&wf, &bits, sizeof wf);
+                    acc += wf * xr[c];
+                }
+                logits[(size_t) t * (size_t) n_expert + (size_t) r] = acc;
+            }
+        }
+    }
+#endif
+}
+
+
 RouterLookahead::~RouterLookahead() {
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -3595,7 +3626,7 @@ void RouterLookahead::submit(int64_t layer, const float* x, int64_t n_tok, const
         n_tok_ = std::min<int64_t>(n_tok, 8);
         if (gpu_table_ != nullptr)   // pancake STRATA_LOOKAHEAD_GPU: layer + 1's picks, written by the window before this doorbell
             gids_.assign(gpu_table_ + layer * gpu_stride_, gpu_table_ + layer * gpu_stride_ + n_tok_ * gpu_k_);
-        else
+        if (gpu_table_ == nullptr || ctrl_on_)   // CTRL: the host router needs the rows beside the GPU's picks
             std::memcpy(x_.data(), x, (size_t) (n_tok_ * n_embd_) * sizeof(float));
         layer_ = layer + 1;
         has_res_ = host_res != nullptr;
@@ -3620,13 +3651,48 @@ void RouterLookahead::enable_stats(int64_t n_layers) {
     stats_on_ = true;
 }
 
+void RouterLookahead::enable_ctrl(int64_t n_layers) {
+    if (!stats_on_ || n_layers <= 0) return;
+    ctrl_k_ = k_;
+    ctl_.init((int) n_layers);
+    ptok_.assign((size_t) n_layers * 8 * (size_t) ctrl_k_, -1);
+    ctok_.assign((size_t) n_layers * 8 * (size_t) ctrl_k_, -1);
+    ctl_logits_.assign((size_t) (8 * n_expert_), 0.f);
+    cpu_logits_.assign((size_t) (8 * n_expert_), 0.f);
+    ctrl_on_ = true;
+}
+
 // the dispatch thread: score the prediction made for `layer` against the experts it routes outside the GPU cache
-void RouterLookahead::stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num) {
+void RouterLookahead::stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num,
+                                  const float* x_true, int64_t k_routed) {
     if (!stats_on_ || layer < 1 || layer >= (int64_t) routers_.size()) return;
     ++st_layers_;
+    const bool ctrl = ctrl_on_ && x_true != nullptr && k_routed > 0 && n >= k_routed && layer < (int64_t) ctl_.n_layers;
+    const int64_t ctok_n = ctrl ? std::min<int64_t>(n / k_routed, 8) : 0;
+    if (ctrl) {   // control: this layer's router on its OWN true input must give the routing it just made; prev: the token before
+        la_router_logits(routers_[(size_t) layer].data(), n_expert_, n_embd_, x_true, ctok_n, ctl_logits_.data());
+        int32_t top[64];
+        const int kc = (int) std::min<int64_t>(k_routed, 64);
+        for (int64_t t = 0; t < ctok_n; ++t) {
+            const int nc = strata::program::ctrl_topk(ctl_logits_.data() + (size_t) (t * n_expert_), (int) n_expert_, kc, top);
+            ctl_.add((int) layer, strata::program::CtrlKind::Control, top, nc, ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+            if (t > 0)
+                ctl_.add((int) layer, strata::program::CtrlKind::Prev, ids + (size_t) ((t - 1) * k_routed), (int) k_routed,
+                         ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+        }
+    }
     if (pstamp_[(size_t) layer].load(std::memory_order_acquire) != gen_.load(std::memory_order_relaxed) + 1) {
         ++st_nopred_;
         return;
+    }
+    if (ctrl) {   // all-slots overlap of the stale prediction (equal size to the true k) with the true routing
+        const int np = (int) std::min<int64_t>(k_routed, ctrl_k_);
+        for (int64_t t = 0; t < ctok_n; ++t) {
+            ctl_.add((int) layer, strata::program::CtrlKind::StaleGpu, ptok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), np,
+                     ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+            ctl_.add((int) layer, strata::program::CtrlKind::StaleCpu, ctok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), np,
+                     ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+        }
     }
     std::vector<uint64_t> act((size_t) words_, 0);
     for (int64_t i = 0; i < n; ++i) {
@@ -3701,6 +3767,10 @@ void RouterLookahead::stats_score(int64_t layer, const int32_t* ids, int64_t n, 
                          st_pch_ ? (double) st_pcov_[s] / (double) st_pch_ : 0.0,
                          scored ? (double) st_pch_ / (double) scored : 0.0);
         std::fprintf(stderr, "\n");
+        if (ctrl_on_) {   // STRATA_LOOKAHEAD_CTRL: the summary and one line per layer (tools/pancake/lookahead_ctrl.py reads them)
+            std::fprintf(stderr, "%s\n", ctl_.summary_line().c_str());
+            for (int l = 1; l < ctl_.n_layers; ++l) std::fprintf(stderr, "%s\n", ctl_.layer_line(l).c_str());
+        }
     }
 }
 
@@ -3798,6 +3868,10 @@ void RouterLookahead::run() {
             for (int64_t e = 0; e < n_expert_; ++e) order[(size_t) e] = (int32_t) e;
             std::partial_sort(order.begin(), order.begin() + kmax, order.end(),
                               [&](int32_t a, int32_t b) { return lt[(size_t) a] > lt[(size_t) b]; });
+            if (ctrl_on_ && dj == 0 && t < 8) {   // CTRL: this token's stale top picks (the stamp below publishes them)
+                int32_t* dst = ptok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_);
+                for (int j = 0; j < ctrl_k_; ++j) dst[j] = j < kmax ? order[(size_t) j] : -1;
+            }
             for (int j = 0; j < kmax; ++j) {
                 const int64_t e = order[(size_t) j];
                 if (gpu_table_ != nullptr && lt[(size_t) e] < 0.0f) break;   // (no GPU pick left for this token)
@@ -3813,6 +3887,20 @@ void RouterLookahead::run() {
                 if (stats_on_ && dj == 0)
                     for (int s = 0; s < 3; ++s)
                         if (j < ks[s]) sm[(size_t) (s * words_ + (e >> 6))] |= 1ull << (e & 63);
+            }
+        }
+        if (ctrl_on_ && dj == 0) {   // CTRL: the host BF16 router on the same rows (the FATE definition), next to the GPU's picks
+            for (int64_t t = nt; t < 8; ++t) {
+                std::fill_n(ptok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), ctrl_k_, -1);
+                std::fill_n(ctok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), ctrl_k_, -1);
+            }
+            if (gpu_table_ != nullptr) la_router_logits(routers_[(size_t) layer].data(), n_expert_, n_embd_, x_.data(), nt, cpu_logits_.data());
+            const float* cl = gpu_table_ != nullptr ? cpu_logits_.data() : logits.data();
+            std::vector<int32_t> tk((size_t) ctrl_k_);
+            for (int64_t t = 0; t < nt; ++t) {
+                const int nc = strata::program::ctrl_topk(cl + (size_t) (t * n_expert_), (int) n_expert_, ctrl_k_, tk.data());
+                int32_t* dst = ctok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_);
+                for (int j = 0; j < ctrl_k_; ++j) dst[j] = j < nc ? tk[(size_t) j] : -1;
             }
         }
         if (stats_on_ && dj == 0) {
@@ -5518,6 +5606,57 @@ int tail_skip_rank() {
 }
 void set_tail_skip_rank(int r) { g_tail_skip_rank.store(r > 0 && r < 10 ? r : 0, std::memory_order_relaxed); }
 
+namespace {
+// STRATA_PRED_DUMP=<dir> (measurement, opt-in, read once; MOD_PLAN.md section 6 item 29): every verify-window layer's MoE input
+// (bf16), routing, residency and residency bitmap appended to <dir>/trace.bin (RPD2, include/strata/program/lookahead_weights.hpp),
+// the data tools/pancake/fit_lookahead.py trains the look-ahead predictor on.  Slows the window: for a data run only.
+struct PredDump {
+    std::FILE* f = nullptr;
+    uint64_t window = 0;
+    std::vector<uint16_t> x;
+    std::vector<int16_t> ids;
+    std::vector<uint8_t> res, map;
+    PredDump() {
+        const char* dir = std::getenv("STRATA_PRED_DUMP");
+        if (dir == nullptr || dir[0] == '\0') return;
+        const std::string path = std::string(dir) + "/trace.bin";
+        f = std::fopen(path.c_str(), "ab");
+        if (f != nullptr) std::setvbuf(f, nullptr, _IOFBF, 16u << 20);
+        std::fprintf(stderr, "strata: STRATA_PRED_DUMP: %s %s\n", path.c_str(), f != nullptr ? "open" : "FAILED");
+    }
+    ~PredDump() { if (f != nullptr) std::fclose(f); }
+    void write(int64_t layer, const float* x_f, int64_t n_tok, const int32_t* routed, int64_t k, const int32_t* host_res, int64_t n_expert) {
+        if (f == nullptr || n_tok < 1 || k < 1) return;
+        if (layer == 0) { ++window; std::fflush(f); }
+        const int64_t h = strata::kernels::cpu::H;
+        x.resize((size_t) (n_tok * h));
+        for (int64_t i = 0; i < n_tok * h; ++i) x[(size_t) i] = strata::program::pred_bf16(x_f[i]);
+        ids.resize((size_t) (n_tok * k));
+        res.resize((size_t) (n_tok * k));
+        for (int64_t i = 0; i < n_tok * k; ++i) {
+            const int32_t e = routed[i];
+            ids[(size_t) i] = (int16_t) e;
+            res[(size_t) i] = host_res != nullptr && e >= 0 && e < n_expert && host_res[(size_t) (layer * n_expert + e)] >= 0;
+        }
+        map.assign((size_t) ((n_expert + 7) / 8), 0);
+        if (host_res != nullptr)
+            for (int64_t e = 0; e < n_expert; ++e)
+                if (host_res[(size_t) (layer * n_expert + e)] >= 0) map[(size_t) (e >> 3)] |= (uint8_t) (1u << (e & 7));
+        uint32_t head[7];
+        strata::program::pred_head(head, (uint32_t) layer, (uint32_t) n_tok, (uint32_t) k, window, (uint32_t) n_expert);
+        std::fwrite(head, sizeof head, 1, f);
+        std::fwrite(x.data(), 2, x.size(), f);
+        std::fwrite(ids.data(), 2, ids.size(), f);
+        std::fwrite(res.data(), 1, res.size(), f);
+        std::fwrite(map.data(), 1, map.size(), f);
+    }
+};
+PredDump& pred_dump() {
+    static PredDump p;
+    return p;
+}
+}  // namespace
+
 void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32_t* ids, int64_t n_tok, int64_t k,
                                 float* out, strata::kernels::cpu::NativeArithmetic arithmetic) {
     using namespace strata::kernels::cpu;
@@ -5528,10 +5667,11 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
         d.fail_layer = d.layers;
         return;
     }
+    pred_dump().write(d.layers, x_f, n_tok, ids, k, d.host_res, d.n_expert);   // STRATA_PRED_DUMP (off: one null check)
     if (d.lookahead != nullptr) {
         if (d.lookahead->stats_on()) {
             if (d.layers == 0) d.lookahead->stats_window_start();
-            d.lookahead->stats_score(d.layers, ids, n_tok * k, d.host_res, d.pcie_num);
+            d.lookahead->stats_score(d.layers, ids, n_tok * k, d.host_res, d.pcie_num, x_f, k);
         }
         d.lookahead->submit(d.layers, x_f, n_tok, d.host_res);   // CS-T: warm layer + 1
     }
