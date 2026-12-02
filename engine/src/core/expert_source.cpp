@@ -4,6 +4,7 @@
 #include "strata/program/tier_miss_budget.hpp"   // (its STRATA_TIER_MISS_FILE table, read here only)
 #include "strata/program/lookahead_weights.hpp"   // STRATA_PRED_DUMP (the rpd2 trace writer; the LOOKAHEAD_WEIGHTS loader is not wired here)
 #include "strata/core/verify_ecap.hpp"
+#include "strata/program/lookahead_weights.hpp"   // STRATA_LOOKAHEAD_WEIGHTS / _B / _TAU, STRATA_PRED_DUMP (default off)
 #include "strata/core/defer_rank.hpp"   // pancake STRATA_VERIFY_DEFER_CPU_BELOW
 #include "strata/core/actq_skip.hpp"
 #include "strata/core/expert_nibble.hpp"
@@ -3611,6 +3612,40 @@ bool RouterLookahead::start(std::vector<std::vector<uint16_t>> routers, int64_t 
     n_expert_ = n_expert;
     k_ = k < 1 ? 1 : k > (int) n_expert ? (int) n_expert : k;
     src_ = src;
+    // STRATA_LOOKAHEAD_WEIGHTS=<file> (opt-in, read once; MOD_PLAN.md section 6 item 29): a trained per-layer predictor (LKW1,
+    // include/strata/program/lookahead_weights.hpp) takes the router's place in the CPU thread; _B the most experts warmed
+    // per layer (default 8), _TAU a probability floor.  A file of another shape is refused.  Prefetch only.
+    if (const char* wpath = std::getenv("STRATA_LOOKAHEAD_WEIGHTS"); wpath != nullptr && wpath[0] != '\0') {
+        std::FILE* f = std::fopen(wpath, "rb");
+        uint32_t head[4] = {0, 0, 0, 0};
+        if (f == nullptr || std::fread(head, sizeof head, 1, f) != 1 ||
+            !strata::program::lkw_header_ok(head, (uint64_t) routers_.size(), (uint64_t) n_expert, (uint64_t) n_embd)) {
+            if (f != nullptr) std::fclose(f);
+            err = std::string("RouterLookahead: STRATA_LOOKAHEAD_WEIGHTS ") + wpath + " is not a predictor for this model";
+            return false;
+        }
+        learned_.assign(routers_.size(), std::vector<uint16_t>((size_t) (n_embd * n_expert)));
+        bias_.assign(routers_.size(), std::vector<float>((size_t) n_expert, 0.0f));
+        bool ok = true;
+        for (size_t l = 0; l < routers_.size() && ok; ++l)
+            ok = std::fread(learned_[l].data(), 2, learned_[l].size(), f) == learned_[l].size() &&
+                 std::fread(bias_[l].data(), 4, bias_[l].size(), f) == bias_[l].size();
+        std::fclose(f);
+        if (!ok) {
+            learned_.clear();
+            bias_.clear();
+            err = std::string("RouterLookahead: STRATA_LOOKAHEAD_WEIGHTS ") + wpath + " is short";
+            return false;
+        }
+        const char* bv = std::getenv("STRATA_LOOKAHEAD_B");
+        budget_ = bv != nullptr && std::atoi(bv) > 0 ? std::atoi(bv) : 8;
+        const char* tv = std::getenv("STRATA_LOOKAHEAD_TAU");
+        tau_ = tv != nullptr && std::atof(tv) > 0.0 ? (float) std::atof(tv) : 0.0f;
+        k_ = std::min<int>(budget_, (int) n_expert);
+        budget_ = k_;
+        std::fprintf(stderr, "strata lookahead: trained predictor %s: up to %d non-resident experts of the next layer%s\n", wpath, budget_,
+                     tau_ > 0.0f ? (" above probability " + std::to_string(tau_)).c_str() : " by the window's best score");
+    }
     x_.assign((size_t) (8 * n_embd), 0.f);
     thread_ = std::thread([this] {
         strata::platform::name_this_thread("strata-lookahead");
@@ -3833,19 +3868,19 @@ void RouterLookahead::run() {
                 }
         } else
 #if defined(__aarch64__) && !defined(STRATA_GPU_METAL)   // Metal (Apple silicon) keeps the plain loop below: its bf16_rows_dot_multi is a stub
-        strata::kernels::cpu::bf16_rows_dot_multi(routers_[(size_t) layer].data(), (int) n_expert_, (int) n_embd_,
+        strata::kernels::cpu::bf16_rows_dot_multi(lrw(layer), (int) n_expert_, (int) n_embd_,
                                                   work_x_.data(), (int) nt, logits.data());
 #else
         if (strata::kernels::cpu::cpu_avx2_ok()) {
-            strata::kernels::cpu::bf16_rows_dot_multi(routers_[(size_t) layer].data(), (int) n_expert_, (int) n_embd_,
+            strata::kernels::cpu::bf16_rows_dot_multi(lrw(layer), (int) n_expert_, (int) n_embd_,
                                                       work_x_.data(), (int) nt, logits.data());
         } else if (strata::kernels::cpu::cpu_avx1_ok()) {
-            strata::kernels::cpu::bf16_rows_dot_multi_avx1(routers_[(size_t) layer].data(), (int) n_expert_,
+            strata::kernels::cpu::bf16_rows_dot_multi_avx1(lrw(layer), (int) n_expert_,
                                                            (int) n_embd_, work_x_.data(), (int) nt, logits.data());
         } else {
             // a mul and an add, not std::fma: without an FMA instruction that is a libm call per element (74x
             // slower on a Xeon E5-2665, measured by the fork)
-            const uint16_t* rw = routers_[(size_t) layer].data();
+            const uint16_t* rw = lrw(layer);
             for (int64_t r = 0; r < n_expert_; ++r) {
                 const uint16_t* wr = rw + (size_t) r * (size_t) n_embd_;
                 for (int64_t t = 0; t < nt; ++t) {
@@ -3867,6 +3902,21 @@ void RouterLookahead::run() {
         const int ks[3] = {std::min(k_, kmax), (int) std::min<int64_t>(k_ + 4, kmax), kmax};
         std::vector<uint64_t> sm;
         if (stats_on_) sm.assign((size_t) (3 * words_), 0);
+        if (budget_ > 0) {   // STRATA_LOOKAHEAD_WEIGHTS: the trained predictor's picks (best score over the window's tokens, bias, floor)
+            std::vector<int32_t> pw, rk;
+            std::vector<float> pc;
+            strata::program::lookahead_weights_pick(logits.data(), (int) nt, (int) n_expert_, bias_[(size_t) layer].data(),
+                                                    host_res != nullptr ? host_res + (size_t) ((layer - layer0) * n_expert_) : nullptr,
+                                                    budget_, tau_, kmax, pw, pc, rk);
+            for (size_t i = 0; i < pw.size(); ++i) {
+                want.push_back(pw[i]);
+                wconf.push_back(pc[i] * (dj == 0 ? 1.0f : std::pow(0.5f, (float) dj)));   // halved per layer ahead, as the router path
+            }
+            if (stats_on_ && dj == 0)
+                for (size_t j = 0; j < rk.size(); ++j)
+                    for (int s = 0; s < 3; ++s)
+                        if ((int) j < ks[s]) sm[(size_t) (s * words_ + (rk[j] >> 6))] |= 1ull << (rk[j] & 63);
+        } else
         for (int64_t t = 0; t < nt; ++t) {
             const float* lt = logits.data() + (size_t) (t * n_expert_);
             for (int64_t e = 0; e < n_expert_; ++e) order[(size_t) e] = (int32_t) e;
@@ -6187,6 +6237,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                         d.dres_check[(size_t) d.layers * (size_t) d.n_expert + (size_t) ids[i]] < 0;
         if (!published) ++d.stale_x;
     }
+    if (d.trace_kind_on) d.trace_kind.assign(kind, kind + n);   // item 64: the window trace's placement field
     const auto c1 = std::chrono::steady_clock::now();
     if (any_cpu) {
         // #578 --remote-expert-opt: a token whose experts all run on a GPU (CUDA0 or a helper) needs no CPU activation

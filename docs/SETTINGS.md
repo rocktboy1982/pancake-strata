@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (634)
+## Switches you can turn on (642)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -350,8 +350,11 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_LM_HIP` | on / off | AMD | - |
 | `STRATA_LOGITS_DUMP` | on / off | NVIDIA and AMD, Intel Arc | [KVA.md](KVA.md) |
 | `STRATA_LOGPOS_TOPK` | number | NVIDIA and AMD, Intel Arc | [QUANTS.md](QUANTS.md), [UNSLOTH_Q4.md](UNSLOTH_Q4.md), [README.md](bench-results/2026-10-03-v100-prompt-attn/README.md) |
+| `STRATA_LOOKAHEAD_B` | number | NVIDIA and AMD | - |
 | `STRATA_LOOKAHEAD_CTRL` | number | NVIDIA and AMD | - |
 | `STRATA_LOOKAHEAD_GPU` | number | NVIDIA and AMD | - |
+| `STRATA_LOOKAHEAD_TAU` | number | NVIDIA and AMD | - |
+| `STRATA_LOOKAHEAD_WEIGHTS` | on / off | NVIDIA and AMD | - |
 | `STRATA_LOOKUP_MAX_T` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_LOOKUP_OLDER` | number | NVIDIA and AMD | - |
 | `STRATA_MEGAKERNEL` | number | NVIDIA and AMD | - |
@@ -521,6 +524,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_Q36_PROMPT_SWAPS` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_READ_WINDOWS` | number | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
 | `STRATA_Q36_REQUANT_DOWN` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_Q36_SPEC_SAMPLE` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_VERIFY` | on / off | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
 | `STRATA_Q6_PLANAR` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_Q8_GATHER_WIDE` | on / off | NVIDIA | [NVIDIA_V100.md](NVIDIA_V100.md) |
@@ -650,6 +654,10 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_WINDOW_CANARY` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_EVICT_LONG` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_POLICY` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_TRACE` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_TRACE_EVERY` | number | NVIDIA and AMD | - |
+| `STRATA_WINDOW_TRACE_MAX_MB` | number | NVIDIA and AMD | - |
+| `STRATA_WINDOW_TRACE_NORMS` | on / off | NVIDIA and AMD | - |
 
 ## Switches that go back to earlier behaviour (138)
 

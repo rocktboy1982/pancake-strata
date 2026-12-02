@@ -24,6 +24,7 @@
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
 #include "strata/core/epoch_bandit.hpp"   // MOD_PLAN A44: bandit_requested
+#include "strata/core/window_trace.hpp"   // item 64 STRATA_WINDOW_TRACE (default off)
 #include "strata/core/defer_fold.hpp"    // pancake STRATA_VERIFY_DEFER_CPU: the finite check's record
 #include "strata/core/cu_mask.hpp"        // STRATA_AUX_CU_MASK (LEADS.md Part T T17)
 #include "strata/core/window_evict.hpp"
@@ -3096,6 +3097,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         // the fused publish measured (README-PANCAKE.md).  Lift it only after a box run with STRATA_VERIFY_DEFER_CHECK=1 stays clean.
         const bool rpub_shape = !rfast && g_rpub && !dfr && dec_batch && n > 1 && n <= 8 && w_router != nullptr && native_router_enabled() &&
                                 NE == 512 && K == 10 && !ar_on() && !device_plan_ && remote_opt_ == nullptr && !always_publish_ &&
+                                !strata::core::window_trace().on() &&   // STRATA_WINDOW_TRACE records the weights: route_publish_res publishes none
                                 std::getenv("STRATA_ROUTE_PRIOR") == nullptr && route_resident_cfg().margin <= 0.0f
 #if defined(STRATA_USE_HIP)
                                 && !g_doorbell_store
@@ -3221,7 +3223,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             // #578: the helper GPUs reduce with the routing weights - publish them; set_always_publish: the rows
             // whatever the device's residency table says (pipelined windows)
             // (STRATA_VERIFY_DEFER_CPU_BELOW: the pool reads the weights too, so a deferring window publishes them)
-            if (remote_opt_ || always_publish_ || heavy)
+            if (remote_opt_ || always_publish_ || heavy || strata::core::window_trace().on())   // trace: doorbell_publish_res publishes no weights
                 doorbell_publish(xm, ids_ + tb * K, w_ + tb * K, (int64_t) n * N, (int64_t) n * K, m_x_ + tb * N,
                                  m_ids_ + tb * K, m_w_ + tb * K, m_seq_, cs);
             else if (!rpub) {   // (STRATA_ROUTE_PUBLISH: the router's launch published already)
@@ -4862,6 +4864,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         const int tb = gtb[grp], n = gte[grp] - gtb[grp];
         progress_at("verify window: the CPU experts of layer", l);
         if (remote_opt_) remote_opt_->begin(h_w_ + (size_t) tb * ss.k, tb, n);
+        sink_.route_w = strata::core::window_trace().on() ? h_w_ + (size_t) tb * ss.k : nullptr;   // item 64
         // pancake STRATA_VERIFY_ECAP: this group's draft rows (the window's row 0 leads the group at tb 0); the pool call is
         // synchronous, so the sink carries the cap for this call only and every other pool call sees -1
         sink_.ecap = ecap_win ? ecap_ : -1;

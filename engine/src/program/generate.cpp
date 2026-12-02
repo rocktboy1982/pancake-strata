@@ -193,6 +193,7 @@
 #include "strata/core/vram_request_notice.hpp"
 #include "strata/core/device.hpp"
 #include "strata/core/emulate.hpp"
+#include "strata/core/window_trace.hpp"   // item 64 STRATA_WINDOW_TRACE / _NORMS (default off)
 #ifndef NOMINMAX
 #define NOMINMAX   // gguf_reader.hpp includes windows.h
 #endif
@@ -1727,6 +1728,27 @@ void drive_pool_multi_impl(void* user, const float* x_f, const int32_t* ids, int
     strata::core::expert_pool_dispatch_multi(t->d, x_f, ids, n_tok, k, out, arithmetic);
     t->cpu_ms += std::chrono::duration<double, std::milli>(Clock::now() - a).count();
     ++t->calls;
+    // MOD_PLAN item 64 (STRATA_WINDOW_TRACE): the layer's routing, placement and published weights (the GPU plan
+    // sink's mapped copy when it has one), buffered until the window commits (window_trace.hpp)
+    if (strata::core::window_trace().on()) {
+        const float* w = t->d.plan != nullptr ? t->d.plan->route_w : nullptr;
+        strata::core::window_trace().layer((int) layer, (int) n_tok, ids,
+                                           t->d.trace_kind.size() == (size_t) (n_tok * k) ? t->d.trace_kind.data() : nullptr, w);
+        // STRATA_WINDOW_TRACE_NORMS=1 (opt-in): ||expert output|| per entry the host computed (kind -1; `out` rows are unweighted, one per entry).
+        static const bool norms_on = [] { const char* v = std::getenv("STRATA_WINDOW_TRACE_NORMS"); return v != nullptr && v[0] == '1'; }();
+        if (norms_on && t->d.trace_kind.size() == (size_t) (n_tok * k)) {
+            constexpr int64_t H = strata::kernels::cpu::H;
+            static thread_local std::vector<float> nrm;
+            nrm.assign((size_t) (n_tok * k), std::nanf(""));
+            for (int64_t i = 0; i < n_tok * k; ++i) {
+                if (t->d.trace_kind[(size_t) i] != -1) continue;
+                double s = 0;
+                for (int64_t h = 0; h < H; ++h) s += (double) out[i * H + h] * (double) out[i * H + h];
+                nrm[(size_t) i] = (float) std::sqrt(s);
+            }
+            strata::core::window_trace().norms((int) layer, (int) n_tok, nrm.data());
+        }
+    }
     // STRATA_L3_PF: while the GPU runs the next layer's attention, the workers read the experts its router is likely to
     // pick from the RAM copy into their caches (a prediction moves no data the plan depends on)
     if (!t->l3_routers.empty() && !t->d.failed && t->d.host_res != nullptr && layer + 1 < (int64_t) t->l3_routers.size()) {
@@ -10796,6 +10818,8 @@ int main(int argc, char** argv) {
         }
         drive.routing = routing;
     }
+    strata::core::window_trace().open((int) g.n_layers, (int) g.n_expert, (int) g.n_expert_used);   // item 64 (opt-in)
+    drive.d.trace_kind_on = strata::core::window_trace().on();
     strata::core::PoolFn pool_fn = o.no_pool ? nullptr : &drive_pool;
     // The hit hook rides the same switch as the pool: with no pool there is no `parts` staging to
     // write into, and a hit path with nowhere to write is a wrong token rather than an error.
@@ -13839,7 +13863,8 @@ int main(int argc, char** argv) {
         // the lookahead's next-layer router runs in the verify window on the GPU and its picks reach the pool through mapped
         // memory; the CPU thread no longer computes them (and predicts the next layer only).  One stage only (a layer split's
         // other cards would need tables of their own).  Unset or 0: upstream's CPU thread, nothing allocated.
-        if (la_started && n_stages == 1 &&
+        // (STRATA_LOOKAHEAD_WEIGHTS: the trained predictor runs in the CPU thread, the GPU path would ignore it)
+        if (la_started && !lookahead.has_weights() && n_stages == 1 &&
             [] { const char* v = std::getenv("STRATA_LOOKAHEAD_GPU"); return v != nullptr && std::atoi(v) != 0; }()) {
             const int64_t stride = (int64_t) batch_max_t() * 10;
             const size_t bytes = (size_t) (g.n_layers * stride) * sizeof(int32_t);
@@ -24298,6 +24323,7 @@ int main(int argc, char** argv) {
                                          : from_sfx ? sbuf[(size_t) i - 1]
                                                     : drafts[(size_t) i - 1];
                 for (int i = 0; i < chain_n; ++i) window[(size_t) (T_mtp + i)] = cbuf[(size_t) i];
+                if (strata::core::window_trace().on()) strata::core::window_trace().drop();   // a window that never committed leaves no stale records
                 if (!keep_sync(false)) { std::printf("ERR %s\n", err.c_str()); return 1; }   // STRATA_EVENT_WAIT: may be a device-side wait
                 drive.d.layers = 0;
                 drive.d.experts = 0;
@@ -24707,6 +24733,7 @@ int main(int argc, char** argv) {
                     keep_ms += std::chrono::duration<double, std::milli>(Clock::now() - tk0).count();
                 }
 #endif
+                strata::core::window_trace().commit(T, merged ? -1 : a, (int64_t) p);   // item 64
                 if (!merged) {   // (a merged window's rows are prompt tokens, not drafts)
                     draft_offered += T - 1;
                     draft_accepted += a;

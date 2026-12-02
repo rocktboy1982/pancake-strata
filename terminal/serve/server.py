@@ -323,7 +323,7 @@ from serve.server_parts.openai_api import (  # noqa: F401  (moved unchanged, fil
     openai_collect,
 )
 from serve.frontend import (CALL_END, CALL_START, EFFORT, FUNC_END, FUNC_START, THINK_END, ChatTemplate, Event, OutputParser,  # noqa: E402
-                            parser_for_template, anthropic_to_messages, anthropic_tools,
+                            ReasoningKeeper, parser_for_template, anthropic_to_messages, anthropic_tools,
                             forced_call, images_of, literal_tags, mark_think_literals, openai_to_messages, require_messages,
                             tool_choice_of, unmark_think_literals)
 from serve.mcp import McpCancelled, hub_from_config, resolve_image_results  # noqa: E402
@@ -331,6 +331,8 @@ from serve import appendlog  # noqa: E402
 from serve import aux_placement  # noqa: E402
 from serve import log_guard  # noqa: E402
 from serve import runconfig  # noqa: E402
+from serve import park_divergence  # noqa: E402
+from serve import request_capture  # noqa: E402
 from serve import expert_heat  # noqa: E402
 from serve import commit_limit  # noqa: E402
 from serve import oomd_pacer  # noqa: E402
@@ -572,6 +574,22 @@ def tcp_nodelay_enabled() -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ engines
+
+
+def keeper_of(env, value) -> ReasoningKeeper | None:
+    """Item 31: config "keep_reasoning" (or STRATA_KEEP_REASONING) -> the reasoning keeper, or None (off, the default).
+    true / "1" keeps 512 replies; a whole number N > 0 keeps N; false / 0 / unset is off.  Anything else stops the start."""
+    if env not in (None, ""):
+        value = env.strip().lower()
+        value = {"1": True, "true": True, "on": True, "0": False, "false": False, "off": False}.get(
+            value, int(value) if value.isdigit() else value)
+    if value is None or value is False or value == 0:
+        return None
+    if value is True:
+        return ReasoningKeeper()
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return ReasoningKeeper(max_entries=value)
+    raise SystemExit(f"[strata] config \"keep_reasoning\" must be true, false or a number of replies, not {value!r}")
 
 
 class MockEngine:
@@ -902,6 +920,7 @@ class StrataEngine:
         self.progress = None             # (read, total) prompt tokens while a prompt is read, from PP lines
         self.progress_ms = 0             # PP's own milliseconds since the prompt started (its third field)
         self.reused = 0                  # RESUME: prompt tokens not read again (a client takes them out of the work)
+        self.divergence = park_divergence.tracker_from_env()   # M3: None unless STRATA_PARK_DIVERGENCE_LOG=1 (default off)
         self.silent_note = None
         self.last_err = None
         self._last_exit_code = None
@@ -2999,6 +3018,12 @@ class StrataEngine:
             if embeddings or int(max_new) != 0:
                 raise ValueError("prefill_only is a text prompt and max_new 0")
             head = "GEN 0 prefill=1"
+        div = getattr(self, "divergence", None)          # M3 (opt-in STRATA_PARK_DIVERGENCE_LOG=1): serve/park_divergence.py
+        if div is not None:
+            if not embeddings and not prefill_only:
+                div.begin(id(self.proc), ids)
+            else:
+                div.forget()                             # a request the log cannot follow: the next one has nothing to compare
         if gen_line_api.ENABLED:                         # STRATA_GEN_LINE_CACHE: the same text, the earlier prompt's join reused
             if getattr(self, "gen_lines", None) is None:
                 self.gen_lines = gen_line_api.GenLineCache()
@@ -3084,6 +3109,8 @@ class StrataEngine:
                         if isinstance(carry, str) and carry.startswith("LP "):
                             self.lp_lines.append((t, carry))
                             carry = NO_LINE
+                    if div is not None:
+                        div.token(t)
                     yield t
                 elif line.startswith("TPROBE "):          # A19 (lossy, the engine's opt-in STRATA_THINK_PROBE): close the thinking
                     f = line.split()
@@ -3109,6 +3136,9 @@ class StrataEngine:
                         read_to = self.reused = int(line.split()[1])
                     except (IndexError, ValueError):
                         pass
+                    else:
+                        if div is not None:
+                            div.resumed(self.reused)      # M3: says where the prompt parts from the last conversation
                 elif line.startswith("DONE"):
                     self._parse_done(line)
                     done = True
@@ -3135,6 +3165,8 @@ class StrataEngine:
                     self._swallow_trailing_done(lines_q)  # an engine that ended the request on ERR may still print its DONE
                     raise ValueError(line[4:].strip())
         finally:
+            if div is not None:
+                div.end()                                 # M3: what the engine now holds (prompt + the tokens streamed back)
             if not done:                                  # the consumer stopped early: stop the engine, drain to DONE
                 # the engine can be ended or restarted on another thread meanwhile: Engine.close() closes stdin (a
                 # write then raises ValueError) before it clears `proc` (None then) - the STOP has nobody to reach, and
@@ -4635,6 +4667,7 @@ class Service(LoopGuardService):
                  vision: Vision | None = None, sampling_defaults: dict | None = None,
                  fit_max_tokens: bool = True):
         self.engine, self.tok, self.template, self.model, self.vision = engine, tokenizer, template, model_name, vision
+        park_divergence.attach_decoder(engine, tokenizer)   # M3: the text windows of STRATA_PARK_DIVERGENCE_LOG (no-op when off)
         self.literals = literal_tags(getattr(tokenizer, "control_tokens", ()))   # texts that stay text inside a message
         self.fit_max_tokens = fit_max_tokens          # default: clamp the output cap to the room left; False (--no-fit-max-tokens) = 400
         self.aliases: list[str] = []                  # #297: other names of the model (the config's `aliases`)
@@ -4709,6 +4742,8 @@ class Service(LoopGuardService):
         self.request_trace = threading.local()
         self.turn_log = None                             # item 73: path of the per-turn JSONL log (None: off)
         self.turn_log_lock = threading.Lock()
+        self.reasoning_keeper = None                     # item 31: frontend.ReasoningKeeper ("keep_reasoning"; None: off)
+        self.request_capture = None                      # M4 (opt-in STRATA_REQUEST_CAPTURE=DIR): serve/request_capture.py; None: off
         self.agent_loop = agent_loop.Settings()          # A38 (STRATA_AGENT_COUNTERS=1): counters in the turn log
         self.agent_loop_counts = {"counted": 0}
         # ContextPilot's block dedup (serve/context_dedup.py; LOSSY opt-in: STRATA_CONTEXT_DEDUP=1 / "context_dedup": true, or a request's
@@ -6760,12 +6795,32 @@ class Service(LoopGuardService):
                 gate.acquire(getattr(cancel, "_strata_key", None), cancel=cancel,
                              deadline=None if self.queue_timeout_s is None else time.monotonic() + self.queue_timeout_s)
                 counted = True
-            yield from self._run(ids, thinking, tools, max_new, sampling, cancel, force, declared_only, deferred)
+            events = self._run(ids, thinking, tools, max_new, sampling, cancel, force, declared_only, deferred)
+            keeper = self.reasoning_keeper
+            yield from (events if keeper is None else self._kept(events, keeper))
         finally:
             if counted:
                 gate.release(getattr(cancel, "_strata_key", None))
             if ka is not None:
                 ka.release()
+
+    @staticmethod
+    def _kept(events, keeper) -> Iterator[tuple[str, object]]:
+        """Item 31 ("keep_reasoning"): the events pass through unchanged; a reply that ends is remembered (its
+        reasoning, under its text and calls) so a client that sends the turn back without its reasoning gets the
+        prompt the engine cached.  A reply cut off by a cancel or an error is not remembered."""
+        reasoning, content, calls = [], [], []
+        for kind, obj in events:
+            if kind == "event" and isinstance(obj, Event):
+                if obj.kind == "reasoning":
+                    reasoning.append(obj.text)
+                elif obj.kind == "content":
+                    content.append(obj.text)
+                elif obj.kind == "tool_call" and obj.call is not None:
+                    calls.append({"id": obj.call.id, "name": obj.call.name, "arguments": obj.call.arguments})
+            elif kind == "done" and isinstance(obj, dict) and obj.get("finish") in ("stop", "tool_calls", "length"):
+                keeper.remember("".join(content), calls, "".join(reasoning))
+            yield kind, obj
 
     def _run(self, ids, thinking, tools, max_new, sampling, cancel, force=None,
              declared_only=False, deferred=False) -> Iterator[tuple[str, object]]:
@@ -8353,6 +8408,7 @@ def make_handler(svc: Service):
         disable_nagle_algorithm = tcp_nodelay_enabled()
 
         record = None                                       # #332: this request's monitor record, if kept
+        capture = None                                      # M4: this request's STRATA_REQUEST_CAPTURE entry, if any
         watch_done = None                                   # #430 #431: stops this request's disconnect watcher
         watch_lock = None                                   # 5.10: set with watch_done (_watch_client)
         cancel_event = None                                 # active generation owned by this handler
@@ -8594,6 +8650,8 @@ def make_handler(svc: Service):
             self.end_headers()
 
         def _json(self, code, obj, headers=None, retry_after=None):
+            if self.capture is not None:
+                self.capture["http_status"] = code
             path = self.path.split("?")[0].rstrip("/")
             if code >= 400 and isinstance(obj.get("error"), dict) and \
                     V1_V1_ALIASES.get(path, path) in ("/v1/messages", "/v1/messages/count_tokens"):
@@ -9244,6 +9302,7 @@ def make_handler(svc: Service):
                             return
                     svc.conv_route_decide(req)               # STRATA_CONV_ROUTE (opt-in): may retune prompt_cache
                     self.record = svc.begin_request(path, req)
+                self.capture = svc.request_capture.begin(path, req, self.headers) if svc.request_capture else None
                 if path == "/v1/responses":
                     self._responses(req)
                 elif path.startswith("/slots/"):
@@ -9331,6 +9390,9 @@ def make_handler(svc: Service):
                 if self.cancel_event is not None:
                     with svc.status_lock:
                         svc.active_cancels.discard(self.cancel_event)
+                if self.capture is not None:                 # M4: one JSON line, full text, local file only
+                    svc.request_capture.finish(self.capture)
+                    self.capture = None
                 record = self.record
                 if record is not None:
                     with svc.status_lock:
@@ -9527,6 +9589,8 @@ def make_handler(svc: Service):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("X-Accel-Buffering", "no")   # nginx and similar proxies pass each event at once
+            if self.capture is not None:
+                self.capture["http_status"] = 200
             self._cors()
             self.end_headers()
             if req_tl.ENABLED:
@@ -9542,10 +9606,20 @@ def make_handler(svc: Service):
 
         def _capture(self, items, api):
             """Retain bounded input/output for the monitor without changing the API response (the items as they
-            are when the monitor is off)."""
+            are when the monitor is off).  M4: with STRATA_REQUEST_CAPTURE the items are also copied to that entry."""
+            if self.capture is not None:
+                items = self._tee_capture(items, api)
             if self.record is None:
                 return items
             return self._captured(items, api)
+
+        def _tee_capture(self, items, api):
+            try:
+                for item in items:
+                    svc.request_capture.observe(self.capture, api, item)    # never raises
+                    yield item
+            finally:
+                items.close()
 
         def _captured(self, items, api):
             try:
@@ -9587,7 +9661,7 @@ def make_handler(svc: Service):
                     prefill_warm.GATE.note_real()        # a real request: the warms still queued give their place up
             req = svc.with_shared(req, "openai")
             bias_api.normalize(req.get("logit_bias"), len(getattr(svc.tok, "tokens", ())) or None)
-            messages, tools, kw = openai_to_messages(req)
+            messages, tools, kw = openai_to_messages(req, svc.reasoning_keeper)
             require_messages(messages)                # an empty conversation is a 400, as OpenAI answers it, not a reply to nothing
             self._no_local_images(messages)
             if tool_choice_of(req.get("tool_choice"))[0] == "none":   # as the Responses route: no tools are offered
@@ -9867,7 +9941,7 @@ def make_handler(svc: Service):
 
         def _responses_prepare(self, req, cancel=None):
             responses_api.check_request(req)
-            messages = responses_api.input_messages(req)
+            messages = responses_api.input_messages(req, svc.reasoning_keeper)
             tools, names, skipped = responses_api.request_tools(req)
             force = svc.force_text(forced_call(req.get("tool_choice"), tools))   # "required" / {"type": "function", "name": N}
             kw = responses_api.template_kwargs(req, {"reasoning_effort": svc.effort_default()})
@@ -9940,7 +10014,7 @@ def make_handler(svc: Service):
             """Anthropic's token count, which Claude Code asks for its context figures: the prompt this server would
             read for the same request, rendered and tokenized - the model does not run."""
             req = svc.with_shared(req, "anthropic")
-            messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked)
+            messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked, svc.reasoning_keeper)
             stop_strings(req)                                 # the same 400 as the request itself would get
             check_request_sampling(req)                       # ... likewise a sampling field of the wrong type
             messages = svc._deduped(messages, req, count=False)   # the prompt the request itself would read (group E3)
@@ -9949,7 +10023,7 @@ def make_handler(svc: Service):
         def _anthropic(self, req):
             svc.load()
             req = svc.with_shared(req, "anthropic")
-            messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked)
+            messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked, svc.reasoning_keeper)
             self._no_local_images(messages)
             callable_tools, deferred = anthropic_tools(req)     # #4663: the deferred tools are callable, unlisted
             if tool_choice_of(req.get("tool_choice"))[0] == "none":   # Anthropic's {"type": "none"}: no tools offered
@@ -11076,6 +11150,10 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     svc.codex_thread_titles = cfg.get("codex_thread_titles") is True    # #923: opt-in, off by default
     svc.codex_compaction_cache = cfg.get("codex_compaction_cache") is True   # #924: opt-in, off by default
     svc.canonical_tools = canonical_tools_setting(cfg)  # Speedy 2bc7a7e06f71, opt-in: tools rendered in a canonical order
+    svc.reasoning_keeper = keeper_of(os.environ.get("STRATA_KEEP_REASONING"), cfg.get("keep_reasoning"))
+    if svc.reasoning_keeper is not None:
+        print(f"[strata] keep_reasoning on: the reasoning of the last {svc.reasoning_keeper.max_entries} replies is kept "
+              f"in memory and put back into histories that come without it", flush=True)
     try:
         svc.set_aliases(cfg.get("aliases"))             # #297: other names the model answers to
     except ValueError as e:
@@ -11179,6 +11257,15 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             raise SystemExit(f"[strata] config \"turn_log\" must be a file path, not {tl!r}")
         svc.turn_log = os.path.abspath(os.path.expanduser(tl))
         print(f"[strata] per-turn log: {svc.turn_log} (numbers only, no prompt or answer text)", flush=True)
+    try:
+        svc.request_capture = request_capture.from_env()     # M4: opt-in STRATA_REQUEST_CAPTURE=DIR; unset = nothing changes
+    except OSError as e:
+        raise SystemExit(f"[strata] STRATA_REQUEST_CAPTURE: cannot use that directory: {e}")
+    if svc.request_capture:
+        print(f"[strata] request capture ON: {svc.request_capture.path} - FULL request bodies (your prompts and code) and the "
+              f"replies, one JSON line per chat request, written to this local file only (mode 0600, nothing is sent anywhere, "
+              f"at most {svc.request_capture.max_bytes >> 20} MiB); delete it when done; share only after "
+              f"tools/pancake/prefix_check.py --redact", flush=True)
     svc.agent_loop = agent_loop.settings()               # A38: STRATA_AGENT_COUNTERS=1 (default off)
     if svc.agent_loop.active:
         print("[strata] agent-loop counters in the turn log (STRATA_AGENT_COUNTERS)", flush=True)

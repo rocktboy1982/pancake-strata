@@ -380,10 +380,18 @@ public:
     int64_t predicted() const { return predicted_.load(std::memory_order_relaxed); }
     int64_t skipped() const { return skipped_.load(std::memory_order_relaxed); }
     double busy_ms() const { return (double) busy_us_.load(std::memory_order_relaxed) / 1000.0; }
+    /// STRATA_LOOKAHEAD_WEIGHTS: a trained predictor replaces the router in the CPU thread (the GPU look-ahead cannot take it)
+    bool has_weights() const { return budget_ > 0; }
 
 private:
     void run();
     std::vector<std::vector<uint16_t>> routers_;
+    // STRATA_LOOKAHEAD_WEIGHTS (MOD_PLAN.md section 6 item 29): routers_ stays the model's; learned_ replaces it in run()
+    std::vector<std::vector<uint16_t>> learned_;
+    std::vector<std::vector<float>> bias_;
+    int budget_ = 0;                     ///< most experts warmed per layer (0: no trained predictor)
+    float tau_ = 0.0f;                   ///< probability floor (0: none)
+    const uint16_t* lrw(int64_t l) const { return (learned_.empty() ? routers_ : learned_)[(size_t) l].data(); }
     int64_t n_embd_ = 0, n_expert_ = 0;
     int k_ = 10;
     int depth_ = 1;
@@ -486,6 +494,9 @@ struct GpuPlanSink {
     /// them (entry token * k + j).  With `partial` set and heavy > 0 the pool computes the experts of the CPU entries that are heavy
     /// (weight >= heavy, or top-N by weight) first and calls partial(ctx) before the others.  Null / 0: one pass, as always.
     const float* weights = nullptr;
+    /// item 64 (STRATA_WINDOW_TRACE): the group's published routing weights for the trace (set by the verifier when the
+    /// trace is on; independent of `weights`, which also switches the heavy split)
+    const float* route_w = nullptr;
     float heavy = 0.0f;
     /// MOD_PLAN A44 (STRATA_BANDIT=top): the rank guard of this window as its graph's row copy reads it (the verifier stages both
     /// at once, defer_rank.hpp defer_top_now()); -1 (the default, the bandit not owning it): defer_top().
@@ -705,6 +716,10 @@ struct ExpertDispatch {
     /// Plan v0.3 P6: the verify window's GPU plan (VRAM hits + the PCIe share of the misses); `pcie_num`/256 of
     /// each layer's distinct missed experts (the last ones in routing order) are read by the GPU over PCIe.
     GpuPlanSink* plan = nullptr;
+    /// MOD_PLAN item 64 (STRATA_WINDOW_TRACE): when set, the multi dispatch leaves each entry's placement here
+    /// (0 VRAM, 1 PCIe, 2 peer/remote, -1 CPU, -2 skipped tail), entry token * k + j.
+    bool trace_kind_on = false;
+    std::vector<int32_t> trace_kind;
     int pcie_num = 0;
     PcieModel pcie_model;          ///< Verifier::set_pcie_balance: the PCIe count from measured costs
     int64_t pcie_experts = 0;      ///< distinct experts the GPU read over PCIe in verify windows
