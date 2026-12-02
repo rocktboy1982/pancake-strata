@@ -55876,6 +55876,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_STANDIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4232,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "off unless 1 (HotRod, origin 90f76ffb1; read only by the ported STRATA_PREFILL_STANDIN on dev-port-b2): margin unlimited over ranks 0-9 for the prompt stand-ins; lossy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_STARTUP_UNBUFFERED",
    "backends": [
     "cuda-hip"
@@ -58377,6 +58405,34 @@
    "status": "opt-in",
    "owner": "program",
    "note": "[reviewed] Track 6A tiny-cache rules (adaptive swaps 96 -> 16 and the top quarter of the profile pinned below 15% of the experts in VRAM) were on in 0.1.66 and cost 13-22% decode on an RTX 5080 with a 12% cache; on only with STRATA_TINY_CACHE=1 since 0.2.21 (#6782, #6799). [rel0221/RESULTS-0221-PERF.md]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_TOOL_CALL_TOKEN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14112,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "248058",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "token id of <tool_call> used by STRATA_PARK_TTL_S's tool-pending hold (default 248058, Qwen3.x); -1 turns the hold off; only read when STRATA_PARK_TTL_S is on.",
    "retire_after": "",
    "retired_in": ""
   },
