@@ -10,8 +10,7 @@ if(STRATA_BUILD_TESTS)
   endfunction()
   # T-602 guard rule, T-613 / T-630 diagnostic lines (STRATA_ENV_DUMP, STRATA_LAUNCH_CHECK_VERBOSE, STRATA_ADAPT_IDLE_COPY_TRACE)
   strata_untested_e_test(diag_rules_test src/core/diag_rules_test.cpp)
-  # STRATA_FRAGILE_RECHECK / _BRAKE / _K0, STRATA_ROUTE_BUDGET_AUTO, STRATA_STANDIN_LEARN / _APPLY
-  strata_untested_e_test(fragile_recheck_test src/core/fragile_recheck_test.cpp)
+  # fragile_recheck_test (HotRod stand-in host headers) dropped: gate 210 / T-961 CLOSED
   # STRATA_ATTN_MERGE_FOLD: the five-rule protocol on the host
   strata_untested_e_test(fold_merge_test src/kernels/cpu/fold_merge_test.cpp)
   # STRATA_GDN_SNAP_IN_CHUNK: chunk plan, layout, host reference of the recurrence
