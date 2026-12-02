@@ -89,6 +89,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/fused_gr.cu
                           src/kernels/cuda/cvec.cu
                           src/kernels/cuda/qsa_decode_attn.cu
+                          src/kernels/cuda/qsa_decode_attn_wmma.cu
                           src/kernels/cuda/qsa_prompt_attn.cu
                           src/kernels/cuda/fused_gdn.cu
                           src/kernels/cuda/dequant_bf16.cu
@@ -421,6 +422,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(expert_cache_segmented_test PRIVATE strata_engine)
     add_test(NAME expert_cache_segmented_test COMMAND expert_cache_segmented_test)
     set_tests_properties(expert_cache_segmented_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+    # LEADS.md Part N N4: the same segments test with the arena on VmmRange (the backend of STRATA_HIP_VRAM_ELASTIC=1; the hook selects it on any build)
+    add_test(NAME expert_cache_segmented_vmmrange_test COMMAND expert_cache_segmented_test)
+    set_tests_properties(expert_cache_segmented_vmmrange_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60
+                         ENVIRONMENT "STRATA_VRAM_ELASTIC_VMMRANGE=1")
     # #5708: a failed free-memory query is said with its error, not passed off as "0.00 GiB free" (no device: no GPU needed)
     add_executable(device_free_error_test tests/core/device_free_error_test.cpp)
     target_link_libraries(device_free_error_test PRIVATE strata_engine)
@@ -679,7 +684,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_gdn_chunked COMMAND hip_gdn_chunked)
     add_test(NAME hip_gdn_chunked_off COMMAND hip_gdn_chunked --off)
     add_test(NAME hip_gdn_chunked_default COMMAND hip_gdn_chunked --default)
-    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default)
+    # LEADS.md Part S S5: the chunk-32 WMMA kernels (STRATA_GDN_WMMA_PREFILL=1, gfx11), parity against the FP32 recurrence within the bounds of the
+    # chunk-16 kernels; the off / default runs above assert that the new kernels never launched (hip_gdn_chunked_ck prints the launch count).
+    add_test(NAME hip_gdn_chunked_ck COMMAND hip_gdn_chunked --ck)
+    list(APPEND _strata_hip_tests hip_gdn_chunked hip_gdn_chunked_off hip_gdn_chunked_default hip_gdn_chunked_ck)
     # GDN prompt stage bench (gates + conv + recurrence, per-piece times and output/state hashes at 4K/16K/32K); a measurement
     # tool, run by hand with the STRATA_GDN_* knobs under test - no add_test
     add_executable(hip_gdn_stage_bench tests/hip/gdn_stage_bench.cpp)
@@ -720,6 +728,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_prompt_attn_wmma COMMAND hip_prompt_attn_wmma 32768 2048 3)
     set_tests_properties(hip_prompt_attn_wmma PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
     list(APPEND _strata_hip_tests hip_prompt_attn_wmma)
+    # pancake: the BitDecoding-style decode attention on gfx11 matrix cores (STRATA_ATTN_WMMA; and its STRATA_ATTN_WMMA_ROWS
+    # rows kernel, bit for bit against the one-row kernel) vs the FP32 kernel and FP64, int8 / q4_0 / K8V4 pools (GPU,
+    # synthetic, no model); skips (77) off gfx11
+    add_executable(hip_decode_attn_wmma_parity src/kernels/qsa_decode_attn_wmma_parity.cpp)
+    target_link_libraries(hip_decode_attn_wmma_parity PRIVATE strata_kernels strata_hip_runtime)
+    add_test(NAME hip_decode_attn_wmma_parity COMMAND hip_decode_attn_wmma_parity)
+    set_tests_properties(hip_decode_attn_wmma_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+    list(APPEND _strata_hip_tests hip_decode_attn_wmma_parity)
     if(STRATA_HIPBLASLT_AVAILABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hip/prefill_hipblaslt_gemm.cpp")
       add_executable(hip_prefill_hipblaslt_gemm tests/hip/prefill_hipblaslt_gemm.cpp)
       target_include_directories(hip_prefill_hipblaslt_gemm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")

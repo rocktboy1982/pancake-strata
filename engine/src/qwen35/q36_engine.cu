@@ -743,6 +743,137 @@ __global__ void k_attn_merge(const float* pacc, const float* pm, const float* pl
     out[gi] = num / den * sigm(gate[gi]);
 }
 
+/// STRATA_ATTN_WINDOW=1 (opt-in, MOD_PLAN F11; the idea of Asofwar/Strata-Turbo's window decode attention, 6ebe841e2e /
+/// 540f801a9a, MIT, no code taken): k_attn_part's partials for the G query heads of one KV head in NR consecutive rows
+/// at once.  One block per (256-cell chunk, KV head, group of NR rows) instead of one per (chunk, row x head), so each
+/// K row and V row of the chunk is read from memory once for NP = NR x G (row, head) pairs instead of once per pair:
+/// a decode step (one row) reads the chunk once for its 8 heads instead of 8 times, a verify window of T rows
+/// ceil(T / 2) times instead of 8 T times.
+/// Every pair's arithmetic is k_attn_part's, in k_attn_part's order and with the same expression forms: the q.k dot
+/// over i ascending from 0, s = a * scale (-inf past the row's cells), block_max's and block_sum's shared-memory trees
+/// over the same thread -> cell map (the same pairs added level by level), e = expf(s - m), the V sum over the row's
+/// cells of the chunk ascending from 0.  The partials, and so k_attn_merge's output, are meant to be k_attn_part's bit
+/// for bit (to be confirmed on each backend: --dump-full-logits with the switch on and off must be equal byte for
+/// byte, see MOD_PLAN F11); a decode step and a verify window still compute every row the same way.
+/// q [rows][H][256], kc / vc [HKV][ctx][256] (one session's cache: batch rows keep k_attn_part); rows t0 .. t0 + nt - 1
+/// at cells *pos0 + t; pacc / pm / pl indexed as k_attn_part's (row (t - t0) * H + h, chunk c).
+/// grid (n_chunk, HKV, ceil(nt / NR)), block kThreads (== kChunkCells == HD == 256).
+template <int G, int NR>
+__global__ void __launch_bounds__(kThreads) k_attn_window(const float* q, const float* kc, const float* vc,
+                                                          const int32_t* pos0, int t0, int nt, int H, int ctx, float scale,
+                                                          int n_chunk, float* pacc, float* pm, float* pl) {
+    constexpr int HD = 256, NP = G * NR;
+    static_assert(kThreads == HD && kChunkCells == kThreads, "one thread per cell and per dim");
+    __shared__ __align__(16) float buf[NP][HD];   // the pairs' queries, then their e over the chunk's cells
+    __shared__ float red[NP][kThreads];           // the pairs' block_max / block_sum trees
+    const int c = blockIdx.x, kvh = blockIdx.y, r0 = blockIdx.z * NR;   // r0: the group's first row of the batch
+    const int j = threadIdx.x, p0 = c * kChunkCells;
+    int npos[NR];   // cells row r0 + rr sees (0 for a row past the batch: it writes nothing)
+    int nmax = 0;
+#pragma unroll
+    for (int rr = 0; rr < NR; ++rr) {
+        npos[rr] = r0 + rr < nt ? *pos0 + t0 + r0 + rr + 1 : 0;
+        nmax = max(nmax, npos[rr]);
+    }
+    if (p0 >= nmax) return;   // past every row's cells (graph mode: the grid covers the whole context)
+    // pair pr = rr * G + g: query head kvh * G + g of row r0 + rr
+    for (int k = j; k < NP * HD; k += kThreads) {
+        const int pr = k / HD, i = k - pr * HD, rr = pr / G;
+        buf[pr][i] = r0 + rr < nt ? q[((size_t) (t0 + r0 + rr) * H + kvh * G + pr % G) * HD + i] : 0.f;
+    }
+    __syncthreads();
+    const int p = p0 + j;
+    float s[NP];   // k_attn_part's `a`, then its `s`
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) s[pr] = 0.f;
+    if (p < nmax) {   // the K row is read once for every pair (k_attn_part: once per pair)
+        const float4* kp = reinterpret_cast<const float4*>(kc + ((size_t) kvh * ctx + p) * HD);
+        for (int i4 = 0; i4 < HD / 4; ++i4) {
+            const float4 kv = kp[i4];
+#pragma unroll
+            for (int pr = 0; pr < NP; ++pr) {   // a += qs[i] * kp[i], i ascending
+                const float4 qv = *reinterpret_cast<const float4*>(&buf[pr][4 * i4]);
+                s[pr] += qv.x * kv.x;
+                s[pr] += qv.y * kv.y;
+                s[pr] += qv.z * kv.z;
+                s[pr] += qv.w * kv.w;
+            }
+        }
+    }
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) s[pr] = p < npos[pr / G] ? s[pr] * scale : -INFINITY;
+    // m = block_max(s): the same tree for every pair (level h: cell i takes max(cell i, cell i + h) for i < h)
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) red[pr][j] = s[pr];
+    __syncthreads();
+    for (int h = kThreads / 2; h > 0; h >>= 1) {
+        for (int k = j; k < NP * h; k += kThreads) {
+            const int pr = k / h, i = k - pr * h;
+            red[pr][i] = fmaxf(red[pr][i], red[pr][i + h]);
+        }
+        __syncthreads();
+    }
+    float m[NP];
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) m[pr] = red[pr][0];
+    __syncthreads();   // every thread holds the maxima before red is refilled (buf's queries are no longer read)
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) {
+        const float e = p < npos[pr / G] ? expf(s[pr] - m[pr]) : 0.f;
+        buf[pr][j] = e;
+        red[pr][j] = e;
+    }
+    __syncthreads();
+    // l = block_sum(e): the same tree (level h: cell i += cell i + h for i < h)
+    for (int h = kThreads / 2; h > 0; h >>= 1) {
+        for (int k = j; k < NP * h; k += kThreads) {
+            const int pr = k / h, i = k - pr * h;
+            red[pr][i] += red[pr][i + h];
+        }
+        __syncthreads();
+    }
+    // acc (dim j) = sum over the row's cells k of the chunk, ascending from 0, of e[k] * V[k][j]; the V row is read once
+    // for every pair.  Cells every live row sees take no per-row test; the chunk's last cells are tested per row.
+    int nlo = kChunkCells;
+#pragma unroll
+    for (int rr = 0; rr < NR; ++rr)
+        if (npos[rr] > p0) nlo = min(nlo, npos[rr] - p0);
+    const int nhi = min(kChunkCells, nmax - p0);
+    const float* vp = vc + ((size_t) kvh * ctx + p0) * HD + j;
+    float acc[NP];
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) acc[pr] = 0.f;
+    int k = 0;
+    for (; k + 4 <= nlo; k += 4) {
+        const float v0 = vp[(size_t) k * HD], v1 = vp[(size_t) (k + 1) * HD];
+        const float v2 = vp[(size_t) (k + 2) * HD], v3 = vp[(size_t) (k + 3) * HD];
+#pragma unroll
+        for (int pr = 0; pr < NP; ++pr) {
+            const float4 ev = *reinterpret_cast<const float4*>(&buf[pr][k]);
+            acc[pr] += ev.x * v0;
+            acc[pr] += ev.y * v1;
+            acc[pr] += ev.z * v2;
+            acc[pr] += ev.w * v3;
+        }
+    }
+    for (; k < nhi; ++k) {
+        const float v = vp[(size_t) k * HD];
+#pragma unroll
+        for (int pr = 0; pr < NP; ++pr)
+            if (k < npos[pr / G] - p0) acc[pr] += buf[pr][k] * v;
+    }
+#pragma unroll
+    for (int pr = 0; pr < NP; ++pr) {
+        if (p0 >= npos[pr / G]) continue;   // k_attn_part writes nothing for a chunk past the row's cells
+        const size_t o = (size_t) ((r0 + pr / G) * H + kvh * G + pr % G) * n_chunk + c;
+        pacc[o * HD + j] = acc[pr];
+        if (j == 0) {
+            pm[o] = m[pr];
+            pl[o] = red[pr][0];
+        }
+    }
+}
+
 /// The routed entries (T tokens x K picks, entry e = t * K + k) grouped per expert, on the device: one group per
 /// expert used (ascending id), its blob address, its entries in entry order.  One block.
 __global__ void k_group(const int32_t* ids, int n_ent, int K_, int n_expert, const uint8_t* blobs, unsigned long long blob,
@@ -878,6 +1009,194 @@ __global__ void k_attn_softmax16(const float* S, __half* S16, int ld, int T, int
 __global__ void k_gate_mul(float* att, const float* gate, int64_t n) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) att[i] *= sigm(gate[i]);
+}
+
+// ---- STRATA_Q36_ATT_GROUPED=1 (storm-ace f74984a171, opt-in; FP16-GEMM-level differences: other GEMM shapes): the
+// prompt attention's G query heads of a KV head as ONE product of nt * G columns instead of G narrow ones.
+/// The prompt's queries as FP16 in GQA groups: q [t][h][HD] -> q16 [kvh][t][g][HD] (h = kvh * G + g), so the G heads of
+/// a KV head are the consecutive columns (t, g) of one product.  grid1(T * H * HD).
+__global__ void k_q_f16_grouped(const float* q, __half* q16, int T, int H, int HKV, int HD) {
+    const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= (int64_t) T * H * HD) return;
+    const int G = H / HKV;
+    const int d = (int) (i % HD);
+    const int64_t col = i / HD;   // (kvh, t, g)
+    const int g = (int) (col % G), t = (int) ((col / G) % T), kvh = (int) (col / ((int64_t) G * T));
+    q16[i] = __float2half(q[((size_t) t * H + kvh * G + g) * HD + d]);
+}
+/// k_attn_softmax16 over the grouped rows: row (kvh, n) of S with n = t * G + g, query t at cell pos0 + t; the row's
+/// probabilities over the cells [0, pos0 + t], 0 past them up to P.  grid (N, HKV), block 256.
+__global__ void k_attn_softmax16g(const float* S, __half* S16, int ld, int P, int pos0, int G, float scale) {
+    __shared__ float sh[kThreads];
+    const size_t r = (size_t) blockIdx.y * gridDim.x + blockIdx.x;
+    const int t = (int) blockIdx.x / G;
+    const float* row = S + r * ld;
+    __half* out = S16 + r * ld;
+    const int n = min(P, pos0 + t + 1);
+    float mx = -INFINITY;
+    for (int p = threadIdx.x; p < n; p += blockDim.x) mx = fmaxf(mx, row[p] * scale);
+    mx = block_max(mx, sh);
+    float sum = 0.f;
+    for (int p = threadIdx.x; p < n; p += blockDim.x) sum += expf(row[p] * scale - mx);
+    sum = block_sum(sum, sh);
+    const float inv = 1.0f / sum;
+    for (int p = threadIdx.x; p < P; p += blockDim.x) out[p] = __float2half(p < n ? expf(row[p] * scale - mx) * inv : 0.f);
+}
+/// att [t][h][HD] = att2 [kvh][t][g][HD] * sigmoid(gate), the grouped product's output back in head order.  grid1(T * H * HD).
+__global__ void k_att_ungroup_gate(const float* att2, const float* gate, float* att, int T, int H, int HKV, int HD) {
+    const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= (int64_t) T * H * HD) return;
+    const int G = H / HKV;
+    const int d = (int) (i % HD);
+    const int64_t col = i / HD;
+    const int g = (int) (col % G), t = (int) ((col / G) % T), kvh = (int) (col / ((int64_t) G * T));
+    const size_t o = ((size_t) t * H + kvh * G + g) * HD + d;
+    att[o] = att2[i] * sigm(gate[o]);
+}
+// ---- STRATA_Q36_FA=1 (storm-ace e4fc07ee57 / 161309c707, opt-in; with STRATA_Q36_ATT_GROUPED=1; lossy at FP16
+// level): the grouped prompt attention fused on the matrix cores (RDNA3 / RDNA3.5 WMMA, wave32): flash attention.
+//
+// Replaces the scores GEMM, the softmax and the values GEMM of a prompt chunk: no T x P score matrix is written, the
+// scores of a 16-cell tile live in registers and go through an online softmax (running max m and sum l per row, the
+// output rescaled by exp2(m_old - m_new) when the max grows).  Rows are the grouped queries of one KV head (row
+// r = t * G + g of q16 [kvh][t][g][HD], query t at cell p0 + t; the causal mask cuts each row at its own cell).
+// Block: 4 waves (128 threads), FA_ROWS = 64 rows; wave w owns rows [16w, 16w + 16) and all 256 dims of their output
+// (16 accumulator fragments).  Per 16-cell tile the block stages K (row-major) and V (transposed: [dim][cell]) in LDS,
+// shared by the 64 rows.  The products are v_wmma_f32_16x16x16_f16 with gfx11's fragment layout:
+//   A (16 x 16): lane l holds the 16 k of row l % 16 (lanes 16..31 repeat lanes 0..15)
+//   B (16 x 16): lane l holds the 16 k of column l % 16
+//   C / D:       lane l holds D[2i + l / 16][l % 16], i = 0..7
+// Numerics: FP16 operands (as the GEMM path), FP32 scores and accumulation, FP32 online softmax in log2 space; the
+// probabilities are rounded to FP16 relative to the running max instead of the row's final max, so the result is not
+// the GEMM path's bits (the author checked KL).
+#if defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || defined(__gfx1150__) || \
+    defined(__gfx1151__)
+#define Q36_FA_WMMA 1
+#else
+#define Q36_FA_WMMA 0
+#endif
+#if defined(__HIPCC__)   // clang vector types: HIP only (the CUDA build keeps the kernel's empty body)
+typedef _Float16 fa_h16 __attribute__((ext_vector_type(16)));
+typedef float fa_f8 __attribute__((ext_vector_type(8)));
+#endif
+constexpr int FA_ROWS = 64, FA_CELLS = 16, FA_HD = 256;
+constexpr int FA_LS = FA_HD + 8;           // LDS row stride of Q / K in halves (16-byte aligned rows, banks spread)
+constexpr int FA_VS = FA_CELLS + 8;        // LDS row stride of the transposed V tile
+constexpr int FA_PS = FA_CELLS + 8;        // LDS row stride of a wave's P tile
+
+/// 1 in `out` when this build's device code has the WMMA flash attention for the running GPU, else 0.
+__global__ void k_fa_supported(int* out) { *out = Q36_FA_WMMA; }
+
+#if defined(__HIPCC__)
+__device__ __forceinline__ fa_h16 fa_load16(const _Float16* p) {   // 16 halves from 16-byte aligned LDS
+    fa_h16 v;
+    __builtin_memcpy(&v, p, sizeof(v));
+    return v;
+}
+#endif
+
+/// grid ((T * G + FA_ROWS - 1) / FA_ROWS, HKV), block 128.  q16 [kvh][T * G][HD], k16 / v16 [kvh][P][HD] (FP16), out
+/// att2 [kvh][T * G][HD] (FP32).  scale_log2 = log2(e) / sqrt(HD).
+__global__ void __launch_bounds__(128) k_attn_fa_wmma(const __half* __restrict__ q16, const __half* __restrict__ k16,
+                                                      const __half* __restrict__ v16, float* __restrict__ att2, int T, int G,
+                                                      int P, int p0, float scale_log2, int heavy_first) {
+#if Q36_FA_WMMA
+    __shared__ __attribute__((aligned(16))) _Float16 qs[FA_ROWS][FA_LS];
+    __shared__ __attribute__((aligned(16))) _Float16 ks[FA_CELLS][FA_LS];
+    __shared__ __attribute__((aligned(16))) _Float16 vt[FA_HD][FA_VS];
+    __shared__ __attribute__((aligned(16))) _Float16 ps[4][16][FA_PS];
+    // STRATA_Q36_FA_HEAVY_FIRST=1 (LEADS.md Part L L8): the grid is walked from its last block, the longest under the causal mask, to its
+    // first; a bijection of the blocks (include/strata/kernels/causal_order.hpp block_index, tested on the host), so every block computes the
+    // rows it always did and the output is the same bits, only the order the blocks start in changes
+    const int bx = heavy_first ? (int) gridDim.x - 1 - (int) blockIdx.x : (int) blockIdx.x;
+    const int kvh = blockIdx.y, R = T * G, r0 = bx * FA_ROWS;
+    const int tid = threadIdx.x, lane = tid & 31, w = tid >> 5, col = lane & 15, hi = lane >> 4;
+    const _Float16* qg = reinterpret_cast<const _Float16*>(q16) + ((size_t) kvh * R + r0) * FA_HD;
+    const _Float16* kg = reinterpret_cast<const _Float16*>(k16) + (size_t) kvh * P * FA_HD;
+    const _Float16* vg = reinterpret_cast<const _Float16*>(v16) + (size_t) kvh * P * FA_HD;
+    const uint4 zero4 = make_uint4(0, 0, 0, 0);
+    for (int i = tid; i < FA_ROWS * FA_HD / 8; i += 128) {   // the block's queries, 8 halves per load
+        const int r = i / (FA_HD / 8), c8 = (i % (FA_HD / 8)) * 8;
+        *reinterpret_cast<uint4*>(&qs[r][c8]) =
+            r0 + r < R ? *reinterpret_cast<const uint4*>(qg + (size_t) r * FA_HD + c8) : zero4;
+    }
+    // this lane's 8 rows (2i + hi of the wave's 16): their query cell, the online softmax state
+    int lim[8];
+    float m[8], l[8];
+#pragma unroll
+    for (int i = 0; i < 8; ++i) {
+        const int r = r0 + 16 * w + 2 * i + hi;
+        lim[i] = r < R ? p0 + r / G : -1;   // the last cell the row sees (-1: a padding row)
+        m[i] = -INFINITY;
+        l[i] = 0.f;
+    }
+    fa_f8 o[16];
+#pragma unroll
+    for (int j = 0; j < 16; ++j) o[j] = fa_f8{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+    const int r_last = min(R, r0 + FA_ROWS) - 1;
+    const int c_end = min(P, p0 + r_last / G + 1);   // cells past the block's last row are never seen
+    for (int c0 = 0; c0 < c_end; c0 += FA_CELLS) {
+        __syncthreads();   // the previous tile's K / V / P reads are done
+        // neighbouring threads take neighbouring cells: their transposed V writes vt[d][c] are then neighbouring halves
+        for (int i = tid; i < FA_CELLS * FA_HD / 8; i += 128) {
+            const int c = i % FA_CELLS, d8 = (i / FA_CELLS) * 8;
+            const bool in = c0 + c < P;
+            const size_t src = (size_t) (c0 + c) * FA_HD + d8;
+            *reinterpret_cast<uint4*>(&ks[c][d8]) = in ? *reinterpret_cast<const uint4*>(kg + src) : zero4;
+            uint4 v = in ? *reinterpret_cast<const uint4*>(vg + src) : zero4;
+            const _Float16* vh = reinterpret_cast<const _Float16*>(&v);
+#pragma unroll
+            for (int e = 0; e < 8; ++e) vt[d8 + e][c] = vh[e];
+        }
+        __syncthreads();
+        // S = Q K^T: the wave's 16 rows x the tile's 16 cells, k over the 256 dims
+        fa_f8 s = fa_f8{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+#pragma unroll
+        for (int kk = 0; kk < FA_HD / 16; ++kk)
+            s = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(fa_load16(&qs[16 * w + col][kk * 16]), fa_load16(&ks[col][kk * 16]), s);
+        // online softmax per row (a row's 16 cells are the 16 lanes of this lane's half: reduce over xor 1, 2, 4, 8)
+        const int cell = c0 + col;
+        float alpha[8];
+#pragma unroll
+        for (int i = 0; i < 8; ++i) {
+            const bool ok = cell <= lim[i] && cell < P;
+            const float sv = ok ? s[i] * scale_log2 : -INFINITY;
+            float mx = sv;
+#pragma unroll
+            for (int x = 1; x < 16; x <<= 1) mx = fmaxf(mx, __shfl_xor(mx, x, 32));
+            const float mn = fmaxf(m[i], mx);
+            const bool none = mn == -INFINITY;   // no cell of this row seen yet (a padding row)
+            const float p = ok && !none ? exp2f(sv - mn) : 0.f;
+            float sum = p;
+#pragma unroll
+            for (int x = 1; x < 16; x <<= 1) sum += __shfl_xor(sum, x, 32);
+            alpha[i] = none ? 1.f : exp2f(m[i] - mn);
+            l[i] = l[i] * alpha[i] + sum;
+            m[i] = mn;
+            ps[w][2 * i + hi][col] = (_Float16) p;
+        }
+#pragma unroll
+        for (int j = 0; j < 16; ++j)
+#pragma unroll
+            for (int i = 0; i < 8; ++i) o[j][i] *= alpha[i];
+        __syncthreads();   // P written by the whole wave (the block-wide barrier also covers the wave)
+        // O += P V: A = P (row col's 16 cells), B = V (dim 16j + col's 16 cells, from the transposed tile)
+        const fa_h16 pa = fa_load16(&ps[w][col][0]);
+#pragma unroll
+        for (int j = 0; j < 16; ++j) o[j] = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(pa, fa_load16(&vt[16 * j + col][0]), o[j]);
+    }
+#pragma unroll
+    for (int i = 0; i < 8; ++i) {
+        const int r = r0 + 16 * w + 2 * i + hi;
+        if (r >= R) continue;
+        const float inv = 1.f / l[i];
+        float* dst = att2 + ((size_t) kvh * R + r) * FA_HD;
+#pragma unroll
+        for (int j = 0; j < 16; ++j) dst[16 * j + col] = o[j][i] * inv;
+    }
+#else
+    (void) q16; (void) k16; (void) v16; (void) att2; (void) T; (void) G; (void) P; (void) p0; (void) scale_log2; (void) heavy_first;
+#endif
 }
 
 /// Picture rows over the embeddings of a chunk: x[r] = img[map[r]] for the rows with map[r] >= 0 (the rows of a picture's
@@ -1691,6 +2010,14 @@ struct Engine {
     float* sk_part = nullptr;          // the split-K partials of the F32 projections: [kSplitK][tmax][<= 257]
     __half* att_p16 = nullptr;         // the probabilities in FP16 (kAttScoreFloats halves)
     __half *k16 = nullptr, *v16 = nullptr, *q16 = nullptr;   // the prompt attention's FP16 operands
+    // STRATA_Q36_ATT_GROUPED=1 (storm-ace f74984a171, opt-in, default off): the prompt attention's G heads of a KV head as one product
+    bool att_grouped = [] { const char* v = std::getenv("STRATA_Q36_ATT_GROUPED"); return v != nullptr && v[0] == '1'; }();
+    float* att2 = nullptr;   // the grouped prompt attention's output [kvh][t][g][HD]
+    // STRATA_Q36_FA=1 (storm-ace e4fc07ee57, opt-in, default off; with ATT_GROUPED): the grouped prompt attention fused on the matrix
+    // cores (k_attn_fa_wmma) where the device code has it (RDNA3 / RDNA3.5)
+    bool att_fa = false;
+    // STRATA_Q36_FA_HEAVY_FIRST=1 (LEADS.md Part L L8, opt-in, with STRATA_Q36_FA, exact): the flash kernel's blocks start longest first
+    const bool att_fa_heavy = [] { const char* v = std::getenv("STRATA_Q36_FA_HEAVY_FIRST"); return v != nullptr && v[0] == '1'; }();
     size_t kAttScoreFloats = (size_t) 64 << 20;   // 256 MB (16 M floats when the experts' fit is close)
     // the prompt's experts on Strata's fused int8 kernels (moe_fused_iq_q36.cu, CUDA): per layer (fused_on), the rest on MMQ
     // where it has a tile, else the native grouped kernels.  use_pf: every layer's prompt chunks have one of the two, so the
@@ -2028,6 +2355,23 @@ struct Engine {
         k16 = dalloc_t<__half>((size_t) g.n_head_kv * ctx * g.head_dim);
         v16 = dalloc_t<__half>((size_t) g.n_head_kv * ctx * g.head_dim);
         q16 = dalloc_t<__half>(T * g.n_head * g.head_dim);
+        if (att_grouped) att2 = dalloc(T * g.n_head * g.head_dim);
+        if (att_grouped && g.head_dim == FA_HD) {   // STRATA_Q36_FA=1: only where this build's device code has the kernel
+            const char* fa = std::getenv("STRATA_Q36_FA");
+            if (fa != nullptr && fa[0] == '1') {
+                int* d_ok = nullptr;
+                int ok = 0;
+                CK(cudaMalloc((void**) &d_ok, sizeof(int)));
+                k_fa_supported<<<1, 1, 0, st>>>(d_ok);
+                CK(cudaMemcpyAsync(&ok, d_ok, sizeof(int), cudaMemcpyDeviceToHost, st));
+                CK(cudaStreamSynchronize(st));
+                CK(cudaFree(d_ok));
+                att_fa = ok != 0;
+            }
+            if (att_fa_heavy)
+                std::fprintf(stderr, att_fa ? "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first\n"
+                                            : "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1 ignored (it needs STRATA_Q36_FA=1 acting)\n");
+        }
         const bool mmq_avail = MMQ::built() && std::getenv("STRATA_Q36_NO_MMQ") == nullptr;
         auto mmq_ok = [&](const Layer& L) {
             return MMQ::supported(L.L.gu_type) && MMQ::supported(L.L.d_type) && MMQ::fits(L.L.gu_type, 2 * g.n_ff) &&
@@ -2862,8 +3206,42 @@ struct Engine {
                                                                             (__half*) ksc[li], (__half*) vsc[li],
                                                                             k16, v16, ctx, P, HD, HKV);
                 }
-                k_to_f16<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, (int64_t) T * H * HD);
-                for (int t0 = 0; t0 < T; t0 += tq) {
+                // STRATA_Q36_ATT_GROUPED=1 (storm-ace f74984a171): the G query heads of a KV head as one product - columns
+                // (t, g) of q16 [kvh][t][g][HD], one GEMM per KV head (a batch of HKV) of N = nt * G columns instead of G
+                // narrow ones; each slice only over the cells its rows see.
+                const bool grouped = att_grouped && att2 != nullptr;
+                if (grouped) {
+                    k_q_f16_grouped<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, T, H, HKV, HD);
+                    if (att_fa)   // STRATA_Q36_FA=1: the flash kernel in place of the two GEMMs and the softmax
+                        k_attn_fa_wmma<<<dim3((unsigned) ((T * G + FA_ROWS - 1) / FA_ROWS), (unsigned) HKV), 128, 0, st>>>(
+                            q16, k16, v16, att2, T, G, P, (int) p0, 1.4426950408889634f / sqrtf((float) HD), att_fa_heavy ? 1 : 0);
+                    for (int t0 = 0; t0 < T && !att_fa; t0 += tq) {
+                        const int nt = std::min(tq, T - t0), N = nt * G, Ps = (int) p0 + t0 + nt;
+                        if (cublasGemmStridedBatchedEx(blas, CUBLAS_OP_T, CUBLAS_OP_N, Ps, N, HD, &one, k16, CUDA_R_16F, HD,
+                                                       (long long) P * HD, q16 + (size_t) t0 * G * HD, CUDA_R_16F, HD,
+                                                       (long long) T * G * HD, &zero, att_s, CUDA_R_32F, ldp, (long long) N * ldp,
+                                                       HKV, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT) != CUBLAS_STATUS_SUCCESS) {
+                            std::fprintf(stderr, "strata-q36: attention scores GEMM failed
+");
+                            std::exit(1);
+                        }
+                        k_attn_softmax16g<<<dim3(N, HKV), kThreads, 0, st>>>(att_s, att_p16, ldp, Ps, (int) p0 + t0, G,
+                                                                            1.0f / sqrtf((float) HD));
+                        if (cublasGemmStridedBatchedEx(blas, CUBLAS_OP_N, CUBLAS_OP_N, HD, N, Ps, &one, v16, CUDA_R_16F, HD,
+                                                       (long long) P * HD, att_p16, CUDA_R_16F, ldp, (long long) N * ldp, &zero,
+                                                       att2 + (size_t) t0 * G * HD, CUDA_R_32F, HD, (long long) T * G * HD, HKV,
+                                                       CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT) != CUBLAS_STATUS_SUCCESS) {
+                            std::fprintf(stderr, "strata-q36: attention values GEMM failed
+");
+                            std::exit(1);
+                        }
+                    }
+                    k_att_ungroup_gate<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att2, gate, att, T, H, HKV, HD);
+                }
+
+                if (!grouped)   // (the grouped path writes q16 in its own layout)
+                    k_to_f16<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, (int64_t) T * H * HD);
+                for (int t0 = 0; t0 < T && !grouped; t0 += tq) {
                     const int nt = std::min(tq, T - t0);
                     for (int kvh = 0; kvh < HKV; ++kvh) {
                         const __half* Kh = k16 + (size_t) kvh * P * HD;
@@ -2892,16 +3270,34 @@ struct Engine {
                         }
                     }
                 }
+                if (!grouped)   // (the grouped path applied the gate as it put the heads back in order)
                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
             } else {
                 // split-K over 256-cell chunks; the chunk grid covers every cell a row can see (graph mode: the whole
                 // context, past-the-end chunks return at once)
+                // STRATA_ATTN_WINDOW=1 (opt-in, F11): k_attn_window writes the same partials with each K / V chunk read
+                // once per KV head and pair of rows (k_attn_part: once per row and query head); one session's rows only
+                // (batch rows read each slot's own cache) and the 8-heads-per-KV-head, 256-dim shape it is built for.
+                // Unset: the k_attn_part launch below, unchanged.
+                static const bool attn_window = [] {
+                    const char* v = std::getenv("STRATA_ATTN_WINDOW");
+                    return v != nullptr && std::atoi(v) != 0;
+                }();
+                const bool window = attn_window && !rows_mode && H == 8 * HKV && HD == 256;
                 const int rows_per = att_rows / H;
                 for (int t0 = 0; t0 < T; t0 += rows_per) {
                     const int nt = std::min(rows_per, T - t0);
                     const int nc = graph_mode ? n_chunk
                                               : (int) std::min<int64_t>(n_chunk, (p0 + t0 + nt + kChunkCells - 1) / kChunkCells);
                     // --kv picks the reader that matches the store (fp32 is the original kernel)
+                    // STRATA_ATTN_WINDOW=1 (F11, opt-in, fp32 K/V only): the verify window reads the prefix K/V once per chunk
+                    if (window && kv_mode == KV_FP32 && !rows_mode && nt >= 2)
+                        k_attn_window<8, 2><<<dim3(nc, HKV, (nt + 1) / 2), kThreads, 0, st>>>(
+                            q, kc[li], vc[li], dpos, t0, nt, H, ctx, 1.0f / sqrtf((float) HD), n_chunk, pacc, pm, pl);
+                    else if (window && kv_mode == KV_FP32 && !rows_mode)
+                        k_attn_window<8, 1><<<dim3(nc, HKV, nt), kThreads, 0, st>>>(
+                            q, kc[li], vc[li], dpos, t0, nt, H, ctx, 1.0f / sqrtf((float) HD), n_chunk, pacc, pm, pl);
+                    else
                     if (kv_mode == KV_FP32)
                         k_attn_part<<<dim3(nc, nt * H), kChunkCells, 0, st>>>(q, rows_mode ? nullptr : kc[li],
                                                                              rows_mode ? nullptr : vc[li], dpos, t0, H, HKV,

@@ -128,6 +128,17 @@ void wait_flag_copy_i32(const uint32_t* flag, uint32_t value, int32_t* dst, cons
 void gpu_stamp(unsigned long long* buf, int i, void* stream);
 /// an empty one-thread kernel (a graph node that does nothing: STRATA_DUMMY_NODES measures what a node costs in a window)
 void gpu_noop(void* stream);
+/// LEADS.md B28 STRATA_MTP_IN_VERIFY: MtpDrafter::draft_launch's host staging, on the device, from the window's picks `out` and
+/// the commit words `commit` (device_accept_commit's [n_keep, a = n_keep - 1, ...]): tok[t] = out[t] and cells p + t for the
+/// T round rows, draft 0's cell p + a at row 2 * max_t - 1, draft j's cell p + a + j at row max_t + j - 1 (j < steps), the
+/// outputs -1, the entropies NaN (when given), row = {a, 0}, the 16 forced tokens -1 (when given).  Same values as the host.
+void mtp_stage_from_accept(const int32_t* out, const int32_t* commit, int T, int64_t p, int max_t, int steps, int n_head,
+                           int32_t* tok, int32_t* step, int32_t* pos, int32_t* row, int32_t* mtp_out, float* ent, float* top2,
+                           int32_t* force, void* stream);
+/// MOD_PLAN item 47: read `n` device spans (segs = {ptr, bytes} pairs, 16-byte aligned starts) once, up to `cap` bytes in
+/// all, so the next kernels that read them hit the GPU's last-level cache (Infinity Cache on RDNA3).  Writes nothing.
+struct WarmSeg { unsigned long long ptr, bytes; };
+void ic_warm(const WarmSeg* segs, int n, unsigned long long cap, void* stream);
 /// dst[r][0, w) = src[r][0, w) for `rows` rows of source stride `src_w` floats (the query half of each q/gate head
 /// pair): the strided device-to-device cudaMemcpy2DAsync as a kernel, so the window's chain stays kernel to kernel.
 /// w and src_w multiples of 4 floats, both pointers 16-byte aligned.

@@ -1370,7 +1370,7 @@ void usage() {
                  "  --grammar on|off     --serve (pancake, opt-in, default off): a request's grammar=<JSON> key (a tool\n"
                  "                       call or a JSON reply) is held to its grammar on every decode window; reads the\n"
                  "                       pack's tokenizer/vocab.json and token_type.json at start\n"
-                 "  --vram-elastic       --serve (#533, opt-in, NVIDIA): the expert cache in segments (--vram-segment-mib,\n"
+                 "  --vram-elastic       --serve (#533, opt-in, NVIDIA; HIP with STRATA_HIP_VRAM_ELASTIC=1): the expert cache in segments (--vram-segment-mib,\n"
                  "                       default 512), so the command `VRAM <reserve_mib>` (the server's POST /v1/vram) can\n"
                  "                       give VRAM back to other programs between requests and take it back later\n"
                  "  --batch N / --slots N  --serve (opt-in): up to N requests decode together in batch slots (2..8\n"
@@ -9702,7 +9702,12 @@ int main(int argc, char** argv) {
                                       [](int n) { return n > 0; }) ? "the helper caches on other GPUs"
                         : o.vram_segment_mib < 64 ? "--vram-segment-mib is below 64" : nullptr;
 #if defined(STRATA_USE_HIP)
-        if (why == nullptr) why = "it is NVIDIA-only for now";
+        // LEADS.md Part N N4: the segmented cache on VmmRange (hipMem*), opt-in on HIP: STRATA_HIP_VRAM_ELASTIC=1.  The run says which backend.
+        const char* hve = std::getenv("STRATA_HIP_VRAM_ELASTIC");
+        if (why == nullptr && !(hve != nullptr && hve[0] == '1'))
+            why = "it is NVIDIA-only unless STRATA_HIP_VRAM_ELASTIC=1 (segments on the VMM range, LEADS.md Part N N4)";
+        else if (why == nullptr)
+            std::fprintf(stderr, "strata generate: STRATA_HIP_VRAM_ELASTIC=1: --vram-elastic on HIP, segments on the VMM range\n");
 #endif
         if (why != nullptr) {
             std::fprintf(stderr, "strata generate: --vram-elastic is off: %s\n", why);
@@ -14122,6 +14127,39 @@ int main(int argc, char** argv) {
             }
         }
         if (conversations.enabled() && (segpool != nullptr || ckpt_pool.on())) conversations.set_pool(&pools_budget);
+        // MOD_PLAN A15 (opt-in, STRATA_PARK_TTL_S=N seconds, N > 0; Continuum 2025, arXiv 2511.02230): a TTL / idleness rule
+        // for the parked conversations of sub-agent sessions.  Cache policy only (which parked entry leaves first when the
+        // cache needs room; the evict sink, when set, takes it as always): outputs are unchanged.  An entry that shares
+        // its leading STRATA_PARK_TTL_SHARE tokens (default 512; the agent's system prompt and tools) with a longer parked
+        // entry at least 1/STRATA_PARK_TTL_SUB_RATIO times its length (default 0.5) is a sub-agent branch: an idle one
+        // goes before the main agent's conversation.  One whose last reply ended in a tool call is held for
+        // STRATA_PARK_TTL_HOLD_S seconds (default 60: the predicted tool duration) and goes last.  See
+        // ConversationCache::set_park_ttl.  Unset or 0: the old rule.
+        if (const char* ttl_s = std::getenv("STRATA_PARK_TTL_S"); ttl_s != nullptr && std::atof(ttl_s) > 0.0 && conversations.enabled()) {
+            auto env_num = [](const char* name, double dflt) {
+                const char* v = std::getenv(name);
+                return v != nullptr && v[0] != '\0' ? std::atof(v) : dflt;
+            };
+            strata::core::ConversationCache::ParkTtl pt;
+            pt.ttl_ms = (int64_t) std::max(1.0, std::atof(ttl_s) * 1000.0);
+            pt.hold_ms = (int64_t) std::max(0.0, env_num("STRATA_PARK_TTL_HOLD_S", 60.0) * 1000.0);
+            pt.share_min = (int64_t) std::max(1.0, env_num("STRATA_PARK_TTL_SHARE", 512.0));
+            pt.sub_ratio = env_num("STRATA_PARK_TTL_SUB_RATIO", 0.5);
+            const char* ptt = std::getenv("STRATA_TOOL_CALL_TOKEN");   // <tool_call> (Qwen3.x); -1: no tool hold
+            const int64_t park_turn_token = o.turn_token, park_tool_token = ptt != nullptr ? std::atoll(ptt) : 248058;
+            conversations.set_park_ttl(pt, [park_turn_token, park_tool_token](const strata::core::SavedConversation& c) {
+                // the last reply ended in a tool call: the newest tool-call token comes after the newest turn token
+                if (park_turn_token < 0 || park_tool_token < 0) return false;
+                for (size_t i = c.live.ids.size(); i-- > 0;) {
+                    if ((int64_t) c.live.ids[i] == park_tool_token) return true;
+                    if ((int64_t) c.live.ids[i] == park_turn_token) return false;
+                }
+                return false;
+            });
+            std::fprintf(stderr, "strata serve: conversation cache: park TTL on (STRATA_PARK_TTL_S): an idle sub-agent branch "
+                                 "(idle >= %lld ms) is evicted before the main agent's conversation, a tool-pending one is held "
+                                 "%lld ms (exact: eviction order only)\n", (long long) pt.ttl_ms, (long long) pt.hold_ms);
+        }
         if (std::getenv("STRATA_PARK_TRACE"))
             std::fprintf(stderr, "strata parktrace: park pools: segment pool %zu MiB, checkpoint pool %s (ready %zu, cap %zu, %zu MiB each), cache %zu MiB, stages %zu\n",
                          segpool != nullptr ? segpool->capacity() >> 20 : (size_t) 0, ckpt_pool.on() ? "on" : "off", ckpt_pool_ready_env(),

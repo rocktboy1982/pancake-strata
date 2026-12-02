@@ -1155,6 +1155,94 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ADAPT_SPEC_CONF",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/tier_spec_copy.hpp",
+     "line": 67,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/program/tier_spec_copy_test.cpp",
+     "line": 71
+    },
+    {
+     "file": "engine/src/program/tier_spec_copy_test.cpp",
+     "line": 77
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/tier_spec_copy",
+   "note": "min confidence of a staged expert for STRATA_ADAPT_SPEC_COPY (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; LEADS.md B147). Host rule only: the serve-tier call site is not wired on this base.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_SPEC_COPY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/tier_spec_copy.hpp",
+     "line": 61,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/program/tier_spec_copy_test.cpp",
+     "line": 61
+    },
+    {
+     "file": "engine/src/program/tier_spec_copy_test.cpp",
+     "line": 63
+    },
+    {
+     "file": "engine/src/program/tier_spec_copy_test.cpp",
+     "line": 65
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/tier_spec_copy",
+   "note": "off unless 1: speculative staging of the next round's incoming experts (LEADS.md B147; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; tier_spec_copy_test passes; spec 216/217 queued). Rule header only: the tier call site is NOT wired yet. Sub-knobs _SLOTS, _MAX, _AGE, _CONF.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ADAPT_SWAPS_AUTO",
    "backends": [
     "cuda-hip"
@@ -1192,6 +1280,106 @@
    "status": "opt-in",
    "owner": "program",
    "note": "off unless =1 (MOD_PLAN item 53): the adaptive tier's swaps per round chosen online by a hill climb on the decode window time, in [8, 192], from --adapt-swaps; the exchange buffers are reserved for 192 swaps when it is set. Placement only. swap_budget_test covers the controller; ported from the old line (measured there: async -9.6 % T-221, 0 of 3 clean T-248); box screens on v0.2.23: TEST_LEDGER.md T-1666 / T-1669 (MIXED / OPTIONAL: edit and longdec32k +4 to +7 %, short about -2 %). [engine/include/strata/program/swap_budget.hpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_VICTIM_FALLBACK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/tier_victim.hpp",
+     "line": 58,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 74
+    },
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 78
+    },
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 83
+    },
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 91
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/tier_victim",
+   "note": "fallback rule of STRATA_ADAPT_VICTIM_UNUSED: rule or skip (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; LEADS.md B145). Host rule only.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ADAPT_VICTIM_K",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/tier_victim.hpp",
+     "line": 50,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "4",
+   "engine_sets": [
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 73
+    },
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 77
+    },
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 82
+    },
+    {
+     "file": "engine/src/program/tier_victim_test.cpp",
+     "line": 90
+    }
+   ],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/tier_victim",
+   "note": "rounds a victim must have been unused for STRATA_ADAPT_VICTIM_UNUSED (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; LEADS.md B145). Host rule only. The offline replay T-952 showed no change at the daily 10,909 slots.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -2034,6 +2222,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_LANECELL_W12",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1289,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "bf4b1be08d",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "bf4b1be08d",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 1 (LEADS.md Part L L7; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): lane-cell chunk kernels under amdgpu_waves_per_eu(12), bitwise, HIP only. Compile-only evidence (124-126 -> 109-110 VGPRs); never run on a GPU; spec 164.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ATTN_MERGE_V2",
    "backends": [
     "cuda-hip"
@@ -2290,6 +2511,151 @@
    "status": "rollback",
    "owner": "kernels/cuda",
    "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.45",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_VWIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 802,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 1 (A50, origin cb01e800b; untested, ported into dev-port-b2 as the host of STRATA_ATTN_VWIN_ROWS): verify-window decode attention, two queries a block with a shared pool row read once, bitwise (qsa_merge_daily_parity chunk kernel 3). Superseded in the v0.2.23 line by STRATA_VERIFY_SHARED_SCAN (not confirmed, T-1665).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_VWIN_ROWS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 810,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 4 (LEADS.md Part O O8, origin 3d8d516a9; untested, ported into dev-port-b2): the verify-window kernel with four queries a block, HIP only, bitwise. Needs STRATA_ATTN_VWIN=1. Compile-only evidence (73 VGPRs, 0 spills on the old line); never run on a GPU; specs 199/200.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_WINDOW",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 3023,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "4e57ced976",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "4e57ced976",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (F11/A50; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): q36 verify-window attention reading the prefix K/V once per chunk (fp32 K/V, no rows mode). Parity T-332/T-342 PASS; no speed run of ours (fork claim 48.6 -> 88.9 tok/s at 200K on an RTX 5080).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_WMMA",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn_wmma.cu",
+     "line": 560,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 1 (ported only as the host of STRATA_ATTN_WMMA_ROWS; the switch itself was tested neutral, T-019 DROPPED, on the old line): chunk pass of the decode attention on gfx11 matrix cores (qsa_decode_attn_wmma.cu), int8 / q4_0 / K8V4 pools, not bitwise to the FP32 kernel. Parity: hip_decode_attn_wmma_parity. Not run on dev.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_WMMA_ROWS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn_wmma.cu",
+     "line": 582,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 2 / 4 / 8 (LEADS.md Part P L3, origin 2d0d03da4; untested, ported into dev-port-b2): 2 / 4 / 8 query rows of one decode-attention batch per WMMA block, bit for bit the one-row kernel (hip_decode_attn_wmma_parity). Only used with STRATA_ATTN_WMMA=1. Compile-only evidence; never run on a GPU; specs 192/193 on the old line.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -10846,14 +11212,14 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "",
-   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "research",
+   "owner": "program/fork_bugfix_rules",
+   "note": "test-only read of fork_bugfix_rules_test (one of the six fork bug fix switches CONV_DISK_WANTS, CACHE_ROOT_PAST, WINDOW_EVICT_LONG, CAPTURE_BEAT, DISK_NO_DRAFT); never set outside the test (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b) || recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
    "retire_after": "",
    "retired_in": ""
   },
@@ -10879,14 +11245,14 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
    "status": "opt-in",
-   "owner": "",
-   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "owner": "program/free_settle",
+   "note": "off at 0: bounded wait for the free-VRAM figure to show released bytes before it is read (LEADS.md Part P L5; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; free_settle_test passes; exact, waits only). The two engine call sites are not wired yet. || recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
    "retire_after": "",
    "retired_in": ""
   },
@@ -12547,6 +12913,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_GDN_WMMA_PREFILL",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/kernels.cu",
+     "line": 2224,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/kernels",
+   "note": "off unless 1 (LEADS.md Part S S5, origin cc116ef17; untested, ported into dev-port-b2): chunk-32 gfx11 WMMA gated-delta-net prefill scan, lossy-class (fp16, within the chunk-16 kernels' bounds). Tests: gdn_wmma_ck_test (CPU, PASS), hip_gdn_chunked_ck (GPU); spec 280.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_GDN_XE",
    "backends": [
     "sycl"
@@ -13310,6 +13704,39 @@
    "status": "research",
    "owner": "sycl/prefill",
    "note": "[auto] off unless set, not documented for users",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_GRAPH_LINEAR",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 3347,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "4e57ced976",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "4e57ced976",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless 1 (MOD_PLAN item 45; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): layer-split handoff copies as one copy_from_mapped_multi launch. Coded, never run (T-736).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -15728,6 +16155,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HEAD_SHORTLIST_CLUSTERS_SCORED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/head_shortlist.hpp",
+     "line": 64,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/head_shortlist",
+   "note": "clusters scored by STRATA_HEAD_SHORTLIST (MOD_PLAN item 38; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; lossy lane, head_shortlist_test and head_gather_test pass). The STRATA_HEAD_SHORTLIST file reader and the head kernels are not wired.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HEAD_WIDE",
    "backends": [
     "cuda-hip"
@@ -17193,6 +17653,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIP_VRAM_ELASTIC",
+   "backends": [
+    "cuda-hip",
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_cache.cpp",
+     "line": 409,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 9674,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/expert_cache",
+   "note": "off unless 1 (LEADS.md Part N N4, origin 3c72c6221; untested, ported into dev-port-b2): --vram-elastic on HIP, the segmented expert cache built on VmmRange (hipMem*). CUDA branch compiled on a 1660 Ti on the old line, never run. Test: expert_cache_segmented_vmmrange_test; specs 207/208.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIP_WMMA",
    "backends": [
     "cuda-hip",
@@ -18078,6 +18573,80 @@
    "status": "opt-in",
    "owner": "sycl/prefill",
    "note": "[auto] documented for users (docs/INTEL_INT8_EXPERTS.md:26)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IC_WARM_DEFER",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1148,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1192,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1741,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless a positive layer offset N (LEADS.md Part L L14, origin 3c72c6221; untested, ported into dev-port-b2): the IC_WARM side-stream reads of layer l + N's pre-doorbell weights during the deferral's late wait for layer l's CPU rows. Exact (reads only). Needs STRATA_IC_WARM_MB for the cap. Compile-only evidence; specs 203/204.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IC_WARM_MB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1149,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1154,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless a number of MiB (item 47, origin 269a06ed9; untested - T-018 PASS, n.s., OPEN-NO-DECISION - ported into dev-port-b2 only as the base of STRATA_IC_WARM_DEFER): the next layer's pre-doorbell weights read on a side stream during the fused CPU combine's wait to warm the Infinity Cache; reads only. Inert under STRATA_VERIFY_DEFER_CPU (see STRATA_IC_WARM_DEFER).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -26052,6 +26621,34 @@
    "status": "default",
    "owner": "kernels/cpu",
    "note": "[auto] tunable with a built-in default 2048 (src/kernels/cpu/iq_avx1.cpp:138)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IQ_SIGN_FAST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/iq_kernels.cu",
+     "line": 4427,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/iq_kernels",
+   "note": "off unless 1 or a type list such as \"22\" / \"16,22\" (F12, origin 3e1583773; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b2): multiply-free IQ2 sign expansion in the EXPDEC gate/up kernel (IQ2_XXS / IQ2_XS / IQ2_S), bitwise by construction (22,229 host cases). Needs STRATA_EXPDEC=1. Parity: iq_multi_parity. Never run on a GPU; spec f12-sign-fast.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -36361,6 +36958,118 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PARK_TTL_HOLD_S",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14109,
+     "backend": "cuda-hip",
+     "fn": "env_num"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "60.0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "seconds, default 60 (A15, origin 6c86b4d1f; only read with STRATA_PARK_TTL_S): how long a conversation whose last reply ended in a tool call is held before it ranks as any other.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_TTL_S",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14102,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "off unless a positive number of seconds (A15, origin 6c86b4d1f; untested - T-638 side-effect screen only, no cost - ported into dev-port-b2): park TTL for parked conversations: an idle sub-agent branch is evicted before the main agent's conversation, a tool-pending one is held (STRATA_PARK_TTL_HOLD_S, _SHARE, _SUB_RATIO); eviction order only, exact. Test: conversation_cache_test (48 new checks); spec 24.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_TTL_SHARE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14110,
+     "backend": "cuda-hip",
+     "fn": "env_num"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "512.0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "tokens, default 512 (A15; only read with STRATA_PARK_TTL_S): leading tokens a parked entry must share with a longer one to count as a sub-agent branch.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_TTL_SUB_RATIO",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14111,
+     "backend": "cuda-hip",
+     "fn": "env_num"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "0.5",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "ratio 0-1, default 0.5 (A15; only read with STRATA_PARK_TTL_S): a branch is at most this fraction of the length of the entry it shares its prefix with.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PARK_VRAM_MIB",
    "backends": [
     "cuda-hip"
@@ -37343,6 +38052,72 @@
    "status": "opt-in",
    "owner": "program",
    "note": "[auto] documented for users (docs/DETAILS.md:566)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PERSIST_LAYER",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/persist_launch.hpp",
+     "line": 23,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/persist_launch",
+   "note": "off unless 1: persistent layer launch (LEADS.md Part O O7; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; persist_tape_test and persist_launch_test pass). Host protocol only: the device kernel and launcher are not ported.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_AHEAD_DEPTH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/prefill/pf_ahead_rule.hpp",
+     "line": 23,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "prefill/pf_ahead_rule",
+   "note": "2 selects a two-deep prefill look-ahead pool, anything else 1 (MOD_PLAN item 47; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; pf_ahead_rule_test passes). Needs STRATA_PF_AHEAD, whose prefill.cpp code is not on this base (also blocks STRATA_PF_COPY_BATCH).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -42590,6 +43365,72 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_POOL_MICRO_Q2FMA2",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 95,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "off unless 1 (lead B110; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): two-chain one-token Q2_0 row. pool_micro_parity_test passes; spec 137 not run; not bit-identical by design.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_POOL_MICRO_SWIGLU",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 286,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "off unless 1 (lead B110; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): 8-lane vector exp SwiGLU in the one-token expert; worst relative error 2.2e-7 (pool_micro_parity_test); spec 138 not run.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_POOL_SPIN_US",
    "backends": [
     "cpu"
@@ -44609,6 +45450,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PREFILL_STANDIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4228,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "off unless 1 (HotRod prompt stand-ins, origin 90f76ffb1; untested - T-814 screen +2.4% short, identical text - ported into dev-port-b2): the decode stand-in rule on every prompt chunk's router top-10; lossy by design. Needs the expert cache, a 512 x 10 router and STRATA_ROUTE_RESIDENT=<margin> > 0 (STRATA_STANDIN / STRATA_ROUTE_BUDGET are not on dev).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PREFILL_STREAM_AHEAD",
    "backends": [
     "cuda-hip"
@@ -46498,6 +47367,204 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PSI_GUARD",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/platform/mem_pressure.cpp",
+     "line": 153,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "platform/mem_pressure",
+   "note": "PSI memory-pressure guard switch of the STRATA_PSI_SHED family (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; mem_pressure_test passes). Library only, no call site wired.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PSI_MAX_PAUSE_MS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/platform/mem_pressure.cpp",
+     "line": 154,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "platform/mem_pressure",
+   "note": "longest pause of the PSI guard (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b); library only",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PSI_PARK_PCT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/platform/mem_pressure.cpp",
+     "line": 155,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "platform/mem_pressure",
+   "note": "PSI percentage that parks conversations (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b); library only",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PSI_PAUSE_PCT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/platform/mem_pressure.cpp",
+     "line": 153,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "platform/mem_pressure",
+   "note": "PSI percentage that pauses a loader (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b); library only",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PSI_RESUME_PCT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/platform/mem_pressure.cpp",
+     "line": 154,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "platform/mem_pressure",
+   "note": "PSI percentage that resumes after a pause (untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b); library only",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PSI_SHED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/platform/mem_pressure.cpp",
+     "line": 155,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "platform/mem_pressure",
+   "note": "off unless 1 (Speedy C4, basalt PR 113; T-595; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): shed (drop) a parked conversation under memory pressure; exact (a dropped conversation is read again). mem_pressure_test passes (40 checks). The generate.cpp call site is NOT wired yet.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PW_WITH_BATCH",
    "backends": [
     "cuda-hip"
@@ -46571,6 +47638,107 @@
    "status": "opt-in",
    "owner": "kernels/cpu",
    "note": "[reviewed] Listed as opt-in speed switch (#706). [release-v0.1.40.md:64]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q2_FAST",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 254,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "off unless 1 (imanu86 c3fc8f34d3, FK-23; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): fast bit-exact Q2_0 AVX-2 unpack. q2_fast_parity_test: 2592 cases, 0 differ. T-246 PROMOTED-CONFIRM-PENDING, no confirm run of ours.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q2_LEGACY",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 255,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/bench-results/2026-10-05-community-e5-2673v3-rtx-4060ti/README.md:56"
+   ],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "unsure",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "escape hatch that selects the legacy Q2_0 kernel, came with q2_avx2.cpp from untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; unreviewed, kept off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q2_PREFETCH",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/q2_avx2.cpp",
+     "line": 87,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "fb4535debc",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "fb4535debc",
+   "last_date": "2026-12-02",
+   "status": "unsure",
+   "owner": "kernels/cpu/q2_avx2",
+   "note": "software prefetch in the Q2_0 rows, came with q2_avx2.cpp from untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; unreviewed, default unchanged",
    "retire_after": "",
    "retired_in": ""
   },
@@ -46812,6 +47980,34 @@
    "status": "opt-in",
    "owner": "",
    "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_FA_HEAVY_FIRST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2008,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (LEADS.md Part L L8, origin 3c72c6221; untested, ported into dev-port-b2): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, exact (causal_order_test). Needs STRATA_Q36_FA=1. Specs 205/206.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -50250,6 +51446,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ROUTE_BUDGET",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4235,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "number, off at 0 (HotRod, origin 90f76ffb1; read only by the ported STRATA_PREFILL_STANDIN on dev-port-b2): weight x logit-gap budget for stand-ins below the rank range; lossy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ROUTE_BUDGET_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4236,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "number, off at 0 (HotRod, origin 90f76ffb1; read only by the ported STRATA_PREFILL_STANDIN on dev-port-b2): the same budget test for the ranks lo..hi instead of the margin; lossy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ROUTE_DUMP",
    "backends": [
     "cuda-hip"
@@ -50279,6 +51531,34 @@
    "status": "research",
    "owner": "core",
    "note": "[reviewed] Dump switch for routing analysis, off. [round0216/RESULTS-CPU.md:97]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ROUTE_FAST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/native_router.cu",
+     "line": 559,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/verify",
+   "note": "off unless 1 (F9, origin 9409a228c; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b2): the router GEMV copies the MoE input rows to mapped host memory, one launch makes the top-10, publishes ids and weights and stores the ring step. Off with lookahead, route prior, resident margin, device plan, helper GPUs, always-publish, DEVICE_HITS. Parity: native_multi_parity. Never run on a GPU; spec 17-f9-route-fast.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -52103,14 +53383,14 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "d5bd201b9b",
+   "first_date": "2026-12-02",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "d5bd201b9b",
+   "last_date": "2026-12-02",
    "status": "opt-in",
-   "owner": "",
-   "note": "recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
+   "owner": "core/conversation_file",
+   "note": "off unless 1 (LEADS.md B116, MOD_PLAN item 44; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): a session file (SAVE / QUIT) also keeps the root checkpoint, one more ~118 MB checkpoint on disk; exact. session_keep_root_test passes off and on. Spec 145 queued, nothing measured. || recovered from the deleted old-line branches (group E, bench/results/2026-12-02-untested-consolidation/fragments/e.md); untested, default off",
    "retire_after": "",
    "retired_in": ""
   },
@@ -56022,6 +57302,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_STANDIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 4232,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/prefill",
+   "note": "off unless 1 (HotRod, origin 90f76ffb1; read only by the ported STRATA_PREFILL_STANDIN on dev-port-b2): margin unlimited over ranks 0-9 for the prompt stand-ins; lossy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_STARTUP_UNBUFFERED",
    "backends": [
     "cuda-hip"
@@ -58366,6 +59674,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_TIER_MISS_BUDGET",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/program/tier_miss_budget.hpp",
+     "line": 30,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "program/tier_miss_budget",
+   "note": "share in (0,1): per layer the experts of least gate importance (cumulative share <= b, from STRATA_TIER_MISS_FILE) are never admitted to the tier (MOD_PLAN item 20; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b). tier_miss_budget_test passes. Offline T-967: modeled decode saving 0.4-2.6%, so a gain is unproven. The tier call site is not wired.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_TIER_REWARM",
    "backends": [
     "cuda-hip"
@@ -58523,6 +59864,34 @@
    "status": "opt-in",
    "owner": "port-f/worktree-agent tags",
    "note": "off (default off; untested, coded 2026-11-15/16 on the old line, ported by file; Port-F, bench/results/2026-12-02-untested-consolidation/fragments/f.md): Token Recycling drafter (recycle_drafts.hpp, SuffixDrafter::propose_after_const); host model + test only, not wired",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_TOOL_CALL_TOKEN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14112,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "248058",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "token id of <tool_call> used by STRATA_PARK_TTL_S's tool-pending hold (default 248058, Qwen3.x); -1 turns the hold off; only read when STRATA_PARK_TTL_S is on.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -60665,6 +62034,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_VERIFY_ECAP_MINP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/verify_ecap.hpp",
+     "line": 95,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "e3a6a565a8",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "e3a6a565a8",
+   "last_date": "2026-12-02",
+   "status": "opt-in",
+   "owner": "core/verify_ecap",
+   "note": "confidence gate of ECAP v2: a draft row whose MTP probability is below p gets cap 0 (MOD_PLAN 2026-11-17 item 1; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b; lossy; verify_ecap_test passes). The list STRATA_VERIFY_ECAP_ROWS and the verify.cpp wiring are not ported yet.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_VERIFY_ECAP_MIN_ROWS",
    "backends": [
     "cuda-hip"
@@ -61411,6 +62813,34 @@
    "status": "opt-in",
    "owner": "core/volta",
    "note": "override volta-forever shim detection on sm_70 (1 forces LAZY loading and 512-thread graph cap, 0 disables)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_VRAM_ELASTIC_VMMRANGE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_cache.cpp",
+     "line": 410,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core/expert_cache",
+   "note": "off unless 1 (origin 3c72c6221; untested, ported into dev-port-b2): the test hook that selects the VmmRange segmented-cache backend on any build (used by expert_cache_segmented_vmmrange_test).",
    "retire_after": "",
    "retired_in": ""
   },

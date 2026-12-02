@@ -1857,6 +1857,18 @@ __device__ __forceinline__ void nw_barrier() {
     __syncthreads();
 #endif
 }
+// STRATA_HIP_LDS_SYNC=1 (compile time, opt-in, gfx11; cmake -DCMAKE_HIP_FLAGS=-DSTRATA_HIP_LDS_SYNC=1): the barriers of
+// native_w11_kernel that order only LDS traffic (buffer reuse, srow, the H tile) wait for LDS alone (nw_barrier above)
+// instead of __syncthreads()'s full fence, which also drains the weight loads in flight.  Port of this-cute-world/Strata
+// 28a938e4ff (from Niko1221/Strata PR #3222 by bsorensen110), LEADS.md A3 "LDS-only barrier on gfx11".  The same LDS
+// order, so the same bits.  Unset, the macro is __syncthreads(): device code unchanged.
+__device__ __forceinline__ void nw_sync_lds() {
+#if defined(STRATA_HIP_LDS_SYNC) && STRATA_NAT_W11
+    nw_barrier();
+#else
+    __syncthreads();
+#endif
+}
 __device__ __forceinline__ nw_i8 nw_wmma(nw_ab a, nw_ab b, nw_i8 c) {
 #if STRATA_NAT_W11
     return __builtin_amdgcn_wmma_i32_16x16x16_iu8_w32(true, a, true, b, c, false);
@@ -1938,7 +1950,7 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
             d[1] = make_uint4(q[4], q[5], q[6], q[7]);
             *(float2*) &ws[buf][ur][2 * uj] = make_float2(s0, s1);
         };
-        __syncthreads();                                          // the previous item is done with the buffers
+        nw_sync_lds();                                            // the previous item is done with the buffers
         if (tid < kTileRows) {
             const int r = row0 + min(tid, nrows - 1);             // rows past the tile's end repeat its last one
             srow[tid] = GU ? src[r] : r;
@@ -1947,7 +1959,7 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         load_unit<WT>(unit(0), sub(0), raw);
         put(raw, 0);
         if (NS > 1) load_unit<WT>(unit(1), sub(1), raw);
-        __syncthreads();                                          // srow
+        nw_sync_lds();                                            // srow
         const bool on = 32 * wn < nrows;
         // STRATA_NW_COLSKIP: whether the wave's second 16-token column holds rows of this item (wave-uniform)
         const bool col1 = !tb.colskip || 32 * wn + 16 < nrows;
@@ -2059,7 +2071,7 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
             }
         }
         if constexpr (GU) {
-            if constexpr (ALIAS) __syncthreads();                 // every wave is done reading the weight buffers
+            if constexpr (ALIAS) nw_sync_lds();                   // every wave is done reading the weight buffers
             if (on) {
 #pragma unroll
                 for (int mt = 0; mt < 2; ++mt)
@@ -2082,7 +2094,7 @@ native_w11_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
 #endif
                     }
             }
-            __syncthreads();
+            nw_sync_lds();
             if constexpr (is_tq(WT)) {
                 // (STRATA_PF_FUSED_TQ=1, gfx12, a Hadamard-folded down: set_down_rotation) H as FP32, n_ff values at the start of the row's own
                 // down-output row in `dm` (n_embd floats a row; the down product rewrites it only after rot_quant_h_kernel has read it), as
@@ -2597,7 +2609,18 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
     constexpr int W_BYTES = ROWS * WLD8 + 2 * ROWS * 4;   // the codes, then the (s0, s1) half2 per row and sub-block
     constexpr int STAGE_BYTES = W_BYTES + ActStage<BN>::BYTES;
     static_assert(GU_EPI_BYTES <= STAGE_BYTES && D_EPI_BYTES <= STAGE_BYTES, "the epilogues fit the stage");
-    __shared__ __align__(16) uint8_t lds[STAGE_BYTES];
+    // LEADS.md Part P L14, build macro STRATA_PF_MOE_XLDS (default off, the object is unchanged): a second stage buffer, so the
+    // commit of stage s + 1 goes to the other buffer while the wave group computes stage s and ONE barrier per stage is left
+    // (two without it).  hipfire's gemm_mq4g256v2_moe_grouped_k2_pm_gfx1100.hip shares the activation tile across waves through
+    // double-buffered LDS too (Apache-2.0, header read to line 22, idea only); here the activation tile was already shared by
+    // all 8 waves (ActStage), so what this adds is the double buffer.  Same arithmetic, same bits; LDS doubles (occupancy may drop).
+#if defined(STRATA_PF_MOE_XLDS)
+    constexpr bool XDB = BN <= kTileRows;   // (the 128-row tile's doubled stage would be 68 KB: over the 64 KB limit, it keeps one buffer)
+#else
+    constexpr bool XDB = false;
+#endif
+    constexpr int XBUF = XDB ? 2 : 1;
+    __shared__ __align__(16) uint8_t lds[XBUF * STAGE_BYTES];
     __shared__ __align__(16) uint8_t sgrid[GB];
     __shared__ __align__(16) uint4 ssign[SGN];
     __shared__ int srow[BN];
@@ -2721,6 +2744,27 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         }
     };
     fetch_stage(0);
+#if defined(STRATA_PF_MOE_XLDS)
+    if constexpr (XDB) {
+    const auto set_buf = [&](int bi) {
+        s_w = lds + bi * STAGE_BYTES;
+        s_sc = reinterpret_cast<uint32_t*>(lds + bi * STAGE_BYTES + ROWS * WLD8);
+        s_act = reinterpret_cast<uint4*>(lds + bi * STAGE_BYTES + W_BYTES);
+    };
+    set_buf(0);
+    commit_stage();
+    __syncthreads();
+    for (int s = 0; s < NS; ++s) {
+        if (s + 1 < NS) fetch_stage(s + 1);
+        set_buf(s & 1);
+        compute_stage();
+        if (s + 1 < NS) {
+            set_buf((s + 1) & 1);
+            commit_stage();
+        }
+        __syncthreads();   // stage s + 1 is in its buffer, and no wave still reads buffer s & 1 once the next stage starts
+    }
+    } else {
     for (int s = 0; s < NS; ++s) {
         commit_stage();
         __syncthreads();
@@ -2728,6 +2772,16 @@ native_f16_kernel(const Batch b, const NativeGeom geo, const Tables tb, const ui
         compute_stage();
         __syncthreads();
     }
+    }
+#else
+    for (int s = 0; s < NS; ++s) {
+        commit_stage();
+        __syncthreads();
+        if (s + 1 < NS) fetch_stage(s + 1);
+        compute_stage();
+        __syncthreads();
+    }
+#endif
 #if defined(STRATA_ABL_NO_EPILOGUE)   // bench-only ablation (moe_f16_ablate.cuh): the accumulators are consumed, nothing is stored
     ablate_sink_acc<BN>(acc);
     (void) out; (void) dm;
