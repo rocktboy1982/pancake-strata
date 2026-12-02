@@ -382,6 +382,11 @@ from serve import req_timeline as req_tl  # noqa: E402  (STRATA_REQ_TIMELINE=1: 
 from serve import gen_line as gen_line_api  # noqa: E402  (STRATA_GEN_LINE_CACHE=1: the GEN line's id text reuses an earlier prompt's, default off)
 
 
+def _admit_ordered_now() -> bool:
+    """New requests are admitted in an order of their own (STRATA_ADMIT_SHORT_FIRST / STRATA_ADMIT_CACHE_AWARE)."""
+    return ADMIT_SHORT_FIRST > 0 or ADMIT_CACHE_AWARE
+
+
 def _trailing_reminder(messages):
     """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
     user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
@@ -1563,7 +1568,7 @@ class StrataEngine:
         what = cmd.split()[0]                            # VRAM, or SLEEP / WAKE (B74, --idle-sleep): the same path
         try:                                             # a pipe that is gone (or a close() on another thread) is the engine ending, not a 500
             with (getattr(self, "wlock", None) or contextlib.nullcontext()):
-                self.proc.stdin.write(command + "\n")
+                self.proc.stdin.write(cmd + "\n")
                 self.proc.stdin.flush()
         except (OSError, ValueError, AttributeError):
             raise EngineDied(f"the engine ended before the {what} command") from None
@@ -2119,11 +2124,11 @@ class StrataEngine:
                     raise EngineDied("the engine stopped while this request waited; it was not sent")
                 with self.slot_cv:
                     turn = after_epoch is None or self.ctl_epoch > after_epoch or self.waiting <= 1
-                    if turn and new and self._admit_ordered():
+                    if turn and new and _admit_ordered_now():
                         turn = self._admit_next() is entry
                 left = deadline - time.monotonic() if deadline is not None else 0.5
                 if turn and left > 0 and self.ctl.acquire(timeout=min(0.5, left)):
-                    if new and self._admit_ordered():
+                    if new and _admit_ordered_now():
                         with self.slot_cv:              # a shorter one came while this one waited in acquire()
                             first = self._admit_next() is entry
                         if not first:
@@ -2144,7 +2149,7 @@ class StrataEngine:
                         # notification sent in between is gone.  Read it again under the lock and only wait when this
                         # request still has to.
                         eligible = after_epoch is None or self.ctl_epoch > after_epoch or self.waiting <= 1
-                        if eligible and new and self._admit_ordered():
+                        if eligible and new and _admit_ordered_now():
                             eligible = self._admit_next() is entry
                         if not eligible or not self.alive():
                             self.slot_cv.wait(timeout=min(0.5, max(0, left)))
@@ -2159,7 +2164,7 @@ class StrataEngine:
                 self.waiting = max(0, self.waiting - 1)
                 if entry in self.wait_lens:
                     self.wait_lens.remove(entry)
-                if (previous_waiting > 1 and self.waiting <= 1) or (new and self._admit_ordered()):
+                if (previous_waiting > 1 and self.waiting <= 1) or (new and _admit_ordered_now()):
                     # a waiter that leaves (cancelled, closed) can make another one the next in turn: tell it
                     self.slot_cv.notify_all()
         with self.slot_cv:
@@ -6246,7 +6251,7 @@ class Service(LoopGuardService):
     def render_prompt(self, messages, tools, kwargs) -> str:
         """The template rendered; with STRATA_PROMPT_NL_NORMALIZE=1 (opt-in, LEADS.md Part P L2, hipfire prompt_normalize)
         every run of 3 or more newlines is rendered as 2 (serve/prompt_normalize.py).  Unset: `_render_prompt_raw`."""
-        text = self._render_prompt_raw(messages, tools, kwargs)
+        text = Service._render_prompt_raw(self, messages, tools, kwargs)
         return normalize_prompt_newlines(text) if prompt_nl_normalize_enabled() else text
 
     def _render_prompt_raw(self, messages, tools, kwargs) -> str:
