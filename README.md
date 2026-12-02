@@ -157,6 +157,16 @@ Base: preset `configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json` (upstream's
 | `STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5` | edit cold about +100%, warm +33..+41%, longdec32k +19..+22%, short +10..+13% (T-1962, T-1963 stack arms; T-1927 alone: edit +45%, longdec32k +5.9%, short +8.3%). Long decode at 64K: no loss; the single -9% of T-1963 (n=1) was not reproduced (T-1975..T-1977): base at 64K ranges 63.3..83.1 tok/s across sessions, the stack 71.1..78.5, same-session pairs about +6% and +13% (n=2). Single runs; gates ran on the consolidated build, not on `positives` | lossy; token-forcing and task gates PASS (T-1889, T-1896) |
 | `STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64`; `STRATA_ADAPT_KMISS=2,4 --adapt-every 1 --adapt-swaps 32`; `STRATA_GR_DOWN_PF=2` | numbers in section 2 (PROMPT_TAIL +4.2 +-3.6%, KMISS +2..+5% over two runs, the adapt arguments alone edit +14%/+9.5% T-1962; GR_DOWN_PF no gain above noise T-1746) | exact; add +2..7% at most, single runs |
 
+**Setup profiles (opt-in; the default stays stock, nothing changes unless asked).** Presets made from the base above, measured on v0.2.24, ROCm 10.0, RX 7900 XT, not yet run end to end through setup:
+
+| command | what it writes |
+|---|---|
+| `./setup.sh --profile pancake` (Windows: `START-HERE.bat --profile pancake`) | the tuned stack (`flashnext-iq2_xs-v0224-pancake-hip.json`): the exact members below plus the **lossy** speculative-window cap `STRATA_VERIFY_ECAP=0`, `MIN_ROWS=5` (edit about +92% cold / +40% warm; gates not rerun on v0.2.24) |
+| `./setup.sh --profile pancake-exact` | `flashnext-iq2_xs-v0224-pancake-exact-hip.json`: `STRATA_ADAPT_SWAPS_AUTO=1`, `STRATA_PROMPT_TAIL=1` `_W=64`, `STRATA_ADAPT_KMISS=2,4`, `--adapt-every 1 --adapt-swaps 32`; exact (output as stock), `STRATA_GR_DOWN_PF` left out (flat) |
+| `./setup.sh --profile stock` (default) | the run config exactly as before |
+
+HIP only (another backend keeps stock with one warning); setup prints one `profile ...` line; a re-run without `--profile` goes back to stock. The profile is what the preset has beyond the stock preset (one source). Without setup: `./run-pancake-v0224.sh [stock|pancake-exact|pancake] [-n]`. `--no-tuned-flags` / `STRATA_TUNED_FLAGS=0` belong to the server's per-hardware file and are untouched.
+
 Exact members add little on top of ECAP (T-1962: edit +3% cold / -6% warm, longdec32k +2.7%) and are optional. Deferral is +8..+13% alone (T-1874) and adds nothing on top of ECAP (T-1927).
 
 ## 4. Measured findings (condensed)

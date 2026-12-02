@@ -78,6 +78,7 @@ from strata_control import engine_component
 from strata_control import sysinfo
 from strata_control.discovery import in_trash
 from strata_control import user_args
+from strata_control import pancake_profile
 
 ROOT = Path(__file__).resolve().parent
 
@@ -7643,7 +7644,7 @@ def write_config(path: Path, cfg: dict):
 SETUP_KEYS = frozenset({"exe", "args", "cwd", "tokenizer", "model_name", "log", "lib_dirs", "port", "backend", "env",
                         "gpu", "gpus_asked", "gpus_by", "layer_split", "host", "api_key", "draft_vocab", "vision", "args_written", "ui_budget_work_gib", "shape_title"})
 SETUP_ENV = frozenset({"STRATA_HIPBLASLT_TUNING", "STRATA_ROCBLAS_TUNING", "STRATA_RESIDENT_PIN", "STRATA_NO_ARENA_THP", "STRATA_MMQ_KQ", "STRATA_HC_Q8",
-                       "STRATA_ROUTE_TAIL_SKIP"}) | frozenset(GFX1103_SWITCHES) | frozenset(GFX1150_SWITCHES)   # the "env" entries setup writes (the gfx1103 switches are setup's too: a re-run refreshes them, they do not linger)
+                       "STRATA_ROUTE_TAIL_SKIP"}) | frozenset(GFX1103_SWITCHES) | frozenset(GFX1150_SWITCHES) | pancake_profile.ENV_NAMES   # the "env" entries setup writes (the gfx1103 switches are setup's too: a re-run refreshes them, they do not linger)
 # 0.1.44 added these three, written for Unsloth's files only (unsloth_default_env).  In any other model's config they are the
 # user's own (STRATA_ROUTE_TAIL_SKIP=0 to turn the tail skip off, STRATA_MMQ_KQ=1 ...): a setup run again keeps them there
 # (0.1.44 dropped them with the rest of SETUP_ENV).
@@ -11860,6 +11861,12 @@ def main() -> int:
                          "starting the model; in a git clone it gets the newest code first (git pull)")
     ap.add_argument("--rollback-engine", action="store_true",
                     help="put back the engine an update replaced (kept in engine/.previous), and keep the current one there")
+    ap.add_argument("--profile", choices=pancake_profile.PROFILES, default=pancake_profile.DEFAULT,
+                    help="HIP (measured on the RX 7900 XT, Qwen3.8-Flash-Next IQ2_XS, Strata v0.2.24): stock (default) writes the run config "
+                         "as always; pancake-exact adds the exact tier settings (STRATA_ADAPT_SWAPS_AUTO, STRATA_PROMPT_TAIL W64, "
+                         "STRATA_ADAPT_KMISS 2,4, --adapt-every 1 --adapt-swaps 32: same output as stock); pancake adds those plus a LOSSY "
+                         "speculative-window cap (STRATA_VERIFY_ECAP=0, MIN_ROWS 5), measured +92%% cold / +40%% warm edit speed. "
+                         "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")
     ap.add_argument("--build", action="store_true", help="compile the engine instead of using the ready-made one")
     ap.add_argument("--source", choices=SOURCES, default=None,
                     help="where the model files come from: auto (default: Hugging Face), huggingface or modelscope "
