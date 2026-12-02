@@ -4462,6 +4462,24 @@ def hip_env_guard(env: dict, cfg: dict) -> list[str]:
     return said
 
 
+def budget_by_effort_setting(value) -> dict:
+    """The config's "reasoning_budget_by_effort": {level: whole number of thinking tokens >= 0 (0: no cap)}.  Levels
+    are the words clients send (low, medium, high, xhigh, max ...); Service.reasoning_budget maps them onto the
+    template's levels when a request arrives (the family's table is chosen after the config is read)."""
+    if not isinstance(value, dict):
+        raise SystemExit("[strata] config \"reasoning_budget_by_effort\" must be an object such as "
+                         "{\"low\": 2048, \"medium\": 8192, \"high\": 0}, not " + repr(value))
+    out = {}
+    for k, v in value.items():
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        if not isinstance(k, str) or not k.strip() or isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise SystemExit(f"[strata] config \"reasoning_budget_by_effort\": {k!r}: {v!r} - expected a level name "
+                             "and a whole number of tokens >= 0 (0: no cap)")
+        out[k.strip().lower()] = v
+    return out
+
+
 def igpu_split_warning(cfg: dict, archs: dict[int, str] | None = None) -> str | None:
     """A plain line when the layers are split over built-in Radeon graphics AND a card with memory of its own.  A recommendation, not a
     refusal: the split runs as asked.  The iGPU's memory is the RAM, it usually draws the desktop, and compute on it can freeze the screen."""
@@ -4678,6 +4696,7 @@ class Service(LoopGuardService):
         self.reasoning_loop_recovery = False
         self.reasoning_budget_configured = False         # the config named reasoning_budget_tokens (0 included): no family default
         self.reasoning_budget_tokens = 0                 # #123: the config's default thinking budget (0: none)
+        self.reasoning_budget_by_effort = {}             # group E3 (opt-in): {level: budget} for requests without a budget of their own
         self.reasoning_budget_grace = 0                  # Maya #613 (opt-in): the budget closes at a sentence's or line's end, this many tokens at most later
         self.repeat_stop_tokens = REPEAT_STOP_TOKENS     # #606: one token this many times in a row ends a reply (0: off)
         self.init_loop_guard(THINK_END)                  # serve/loop_guard.py (server_parts/loop_guard_api.py)
@@ -5052,6 +5071,16 @@ class Service(LoopGuardService):
             if value is None:                            # a null does not hide the other names
                 value = req.get(alias)
         from_client = value is not None
+        if value is None and self.reasoning_budget_by_effort:
+            # group E3 (pancake): a cap per thinking level (s1, arXiv 2501.19393: a hard cap with the model's own close keeps the
+            # answer and cuts the long tails), so a "low" agent turn stops thinking sooner than an "xhigh" one
+            from serve.frontend import EFFORT
+            level = self.request_effort(req)
+            if level is not None:
+                for name, tokens in self.reasoning_budget_by_effort.items():
+                    if EFFORT.get(name) == level:
+                        value = tokens               # 0: this level has no cap (the global budget does not apply)
+                        break
         if value is None:
             value = self.reasoning_budget_tokens
             if not value and not self.reasoning_budget_configured and getattr(self, "inkling", False):
@@ -10881,6 +10910,13 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     svc.agent_loop = agent_loop.settings()               # A38: STRATA_AGENT_COUNTERS=1 (default off)
     if svc.agent_loop.active:
         print("[strata] agent-loop counters in the turn log (STRATA_AGENT_COUNTERS)", flush=True)
+    by_effort = cfg.get("reasoning_budget_by_effort")   # group E3 (pancake, opt-in): {"low": 2048, "medium": 8192, "high": 0}
+    if by_effort is not None:
+        svc.reasoning_budget_by_effort = budget_by_effort_setting(by_effort)
+        if svc.reasoning_budget_by_effort:
+            print("[strata] thinking budget per level: " + ", ".join(
+                f"{k} {v or 'no cap'}" for k, v in svc.reasoning_budget_by_effort.items()) +
+                " (reasoning_budget_by_effort; a request's own budget wins)", flush=True)
     svc.reasoning_budget_grace = budget_grace_setting(cfg)   # Maya #613 (opt-in; Maya uses 512)
     if svc.reasoning_budget_grace:
         print(f"[strata] thinking budget: closed at a sentence or line end, at most {svc.reasoning_budget_grace} tokens "
