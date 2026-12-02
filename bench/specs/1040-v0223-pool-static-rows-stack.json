@@ -1,0 +1,158 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "BANDWIDTH LEVER ON THE STACK (architecture review 2026-12-02). Spec 650 screened STRATA_POOL_STATIC_ROWS 1/2/3 against the plain stock base; the stack changes the CPU-side load (ECAP lowered gate, k-miss tier, 32 swaps per round), so the effect is measured here ON the stack: every arm except base/base-late carries the full plus-all env (STRATA_VERIFY_ECAP=0, STRATA_VERIFY_ECAP_MIN_ROWS=5, STRATA_ADAPT_SWAPS_AUTO=1, STRATA_PROMPT_TAIL=1, STRATA_PROMPT_TAIL_W=64, STRATA_ADAPT_KMISS=2,4, STRATA_DF2_GEMM_NCOLS=1; args --adapt-every 1 --adapt-swaps 32), same as spec 1022 plus-all. plus-stack = the reference (no row switch); plus-stack-static-rows-N = the stack + STRATA_POOL_STATIC_ROWS=N (1 slices in thread order; 2 ordered by L3 group; 3 each CCD takes whole experts). The switch is bitwise equal to the default schedule (pool_static_rows_test), so the only lossy member is the stack's ECAP (gates qg535/tg535 PASS on the old build). READ: each rows arm vs plus-stack on the same case (not vs base); proof line 'STRATA_POOL_STATIC_ROWS=N on: mode N' must print or the arm is INERT. Judge fast-regime rows only, drift by base / base-late and plus-stack / plus-stack-late. Expectation from the review: single-digit percent on edit/longdec (the CPU share is 21% short / 47% edit of a window), possibly 0 if the kit (stage bwkit) says the pool is already at the DRAM wall. Needs the merged dev build: env-mrg.sh.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "longdec32k",
+  "longdec64k",
+  "edit"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-static-rows-1": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_POOL_STATIC_ROWS=1 on: mode 1"
+  ],
+  "plus-stack-static-rows-2": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_POOL_STATIC_ROWS=2 on: mode 2"
+  ],
+  "plus-stack-static-rows-3": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_POOL_STATIC_ROWS=3 on: mode 3"
+  ],
+  "plus-stack-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that member: not a result for it",
+  "plus-stack (the reference) below base on any case: the stack itself regressed on this build, fix that before reading any other arm"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-stack": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "plus-stack-static-rows-1": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_POOL_STATIC_ROWS": "1"
+   }
+  },
+  "plus-stack-static-rows-2": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_POOL_STATIC_ROWS": "2"
+   }
+  },
+  "plus-stack-static-rows-3": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_POOL_STATIC_ROWS": "3"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-stack-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  }
+ }
+}

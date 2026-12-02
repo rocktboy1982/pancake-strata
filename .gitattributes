@@ -44,3 +44,6 @@ bench/corpus/** -text
 
 # the bandwidth kit is built and run on the Linux box: LF in every checkout
 tools/pancake/bw_kit/* text eol=lf
+
+# arch-review helpers keep LF wherever cloned (box reads them)
+bench/results/2026-12-02-arch/** text eol=lf

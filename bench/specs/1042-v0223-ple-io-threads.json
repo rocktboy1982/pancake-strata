@@ -1,0 +1,65 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "PLE + DISK READ THREADS (architecture review 2026-12-02). The PLE rows come from a separate gguf (--ple-gguf, 28.8 GB, not in the page cache) read by the direct reader (unbuffered 4 KiB reads, queue depth up to 256); the issuing pool is sized by STRATA_IO_THREADS (engine/src/platform/direct_file.cpp io_threads: default 16 on Linux, one blocking pread per thread so the thread count is the queue depth; clamped to 1..64). Spec 753 measured the PLE share of a pass: 25 percent median on new text and 76 to 93 percent in disk-stall outliers. Arms: base (16 threads), plus-io-threads-64 (the clamp ceiling: more reads in flight), plus-io-threads-4 (CONTROL: fewer in flight, must be slower or equal if the thread count is what matters; if 4 = 16 = 64 the disk is not queue-depth bound). Every arm: STRATA_REQ_TIMELINE=1 (one 'strata timeline: engine req=N' line per request, read with tools/pancake/req_timeline.py: prompt0_to_pdone per turn) and STRATA_PREFILL_TIMING=1 (host line 'PLE N ms' of 'strata prefill timing: host: ...'). Both are passed through the arm env to the server exactly as in spec 753 (replay_turns.py start_server inherits the arm env; the server and the engine read STRATA_REQ_TIMELINE). Plan: the follow-ups plan of spec 753 (one conversation, follow-up reads of about 1536, 64, 512, 3000, 128, 1024, 256 tokens, 2 s apart; the PLE-heavy one: each follow-up reads new rows). Run the stage together with the iostat helper (bench/results/2026-12-02-arch/iostat_during.sh): the disk queue depth (aqu-sz), r/s and %util per arm show whether the 64-thread arm really keeps more reads in flight and whether the device saturates. NOTE: STRATA_IO_THREADS is also read for the other direct-file readers of the process (conversation disk tier), not only the PLE reader; the replay's cache tier is off by default here so the PLE reader is the only user. Same bytes in every arm (exact). Run order base, plus-io-threads-64, plus-io-threads-4, base-late; one run per arm, so a delta under the base / base-late drift is noise. Expectation from the review: uncertain; real only if prompt0_to_pdone of the PLE-heavy turns drops by more than the base drift, likely 0 on warm-cache turns and visible on the stall outliers only.",
+ "lossy": false,
+ "cases": [
+  "short"
+ ],
+ "reps": 1,
+ "replay": {
+  "synthetic": "followups",
+  "reps": 1,
+  "arms": [
+   "base",
+   "plus-io-threads-64",
+   "plus-io-threads-4",
+   "base-late"
+  ],
+  "proof": {
+   "base": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ],
+   "plus-io-threads-64": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ],
+   "plus-io-threads-4": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ],
+   "base-late": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ]
+  }
+ },
+ "arms": {
+  "base": {
+   "env": {
+    "STRATA_REQ_TIMELINE": "1",
+    "STRATA_PREFILL_TIMING": "1"
+   }
+  },
+  "plus-io-threads-64": {
+   "env": {
+    "STRATA_REQ_TIMELINE": "1",
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_IO_THREADS": "64"
+   }
+  },
+  "plus-io-threads-4": {
+   "env": {
+    "STRATA_REQ_TIMELINE": "1",
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_IO_THREADS": "4"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_REQ_TIMELINE": "1",
+    "STRATA_PREFILL_TIMING": "1"
+   }
+  }
+ }
+}
