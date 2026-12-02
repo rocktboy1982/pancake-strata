@@ -45,6 +45,8 @@
 #include "strata/core/batch_telemetry.hpp"
 #include "strata/core/dma_batch.hpp"
 #include "strata/program/adaptive_range.hpp"
+#include "strata/program/ckpt_stride.hpp"
+#include "strata/program/ple_warm.hpp"
 #include "strata/core/run_manifest.hpp"
 #include "strata/core/device.hpp"
 #include "strata/core/remote_expert_opt.hpp"
@@ -2593,6 +2595,22 @@ uint64_t fnv1a(const void* data, size_t n, uint64_t h = 1469598103934665603ull) 
 }
 
 using ConvStateSizes = strata::core::ConversationStateSizes;
+
+/// STRATA_CKPT_STRIDE=N / STRATA_CKPT_STRIDE_MAX (MOD_PLAN.md section 6 item 42, default off): the periodic checkpoint
+/// distance of a request that resumed inside the cache (include/strata/program/ckpt_stride.hpp).  Read once.
+const strata::program::CkptStride& ckpt_stride_cfg() {
+    static const strata::program::CkptStride c =
+        strata::program::ckpt_stride_from_env(std::getenv("STRATA_CKPT_STRIDE"), std::getenv("STRATA_CKPT_STRIDE_MAX"));
+    return c;
+}
+
+/// The next periodic checkpoint: the anchored grid of dev (next_periodic_checkpoint) unless STRATA_CKPT_STRIDE is set, then the
+/// fixed stride from the resume point (ckpt_next_check).  Unset: the dev rule exactly.
+int64_t ckpt_next_or_grid(int64_t anchor, int64_t done, int64_t every) {
+    const strata::program::CkptStride& c = ckpt_stride_cfg();
+    if (c.stride <= 0) return strata::core::next_periodic_checkpoint(anchor, done, every);
+    return strata::program::ckpt_next_check(c, anchor, done, every);
+}
 
 ConvStateSizes conv_state_sizes(const strata::core::ModelGeometry& g, const strata::core::SessionState& ss) {
     ConvStateSizes z;
@@ -6464,6 +6482,33 @@ int main(int argc, char** argv) {
                                  "(STRATA_SSD_KEEPALIVE=0 turns it off)\n", pio.keepalive_ms, pio.keepalive_window_s);
         else if (pio.mode == strata::kernels::PleIo::Direct)
             std::fprintf(stderr, "strata generate: SSD keep-alive off: the SSD may fall asleep between reads\n");
+        // STRATA_PLE_WARM=1 (MOD_PLAN.md section 6 item 50, default off): one sequential read of the PLE shard on a
+        // background thread, for a MAPPED table that is not locked (include/strata/program/ple_warm.hpp decides; direct
+        // reads bypass the page cache, a locked table is resident).  It only reads the file.
+        if (const char* warm = std::getenv("STRATA_PLE_WARM"); warm != nullptr && warm[0] == '1') {
+            uint64_t experts_ram = 0;
+            const auto& elay = strata::kernels::cpu::expert_layout();
+            for (int64_t l = 0; l < elay.n_layers; ++l)
+                experts_ram += elay.blob_bytes(l) * (uint64_t) elay.n_expert;
+            std::error_code warm_ec;
+            const uint64_t file_bytes = (uint64_t) std::filesystem::file_size(o.ple_gguf, warm_ec);
+            const auto available = strata::core::available_host_bytes();
+            const strata::program::PleWarmPlan wp = strata::program::ple_warm_plan(
+                true, pio.mode == strata::kernels::PleIo::Mmap, ple_table.locked(), warm_ec ? 0 : file_bytes,
+                available ? *available : 0, experts_ram, 8ull << 30);
+            if (!wp.run) {
+                std::fprintf(stderr, "strata generate: STRATA_PLE_WARM: not warming the PLE shard: %s\n", wp.why);
+            } else {
+                std::fprintf(stderr, "strata generate: STRATA_PLE_WARM: reading %.1f GiB of the PLE shard in the background (%s)\n",
+                             (double) wp.bytes / (1ull << 30), wp.why);
+                std::thread([path = o.ple_gguf, bytes = wp.bytes] {
+                    const auto t0 = Clock::now();
+                    const uint64_t got = strata::program::ple_warm_read(path, bytes);
+                    std::fprintf(stderr, "strata generate: STRATA_PLE_WARM: read %.1f GiB in %.1f s\n", (double) got / (1ull << 30),
+                                 std::chrono::duration<double>(Clock::now() - t0).count());
+                }).detach();
+            }
+        }
         if (!wire_ple(wt)) return 1;
         ss.ple.consts = ple_consts_run;
         for (int h = 0; h < strata::kernels::PLE_N_HEADS; ++h) {   // the hash may only reach rows the table has
@@ -15009,7 +15054,7 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "strata serve: checkpoint at %lld skipped: its state could not be copied out (see "
                                          "above); the request goes on without it\n", (long long) done);
                 }
-                if (periodic_checkpoint) pp_next_check = strata::core::next_periodic_checkpoint(pp_check_anchor, done, o.prompt_cache_every);
+                if (periodic_checkpoint) pp_next_check = ckpt_next_or_grid(pp_check_anchor, done, o.prompt_cache_every);
                 if (tail_checkpoint) pp_tail_saved = true;
             }
             return true;
@@ -20637,7 +20682,7 @@ int main(int argc, char** argv) {
             pp_t0 = r0;
             read_t0 = Clock::now();
             pp_check_anchor = resume;
-            pp_next_check = reread_to > 0 || !req_ckpt ? INT64_MAX : resume + o.prompt_cache_every;   // ckpt=0: none
+            pp_next_check = reread_to > 0 || !req_ckpt ? INT64_MAX : ckpt_next_or_grid(resume, resume, o.prompt_cache_every);   // ckpt=0: none
             pp_tail_saved = reread_to > 0 || !req_ckpt;   // ckpt=0 (#861): no tail checkpoint either
             {
                 std::lock_guard<std::mutex> lk(part_mu);
