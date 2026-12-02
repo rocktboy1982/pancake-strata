@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (654)
+## Switches you can turn on (655)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -666,6 +666,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_WINDOW_CANARY` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_EVICT_LONG` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_POLICY` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_SPLIT` | text | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_EVERY` | number | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_MAX_MB` | number | NVIDIA and AMD | - |

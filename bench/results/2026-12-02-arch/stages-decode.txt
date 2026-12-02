@@ -1,0 +1,40 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-arch.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-decode, NOT RUN)
+#
+# DECODE REVIEW (owner 2026-12-02 'yes do both'): (I) a LAUNCH DIET screen, (II) a decode TIMELINE instrument.  Install: copy the stage lines into the box stages.txt (files come with the dev
+# checkout, tar xmf, mtimes reset; helper scripts are read from $D/mrgwt/tools/pancake/).  Stack = spec 1022 plus-all: env STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5 STRATA_ADAPT_SWAPS_AUTO=1
+# STRATA_PROMPT_TAIL=1 STRATA_PROMPT_TAIL_W=64 STRATA_ADAPT_KMISS=2,4 STRATA_DF2_GEMM_NCOLS=1, args --adapt-every 1 --adapt-swaps 32.  Base = stock preset flashnext-iq2_xs-v0223-stock-hip.json.
+#
+# WHY: on the stack the GPU is busy about 52% of the wall (stock 55%): about 790 launches per token, about 27% of the wall idle between census segments (median 1.38 ms), gaps under 5 us dominate the counts.
+#
+# ORDER OF THE LINES (the owner asked for the screens after the new build; diet1044 does NOT need it, see below):
+#   1. mrgmake4   build of dev-decode into build-mrg (the new instrument STRATA_WINDOW_SPLIT, default off, is the only engine change; generate.cpp recompiles, minutes, not the 4 s of mrgmake2)
+#   2. mrgtests4  ctest -R window_split_test (host unit test of the record, cap parse and line format)
+#   3. wsplit     stack with and without the instrument on short + longdec32k (spec 1045); wsplit-an turns the engine logs into the per-round table
+#   4. diet1044   launch diet screen on the stack (spec 1044), about 2 h (9 arms x 4 cases)
+#   5. diet1044b  MMVF_ROWS=0 pair (the only way STRATA_MMVF_EXACT78 can act on the 512-row router), about 40 min
+#
+# WHAT EACH ANSWERS, EXPECTED GAIN / UNCERTAINTY (estimates, never measured on this base; T-009 / T-378 measured the six switches on the old Strata-rdna3 line only):
+#  diet1044  Do the exact switches that cut launches / host round trips lift the stack?  Switches (all exist in origin/dev engine/src, verified: verify.cpp, native_bf16.cu, native_mmvq.cu, generate.cpp,
+#            so the stage runs on the CURRENT build-mrg, with or without mrgmake4): STRATA_COMBINE_CPU=1 (no copy_rows_from_mapped / moe_hit_add launches in a window with CPU experts),
+#            STRATA_WAIT_FUSE=1 (plan wait + copy in one launch; with COMBINE_CPU also the CPU-share wait inside the combine), STRATA_ROUTE_PUBLISH=1 (router top-10 + doorbell publish in one launch),
+#            STRATA_MMVF_EXACT78=1 (INERT under the gfx11 default STRATA_MMVF_ROWS=1 for matrices of 64+ rows), STRATA_RDNA_MMVQ_WAVE=3 (serves only the decode GEMV shapes the RDNA kernels leave;
+#            possibly inert here), STRATA_LOOKAHEAD_GPU=1 (needs the router lookahead running: on the arena tier only with STRATA_POOL_PREREAD=1; ADDS launches, removes CPU-thread router work).
+#            Honest expected gain: 0 to +8% for the five-switch arm (plus-stack-diet-all), each single switch under +3%, lookahead-gpu likely 0 or a loss.  Uncertainty: large (launch cost with graph launch on
+#            RDNA3 is unknown; the idle may be CPU waits, not launches: the window_split table below says which).  Arms: see the spec note; judge each arm against plus-stack, lookahead-gpu against plus-stack-preread.
+#  wsplit    Which host part fills the idle between GPU windows (adapt wait, window build, commit/emit, draft, adapt join, other host) and how long the verify window's own host parts (GPU-reach wait, CPU
+#            experts, stage, rest) are, per round with median and p90.  A diagnostic: it names the part, it does not fix it.  Cross-check: plus-stack vs plus-stack-wsplit must be equal within drift.
+#  diet1044b plus-stack-rows0 (control, expected to LOSE) vs plus-stack-rows0-mmvf78: what EXACT78 is worth when the multi kernel is the one in use.  Expected: nothing usable (0 to +1% over rows0).
+#
+# UNKNOWN / RECONSTRUCTED (the box stages.txt and screen1 are not in the repo): mrgmake4 is modelled on what the ledger says of mrgmake / mrgmake2 (T-1957, T-1960: a bundle fetched into the worktree mrgwt, detached checkout,
+# head file mrgmake*-head.txt, BUILD_RC line, build-mrg/strata) with the previous binary kept as strata.before-mrgmake4; the bundle name dev-decode.bundle is new (the earlier ones were dev2.bundle, dev4.bundle).
+# wsplit-an finds the engine logs by name (<arm>-r<rep>-a<attempt>.engine.log, written by abtest.py) under any results folder with 'wsplit' in its path: if screen1 writes elsewhere, edit the find path, never the stage.
+# BOX STEPS for the owner (PC side): git bundle create dev-decode.bundle <the head of mrgwt on the box>..dev-decode  (that head is in results/mrgmake3/mrgmake3-head.txt once mrgmake3 ran; with none, use origin/dev as it
+# was at the last bundle), scp dev-decode.bundle to /home/dan/clone-of-d/pancake-box/leads-test/, append the lines below to the box stages.txt (specs 1044 / 1045 and window_split.py arrive with the mrgmake4 checkout, so diet1044 / wsplit need mrgmake4 only for the specs unless they are tar xmf'd into mrgwt first: diet1044 can run before mrgmake4 that way).
+#
+# Stage lines:
+mrgmake4|5|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/mrgmake4 && cd /home/dan/clone-of-d/pancake-box/leads-test/mrgwt && git fetch /home/dan/clone-of-d/pancake-box/leads-test/dev-decode.bundle +dev-decode:devhead4 && git checkout -f --detach devhead4 && git log --oneline -1 > /home/dan/clone-of-d/pancake-box/leads-test/results/mrgmake4/mrgmake4-head.txt && cp -p /home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata /home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata.before-mrgmake4 && (echo build start $(date +%T); cmake --build /home/dan/clone-of-d/pancake-box/leads-test/build-mrg --target strata window_split_test -j8; echo BUILD_RC=$?; echo build end $(date +%T)) > /home/dan/clone-of-d/pancake-box/leads-test/results/mrgmake4/mrgmake4.stdout 2>&1; grep -q 'BUILD_RC=0' /home/dan/clone-of-d/pancake-box/leads-test/results/mrgmake4/mrgmake4.stdout
+mrgtests4|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/mrgtests4 && cd /home/dan/clone-of-d/pancake-box/leads-test/build-mrg && /home/linuxbrew/.linuxbrew/bin/ctest -R window_split_test --output-on-failure > /home/dan/clone-of-d/pancake-box/leads-test/results/mrgtests4/mrgtests4.stdout 2>&1
+wsplit|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 wsplit 1045-v0223-window-split-stack short,longdec32k plus-stack,plus-stack-wsplit,plus-stack-wsplit-late
+wsplit-an|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/wsplit-an && for f in $(find /home/dan/clone-of-d/pancake-box/leads-test/results -path '*wsplit*' -name 'plus-stack-wsplit*.engine.log' | sort); do echo "== $f"; python3 /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/tools/pancake/window_split.py --by-request $f; done > /home/dan/clone-of-d/pancake-box/leads-test/results/wsplit-an/analysis.txt 2>&1
+diet1044|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 diet1044 1044-v0223-launch-diet-stack short,longdec32k,longdec64k,edit plus-stack,plus-stack-diet-all,plus-stack-combine-cpu,plus-stack-wait-route,plus-stack-trio,plus-stack-preread,plus-stack-lookahead-gpu,plus-stack-mmvf78-wave,plus-stack-late
+diet1044b|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 diet1044b 1044-v0223-launch-diet-stack short,edit,longdec32k plus-stack,plus-stack-rows0,plus-stack-rows0-mmvf78,plus-stack-late

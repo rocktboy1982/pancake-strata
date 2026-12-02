@@ -53,6 +53,9 @@ if(STRATA_BUILD_TESTS)
   add_executable(device_hits_plan_test src/core/device_hits_plan_test.cpp)   # partial-VRAM device hit planning and tail-skip renorm
   target_include_directories(device_hits_plan_test PRIVATE include)
   add_test(NAME device_hits_plan_test COMMAND device_hits_plan_test)
+  add_executable(window_split_test src/core/window_split_test.cpp)   # STRATA_WINDOW_SPLIT: the per-round host record, the env parse, the line format
+  target_include_directories(window_split_test PRIVATE include)
+  add_test(NAME window_split_test COMMAND window_split_test)
   add_executable(adapt_fetch_default_test src/core/adapt_fetch_default_test.cpp src/core/nv_defaults.cpp)   # STRATA_ADAPT_FETCH=2 for a 12.x card of 16 GiB or less: the rule, the off switches, the user's value
   target_include_directories(adapt_fetch_default_test PRIVATE include)
   target_link_libraries(adapt_fetch_default_test PRIVATE ${CMAKE_DL_LIBS})

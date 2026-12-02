@@ -26,6 +26,7 @@
 #include "strata/core/adapt_async_default.hpp"
 #include "strata/core/arch_defaults.hpp"
 #include "strata/core/env_dump.hpp"
+#include "strata/core/window_split.hpp"
 #include "strata/core/prompt_checkpoint_grid.hpp"
 #include "strata/core/reader_room.hpp"
 #include "strata/core/residency_trim.hpp"
@@ -23305,6 +23306,11 @@ int main(int argc, char** argv) {
             if (rtl::on()) rtl::state().q.win0 = rtl::mono_ms();   // STRATA_REQ_TIMELINE: the first decode window is about to start
             // STRATA_DECODE_TIMING=1: where a request's decode time goes (one line per request)
             static const bool dec_timing = std::getenv("STRATA_DECODE_TIMING") != nullptr;
+            // pancake STRATA_WINDOW_SPLIT=1 (opt-in diagnostic, host steady_clock stamps only, no GPU call; strata/core/window_split.hpp):
+            // one record per serial round, printed at the request's end.  Unset: nothing is read or printed.
+            static const int ws_cap = strata::core::window_split_cap(std::getenv("STRATA_WINDOW_SPLIT"));
+            strata::core::WindowSplitLog ws_log(ws_cap);
+            Clock::time_point ws_prev = d0;   // the end of the previous round's record
             struct DecSnap {
                 double wait, pool, host, plan, actq, jobs, run;
                 int64_t misses, entries, hits, pcie;
@@ -24364,6 +24370,8 @@ int main(int argc, char** argv) {
                 T += chain_n;
                 const bool timed_round = !first_window;
                 const Clock::time_point round0 = Clock::now();
+                Clock::time_point ws_aw1 = round0, ws_tw3 = round0;   // STRATA_WINDOW_SPLIT stamps (host clock only)
+                double ws_join = 0;
                 if (p + T > o.max_context) break;
                 window[0] = x;
                 for (int i = 1; i < T_mtp; ++i)
@@ -24528,6 +24536,7 @@ int main(int argc, char** argv) {
                 }
                 asw_wait_ms = std::chrono::duration<double, std::milli>(Clock::now() - taw0).count();
                 dt_adapt_wait += asw_wait_ms;
+                if (ws_log.on()) ws_aw1 = Clock::now();
                 if (hist_n > 0) {
                     // the tails the penalties count over, ONE PER ROW: the tokens the state has consumed, the
                     // fed-back head `x` (it joins `consumed` only after this window commits), then the drafts
@@ -24556,6 +24565,8 @@ int main(int argc, char** argv) {
                 }
                 tr("window", p, T);
                 const Clock::time_point tw0 = Clock::now();
+                DecSnap ws_s0{}, ws_s1{};   // STRATA_WINDOW_SPLIT: the verifier's own host counters around the window (reads only)
+                if (ws_log.on()) ws_s0 = dec_snap();
                 // STRATA_SPEC_PROB: the MTP drafts' distributions q, judged by rejection sampling (core/spec_prob.hpp);
                 // a suffix window and the lookup chain's tail are point masses and keep the exact-match rule
                 // (never on a first window: a merged one holds prompt tokens, not drafts)
@@ -24701,6 +24712,7 @@ int main(int argc, char** argv) {
                     if (mtp.top2(a) == outv[(size_t) a]) ++t2_hit[a];
                 }
                 const Clock::time_point tw1 = Clock::now();
+                if (ws_log.on()) ws_s1 = dec_snap();
                 // pancake STRATA_ADAPT_PERSIST=1 (opt-in, exact: the same work on another thread; MOD_PLAN.md section 3 item 75): one
                 // persistent worker (a JobThread, made on first use and kept for the life of the server) runs the adaptive tier beside
                 // the commit and the draft instead of a new std::thread per window; every path that joined the thread waits for the job
@@ -24855,6 +24867,7 @@ int main(int argc, char** argv) {
                                                                                nullptr, gated_proposal ? &generation : nullptr));
                 {
                     const Clock::time_point tw3 = Clock::now();
+                    ws_tw3 = tw3;
                     auto msd = [](Clock::time_point a0, Clock::time_point b0) { return std::chrono::duration<double, std::milli>(b0 - a0).count(); };
                     dt_run += msd(tw0, tw1); dt_commit += msd(tw1, tw2); dt_draft += msd(tw2, tw3);
                     ++dec_windows; dec_T += merged ? 1 : T;   // a merged window's prompt rows are not decode rows
@@ -24873,6 +24886,7 @@ int main(int argc, char** argv) {
                     adapt_join();
                     const double asw_join = std::chrono::duration<double, std::milli>(Clock::now() - taj0).count();
                     dt_adapt_join += asw_join;
+                    ws_join = asw_join;
                     asw_wait_ms += asw_join;
                 }
                 if (!adapt_ok) {
@@ -24947,6 +24961,18 @@ int main(int argc, char** argv) {
                                      strata::core::bandit_arm_name(dn.next).c_str(), dn.why);
                     }
                     ebandit_typer.note(from_sfx || chain_n > 0);
+                }
+                if (ws_log.on()) {   // STRATA_WINDOW_SPLIT: this round's record (host stamps and the verifier's own counters)
+                    const Clock::time_point ws_end = Clock::now();
+                    auto wms = [](Clock::time_point x0, Clock::time_point x1) { return std::chrono::duration<double, std::milli>(x1 - x0).count(); };
+                    strata::core::WindowSplitRec wr;
+                    wr.T = T; wr.tokens = a + 1; wr.prompt = first_window || merged ? 1 : 0;
+                    wr.head = wms(ws_prev, round0); wr.presync = wms(round0, taw0); wr.adapt = wms(taw0, ws_aw1); wr.pre = wms(ws_aw1, tw0);
+                    wr.run = wms(tw0, tw1); wr.wait = ws_s1.wait - ws_s0.wait; wr.pool = ws_s1.pool - ws_s0.pool; wr.stage = ws_s1.host - ws_s0.host;
+                    wr.plan = ws_s1.plan - ws_s0.plan; wr.actq = ws_s1.actq - ws_s0.actq; wr.jobs = ws_s1.jobs - ws_s0.jobs; wr.cpu = ws_s1.run - ws_s0.run;
+                    wr.commit = wms(tw1, tw2); wr.draft = wms(tw2, ws_tw3); wr.join = ws_join; wr.tail = wms(ws_tw3, ws_end) - ws_join;
+                    ws_log.add(wr);
+                    ws_prev = ws_end;
                 }
                 if (eos) { finish = "stop"; break; }
                 if (stop_req.load()) { finish = "cancel"; break; }
@@ -25088,6 +25114,11 @@ int main(int argc, char** argv) {
                 exit_if_gpu_fatal(err);
                 std::printf("ERR %s\n", err.c_str());
                 return 1;
+            }
+            if (ws_log.on() && ws_log.size() > 0) {   // STRATA_WINDOW_SPLIT: the rounds of this request, one line each, after the decode clock stopped
+                std::fprintf(stderr, "%s\n", ws_log.header(pl_ran ? "pipeline rounds are not recorded" : "").c_str());
+                for (size_t wi = 0; wi < ws_log.size(); ++wi)
+                    std::fprintf(stderr, "%s\n", strata::core::WindowSplitLog::format(wi, ws_log.recs()[wi]).c_str());
             }
             if (dec_timing && dec_windows > 0) {
                 const DecSnap d1 = dec_snap();
