@@ -512,6 +512,25 @@ if(STRATA_BUILD_TESTS)
   target_include_directories(pf_copy_batch_rule_test PRIVATE include)
   add_test(NAME pf_copy_batch_rule_test COMMAND pf_copy_batch_rule_test)
 
+  # Port-F (worktree-agent tags, old line): header + host-model tests of untested opt-in switches; no GPU, default off.
+  # expert byte entropy (STRATA_EXPERT_ENTROPY, STRATA_EXPERT_ENTROPY_TIER), light-expert CPU preference (STRATA_LIGHT_EXPERT_CPU),
+  # HotRod fragile re-check (STRATA_STANDIN), LQER (STRATA_LQER), tier cache scores (STRATA_ADAPT_SIEVE/FORECAST/LEARNED),
+  # shared n-gram pool (STRATA_NGRAM_MOD), measured VRAM reserve (STRATA_VRAM_CALIB)
+  foreach(t core/expert_entropy_test core/expert_tiers_test core/fragile_recheck_test core/lqer_test
+            program/tier_policy_score_test spec/ngram_mod_test)
+    get_filename_component(_n ${t} NAME)
+    add_executable(${_n} src/${t}.cpp)
+    target_include_directories(${_n} PRIVATE include "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME ${_n} COMMAND ${_n})
+  endforeach()
+  add_executable(vram_calib_test tests/program/vram_calib_test.cpp)
+  target_include_directories(vram_calib_test PRIVATE include)
+  add_test(NAME vram_calib_test COMMAND vram_calib_test)
+  # Token Recycling / SSD-lite / Hydra top-2 / SpecReason drafters (STRATA_TOKEN_RECYCLE, STRATA_SSD_LITE, ...): host drafter model
+  add_executable(recycle_drafts_test src/spec/recycle_drafts_test.cpp src/spec/recycle_drafts.cpp src/spec/suffix_drafter.cpp)
+  target_include_directories(recycle_drafts_test PRIVATE include "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  add_test(NAME recycle_drafts_test COMMAND recycle_drafts_test)
+
   # #5722: each layer-split participant's prompt loan priced on its own device (faked devices, no GPU)
   add_executable(split_part_price_test tests/program/split_part_price_test.cpp)
   target_include_directories(split_part_price_test PRIVATE include)
