@@ -115,7 +115,7 @@ Start: `run-pancake-v0223.sh` renders the stock preset (`STRATA_DATA`, `MODELS` 
 
 ## 4b Compared with stock Strata v0.2.23
 
-Source: bench specs 1010 / 1011, stages cmp1 and cmp2, box 2026-12-02 (raw in `bench/results/2026-12-02-box` after the dev-verify merge). The ledger rows for cmp1 / cmp2 do not exist yet (ledger row pending). The raw stdout of cmp1 / cmp2 is NOT in the repo (box only); the numbers below are copied from the box run.
+Source: bench specs 1010 / 1011, stages cmp1 and cmp2, box 2026-12-02 (raw in `bench/results/2026-12-02-box` after the dev-verify merge). Ledger rows: dev ledger T-1982 (cmp1) and T-1983 (cmp2). The raw stdout of cmp1 / cmp2 is NOT in the repo yet (box only, not archived); the numbers below are copied from the box run.
 
 Setup: stock = the v0.2.23 tree (tree hash `4fb29329`, `build-stock`, binary sha256 `414d633c...`; the stock binary prints `strata 0.1.70`, the upstream version string, not updated at the tag); pancake = the `positives` build. Same box (RX 7900 XT, Ryzen 9 5950X, PCIe 4.0), same preset, decode tok/s, fast-regime starts only (cold prefill about 990 tok/s on this short workload; slow-disk starts were retried by the harness), 1 run per arm plus a late repeat. Cases: short (2 turns), edit (cold / warm), long3k. Cells are cold / warm where two numbers are given.
 
@@ -143,13 +143,14 @@ Prefill 993 (stock) vs 994 (pancake) tok/s: unchanged.
 
 Prefill 993 (stock) vs 992 (pancake-exact) tok/s.
 
-Reading: with ECAP, edit +33..+95% and short +6..+21%; exact only, edit about +6..+24% and short about +3..+20%; long3k decode flat (-5%..-0%, within noise); prefill unchanged. Stock warm edit swings 82..123 between starts (the least settled number), and one stock-late start is an outlier. Single runs, not repeated paired sessions.
+Reading (dev ledger T-1982 / T-1983): with ECAP, edit +95% cold and +33% warm, short +9..+21%, long3k decode +18..+31%; exact members only, edit +8..+15%, short +2..+21%, long3k decode flat (-5..-3%, within noise); so the large edit gain is ECAP (lossy); prefill unchanged. Stock warm edit swings 82..123 between starts (the least settled number), and one stock-late start is an outlier. Single runs, not repeated paired sessions.
 
 ## 5. Validation status of this build
 
 - Box (RX 7900 XT, ROCm 10.0): HIP gfx1100 build rc=0 and `ctest` 402 of 404 on `origin/positives` (`b22caf3a4`; dev ledger T-1973);
   the two failures are known: `native_grouped_parity` (T-1185) and `ple_parity` (environment). The earlier tree `30d3de431` gave 399 of 403 with four failures that also fail on plain v0.2.23 (T-1945, dev ledger).
-- Never run on a GPU on this base: the "Doubtful" switches above; loop guard and grammar beyond host tests; the `positives` build against stock v0.2.23 (cmp1/cmp2 pending); the ECAP gates on `positives` itself (they ran on the consolidated build `1d6c0aeec`).
+- Architecture review 2026-12-02 (analysis, no box run; dev ledger T-1984): edit is at its CPU-free bound; the "33 GB/s CPU bound" was measured on the Ryzen 7 5700G, not on this 5950X; the bandwidth kit and a decode census are queued, not run (T-1985).
+- Never run on a GPU on this base: the "Doubtful" switches above; loop guard and grammar beyond host tests; the `positives` build against stock v0.2.23 beyond single runs (measured: section 4b, dev ledger T-1982 / T-1983; the 5-rep final with gates is still pending); the ECAP gates on `positives` itself (they ran on the consolidated build `1d6c0aeec`).
 
 ## 6. Build, run, test
 
