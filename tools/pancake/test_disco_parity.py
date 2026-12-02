@@ -37,12 +37,12 @@ def random_rounds(n, seed=3):
 
 
 def run_engine(rounds, tmp):
-    gxx = shutil.which("g++")
+    gxx = shutil.which("g++") or shutil.which("clang++")   # (group E3: clang++ too: the PC has the ROCm one)
     if gxx is None:
         pytest.skip("no g++")
     exe = tmp / "disco_parity_driver"
-    cmd = [gxx, "-std=c++20", "-O1", f"-I{ROOT / 'include'}", str(HERE / "disco_parity_driver.cpp")] + \
-          [str(ROOT / "src" / s) for s in SOURCES] + ["-o", str(exe)]
+    cmd = [gxx, "-std=c++20", "-O1", f"-I{ROOT / 'engine' / 'include'}", str(HERE / "disco_parity_driver.cpp")] + \
+          [str(ROOT / "engine" / "src" / s) for s in SOURCES] + ["-o", str(exe)]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
     text = "".join(f"{r['T']} {r['a']} {r['pos']} {r['match']} | {' '.join(str(p) for p in r['probs'])} | "
                    f"{' '.join(str(m) for m in r['miss'])}\n" for r in rounds)
