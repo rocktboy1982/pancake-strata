@@ -65872,6 +65872,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_WINDOW_SPLIT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 23311,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "program",
+   "note": "pancake diagnostic, default off, no output change: =1 (or =N, N > 1 = records kept per request, default cap 8192) prints one `strata window split:` line per serial decode round at the request's end (engine/include/strata/core/window_split.hpp): ms of the round by part (head, presync, adapt wait, pre, run = GPU-reach wait + per-layer host + stage + rest, commit, draft, adapt join, tail), taken from steady_clock stamps and the verifier's own host counters only: no GPU event, no synchronisation, no launch, so the GPU timeline is not moved; read with tools/pancake/window_split.py; serial rounds only (--pipeline-windows rounds are not recorded); complements STRATA_DECODE_TIMING (per-request averages); unit test window_split_test; not measured on a GPU yet",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_WINDOW_SYNC",
    "backends": [
     "sycl"

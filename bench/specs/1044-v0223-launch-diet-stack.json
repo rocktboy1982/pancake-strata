@@ -1,0 +1,356 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "DECODE LAUNCH DIET ON THE STACK (decode review 2026-12-02, owner 'yes do both', PC session, NOT RUN). Measured on the stack (1022 plus-all: STRATA_VERIFY_ECAP=0, STRATA_VERIFY_ECAP_MIN_ROWS=5, STRATA_ADAPT_SWAPS_AUTO=1, STRATA_PROMPT_TAIL=1, STRATA_PROMPT_TAIL_W=64, STRATA_ADAPT_KMISS=2,4, STRATA_DF2_GEMM_NCOLS=1; args --adapt-every 1 --adapt-swaps 32) the GPU is busy about 52% of the wall (stock 55%): about 790 launches per token, about 27% of the wall idle between census segments (median 1.38 ms), gaps under 5 us dominate the counts. This screen tests the exact switches that cut launches or host round trips and were never measured on this base (v0.2.23 + dev, RX 7900 XT gfx1100); T-009 / T-378 measured them on the old Strata-rdna3 line only. Every arm except base / base-late carries the full stack env; STRATA_DECODE_TIMING=1 rides in every arm as in 1040 (diagnostics only, per-request average split). ARMS: plus-stack = reference; plus-stack-diet-all = COMBINE_CPU + WAIT_FUSE + ROUTE_PUBLISH + MMVF_EXACT78 + RDNA_MMVQ_WAVE=3 together; plus-stack-combine-cpu = STRATA_COMBINE_CPU=1 (CPU rows read from the mapped buffer in the combine: no copy_rows_from_mapped / moe_hit_add launches, the shared gate rides in the router GEMV); plus-stack-wait-route = STRATA_WAIT_FUSE=1 + STRATA_ROUTE_PUBLISH=1 WITHOUT combine (the plan wait + copy in one launch; router top-10 + doorbell publish in one launch); plus-stack-trio = COMBINE_CPU + WAIT_FUSE + ROUTE_PUBLISH (the fast-hip preset's trio, where WAIT_FUSE also folds the CPU-share wait into the fused combine: read the three single / pair arms against this one); plus-stack-preread = STRATA_POOL_PREREAD=1 (CONTROL for the next arm, its own lever: parked workers read the lookahead's predicted CPU experts, exact, never measured: it competes with H2D copies for DRAM, which the bandwidth kit measured at 33-43% slower each); plus-stack-lookahead-gpu = PREREAD + STRATA_LOOKAHEAD_GPU=1 (the next-layer router runs in the verify window on the GPU, the CPU thread only reads the picks; ADDS about 2 launches per layer to the window and removes the CPU thread's router GEMVs; judge it against plus-stack-preread, NOT plus-stack; it acts only while the router lookahead runs, which on the arena tier needs STRATA_POOL_PREREAD=1 because the arena source warms() only then); plus-stack-mmvf78-wave = STRATA_MMVF_EXACT78=1 + STRATA_RDNA_MMVQ_WAVE=3; plus-stack-rows0 / plus-stack-rows0-mmvf78 (second stage only) = STRATA_MMVF_ROWS=0 (the gfx11 default is 1) and with EXACT78: EXACT78 only changes the multi-row BF16 kernel that STRATA_MMVF_ROWS=1 replaces for matrices of 64+ rows (the 512-row router), so under the default it acts on small matrices at most; rows0 is the control for rows0-mmvf78 and is expected to LOSE against plus-stack (the rows kernels are the default for a reason): the pair only shows what EXACT78 is worth when the multi kernel is the one used. EXACT: all six are bitwise by construction (T-009, T-378, T-557; MMVQ_WAVE has the rdna_wave_parity ctest; COMBINE_CPU / WAIT_FUSE / ROUTE_PUBLISH have no parity ctest: their proof is the text check). Text of every diet arm must equal the text of plus-stack (same stack, deterministic decode): a difference means a member is not exact, stop and bisect. PRECONDITIONS (read from engine/src/core/verify.cpp): COMBINE_CPU, WAIT_FUSE and ROUTE_PUBLISH act in verify windows of 2..8 rows on the host-plan path (CPU experts), K = 10; each is refused (with a log line 'is not taken with ...') under STRATA_VERIFY_DEVICE_HITS or STRATA_PCIE_BALANCE, and COMBINE_CPU / ROUTE_PUBLISH also, silently, under STRATA_VERIFY_DEFER_CPU; none of these is set here; ROUTE_PUBLISH also needs STRATA_ROUTE_PRIOR, a resident margin, STRATA_DOORBELL_STORE, STRATA_WINDOW_TRACE all unset (they are). PROOF: COMBINE_CPU, WAIT_FUSE, ROUTE_PUBLISH and MMVF_EXACT78 print NOTHING when they act (only a refusal prints), so their arms carry no proof line for the member; check the engine log of the arm for the refusal strings 'STRATA_COMBINE_CPU is not taken', 'STRATA_WAIT_FUSE is not taken', 'STRATA_ROUTE_PUBLISH is not taken' (absent = not refused). The speed difference against plus-stack is the only evidence they ran. RDNA_MMVQ_WAVE prints 'STRATA_RDNA_MMVQ_WAVE=3: one wave per row' at its first use; no line = no decode GEMV reached the wave kernel (inert here: with HIP_FAST_DEC=1 the RDNA kernels take most shapes, the wave kernel serves only Q4_K / Q5_K at 1..3 columns, Q3_K, Q2_0 and small 32-value shapes). READ: each arm vs plus-stack on the same case (not vs base), fast-regime rows only, drift by base / base-late and plus-stack / plus-stack-late; expected gain 0 to 8% for diet-all (honest guess: the launches are cheap on RDNA3 with graph launch, never measured here), each single switch under 3%; a loss on lookahead-gpu is plausible. Run on the current build-mrg (env-mrg.sh): all six switches exist in origin/dev engine/src, so this screen needs no new build.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "longdec32k",
+  "longdec64k",
+  "edit"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-diet-all": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_RDNA_MMVQ_WAVE=3: one wave per row"
+  ],
+  "plus-stack-combine-cpu": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-wait-route": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-trio": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-preread": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "routing-aware prefetch on"
+  ],
+  "plus-stack-lookahead-gpu": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "routing-aware prefetch on",
+   "STRATA_LOOKAHEAD_GPU=1\\): the verify window routes layer l \\+ 1"
+  ],
+  "plus-stack-mmvf78-wave": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_RDNA_MMVQ_WAVE=3: one wave per row"
+  ],
+  "plus-stack-rows0": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-rows0-mmvf78": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "plus-stack-diet-all",
+   "metric": "pct",
+   "lo": 0.0,
+   "hi": 8.0,
+   "why": "never measured on this base; T-009 fusions were worth about 3% on the old line"
+  },
+  {
+   "arm": "plus-stack-combine-cpu",
+   "metric": "pct",
+   "lo": -1.0,
+   "hi": 4.0
+  },
+  {
+   "arm": "plus-stack-wait-route",
+   "metric": "pct",
+   "lo": -1.0,
+   "hi": 3.0
+  },
+  {
+   "arm": "plus-stack-trio",
+   "metric": "pct",
+   "lo": 0.0,
+   "hi": 6.0
+  },
+  {
+   "arm": "plus-stack-lookahead-gpu",
+   "metric": "pct",
+   "lo": -6.0,
+   "hi": 3.0,
+   "why": "adds launches, and PREREAD competes for DRAM; judge against plus-stack-preread"
+  },
+  {
+   "arm": "plus-stack-mmvf78-wave",
+   "metric": "pct",
+   "lo": -1.0,
+   "hi": 1.0,
+   "why": "EXACT78 inert under MMVF_ROWS=1 for 64+ rows, wave kernel serves few shapes"
+  }
+ ],
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that member: not a result for it (arms without a proof line for a silent switch: the speed against plus-stack is the only evidence)",
+  "plus-stack (the reference) below base on any case: the stack itself regressed on this build, fix that before reading any other arm",
+  "a diet arm whose text differs from plus-stack on any case: that member is not exact, stop and bisect before reading its speed"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-stack": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "plus-stack-diet-all": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_COMBINE_CPU": "1",
+    "STRATA_WAIT_FUSE": "1",
+    "STRATA_ROUTE_PUBLISH": "1",
+    "STRATA_MMVF_EXACT78": "1",
+    "STRATA_RDNA_MMVQ_WAVE": "3"
+   }
+  },
+  "plus-stack-combine-cpu": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_COMBINE_CPU": "1"
+   }
+  },
+  "plus-stack-wait-route": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_WAIT_FUSE": "1",
+    "STRATA_ROUTE_PUBLISH": "1"
+   }
+  },
+  "plus-stack-trio": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_COMBINE_CPU": "1",
+    "STRATA_WAIT_FUSE": "1",
+    "STRATA_ROUTE_PUBLISH": "1"
+   }
+  },
+  "plus-stack-preread": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_POOL_PREREAD": "1"
+   }
+  },
+  "plus-stack-lookahead-gpu": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_POOL_PREREAD": "1",
+    "STRATA_LOOKAHEAD_GPU": "1"
+   }
+  },
+  "plus-stack-mmvf78-wave": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_MMVF_EXACT78": "1",
+    "STRATA_RDNA_MMVQ_WAVE": "3"
+   }
+  },
+  "plus-stack-rows0": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_MMVF_ROWS": "0"
+   }
+  },
+  "plus-stack-rows0-mmvf78": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_MMVF_ROWS": "0",
+    "STRATA_MMVF_EXACT78": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-stack-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  }
+ }
+}

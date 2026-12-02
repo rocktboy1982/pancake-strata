@@ -1,0 +1,108 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "DECODE TIMELINE INSTRUMENT RUN (decode review 2026-12-02, PC session, NOT RUN). The stack (1022 plus-all: STRATA_VERIFY_ECAP=0, STRATA_VERIFY_ECAP_MIN_ROWS=5, STRATA_ADAPT_SWAPS_AUTO=1, STRATA_PROMPT_TAIL=1, STRATA_PROMPT_TAIL_W=64, STRATA_ADAPT_KMISS=2,4, STRATA_DF2_GEMM_NCOLS=1; args --adapt-every 1 --adapt-swaps 32) with STRATA_WINDOW_SPLIT=1 (new, default-off, host steady_clock stamps only, no GPU call: engine/include/strata/core/window_split.hpp) prints one 'strata window split:' line per serial decode round at each request's end; tools/pancake/window_split.py turns the engine logs into ms per round by part (median / p90 / mean), so the host share of the idle between GPU windows can be named. plus-stack (no instrument) is the reference: plus-stack-wsplit must equal it within drift on every case (the instrument adds no GPU synchronisation, so a gap means a bug in the instrument, not a result); plus-stack-wsplit-late is the drift arm. Needs the build that contains the instrument (stage mrgmake4, then env-mrg.sh). The speeds of this spec are not a screen of anything else; read the engine logs with window_split.py --by-request (requests appear in the order of the cases: warmup, base, then per arm short and longdec32k).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-stack-wsplit": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata window split: \\d+ windows kept"
+  ],
+  "plus-stack-wsplit-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata window split: \\d+ windows kept"
+  ]
+ },
+ "stop": [
+  "a wsplit arm whose proof line count is 0 is INERT: the build does not contain the instrument (mrgmake4 not done)",
+  "plus-stack-wsplit below plus-stack on any case beyond drift (plus-stack-late vs plus-stack): the instrument costs time, stop and look before trusting the split"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-stack": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "plus-stack-wsplit": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_WINDOW_SPLIT": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-stack-wsplit-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_WINDOW_SPLIT": "1"
+   }
+  }
+ }
+}
