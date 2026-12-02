@@ -1,7 +1,7 @@
 # updated-strata: measured enhancements from pancake-strata, on top of Strata v0.2.16
 
 This branch (`updated-strata`) is the upstream release `v0.2.16` of [Niko1221/Strata](https://github.com/Niko1221/Strata) plus a small
-set of changes taken from the fork [pancake-strata](https://github.com/rocktboy1982/pancake-strata) (work line `port/rdna3-decode`).
+set of changes taken from the fork [pancake-strata](https://github.com/rocktboy1982/pancake-strata) (work line `dev` since 2026-12-02; the old line `port/rdna3-decode` is kept as tag `archive/port/rdna3-decode-2026-12-01`).
 It is written as the description of a pull request back to upstream. Every performance number below is copied from the fork's
 test ledger (`TEST_LEDGER.md`, ids `T-nnn`) and names the hardware it was measured on. A number without a ledger id is not in this file.
 Every ported switch is default off and its unset path is v0.2.16's code. The switches of sections 2.8 to 2.13 are the adopted core of the

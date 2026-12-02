@@ -8,18 +8,20 @@ Tags: author numbers are on the author's hardware, not ours; "exact" = bit-ident
 
 ## Status by track (2026-12-01, branch `dev-prep`; refreshed when the coordinator asks; ids are ledger rows)
 
+**Words (owner, 2026-12-02):** 'untested' means untested on OUR box: the idea may be published or measured by its author, but only a row of ours in TEST_LEDGER.md is a result. A switch is PORTED when its code is on branch `dev` (default off), NOT PORTED when the code stays on an archive tag or old branch (reason given), EXCLUDED when we hold a non-positive result or an owner decision, BLOCKED when a missing machinery piece stops the port, and NO CODE when it is an idea only. Box verdicts of 2026-12-02 are read on FAST-regime rows only (MOD_PLAN.md 'Box regime note').
+
 "coded" = default-off code exists on the named branch; "screened" = a box run exists. Branches: `consol` = `port/v0223-consolidated`, `leads` = `port/v0223-leads` (and `-coder*`), `speed`, `prefill`, `cpukern`, `survey` = `port/v0223-engines-survey`.
 
 | track | item | branch | coded | screened | verdict | ledger |
 |---|---|---|---|---|---|---|
 | DFlash2 #1 | prompt-lookup / suffix candidates beside DFlash2 (existing `--lookup-max-t`, `--suffix-draft`) | speed | existing switches | spec 521 written, trimmed copy 521t; run stopped | not a result | T-1758 |
 | DFlash2 #2 | window length and cutoff sweep (`--spec`, `--spec-min-p`, `--draft-conf`) | speed | existing knobs | spec 520 stopped, trimmed copy 520t | not a result; plateau in old rows | T-1758 |
-| DFlash2 #3 | `STRATA_SPEC_ADAPT` (online draft cutoff controller) | speed | yes, default off | no | host test PASS, engine UNRUN | T-1757 |
-| DFlash2 #4 | `STRATA_DF2_GEMM_NCOLS`, `STRATA_DF2_RING_F16`, `STRATA_DF2_TOPK_REG`, `STRATA_DF2_SELQ_REUSE` | speed | yes, default off | no | bitwise parity PASS on the PC; fp16 ring and register top-k not faster on sm_75; gfx1100 timing pending | T-1761, T-1762, T-1901 |
-| DFlash2 #5 | hybrid MTP-prefixed DFlash2 | speed | no (offline acceptance tool only) | no | not coded | T-1759 |
+| DFlash2 #3 | `STRATA_SPEC_ADAPT` (online draft cutoff controller) | speed | yes, default off | no | BOX RUN 2026-12-02: NO GAIN (edit -1.7%, short +9.8% +-160, longdec32k -3.9%); code stays on `dev` until the owner reviews | T-1757, T-1932 |
+| DFlash2 #4 | `STRATA_DF2_GEMM_NCOLS`, `STRATA_DF2_RING_F16`, `STRATA_DF2_TOPK_REG`, `STRATA_DF2_SELQ_REUSE` | speed | yes, default off | no | BOX RUN 2026-12-02: GEMM_NCOLS LOW (edit +0.9%, longdec32k +0.4%, inside drift); RING_F16 NO GAIN on fast rows (edit -1.6%, longdec32k -6.2%; the harness +12..+23% was a slow-base artifact); TOPK_REG and SELQ_REUSE not run | T-1761, T-1762, T-1901, T-1935, T-1936, T-1937 |
+| DFlash2 #5 | hybrid MTP-prefixed DFlash2 | speed | no (offline acceptance tool only) | yes (MTP prefix 1 arm of spec 524b) | BOX RUN 2026-12-02: NO GAIN (fast rows edit -3%, longdec32k -0.8%) | T-1759, T-1938 |
 | DFlash2 S1 | draft vocabulary on DFlash2 | consol | yes (existing option + `draft_vocab_en_code.bin`) | MTP drafter only | positive on MTP, none on DFlash2 | T-1720, T-1722 |
-| DFlash2 S2 | swap budget clock (`STRATA_SWAP_BUDGET_CLOCK`) | speed | yes, default off | no | host test PASS, engine UNRUN | T-1756 |
-| prefill | `STRATA_PREFILL_RESTORE`, `STRATA_HIPBLASLT_WARN_MISSING` / `_WARM`, `STRATA_STARTUP_WARM` | prefill | yes, default off | no | host tests PASS, gemm.cu compile open | T-1902 |
+| DFlash2 S2 | swap budget clock (`STRATA_SWAP_BUDGET_CLOCK`) | speed | yes, default off | no | BOX RUN 2026-12-02: exact tail-auto edit +8.6% +-3.2, long64k -0.8%, longdec32k -2.5%; tail-auto-clock fast edit +7.0%; small exact gain, no clean confirm: FINAL candidate | T-1756, T-1933, T-1934 |
+| prefill | `STRATA_PREFILL_RESTORE`, `STRATA_HIPBLASLT_WARN_MISSING` / `_WARM`, `STRATA_STARTUP_WARM` | prefill | yes, default off | no | host tests PASS; BOX RUN 2026-12-02: PREFILL_RESTORE=2 MIXED (short +3.2%, long64k -3.9%, long100k +3.4%), dropped; the gemm.cu compile failed once on a literal newline and passed after 92a238419 | T-1902, T-1925, T-1939 |
 | prefill | `STRATA_HIPBLASLT_HEURISTIC` (last-bit differences possible) | prefill | yes | no | NOT MEASURED | T-1770 |
 | prefill | `STRATA_HIP_VOPD`, `STRATA_HIP_EXTRA_FLAGS` build options | leads, prefill | yes | no | host tests PASS | T-1771 |
 | prefill | history of the cold prompt rate (old build 13 % faster per token at 32K-64K) | - | no | read-only | INFO | T-1903 |
@@ -2492,3 +2494,27 @@ Design notes for the ported ones, so the test is read right:
 - STRATA_TIER_REWARM here uses the decode counts (plus the PROMPT_TAIL seed when that is on); the old line's STRATA_ADAPT_PROMPT fold is not in this tree. Its cap is bounded by `--adapt-swaps` and 192 (the exchange buffers' reservation).
 - STRATA_DISPATCH_SERVED is a diagnostic: the test is the proof (the "served" map), not a speed number.
 - STRATA_PREFILL_TYPING and STRATA_CLASS_PROFILE_* are read in Python (`terminal/serve`), not by the engine, so they have no settings-register entry (the register lists engine reads); their parents' notes name them.
+
+## Status of the leads touched by the integration and the 2026-12-02 box runs (owner order: integrate every coded lead into `dev`; ledger T-1925 .. T-1942; per-name rows in the fragments under `bench/results/2026-12-02-untested-consolidation/fragments/`; 'untested' = untested on our box)
+
+| lead | status | branch + commit | verdict / ledger |
+|---|---|---|---|
+| `STRATA_VERIFY_ECAP` lowered gate (`=0`, `_MIN_ROWS=5`) | PORTED (on `dev` and `positives`) | `dev` | box 2026-12-02 PROMOTE: edit +45%, longdec32k +5.9%, short +8.3% (T-1927); gates T-1889 / T-1896 PASS |
+| expert deferral on top of ECAP | PORTED (on `dev`) | `dev` | NO GAIN on top of ECAP, alone flat (T-1927) |
+| `STRATA_PLE_EARLY`, cache-1g | PORTED (on `dev`) | `dev` | NO GAIN (T-1928 .. T-1931; replay +17.1% / +6.9% worse) |
+| `STRATA_SPEC_ADAPT`, `STRATA_DF2_RING_F16`, `STRATA_DF2_GEMM_NCOLS`, hybrid MTP prefix 1 | PORTED (on `dev`) | `dev` | NO GAIN / LOW (T-1932, T-1935 .. T-1938) |
+| `STRATA_SWAP_BUDGET_CLOCK` tail-auto | PORTED (on `dev`) | `dev` | small exact gain, FINAL candidate (T-1933, T-1934) |
+| `STRATA_PREFILL_RESTORE=2`, KTUNE top-k | PORTED (on `dev`) | `dev` | MIXED / below the 3% lossy bar: drop (T-1939, T-1940) |
+| `STRATA_PF_SWIGLU_Q8`, `STRATA_PREFILL_SWIGLU_QUANT`, `STRATA_MMQ_LINEAR` | NOT PORTED, BLOCKED (owner: MMQ kernels left out) | old line 1259de198, 824abfd30; tag `v0.2.15` has MMQ | upstream removed MMQ in v0.2.16 (commit 3e26b4e15); T-630 never ran PF_SWIGLU_Q8, MMQ_LINEAR n=1 -43% / -12% prompt, no verdict |
+| strata-poly hooks `STRATA_CPU_STATS`, `STRATA_SWAP_HALF`, `STRATA_ROUTE_TRACE` | EXCLUDED (owner: `strata-poly` stays out; not applicable) | old `src/poly` (53d9b0925, CUDA only) | T-376, T-786, T-787, T-794, T-867 |
+| `STRATA_HIP_LDS_SYNC` | EXCLUDED (code reverted at the merge) | old line 4e57ced97 | T-815 DROP -18.8% |
+| HotRod stand-in family (`STRATA_STANDIN_*`, `ROUTE_BUDGET*`, `FRAGILE_RECHECK`) | EXCLUDED (family CLOSED) | old line 90f76ffb1 | T-901, T-961 (gate 210 REJECT) |
+| `STRATA_SER`, `_SER_POOL`, `_SER_LAYERS` | EXCLUDED (ported then removed) | old line f58f8f16e, 9ee4699f6 | flat T-628, T-633, T-901 |
+| `STRATA_GR_RDNA_Q8`, `STRATA_GR_RDNA_A8`, `STRATA_GR_INJ_UP`, `STRATA_RDNA_KQ_MAXCOLS` | PORTED at owner order despite weak verdicts | `dev-port-h` 328330e2e, c24afc1dd (merged into `dev`) | INCONCLUSIVE / WEAK / NO DIFFERENCE (T-378, T-699); GPU parity ctests not run |
+| `STRATA_Q36_EXPERTS_USED`, `STRATA_Q36_FA`, `STRATA_Q36_ATT_GROUPED`, `STRATA_Q36_PROMPT_SWAPS` | PORTED | `dev-port-b3` 5976196cb, `dev-port-c` fccb6f288 | positive on the old line (T-615, T-906); lossy at FP16 / K<top, gates pending: NOT yet positive on our current box |
+| `STRATA_BANDIT` family, `STRATA_BANDIT_CORRECT`, `STRATA_THINK_PROBE`, `STRATA_TURN_MARGINS`, `STRATA_SHADOW_MISS_W`, `STRATA_POOL_PREREAD`, rumination machinery | PORTED (group j: the three missing pieces) | `dev-port-j` d4c442a2a | untested, never run on a GPU |
+| `STRATA_MISS_SKIP_W`, `_MISS_SKIP_CUM`, `STRATA_MOBILE`, `STRATA_LOOKAHEAD_SKIP_DROPPED` | EXCLUDED (the sink is on `dev` if the owner orders a call-site port) | old line 44ed206b0 | T-808 DROP -20..-40% |
+| `STRATA_MTP_IN_VERIFY` | PARTIAL (device kernel only) | `dev-port-b2` 9861e8419 | wiring BLOCKED: DEVICE_ACCEPT, MTP_ONE_GRAPH, draft_launch absent; T-1503 |
+| `STRATA_CONV_DISK_ONLY`, `STRATA_CONV_DISK_WANTS`, `STRATA_DISK_NO_DRAFT` | NOT PORTED, BLOCKED | old line fc6a6265d | needs ConversationDiskTier + streamed spill; host rule only |
+| `STRATA_PF_AHEAD` (+ `_DEPTH`), `STRATA_PF_COPY_BATCH` engine side | NOT PORTED (stager `pf_issue` large; T-608 / T-846 no gain) | old line d39a3b2b3, 484fcdb77 | rule header + host test on `dev`; stage only once a stager exists |
+| `NetworkPancake` research docs | EXCLUDED (three-docs rule); branch deleted, tag kept | tag `archive/NetworkPancake-2026-12-02` (093e1528c) | moved out to `C:\Users\iancu\NetworkPancake\` |
