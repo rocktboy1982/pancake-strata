@@ -1,0 +1,70 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-screens, NOT RUN)
+#
+# BOX SCREEN PLAN of the new coded flags of origin/dev (AGENTS.md rule 14: the box screens them on the merged dev build; only positive + gated ones are promoted).
+# Build: build-mrg (the box worktree of the merged dev build) through env-mrg.sh. Preset of every spec: configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json
+# (Qwen3.8-Flash-Next IQ2_XS, --spec 4 --mtp, --kv int8, 7900 XT). Specs: bench/specs/980 .. 1000 (written 2026-12-02, spec_lint clean, JSON parses).
+# Install: copy this file's lines into the box stages.txt (after the CORE stages, before FINAL); the specs come with the dev checkout (tar xmf, mtimes reset).
+# Forms: `screen NAME SPEC` runs the whole spec (retest design base, plus, base-m1, plus-r, base-late); `screen1 NAME SPEC CASES ARMS` runs base + the listed
+# plus arms on the listed cases (base-late added by the harness); `replay NAME SPEC --arms LIST` runs replay_turns.py (multi-turn, not abtest).
+# Judge FAST-regime rows only (base cold 32K prefill >= 1780 p/s), base drift judged, proof line first (a plus arm without its proof line is INERT, not a result).
+#
+# STAGE            SPEC   SWITCHES (exact arm value)                                                          EXACT/LOSSY            GATE NEED / NOTE
+# m980             980    STRATA_QSA_SPLIT_GRID=168 (T-1910)                                                 exact (bitwise)        none; needs a clean 2-run win over base-m1 (retest)
+# m981             981    STRATA_DECODE_ORDER_SMALL=1 (T-1911); STRATA_DECODE_COPY_BATCH=1 (T-1912)          exact                  none; COPY_BATCH needs a ROCm 10.2 build, no 'hipMemcpyBatchAsync' proof line = INERT
+# m982             982    STRATA_VERIFY_SHARED_SCAN=1 (T-1913)                                               exact (bitwise)        none
+# m440c            440c   STRATA_CACHE_DIVERGE=1024 (T-1914) against base and against STRATA_MSG_CKPT_TAIL=4096   exact (placement)  none; replay, judge reused / read tokens, park ms, ttft of reusing requests
+# m983 / m983n     983    STRATA_HIPBLASLT_WARMUP=1 +_WARMUP_MAX_MIB=512; TABLE_NEAREST=1 (table-auto = control)   exact              none; ROCm 10.2 build; m983n renames the 100401 table away for the stage (restored after)
+# m984             984    STRATA_HIPBLASLT_HEURISTIC_COUNT=8 (+ TABLE=off, HEURISTIC=1; control without COUNT)   LOSSY (last bits)  quality_gate.py AND task_gate.py on the plus arm; ROCm 10.2 build
+# m985             985    STRATA_CLASS_POLICY=1 and =2 (+CLASS_PROFILE_PATH); STRATA_PARK_NOFILL=1; STRATA_PARK_BOUNCE=1   exact (placement / same bytes)   none; replay with --conversation-cache-mib 256 + PARK_TRACE=1; class arms INERT if no family reaches 5 samples
+# m986             986    STRATA_SNAP_STATE_F16_DISK=1 (LOSSY); STRATA_SESSION_STREAMED=1; STRATA_SESSION_TWO_PASS=1   F16 disk lossy, session exact   quality_gate.py AND task_gate.py on plus-snap-state-f16-disk; replay, disk tier via --conversation-cache-mib 256
+# m987             987    STRATA_SWAP_BUDGET_RESIDENCY=1 (+_GATE=0.8); STRATA_TIER_REWARM=1 (alone, + PROMPT_TAIL=1)   exact (placement)   none
+# m988             988    STRATA_ADAPT_DIRECT_SWAP=1 + VICTIM_UNUSED=1; STRATA_ADAPT_SPEC_COPY=1; STRATA_ADAPT_IDLE_COPY=1 (+_KB=1024, ADAPT_OVERLAP=1); STRATA_HIP_VRAM_ELASTIC=1 + --vram-elastic   exact   none
+# m989             989    STRATA_VERIFY_ECAP_ROWS (rows3, rows5), _MINP=0.5, STRATA_WINDOW_POLICY=4,1,1      LOSSY                  quality_gate.py AND task_gate.py (rule 11); values from specs 139 / 141
+# m990             990    STRATA_GDN_WMMA_PREFILL=1; STRATA_NW_COLSKIP=1; STRATA_HC_GATED16=1                 GDN_WMMA lossy, others bitwise   quality gate on gdn-wmma only; prompt tok/s is the metric
+# m991             991    STRATA_ATTN_WMMA=1 (control), +_ROWS=4; STRATA_ATTN_VWIN=1, +_ROWS=4               WMMA not bitwise; VWIN bitwise   quality_gate.py on a WMMA winner
+# m992             992    STRATA_ATTN_QMAJOR=1; STRATA_BFLA_DENSE=1; STRATA_HEAD_WIDE=1; STRATA_FETCH_BLOCKS=96   exact                none; HEAD_WIDE INERT unless the head is Q6_K; BFLA acts from 32768 tokens
+# m993             993    STRATA_IQ_SIGN_FAST=1; STRATA_ROUTE_FAST=1; STRATA_WAIT_COPY256=1; STRATA_POOL_PREREAD=1   exact             none
+# m994             994    STRATA_EXP_MODE=9 (+STRATA_EXP9_DOWN=42:10); STRATA_EXP_MODE=10                     exact (host-proved)    none; the down arms act only if the daily down type is Q2_0 (42)
+# m995             995    STRATA_GR_RDNA_Q8=1; +GR_RDNA_A8=1; +GR_INJ_UP=1 +GR_FUSED=1; STRATA_RDNA_KQ_MAXCOLS=16   Q8 / A8 lossy; KQ exact   quality_gate.py AND task_gate.py on the Q8 / A8 arms
+# m996             996    STRATA_PLE_WARM=1 (with --ple-io mmap; control = mmap alone)                        exact                  none
+# m997             997    STRATA_CKPT_STRIDE=4096 / 2048; STRATA_FREE_SETTLE_MS=250 (control: park-vram)       exact (placement)      none; cost side only (single shot), reuse side is m985
+# m998             998    STRATA_MISS_BUDGET=0.05 / 0.10                                                      LOSSY                  quality_gate.py AND task_gate.py; family cost 20-40% in T-808, expect a loss
+# m999             999    STRATA_VERIFY_DEFER_CPU=1 (control) + STRATA_IC_WARM_MB=32 + STRATA_IC_WARM_DEFER=1 / 2   LOSSY (rides on deferral)   LOW priority (deferral adds nothing on top of ECAP, T-1927)
+# m1000            1000   STRATA_DISPATCH_SERVED=1 (+ ABTEST_DISPATCH_REPORT=1)                               exact (counters)       diagnostic: the 'served' map in the dispatch report is the result
+#
+# NOT SCREENED HERE (reason):
+#  - STRATA_Q36_EXPERTS_USED / Q36_PROMPT_SWAPS / Q36_FA_HEAVY_FIRST / Q36_SPEC_SAMPLE: q36 engine only, the daily model is Qwen3.8-Flash-Next (not q36): no arm can act.
+#  - STRATA_Q2_FAST (CPU kernels, Q2_0 model): the daily model is IQ2_XS: no arm can act.
+#  - STRATA_EVENT_WAIT: acts only with --draft auto; the daily preset uses --spec / --mtp: inert. STRATA_GDN_SNAP_IN_CHUNK: reserved, nothing plans in-chunk snapshots: inert.
+#  - STRATA_HIPBLASLT_TABLE_STRICT: exits 1 by design when the table is missing, not a speed arm (host test hipblaslt_policy_test).
+#  - STRATA_PREFILL_TYPING (T-1920): UX switch, needs the server started with STRATA_PREFILL_TYPING=1 --prompt-cache 3 and `python tools/pancake/prefill_typing_bench.py --port 8080 --sizes 4k,8k,16k --out typing.json` (its own harness, not abtest); commented stage m1001 below.
+#  - Needs a companion artefact built on the box first: STRATA_HEAD_SHORTLIST (table from tools/pancake/head_cluster.py, spec 130 recipe), STRATA_LOOKAHEAD_WEIGHTS / _B / _TAU (tools/pancake/fit_lookahead.py from a STRATA_PRED_DUMP run), STRATA_DISCO (+ SPEC_CUM; weights from tools/pancake/disco_fit.py), STRATA_DOMAIN_PROFILES (tools/pancake/learn_domain_profiles.py), STRATA_DRAFT_UFAC (u1..u16 from a draft_costs trace, tool not on dev), STRATA_TIER_MISS_FILE (MISS_BUDGET table), STRATA_SHADOW_MISS / _W (a shadow GGUF pack).
+#  - Own harness (server loop, not an abtest case): STRATA_BANDIT family and BANDIT_CORRECT (mixed session, epoch_bandit_serve_test is the PC proof), STRATA_THINK_PROBE, STRATA_TURN_MARGINS, rumination config keys, STRATA_CONTEXT_DEDUP (lossy, agent contexts with repeated blocks), STRATA_ADMIT_CACHE_AWARE (needs --batch), STRATA_KNOB_TRIAL / STRATA_MCP_* / STRATA_KEEP_REASONING / STRATA_PARK_DIVERGENCE_LOG / STRATA_REQUEST_CAPTURE / STRATA_WINDOW_TRACE_NORMS / STRATA_PRED_DUMP / STRATA_ENV_DUMP / STRATA_IOMMU_CHECK (recorders, diagnostics and serve features: functional tests, no speed screen), STRATA_PSI_SHED (acts only under memory pressure), STRATA_CAPTURE_BEAT / STRATA_WINDOW_EVICT_LONG (fork fixes), STRATA_LOOKAHEAD_CTRL (measurement only), STRATA_TUNE (control line).
+#  - BUILD MACROS (need their own build with -DCMAKE_HIP_FLAGS=..., not env arms): STRATA_PF_MOE_XLDS, STRATA_HIP_GLOBAL_WEIGHTS (+ GBLOB / HIP_RAW_BUFFER_WEIGHTS), STRATA_ATTN_LAZY_RESCALE=4 / LAZY_NOSKIP, STRATA_LDS_ONLY_BARRIER, STRATA_BAR.
+#  - Rule header / host test only, no call site: STRATA_PF_COPY_BATCH, STRATA_PF_AHEAD, CONV_DISK_ONLY, PERSIST_LAYER, KV_GROW_RING, ATTN_MERGE_FOLD, PF_IU4, MTP_IN_VERIFY (kernel only), SESSION_KEEP_ROOT. STRATA_PREFILL_STANDIN: needs STRATA_ROUTE_RESIDENT(+_RANKS) (a lossy stand-in family closed by gate 210 / T-961). STRATA_MMVQ_WAVE_ROWS: acts only in a wave64 (gfx906) build. STRATA_ADAPT_SPEC_COPY is covered by m988.
+#
+# Stage lines (each runs on build-mrg through env-mrg.sh):
+m980|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen m980 980-v0223-recover-qsa-split-grid
+m981|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen m981 981-v0223-recover-decode-hooks
+m982|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen m982 982-v0223-recover-verify-shared-scan
+m440c|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && replay m440c 440c-v0223-g7-cache-park-replay-rerun --arms base,plus-cache-diverge-1024,plus-msg-ckpt-tail-4096,base-m1,base-late
+m987|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m987 987-v0223-tier-residency-rewarm edit,longdec32k,long3k plus-swap-budget-residency,plus-swap-budget-residency-gate08,plus-tier-rewarm,plus-tier-rewarm-prompt-tail
+m985|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && replay m985 985-v0223-cache-policy-replay --arms base,plus-class-policy-1,plus-class-policy-2,base-m1,plus-park-nofill,plus-park-bounce,base-late
+m989|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m989 989-v0223-ecap-v2-window-policy edit,longdec32k plus-ecap-rows3,plus-ecap-rows5,plus-ecap-minp05,plus-window-policy
+m993|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m993 993-v0223-decode-kernels-misc short,edit plus-iq-sign-fast,plus-route-fast,plus-wait-copy256,plus-pool-preread
+m991|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m991 991-v0223-decode-attn-wmma-vwin edit,longdec32k,longdec64k plus-attn-wmma,plus-attn-wmma-rows4,plus-attn-vwin,plus-attn-vwin-rows4
+m992|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m992 992-v0223-decode-attn-misc edit,longdec32k,longdec64k plus-attn-qmajor,plus-bfla-dense,plus-head-wide,plus-fetch-blocks-96
+m983|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m983 983-v0223-hipblaslt-warmup-nearest long3k,long32k plus-hipblaslt-warmup,plus-hipblaslt-table-auto
+m983n|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mv terminal/tools/hip/gfx1100-hipblaslt-100401.txt terminal/tools/hip/gfx1100-hipblaslt-100401.txt.m983away; screen1 m983n 983-v0223-hipblaslt-warmup-nearest long3k,long32k plus-hipblaslt-table-auto,plus-hipblaslt-table-nearest; mv terminal/tools/hip/gfx1100-hipblaslt-100401.txt.m983away terminal/tools/hip/gfx1100-hipblaslt-100401.txt
+m990|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m990 990-v0223-prompt-kernels long3k,long32k plus-gdn-wmma-prefill,plus-nw-colskip,plus-hc-gated16
+m995|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m995 995-v0223-gr-rdna-q8-a8-kqcols short,edit plus-gr-rdna-q8,plus-gr-rdna-q8-a8,plus-gr-rdna-q8-a8-injup-fused,plus-rdna-kq-maxcols-16
+m988|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m988 988-v0223-tier-copy-paths edit,longdec32k,long3k plus-direct-swap,plus-spec-copy,plus-idle-copy,plus-hip-vram-elastic
+m986|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && replay m986 986-v0223-snap-disk-session-replay --arms base,plus-snap-state-f16-disk,plus-session-streamed,plus-session-two-pass,base-m1
+m984|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m984 984-v0223-hipblaslt-heuristic-count long3k,long32k plus-hipblaslt-heuristic,plus-hipblaslt-heuristic-count8
+m994|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m994 994-v0223-exp-mode-9-10 short,edit plus-exp-mode-9,plus-exp-mode-9-down,plus-exp-mode-10
+m996|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m996 996-v0223-ple-warm-mmap short,long3k,long32k plus-ple-mmap,plus-ple-mmap-warm
+m997|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m997 997-v0223-ckpt-stride-park-settle short,edit,long3k plus-ckpt-stride-4096,plus-ckpt-stride-2048,plus-park-vram,plus-park-vram-settle
+m998|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m998 998-v0223-miss-budget edit,longdec32k plus-miss-budget-05,plus-miss-budget-10
+m1000|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && export ABTEST_DISPATCH_REPORT=1; screen1 m1000 1000-v0223-dispatch-served-census short,long3k plus-dispatch-served
+m999|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 m999 999-v0223-ic-warm-defer edit,longdec32k plus-defer,plus-defer-warm32-d1,plus-defer-warm32-d2
+# m1001|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && <start the engine with STRATA_PREFILL_TYPING=1 --prompt-cache 3, then> $ABTEST_PYTHON tools/pancake/prefill_typing_bench.py --port 8080 --sizes 4k,8k,16k --out $D/results/m1001-typing.json   (own harness; enable only with a server wrapper)

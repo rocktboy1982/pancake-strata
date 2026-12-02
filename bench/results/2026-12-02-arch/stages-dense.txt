@@ -1,0 +1,32 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-dense, NOT RUN)
+#
+# DENSE f16 GEMM VARIANTS (pfg::kernel_bk64, 21.1% of a cold 64K read, about 74 TFLOPS of the 103 TFLOPS paper peak of the 7900 XT at 2.4 GHz).
+# Every variant is a default-off switch and BIT-IDENTICAL to the default (same WMMAs per accumulator in the same k order); the unset path is the same machine code as before
+# (kernel_bk64 digest unchanged on ROCm 6.2 and 10.2).  Install: the files come with the dev checkout (tar xmf, mtimes reset); build-mrg must be rebuilt at the dev head that
+# contains this branch (real configure + ctest rule), the stages read the scripts from $D/mrgwt/bench/results/2026-12-02-arch/ and the spec from $D/mrgwt/bench/specs/.
+#
+# ORDER (box idle for every stage; a screen stage needs the quiet gate, the others 5 min):
+#   1. dense-ctest   ctest of hip_prefill_wmma_gemm_parity on build-mrg: the default pf gemm against a double-precision reference, then every variant (SCHED=3, NTSTORE=1/2, XSWZ=1,
+#                    SCHED=1+XSWZ=1, SCHED=1+NTSTORE=1/2+XSWZ=1, TILESEL=1, all+TILESEL) against the default by memcmp of the whole Y buffer (6 shapes, padded X stride, ldy % 4 != 0 and N % 4 != 0
+#                    edges, beta 0 and 1).  Answers: are the variants exact?  A failure stops everything below (never ship an inexact variant).  ~1 min.
+#   2. dense-kres    kres.sh on the dense kernels of build-mrg (ROCm 10.0 tools) and, if build-102 exists, build-102: VGPR / scratch / LDS of every pfg::kernel_bk64_v instance.  Answers: does the
+#                    box compiler keep the variants spill-free (the PC compile says: ROCm 10.2 yes; ROCm 6.2 spills for every variant except SCHED=3)?  A variant with scratch > 0 is not a result.  ~1 min.
+#   3. dense-bench   pf_gemm_bench (CMake target hip_pf_gemm_bench) at the 65K prompt's shapes: TFLOPS per shape and variant (median of 30 launches), memcmp against the default (--check), the shader
+#                    clock sampled during every variant (--sclk: the pp_dpm_sclk level; the SMU's current_gfxclk goes to results/dense-bench.clock via gpu_clock_log.sh).  Answers: what is the
+#                    kernel's TFLOPS at its sustained clock (is the 74 TFLOPS the clock or the schedule?), and which variant moves it, per shape (the tile-selector shape is 21667:2560:6144).  ~3-5 min.
+#                    To run by hand: $B --shapes 21667:6144:2560,21667:2560:6144 --variants 0.0.0.0,3.0.0.0 --reps 50 --check --sclk
+#   4. dense-s1..s3  spec 1062 (long64k, base + two plus arms + base-late each, protocol rule 2: a base start after every 2 arms): s1 plus-sched (STRATA_PF_SCHED=3), plus-ntstore (STRATA_PF_NTSTORE=1);
+#                    s2 plus-ntstore-lds (NTSTORE=2), plus-xswz (XSWZ=1); s3 plus-tilesel (TILESEL=1), plus-all-variants (SCHED=1 + NTSTORE=1 + XSWZ=1).  ~25 min each (4 engine starts + 64K reads).
+#                    Answers: does the variant move the cold 64K prompt tok/s?  HONEST EXPECTATION: 0..3% of the read per variant.  The dense kernel is 21% of the read; the three speedups the review can
+#                    argue for (hide ds_read latency with priority / interleave: 0..4% of the kernel; stores through LDS: 0..2%; LDS swizzle: it removes 6 KB of LDS, no conflict was found in the
+#                    padded layout, so about 0) are at most 1% of the read each; the tile selector can only touch chunk 21667 N 2560 (1589 ms of 23,423 ms kernel time in the profile, tail wave 96.4%)
+#                    so at most 3.6% x 6.8% = 0.25% of the read.  The kernel is probably already 70..80% of what the card sustains at its 257 W cap.  XSWZ and the all-variants arm carry a LOSS risk:
+#                    the compiler sinks their global loads behind the WMMAs (pinning them spills), so the next tile's data is waited for at the barrier.  A flat result is the expected one and is a result.
+#
+# Stage lines:
+dense-ctest|5|. $D/env-mrg.sh && cd $D/build-mrg && /home/linuxbrew/.linuxbrew/bin/ctest -R '^hip_prefill_wmma_gemm_parity$' --output-on-failure --timeout 600 > $D/results/dense-ctest.txt 2>&1; rc=$?; tail -4 $D/results/dense-ctest.txt; [ $rc -eq 0 ] && grep -q 'pf gemm variants' $D/results/dense-ctest.txt
+dense-kres|1|. $D/env-mrg.sh && sh $D/mrgwt/bench/results/2026-12-02-arch/kres.sh > $D/results/dense-kres.log 2>&1; grep -h 'kernel_bk64\|kernel_bk64_v' $D/results/kres/mrg.tsv $D/results/kres/102.tsv >> $D/results/dense-kres.log 2>/dev/null; cat $D/results/dense-kres.log | tail -20; true
+dense-bench|5|. $D/env-mrg.sh && B=$(find $D/build-mrg -name hip_pf_gemm_bench -type f | head -1) && [ -n "$B" ] && mkdir -p $D/results && sh $D/mrgwt/bench/results/2026-12-02-arch/gpu_clock_log.sh start $D/results/dense-bench.clock 0.2 && $B --check --sclk --reps 30 > $D/results/dense-bench.txt 2>&1; rc=$?; sh $D/mrgwt/bench/results/2026-12-02-arch/gpu_clock_log.sh stop $D/results/dense-bench.clock; sh $D/mrgwt/bench/results/2026-12-02-arch/gpu_clock_log.sh summary $D/results/dense-bench.clock > $D/results/dense-bench.clock.summary 2>&1; tail -40 $D/results/dense-bench.txt; [ $rc -eq 0 ]
+dense-s1|1|. $D/env-mrg.sh && export ABTEST_DISPATCH_REPORT=1 && screen1 dense-s1 1062-v0223-dense-variants-mrg long64k plus-sched,plus-ntstore,base-late
+dense-s2|1|. $D/env-mrg.sh && export ABTEST_DISPATCH_REPORT=1 && screen1 dense-s2 1062-v0223-dense-variants-mrg long64k plus-ntstore-lds,plus-xswz,base-late
+dense-s3|1|. $D/env-mrg.sh && export ABTEST_DISPATCH_REPORT=1 && screen1 dense-s3 1062-v0223-dense-variants-mrg long64k plus-tilesel,plus-all-variants,base-late
