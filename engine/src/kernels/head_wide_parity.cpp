@@ -122,8 +122,11 @@ int main(int argc, char** argv) {
         }
     }
     // ---- sample_tokens_staged (STRATA_HEAD_SAMPLE) against sample_tokens: the same token for the same parameters,
-    // read from device memory instead of baked; a staged greedy request leaves `out` alone
+    // read from device memory instead of baked; a staged greedy request leaves `out` alone.  STRATA_HEAD_SAMPLE is not
+    // ported (its screen was DROP, T-626), so this section builds only where sample_tokens_staged exists
+    // (-DSTRATA_HAVE_SAMPLE_STAGED).
     long long scases = 0, sbad = 0;
+#if defined(STRATA_HAVE_SAMPLE_STAGED)
     {
         const int NV = big;
         SamplerParams* dp; void* sscr;
@@ -174,6 +177,7 @@ int main(int argc, char** argv) {
             }
         }
     }
+#endif
     std::printf("head_parity: staged sampler %lld cases, %lld mismatches\n", scases, sbad);
     bad += sbad;
     head_wide_set_grid(0);
