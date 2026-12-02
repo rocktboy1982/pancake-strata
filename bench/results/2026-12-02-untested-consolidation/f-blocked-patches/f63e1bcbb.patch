@@ -1,0 +1,245 @@
+From f63e1bcbb44e493847515aa164865a67691f2c45 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 04:28:39 +0200
+Subject: [PATCH] [Engine] FK-27 fork-point checkpoints and trailing reminder:
+ STRATA_CACHE_FORK_POINT, STRATA_TRAILING_REMINDER (opt-in)
+
+The rest of the FK-27 cache bundle (PARK_REWIND_MAX was ported before):
+- fork-point (eddoursul/Lamina ab808b133e): STRATA_CACHE_FORK_POINT=1 adds two
+  checkpointed cuts to the prompt read - where this prompt leaves the previous
+  request's, and 4 tokens before the last message's <|im_end|> - each over 256
+  tokens past the resume point (fork_checkpoint_points in message_boundary.hpp,
+  cases in message_boundary_test).  Same checkpoint budget and retention; not on
+  a layer split, with ckpt=0 or with pictures.  Exact (a checkpoint is a copy).
+- trailing reminder (Ben1078 8b90ab8077): STRATA_TRAILING_REMINDER=1 moves a
+  reminder-only final user message (<system-reminder> blocks only) into the
+  trailing system turn --tail-role-token checkpoints in front of, so the
+  conversation part is reused.  Upstream has it on by default; here opt-in.
+  The prompt text changes place (lossy in the strict sense: the model sees the
+  reminder as a system turn).  serve/test_trailing_reminder.py.
+- borrow before the newest checkpoint (Lamina 83f40aee62): already here,
+  ConversationCache::borrows (conversation_cache.hpp), no change.
+
+Unset: byte-identical (no cut added, no prompt kept, render_prompt unchanged).
+LEADS.md FK-27.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/strata/program/message_boundary.hpp | 27 ++++++++++++++
+ serve/server.py                             | 41 ++++++++++++++++++++-
+ src/core/conversation_disk_env.def          |  1 +
+ src/program/generate.cpp                    | 25 ++++++++++++-
+ src/program/message_boundary_test.cpp       | 33 +++++++++++++++++
+ 5 files changed, 123 insertions(+), 4 deletions(-)
+
+diff --git a/include/strata/program/message_boundary.hpp b/include/strata/program/message_boundary.hpp
+index a2b16fed8..b7db2b2f8 100644
+--- a/include/strata/program/message_boundary.hpp
++++ b/include/strata/program/message_boundary.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <algorithm>
++#include <array>
+ #include <cstddef>
+ #include <cstdint>
+ #include <vector>
+@@ -18,6 +19,32 @@ inline int64_t message_checkpoint_boundary(const std::vector<int64_t>& ids, int6
+     return -1;
+ }
+ 
++/// STRATA_CACHE_FORK_POINT (opt-in; LEADS.md FK-27 "fork-point", eddoursul/Lamina ab808b133e): two more checkpoints
++/// where agents' prompts part.  Agents send one long prefix again and again with a different tail (a classifier's, a
++/// coder's, a critic's question after the same context; a transcript growing inside one user message), and none of the
++/// usual cuts falls there.  [0] (fork): where this prompt leaves the previous request's `prev` - the next request
++/// sharing that prefix resumes there; [1] (message end): 4 tokens before the last <|im_end|> (`im_end`) below the
++/// reply's turn `turn_at` (or the prompt's end when there is none) - a transcript appended to inside one message parts
++/// there on the very next request, the margin covering a seam that tokenizes differently once text follows it.  Each
++/// lies more than `min_gap` tokens past `resume` and before the prompt's last token; -1 for none.  The two differ.
++inline std::array<int64_t, 2> fork_checkpoint_points(const std::vector<int64_t>& prev, const std::vector<int64_t>& ids,
++        int64_t resume, int64_t turn_at, int64_t im_end, int64_t min_gap = 256) {
++    std::array<int64_t, 2> out = {-1, -1};
++    const int64_t n = (int64_t) ids.size();
++    if (n < 2 || resume < 0) return out;
++    const int64_t lim = std::min<int64_t>((int64_t) prev.size(), n - 1);
++    int64_t d = 0;
++    while (d < lim && prev[std::size_t(d)] == ids[std::size_t(d)]) ++d;
++    if (d > resume + min_gap && d < n - 1 && d != turn_at) out[0] = d;
++    if (im_end >= 0)
++        for (int64_t i = (turn_at > 0 && turn_at < n ? turn_at : n - 1) - 1; i > resume; --i)
++            if (ids[std::size_t(i)] == im_end) {
++                if (i - 4 > resume + min_gap && i - 4 != out[0]) out[1] = i - 4;
++                break;
++            }
++    return out;
++}
++
+ /// MOD_PLAN 16 (STRATA_CACHE_TOOL_BOUNDARY): which of the server's `marks=` positions (a Qwen prompt's tool-call and
+ /// tool-result boundaries, serve/server.py qwen_tool_marks) this request reads to and checkpoints.  A mark counts only
+ /// inside the part read now (read_from < m < n - 1) and only where it pays: it must save at least `min_gain` tokens over
+diff --git a/serve/server.py b/serve/server.py
+index 99828ef75..85147f5d4 100644
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -229,6 +229,29 @@ EFFORT_TEXT = {"low": "Reasoning effort is set to low. Keep your thinking brief
+                "xhigh": "Reasoning effort is set to xhigh. Please think carefully through the task, validate key "
+                         "assumptions, consider plausible alternatives, and prioritize correctness, consistency, and "
+                         "clarity in the final answer."}
++
++
++def _trailing_reminder(messages):
++    """STRATA_TRAILING_REMINDER=1 (opt-in; LEADS.md FK-27 "trailing reminder", Ben1078 8b90ab8077): the text of a final
++    user message that holds nothing but <system-reminder> blocks (None otherwise, and always None when unset).  Some
++    agent clients (Qwen Code) append such a transient message to every request and drop it on the next one;
++    render_prompt then moves it into the trailing system turn that --tail-role-token checkpoints in front of, so the
++    conversation part is reused.  The reminder's text stays in the prompt, in a system turn before the answer."""
++    if os.environ.get("STRATA_TRAILING_REMINDER", "0") != "1" or not isinstance(messages, list) or len(messages) < 3:
++        return None
++    last = messages[-1]
++    if not isinstance(last, dict) or last.get("role") != "user":
++        return None
++    c = last.get("content")
++    if isinstance(c, list) and all(isinstance(x, dict) and x.get("type") == "text" for x in c):
++        c = "".join(x.get("text") or "" for x in c)
++    if not isinstance(c, str) or "<system-reminder>" not in c:
++        return None
++    if re.sub(r"<system-reminder>[\s\S]*?</system-reminder>", "", c).strip():
++        return None
++    return c.strip()
++
++
+ VISION_START = "<|vision_start|>"
+ # #606: a reply that repeats one token this many times in a row is ended there ("length"): a model in a loop, or a
+ # broken state that answers one token forever (an issue saw 36,689 tokens of "!"). The config's "repeat_stop_tokens"
+@@ -6415,7 +6438,13 @@ class Service:
+         empty thinking block).  The engine (--tail-role-token) checkpoints in front of that turn."""
+         effort = kwargs.get("reasoning_effort")
+         off = kwargs.get("enable_thinking") is False
+-        if not self.effort_end or (not off and effort in (None, "", "xhigh", "high")):
++        # STRATA_TRAILING_REMINDER=1 (opt-in; Ben1078 8b90ab8077): a reminder-only LAST user message goes into the
++        # trailing system turn instead, so the engine checkpoints the conversation in front of it.  Unset: None here,
++        # and everything below runs as before.
++        reminder = _trailing_reminder(messages) if self.effort_end else None
++        if reminder is not None:
++            messages = messages[:-1]
++        if not self.effort_end or (reminder is None and not off and effort in (None, "", "xhigh", "high")):
+             return self.template.render(messages, tools=tools, **kwargs)
+         base = {k: v for k, v in kwargs.items() if k not in ("reasoning_effort", "enable_thinking")}
+         history = self.template.render(messages, tools=tools, add_generation_prompt=False, **base)
+@@ -6423,7 +6452,15 @@ class Service:
+         mine = self.template.render(messages, tools=tools, add_generation_prompt=False, **kwargs)
+         if not full.startswith(mine):                  # a template this cannot take apart: rendered as asked
+             return full
+-        tail = "" if off else EFFORT_TURN.format(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
++        if reminder is None:
++            tail = "" if off else EFFORT_TURN.format(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
++            return history + tail + full[len(mine):]
++        texts = [reminder]
++        if not off and effort not in (None, "", "xhigh", "high"):
++            texts.append(EFFORT_TEXT.get(effort, EFFORT_TEXT["medium"]))
++        tail = EFFORT_TURN.format("\n\n".join(texts))
++        if not texts[1:] and not off:
++            history = mine                             # default effort: the history exactly as a default request renders
+         return history + tail + full[len(mine):]
+ 
+     def encode_prompt(self, messages, tools, kwargs, store: bool = True) -> list[int]:
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 2d8963477..a1e8da831 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -380,6 +380,7 @@ STRATA_ENV("STRATA_BATCH_MTP", Speed, "drafting/stop policy: the tokens change,
+ STRATA_ENV("STRATA_BATCH_MTP_SERIAL", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_BATCH_SELF_COMMIT", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_BATCH_YIELD_CHUNKS", Speed, "multi-GPU / batch / layer-split planning (the disk tier needs one GPU and no --batch)")
++STRATA_ENV("STRATA_CACHE_FORK_POINT", Speed, "LEADS.md FK-27 fork-point (Lamina ab808b133e): two more prompt checkpoints; cache/park policy, same state")
+ STRATA_ENV("STRATA_CACHE_MESSAGE_BOUNDARY", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_CACHE_TOOL_BOUNDARY", Speed, "cache/threads/park policy")
+ STRATA_ENV("STRATA_CACHE_TOOL_BOUNDARY_GAP", Speed, "cache/threads/park policy")
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index 0f533fd64..cedf368eb 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -20664,9 +20664,30 @@ int main(int argc, char** argv) {
+                                                                 std::min<int64_t>(tool_marks_max, o.prompt_cache - 3));
+             }
+             auto is_tool_at = [&](int64_t p) { return std::find(tool_at.begin(), tool_at.end(), p) != tool_at.end(); };
++            // STRATA_CACHE_FORK_POINT=1 (opt-in; LEADS.md FK-27 "fork-point", eddoursul/Lamina ab808b133e): two more
++            // checkpointed cuts where agents' prompts part - where this prompt leaves the previous request's, and 4 tokens
++            // before the last message's <|im_end|> (fork_checkpoint_points) - each over 256 tokens past `resume`.  Same
++            // budget and retention as the other checkpoints; not on a layer split, not with ckpt=0 or pictures.  Exact:
++            // a checkpoint is a copy of the state.  Unset: no cut is added and no prompt is kept.
++            static const bool fork_points_on = [] {
++                const char* e = std::getenv("STRATA_CACHE_FORK_POINT");
++                return e != nullptr && std::atoi(e) != 0;
++            }();
++            static std::vector<int64_t> fork_prev;   // the previous request's prompt
++            std::array<int64_t, 2> fork_at = {-1, -1};
++            if (fork_points_on && req_imgs.empty()) {
++                if (req_ckpt && !multi_gpu && o.prompt_cache >= 3 && o.turn_token >= 0)
++                    fork_at = strata::program::fork_checkpoint_points(fork_prev, ids, resume, last_turn, 248046);
++                fork_prev.assign(ids.begin(), ids.end());
++                if (trace && (fork_at[0] >= 0 || fork_at[1] >= 0))
++                    std::fprintf(stderr, "strata serve: fork-point checkpoints (STRATA_CACHE_FORK_POINT): fork %lld, message "
++                                         "end %lld\n", (long long) fork_at[0], (long long) fork_at[1]);
++            }
++            auto is_fork_at = [&](int64_t p) { return p >= 0 && (p == fork_at[0] || p == fork_at[1]); };
+             std::vector<int64_t> cuts = {reread_to, root_at, message_at, turn_at, n - 1};
+-            if (pin_at >= 0 || !tool_at.empty()) {
++            if (pin_at >= 0 || !tool_at.empty() || fork_at[0] >= 0 || fork_at[1] >= 0) {
+                 if (pin_at >= 0) cuts.push_back(pin_at);
++                for (int64_t f : fork_at) if (f >= 0) cuts.push_back(f);
+                 cuts.insert(cuts.end(), tool_at.begin(), tool_at.end());
+                 std::sort(cuts.begin(), cuts.end());   // the skipped -1s first, n - 1 still last
+             }
+@@ -20759,7 +20780,7 @@ int main(int argc, char** argv) {
+                     break;
+                 }
+                 at = to;
+-                if ((to == turn_at || to == root_at || to == message_at || to == pin_at || is_tool_at(to)) &&
++                if ((to == turn_at || to == root_at || to == message_at || to == pin_at || is_tool_at(to) || is_fork_at(to)) &&
+                     !checkpoint_at(to, nullptr, to == message_at && to != turn_at && to != root_at && to != pin_at)) {   // the tail kind leaves first
+                     if (!ckpt_why.empty() || !checkpoint_failure_is_survivable()) {   // #3350: only an unwell GPU ends the request
+                         std::printf("ERR saving a conversation checkpoint failed%s\n", ckpt_why.c_str());
+diff --git a/src/program/message_boundary_test.cpp b/src/program/message_boundary_test.cpp
+index 7523e8bfa..71049ca15 100644
+--- a/src/program/message_boundary_test.cpp
++++ b/src/program/message_boundary_test.cpp
+@@ -48,5 +48,38 @@ int main() {
+             !same(tool_checkpoint_marks({6000}, 0, 30000, {6000}, 0, 0, 2), {}))                      // already held
+             return 1;
+     }
++    {   // STRATA_CACHE_FORK_POINT (LEADS.md FK-27, Lamina ab808b133e): fork_checkpoint_points
++        using strata::program::fork_checkpoint_points;
++        using A = std::array<int64_t, 2>;
++        constexpr int64_t im_end = 248046;
++        auto same = [&](const A& got, const A& want) { ++checks; return got == want; };
++        // a 6,100-token shared context, then two different questions: [im_end \n im_start] user ... im_end \n im_start(turn)
++        auto prompt = [&](int64_t tail_tok) {
++            std::vector<int64_t> v(6100, 5);
++            v.push_back(im_end); v.push_back(10); v.push_back(token);   // the context's message ends at 6100
++            for (int i = 0; i < 40; ++i) v.push_back(tail_tok);        // the question
++            v.push_back(im_end); v.push_back(10); v.push_back(token); v.push_back(77);   // the reply's turn header
++            return v;
++        };
++        const auto a = prompt(31), b = prompt(32);
++        const int64_t turn_b = (int64_t) b.size() - 2, end_b = turn_b - 2;   // the turn token, the question's im_end
++        // the second question parts from the first at 6103 (the first question token); the message end 4 before its im_end
++        if (!same(fork_checkpoint_points(a, b, 0, turn_b, im_end), A{6103, end_b - 4}) ||
++            // a resume past the fork (by min_gap): no fork point
++            !same(fork_checkpoint_points(a, b, 6000, turn_b, im_end), A{-1, -1}) ||
++            // no previous prompt: the message end alone
++            !same(fork_checkpoint_points({}, b, 0, turn_b, im_end), A{-1, end_b - 4}) ||
++            // the same prompt again: it does not part before its last token
++            !same(fork_checkpoint_points(b, b, 0, turn_b, im_end), A{-1, end_b - 4}) ||
++            // no im_end token known: the fork alone
++            !same(fork_checkpoint_points(a, b, 0, turn_b, -1), A{6103, -1}) ||
++            // a smaller gap rule still needs the point past resume
++            !same(fork_checkpoint_points(a, b, 6102, turn_b, im_end, 0), A{6103, end_b - 4}) ||
++            !same(fork_checkpoint_points(a, b, 6103, turn_b, im_end, 0), A{-1, end_b - 4}) ||
++            // no turn given: searched below the prompt's end
++            !same(fork_checkpoint_points(a, b, 0, -1, im_end), A{6103, end_b - 4}) ||
++            !same(fork_checkpoint_points(a, {}, 0, -1, im_end), A{-1, -1}))
++            return 1;
++    }
+     std::printf("message_boundary_test OK (%d checks)\n", checks);
+ }
