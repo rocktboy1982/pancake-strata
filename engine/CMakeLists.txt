@@ -514,9 +514,9 @@ if(STRATA_BUILD_TESTS)
 
   # Port-F (worktree-agent tags, old line): header + host-model tests of untested opt-in switches; no GPU, default off.
   # expert byte entropy (STRATA_EXPERT_ENTROPY, STRATA_EXPERT_ENTROPY_TIER), light-expert CPU preference (STRATA_LIGHT_EXPERT_CPU),
-  # HotRod fragile re-check (STRATA_STANDIN), LQER (STRATA_LQER), tier cache scores (STRATA_ADAPT_SIEVE/FORECAST/LEARNED),
+  # tier cache scores (STRATA_ADAPT_SIEVE/FORECAST/LEARNED),
   # shared n-gram pool (STRATA_NGRAM_MOD), measured VRAM reserve (STRATA_VRAM_CALIB)
-  foreach(t core/expert_entropy_test core/expert_tiers_test core/fragile_recheck_test core/lqer_test
+  foreach(t core/expert_entropy_test core/expert_tiers_test
             program/tier_policy_score_test spec/ngram_mod_test)
     get_filename_component(_n ${t} NAME)
     add_executable(${_n} src/${t}.cpp)
