@@ -1,0 +1,7 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-arch.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-up24, NOT RUN)
+#
+# UPSTREAM 0.2.24 FLAG TUNING (owner order 2026-12-02): spec 1100 = the tuned stack plus one 0.2.24 / unscreened flag at a time, a pair, and all compatible ones, on the port build (build-p24).
+# D (set by the stage runner, as for tune24) = /home/dan/clone-of-d/pancake-box/leads-test.  INSTALL FIRST (the stage line copies the spec from $D/specs-extra/): put bench/specs/1100-v24-upstream-flags-combo.json into $D/specs-extra/ (scp / tar xmf, mtimes reset); the stage fails at the cp if it is missing.
+# Needs: $D/env-p24.sh, $D/p24wt (the port/v0224 checkout), $D/build-p24 built.  Queue it AFTER tune24 / cmp24 (it reuses build-p24 and the same box state).  About 1.7-1.9 h.
+#
+up24|1|. $D/env-p24.sh && cp $D/specs-extra/1100-v24-upstream-flags-combo.json $D/p24wt/bench/specs/ && screen up24 1100-v24-upstream-flags-combo
