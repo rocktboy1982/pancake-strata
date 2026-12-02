@@ -1,0 +1,296 @@
+From 0edd0cdc4742f3ba5d1cefa3cfe6404ba92fd941 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Mon, 16 Nov 2026 00:20:04 +0200
+Subject: [PATCH] [Engine] Item 17 device accept (MOD_PLAN 6 item 17 part 17):
+ STRATA_DEVICE_ACCEPT (opt-in)
+
+The decode loops arm a window whose accept is the plain greedy prefix rule (not merged,
+no grammar guard, no forced continuation; the HIP serve stop bound is mirrored on the
+device). run() then queues device_accept_commit (writes Verifier::commit's record into
+the mapped commit words) and the commit graph right behind the window on the same
+stream, so the commit starts when the window ends; commit() only checks that the
+caller's n_keep matches the device's and refuses a mismatch. Single stage, T > 1,
+greedy head only. Parity: device_accept_parity (20000 windows vs the host rule +
+serve_stop_bound, mapped buffers as in the engine).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                            |  6 ++++
+ include/strata/core/verify.hpp            | 25 +++++++++++++
+ include/strata/kernels/verify_kernels.hpp | 12 +++++++
+ metal/src/engine/stubs.cpp                |  1 +
+ src/core/conversation_disk_env.def        |  1 +
+ src/core/verify.cpp                       | 44 +++++++++++++++++++++++
+ src/kernels/cuda/verify_kernels.cu        | 41 +++++++++++++++++++++
+ src/program/generate.cpp                  | 16 +++++++++
+ 8 files changed, 146 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b4c1998c1..4f25d7fc7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1851,6 +1851,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+   target_link_libraries(spec_verify_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+   add_test(NAME spec_verify_parity COMMAND spec_verify_parity)
+   set_tests_properties(spec_verify_parity PROPERTIES ENVIRONMENT "STRATA_OLD_SAMPLER=0;STRATA_SAMPLER_ONE_BLOCK=0")
++  # MOD_PLAN.md section 6 item 17 part 17 (STRATA_DEVICE_ACCEPT): the device accept + commit record vs the host rule
++  add_executable(device_accept_parity src/kernels/device_accept_parity.cpp)
++  target_include_directories(device_accept_parity PRIVATE ${_strata_gpu_include_directories})
++  target_link_libraries(device_accept_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
++  add_test(NAME device_accept_parity COMMAND device_accept_parity)
++  set_tests_properties(device_accept_parity PROPERTIES SKIP_RETURN_CODE 77)
+   # the explicit mu / NULL verifier of the gated proposal (STRATA_SPEC_PROB=1, pick gate) against a CPU oracle
+   add_executable(spec_proposal_parity src/kernels/spec_proposal_parity.cpp)
+   target_include_directories(spec_proposal_parity PRIVATE ${_strata_gpu_include_directories})
+diff --git a/include/strata/core/verify.hpp b/include/strata/core/verify.hpp
+index 6950143b3..c47faeb73 100644
+--- a/include/strata/core/verify.hpp
++++ b/include/strata/core/verify.hpp
+@@ -34,6 +34,7 @@
+ 
+ #include <cuda_runtime.h>
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <chrono>
+ #include <functional>
+@@ -264,6 +265,25 @@ public:
+     /// Keep the first `n_keep` (1..T) tokens of the last window; advances `ss.ple_prev` by them.
+     bool commit(int n_keep, std::string& err);
+ 
++    /// MOD_PLAN.md section 6 item 17, part 17: STRATA_DEVICE_ACCEPT=1 (opt-in, exact while the caller's accept is the
++    /// plain greedy prefix rule).  The caller arms the NEXT run() only when it will commit exactly
++    /// `1 + the leading drafts equal to the head's picks` (greedy, no merged prompt window, no grammar / follow / stop
++    /// bound).  run() then launches the accept kernel and the commit graph right behind the window on the same stream (no
++    /// host round trip between them), and commit() only checks that the host's n_keep matches what the device kept (an
++    /// error otherwise: the state already holds the device's rows).  Single-stage verifiers, T > 1, greedy head only;
++    /// otherwise the arm is dropped and the window commits as before.  `stop_bound`: the caller applies serve_stop_bound
++    /// (at most `remaining` rows, none after an EOS pick; at most 4 EOS ids, else no arm).
++    void arm_device_accept(bool stop_bound, int64_t remaining, const int64_t* eos, int n_eos) {
++        if (stop_bound && (n_eos > 4 || n_eos < 0)) return;
++        da_bound_ = strata::kernels::DeviceAcceptBound{};
++        da_bound_.on = stop_bound ? 1 : 0;
++        da_bound_.remaining = (int) std::max<int64_t>(-1, std::min<int64_t>(remaining, 1 << 30));
++        da_bound_.n_eos = stop_bound ? n_eos : 0;
++        for (int k = 0; k < da_bound_.n_eos; ++k) da_bound_.eos[k] = (int32_t) eos[k];
++        da_armed_ = true;
++    }
++    static bool device_accept_env();
++
+     // ================================ SEVERAL SEQUENCES IN ONE WINDOW ================================
+     //
+     // A batch window holds S INDEPENDENT sequences, one token each: row s is slot s, at slot s's own position,
+@@ -817,6 +837,11 @@ private:
+     // MOD_PLAN.md section 6 item 17 part 18 STRATA_HEAD_ARGMAX_FUSED (opt-in): one 64-bit pick key per window row, folded
+     // by the head format's GEMV (head_fmt.hpp); null off
+     unsigned long long* head_am_keys_ = nullptr;
++    // MOD_PLAN.md section 6 item 17 part 17 STRATA_DEVICE_ACCEPT: armed by the caller for the next run(); set by run()
++    // when the window's commit graph already ran behind it (commit() then only checks n_keep)
++    bool da_armed_ = false;
++    bool da_committed_ = false;
++    strata::kernels::DeviceAcceptBound da_bound_{};
+     // STRATA_VERIFY_DEFER_CPU_BELOW=<w> (with =1 or =check; 0.1 when unset, 0 when w >= 1): the pool computes the CPU
+     // rows whose routing weight is >= w first and raises h_pflag_; post(l) of a deferred layer waits for that and
+     // combines those rows, the lighter ones join late.  Not with STRATA_VERIFY_DEVICE_PLAN.
+diff --git a/include/strata/kernels/verify_kernels.hpp b/include/strata/kernels/verify_kernels.hpp
+index 2d88f894f..b33883656 100644
+--- a/include/strata/kernels/verify_kernels.hpp
++++ b/include/strata/kernels/verify_kernels.hpp
+@@ -224,6 +224,18 @@ void mtp_select(const float* R_src, int64_t R_stride, const int32_t* ids, const
+ /// --pipeline-windows, the drafter's chain teacher forced: `*tok = force[j]` when force[j] >= 0 (`force` is mapped
+ /// host memory, read when the kernel runs), else `*tok` is left as it is.
+ void force_token(int32_t* tok, const int32_t* force, int j, void* stream);
++/// STRATA_DEVICE_ACCEPT (MOD_PLAN.md section 6 item 17, part 17): the greedy accept a = the leading drafts with
++/// tok[j + 1] == out[j] (j < T - 1), keep = a + 1, then (bound.on) serve_stop_bound's limit: at most `remaining` rows and
++/// none after the first EOS pick among them (at least 1); commit[0] = keep, commit[1] = keep - 1, commit[2 + t] = pos0 + t
++/// for t < keep, -1 for the rest of max_t - Verifier::commit's record.  `out` and `commit` may be mapped host memory.
++struct DeviceAcceptBound {
++    int on = 0;
++    int remaining = 0;
++    int n_eos = 0;
++    int32_t eos[4] = {-1, -1, -1, -1};
++};
++void device_accept_commit(const int32_t* tok, const int32_t* out, int T, int pos0, int max_t, const DeviceAcceptBound& bound,
++                          int32_t* commit, void* stream);
+ /// Row *row_dev of a, b and c (a_n, b_n, c_n floats a row) copied to their row 0 (the draft layer's rest runs on
+ /// row 0).  Graph-capturable: the row is read on the device.
+ void copy_row_to_first(const int32_t* row_dev, float* a, int64_t a_n, float* b, int64_t b_n, float* c, int64_t c_n,
+diff --git a/metal/src/engine/stubs.cpp b/metal/src/engine/stubs.cpp
+index eb219fc23..8ae5ae996 100644
+--- a/metal/src/engine/stubs.cpp
++++ b/metal/src/engine/stubs.cpp
+@@ -192,6 +192,7 @@ namespace strata::kernels { void embedding_gather_dev(const uint8_t * p0, const
+ namespace strata::kernels { void f32_to_bf16_bulk(const float * p0, uint16_t * p1, int64_t p2, void * p3) { strata::metal_engine::missing("strata::kernels::f32_to_bf16_bulk"); } }
+ namespace strata::kernels { void fetch_blobs(const unsigned long long * p0, const int32_t * p1, uint8_t * p2, int64_t p3, int p4, void * p5, const unsigned long long * p6) { strata::metal_engine::missing("strata::kernels::fetch_blobs"); } }
+ namespace strata::kernels { void force_token(int32_t * p0, const int32_t * p1, int p2, void * p3) { strata::metal_engine::missing("strata::kernels::force_token"); } }
++namespace strata::kernels { void device_accept_commit(const int32_t * p0, const int32_t * p1, int p2, int p3, int p4, const DeviceAcceptBound & pb, int32_t * p5, void * p6) { strata::metal_engine::missing("strata::kernels::device_accept_commit"); } }
+ namespace strata::kernels { void fused_gdn_ab(const float * p0, const uint16_t * p1, const uint16_t * p2, const float * p3, const float * p4, float * p5, float * p6, int p7, int p8, void * p9) { strata::metal_engine::missing("strata::kernels::fused_gdn_ab"); } }
+ namespace strata::kernels { void fused_gdn_conv_l2(float * p0, const float * p1, const float * p2, float * p3, int p4, int p5, float p6, void * p7) { strata::metal_engine::missing("strata::kernels::fused_gdn_conv_l2"); } }
+ namespace strata::kernels { void fused_gdn_step_norm(float * p0, const float * p1, const float * p2, const float * p3, const float * p4, const float * p5, const float * p6, const float * p7, float p8, float * p9, int p10, int p11, void * p12) { strata::metal_engine::missing("strata::kernels::fused_gdn_step_norm"); } }
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index bf8c8807e..3b7664284 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -382,6 +382,7 @@ STRATA_ENV("STRATA_DEC_BATCH", Speed, "bitwise: documented (docs/README/code com
+ STRATA_ENV("STRATA_DENSE_F32", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DEQUANT_SIDE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_DEQUANT_WIDE", Speed, "bitwise: documented (docs/README/code comment/parity test)")
++STRATA_ENV("STRATA_DEVICE_ACCEPT", Speed, "MOD_PLAN.md section 6 item 17 part 17: the greedy accept + commit graph queued behind the window; the same commit record (device_accept_parity), commit() refuses a mismatch")
+ STRATA_ENV("STRATA_DEVICE_SPIN", Speed, "graph/stream/doorbell plumbing")
+ STRATA_ENV("STRATA_DF2_END_UPDATE", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_DF2_FORK", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+diff --git a/src/core/verify.cpp b/src/core/verify.cpp
+index 896c49fb4..47ea212e8 100644
+--- a/src/core/verify.cpp
++++ b/src/core/verify.cpp
+@@ -335,6 +335,17 @@ inline bool head_argmax_fused_on() {
+     return false;
+ #endif
+ }
++}  // namespace (reopened below)
++// MOD_PLAN.md section 6 item 17 part 17, STRATA_DEVICE_ACCEPT=1 (opt-in, read once): see Verifier::arm_device_accept
++bool Verifier::device_accept_env() {
++#if defined(STRATA_GPU_METAL)
++    return false;
++#else
++    static const bool v = [] { const char* e = std::getenv("STRATA_DEVICE_ACCEPT"); return e != nullptr && e[0] == '1'; }();
++    return v;
++#endif
++}
++namespace {
+ #define VDBG(...) do { if (g_dbg) { std::fprintf(stderr, "verify dbg: " __VA_ARGS__); std::fflush(stderr); } } while (0)
+ 
+ struct Bump {
+@@ -4591,6 +4602,23 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
+         return false;
+     }
+ #endif
++    // MOD_PLAN.md section 6 item 17, part 17 (STRATA_DEVICE_ACCEPT=1, armed by the caller; LEADS.md "Item 17 commit into
++    // window graph, device-side accept"): the greedy accept and the commit graph queued behind the window now, so the commit
++    // starts when the window ends instead of after this thread's sync + the caller's accept + commit().  Greedy head only
++    // (a sampled / penalised / biased request re-samples on the host below), one stage, T > 1, no proposal measurement.
++    da_committed_ = false;
++    if (da_armed_) {
++        da_armed_ = false;
++        const bool resampled = head_sampling_ && ((!sampling_.greedy && sampling_.temperature > 0.0f) || hist_d_ != nullptr ||
++                                                  sampling_.logit_bias != nullptr);
++        if (device_accept_env() && !resampled && !measure && T > 1 && next_ == nullptr && lb_ == 0 && le_ == g.n_layers &&
++            commit_exec_ != nullptr) {
++            strata::kernels::device_accept_commit(tok_, m_out_, T, (int) pos0, max_t_, da_bound_, m_commit_, cs_);
++            const cudaError_t le = cudaGraphLaunch(commit_exec_, cs_);
++            if (le != cudaSuccess) { err = std::string("verify: device-accept commit launch: ") + cudaGetErrorString(le); return false; }
++            da_committed_ = true;
++        }
++    }
+     trace_ev("SYNC", -1, -1, 0);
+     const cudaError_t se = cudaStreamSynchronize(cs_);
+     trace_ev("SYNCED", -1, -1, (int64_t) se);
+@@ -4970,6 +4998,22 @@ bool Verifier::commit(int n_keep, std::string& err) {
+     const OnDevice on_device(device_);
+     if (n_keep < 1 || n_keep > last_t_) { err = "verify: commit count out of range"; return false; }
+     const Clock::time_point t0 = Clock::now();
++    if (da_committed_) {   // STRATA_DEVICE_ACCEPT: the commit graph ran behind the window (run(), synced with it)
++        da_committed_ = false;
++        const int dk = ((volatile int32_t*) h_commit_)[0];
++        if (dk != n_keep) {
++            err = "verify: STRATA_DEVICE_ACCEPT: the device kept " + std::to_string(dk) + " rows, the caller " +
++                  std::to_string(n_keep) + " (the caller armed a window whose accept is not the greedy prefix rule)";
++            return false;
++        }
++        if (ple_stage())
++            for (int t = 0; t < n_keep; ++t) {
++                ss_->ple_prev[0] = ss_->ple_prev[1];
++                ss_->ple_prev[1] = last_tokens_[t];
++            }
++        ms_commit += ms_since(t0);
++        return true;   // (single-stage only: no next_)
++    }
+     h_commit_[0] = n_keep;
+     h_commit_[1] = n_keep - 1;
+     for (int t = 0; t < max_t_; ++t) h_commit_[2 + t] = t < n_keep ? (int32_t) (last_pos0_ + t) : -1;
+diff --git a/src/kernels/cuda/verify_kernels.cu b/src/kernels/cuda/verify_kernels.cu
+index 2360fedda..19cf241a5 100644
+--- a/src/kernels/cuda/verify_kernels.cu
++++ b/src/kernels/cuda/verify_kernels.cu
+@@ -1025,6 +1025,47 @@ void mtp_select(const float* R_src, int64_t R_stride, const int32_t* ids, const
+     check("mtp_select");
+ }
+ 
++// MOD_PLAN.md section 6 item 17, open part 17 (STRATA_DEVICE_ACCEPT, LEADS.md "Item 17 commit into window graph, device-side
++// accept"): the greedy accept rule of the decode loops (generate.cpp: `while (a < T - 1 && window[a + 1] == out[a]) ++a`)
++// on the device, writing Verifier::commit's record [n_keep, n_keep - 1, cells pos0 .. pos0 + n_keep - 1, then -1] into the
++// mapped commit words the commit graph copies first - so that graph can run right behind the window, stream-ordered, with no
++// host round trip in between.  One block; thread 0 scans (T <= 64), all threads write the cells.
++namespace {
++__global__ void device_accept_commit_kernel(const int32_t* __restrict__ tok, const int32_t* out, int T, int pos0, int max_t,
++                                            DeviceAcceptBound bound, int32_t* commit) {
++    __shared__ int keep_s;
++    if (threadIdx.x == 0) {
++        int a = 0;
++        while (a < T - 1 && tok[a + 1] == ((const volatile int32_t*) out)[a]) ++a;
++        int keep = a + 1;
++        if (bound.on) {   // serve_stop_bound (serve_stop_bound.hpp): at most `remaining` rows, none after an EOS pick
++            const int count = keep < bound.remaining ? keep : (bound.remaining > 0 ? bound.remaining : 0);
++            keep = count;
++            for (int i = 0; i < count; ++i) {
++                const int32_t y = ((const volatile int32_t*) out)[i];
++                bool eos = false;
++                for (int k = 0; k < bound.n_eos; ++k) eos = eos || y == bound.eos[k];
++                if (eos) { keep = i + 1; break; }
++            }
++            if (keep < 1) keep = 1;   // (the caller's commit(0) is refused before it compares)
++        }
++        keep_s = keep;
++        ((volatile int32_t*) commit)[0] = keep;
++        ((volatile int32_t*) commit)[1] = keep - 1;
++    }
++    __syncthreads();
++    const int keep = keep_s;
++    for (int t = (int) threadIdx.x; t < max_t; t += (int) blockDim.x) ((volatile int32_t*) commit)[2 + t] = t < keep ? pos0 + t : -1;
++    __threadfence_system();
++}
++}  // namespace
++
++void device_accept_commit(const int32_t* tok, const int32_t* out, int T, int pos0, int max_t, const DeviceAcceptBound& bound,
++                          int32_t* commit, void* stream) {
++    device_accept_commit_kernel<<<1, 64, 0, (cudaStream_t) stream>>>(tok, out, T, pos0, max_t, bound, commit);
++    check("device_accept_commit");
++}
++
+ void force_token(int32_t* tok, const int32_t* force, int j, void* stream) {
+     force_token_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(tok, force, j);
+     check("force_token");
+diff --git a/src/program/generate.cpp b/src/program/generate.cpp
+index bf251c5ce..561b69daf 100644
+--- a/src/program/generate.cpp
++++ b/src/program/generate.cpp
+@@ -21301,6 +21301,18 @@ int main(int argc, char** argv) {
+                     ++defer_auto_windows;
+                     defer_auto_deferred += dw ? 1 : 0;
+                 }
++                // MOD_PLAN.md section 6 item 17, part 17 (STRATA_DEVICE_ACCEPT=1, opt-in): this window's accept below is the plain
++                // greedy prefix rule (+ the HIP stop bound) when it is not merged, no grammar guard and no forced continuation run:
++                // the verifier may then run the accept and the commit on the GPU right behind the window (commit() checks n_keep)
++                if (strata::core::Verifier::device_accept_env() && T >= 2 && !merged && !(gguard != nullptr && gguard->on()) &&
++                    fol == nullptr && !gated_proposal) {
++#if defined(STRATA_USE_HIP)
++                    const bool da_bound = stop_bound;
++#else
++                    const bool da_bound = false;
++#endif
++                    ver.arm_device_accept(da_bound, max_new - produced_n, o.eos_ids.data(), (int) o.eos_ids.size());
++                }
+                 exit_if_gpu_fatal("");   // (the test hook counts windows here)
+                 if (!ver.run(T, window.data(), p, decode_pool_fn, win_pool_user, outv.data(), err) || drive.d.failed) {
+                     exit_if_gpu_fatal(drive.d.failed && drive.d.fail ? drive.d.fail : err);
+@@ -23411,6 +23423,10 @@ int main(int argc, char** argv) {
+                 ver.set_spec_q(mtp.spec_q(), T_mtp - 1);
+             const auto decode_pool_fn = use_mtp && mtp.prob() ? &drive_pool_multi_invariant : &drive_pool_multi;
+             if (ver.ecap() >= 0) ver.set_ecap_window(!first_window && T >= 2);   // MOD_PLAN F5 STRATA_VERIFY_ECAP (opt-in)
++            // MOD_PLAN.md section 6 item 17, part 17 (STRATA_DEVICE_ACCEPT=1, opt-in): the accept below is the plain greedy prefix
++            // rule unless a --follow continuation replaces the picks
++            if (strata::core::Verifier::device_accept_env() && T >= 2 && !first_window && follow.empty() && !gated_proposal)
++                ver.arm_device_accept(false, 0, nullptr, 0);
+             if (!ver.run(T, window.data(), p, decode_pool_fn, &drive, outv.data(), err)) {
+                 // The graph of a window size is captured the first time it is used, and the draft source took VRAM: when the capture runs
+                 // out of memory the window gets one row narrower (the widths below it are already captured) instead of the run failing.
