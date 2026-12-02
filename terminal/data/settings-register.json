@@ -2343,6 +2343,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_VWIN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 802,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 1 (A50, origin cb01e800b; untested, ported into dev-port-b2 as the host of STRATA_ATTN_VWIN_ROWS): verify-window decode attention, two queries a block with a shared pool row read once, bitwise (qsa_merge_daily_parity chunk kernel 3). Superseded in the v0.2.23 line by STRATA_VERIFY_SHARED_SCAN (not confirmed, T-1665).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_VWIN_ROWS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 810,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 4 (LEADS.md Part O O8, origin 3d8d516a9; untested, ported into dev-port-b2): the verify-window kernel with four queries a block, HIP only, bitwise. Needs STRATA_ATTN_VWIN=1. Compile-only evidence (73 VGPRs, 0 spills on the old line); never run on a GPU; specs 199/200.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ATTN_WINDOW",
    "backends": [
     "cuda-hip"
@@ -2372,6 +2428,62 @@
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
    "note": "off unless 1 (F11/A50; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): q36 verify-window attention reading the prefix K/V once per chunk (fp32 K/V, no rows mode). Parity T-332/T-342 PASS; no speed run of ours (fork claim 48.6 -> 88.9 tok/s at 200K on an RTX 5080).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_WMMA",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn_wmma.cu",
+     "line": 560,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 1 (ported only as the host of STRATA_ATTN_WMMA_ROWS; the switch itself was tested neutral, T-019 DROPPED, on the old line): chunk pass of the decode attention on gfx11 matrix cores (qsa_decode_attn_wmma.cu), int8 / q4_0 / K8V4 pools, not bitwise to the FP32 kernel. Parity: hip_decode_attn_wmma_parity. Not run on dev.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_WMMA_ROWS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn_wmma.cu",
+     "line": 582,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/qsa_decode_attn",
+   "note": "off unless 2 / 4 / 8 (LEADS.md Part P L3, origin 2d0d03da4; untested, ported into dev-port-b2): 2 / 4 / 8 query rows of one decode-attention batch per WMMA block, bit for bit the one-row kernel (hip_decode_attn_wmma_parity). Only used with STRATA_ATTN_WMMA=1. Compile-only evidence; never run on a GPU; specs 192/193 on the old line.",
    "retire_after": "",
    "retired_in": ""
   },

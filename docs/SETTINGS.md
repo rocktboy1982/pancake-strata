@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (527)
+## Switches you can turn on (531)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -35,7 +35,11 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ATTN_PRE75` | on / off | NVIDIA and AMD, Intel Arc | [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md), [README.md](bench-results/2026-10-04-rdna2-pre75-attention/README.md) |
 | `STRATA_ATTN_PRE75_SLOTS` | number | NVIDIA and AMD | - |
 | `STRATA_ATTN_RS` | number | Intel Arc | [INTEL.md](INTEL.md) |
+| `STRATA_ATTN_VWIN` | on / off | NVIDIA and AMD | - |
+| `STRATA_ATTN_VWIN_ROWS` | on / off | AMD | - |
 | `STRATA_ATTN_WINDOW` | number | NVIDIA and AMD | - |
+| `STRATA_ATTN_WMMA` | on / off | AMD | - |
+| `STRATA_ATTN_WMMA_ROWS` | number | AMD | - |
 | `STRATA_AUX_CPUS` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_AUX_CU_MASK` | on / off | NVIDIA and AMD | - |
 | `STRATA_AUX_STAGER` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md) |
