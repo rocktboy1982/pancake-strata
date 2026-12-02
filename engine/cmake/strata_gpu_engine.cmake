@@ -1475,6 +1475,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   add_executable(qwen35_sampling_test src/qwen35/sampling_test.cpp)
   target_include_directories(qwen35_sampling_test PRIVATE include)
   add_test(NAME qwen35_sampling_test COMMAND qwen35_sampling_test)
+  # LEADS.md gputier 5f7c616102: STRATA_Q36_PROMPT_SWAPS's parse; header-only, CPU
+  add_executable(q36_prompt_swaps_test src/qwen35/q36_prompt_swaps_test.cpp)
+  add_test(NAME q36_prompt_swaps_test COMMAND q36_prompt_swaps_test)
 
   # The GPU test runs ON THE TARGET PC. `--selftest` allocates
   # and writes real VRAM, so a machine without a device fails this test rather than skipping it silently -

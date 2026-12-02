@@ -18,6 +18,7 @@
 // [--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N.
 #include "strata/artifact/dequant.hpp"
 #include "strata/artifact/gguf_reader.hpp"
+#include "strata/core/experts_used.hpp"
 #include "strata/core/family_layout.hpp"
 #include "strata/kernels/fused_gdn.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -41,6 +42,7 @@
 #include "strata/qwen35/expert_info.hpp"
 #include "strata/qwen35/hybrid_fit.hpp"
 #include "q36_kernels.cuh"
+#include "q36_prompt_swaps.hpp"   // STRATA_Q36_PROMPT_SWAPS
 #if defined(STRATA_Q36_CPU_POOL)
 #include "strata/kernels/cpu/native_expert.hpp"
 #include "strata/kernels/cpu/pool.hpp"
@@ -1533,6 +1535,15 @@ bool load(const std::string& path, Model& m, std::string& err, bool want_mtp) {
         err = "a geometry this driver's kernels do not take (head 256, state 128, conv 4, <= 512 experts, top-k <= 15)";
         return false;
     }
+    // STRATA_Q36_EXPERTS_USED=K (opt-in, lossy; serboox/strata f8fb28ca1f08): K of the file's routed experts per token for every
+    // pass, the MTP block included; read once here.  Unset: m.top_k stays the file's count (no change).
+    const int64_t file_top_k = m.top_k;
+    if (!strata::core::resolve_experts_used(std::getenv(strata::core::kExpertsUsedEnv), file_top_k, m.top_k, err)) return false;
+    if (m.top_k != file_top_k) {
+        m.g.n_expert_used = m.top_k;
+        std::fprintf(stderr, "strata-q36: %s: %lld of the model's %lld routed experts per token\n", strata::core::kExpertsUsedEnv,
+                     (long long) m.top_k, (long long) file_top_k);
+    }
     const std::string p = "qwen35moe.";
     if (const strata::MetaValue* v = gm.meta().get(p + "attention.layer_norm_rms_epsilon")) m.eps = (float) v->num();
     if (const strata::MetaValue* v = gm.meta().get(p + "rope.freq_base")) m.rope_base = (float) v->num();
@@ -2783,13 +2794,14 @@ struct Engine {
     bool route_group(const Layer& L, const int32_t* slot_of, int T, int ld) {
         const int Kp = (int) m->top_k;
         grouped_by_route = false;
-        if (!fast_k || T > 8 || m->g.n_expert != 256 || Kp != 8) return false;
+        // Kp 1..8 (STRATA_Q36_EXPERTS_USED, serboox/strata f8fb28ca1f08): one fused instance per count; Kp == 8 is the old launch
+        if (!fast_k || T > 8 || m->g.n_expert != 256 || !q36k::route_group_supports(Kp)) return false;
         if (slot_of)
-            q36k::k_route_group<true><<<1, dim3(32, 8), 0, st>>>(logits_r, ids, ewts, T, ld, slot_of, L.blobs, L.stride, grp_ptr,
-                                                                 grp_start, n_groups, ent_dst, ent_tok);
+            q36k::route_group_launch<true>(Kp, logits_r, ids, ewts, T, ld, slot_of, L.blobs, L.stride, grp_ptr, grp_start, n_groups,
+                                           ent_dst, ent_tok, st);
         else
-            q36k::k_route_group<false><<<1, dim3(32, 8), 0, st>>>(logits_r, ids, ewts, T, ld, nullptr, L.blobs, L.stride, grp_ptr,
-                                                                  grp_start, n_groups, ent_dst, ent_tok);
+            q36k::route_group_launch<false>(Kp, logits_r, ids, ewts, T, ld, nullptr, L.blobs, L.stride, grp_ptr, grp_start,
+                                            n_groups, ent_dst, ent_tok, st);
         grouped_by_route = true;
         if (verify_k) {
             // the old top-k into scratch, the ids / weights compared, then the old grouping of the new ids
@@ -3070,7 +3082,7 @@ struct Engine {
         const bool one = T == 1;
         // a decode batch of up to 8 rows takes the router and the shared expert's gate in one product too (rows of 257) when the fused
         // router follows; the prompt chunks and the checks keep the separate products
-        const bool ext = one || (fast_k && std::getenv("STRATA_Q36_NO_EXT") == nullptr && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
+        const bool ext = one || (fast_k && std::getenv("STRATA_Q36_NO_EXT") == nullptr && !verify_k && T <= kGemmT && g.n_expert == 256 && q36k::route_group_supports(Kp));
         if (ext) f32mm(L.router_ext, h, logits_r, N, (int) g.n_expert + 1, T);
         else f32mm(L.router, h, logits_r, N, (int) g.n_expert, T);
         // the hybrid rows path: a batch of up to hybrid_t rows; when only the MTP block is hybrid, its every batch
@@ -4120,7 +4132,14 @@ struct Engine {
         b.ckpt_last_k = a.ckpt_last_k;
         if (dst == cur) load_cur();
     }
-    int hybrid_swaps_after_prompt = 2048;
+    // STRATA_Q36_PROMPT_SWAPS (opt-in; LEADS.md gputier 5f7c616102 / 819b1dba79): the cap of the rebalance after a prompt, read
+    // once; unset keeps 2048 (q36_prompt_swaps.hpp)
+    int hybrid_swaps_after_prompt = [] {
+        std::string err;
+        const int n = strata::q36::prompt_swaps_from_env(std::getenv("STRATA_Q36_PROMPT_SWAPS"), &err);
+        if (!err.empty()) std::fprintf(stderr, "strata-q36: %s\n", err.c_str());
+        return n;
+    }();
     /// the MTP seed rows of a prompt chunk: a buffer the block's own forward does not use (`moe_out`, [tmax][N])
     float* mtp_seed() { return moe_out; }
 
