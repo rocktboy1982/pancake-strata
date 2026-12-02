@@ -1,23 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="pancake-strata: a stack of pancakes with butter and syrup">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" width="1600" height="560" role="img" aria-labelledby="t d">
+  <title id="t">pancake-strata: Strata v0.2.24 plus measured additions</title>
+  <desc id="d">A stack of golden pancakes with butter, berries and syrup, next to the measured v0.2.24 improvements: edit +92% cold and +40% warm, 3K prompt decode +28%, 32K decode +12%, short chat +9%.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1230"/><stop offset="1" stop-color="#3a1d4a"/></linearGradient>
-    <linearGradient id="cake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c777"/><stop offset="1" stop-color="#d98f3c"/></linearGradient>
-    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a94f"/><stop offset="1" stop-color="#b9712a"/></linearGradient>
-    <linearGradient id="syrup" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b5541a"/><stop offset="1" stop-color="#7a3010"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1226"/><stop offset="1" stop-color="#2d1a2e"/></linearGradient>
+    <linearGradient id="cake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4c26b"/><stop offset=".55" stop-color="#e2a14a"/><stop offset="1" stop-color="#b9772c"/></linearGradient>
+    <linearGradient id="cakeTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f9d58b"/><stop offset="1" stop-color="#d9983d"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c4"/><stop offset="1" stop-color="#f0c877"/></linearGradient>
+    <linearGradient id="syrup" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3541a"/><stop offset=".5" stop-color="#8a3a10"/><stop offset="1" stop-color="#5e2508"/></linearGradient>
+    <linearGradient id="butter" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#f2d04a"/></linearGradient>
+    <radialGradient id="plate" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6e6"/></radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2"/></filter>
   </defs>
-  <rect width="1200" height="320" fill="url(#bg)"/>
-  <g opacity=".12" fill="none" stroke="#fff"><path d="M0 250 Q300 220 600 250 T1200 250"/><path d="M0 275 Q300 245 600 275 T1200 275"/><path d="M0 300 Q300 270 600 300 T1200 300"/></g>
-  <ellipse cx="260" cy="282" rx="190" ry="20" fill="#000" opacity=".35"/>
-  <g>
-    <path d="M85 235 v28 a175 26 0 0 0 350 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="235" rx="175" ry="26" fill="url(#cake)"/>
-    <path d="M95 190 v28 a165 24 0 0 0 330 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="190" rx="165" ry="24" fill="url(#cake)"/>
-    <path d="M105 146 v28 a155 23 0 0 0 310 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="146" rx="155" ry="23" fill="url(#cake)"/>
-    <path d="M115 103 v28 a145 22 0 0 0 290 0 v-28z" fill="url(#side)"/><ellipse cx="260" cy="103" rx="145" ry="22" fill="#f8d089"/>
-    <path d="M150 103 q10 55 30 40 q10 -10 18 20 q10 25 28 -5 q8 -30 34 -8 q22 25 40 -12 q12 -30 28 -5 q18 20 30 -15 q10 -25 26 -20 q-60 -28 -234 5z" fill="url(#syrup)" opacity=".92"/>
-    <ellipse cx="260" cy="92" rx="150" ry="19" fill="none"/>
-    <path d="M232 70 l46 -6 l8 22 l-44 8z" fill="#ffe27a"/><path d="M232 70 l46 -6 l3 8 l-46 7z" fill="#fff0a8"/>
+  <rect width="1600" height="560" fill="url(#bg)"/>
+  <!-- strata lines in the background -->
+  <g stroke="#ffffff" stroke-opacity=".05" stroke-width="2" fill="none">
+    <path d="M0 420 C 400 380 800 460 1600 400"/><path d="M0 450 C 400 410 800 490 1600 430"/><path d="M0 480 C 400 440 800 520 1600 460"/><path d="M0 510 C 400 470 800 550 1600 490"/>
   </g>
-  <text x="520" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#ffd98a">pancake-strata</text>
-  <text x="524" y="200" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#f3e6ff">Strata v0.2.23, plus measured additions</text>
-  <text x="524" y="238" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#c9b3e6">Single-user agent serving on an RX 7900 XT · every switch off until set</text>
+  <!-- plate and shadow -->
+  <ellipse cx="390" cy="494" rx="300" ry="34" fill="#000" opacity=".35" filter="url(#soft)"/>
+  <ellipse cx="390" cy="468" rx="290" ry="40" fill="url(#plate)"/>
+  <ellipse cx="390" cy="462" rx="236" ry="28" fill="#e7ebf5"/>
+  <!-- pancake stack: seven layers, each slightly offset like strata -->
+  <g>
+    <g id="cakes">
+      <rect x="150" y="410" width="480" height="40" rx="20" fill="url(#cake)"/><ellipse cx="390" cy="410" rx="240" ry="16" fill="url(#edge)" opacity=".8"/>
+      <rect x="158" y="378" width="464" height="40" rx="20" fill="url(#cake)"/><ellipse cx="390" cy="378" rx="232" ry="15" fill="url(#edge)" opacity=".8"/>
+      <rect x="146" y="346" width="488" height="40" rx="20" fill="url(#cake)"/><ellipse cx="390" cy="346" rx="244" ry="16" fill="url(#edge)" opacity=".8"/>
+      <rect x="160" y="314" width="460" height="40" rx="20" fill="url(#cake)"/><ellipse cx="390" cy="314" rx="230" ry="15" fill="url(#edge)" opacity=".8"/>
+      <rect x="152" y="282" width="476" height="40" rx="20" fill="url(#cake)"/><ellipse cx="390" cy="282" rx="238" ry="15" fill="url(#edge)" opacity=".8"/>
+      <rect x="164" y="250" width="452" height="40" rx="20" fill="url(#cake)"/><ellipse cx="390" cy="250" rx="226" ry="15" fill="url(#edge)" opacity=".8"/>
+      <rect x="156" y="218" width="468" height="40" rx="20" fill="url(#cake)"/>
+      <ellipse cx="390" cy="218" rx="234" ry="34" fill="url(#cakeTop)"/>
+    </g>
+    <!-- cake highlights -->
+    <g stroke="#fff3cf" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M190 424 C 250 432 330 432 400 428"/><path d="M200 392 C 260 400 340 400 410 396"/><path d="M186 360 C 250 368 340 368 420 364"/>
+      <path d="M200 328 C 260 336 330 336 400 332"/><path d="M190 296 C 250 304 340 304 410 300"/><path d="M200 264 C 250 270 330 270 400 266"/>
+    </g>
+    <!-- syrup: pooled on top and dripping down the sides -->
+    <path d="M178 214 C 190 170 290 150 390 152 C 490 150 592 172 604 216 C 606 238 590 248 580 262 C 574 290 556 292 550 262 C 548 246 534 246 530 262 C 526 320 506 330 500 290 C 498 262 486 250 474 252 C 462 252 456 266 454 290 C 452 316 432 316 430 290 C 428 262 420 252 408 252 C 330 258 296 256 270 254 C 260 254 254 262 252 282 C 250 304 230 306 228 282 C 226 262 214 256 204 252 C 188 244 176 232 178 214 Z" fill="url(#syrup)"/>
+    <path d="M232 192 C 270 176 320 170 380 170" stroke="#f4a45a" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M436 176 C 470 176 520 182 560 200" stroke="#f4a45a" stroke-opacity=".4" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <!-- butter -->
+    <g transform="rotate(-8 392 168)"><rect x="352" y="140" width="84" height="44" rx="8" fill="url(#butter)"/><rect x="352" y="140" width="84" height="12" rx="6" fill="#fffbd0" opacity=".7"/></g>
+    <!-- berries -->
+    <circle cx="486" cy="168" r="17" fill="#c92a3a"/><circle cx="480" cy="161" r="5" fill="#ff8a96" opacity=".8"/>
+    <circle cx="520" cy="180" r="15" fill="#b0213b"/><circle cx="515" cy="174" r="4" fill="#ff8a96" opacity=".8"/>
+    <circle cx="300" cy="172" r="14" fill="#3b4aa0"/><circle cx="295" cy="166" r="4" fill="#9fb0ff" opacity=".8"/>
+    <circle cx="324" cy="158" r="13" fill="#2f3d8f"/><circle cx="319" cy="152" r="4" fill="#9fb0ff" opacity=".8"/>
+    <path d="M268 180 q8 -22 22 -14 q-4 14 -22 14 Z" fill="#4caf50"/>
+    <!-- steam -->
+    <g stroke="#ffffff" stroke-opacity=".25" stroke-width="5" stroke-linecap="round" fill="none" filter="url(#glow)">
+      <path d="M340 120 c -14 -24 14 -34 0 -60"/><path d="M400 108 c -14 -24 14 -34 0 -60"/><path d="M460 120 c -14 -24 14 -34 0 -60"/>
+    </g>
+  </g>
+  <!-- title -->
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" fill="#fff">
+    <text x="760" y="104" font-size="64" font-weight="800" letter-spacing="1">pancake-<tspan fill="#f4c26b">strata</tspan></text>
+    <text x="762" y="142" font-size="26" fill="#d9c9e8">Strata v0.2.24 plus measured additions</text>
+    <text x="762" y="170" font-size="19" fill="#bba9cf">big MoE models on a small GPU, every switch off by default</text>
+    <!-- stat cards -->
+    <g>
+      <rect x="760" y="192" width="380" height="124" rx="18" fill="#ffffff" fill-opacity=".08" stroke="#f4c26b" stroke-opacity=".5"/>
+      <text x="784" y="228" font-size="22" fill="#d9c9e8">Edit, cold</text>
+      <text x="784" y="292" font-size="64" font-weight="800" fill="#7ee2a8">+92%</text>
+      <text x="990" y="292" font-size="19" fill="#d9c9e8">88 → 169 tok/s</text>
+      <rect x="1160" y="192" width="380" height="124" rx="18" fill="#ffffff" fill-opacity=".08" stroke="#f4c26b" stroke-opacity=".5"/>
+      <text x="1184" y="228" font-size="22" fill="#d9c9e8">Edit, warm</text>
+      <text x="1184" y="292" font-size="64" font-weight="800" fill="#7ee2a8">+40%</text>
+      <text x="1388" y="292" font-size="19" fill="#d9c9e8">141 → 197 tok/s</text>
+      <rect x="760" y="336" width="250" height="112" rx="18" fill="#ffffff" fill-opacity=".08" stroke="#ffffff" stroke-opacity=".18"/>
+      <text x="780" y="372" font-size="20" fill="#d9c9e8">3K prompt decode</text>
+      <text x="780" y="424" font-size="46" font-weight="800" fill="#7ee2a8">+28%</text>
+      <rect x="1030" y="336" width="250" height="112" rx="18" fill="#ffffff" fill-opacity=".08" stroke="#ffffff" stroke-opacity=".18"/>
+      <text x="1050" y="372" font-size="20" fill="#d9c9e8">32K decode</text>
+      <text x="1050" y="424" font-size="46" font-weight="800" fill="#7ee2a8">+12%</text>
+      <rect x="1300" y="336" width="240" height="112" rx="18" fill="#ffffff" fill-opacity=".08" stroke="#ffffff" stroke-opacity=".18"/>
+      <text x="1320" y="372" font-size="20" fill="#d9c9e8">Short chat</text>
+      <text x="1320" y="424" font-size="46" font-weight="800" fill="#7ee2a8">+9%</text>
+    </g>
+    <text x="762" y="480" font-size="16" fill="#bba9cf">vs stock v0.2.24, same box (RX 7900 XT 20 GB, Ryzen 9 5950X), same preset, ROCm 10.0, mean of 2 fast runs.</text>
+    <text x="762" y="502" font-size="16" fill="#bba9cf">ECAP is lossy and opt-in. Prefill and cold TTFT are unchanged. Evidence: TEST_LEDGER.md T-2006, T-2007.</text>
+  </g>
 </svg>
