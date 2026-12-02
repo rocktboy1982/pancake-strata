@@ -1,0 +1,24 @@
+From 6fd104f05e2a0d3bccd0b733f2ed7513795f57f7 Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 23:09:56 +0200
+Subject: [PATCH] [Engine] Fix merge: bytes_needed_impl definition lost its
+ with_pf parameter (PF_AHEAD); HIP build passes
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/prefill/prefill.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/prefill/prefill.cpp b/src/prefill/prefill.cpp
+index 23b9578da..1f8ac5647 100644
+--- a/src/prefill/prefill.cpp
++++ b/src/prefill/prefill.cpp
+@@ -3215,7 +3215,7 @@ uint64_t Prefill::bytes_needed_owned(const core::ModelGeometry& g, const core::S
+ }
+ 
+ uint64_t Prefill::bytes_needed_impl(const core::ModelGeometry& g, const core::SessionState& ss, int64_t chunk,
+-                                    bool owned_pages, bool src) {
++                                    bool owned_pages, bool src, bool with_pf) {
+     // the same allocation sequence as `init` (`carve`), counted - with the MoE layout `carve` picks for the same source
+     const size_t T = (size_t) chunk;
+     bool ok = true;
