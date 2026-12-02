@@ -36095,6 +36095,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PARK_TTL_HOLD_S",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14109,
+     "backend": "cuda-hip",
+     "fn": "env_num"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "60.0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "seconds, default 60 (A15, origin 6c86b4d1f; only read with STRATA_PARK_TTL_S): how long a conversation whose last reply ended in a tool call is held before it ranks as any other.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PARK_TTL_S",
    "backends": [
     "cuda-hip"
@@ -36119,6 +36147,62 @@
    "status": "opt-in",
    "owner": "program/generate",
    "note": "off unless a positive number of seconds (A15, origin 6c86b4d1f; untested - T-638 side-effect screen only, no cost - ported into dev-port-b2): park TTL for parked conversations: an idle sub-agent branch is evicted before the main agent's conversation, a tool-pending one is held (STRATA_PARK_TTL_HOLD_S, _SHARE, _SUB_RATIO); eviction order only, exact. Test: conversation_cache_test (48 new checks); spec 24.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_TTL_SHARE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14110,
+     "backend": "cuda-hip",
+     "fn": "env_num"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "512.0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "tokens, default 512 (A15; only read with STRATA_PARK_TTL_S): leading tokens a parked entry must share with a longer one to count as a sub-agent branch.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PARK_TTL_SUB_RATIO",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 14111,
+     "backend": "cuda-hip",
+     "fn": "env_num"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": "0.5",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "program/generate",
+   "note": "ratio 0-1, default 0.5 (A15; only read with STRATA_PARK_TTL_S): a branch is at most this fraction of the length of the entry it shares its prefix with.",
    "retire_after": "",
    "retired_in": ""
   },
