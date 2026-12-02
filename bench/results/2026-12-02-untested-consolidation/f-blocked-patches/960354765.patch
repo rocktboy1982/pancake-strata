@@ -1,0 +1,25 @@
+From 960354765c6915b79b09d5fb7872ccdfc59ebeda Mon Sep 17 00:00:00 2001
+From: rocktboy1982 <256653792+rocktboy1982@users.noreply.github.com>
+Date: Sun, 15 Nov 2026 11:10:45 +0200
+Subject: [PATCH] Measure few-row cost on gfx1100: head and Q4_K/Q5_K
+ projections cost 2.1-2.3x at 4 columns, U1 reopened (owner rule: test, never
+ judge by reading); b6 bench enabled for HIP
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 64017a32f..099a1bc04 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1749,7 +1749,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+   target_include_directories(router_chain_bench PRIVATE ${_strata_gpu_include_directories})
+   target_link_libraries(router_chain_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+   # B6: the dense projections' time per verify row at the model's shapes, default vs STRATA_B6_MMVQ_ROWS, bitwise
+-  if(STRATA_ENABLE_CUDA)
++  if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+     add_executable(b6_mmvq_bench src/kernels/b6_mmvq_bench.cpp)
+     target_include_directories(b6_mmvq_bench PRIVATE ${_strata_gpu_include_directories})
+     target_link_libraries(b6_mmvq_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
