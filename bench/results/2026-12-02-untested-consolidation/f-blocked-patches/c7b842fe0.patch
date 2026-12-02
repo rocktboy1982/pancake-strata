@@ -1,0 +1,68 @@
+From c7b842fe0d996d23bc872b27ff9cdf9c8cfe7114 Mon Sep 17 00:00:00 2001
+From: iancu <iancu@example.com>
+Date: Sun, 15 Nov 2026 22:33:44 +0200
+Subject: [PATCH] [Engine] STRATA_LOOKAHEAD_AFTER_PUB lookahead submit after
+ plan publish (opt-in)
+
+MOD_PLAN.md section 6 item 10, LEADS.md (RouterLookahead submit after
+publish, part of an R9700 bundle). The CPU RouterLookahead submit sits in
+expert_pool_dispatch_multi (expert_source.cpp), not in generate.cpp /
+verify.cpp: it copies the window's rows and residency rows under its lock
+before the GPU plan's publish + fetch. With STRATA_LOOKAHEAD_AFTER_PUB=1
+the submit moves after them (also on the no-plan path), so the GPU share
+starts sooner; the stats call keeps its place. The prediction only warms
+layer + 1, so outputs are unchanged. verify.cpp's GPU lookahead router
+(la_out_) is not moved: it must publish before the doorbell ring.
+Read once; unset is the old order. Classified Speed. Not compiled here.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/core/conversation_disk_env.def |  1 +
+ src/core/expert_source.cpp         | 10 +++++++++-
+ 2 files changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/src/core/conversation_disk_env.def b/src/core/conversation_disk_env.def
+index 7e50253b5..e4a764309 100644
+--- a/src/core/conversation_disk_env.def
++++ b/src/core/conversation_disk_env.def
+@@ -489,6 +489,7 @@ STRATA_ENV("STRATA_LFUSE_GATE", Speed, "bitwise: documented (docs/README/code co
+ STRATA_ENV("STRATA_LFUSE_PAIR", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_LM_PREFETCH", Speed, "prompt path scheduling/staging/chunk sizing")
+ STRATA_ENV("STRATA_LOOKAHEAD", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
++STRATA_ENV("STRATA_LOOKAHEAD_AFTER_PUB", Speed, "the router lookahead's submit after the GPU plan publish in the pool dispatch: warming order only, timing only")
+ STRATA_ENV("STRATA_LOOKAHEAD_GPU", Speed, "bitwise: documented (docs/README/code comment/parity test)")
+ STRATA_ENV("STRATA_LOOKAHEAD_K", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+ STRATA_ENV("STRATA_LOOKUP_CHAIN_FIXED", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
+diff --git a/src/core/expert_source.cpp b/src/core/expert_source.cpp
+index 476947865..1aff9bc8f 100644
+--- a/src/core/expert_source.cpp
++++ b/src/core/expert_source.cpp
+@@ -4943,12 +4943,18 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
+         d.fail_layer = d.layers;
+         return;
+     }
++    // STRATA_LOOKAHEAD_AFTER_PUB=1 (opt-in, read once; MOD_PLAN.md section 6 item 10, LEADS.md "RouterLookahead submit
++    // after publish", part of an R9700 bundle): the lookahead's submit (a copy of the window's rows and the residency
++    // rows under its lock, ~10-25 us a window by MOD_PLAN's estimate) moves behind the GPU plan's publish + fetch below,
++    // so the GPU's share starts that much sooner.  The prediction reads the same rows; it only warms layer + 1 (the
++    // outputs do not depend on it).  The stats keep their place.  Unset: the submit here, as before.
++    static const bool la_after_pub = [] { const char* v = std::getenv("STRATA_LOOKAHEAD_AFTER_PUB"); return v != nullptr && v[0] == '1'; }();
+     if (d.lookahead != nullptr) {
+         if (d.lookahead->stats_on()) {
+             if (d.layers == 0) d.lookahead->stats_window_start();
+             d.lookahead->stats_score(d.layers, ids, n_tok * k, d.host_res, d.pcie_num);
+         }
+-        d.lookahead->submit(d.layers, x_f, n_tok, d.host_res);   // CS-T: warm layer + 1
++        if (!la_after_pub) d.lookahead->submit(d.layers, x_f, n_tok, d.host_res);   // CS-T: warm layer + 1
+     }
+     if (k < 1 || n_tok * k > kMaxWindowEntries) {
+         d.failed = true;
+@@ -5249,6 +5255,8 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
+                     : (e >= 0 && e < d.n_expert && d.peer != nullptr && d.peer->has(d.layers, e)) ? 2 : -1;
+         }
+     }
++    // STRATA_LOOKAHEAD_AFTER_PUB: the submit skipped above, now that the plan is published (no plan: here all the same)
++    if (la_after_pub && d.lookahead != nullptr) d.lookahead->submit(d.layers, x_f, n_tok, d.host_res);   // CS-T: warm layer + 1
+     if (d.peer != nullptr) {                 // multi-GPU: start the second GPU's share before the CPU's own work
+         std::string perr;
+         if (!d.peer->launch(d.layers, x_f, ids, n_tok, k, kind, perr, out)) {
