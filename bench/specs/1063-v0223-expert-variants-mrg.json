@@ -1,0 +1,66 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "EXPERT-KERNEL VARIANTS of the prompt experts (native_h11p_kernel, STRATA_PF_F16=2, the gfx1100 default), prefill study 2026-12-02, PC session, NOT RUN. plus-dynq = STRATA_NH_DYNQ=1: the persistent grid claims its work items from a device counter instead of the static stride (exact: byte-identical output, ctest hip_prefill_fused_iq_h11p_parity); expected +1..3% of the h11p kernel (it is 23.4% of a cold 64K read, so +0.2..0.7% end to end: BELOW the noise of one run, read the prompt tok/s of long64k and long100k next to the bases around it). plus-ring192 = STRATA_PREFILL_RING=192 (existing switch, exact): per = ring / 3 = 64 streamed experts a launch instead of 32, so about 7 launch pairs a layer instead of 14 and half of the 205 us idle gaps between a down kernel and the next gate/up launch (1,338 gaps, 274 ms in the study); expected +1.2..1.5% overall, a loss if the copy of the bigger batch is then waited for. plus-dynq-ring192 = both. STRATA_NH_XLDS has no arm: a second stage buffer needs 73,728 B of LDS against 65,536 B a workgroup can have, the host refuses it (REJECTED, TEST_LEDGER row at commit). Order = the flag protocol: a base start after every two arms (base, a, a, base-m1, a, base-late); judge each arm against the mean of the two bases around it. Proof: the new stderr lines of the switches.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long64k",
+  "long100k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-dynq": [
+   "native_h11p dynamic item queue on \\(STRATA_NH_DYNQ=1\\)"
+  ],
+  "plus-ring192": [
+   "STRATA_PREFILL_RING=192: ring 192 slots, up to 64 streamed experts per launch"
+  ],
+  "plus-dynq-ring192": [
+   "native_h11p dynamic item queue on \\(STRATA_NH_DYNQ=1\\)",
+   "STRATA_PREFILL_RING=192: ring 192 slots, up to 64 streamed experts per launch"
+  ]
+ },
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-dynq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_NH_DYNQ": "1"
+   }
+  },
+  "plus-ring192": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PREFILL_RING": "192"
+   }
+  },
+  "base-m1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-dynq-ring192": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_NH_DYNQ": "1",
+    "STRATA_PREFILL_RING": "192"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

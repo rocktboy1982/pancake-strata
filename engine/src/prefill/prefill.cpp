@@ -210,6 +210,8 @@ bool p1a_used() { return false; }
 bool p1a_takes_pair(int, int) { return false; }
 bool h11p_wanted() { return false; }
 bool h11p_takes_pair(int, int) { return false; }
+void h11p_test_override(int, int) {}
+bool h11p_variant_built(int m) { return m == 0; }
 void hadamard128_rows(float*, int64_t, int64_t, const float*, void*) {}
 }  // namespace strata::prefill::fused
 namespace strata::prefill::fp4_tc {
@@ -876,6 +878,12 @@ inline int ring_slots(size_t T) {
     const int r = v ? std::atoi(v) : g_ring_override > 0 ? g_ring_override : budget ? g_ring_budget : pinned_ring;
     if (v && r == STAGE) return STAGE; // Explicit opt-in to routed-only staging, including large chunks.
     const int big = r < 16 ? 16 : r > ring_cap() ? ring_cap() : r;
+    if (v != nullptr) {   // (one stderr line when the ring is set by hand: the arms of bench/specs/1063 read it as their proof; nothing else changes)
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true))
+            std::fprintf(stderr, "strata prefill: STRATA_PREFILL_RING=%s: ring %d slots, up to %d streamed experts per launch (chunk %lld)\n", v, big, std::max(1, big / 3),
+                         (long long) T);
+    }
     return (int64_t) T >= stream_all_min() ? big : STAGE;
 }
 // The staging buffers a layout holds: the ring, and at least STAGE_GRP for the staged walk's grouped gather.  Counted

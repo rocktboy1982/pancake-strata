@@ -42424,6 +42424,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_NH_DYNQ",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/moe_fused_iq.cu",
+     "line": 3839,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/moe_fused_iq",
+   "note": "off unless 1 (2026-12-02, T-ids at commit): native_h11p_kernel (STRATA_PF_F16=2 prompt experts) claims work items from a device counter (self-resetting, no memset, no host sync) instead of the static stride; items are handed out in increasing index (pair-major, L2 reuse kept); output byte-identical (ctest hip_prefill_fused_iq_h11p_parity); expected +1..3% of the kernel; box spec 1063 arms plus-dynq, plus-dynq-ring192",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_NH_XLDS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/moe_fused_iq.cu",
+     "line": 3840,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/moe_fused_iq",
+   "note": "off unless 1, REJECTED before any run: a second stage buffer for native_h11p_kernel needs 73,728 B of LDS (a workgroup has 65,536 B) and only 2 waves/SIMD; the host drops the variant with one stderr line; code kept (complete, instantiated only with -DSTRATA_NH_XL_BUILD) so the owner can review it; LEADS.md L14",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_NIB_GU_PROTO",
    "backends": [
     "cuda-hip"

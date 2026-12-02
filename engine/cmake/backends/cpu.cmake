@@ -56,6 +56,11 @@ if(STRATA_BUILD_TESTS)
   add_executable(window_split_test src/core/window_split_test.cpp)   # STRATA_WINDOW_SPLIT: the per-round host record, the env parse, the line format
   target_include_directories(window_split_test PRIVATE include)
   add_test(NAME window_split_test COMMAND window_split_test)
+  add_executable(nh_dynq_sim_test src/prefill/nh_dynq_sim_test.cpp)   # STRATA_NH_DYNQ: host model of the work-item claim protocol (every item once, counters back at zero)
+  target_include_directories(nh_dynq_sim_test PRIVATE include)
+  find_package(Threads REQUIRED)
+  target_link_libraries(nh_dynq_sim_test PRIVATE Threads::Threads)
+  add_test(NAME nh_dynq_sim_test COMMAND nh_dynq_sim_test)
   add_executable(adapt_fetch_default_test src/core/adapt_fetch_default_test.cpp src/core/nv_defaults.cpp)   # STRATA_ADAPT_FETCH=2 for a 12.x card of 16 GiB or less: the rule, the off switches, the user's value
   target_include_directories(adapt_fetch_default_test PRIVATE include)
   target_link_libraries(adapt_fetch_default_test PRIVATE ${CMAKE_DL_LIBS})
