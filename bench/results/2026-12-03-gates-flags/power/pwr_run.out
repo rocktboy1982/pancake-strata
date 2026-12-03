@@ -1,0 +1,14 @@
+start 07:02:00, cap 257000000
+
+cap now 257000000 uW
+=== 257 W 07:02:00
+done 257 W rc=0 07:09:20
+cap now 270000000 uW
+=== 270 W 07:09:20
+done 270 W rc=0 07:18:20
+cap now 290000000 uW
+=== 290 W 07:18:20
+done 290 W rc=0 07:25:20
+cap now 257000000 uW
+PWR_DONE 07:25:20
+cap now 257000000 uW
