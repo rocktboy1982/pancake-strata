@@ -1,0 +1,48 @@
+name	status	exactness	evidence	registry	engine_catalog
+STRATA_ADAPT_COST_GUARD	positives only	UNKNOWN	tiering guard of the resident regime; no exactness argument or parity result cited here	origin/positives	no
+STRATA_ADAPT_KMISS	research	E1	register note: placement only (same math, expert on the GPU or the CPU); tune_knobs answer class placement = E1	dev	yes
+STRATA_ADAPT_OVERLAP	opt-in	E1	arena + overlap recipe is E1 by the program's exactness rule (exactness only by parity ctests, ledger rule 6); placement of the swap copies only; no parity ctest cited	dev	yes
+STRATA_ADAPT_SWAPS_AUTO	opt-in	E1	register note: placement only; swap_budget_test covers the controller; TEST_LEDGER T-1666 / T-1669 screens	dev	yes
+STRATA_BANDIT	opt-in	UNKNOWN	arms include lossy and rounding ones (epoch_bandit.hpp bandit_switch_class): class depends on the value, no single class proven	dev	yes
+STRATA_BANDIT_CORRECT	opt-in	UNKNOWN	reward correction of the bandit; effect on the output not proven	dev	yes
+STRATA_BANDIT_EXACT	opt-in	UNKNOWN	drops the lossy (1) or lossy and rounding (2) bandit arms: a restriction of STRATA_BANDIT, no class of its own proven	dev	yes
+STRATA_BANDIT_LOG	research	E0	register note: one stderr line per epoch decision (reporting only)	dev	yes
+STRATA_DATA	n/a	n/a	harness variable (data folder), not an engine switch	-	no
+STRATA_DECODE_TIMING	research	UNKNOWN	timing counters; not shown to leave the kernels' order unchanged	dev	no
+STRATA_DF2_GEMM_NCOLS	opt-in	E0	register note: rows kernels specialised on the column count, bitwise the same outputs (dflash2_small_bench checks); GPU check, not run on this PC	dev	yes
+STRATA_DISPATCH_REPORT	research	UNKNOWN	[auto] diagnostic switch by name; not proven	dev	no
+STRATA_DRAFT_DUAL	not in dev	UNKNOWN	no exactness result cited	not in dev (a policy branch)	no
+STRATA_DRAFT_LOG	research	UNKNOWN	[auto] diagnostic switch by name; not proven	dev	no
+STRATA_DRAFT_ROUTE_MTP_MIN	opt-in	UNKNOWN	picks the drafter by prompt length; the effect on the output is not proven	dev	yes
+STRATA_DRAFT_RULE	not in dev	UNKNOWN	no exactness result cited	not in dev (a policy branch)	no
+STRATA_DUAL_LOOKUP_T	not in dev	UNKNOWN	no exactness result cited	not in dev (a policy branch)	no
+STRATA_EXP9_DOWN	opt-in	E0	register note: host proof T-343 (gpu_rewrite_parity_test) that the Q2_0 down row on 4 lanes keeps its bits; never run on a GPU (UNVERIFIED on a card)	dev	yes
+STRATA_EXP_MODE	opt-in	UNKNOWN	the class depends on the mode value (mode 4 measured slower, 8 documented, 9 = F14); no single class proven	dev	yes
+STRATA_GDN_CHUNKED	default	LOSSY	register note: KL mean 0.0025 against the unchunked scan (R9700); engine def: chunked GDN scan, FP16 operands (other bits): not the same numbers	dev	yes
+STRATA_HIPBLASLT_AUTOTUNE	opt-in	E1	register note: exactness class E1 (another solution can sum in another order); candidates gated rel_l2 <= 1e-4; split-K excluded unless STRATA_HIPBLASLT_AUTOTUNE_SPLITK	dev	yes
+STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S	opt-in	E1	modifier of STRATA_HIPBLASLT_AUTOTUNE (the pass budget); inert without it	dev	yes
+STRATA_HIPBLASLT_AUTOTUNE_CACHE	opt-in	E1	modifier of STRATA_HIPBLASLT_AUTOTUNE (the cache folder); inert without it	dev	yes
+STRATA_HIPBLASLT_HEURISTIC	opt-in	E1	register note: LAST-BIT DIFFERENCES POSSIBLE (the library's own choice where the table has no row)	dev	yes
+STRATA_HIPBLASLT_REPORT	opt-in	E0	register note: exactness E0, reporting only, nothing chosen or launched changes	dev	yes
+STRATA_HIPBLASLT_TUNING	opt-in	UNKNOWN	names the solution table file: solutions differ from the fallback (hipblasGemmEx) but no parity result is cited	dev	yes
+STRATA_HIPBLASLT_VERBOSE	opt-in	UNKNOWN	logging switch by name (gemm.cu prints the census when set) but not shown to leave the launches unchanged; no class proven	dev	no
+STRATA_HIP_FAST_DEC	default	UNKNOWN	status default on gfx1151 Windows; class not proven here	dev	no
+STRATA_INK_DEC_FUSE	opt-in (ink-all)	E0	bits argued bit-exact (ink-fuse); UNVERIFIED on a card; bit dependent (bit 2 needs the FP16 KV layout)	origin/ink-all	no
+STRATA_INK_GQA_SHARED	opt-in (ink-all)	UNKNOWN	reduction order differs from the split-KV kernels: E1 or LOSSY must be decided from the ink-all parity part B; not guessed	origin/ink-all	no
+STRATA_INK_KV_INT8	opt-in (ink-all)	LOSSY	starting fact of the B3 brief: its startup text says it changes the output (int8 KV pool)	origin/ink-all	no
+STRATA_INK_VERIFY_ECAP	opt-in (ink-all)	LOSSY	starting fact of the B3 brief: its startup text says it changes the output	origin/ink-all	no
+STRATA_PF_GEMM	default	UNKNOWN	engine def: prompt projections on the WMMA GEMM, bit-changing; E1 or LOSSY not decided	dev	yes
+STRATA_PROMPT_TAIL	opt-in	E1	register note: placement only; prompt_tail_test covers the counts and the seed; no run	dev	yes
+STRATA_PROMPT_TAIL_W	opt-in	E1	modifier of STRATA_PROMPT_TAIL (tokens' worth added to the usage); inert without it	dev	yes
+STRATA_Q2_FAST	opt-in	E0	register note: fast bit-exact Q2_0 AVX-2 unpack; q2_fast_parity_test 2592 cases, 0 differ (host CPU test)	dev	yes
+STRATA_RAM_KEEP_GIB	opt-in	E1	arena + overlap recipe member: it moves the regime (resident / arena), a placement change; E1 by the program's exactness rule, no parity ctest cited	dev	yes
+STRATA_RDNA_MMVQ_WAVE	opt-in	E0	register note: value 3 emulates the generic four-warp sums, bitwise the exact layout (rdna_wave_parity), other values off; measured on gfx1100 only	dev	yes
+STRATA_RDNA_Q3K	opt-in (q20-r2)	UNKNOWN	no exactness result cited	origin/q20-r2	no
+STRATA_ROCM_ROOT	n/a	n/a	harness variable (ROCm root), not an engine switch	-	no
+STRATA_SWAP_BUDGET_CLOCK	opt-in	E1	register note: placement only; inert without STRATA_ADAPT_SWAPS_AUTO=1	dev	yes
+STRATA_TSUM	default	UNKNOWN	status default on gfx12 / gfx1151; class not proven here	dev	no
+STRATA_VERIFY_DEFER_CPU	opt-in	LOSSY	register note: pancake, LOSSY (layer l combines without the CPU's expert rows of this window)	dev	yes
+STRATA_VERIFY_DEFER_CPU_TOP	opt-in	LOSSY	register note: LOSSY (rank guard of STRATA_VERIFY_DEFER_CPU); inert without it	dev	yes
+STRATA_VERIFY_ECAP	opt-in	LOSSY	verify.cpp startup text: changes the output; register note LOSSY; TEST_LEDGER T-588, T-589, T-591	dev	yes
+STRATA_VERIFY_ECAP_MIN_ROWS	opt-in	LOSSY	register note: LOSSY, modifier of STRATA_VERIFY_ECAP (windows of N rows or more); inert without it	dev	yes
+STRATA_VERIFY_ECAP_WBUDGET	opt-in (q20-r2)	LOSSY	starting fact of the B3 brief (a weight-budget cap, same family as ECAP, whose startup text says it changes the output); to be registered when q20-r2 merges	origin/q20-r2	no

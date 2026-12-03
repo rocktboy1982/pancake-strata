@@ -1,0 +1,34 @@
+diff --git a/engine/src/inkling2/hip/ink_hip_combo.h b/engine/src/inkling2/hip/ink_hip_combo.h
+index aeb5558..7dfad30 100644
+--- a/engine/src/inkling2/hip/ink_hip_combo.h
++++ b/engine/src/inkling2/hip/ink_hip_combo.h
+@@ -21,6 +21,7 @@
+ #include <vector>
+ 
+ #include "ink_hip_cap.h"
++#include "strata/core/switch_class.hpp"
+ #include "ink_hip_port1.h"
+ 
+ namespace strata::inkling2::combo {
+@@ -83,8 +84,19 @@ inline Resolved resolve(const Switches& s) {
+         r.lines.push_back("combination rule: STRATA_INK_ROUTE_TRACE with STRATA_INK_DEC_FUSE bits 8/16: the trace is read after the fused router (final top-8 of every visit)");
+     if (s.ecap >= 0 && r.fuse != 0)
+         r.lines.push_back("combination rule: STRATA_INK_VERIFY_ECAP acts in the DFlash 2 verify window only; STRATA_INK_DEC_FUSE acts in the one-token / small-batch step only (no overlap)");
+-    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4);
+-    r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits, if any)" : "NO (a lossy or reordering switch is on: compare by greedy agreement, not by hash)"));
++    // B3: the classes and the line come from the shared switch framework (core/switch_class.hpp; classes in terminal/data/settings-register.json):
++    // DEC_FUSE bits E0 (argued, UNVERIFIED on a card), GQA_SHARED UNKNOWN (reduction order; E1 or LOSSY to be decided from the parity part B),
++    // KV_INT8 and VERIFY_ECAP LOSSY, DEC_SPLITS > 4 UNKNOWN (reordering).  UNKNOWN counts as not bit-exact, so the verdict is the one of the line it replaces.
++    namespace sw = strata::switch_class;
++    std::vector<sw::Item> on;
++    if (r.fuse != 0) on.push_back({"STRATA_INK_DEC_FUSE", sw::Exact::E0, ""});
++    if (s.gqa) on.push_back({"STRATA_INK_GQA_SHARED", sw::Exact::UNKNOWN, ""});
++    if (s.kv_int8) on.push_back({"STRATA_INK_KV_INT8", sw::Exact::LOSSY, ""});
++    if (s.ecap >= 0) on.push_back({"STRATA_INK_VERIFY_ECAP", sw::Exact::LOSSY, ""});
++    if (s.dec_splits > 4) on.push_back({"STRATA_INK_DEC_SPLITS", sw::Exact::UNKNOWN, ""});
++    const sw::Result cr = sw::combine(on);
++    r.bit_exact = cr.bit_exact;
++    r.lines.push_back(sw::format_line(cr));   // always one line, as before (ink_hip_combo_test: an all-off start has exactly one)
+     return r;
+ }
+ 

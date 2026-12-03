@@ -723,7 +723,9 @@
    "owner": "program/adapt",
    "note": "k,W: the adaptive tier admits an expert after k misses in the last W rounds (W <= 8), evicts the least recently routed; placement only (exact); ported from the old line (b5f1842f0, a12ccb425); spec 537",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: placement only (same math, expert on the GPU or the CPU); tune_knobs answer class placement = E1"
   },
   {
    "name": "STRATA_ADAPT_KMISS_MAX_CTX",
@@ -1083,7 +1085,9 @@
    "owner": "program",
    "note": "[reviewed] \"adaptive swap copies overlap the next window\"; measured gain, engine turns it off on layer splits. [checklist-143.md:9]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "arena + overlap recipe is E1 by the program's exactness rule (exactness only by parity ctests, ledger rule 6); placement of the swap copies only; no parity ctest cited"
   },
   {
    "name": "STRATA_ADAPT_OVERLAP_RESIDENT",
@@ -1455,7 +1459,9 @@
    "owner": "program",
    "note": "off unless =1 (MOD_PLAN item 53): the adaptive tier's swaps per round chosen online by a hill climb on the decode window time, in [8, 192], from --adapt-swaps; the exchange buffers are reserved for 192 swaps when it is set. Placement only. swap_budget_test covers the controller; ported from the old line (measured there: async -9.6 % T-221, 0 of 3 clean T-248); box screens on v0.2.23: TEST_LEDGER.md T-1666 / T-1669 (MIXED / OPTIONAL: edit and longdec32k +4 to +7 %, short about -2 %). [engine/include/strata/program/swap_budget.hpp]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: placement only; swap_budget_test covers the controller; TEST_LEDGER T-1666 / T-1669 screens"
   },
   {
    "name": "STRATA_ADAPT_SWAPS_AUTO_MAX_CTX",
@@ -3145,7 +3151,9 @@
    "owner": "",
    "note": "top,kmiss,preread,all (group J, A44 Athena epoch bandit; old commits c95b85b02, ef2053331, 9cd525645; untested; stage s_untested_j_bandit): the serve loop turns the named mixed opt-ins (each still needs its own env var: STRATA_VERIFY_DEFER_CPU_TOP, STRATA_ADAPT_KMISS, STRATA_POOL_PREREAD) on or off per window type by an epoch bandit on the round time per committed token. top is lossy (small), kmiss exact up to rounding, preread bitwise exact: with top or kmiss the text depends on timings. Serial serve loop only (a pipelined request or --batch keeps every switch as configured). bandit=<type>:<arm>*<windows> goes on the DONE line, the history and the turn log.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "arms include lossy and rounding ones (epoch_bandit.hpp bandit_switch_class): class depends on the value, no single class proven"
   },
   {
    "name": "STRATA_BANDIT_CORRECT",
@@ -3178,7 +3186,12 @@
    "owner": "",
    "note": "1 (group J, A44, old commits 1447be987 / acda98f5a; screen inside noise T-814, never confirmed; stage s_untested_j_bandit_correct): Athena reward correction. Each counted window's ms per committed token is corrected by an online least-squares fit on the accepted length and the context position before it enters the epoch cost. Policy only (which arm runs). Wired in the serve loop (eb_pos) in group J.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "reward correction of the bandit; effect on the output not proven",
+   "requires": [
+    "STRATA_BANDIT"
+   ]
   },
   {
    "name": "STRATA_BANDIT_DECAY",
@@ -3277,7 +3290,12 @@
    "owner": "",
    "note": "1 or 2 (group J, A44): 1 drops the lossy switch (top), 2 the rounding one (kmiss) too; only bitwise-exact arms are left and the text is the switches-off text.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "drops the lossy (1) or lossy and rounding (2) bandit arms: a restriction of STRATA_BANDIT, no class of its own proven",
+   "requires": [
+    "STRATA_BANDIT"
+   ]
   },
   {
    "name": "STRATA_BANDIT_LOG",
@@ -3310,7 +3328,12 @@
    "owner": "",
    "note": "1 (group J, A44): one stderr line per epoch decision.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: one stderr line per epoch decision (reporting only)",
+   "requires": [
+    "STRATA_BANDIT"
+   ]
   },
   {
    "name": "STRATA_BANDIT_MARGIN",
@@ -7306,7 +7329,9 @@
    "owner": "program",
    "note": "[reviewed] Counter/timing pass used for profiling. [cuda-profile.md:21]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "timing counters; not shown to leave the kernels' order unchanged"
   },
   {
    "name": "STRATA_DEC_BATCH",
@@ -8262,7 +8287,9 @@
    "owner": "core",
    "note": "off unless 1 (LEADS.md Part Z2 S6 rank 4; the NCOLS idea of bsorensen110 13989903e8, MIT): DFlash2 GEMM launches of fewer than 8 columns take rows kernels specialised on the column count (the Q4_0 pack's picks on gfx11 / gfx12 and the generic rows table), bitwise the same outputs (dflash2_small_bench checks). [engine/src/kernels/cuda/dflash2.cu]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: rows kernels specialised on the column count, bitwise the same outputs (dflash2_small_bench checks); GPU check, not run on this PC"
   },
   {
    "name": "STRATA_DF2_GEMM_TC",
@@ -9571,7 +9598,9 @@
    "owner": "core",
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "[auto] diagnostic switch by name; not proven"
   },
   {
    "name": "STRATA_DISPATCH_SERVED",
@@ -10032,7 +10061,9 @@
    "owner": "program",
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "[auto] diagnostic switch by name; not proven"
   },
   {
    "name": "STRATA_DRAFT_ROUTE_MTP_MIN",
@@ -10065,7 +10096,9 @@
    "owner": "program",
    "note": "token threshold of the --draft auto size prior (--draft-rule route): prompts under it start on DFlash2, from it up on the MTP (default 16384; unset keeps the size classes' own prior). The box tests 12288 / 24576 / 32768 without a rebuild. [engine/include/strata/program/draft_route.hpp]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "picks the drafter by prompt length; the effect on the output is not proven"
   },
   {
    "name": "STRATA_DRAFT_TIMING",
@@ -10798,7 +10831,12 @@
    "first_date": null,
    "since": null,
    "last_commit": null,
-   "last_date": null
+   "last_date": null,
+   "exactness": "E0",
+   "exactness_evidence": "register note: host proof T-343 (gpu_rewrite_parity_test) that the Q2_0 down row on 4 lanes keeps its bits; never run on a GPU (UNVERIFIED on a card)",
+   "requires": [
+    "STRATA_EXP_MODE"
+   ]
   },
   {
    "name": "STRATA_EXP9_GU",
@@ -11698,7 +11736,9 @@
    "owner": "kernels/native_grouped_parity.cpp",
    "note": "[reviewed] Users run STRATA_EXP_MODE=8 on sm_75; mode 4 measured slower; documented tuning mode. [_issues_dump/2197.md:564]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "the class depends on the mode value (mode 4 measured slower, 8 documented, 9 = F14); no single class proven"
   },
   {
    "name": "STRATA_F16_RANGE",
@@ -13126,7 +13166,9 @@
    "owner": "core",
    "note": "the engine's own default on Linux when every visible card is gfx12 (arch_defaults.cpp gdn_chunked_default_env, applied in generate.cpp; owner yes 2026-11-07; R9700 +3.5% at 4K, KL mean 0.0025): =1 takes every chunk from 64 tokens; STRATA_GDN_CHUNKED=0 turns it off",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "register note: KL mean 0.0025 against the unchunked scan (R9700); engine def: chunked GDN scan, FP16 operands (other bits): not the same numbers"
   },
   {
    "name": "STRATA_GDN_CHUNKED_MIN",
@@ -17925,7 +17967,9 @@
    "owner": "prefill/gemm",
    "note": "1 / on / true / yes = on, anything else off (byte-identical to a build without it). hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. At engine start, before ready, never on a request and never inside a graph capture, the shapes the tuning table does not serve (table rows that did not resolve, shapes of STRATA_HIPBLASLT_AUTOTUNE_SHAPES, and the built-in 16 shape families x T 8192 / 32768 where no table row serves a family: no table, wrong version) are timed: the heuristic's top STRATA_HIPBLASLT_AUTOTUNE_N candidates are gated against hipblasGemmEx on the same operands (rel_l2 <= 1e-4, max_abs <= 1e-2, finite, no padding writes) and timed like the tuner's --measure amd (clock-ramp warm-up, rotating operand sets, median, successive halving). A candidate replaces heuristic#0 only by more than STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT; otherwise the heuristic result stays. Table rows that resolved always win; STRATA_HIPBLASLT_HEURISTIC only fills what the autotune did not; the HC down shape is not touched with STRATA_HCD_EXACT=1; T3 REPORT keeps autotuned rows as rejected and adds one autotune line, TABLE_STRICT=2 refuses only when a rejected row is not covered, TABLE_MIN_APPLIED counts applied + covered rows. Results are cached in a file keyed by arch + hipBLASLt version + catalog fingerprints (STRATA_HIPBLASLT_AUTOTUNE_CACHE). The last bit of a prompt GEMM can differ from the table's solution and hipBLASEx: quality_gate and task_gate decide before any default. With STRATA_HIPBLASLT_TABLE=off the state is kept and the autotune still runs. Disk key class Speed (conversation_disk_env.def).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: exactness class E1 (another solution can sum in another order); candidates gated rel_l2 <= 1e-4; split-K excluded unless STRATA_HIPBLASLT_AUTOTUNE_SPLITK"
   },
   {
    "name": "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S",
@@ -17958,7 +18002,12 @@
    "owner": "prefill/gemm",
    "note": "seconds for the whole autotune pass, 1..3600, default 60 (a shape cut by the budget is discarded, never half measured; the rest stays on the previous policy; the summary line says how many shapes were tuned). Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "modifier of STRATA_HIPBLASLT_AUTOTUNE (the pass budget); inert without it",
+   "requires": [
+    "STRATA_HIPBLASLT_AUTOTUNE"
+   ]
   },
   {
    "name": "STRATA_HIPBLASLT_AUTOTUNE_CACHE",
@@ -17991,7 +18040,12 @@
    "owner": "prefill/gemm",
    "note": "folder of the autotune cache file hipblaslt-autotune-<arch>-<version>-<catalog hash>[-sk].txt (a V3 tuning table plus an autotune-cache comment line); off / 0 = no file; unset = $XDG_CACHE_HOME/strata, $HOME/.cache/strata or %LOCALAPPDATA%\\strata. A file of another arch, hipBLASLt version, catalog fingerprint or split-K setting is refused and never deleted; written through a temp file and rename, never over a tuning table. Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "modifier of STRATA_HIPBLASLT_AUTOTUNE (the cache folder); inert without it",
+   "requires": [
+    "STRATA_HIPBLASLT_AUTOTUNE"
+   ]
   },
   {
    "name": "STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT",
@@ -18228,7 +18282,17 @@
    "owner": "prefill",
    "note": "off unless nonzero (LEADS.md Part T T3), LAST-BIT DIFFERENCES POSSIBLE (the quality gate decides): where no tuning table row serves a prompt GEMM the call asks the hipBLASLt heuristic for its algorithm instead of falling back to hipBLASEx. [engine/src/prefill/gemm.cu]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: LAST-BIT DIFFERENCES POSSIBLE (the library's own choice where the table has no row)",
+   "conflicts": [
+    {
+     "with": "STRATA_HIPBLASLT_AUTOTUNE",
+     "scope": "global",
+     "resolution": "documented",
+     "note": "hipblaslt_autotune.hpp: table rows win; an autotuned algorithm replaces only what the table did not serve; the heuristic fills only what the autotune did not cover"
+    }
+   ]
   },
   {
    "name": "STRATA_HIPBLASLT_HEURISTIC_COUNT",
@@ -18395,7 +18459,9 @@
    "owner": "prefill/gemm",
    "note": "off unless =1 (hipBLASLt program T3 table health; exactness E0: reporting only, nothing chosen or launched changes; untested on the box): resolve every hipBLASLt tuning-table row once at start (the cost of the catalog unpack, the same as STRATA_HIPBLASLT_WARM) and print ONE line `hipBLASLt table: file= version= rows= applied= rejected= (missing_index= kernel_mismatch= unsupported= workspace=) coverage=`; at a clean exit (or std::exit) print the same line with coverage=<shapes served by hipBLASLt>/<shapes seen> and one census line per (dtype,N,K,ldy): launches, table/heuristic/fallback counts, T range. kill -9 / SIGTERM lose the exit summary.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: exactness E0, reporting only, nothing chosen or launched changes"
   },
   {
    "name": "STRATA_HIPBLASLT_TABLE",
@@ -18596,7 +18662,9 @@
    "owner": "prefill",
    "note": "[auto] documented for users (docs/AMD_HIP.md:93), 7 more",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "names the solution table file: solutions differ from the fallback (hipblasGemmEx) but no parity result is cited"
   },
   {
    "name": "STRATA_HIPBLASLT_VERBOSE",
@@ -18668,7 +18736,9 @@
    "owner": "prefill",
    "note": "[auto] documented for users (docs/AMD_HIP.md:625)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "logging switch by name (gemm.cu prints the census when set) but not shown to leave the launches unchanged; no class proven"
   },
   {
    "name": "STRATA_HIPBLASLT_WARM",
@@ -19037,7 +19107,9 @@
    "owner": "kernels/cuda",
    "note": "enabled by default on gfx1151 Windows via engine/src/core/arch_defaults.cpp:212 (read in rdna_gr.cu:551, rdna_mmvq.cu:375)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "status default on gfx1151 Windows; class not proven here"
   },
   {
    "name": "STRATA_HIP_HYB_PROF",
@@ -41915,7 +41987,9 @@
    "owner": "prefill",
    "note": "[auto] on by default for some GPU architectures only (? src/core/arch_defaults.cpp:164=1; gfx1151 (Windows) src/core/arch_defaults.cpp:175=1); opt-in elsewhere; the variable overrides it",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "engine def: prompt projections on the WMMA GEMM, bit-changing; E1 or LOSSY not decided"
   },
   {
    "name": "STRATA_PF_GROUP_CAP",
@@ -49788,7 +49862,9 @@
    "owner": "program",
    "note": "off unless nonzero (LEADS.md Part Q2): the last prompt chunk's routing (ranks 0-1) is added to the adaptive tier's usage and one blocking tier round runs before the first window. Placement only. Skipped with --adapt-async 1, a remote expert cache, or when the routing ids stay on the GPU. prompt_tail_test covers the counts and the seed; no run. [engine/include/strata/program/prompt_tail.hpp]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: placement only; prompt_tail_test covers the counts and the seed; no run"
   },
   {
    "name": "STRATA_PROMPT_TAIL_MAX",
@@ -49953,7 +50029,12 @@
    "owner": "program",
    "note": "STRATA_PROMPT_TAIL: tokens' worth added to the tier's usage (default 16). [engine/include/strata/program/prompt_tail.hpp]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "modifier of STRATA_PROMPT_TAIL (tokens' worth added to the usage); inert without it",
+   "requires": [
+    "STRATA_PROMPT_TAIL"
+   ]
   },
   {
    "name": "STRATA_PROMPT_V6",
@@ -50294,7 +50375,17 @@
    "owner": "kernels/cpu/q2_avx2",
    "note": "off unless 1 (imanu86 c3fc8f34d3, FK-23; untested, ported from tag archive/port/rdna3-decode-2026-12-01 into dev-port-b): fast bit-exact Q2_0 AVX-2 unpack. q2_fast_parity_test: 2592 cases, 0 differ. T-246 PROMOTED-CONFIRM-PENDING, no confirm run of ours.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: fast bit-exact Q2_0 AVX-2 unpack; q2_fast_parity_test 2592 cases, 0 differ (host CPU test)",
+   "conflicts": [
+    {
+     "with": "STRATA_Q2_LEGACY",
+     "scope": "global",
+     "resolution": "documented",
+     "note": "q2_avx2.cpp: STRATA_Q2_LEGACY=1 wins over STRATA_Q2_FAST"
+    }
+   ]
   },
   {
    "name": "STRATA_Q2_LEGACY",
@@ -53323,7 +53414,9 @@
    "owner": "program",
    "note": "[reviewed] Documented; app passes it for the work-profile RAM reserve. [docs/DETAILS.md:764]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "arena + overlap recipe member: it moves the regime (resident / arena), a placement change; E1 by the program's exactness rule, no parity ctest cited"
   },
   {
    "name": "STRATA_RDNA2_SGEMM",
@@ -53474,7 +53567,9 @@
    "owner": "kernels/hip-rdna",
    "note": "pancake port onto v0.2.23 (wave32 HIP builds only; measured on gfx1100 only): 3 = one wave per output row that emulates the generic four-warp sums (bitwise the exact layout: rdna_wave_parity), any other value off; it serves only the decode GEMVs the packed layouts and rdna_mmvq.cu (STRATA_RDNA_Q6K / STRATA_HIP_FAST_DEC) leave; pancake TEST_LEDGER.md T-009, T-378, T-1014; the daily preset sets 3",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: value 3 emulates the generic four-warp sums, bitwise the exact layout (rdna_wave_parity), other values off; measured on gfx1100 only"
   },
   {
    "name": "STRATA_RDNA_Q6K",
@@ -60581,7 +60676,12 @@
    "owner": "core",
    "note": "off unless 1, with STRATA_ADAPT_SWAPS_AUTO=1 (LEADS.md Part Z2 S2): the swap budget's window clock restarts at every request and the prompt-tail round is not a sample, so the idle time and the prompt read are not counted as decode windows; placement only. [engine/include/strata/program/swap_budget.hpp, engine/src/program/generate.cpp]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: placement only; inert without STRATA_ADAPT_SWAPS_AUTO=1",
+   "requires": [
+    "STRATA_ADAPT_SWAPS_AUTO"
+   ]
   },
   {
    "name": "STRATA_SWAP_BUDGET_RESIDENCY",
@@ -60674,6 +60774,41 @@
    "note": "number in (0, 1], default 0.60 (LEADS.md Part S row S8; untested, T-1922 PENDING): the resident share of the routing mass at which STRATA_SWAP_BUDGET_RESIDENCY drops from the high to the low swap count.",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SWITCH_CLASS_LINE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/switch_class.hpp",
+     "line": 253,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless =1 or =2 (B3 switch framework, engine/include/strata/core/switch_class.hpp; exactness E0, report only): the start prints its one line 'strata combination: bit-exact against the stock build = yes|NO [LOSSY: ..] [E1: ..] [UNKNOWN: ..] [INERT: ..]' even when no catalogued switch is set; without it the line appears only when at least one catalogued switch is set (nothing is printed with every switch unset). =2 also lists every other STRATA_* variable of the environment as UNKNOWN. UNKNOWN counts as not bit-exact.",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "exactness": "E0",
+   "exactness_evidence": "it only prints a line on stderr; no kernel, no engine decision reads it"
   },
   {
    "name": "STRATA_SWITCH_POINT",
@@ -63909,7 +64044,9 @@
    "owner": "core",
    "note": "[auto] on by default for some GPU architectures only (gfx12 src/core/arch_defaults.cpp:53=1; gfx1151 src/core/arch_defaults.cpp:83=1); opt-in elsewhere; the variable overrides it",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "status default on gfx12 / gfx1151; class not proven here"
   },
   {
    "name": "STRATA_UMA",
@@ -64674,7 +64811,9 @@
    "owner": "core",
    "note": "pancake, LOSSY, LEADS.md Z14f: =1 a decode window's layer l combines without the CPU's expert rows and goes on; layer l+1 runs its mixer, waits for layer l's rows and adds them to the residual before its FFN-side read (the KTransformers expert deferral; Strata PR #2689, lask3802). =check: the same steps, the rows added back in layer l itself (no deferral, a check of the late addition). The window runs without it (one log line says why) for batch and split windows, --remote-expert-opt, an all-resident stage, a device plan, STRATA_VERIFY_DEVICE_HITS, STRATA_PCIE_BALANCE, DFlash2 taps, a control vector; in a window that defers STRATA_COMBINE_CPU and STRATA_ROUTE_PUBLISH stay off. TEST_LEDGER.md T-222 (old line, +15.8 % edit)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "register note: pancake, LOSSY (layer l combines without the CPU's expert rows of this window)"
   },
   {
    "name": "STRATA_VERIFY_DEFER_CPU_BELOW",
@@ -64778,7 +64917,12 @@
    "owner": "core",
    "note": "pancake, LOSSY (with STRATA_VERIFY_DEFER_CPU, a weight below 1): KTransformers' rank guard - a CPU entry among its token's top N by routing weight also stays on time, beside the weight threshold (core/defer_rank.hpp, host pool and GPU copy use the same rule). Off unless 1..63. TEST_LEDGER.md T-222 (defer-top2: edit +20.1 %, short -6.9 % on the old line)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "register note: LOSSY (rank guard of STRATA_VERIFY_DEFER_CPU); inert without it",
+   "requires": [
+    "STRATA_VERIFY_DEFER_CPU"
+   ]
   },
   {
    "name": "STRATA_VERIFY_DEVICE_HITS",
@@ -65126,7 +65270,23 @@
    "owner": "core",
    "note": "pancake, LOSSY: =n (0..k-1) caps the CPU experts each draft row of a decode verify window may add (rows 1..T-1, never row 0; core/verify_ecap.hpp); the rest are skipped like a tail expert (zero row, no renormalisation); TEST_LEDGER.md T-588 (ECAP=0 from 9-row windows: edit +41.7%), T-589 (token forcing PASS), T-591 (tool-call gate PASS, run with the grammar guard exempting tool calls: with --grammar on the serve loop exempts them the same way, Guard::enforcing), T-270, T-310; after jmnargi/Strata-V100 24894e676b / 7c5041c358 / 376355453f (upstream PR 3545); not with --remote-expert-opt or STRATA_ROUTE_TAIL_RENORM; never in a prompt read, merged first window, batch or pipelined window",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "verify.cpp startup text: changes the output; register note LOSSY; TEST_LEDGER T-588, T-589, T-591",
+   "conflicts": [
+    {
+     "with": "STRATA_ROUTE_TAIL_RENORM",
+     "scope": "global",
+     "resolution": "documented",
+     "note": "verify.cpp: ECAP is turned off (startup line says not tested together) and the renorm stays"
+    },
+    {
+     "with": "STRATA_VERIFY_ECAP_ROWS",
+     "scope": "per-window",
+     "resolution": "documented",
+     "note": "verify.cpp: the per-row list of ECAP v2 replaces the scalar cap when both are given"
+    }
+   ]
   },
   {
    "name": "STRATA_VERIFY_ECAP_MAX_CTX",
@@ -65264,7 +65424,12 @@
    "owner": "core",
    "note": "pancake, LOSSY (with STRATA_VERIFY_ECAP): the cap acts only in windows of N rows or more (default 2); the preset's 9 keeps short windows exact (TEST_LEDGER.md T-588); with --lookup-max-t unset a --spec 4 window never reaches 9 rows, so it acts only where windows of 9+ rows run (inventory C headline 5, read from code)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "register note: LOSSY, modifier of STRATA_VERIFY_ECAP (windows of N rows or more); inert without it",
+   "requires": [
+    "STRATA_VERIFY_ECAP"
+   ]
   },
   {
    "name": "STRATA_VERIFY_ECAP_ROWS",
