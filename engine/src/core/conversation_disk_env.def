@@ -44,7 +44,7 @@ STRATA_ENV("STRATA_VERIFY_DEFER_CPU", Key, "CPU rows deferred a window: lossy")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_BELOW", Key, "deferral threshold")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_TOP", Key, "deferral top-k")
 
-// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (100) ----
+// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (108) ----
 STRATA_ENV("STRATA_AMD_COMMUNITY_TUNING", KeyIfSet, "makes SELECT_SIMT=2 the default on gfx103x (other summation order, KL 0.0256) and loads community GEMM tables")
 STRATA_ENV("STRATA_POOL_MICRO_Q2FMA2", KeyIfSet, "B110: one-token Q2_0 CPU row with two accumulator chains; reassociated sum, rounding class (pool_micro_parity_test)")
 STRATA_ENV("STRATA_POOL_MICRO_SWIGLU", KeyIfSet, "B110: 8-lane exp in the one-token IQ gate/up SwiGLU; exp within a few ulp of std::exp (pool_micro_parity_test)")
@@ -243,6 +243,14 @@ STRATA_ENV("STRATA_VERIFY_ECAP_MAX_ROWS", KeyIfSet, "ECAP acts only in windows o
 STRATA_ENV("STRATA_VERIFY_DEFER_AUTO", KeyIfSet, "which windows defer CPU rows (MOD_PLAN 17.1 note): changes the output vs plain deferral")
 STRATA_ENV("STRATA_VERIFY_DEFER_AUTO_MIN_T", KeyIfSet, "the smallest lookup window that defers (with STRATA_VERIFY_DEFER_AUTO)")
 STRATA_ENV("STRATA_TYPICAL_THINK", KeyIfSet, "Medusa typical acceptance inside the thinking (LEADS.md section 3, lossy accept): keyed conservatively")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE", KeyIfSet, "startup autotune of the GEMM solutions the table does not serve (hipBLASLt program T5, E1: another solution can sum in another order)")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S", KeyIfSet, "time budget of STRATA_HIPBLASLT_AUTOTUNE: decides how many shapes are tuned, so which solutions run")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_CACHE", KeyIfSet, "folder of the STRATA_HIPBLASLT_AUTOTUNE cache file: its rows decide which solutions run")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT", KeyIfSet, "minimum win margin of STRATA_HIPBLASLT_AUTOTUNE: decides whether the heuristic result stays")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB", KeyIfSet, "scratch cap of STRATA_HIPBLASLT_AUTOTUNE: shapes over it are not tuned")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_N", KeyIfSet, "candidate count of STRATA_HIPBLASLT_AUTOTUNE: decides which solutions can win")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_SHAPES", KeyIfSet, "extra shapes for STRATA_HIPBLASLT_AUTOTUNE: decides which shapes are tuned")
+STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_SPLITK", KeyIfSet, "lets split-K (GSU > 1) solutions compete in STRATA_HIPBLASLT_AUTOTUNE: reorders the K sum (lossy class)")
 
 // ---- Unsure: may change what a state holds and no bit-equality claim was found or verified; treated as KeyIfSet (a stale hit is silent, a miss costs one prefill) (107) ----
 STRATA_ENV("STRATA_ATTN_V3", Unsure, "decode attention v3")

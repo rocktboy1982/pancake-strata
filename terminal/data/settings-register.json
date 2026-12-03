@@ -17895,6 +17895,270 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 589,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "1 / on / true / yes = on, anything else off (byte-identical to a build without it). hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. At engine start, before ready, never on a request and never inside a graph capture, the shapes the tuning table does not serve (table rows that did not resolve, shapes of STRATA_HIPBLASLT_AUTOTUNE_SHAPES, and the built-in 16 shape families x T 8192 / 32768 where no table row serves a family: no table, wrong version) are timed: the heuristic's top STRATA_HIPBLASLT_AUTOTUNE_N candidates are gated against hipblasGemmEx on the same operands (rel_l2 <= 1e-4, max_abs <= 1e-2, finite, no padding writes) and timed like the tuner's --measure amd (clock-ramp warm-up, rotating operand sets, median, successive halving). A candidate replaces heuristic#0 only by more than STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT; otherwise the heuristic result stays. Table rows that resolved always win; STRATA_HIPBLASLT_HEURISTIC only fills what the autotune did not; the HC down shape is not touched with STRATA_HCD_EXACT=1; T3 REPORT keeps autotuned rows as rejected and adds one autotune line, TABLE_STRICT=2 refuses only when a rejected row is not covered, TABLE_MIN_APPLIED counts applied + covered rows. Results are cached in a file keyed by arch + hipBLASLt version + catalog fingerprints (STRATA_HIPBLASLT_AUTOTUNE_CACHE). The last bit of a prompt GEMM can differ from the table's solution and hipBLASEx: quality_gate and task_gate decide before any default. With STRATA_HIPBLASLT_TABLE=off the state is kept and the autotune still runs. Disk key class Speed (conversation_disk_env.def).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 591,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "seconds for the whole autotune pass, 1..3600, default 60 (a shape cut by the budget is discarded, never half measured; the rest stays on the previous policy; the summary line says how many shapes were tuned). Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_CACHE",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 596,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "folder of the autotune cache file hipblaslt-autotune-<arch>-<version>-<catalog hash>[-sk].txt (a V3 tuning table plus an autotune-cache comment line); off / 0 = no file; unset = $XDG_CACHE_HOME/strata, $HOME/.cache/strata or %LOCALAPPDATA%\\strata. A file of another arch, hipBLASLt version, catalog fingerprint or split-K setting is refused and never deleted; written through a temp file and rename, never over a tuning table. Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 593,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "percent, 0..50, default 2: a candidate must be faster than heuristic#0 by more than this to replace it (0 = any faster candidate). The hard guard of the autotune: it cannot leave a result worse than the heuristic by more than this. Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 592,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "MiB of device scratch for the timing operands (W, X, reference and candidate Y, rotating sets), default 768, allocated once at start and freed before ready; a shape that needs more (large N at T 32768) is skipped and named. Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_N",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 590,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "1..64, default 16: how many of the heuristic's results are candidates. Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_SHAPES",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 594,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "path of a file with one shape per line, 'dtype N K ldy T' (# comments); those shapes are timed too (the census of a previous run, or the tuner's --case list rewritten). Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_AUTOTUNE_SPLITK",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 595,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "=1 lets candidates whose solution name has GSU > 1 (split-K) compete; default off (they reorder the K sum the most: lossy class, program item T8). Part of the cache key. Needs STRATA_HIPBLASLT_AUTOTUNE=1. hipBLASLt program T5, brief BRIEF-T5; default OFF, untested on the box (no GPU run yet), exactness class E1. ",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIPBLASLT_DESC_CACHE",
    "backends": [
     "hip"

@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (667)
+## Switches you can turn on (675)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -196,6 +196,14 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HEAD_WIDE_GRID` | number | NVIDIA and AMD | - |
 | `STRATA_HEAD_WIDE_V` | number | AMD | - |
 | `STRATA_HIDDEN_DUMP` | on / off | NVIDIA and AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE` | on / off | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S` | number | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_CACHE` | text | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT` | number | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB` | number | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_N` | number | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_SHAPES` | text | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_SPLITK` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_DESC_CACHE` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC_COUNT` | on / off | AMD | - |

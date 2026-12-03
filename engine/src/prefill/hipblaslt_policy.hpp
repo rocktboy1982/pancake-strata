@@ -13,7 +13,7 @@
 //   T3  (program item T3, table health; exactness E0: reporting and refusal only, no arithmetic changes)
 //       STRATA_HIPBLASLT_REPORT=1 (default off): every table row is resolved once at start and ONE line says how many were applied or
 //       rejected and why (build_report / report_line); STRATA_HIPBLASLT_TABLE_STRICT=2 refuses to start when a row was rejected
-//       (decide_strict), STRATA_HIPBLASLT_TABLE_MIN_APPLIED=<pct> is the softer rule; the exit summary carries a per-shape launch
+//       (decide_strict; hipblaslt_autotune.hpp decide_strict_autotune when T5 covers rejected rows), STRATA_HIPBLASLT_TABLE_MIN_APPLIED=<pct> is the softer rule; the exit summary carries a per-shape launch
 //       census (Census).  The pure decisions are here so the host test covers them.
 #include "hipblaslt_tuning.hpp"
 
@@ -481,13 +481,14 @@ inline StrictVerdict decide_strict(const Switches& sw, const TableReport& r) {
 }
 
 // Census 2.0: per (dtype, N, K, ldy) the launches, who served them and the T range seen.
-enum class Served { Table = 0, Heuristic = 1, Fallback = 2 };
+enum class Served { Table = 0, Heuristic = 1, Fallback = 2, Autotuned = 3 };   // Autotuned: hipBLASLt program T5 (STRATA_HIPBLASLT_AUTOTUNE)
 
 inline const char* served_name(Served s) {
     switch (s) {
         case Served::Table: return "table";
         case Served::Heuristic: return "heuristic";
         case Served::Fallback: return "fallback";
+        case Served::Autotuned: return "autotuned";
     }
     return "fallback";
 }
@@ -500,7 +501,7 @@ struct CensusKey {
 
 struct CensusEntry {
     uint64_t launches = 0;
-    uint64_t by[3] = {0, 0, 0};   // indexed by Served
+    uint64_t by[4] = {0, 0, 0, 0};   // indexed by Served
     int t_min = 0, t_max = 0;
 };
 
@@ -535,7 +536,8 @@ public:
             out.push_back(std::string("census dtype=") + dtype_name(kv.first.type) + " N=" + std::to_string(kv.first.n) +
                           " K=" + std::to_string(kv.first.k) + " ldy=" + std::to_string(kv.first.ldy) + " launches=" +
                           std::to_string(e.launches) + " table=" + std::to_string(e.by[0]) + " heuristic=" + std::to_string(e.by[1]) +
-                          " fallback=" + std::to_string(e.by[2]) + " T=" + std::to_string(e.t_min) + ".." + std::to_string(e.t_max));
+                          " fallback=" + std::to_string(e.by[2]) + (e.by[3] ? " autotuned=" + std::to_string(e.by[3]) : std::string()) + " T=" +
+                          std::to_string(e.t_min) + ".." + std::to_string(e.t_max));   // autotuned= only appears with the autotune on
         }
         return out;
     }
