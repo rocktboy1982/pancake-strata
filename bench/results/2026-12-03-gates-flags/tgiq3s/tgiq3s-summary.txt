@@ -1,0 +1,5 @@
+tgiq3s ref: 90/90 = 100.0% (Wilson 95% [95.9, 100.0])
+tgiq3s ecap-res: PASS success 90/90 = 100.0%, diff +0.0 pts, 95% interval [+0.0, +0.0] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 1.3, task flips (>= 40 pts) 0
+tgiq3s arena-exact: PASS success 90/90 = 100.0%, diff +0.0 pts, 95% interval [+0.0, +0.0] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 1.4, task flips (>= 40 pts) 0
+tgiq3s arena-ecap: INCONCLUSIVE success 88/90 = 97.8%, diff -2.2 pts, 95% interval [-8.9, +0.0] (INCONCLUSIVE, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 1.3, task flips (>= 40 pts) 1
+tgiq3s NOTE: the reference passes > 97% of its runs: a ceiling; a PASS here cannot show a small loss (use the history set for that)
