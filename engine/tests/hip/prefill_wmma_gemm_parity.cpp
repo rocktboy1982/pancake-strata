@@ -334,6 +334,90 @@ bool run_pf_variants(hipStream_t stream, size_t& failures, size_t& compared) {
     return ok;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// strata_pf_gemm_bf16_ld (per-shape dual dispatch, STRATA_PF_DISPATCH_BF16): the BF16 128 x 256 BK 64 kernel.  Random BF16 data (a BF16
+// product is exact in FP32, so the only difference to the double-precision CPU reference is the FP32 summation order: tolerance 1e-4
+// relative), shapes with T and N that are not tile multiples, a padded X stride, accumulate (beta 1), an ldy that is not a multiple of 4,
+// against the generic strata_wmma_gemm_bf16 too (same inputs, another summation order: 1e-4 relative of each other); and the shapes the
+// kernel must DECLINE (nothing launched, the sentinel Y untouched).  Written on the PC; never run on a GPU when it was written.
+// ---------------------------------------------------------------------------------------------------------------------
+bool run_pf_bf16(hipStream_t stream, size_t& failures, size_t& compared) {
+    const PfShape shapes[] = {
+        {300, 1100, 192, 192, 192, 1100, 0.0f},        // T and N not tile multiples, packed
+        {300, 1100, 192, 256, 192, 1104, 1.0f},        // padded X stride, accumulate
+        {257, 1537, 128, 128, 128, 1540, 1.0f},        // N % 4 != 0 edge, accumulate
+        {200, 1100, 64, 64, 64, 1103, 0.0f},           // ldy % 4 != 0
+        {2200, 2560, 320, 384, 320, 2560, 0.0f},       // K 320 = 5 x 64 (the thin-K projection of the prompt path), padded X
+        {64, 1024, 64, 64, 64, 1024, 0.0f},            // the smallest shape the kernel takes
+    };
+    std::mt19937 rng(0xb16a11u);
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    bool ok = true;
+    for (const PfShape& sh : shapes) {
+        const size_t xc = (size_t) sh.T * sh.ldx, wc = (size_t) sh.N * sh.ldw, yc = (size_t) sh.T * sh.ldy + 16;
+        std::vector<uint16_t> x(xc, 0), w(wc, 0);
+        for (int64_t t = 0; t < sh.T; ++t) for (int64_t k = 0; k < sh.K; ++k) x[(size_t) t * sh.ldx + k] = encode(dist(rng), true);
+        for (int64_t n = 0; n < sh.N; ++n) for (int64_t k = 0; k < sh.K; ++k) w[(size_t) n * sh.ldw + k] = encode(dist(rng), true);
+        std::vector<float> y0(yc, kSentinel);
+        for (int64_t t = 0; t < sh.T; ++t) for (int64_t n = 0; n < sh.N; ++n) y0[(size_t) t * sh.ldy + n] = sh.beta == 0.0f ? -888.25f : dist(rng);
+        DeviceBuffer dx(xc * 2), dw(wc * 2), dy(yc * 4);
+        HIP_CHECK(hipMemcpy(dx.p, x.data(), xc * 2, hipMemcpyHostToDevice));
+        HIP_CHECK(hipMemcpy(dw.p, w.data(), wc * 2, hipMemcpyHostToDevice));
+        HIP_CHECK(hipMemcpy(dy.p, y0.data(), yc * 4, hipMemcpyHostToDevice));
+        const bool launched = strata_pf_gemm_bf16_ld(static_cast<const uint16_t*>(dx.p), sh.ldx, static_cast<const uint16_t*>(dw.p), sh.ldw,
+                                                     static_cast<float*>(dy.p), sh.T, sh.N, sh.K, sh.ldy, sh.beta, stream);
+        HIP_CHECK(hipStreamSynchronize(stream));
+        if (!launched) { std::fprintf(stderr, "FAIL: pf bf16 gemm declined T=%ld N=%ld K=%ld\n", sh.T, sh.N, sh.K); ok = false; ++failures; continue; }
+        std::vector<float> got(yc, 0.0f);
+        HIP_CHECK(hipMemcpy(got.data(), dy.p, yc * 4, hipMemcpyDeviceToHost));
+        // the guard floats past the last row and the ldy padding columns are untouched
+        for (size_t i = 0; i < yc; ++i) {
+            const bool inside = i < (size_t) sh.T * sh.ldy && (int64_t) (i % sh.ldy) < sh.N;
+            if (!inside && got[i] != kSentinel) { std::fprintf(stderr, "FAIL: pf bf16 gemm wrote outside Y at float %zu (T=%ld N=%ld ldy=%ld)\n", i, sh.T, sh.N, sh.ldy); ok = false; ++failures; break; }
+        }
+        double worst = 0.0;
+        std::vector<double> xd((size_t) sh.T * sh.K), wd((size_t) sh.N * sh.K);
+        for (int64_t t = 0; t < sh.T; ++t) for (int64_t k = 0; k < sh.K; ++k) xd[(size_t) t * sh.K + k] = decode(x[(size_t) t * sh.ldx + k], true);
+        for (int64_t n = 0; n < sh.N; ++n) for (int64_t k = 0; k < sh.K; ++k) wd[(size_t) n * sh.K + k] = decode(w[(size_t) n * sh.ldw + k], true);
+        for (int64_t t = 0; t < sh.T; t += 3) for (int64_t n = 0; n < sh.N; n += 2) {
+            double sum = 0.0;
+            for (int64_t k = 0; k < sh.K; ++k) sum += xd[(size_t) t * sh.K + k] * wd[(size_t) n * sh.K + k];
+            const double r = (sh.beta == 0.0f ? 0.0 : (double) y0[(size_t) t * sh.ldy + n]) + sum;
+            worst = std::max(worst, std::abs((double) got[(size_t) t * sh.ldy + n] - r) / std::max(1.0, std::abs(r)));
+        }
+        if (worst > 1e-4) { std::fprintf(stderr, "FAIL: pf bf16 gemm vs double reference: worst relative error %.3g (T=%ld N=%ld K=%ld ldy=%ld beta=%.0f)\n", worst, sh.T, sh.N, sh.K, sh.ldy, sh.beta); ok = false; ++failures; continue; }
+        ++compared;
+        // against the generic WMMA bf16 kernel (packed X only: it takes no stride): another summation order, close
+        if (sh.ldx == sh.K && sh.ldw == sh.K) {
+            HIP_CHECK(hipMemcpy(dy.p, y0.data(), yc * 4, hipMemcpyHostToDevice));
+            if (strata_wmma_gemm_bf16(static_cast<const uint16_t*>(dx.p), static_cast<const uint16_t*>(dw.p), static_cast<float*>(dy.p), sh.T, sh.N, sh.K, sh.ldy, sh.beta, stream)) {
+                HIP_CHECK(hipStreamSynchronize(stream));
+                std::vector<float> gen(yc, 0.0f);
+                HIP_CHECK(hipMemcpy(gen.data(), dy.p, yc * 4, hipMemcpyDeviceToHost));
+                double w2 = 0.0;
+                for (int64_t t = 0; t < sh.T; t += 3) for (int64_t n = 0; n < sh.N; n += 2)
+                    w2 = std::max(w2, std::abs((double) got[(size_t) t * sh.ldy + n] - gen[(size_t) t * sh.ldy + n]) / std::max(1.0f, std::abs(gen[(size_t) t * sh.ldy + n])));
+                if (w2 > 1e-4) { std::fprintf(stderr, "FAIL: pf bf16 gemm vs the generic bf16 WMMA kernel: worst relative difference %.3g (T=%ld N=%ld K=%ld)\n", w2, sh.T, sh.N, sh.K); ok = false; ++failures; }
+            }
+        }
+    }
+    // shapes it must decline (nothing launched)
+    struct Decl { int64_t T, N, K, ldx, ldy; float beta; const char* why; };
+    const Decl decl[] = {
+        {63, 1100, 64, 64, 1100, 0.0f, "T < 64"},          {300, 1023, 64, 64, 1023, 0.0f, "N < 1024"},      {300, 1100, 96, 96, 1100, 0.0f, "K % 64 != 0"},
+        {300, 1100, 0, 0, 1100, 0.0f, "K == 0"},           {300, 1100, 64, 64, 1100, 0.5f, "beta 0.5"},      {300, 1100, 64, 68, 1100, 0.0f, "ldx % 8 != 0"},
+        {300, 1100, 64, 32, 1100, 0.0f, "ldx < K"},        {300, 1100, 64, 64, 1000, 0.0f, "ldy < N"},
+    };
+    DeviceBuffer dx(1 << 20), dw(1 << 20), dy(1 << 20);
+    for (const Decl& d : decl) {
+        if (strata_pf_gemm_bf16_ld(static_cast<const uint16_t*>(dx.p), d.ldx, static_cast<const uint16_t*>(dw.p), d.K, static_cast<float*>(dy.p), d.T, d.N, d.K, d.ldy, d.beta, stream)) {
+            std::fprintf(stderr, "FAIL: pf bf16 gemm should decline (%s) T=%ld N=%ld K=%ld but launched\n", d.why, d.T, d.N, d.K); ok = false; ++failures;
+        }
+    }
+    std::printf("pf bf16 gemm: %zu shapes within 1e-4 of the double reference, %zu failures\n", compared, failures);
+    return ok;
+}
+
 struct DeclinedShape {
     int64_t T, N, K, ldy;
     float beta;
@@ -500,6 +584,15 @@ int main() {
     failure_count += variant_failures;
     if (variant_compared == 0 && variant_failures == 0) {
         std::fprintf(stderr, "WMMA GEMM parity FAILED: no pf gemm variant was compared\n");
+        failure_count++;
+    }
+
+    // pf bf16 kernel (per-shape dual dispatch) against the double-precision reference and the generic bf16 kernel
+    size_t bf16_failures = 0, bf16_compared = 0;
+    run_pf_bf16(stream, bf16_failures, bf16_compared);
+    failure_count += bf16_failures;
+    if (bf16_compared == 0 && bf16_failures == 0) {
+        std::fprintf(stderr, "WMMA GEMM parity FAILED: no pf bf16 gemm shape was compared\n");
         failure_count++;
     }
 

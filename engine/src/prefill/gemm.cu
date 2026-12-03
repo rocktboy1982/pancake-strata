@@ -47,11 +47,16 @@
 #include <memory>
 #include "strata/core/dispatch_stats.hpp"
 
+// Per-shape dual dispatch (STRATA_PF_DISPATCH, default off): what pf_dispatch_route() answers for one prompt GEMM.  Defined here so the call sites in
+// Gemm::f16 / Gemm::bf16 compile in every build (a build without hipBLASLt gets the stub that always answers kPfLegacy).
+enum PfRoute { kPfLegacy = 0, kPfLibrary = 1, kPfDense = 2 };
+
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
 #include "hipblaslt_tuning.hpp"
 #include "hipblaslt_policy.hpp"   // T2 / T3 / T4 (LEADS.md Part T): loud table miss, heuristic arm, warm-up; all default off
 #include "hipblaslt_names.hpp"    // hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY): V3 rows resolved by solution-name hash; default off
 #include "hipblaslt_autotune.hpp"  // hipBLASLt program T5 (STRATA_HIPBLASLT_AUTOTUNE): startup autotune of the shapes the table does not serve; default off
+#include "pf_dispatch.hpp"         // per-shape dual dispatch (STRATA_PF_DISPATCH): library or our dense kernel from a measured table; default off
 #include <chrono>
 #include <vector>
 #include <filesystem>
@@ -1297,7 +1302,7 @@ __global__ void k_at_pad(const float* y, int n, int ld, int t, float canary, uns
     if (local) atomicAdd(cnt, local);
 }
 
-struct LtAutotuneBackend final : hla::AutotuneBackend {
+struct LtAutotuneBackend : hla::AutotuneBackend {   // not final: the dual-dispatch pass (PfDenseBackend) derives from it
     static constexpr int kBlocks = 1024;
     static constexpr float kCanary = 123456.25f;
     HipLtState& st;
@@ -1385,7 +1390,7 @@ struct LtAutotuneBackend final : hla::AutotuneBackend {
         return true;
     }
 
-    bool run_lt(size_t i, int r, float* out) {
+    virtual bool run_lt(size_t i, int r, float* out) {
         return hipblasLtMatmul(st.handle, desc->op, &alpha, w[(size_t) r], desc->a, x[(size_t) r], desc->b, &beta, out, desc->c, out, desc->c, &algos[i],
                                st.workspace, st.workspace_bytes, stream) == HIPBLAS_STATUS_SUCCESS;
     }
@@ -1760,6 +1765,197 @@ void hipblaslt_autotune_at_init(void* opaque_state, void* stream, void* blas) {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Per-shape dual dispatch (STRATA_PF_DISPATCH = off | table | auto, default off; pf_dispatch.hpp has the decisions and the file format).  For each
+// prompt GEMM shape: the library (hipBLASLt, tuned table / T5 autotune / heuristic / hipBLASEx as the engine serves it today) or OUR dense WMMA kernel
+// (wmma_gemm.cu: f16 strata_pf_gemm_f16, bf16 strata_pf_gemm_bf16_ld behind STRATA_PF_DISPATCH_BF16=1), from a MEASURED table.  Exactness class E1.
+// Unset / off: pf_dispatch_route() answers kPfLegacy before it looks at anything and the dispatch order is the one of a build without this block.
+// The route is asked by Gemm::f16 (before the STRATA_PF_GEMM line) and Gemm::bf16 (before try_hipblaslt); the HC-down shape pinned by
+// STRATA_HCD_EXACT=1 is never routed (pf_dispatch.hpp is_hcd_pinned).  Written on the PC and compile-checked only: no GPU ran this code.
+namespace pfd = strata::prefill::pfdisp;
+
+namespace {
+
+struct PfDispatchState {
+    pfd::Dispatch d;
+    std::atomic<bool> ready{false};   // set after the table was read / the auto pass ran: until then every call is legacy
+    std::atomic<unsigned long long> n_dense{0}, n_library{0}, n_legacy{0};
+};
+PfDispatchState& pf_state() {
+    static PfDispatchState* s = new PfDispatchState();   // leaked on purpose: the exit line runs from an atexit hook
+    return *s;
+}
+std::once_flag g_pf_once;
+
+void pf_exit_line() {
+    const PfDispatchState& g = pf_state();
+    std::fprintf(stderr, "prefill gemm: pf dispatch served: dense=%llu library=%llu legacy=%llu (calls the dispatch decided; legacy = not decided by it)\n",
+                 g.n_dense.load(), g.n_library.load(), g.n_legacy.load());
+}
+
+// Candidate 0 = the library as the engine serves this shape today (try_hipblaslt: tuning table, T5 autotune, heuristic; hipBLASEx when it refuses),
+// candidate 1 = our dense kernel.  The base class supplies the operands, the hipBLASEx reference, the accuracy gate and the timing.
+struct PfDenseBackend final : LtAutotuneBackend {
+    using LtAutotuneBackend::LtAutotuneBackend;
+    bool candidates(const hla::AutoShape& s, int, std::vector<hla::AutoCand>& out, std::string&) override {
+        cur = s;
+        algos.clear();
+        hla::AutoCand lib;
+        lib.solution_id = -1;
+        lib.name = "library as served";
+        hla::AutoCand dense;
+        dense.solution_id = -2;
+        dense.name = s.type == hla::InputType::bf16 ? "pfg:bk64_bf16" : "pfg:f16";
+        out = {lib, dense};
+        return true;
+    }
+    bool run_lt(size_t i, int r, float* out) override {
+        const uint16_t* xr = x[(size_t) r];
+        const uint16_t* wr = w[(size_t) r];
+        if (i == 0) return try_hipblaslt(&st, cur.type, xr, wr, out, cur.t, cur.n, cur.k, cur.ldy, 0.0f, stream) || run_ref(r, out);
+        return cur.type == hla::InputType::bf16
+                   ? strata_pf_gemm_bf16_ld(xr, cur.k, wr, cur.k, out, cur.t, cur.n, cur.k, cur.ldy, 0.0f, stream)
+                   : strata_pf_gemm_f16(xr, wr, out, cur.t, cur.n, cur.k, cur.ldy, 0.0f, stream);
+    }
+};
+
+// The auto pass: the shapes of the seed list that no loaded row covers, timed library-as-served against our kernel.  Returns the fresh rows.
+std::vector<pfd::Row> pf_dispatch_auto(HipLtState& st, void* stream, void* blas, const pfd::Switches& sw, bool hcd_on, const std::vector<pfd::Row>& loaded,
+                                       pfd::PfAutoSummary& sum) {
+    const auto t_start = std::chrono::steady_clock::now();
+    std::vector<pfd::Row> fresh;
+    if (stream != nullptr) {
+        hipStreamCaptureStatus cs = hipStreamCaptureStatusNone;
+        if (hipStreamIsCapturing((hipStream_t) stream, &cs) == hipSuccess && cs != hipStreamCaptureStatusNone) {
+            std::fprintf(stderr, "prefill gemm: pf dispatch auto: the stream is inside a graph capture: not timing (never inside a capture)\n");
+            return fresh;
+        }
+    }
+    const hla::AutotuneSwitches at = hla::AutotuneSwitches::from_env(hla::process_env());   // budget and scratch cap are shared with the T5 autotune switches
+    size_t free_b = 0, total_b = 0;
+    if (hipMemGetInfo(&free_b, &total_b) != hipSuccess) {
+        (void) hipGetLastError();
+        free_b = 0;
+    }
+    const uint64_t arena_cap = std::min<uint64_t>(at.max_bytes, (uint64_t) free_b / 2);
+    const pfd::AutoPlan plan = pfd::plan_auto(hla::builtin_seed_shapes(), loaded, sw.bf16, hcd_on, arena_cap);
+    for (const auto& s : plan.shapes_skipped_memory)
+        std::fprintf(stderr, "prefill gemm: pf dispatch auto: skipped %s: needs %llu MiB of scratch (raise STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB, now %llu MiB)\n",
+                     hla::shape_text(s).c_str(), (unsigned long long) (s.min_bytes() >> 20), (unsigned long long) (arena_cap >> 20));
+    if (!plan.shapes.empty()) {
+        uint64_t need = 0;
+        for (const auto& s : plan.shapes) need = std::max<uint64_t>(need, std::min<uint64_t>(arena_cap, s.min_bytes() + 3ull * s.set_bytes()));
+        void* arena = nullptr;
+        if (hipMalloc(&arena, (size_t) need) != hipSuccess) {
+            (void) hipGetLastError();
+            std::fprintf(stderr, "prefill gemm: pf dispatch auto: cannot allocate %llu MiB of scratch; not timing\n", (unsigned long long) (need >> 20));
+        } else {
+            PfDenseBackend backend(st, (hipStream_t) stream, (cublasHandle_t) blas, (char*) arena, (size_t) need);
+            hla::AutotuneConfig cfg;
+            cfg.top_n = 2;
+            cfg.budget_s = at.budget_s;
+            cfg.margin_pct = sw.margin_pct;
+            const auto clock_now = [t_start] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count(); };
+            const hla::AutotuneRun run = hla::run_autotune(plan.shapes, backend, cfg, clock_now, [&](const hla::AutoResult& r) {
+                pfd::Row row;
+                const bool have = pfd::row_of(r, r.shape.type == hla::InputType::bf16 ? "pfg:bk64_bf16" : "pfg:f16", row);
+                std::fprintf(stderr, "prefill gemm: %s\n", pfd::decision_line(r, have ? &row : nullptr).c_str());
+                if (have) {
+                    pf_state().d.put(row);   // later shapes of the pass and every call after it see it
+                    fresh.push_back(row);
+                    (row.choice == pfd::Choice::Dense ? sum.dense : sum.library) += 1;
+                } else {
+                    ++sum.no_result;
+                }
+            });
+            (void) run;
+            (void) hipStreamSynchronize((hipStream_t) stream);
+            (void) hipFree(arena);
+        }
+    }
+    sum.plan = plan;
+    sum.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+    return fresh;
+}
+
+}  // namespace
+
+// Called at both Gemm init points after the T5 autotune (once per process; the first Gemm's card and stream time the shapes).
+void pf_dispatch_at_init(void* opaque_state, void* stream, void* blas) {
+    std::call_once(g_pf_once, [&] {
+        // (the names are read with literal getenv calls so the settings register scan sees them)
+        const pfd::Switches sw = pfd::Switches::from_env([](const char* n) -> const char* {
+            if (std::strcmp(n, "STRATA_PF_DISPATCH") == 0) return std::getenv("STRATA_PF_DISPATCH");
+            if (std::strcmp(n, "STRATA_PF_DISPATCH_TABLE") == 0) return std::getenv("STRATA_PF_DISPATCH_TABLE");
+            if (std::strcmp(n, "STRATA_PF_DISPATCH_MARGIN_PCT") == 0) return std::getenv("STRATA_PF_DISPATCH_MARGIN_PCT");
+            if (std::strcmp(n, "STRATA_PF_DISPATCH_BF16") == 0) return std::getenv("STRATA_PF_DISPATCH_BF16");
+            return nullptr;
+        });
+        if (!sw.note.empty()) std::fprintf(stderr, "prefill gemm: pf dispatch: %s\n", sw.note.c_str());
+        if (!sw.on()) return;
+        auto* st = static_cast<HipLtState*>(opaque_state);
+        if (st == nullptr) {
+            std::fprintf(stderr, "prefill gemm: pf dispatch: no hipBLASLt state in this process (the library side does not exist): the dispatch stays off\n");
+            return;
+        }
+        const char* hcd = std::getenv("STRATA_HCD_EXACT");   // as prefill.cpp reads it: a leading '1'
+        const bool hcd_on = hcd != nullptr && hcd[0] == '1';
+        PfDispatchState& g = pf_state();
+        g.d.configure(sw, hcd_on);
+        const pfd::TableKey key{st->arch, st->version};
+        std::vector<pfd::Row> rows;
+        pfd::TableReport rep;
+        bool file_read = false;
+        if (!sw.table.empty()) {
+            std::ifstream in(sw.table, std::ios::binary);
+            if (in) {
+                std::ostringstream os;
+                os << in.rdbuf();
+                file_read = true;
+                (void) pfd::parse_table(os.str(), key, sw.bf16, hcd_on, rows, rep);
+            } else if (sw.mode == pfd::Mode::Table) {
+                std::fprintf(stderr, "prefill gemm: pf dispatch: cannot open STRATA_PF_DISPATCH_TABLE=%s: no row, the legacy dispatch order stands\n", sw.table.c_str());
+            }
+        }
+        for (const pfd::Row& r : rows) g.d.put(r);
+        std::fprintf(stderr, "prefill gemm: %s\n", pfd::report_line(sw, sw.table, key, rep, file_read).c_str());
+        if (sw.mode == pfd::Mode::Auto) {
+            std::fprintf(stderr, "prefill gemm: pf dispatch auto: on (E1: our kernel sums in another order than the library; a shape moves only when it is faster by more than %.1f%%)\n",
+                         sw.margin_pct);
+            pfd::PfAutoSummary sum;
+            const std::vector<pfd::Row> fresh = pf_dispatch_auto(*st, stream, blas, sw, hcd_on, rows, sum);
+            bool written = false;
+            if (!sw.table.empty() && !fresh.empty()) {
+                const std::string src = rep.source.empty() || rep.source == "auto" ? "auto" : rep.source + "+auto";
+                std::string err;
+                if (pfd::write_file(sw.table, pfd::format_table(key, src.c_str(), pfd::merge_rows(rows, fresh)), st->table_path, err)) {
+                    written = true;
+                } else {
+                    std::fprintf(stderr, "prefill gemm: pf dispatch auto: file not written: %s\n", err.c_str());
+                }
+            }
+            std::fprintf(stderr, "prefill gemm: %s\n", pfd::auto_line(sum.plan, sum.dense, sum.library, sum.no_result, written, sum.seconds).c_str());
+        }
+        g.ready.store(true, std::memory_order_release);
+        std::atexit(pf_exit_line);
+    });
+}
+
+// The route of one call (Gemm::f16 / Gemm::bf16).  One atomic load and a return while the dispatch is off.
+int pf_dispatch_route(bool bf16, int64_t t, int64_t n, int64_t k, int64_t ldy, int64_t ldx, float beta) {
+    PfDispatchState& g = pf_state();
+    if (!g.ready.load(std::memory_order_acquire)) return kPfLegacy;
+    switch (g.d.route(bf16 ? hla::InputType::bf16 : hla::InputType::f16, t, n, k, ldy, ldx, beta)) {
+        case pfd::Route::Dense: g.n_dense.fetch_add(1, std::memory_order_relaxed); return kPfDense;
+        case pfd::Route::Library: g.n_library.fetch_add(1, std::memory_order_relaxed); return kPfLibrary;
+        default: g.n_legacy.fetch_add(1, std::memory_order_relaxed); return kPfLegacy;
+    }
+}
+#else
+// A build without hipBLASLt has no library side: the dual dispatch does not exist there.
+static inline void pf_dispatch_at_init(void*, void*, void*) {}
+static inline int pf_dispatch_route(bool, int64_t, int64_t, int64_t, int64_t, int64_t, float) { return kPfLegacy; }
 #endif
 
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
@@ -2017,6 +2213,7 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws_bytes).release();
     hipblaslt_warm_at_init(hipblaslt_state_, stream);
     hipblaslt_autotune_at_init(hipblaslt_state_, stream, handle_);   // T5, default off
+    pf_dispatch_at_init(hipblaslt_state_, stream, handle_);   // per-shape dual dispatch, default off
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
@@ -2099,6 +2296,7 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws).release();
     hipblaslt_warm_at_init(hipblaslt_state_, stream);
     hipblaslt_autotune_at_init(hipblaslt_state_, stream, handle_);   // T5, default off
+    pf_dispatch_at_init(hipblaslt_state_, stream, handle_);   // per-shape dual dispatch, default off
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
@@ -2415,6 +2613,12 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     }
 #endif
     const float alpha = 1.0f;
+#if defined(__HIPCC__)
+    // Per-shape dual dispatch (STRATA_PF_DISPATCH + STRATA_PF_DISPATCH_BF16=1, default off): a measured table row sends this shape to our BF16 dense kernel
+    // (E1).  Never the HC-down shape of STRATA_HCD_EXACT=1; false from the kernel (a shape it cannot take) falls through to the library below.
+    if (!x_f16 && pf_dispatch_route(true, T, N, K, ldy, ldx, beta) == kPfDense &&
+        strata::dispatch::served_if("pf.gemm.bf16.pf_dispatch", strata_pf_gemm_bf16_ld(X, ldx > 0 ? ldx : K, W, K, Y, T, N, K, ldy, beta, stream_))) return;
+#endif
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
     if (strata::dispatch::served_if("pf.gemm.bf16.hipblaslt", try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::bf16, X, W, Y, T, N, K, ldy,
                       beta, stream_, ldx))) {
@@ -2544,7 +2748,13 @@ void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_
     static const bool wmma_on = [] { const char* v = std::getenv("STRATA_WMMA_GEMM"); return v && v[0] != 0 && v[0] != '0'; }();
     static const bool pf_on = [] { const char* v = std::getenv("STRATA_PF_GEMM"); return v && v[0] == '1'; }();
     static const int64_t pf_min_t = [] { const char* v = std::getenv("STRATA_PF_SWITCH_MIN_T"); return v ? (int64_t) std::atoll(v) : (int64_t) 0; }();
-    if (pf_on && T >= pf_min_t && strata::dispatch::served_if("pf.gemm.f16.pf_gemm", strata_pf_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_))) return;   // S23: opt-in
+    // Per-shape dual dispatch (STRATA_PF_DISPATCH, default off: kPfLegacy and the line below is the whole story).  kPfDense: the measured table sends this
+    // shape to our dense kernel (even without STRATA_PF_GEMM=1: the table is the explicit request); kPfLibrary: it goes to the library, so STRATA_PF_GEMM=1
+    // no longer takes it; STRATA_WMMA_GEMM (#313) below keeps its own switch.
+    const int pf_route = pf_dispatch_route(false, T, N, K, ldy, 0, beta);
+    if (pf_route == kPfDense) {
+        if (strata::dispatch::served_if("pf.gemm.f16.pf_dispatch", strata_pf_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_))) return;
+    } else if (pf_route == kPfLegacy && pf_on && T >= pf_min_t && strata::dispatch::served_if("pf.gemm.f16.pf_gemm", strata_pf_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_))) return;   // S23: opt-in
     if (wmma_on && T >= 16 && (beta == 0.0f || beta == 1.0f) &&
         strata::dispatch::served_if("pf.gemm.f16.wmma", strata_wmma_gemm_f16(X, W, Y, T, N, K, ldy, beta, stream_))) {
         return;

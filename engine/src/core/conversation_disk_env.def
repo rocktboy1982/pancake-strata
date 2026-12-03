@@ -251,6 +251,10 @@ STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB", KeyIfSet, "scratch cap of STRATA
 STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_N", KeyIfSet, "candidate count of STRATA_HIPBLASLT_AUTOTUNE: decides which solutions can win")
 STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_SHAPES", KeyIfSet, "extra shapes for STRATA_HIPBLASLT_AUTOTUNE: decides which shapes are tuned")
 STRATA_ENV("STRATA_HIPBLASLT_AUTOTUNE_SPLITK", KeyIfSet, "lets split-K (GSU > 1) solutions compete in STRATA_HIPBLASLT_AUTOTUNE: reorders the K sum (lossy class)")
+STRATA_ENV("STRATA_PF_DISPATCH", KeyIfSet, "per-shape dual dispatch of the prompt GEMMs, library or our dense kernel (E1: another summation order): decides which kernel computes a shape")
+STRATA_ENV("STRATA_PF_DISPATCH_BF16", KeyIfSet, "lets bf16 shapes take our dense kernel under STRATA_PF_DISPATCH (E1)")
+STRATA_ENV("STRATA_PF_DISPATCH_MARGIN_PCT", KeyIfSet, "win margin of the STRATA_PF_DISPATCH=auto pass: decides which shapes move to our dense kernel")
+STRATA_ENV("STRATA_PF_DISPATCH_TABLE", KeyIfSet, "table / cache file of STRATA_PF_DISPATCH: its rows decide which kernel computes a shape")
 
 // ---- Unsure: may change what a state holds and no bit-equality claim was found or verified; treated as KeyIfSet (a stale hit is silent, a miss costs one prefill) (107) ----
 STRATA_ENV("STRATA_ATTN_V3", Unsure, "decode attention v3")

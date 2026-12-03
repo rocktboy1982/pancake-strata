@@ -40586,6 +40586,138 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PF_DISPATCH",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 1889,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "off (default; unset, empty, 0, off, false, no) / table / auto. For each prompt GEMM shape choose between the library (hipBLASLt: tuning table, T5 autotune, heuristic, hipBLASEx) and OUR dense WMMA kernel from a MEASURED table. table: the rows of STRATA_PF_DISPATCH_TABLE (written by terminal/tools/hip/hl_h2h --dispatch-out, or by auto) decide the shapes they cover; every other shape keeps the legacy order (f16 to our kernel first when STRATA_PF_GEMM=1, bf16 to the library). A dense row sends an f16 shape to our kernel even without STRATA_PF_GEMM=1; a library row keeps it on the library even with STRATA_PF_GEMM=1. auto: the same file is read as a cache and the seed-list shapes it does not cover are timed at engine start (library as served vs our kernel, the accuracy gate rel_l2 <= 1e-4 / max_abs <= 1e-2 against hipblasGemmEx and STRATA_PF_DISPATCH_MARGIN_PCT), then written back; the file name must be pf-dispatch-*.txt; budget and scratch cap are those of the T5 autotune (STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S / _MAX_MIB). A table of another arch or hipBLASLt version is refused as a whole. The bf16 HC-down shape pinned by STRATA_HCD_EXACT=1 is never routed. The startup line is 'prefill gemm: pf dispatch: mode=...'; the exit line counts the calls per route. Disk key class KeyIfSet (conversation_disk_env.def). Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_DISPATCH_BF16",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 1892,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "1 / on / true / yes = on, anything else off. Needs STRATA_PF_DISPATCH=table|auto: lets bf16 shapes take our dense kernel (pfg::kernel_bk64_bf16: 128 x 256 BK 64, N >= 1024, K a multiple of 64, T >= 64, beta 0 or 1). Off: bf16 rows of the table are ignored (counted as bf16_off in the startup line) and every bf16 GEMM stays on the library. Separate from STRATA_PF_DISPATCH because the bf16 kernel has no GPU run behind it. Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_DISPATCH_MARGIN_PCT",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 1891,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "percent, 0..50, default 3: in mode auto our dense kernel must be faster than the library as served by more than this to take a shape (0 = any faster); the hard guard that the dispatch cannot leave a shape slower than the library by more than this. Needs STRATA_PF_DISPATCH=auto. Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_DISPATCH_TABLE",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 1890,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "path of the dispatch table / cache file (header STRATA_PF_DISPATCH_TABLE_V1 <arch> <hipblaslt_version>; rows 'dtype N K ldy T library|dense library_ms dense_ms [kernel]'). Read in mode table and auto (any file name); written only in mode auto, only when the name is pf-dispatch-*.txt and it is not the loaded tuning table. Unset in mode table: no row, the legacy order stands; unset in mode auto: timed in memory only. Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PF_DM16",
    "backends": [
     "cuda-hip"
