@@ -39,10 +39,16 @@ ENGINE_VAR = "STRATA_HIPBLASLT_TUNING"       # what the engine reads: the path o
 TABLE_DIR = "tuning"                         # inside an engine package
 HEADER = "STRATA_HIPBLASLT_TUNING_V1"
 HEADER_V2 = "STRATA_HIPBLASLT_TUNING_V2"
-MIN_V2_VERSION = 100500                      # ROCm 10.2.0 (hipBLASLt 1.5.0): getAlgoName() kernel names are stable across >= 100500
+#: V3 (hipBLASLt program T2): rows keyed by the solution-name hash, header "STRATA_HIPBLASLT_TUNING_V3 <arch> <version> cat_bf16=<hex16> cat_f16=<hex16>"
+#: (the catalog fingerprints). An engine without STRATA_HIPBLASLT_NAMEKEY=1 reads a V3 table exactly like V1 (its own version only); an old engine
+#: that does not know V3 calls the header invalid and uses plain hipBLAS. Written by tools/hip/tune_hipblaslt --format v3.
+HEADER_V3 = "STRATA_HIPBLASLT_TUNING_V3"
+NAMEKEY_VAR = "STRATA_HIPBLASLT_NAMEKEY"     # default off; with it a V3 table of another hipBLASLt version >= MIN_V2_VERSION is used
+MIN_V2_VERSION = 100500                      # ROCm 10.2.0 (hipBLASLt 1.5.0): getAlgoName() kernel names are stable across >= 100500; V3 uses the same floor
 OFF_WORDS = ("off", "0", "no", "false", "none", "disable", "disabled")
 ON_WORDS = ("on", "1", "yes", "true", "force", "enable", "enabled")
 _NAME = re.compile(r"^(gfx[0-9a-f]+)-hipblaslt-(\d+)\.txt$")
+_V3_CATS = re.compile(r"cat_bf16=[0-9a-fA-F]{16} cat_f16=[0-9a-fA-F]{16}")
 
 
 def table_name(arch: str, version: int) -> str:
@@ -65,12 +71,16 @@ def version_from_header(rocm_root) -> int | None:
 
 
 def header_format_version(path: Path, arch: str, version: int) -> int | None:
-    """1 for a valid V1 header, 2 for a valid V2 header matching (arch, version), else None."""
+    """1 for a valid V1 header, 2 for a valid V2 header, 3 for a valid V3 header (with both catalog fingerprints) matching (arch, version), else None."""
     try:
         with open(path, encoding="utf-8") as f:
             head = [f.readline().strip(), f.readline().strip()]
     except OSError:
         return None
+    prefix = f"{HEADER_V3} {arch} {version} "
+    for line in head:
+        if line.startswith(prefix) and _V3_CATS.fullmatch(line[len(prefix):]):
+            return 3
     if f"{HEADER_V2} {arch} {version}" in head:
         return 2
     if f"{HEADER} {arch} {version}" in head:
@@ -78,8 +88,17 @@ def header_format_version(path: Path, arch: str, version: int) -> int | None:
     return None
 
 
+def namekey_enabled(environ=None, cfg: dict | None = None) -> bool:
+    """STRATA_HIPBLASLT_NAMEKEY on (1 / on / true / yes, as the engine reads it), in the environment or the run config's env."""
+    environ = os.environ if environ is None else environ
+    for source in (environ, (cfg or {}).get("env") or {}):
+        if str(source.get(NAMEKEY_VAR, "")).strip().lower() in ("1", "on", "true", "yes"):
+            return True
+    return False
+
+
 def header_ok(path: Path, arch: str, version: int) -> bool:
-    """The file's own second line must name the same architecture and version as its file name (V1 or V2; the engine checks it again)."""
+    """The file's own second line must name the same architecture and version as its file name (V1, V2 or V3; the engine checks it again)."""
     return header_format_version(path, arch, version) is not None
 
 
@@ -221,6 +240,7 @@ def resolve(folder, archs_present, *, environ=None, cfg: dict | None = None) -> 
     """The table for an installed AMD engine package ``folder`` on a PC whose GPUs are ``archs_present`` (in the order the engine sees them).
     Never raises; an empty message means there is nothing worth a line (not an AMD package, or the person chose already)."""
     folder = Path(folder)
+    cross = (2, 3) if namekey_enabled(environ, cfg) else (2,)   # table formats usable across hipBLASLt versions >= MIN_V2_VERSION
     if switched_off(environ, cfg):
         return Decision(None, f"hipBLASLt tuning table: off ({SWITCH}=off); the prompt's dense matrix products use plain hipBLAS")
     chosen = user_choice(environ, cfg)
@@ -242,7 +262,7 @@ def resolve(folder, archs_present, *, environ=None, cfg: dict | None = None) -> 
         file_ver = version
         if path is None and version >= MIN_V2_VERSION:
             v2_cands = sorted(((v, p) for (a, v), p in tables.items()
-                               if a == arch and v >= MIN_V2_VERSION and header_format_version(p, arch, v) == 2),
+                               if a == arch and v >= MIN_V2_VERSION and header_format_version(p, arch, v) in cross),
                               key=lambda item: item[0], reverse=True)
             if v2_cands:
                 file_ver, path = v2_cands[0]

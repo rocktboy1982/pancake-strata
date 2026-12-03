@@ -49,6 +49,7 @@ struct Switches {
     int heuristic_count = 1;                   // STRATA_HIPBLASLT_HEURISTIC_COUNT, 1..kMaxHeuristicCount
     bool warmup = false;                       // STRATA_HIPBLASLT_WARMUP
     uint64_t warmup_max_bytes = 768ull << 20;  // STRATA_HIPBLASLT_WARMUP_MAX_MIB: device bytes the warm-up may allocate
+    bool namekey = false;                      // STRATA_HIPBLASLT_NAMEKEY (hipBLASLt program T2: V3 rows resolved by solution-name hash)
     std::string note;                          // a value that was not understood (the caller prints it)
 
     static constexpr int kMaxHeuristicCount = 32;
@@ -59,6 +60,7 @@ struct Switches {
         s.nearest = switch_on(get("STRATA_HIPBLASLT_TABLE_NEAREST"));
         s.heuristic = switch_on(get("STRATA_HIPBLASLT_HEURISTIC"));
         s.warmup = switch_on(get("STRATA_HIPBLASLT_WARMUP"));
+        s.namekey = switch_on(get("STRATA_HIPBLASLT_NAMEKEY"));
         if (const char* c = get("STRATA_HIPBLASLT_HEURISTIC_COUNT"); c != nullptr && *c) {
             char* end = nullptr;
             const long v = std::strtol(c, &end, 10);

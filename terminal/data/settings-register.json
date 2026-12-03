@@ -18066,6 +18066,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_NAMEKEY",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 498,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "off unless =1 (hipBLASLt program T2, brief BRIEF-T2; untested on the box, no GPU run yet): a V3 tuning table (STRATA_HIPBLASLT_TUNING_V3, rows keyed by the FNV-1a 64 hash of the SOLUTION name, header cat_bf16 / cat_f16 catalog fingerprints, up to two ranked alternates; written by tools/hip/tune_hipblaslt --format v3) is resolved against this build's getAllAlgos catalog: the tuned index is used only when it still names the tuned solution, else the solution is found by name, else an alternate, else the row is rejected loudly ('rejected by name', then hipBLASEx / heuristic as before). Also lets a V3 table of another hipBLASLt version >= 100500 load. Without it a V3 row acts as its plain index row and a V3 table of another version is a version mismatch, like V1. Exactness: no arithmetic changes on a matching build (E0); a row applied by name or alternate on another build is E1 (same math, last bits can differ, gates before any default); the log line says when the chosen solution differs from the index-selected one. Cross-build use is untested (only 10.0 and 10.2.0 GA exist on the box). STRATA_HIPBLASLT_VERBOSE=1 prints the applied_index / applied_name / applied_alt / rejected_* counters in the summary. Disk key class Speed (conversation_disk_env.def).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIPBLASLT_TABLE",
    "backends": [
     "hip"

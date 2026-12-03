@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (664)
+## Switches you can turn on (665)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -200,6 +200,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HIPBLASLT_HEURISTIC` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC_COUNT` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_MOE_MIN_B` | number | AMD | - |
+| `STRATA_HIPBLASLT_NAMEKEY` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TABLE_NEAREST` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TABLE_STRICT` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TUNING` | on / off | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [AMD_HIP_PERFORMANCE.md](AMD_HIP_PERFORMANCE.md), [RADEON_780M.md](RADEON_780M.md) |
