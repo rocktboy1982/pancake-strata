@@ -221,7 +221,7 @@ public:
     /// prompt read, a batch or pipelined window) is never capped.
     void set_ecap_window(bool drafts) { ecap_next_ = drafts; if (next_) next_->set_ecap_window(drafts); }
     /// STRATA_VERIFY_ECAP as init took it: the cap per draft row, -1 off.
-    int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || wpol_.on() ? 0 : -1); }
+    int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || ecap_wb_ > 0.0f || wpol_.on() ? 0 : -1); }
     /// pancake STRATA_LOOKAHEAD_GPU=1 (opt-in; TEST_LEDGER.md T-189 / T-192), the router lookahead on the GPU: in every
     /// window that publishes a doorbell, layer l + 1's router runs on layer l's MoE input (own scratch) BEFORE layer l's
     /// routing and writes each token's top-10 to `out + l * stride` (device pointer of mapped pinned memory,
@@ -634,6 +634,7 @@ private:
     int8_t ecap_rows_[strata::core::kEcapRowsMax] = {};
     int ecap_rows_n_ = 0;                  ///< init: values in ecap_rows_, 0 off
     float ecap_minp_ = -1.0f;              ///< init: the confidence gate, <= 0 off
+    float ecap_wb_ = -1.0f;                ///< init: STRATA_VERIFY_ECAP_WBUDGET (weight share a draft row may lose), <= 0 off
     float ecap_conf_[8] = {};              ///< this run's draft probabilities (the board, taken in run)
     int ecap_conf_n_ = 0;
     // STRATA_WINDOW_POLICY=N[,margin[,cap]] (spec/window_policy.hpp, MOD_PLAN section 6 item 21): the causal last-N-windows

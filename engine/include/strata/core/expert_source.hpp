@@ -487,6 +487,9 @@ struct GpuPlanSink {
     const float* ecap_conf = nullptr;
     int ecap_conf_n = 0;
     float ecap_minp = -1.0f;
+    /// STRATA_VERIFY_ECAP_WBUDGET (verify_ecap.hpp, opt-in, LOSSY): the weight share a draft row may lose to skipped CPU experts; <= 0 off.
+    /// Needs skip_w (the verifier publishes the weights when the switch is on).
+    float ecap_wb = -1.0f;
     /// pancake STRATA_PCIE_OFF (verify.cpp set_pcie_off, opt-in): the window graphs have no PCIe path, so the pool never
     /// plans a PCIe group (counts[2] stays 0): a miss the PCIe share would have taken stays a CPU miss.  False: as upstream.
     bool no_pcie = false;
