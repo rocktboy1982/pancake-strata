@@ -1,0 +1,156 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "A-L PREFILL CHUNK SWEEP (av-leads, prepared on the PC 2026-12-03, NOT RUN). Question: does the prompt chunk (8192 / 16384 / 32768) move cold prefill and the decode after a long prompt on the 7900 XT? Avalon claims -ub 32768 vs 9536 = +11-20% prefill (author, PCIe 3.0, IQ3_KS hybrid: THIRD-PARTY, unverified). Strata reaches the chunk through `--prefill auto`: gfx11 ceiling 32768 by default (gfx11_extra.hpp gfx11_chunk_ceiling), STRATA_GFX11_CHUNK=16 -> 16384, =0 -> 8192, any other value -> 32768; the loan of cache slots for the chunk's buffers is held in RAM too, and the RAM guard (#2090 / #6687) steps 32768 -> 16384 -> 8192 when the RAM does not cover it (a setup run of 2026-12-03 under a 58 GB limit stayed at 8192: 'prompt chunks stay at 8192: 16384 would lend 1188 more cache slots'). So the arm label is only true if the engine log says so: the proof regex 'prompt chunk auto: N tokens' counts 0 for an arm the guard refused = that arm is INERT (a result about the RAM guard, not about the chunk). Arms: c32768 (control = ceiling), c16384, c8192, c32768-gdn (A-M: the control + STRATA_GDN_CHUNKED=1, the prefill-column A/B the flag screens never judged), c32768-late (drift). Base = the tuned iq2xs (same env as spec 1161 arm iq2-stack). Cases: short (decode sanity, chunk must not matter), longdec32k (prefill + decode after a 32K prompt: the loan refill cost), long64k and long100k (the prefill columns). Judge: fast regime only (cold 32K prefill >= 1780 for IQ2_XS / IQ3_S controls; Q2_0 floor 1650 from q20base), prefill tok/s per arm against the mean of c32768 and c32768-late; noise floor on this box for 64K/100K prefill 0.5-2% (q20base/q20flags repeats). KILL: |c16384 vs c32768| and |c8192 vs c32768| below 2% on long64k and long100k prefill and no decode loss => chunk is not a lever, leave the default. WIN: a smaller chunk faster than the ceiling on long64k/long100k by > 2% twice => lower the gfx11 default ceiling with a rule (new lead). Model (ESTIMATE, MOD_PLAN T-1903/T-1904 time model + engine log 'PCIe 28.1 GB/s'): streaming the ~34 GiB the cache does not hold takes ~1.2 s per chunk, hidden behind ~2.9 s (8192) to ~11.7 s (32768) of GEMM per chunk, so the expected spread is 0-4%. Exactness: chunk geometry changes rounding (class lossy-rounding, T-167 KL <= 5e-5 between 16384 and 32768); text hashes are NOT compared across chunk arms.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "longdec32k",
+  "long64k",
+  "long100k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "c32768": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata serve: prompt chunk auto: 32768 tokens"
+  ],
+  "c16384": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata serve: prompt chunk auto: 16384 tokens"
+  ],
+  "c8192": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata serve: prompt chunk auto: 8192 tokens"
+  ],
+  "c32768-gdn": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata serve: prompt chunk auto: 32768 tokens"
+  ],
+  "c32768-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata serve: prompt chunk auto: 32768 tokens"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its chunk: INERT (read the engine log line 'prompt chunks stay at N' for the RAM-guard reason); do not repeat it",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk below 25 GiB: stop the stage",
+  "a start killed by the memory scope (OOM) on a 32768 arm: stop that arm family and do not repeat it without the owner"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GFX11_CHUNK": "32"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "c32768": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GFX11_CHUNK": "32"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "c16384": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GFX11_CHUNK": "16"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "c8192": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GFX11_CHUNK": "0"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "c32768-gdn": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GFX11_CHUNK": "32",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "c32768-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GFX11_CHUNK": "32"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}
