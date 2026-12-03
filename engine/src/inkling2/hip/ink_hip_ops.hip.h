@@ -1621,7 +1621,7 @@ __global__ void __launch_bounds__(256) k3_kv_paged_store(
         if (tid == 0) {
             float mx = 0.0f;
             for (int w = 0; w < 8; ++w) mx = fmaxf(mx, s_w[w]);
-            const float sc = (mx > 1e-12f) ? (mx * (1.0f / 448.0f)) : 1.0f;
+            const float sc = (mx > 1e-12f) ? (g_ink_kv_int8 != 0 ? (mx * (1.0f / 127.0f)) : (mx * (1.0f / 448.0f))) : 1.0f;
             if (k_scales) k_scales[tok_base] = sc;
             s_inv_k = 1.0f / sc;
         }
@@ -1631,7 +1631,7 @@ __global__ void __launch_bounds__(256) k3_kv_paged_store(
         if (tid == 0) {
             float mx = 0.0f;
             for (int w = 0; w < 8; ++w) mx = fmaxf(mx, s_w[w]);
-            const float sc = (mx > 1e-12f) ? (mx * (1.0f / 448.0f)) : 1.0f;
+            const float sc = (mx > 1e-12f) ? (g_ink_kv_int8 != 0 ? (mx * (1.0f / 127.0f)) : (mx * (1.0f / 448.0f))) : 1.0f;
             if (v_scales) v_scales[tok_base] = sc;
             s_inv_v = 1.0f / sc;
         }
@@ -1639,9 +1639,16 @@ __global__ void __launch_bounds__(256) k3_kv_paged_store(
         const float ik = s_inv_k, iv = s_inv_v;
         uint8_t* kd = static_cast<uint8_t*>(k_pool) + dst_base;
         uint8_t* vd = static_cast<uint8_t*>(v_pool) + dst_base;
-        for (int i = tid; i < elems; i += 256) {
-            kd[i] = f32_to_e4m3fn(ks[i] * ik);
-            vd[i] = f32_to_e4m3fn(vs[i] * iv);
+        if (g_ink_kv_int8 != 0) {   // STRATA_INK_KV_INT8: signed int8 codes, round to nearest, clamp -127..127
+            for (int i = tid; i < elems; i += 256) {
+                kd[i] = static_cast<uint8_t>(static_cast<int8_t>(max(-127, min(127, __float2int_rn(ks[i] * ik)))));
+                vd[i] = static_cast<uint8_t>(static_cast<int8_t>(max(-127, min(127, __float2int_rn(vs[i] * iv)))));
+            }
+        } else {
+            for (int i = tid; i < elems; i += 256) {
+                kd[i] = f32_to_e4m3fn(ks[i] * ik);
+                vd[i] = f32_to_e4m3fn(vs[i] * iv);
+            }
         }
     } else {
         half_t* kd = static_cast<half_t*>(k_pool) + dst_base;

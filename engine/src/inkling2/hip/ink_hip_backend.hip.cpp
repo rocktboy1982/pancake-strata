@@ -17,6 +17,7 @@
 #include "ink_vision.h"
 #include "ink_hip_ops.hip.h"
 #include "ink_hip_tree.hip.h"
+#include "ink_hip_cap.hip.h"
 #include "ink_hip_moe_topup.hip.h"
 #include "ink_hip_blaslt.hpp"
 #include "ink_hip_hybrid.hpp"
@@ -564,6 +565,61 @@ public:
 
     bool dspark_ready() const override { return has_dspark_ || has_df2_; }
 
+    // ink-cap: read the switches once at start; every one is default off and prints one proof line when on (LOSSY ones say so).
+    void init_cap_switches(const BackendOpts& opts) {
+        (void)opts;
+        const char* arch = mem_info_.arch_name;
+        const bool gfx11 = strata::inkling2::port1::gfx11_fast_arch(arch);
+        const bool other_set = (r9700_ != nullptr) || (halo_ != nullptr);
+        const char* ec_txt = std::getenv("STRATA_INK_VERIFY_ECAP");
+        const int ec = cap::verify_ecap_parse(ec_txt);
+        if (ec == -2) {
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_VERIFY_ECAP=%s is not a whole number in 0..7: off\n", ec_txt);
+        } else if (ec >= 0 && (!gfx11 || other_set)) {
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_VERIFY_ECAP=%d is taken on the generic gfx1100..gfx1103 path only (not with the R9700 or Strix Halo sets): off\n", ec);
+        } else if (ec >= 0) {
+            verify_ecap_ = ec;
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_VERIFY_ECAP=%d (changes the output): in a DFlash 2 verify window each draft row (rows 1..M-1, never row 0) adds at most %d "
+                                 "expert(s) that row 0 and the rows before it do not already read, per layer visit, by routing rank; its other entries get weight 0 and an expert "
+                                 "that is read anyway (no renormalisation). Not applied where STRATA_INK_TAIL_SKIP is on\n", ec, ec);
+        }
+        if (cap::flag_on(std::getenv("STRATA_INK_GQA_SHARED"))) {
+            if (!gfx11 || other_set || !gqa_geom_ok()) {
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_GQA_SHARED=1 is taken on the generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only: off\n");
+            } else {
+                gqa_shared_ = true;
+                gqa_splits_ = cap::parse_range(std::getenv("STRATA_INK_GQA_SPLITS"), 4, 32, cap::kGqaSplitsDefault);
+                gqa_chunk_ = cap::parse_range(std::getenv("STRATA_INK_GQA_CHUNK"), 64, 8192, cap::kGqaChunkDefault);
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_GQA_SHARED=1: global-visit attention of a one-token step and of a DFlash 2 verify window reads each K/V token once for the 3 query "
+                                     "heads of a group (and up to 4 rows), %d..%d KV splits of whole 64-token pages (%d keys per split at least); not bit-exact (reduction order), "
+                                     "deterministic run to run\n", 1, gqa_splits_, gqa_chunk_);
+            }
+        }
+        if (cap::flag_on(std::getenv("STRATA_INK_KV_INT8"))) {
+            if (!gfx11 || other_set) {
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1 is taken on the generic gfx1100..gfx1103 path only (not with the R9700 or Strix Halo sets): off\n");
+            } else {
+                kv_int8_ = true;
+                const KvDtype kv_prev = default_kv_dtype_;
+                default_kv_dtype_ = KvDtype::FP8_E4M3;   // the 1-byte pool with a float scale per token and per K / V; the codec is int8 (g_ink_kv_int8)
+                const int one = 1;
+                if (hipMemcpyToSymbol(HIP_SYMBOL(strata::inkling2::hip::g_ink_kv_int8), &one, sizeof(int)) != hipSuccess) {
+                    kv_int8_ = false;
+                    default_kv_dtype_ = kv_prev;
+                    std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1: could not set the device flag: off\n");
+                } else {
+                    std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1 (changes the output): K/V of every visit are stored as signed int8 codes with one float scale per token "
+                                         "and per K / V (scale = max|x| / 127 over the token's 8 heads x 128 values, round to nearest), dequantised when read; 16 KiB per token over the 8 "
+                                         "global visits instead of 32 KiB; replaces --kv fp16 / auto\n");
+                }
+            }
+        }
+        df2_kv_cost_ = cap::kv_cost_parse(std::getenv("STRATA_INK_DF2_KV_COST"));
+        if (df2_kv_cost_ > 0.0)
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DF2_KV_COST=%g: the DFlash 2 window model adds %g x (position / 32768) x (1 + %.2f x (rows - 1)) plain steps of verify attention "
+                                 "(only the window size changes; verify still decides every token)\n", df2_kv_cost_, df2_kv_cost_, gqa_shared_ ? cap::kSharedRowSlope : 1.0);
+    }
+
     // Opt-in router tail skip (cuda/ink_tail_skip.cuh): the HIP router reads the process-wide setting at every launch; the direct MoE path applies it.
     bool set_tail_skip(const std::string& spec, std::string& err) override {
         strata::ink::InkTailCfg c;
@@ -990,6 +1046,7 @@ public:
         if (dec_splits_ > 4)
             std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_SPLITS=%d: decode attention of the global visits uses %d KV splits from position %d on (4 below it and on every sliding-window visit); "
                                  "not bit-exact (reduction order), deterministic run to run\n", dec_splits_, dec_splits_, dec_splits_min_ctx_);
+        init_cap_switches(opts);
         if (ink_sync_h2d_on())
             std::fprintf(stderr, "[ink-hip] STRATA_INK_SYNC_H2D=1: per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables) are copied with a synchronous hipMemcpy after the stream drains\n");
         // SWA KV ring. forward_batch_chunk stores K/V of all B batch tokens before attention reads the ring, so a
@@ -3627,7 +3684,7 @@ public:
             if (mb < 3 && df2_plain_ <= 0.0) continue;
             const double e_tok = pref_p[mb - 1];
             const double exp_frac = 1.0 - std::pow(15.0 / 16.0, (double)mb);
-            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac);
+            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac + cap::kv_cost_term(mb, anchor_pos, df2_kv_cost_, gqa_shared_));   // STRATA_INK_DF2_KV_COST: 0 when off
             if (mb < 3) rate *= df2_plain_;
             if (rate > best_rate) { best_rate = rate; best_m = mb; }
         }
@@ -7494,6 +7551,7 @@ private:
             !re(sc_k_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) || !re(sc_v_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) ||
             !re(sc_attn_out_, static_cast<size_t>(B) * q_dim * 4) ||
             !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(std::max(dec_splits_, 4)) * 130 * 4) ||
+            (gqa_shared_ && !re(sc_gqa_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(gqa_splits_ + 1) * 130 * 4)) ||
             !re(sc_o_proj_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_a_sconv_, static_cast<size_t>(B) * D * 4) || !re(sc_mlp_in_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_mlp_f16_, static_cast<size_t>(moe_gu_cap) * D * sizeof(half_t)) ||
@@ -9474,6 +9532,26 @@ private:
                         kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
                         aout, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent);
                 }
+            } else if (gqa_shared_ && !is_swa && B == 1 && !exact_rows_ && gqa_geom_ok()) {
+                // STRATA_INK_GQA_SHARED: one K/V read for the 3 query heads of a group, up to gqa_splits_ splits chosen on the device from the position (graph-safe)
+                float* gpart = reinterpret_cast<float*>(sc_gqa_part_.dev_ptr);
+                const dim3 gg(c_.n_kv, 1, gqa_splits_ + 1);
+                if (is_fp8) {
+                    k3_gqa_shared_part<1, 1><<<dim3(c_.n_kv, 1, gqa_splits_), 256, 0, stream_>>>(
+                        q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), nullptr, pos_dev,
+                        reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                        kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                        reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                        nullptr, nullptr, gpart, 1, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                } else {
+                    k3_gqa_shared_part<0, 1><<<dim3(c_.n_kv, 1, gqa_splits_), 256, 0, stream_>>>(
+                        q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), nullptr, pos_dev,
+                        reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                        kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                        nullptr, nullptr, gpart, 1, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                }
+                (void)gg;
+                k3_gqa_shared_reduce<<<dim3(c_.n_head, 1), 32, 0, stream_>>>(gpart, gatea, aout, pos_dev, nullptr, 1, c_.n_head, gqa_splits_, gqa_chunk_);
             } else if (B <= 4 || exact_rows_) {   // #6671: the one-token kernel for every verify row
                 // 2-Stage FlashDecoding Split-KV (96 blocks x 8 waves = 768 waves at B=1 -> saturates ALL CUs!)
                 float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
@@ -12156,7 +12234,26 @@ private:
                     B, c_.n_head, c_.n_kv, c_.head_dim, c_.d_rel, c_.rel_extent);
 
                 pm(3);
-                if (exact_rows_ && !is_fp8) {
+                if (gqa_shared_ && !is_swa && !exact_rows_ && B >= 2 && B <= 16 && gqa_geom_ok()) {
+                    // STRATA_INK_GQA_SHARED: one K/V read for the 3 heads of a group and up to 4 rows; the window's own ancestors in the extra block (split index gqa_splits_)
+                    float* gpart = reinterpret_cast<float*>(sc_gqa_part_.dev_ptr);
+                    const dim3 gg(c_.n_kv, (B + 3) / 4, gqa_splits_ + 1);
+                    if (is_fp8) {
+                        k3_gqa_shared_part<1, 4><<<gg, 256, 0, stream_>>>(
+                            q, rbias, sinks, nullptr, d_tm, pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            tk_v, tv_v, gpart, B, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                    } else {
+                        k3_gqa_shared_part<0, 4><<<gg, 256, 0, stream_>>>(
+                            q, rbias, sinks, nullptr, d_tm, pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            tk_v, tv_v, gpart, B, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                    }
+                    k3_gqa_shared_reduce<<<dim3(c_.n_head, B), 32, 0, stream_>>>(gpart, gatea, aout, pos_dev, d_tm, B, c_.n_head, gqa_splits_, gqa_chunk_);
+                } else if (exact_rows_ && !is_fp8) {
                     float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
                     k3_flash_tree_splitkv_part<<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
                         q, rbias, sinks, d_tm, pos_dev,
@@ -12409,6 +12506,9 @@ private:
                     k4_moe_router_topk<<<B, 128, 0, stream_>>>(rlog, f32_ptr(p + ".mlp.gate.bias"), tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
             }
+            // STRATA_INK_VERIFY_ECAP (LOSSY, default off; generic path only, never with the R9700 sets): cap the experts the draft rows add (row 0 untouched)
+            if (verify_ecap_ >= 0 && B >= 2 && !tail_a.on && !r9700_tree_defer_topk_dir && !r9700_tree_defer_topk_hyb)
+                k4_verify_ecap<<<1, 32, 0, stream_>>>(tk_i, tk_w, B, c_.top_k, verify_ecap_);
 
             const GpuExpertDesc* d_exps = reinterpret_cast<const GpuExpertDesc*>(d_layer_exps_[ip].dev_ptr);
             if (use_direct_moe) {
@@ -14571,7 +14671,7 @@ private:
         free_gpu_buffer(sc_q_); free_gpu_buffer(sc_k_raw_); free_gpu_buffer(sc_v_raw_); free_gpu_buffer(sc_k_conv_);
         free_gpu_buffer(sc_v_conv_); free_gpu_buffer(sc_r_raw_); free_gpu_buffer(sc_rel_bias_);
         free_gpu_buffer(sc_sinks_); free_gpu_buffer(sc_gate_a_); free_gpu_buffer(sc_k_dyn_); free_gpu_buffer(sc_v_dyn_);
-        free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
+        free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_gqa_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
         free_gpu_buffer(sc_mlp_in_); free_gpu_buffer(sc_mlp_f16_); free_gpu_buffer(sc_r_logits_);
         free_gpu_buffer(sc_topk_ids_); free_gpu_buffer(sc_topk_w_); free_gpu_buffer(sc_moe_act_);
         free_gpu_buffer(sc_moe_gu_); free_gpu_buffer(sc_moe_ye_); free_gpu_buffer(sc_moe_out_); free_gpu_buffer(sc_m_sconv_);
@@ -14655,6 +14755,15 @@ private:
         ~ExactRowsScope() { f = old; }
     };
     int blaslt_moe_min_b_ = 999999;
+    // ink-cap switches (ink_hip_cap.h), all default off
+    int verify_ecap_ = -1;               // STRATA_INK_VERIFY_ECAP=<n> (LOSSY): new experts one draft row of a verify window may add; -1 = off
+    bool gqa_shared_ = false;            // STRATA_INK_GQA_SHARED=1: shared-K/V split-KV attention of the global visits (decode B=1, tree verify)
+    int gqa_splits_ = 16;                // STRATA_INK_GQA_SPLITS
+    int gqa_chunk_ = 256;                // STRATA_INK_GQA_CHUNK
+    bool kv_int8_ = false;               // STRATA_INK_KV_INT8=1 (LOSSY): the FP8-layout pool holds int8 + per-token scales
+    double df2_kv_cost_ = 0.0;           // STRATA_INK_DF2_KV_COST=x: long-context term of the DFlash 2 window model
+    GpuBuffer sc_gqa_part_;
+    bool gqa_geom_ok() const { return c_.n_head == 3 * c_.n_kv && c_.head_dim == 128; }
     int dec_splits_ = 4;                 // STRATA_INK_DEC_SPLITS (8 / 16 / 32; 4 = shipped): KV splits of the one-token decode attention on the global visits
     int dec_splits_min_ctx_ = 8192;      // STRATA_INK_DEC_SPLITS_MIN_CTX: the split count applies from this position on
     // STRATA_INK_TOPUP_MOE / STRATA_INK_TOPUP_MAXB: 8-wave int8 grouped MoE for prefill chunks 64 <= B <= topup_maxb_
