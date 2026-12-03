@@ -1095,6 +1095,8 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         const char* v = std::getenv("STRATA_VERIFY_ECAP");   // a count (strtol in verify_ecap_parse)
         const int c = strata::core::verify_ecap_parse(v);
         ecap_ = -1;
+        ecap_k_ = (int) ss.k;   // per-request ecap (set_ecap_request): the same refusals hold for a request's cap
+        ecap_allowed_ = remote_opt_ == nullptr && !route_tail_renorm_env_on(std::getenv("STRATA_ROUTE_TAIL_RENORM"));
         if (c == -2)
             std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP=%s is not a count in 0..63: off\n", v);
         else if (c >= (int) ss.k)   // a row names k experts: a cap of k or more never drops one
@@ -4531,7 +4533,9 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         return n < 2 ? 0 : n;
     }();
     strata::core::ctx_gate_set_pos(pos0);   // the request position the adaptive tiers' ctx gates read (one relaxed store a window)
-    bool ecap_win = ecap_next_ && ecap() >= 0 && T >= ecap_min_rows && (ecap_max_rows == 0 || T <= ecap_max_rows) &&
+    const bool ecap_req = ecap_request_set();   // pancake per-request ecap (default off): the request's scalar cap replaces the start-up list, gate and policy
+    const int ecap_use = ecap_effective();      // (no key: ecap(), the start-up value, as before)
+    bool ecap_win = ecap_next_ && ecap_use >= 0 && T >= ecap_min_rows && (ecap_max_rows == 0 || T <= ecap_max_rows) &&
                     head_sampling_;
     // STRATA_VERIFY_ECAP_MAX_CTX=N (or STRATA_STACK_LONG_CTX): no cap in a window that starts at position N or later (the
     // request's position, ctx_gate.hpp).  Unset: ctx_gate_member_on is true and nothing here changes.
@@ -4542,7 +4546,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
     ecap_next_ = false;
     // STRATA_WINDOW_POLICY: this window's row list from the last windows' acceptance (observed at the end of the run)
     wp_rows_n_ = 0;
-    if (ecap_win && wpol_.on()) {
+    if (ecap_win && !ecap_req && wpol_.on()) {
         wp_rows_n_ = wpol_.rows_list(T, wp_rows_, strata::core::kEcapRowsMax);
         ++wp_windows_;
         if (wp_rows_n_ > 1 || wp_rows_[0] >= 0) ++wp_capped_;
@@ -4555,7 +4559,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
     ecap_conf_n_ = 0;
     {
         strata::core::EcapConfBoard& cb = strata::core::ecap_conf_board();
-        if (ecap_minp_ > 0.0f && cb.n >= T - 1 && T - 1 <= 8) {
+        if (!ecap_req && ecap_minp_ > 0.0f && cb.n >= T - 1 && T - 1 <= 8) {
             for (int i = 0; i < T - 1; ++i) ecap_conf_[i] = cb.p[i];
             ecap_conf_n_ = T - 1;
         }
@@ -4876,15 +4880,15 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         sink_.route_w = strata::core::window_trace().on() ? h_w_ + (size_t) tb * ss.k : nullptr;   // item 64
         // pancake STRATA_VERIFY_ECAP: this group's draft rows (the window's row 0 leads the group at tb 0); the pool call is
         // synchronous, so the sink carries the cap for this call only and every other pool call sees -1
-        sink_.ecap = ecap_win ? ecap_ : -1;
+        sink_.ecap = ecap_win ? (ecap_req ? ecap_use : ecap_) : -1;
         sink_.ecap_first = tb == 0 ? 1 : 0;
         sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ + (size_t) tb * ss.k : nullptr;   // STRATA_MISS_BUDGET: this group's weights
-        sink_.ecap_rows = ecap_win && wp_rows_n_ > 0 ? wp_rows_ : (ecap_win && ecap_rows_n_ > 0 ? ecap_rows_ : nullptr);   // ECAP v2
-        sink_.ecap_rows_n = ecap_win ? (wp_rows_n_ > 0 ? wp_rows_n_ : ecap_rows_n_) : 0;
+        sink_.ecap_rows = ecap_win && !ecap_req && wp_rows_n_ > 0 ? wp_rows_ : (ecap_win && !ecap_req && ecap_rows_n_ > 0 ? ecap_rows_ : nullptr);   // ECAP v2
+        sink_.ecap_rows_n = ecap_win && !ecap_req ? (wp_rows_n_ > 0 ? wp_rows_n_ : ecap_rows_n_) : 0;
         sink_.ecap_base = (int) tb;
         sink_.ecap_conf = ecap_win && ecap_conf_n_ > 0 ? ecap_conf_ : nullptr;
         sink_.ecap_conf_n = ecap_win ? ecap_conf_n_ : 0;
-        sink_.ecap_minp = ecap_win ? ecap_minp_ : -1.0f;
+        sink_.ecap_minp = ecap_win && !ecap_req ? ecap_minp_ : -1.0f;
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW: this layer's split, if post(l) waits for it
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
@@ -5072,7 +5076,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             std::fprintf(stderr, "%s\n", strata::core::window_canary::describe("h_out_", T, (size_t) T, (size_t) max_t_ + 4, bad).c_str());
     }
     for (int t = 0; t < T; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
-    if (ecap_win && wpol_.on()) {   // STRATA_WINDOW_POLICY: the accepted drafts of this window (the matching prefix)
+    if (ecap_win && !ecap_req && wpol_.on()) {   // STRATA_WINDOW_POLICY: the accepted drafts of this window (the matching prefix)
         int acc = 0;
         while (acc < T - 1 && out[acc] == tokens[acc + 1]) ++acc;
         wpol_.observe(acc);

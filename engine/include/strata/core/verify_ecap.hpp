@@ -36,6 +36,28 @@ inline int verify_ecap_parse(const char* v) {
     return (int) c;
 }
 
+/// PER-REQUEST override of the cap (pancake STRATA_REQUEST_ECAP=1, default off = no change; MOD_PLAN dual-mode, serve/request_policy.py).  A request may
+/// say `ecap=<n>` (a scalar cap, the lossy "fast" mode of that one request) or `ecap=off` (exact, even on a server started with STRATA_VERIFY_ECAP,
+/// _ROWS, _MINP or STRATA_WINDOW_POLICY); without the key the start-up rules stand unchanged.  kEcapRequestNone: the request said nothing.
+/// The result is the scalar cap this request's decode windows use, -1 = none (exact).  `init_cap` is what the start-up gave (Verifier::ecap(): the
+/// scalar, or 0 when only a list / gate / policy is set); `allowed` false when the engine refuses a cap (--remote-expert-opt, STRATA_ROUTE_TAIL_RENORM:
+/// not tested together); `k` the experts a row names (a cap of k or more never drops one).  A request's number replaces the whole start-up rule set
+/// (list, confidence gate, window policy) for that request: one scalar, the rule the +92% / +40% edit rows (T-2007) were measured with.
+constexpr int kEcapRequestNone = -2;
+inline int verify_ecap_effective(int init_cap, int request, bool allowed, int k) {
+    if (request == kEcapRequestNone) return init_cap;
+    if (request < 0 || !allowed || request >= k) return -1;
+    return request;
+}
+
+/// The request key's value: "off" -> -1 (exact), a whole number in [0, 64) -> that cap, anything else -> kEcapRequestNone (the key is ignored).
+inline int verify_ecap_request_parse(const char* v) {
+    if (v == nullptr) return kEcapRequestNone;
+    if (v[0] == 'o' && v[1] == 'f' && v[2] == 'f' && v[3] == '\0') return -1;
+    const int c = verify_ecap_parse(v);
+    return c >= 0 ? c : kEcapRequestNone;
+}
+
 /// ECAP v2 (MOD_PLAN section 6 item 1 of the 2026-11-17 queue): STRATA_VERIFY_ECAP_ROWS=c1,c2,... gives the cap per draft
 /// row by its window row index: c1 is window row 1 (the first draft), c2 row 2, and the last value repeats for the rows
 /// after the list.  Each value is -1 (that row is uncapped: it reads every expert it names) or 0..63.  The list replaces

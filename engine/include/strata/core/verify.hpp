@@ -222,6 +222,14 @@ public:
     void set_ecap_window(bool drafts) { ecap_next_ = drafts; if (next_) next_->set_ecap_window(drafts); }
     /// STRATA_VERIFY_ECAP as init took it: the cap per draft row, -1 off.
     int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || wpol_.on() ? 0 : -1); }
+    /// pancake per-request ecap (STRATA_REQUEST_ECAP=1, default off): the request's `ecap=<n>|off` key (core/verify_ecap.hpp: verify_ecap_effective).
+    /// kEcapRequestNone (-2, set again before every request) = the start-up rules stand.  Like set_ecap_window it reaches the next verifier too.
+    void set_ecap_request(int request) { ecap_req_ = request; if (next_) next_->set_ecap_request(request); }
+    /// True when this request carries a cap key (its scalar cap then replaces the start-up list / gate / window policy).
+    bool ecap_request_set() const { return ecap_req_ != strata::core::kEcapRequestNone; }
+    /// The scalar cap this request's decode windows use: the start-up value (ecap()) without a key, else the request's where the engine allows it;
+    /// -1 = exact.
+    int ecap_effective() const { return strata::core::verify_ecap_effective(ecap(), ecap_req_, ecap_allowed_, ecap_k_); }
     /// pancake STRATA_LOOKAHEAD_GPU=1 (opt-in; TEST_LEDGER.md T-189 / T-192), the router lookahead on the GPU: in every
     /// window that publishes a doorbell, layer l + 1's router runs on layer l's MoE input (own scratch) BEFORE layer l's
     /// routing and writes each token's top-10 to `out + l * stride` (device pointer of mapped pinned memory,
@@ -628,6 +636,9 @@ private:
     // pancake STRATA_VERIFY_ECAP=<n> (opt-in, changes the output): host side only (sink_.ecap around run's pool call); the
     // captured graphs do not change, so it costs no new capture
     int ecap_ = -1;                        ///< init: the cap per draft row, -1 off
+    int ecap_req_ = strata::core::kEcapRequestNone;   ///< set_ecap_request: this request's key (-2 none, -1 exact, else a cap)
+    bool ecap_allowed_ = false;            ///< init: the engine takes a cap at all (no --remote-expert-opt, no STRATA_ROUTE_TAIL_RENORM)
+    int ecap_k_ = 0;                       ///< init: the experts a row names (a cap of this or more drops nothing)
     bool ecap_next_ = false;               ///< set_ecap_window: the next run's draft rows may be capped
     // ECAP v2 (verify_ecap.hpp): STRATA_VERIFY_ECAP_ROWS=c1,c2,... (the cap per window row, the last value repeating) and
     // STRATA_VERIFY_ECAP_MINP=<p> (a draft row whose MTP probability is below p gets cap 0), STRATA_VERIFY_ECAP_MAX_ROWS=N
