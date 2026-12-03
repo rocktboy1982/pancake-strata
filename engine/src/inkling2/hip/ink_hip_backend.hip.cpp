@@ -981,6 +981,11 @@ public:
                                                                       !opts.kv_dtype_auto, kv_why).c_str());
         max_slots_ = std::max(1, std::min(kMaxParallelSlots, opts.parallel));
         max_ctx_ = std::max(256, opts.max_ctx);
+        dec_splits_ = strata::inkling2::port1::dec_splits_parse(std::getenv("STRATA_INK_DEC_SPLITS"));
+        dec_splits_min_ctx_ = strata::inkling2::port1::dec_splits_min_ctx_parse(std::getenv("STRATA_INK_DEC_SPLITS_MIN_CTX"));
+        if (dec_splits_ > 4)
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_SPLITS=%d: decode attention of the global visits uses %d KV splits from position %d on (4 below it and on every sliding-window visit); "
+                                 "not bit-exact (reduction order), deterministic run to run\n", dec_splits_, dec_splits_, dec_splits_min_ctx_);
         if (ink_sync_h2d_on())
             std::fprintf(stderr, "[ink-hip] STRATA_INK_SYNC_H2D=1: per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables) are copied with a synchronous hipMemcpy after the stream drains\n");
         // SWA KV ring. forward_batch_chunk stores K/V of all B batch tokens before attention reads the ring, so a
@@ -7484,7 +7489,7 @@ private:
             !re(sc_sinks_, static_cast<size_t>(B) * c_.n_head * 4) || !re(sc_gate_a_, static_cast<size_t>(B) * q_dim * 4) ||
             !re(sc_k_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) || !re(sc_v_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) ||
             !re(sc_attn_out_, static_cast<size_t>(B) * q_dim * 4) ||
-            !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * 4 * 130 * 4) ||
+            !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(std::max(dec_splits_, 4)) * 130 * 4) ||
             !re(sc_o_proj_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_a_sconv_, static_cast<size_t>(B) * D * 4) || !re(sc_mlp_in_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_mlp_f16_, static_cast<size_t>(moe_gu_cap) * D * sizeof(half_t)) ||
@@ -9468,7 +9473,25 @@ private:
             } else if (B <= 4 || exact_rows_) {   // #6671: the one-token kernel for every verify row
                 // 2-Stage FlashDecoding Split-KV (96 blocks x 8 waves = 768 waves at B=1 -> saturates ALL CUs!)
                 float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
-                if (is_fp8) {
+                if (dec_splits_ > 4 && !is_swa) {
+                    // STRATA_INK_DEC_SPLITS: global visits, dec_splits_ KV splits from dec_splits_min_ctx_ on (per row, by the row's own position); below it the arithmetic of the 4-split kernel
+                    if (is_fp8) {
+                        k3_flash_splitkv_part_dyn<true><<<dim3(c_.n_head, B, dec_splits_), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent, dec_splits_, dec_splits_min_ctx_);
+                    } else {
+                        k3_flash_splitkv_part_dyn<false><<<dim3(c_.n_head, B, dec_splits_), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent, dec_splits_, dec_splits_min_ctx_);
+                    }
+                    k3_flash_splitkv_reduce_dyn<<<dim3(c_.n_head, B), 32, 0, stream_>>>(
+                        sp_part, gatea, aout, pos_dev, B, c_.n_head, swa_w, dec_splits_, dec_splits_min_ctx_);
+                } else if (is_fp8) {
                     k3_flash_splitkv_part<true, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
                         q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
                         reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
@@ -9482,7 +9505,7 @@ private:
                         kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
                         sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent);
                 }
-                k3_flash_splitkv_reduce<4><<<dim3(c_.n_head, B), 32, 0, stream_>>>(
+                if (!(dec_splits_ > 4 && !is_swa)) k3_flash_splitkv_reduce<4><<<dim3(c_.n_head, B), 32, 0, stream_>>>(
                     sp_part, gatea, aout, B, c_.n_head);
             } else if (B <= 8 || (halo_ && halo_->cfg.c64_opt && !halo_->cfg.exact_mode && all_distinct_slots && B <= 64)) {
                 if (is_fp8) {
@@ -14628,6 +14651,8 @@ private:
         ~ExactRowsScope() { f = old; }
     };
     int blaslt_moe_min_b_ = 999999;
+    int dec_splits_ = 4;                 // STRATA_INK_DEC_SPLITS (8 / 16 / 32; 4 = shipped): KV splits of the one-token decode attention on the global visits
+    int dec_splits_min_ctx_ = 8192;      // STRATA_INK_DEC_SPLITS_MIN_CTX: the split count applies from this position on
     // STRATA_INK_TOPUP_MOE / STRATA_INK_TOPUP_MAXB: 8-wave int8 grouped MoE for prefill chunks 64 <= B <= topup_maxb_
     bool topup_moe_ = false;
     int topup_maxb_ = 256;

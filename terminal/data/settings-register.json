@@ -21790,6 +21790,72 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_INK_DEC_SPLITS",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 984,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-port1 (idea from maakiopus/Strata 25184b85a and pengin0503/Strata 085f72582). 8, 16 or 32: the one-token decode attention of the GLOBAL visits (rows of B <= 4) uses that many KV splits per head instead of 4, from position STRATA_INK_DEC_SPLITS_MIN_CTX (default 8192) on; sliding-window visits keep 4, and a row below the threshold runs the arithmetic of the 4-split kernel. NOT bit-exact above the threshold (reduction order: other split boundaries, the partials merge in fixed split order; deterministic run to run). The fork reports decode +5% at 1K and +14% at 30K on an RX 6900 XT (RDNA2); not measured on gfx1100. The DFlash 2 tree-verify attention keeps 4 splits. Off by default (unset, 0, 4 or any other value = 4).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_DEC_SPLITS_MIN_CTX",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 985,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-port1. The position (number, default 8192) from which STRATA_INK_DEC_SPLITS applies to a global-visit decode row; 0 = every position. No effect while STRATA_INK_DEC_SPLITS is off or 4.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_INK_DFLASH2",
    "backends": [
     "cuda-hip",
