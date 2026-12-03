@@ -50,6 +50,7 @@
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
 #include "hipblaslt_tuning.hpp"
 #include "hipblaslt_policy.hpp"   // T2 / T3 / T4 (LEADS.md Part T): loud table miss, heuristic arm, warm-up; all default off
+#include "hipblaslt_names.hpp"    // hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY): V3 rows resolved by solution-name hash; default off
 #include <chrono>
 #include <vector>
 #include <filesystem>
@@ -261,6 +262,21 @@ size_t hipblaslt_desc_cache_cap() {
     return (size_t) std::min<long long>(n, 1 << 16);
 }
 
+// hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY, default off): the library's solution catalog of this build per input type
+// (built once, lazily, on the first V3 row of that type) and the outcome counters of the name-keyed resolution.
+struct HipLtCatalog {
+    bool built = false;
+    std::vector<strata::prefill::hipblaslt::AlgoInfo> info;
+    uint64_t hash = 0;     // catalog_hash(info): the fingerprint compared with the table's cat_<dtype>
+    double build_ms = 0;
+};
+struct HipLtNameKey {
+    std::mutex mu;         // guards the catalog build
+    HipLtCatalog bf16, f16;
+    uint64_t applied_index = 0, applied_name = 0, applied_alt = 0;
+    uint64_t rejected_missing = 0, rejected_ambiguous = 0, rejected_unusable = 0, rejected_moved = 0;
+};
+
 struct HipLtState {
     hipblasLtHandle_t handle = nullptr;
     void* workspace = nullptr;
@@ -286,6 +302,7 @@ struct HipLtState {
     std::string table_file;
     int table_version = 0;
     bool exit_summary_done = false;
+    HipLtNameKey nk;       // hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY)
 
     // The exit summary (REPORT or VERBOSE): the table line with the coverage filled in, then one census line per shape.  Called from the
     // destructor and from an atexit hook (a std::exit before the owner is destroyed); kill -9 and SIGTERM still lose it.
@@ -313,6 +330,14 @@ HipLtState::~HipLtState() {
         if (std::getenv("STRATA_HIPBLASLT_VERBOSE")) {
             std::fprintf(stderr, "prefill gemm: hipBLASLt summary launches=%llu fallbacks=%llu unique_fallback_shapes=%zu\n",
                          (unsigned long long) lt_launches, (unsigned long long) fallbacks, fallback_shapes.size());
+            if (sw.namekey)
+                std::fprintf(stderr,
+                             "prefill gemm: hipBLASLt namekey applied_index=%llu applied_name=%llu applied_alt=%llu rejected_missing=%llu "
+                             "rejected_ambiguous=%llu rejected_unusable=%llu rejected_moved=%llu (per distinct call shape)\n",
+                             (unsigned long long) nk.applied_index, (unsigned long long) nk.applied_name,
+                             (unsigned long long) nk.applied_alt, (unsigned long long) nk.rejected_missing,
+                             (unsigned long long) nk.rejected_ambiguous, (unsigned long long) nk.rejected_unusable,
+                             (unsigned long long) nk.rejected_moved);
             if (desc_cap > 0)
                 std::fprintf(stderr,
                              "prefill gemm: hipBLASLt descriptor cache cap=%zu shapes=%zu hits=%llu misses=%llu evictions=%llu\n",
@@ -520,7 +545,7 @@ static HipLtCachedAlgo hipblaslt_heuristic_algo(HipLtState& state, strata::prefi
 
 std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t workspace_bytes) {
     namespace hl = strata::prefill::hipblaslt;
-    // (the eight names are read with literal getenv calls so the settings register scan sees them)
+    // (the names are read with literal getenv calls so the settings register scan sees them)
     const hl::Switches sw = hl::Switches::from_env([](const char* n) -> const char* {
         if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_STRICT") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_STRICT");
         if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_NEAREST") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_NEAREST");
@@ -530,6 +555,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         if (std::strcmp(n, "STRATA_HIPBLASLT_WARMUP_MAX_MIB") == 0) return std::getenv("STRATA_HIPBLASLT_WARMUP_MAX_MIB");
         if (std::strcmp(n, "STRATA_HIPBLASLT_REPORT") == 0) return std::getenv("STRATA_HIPBLASLT_REPORT");
         if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_MIN_APPLIED") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_MIN_APPLIED");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_NAMEKEY") == 0) return std::getenv("STRATA_HIPBLASLT_NAMEKEY");
         return nullptr;
     });
     if (!sw.note.empty()) std::fprintf(stderr, "prefill gemm: %s\n", sw.note.c_str());
@@ -644,7 +670,8 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
                     if (fv < 100500 || fv <= best_v) continue;
                     strata::prefill::hipblaslt::TuningTable probe;
                     std::string perr;
-                    if (probe.load(ent.path().string(), arch, version, perr) && probe.format_version() == 2) {
+                    if (probe.load(ent.path().string(), arch, version, perr, sw.namekey) &&
+                        (probe.format_version() == 2 || (sw.namekey && probe.format_version() == 3))) {
                         best_v = fv;
                         path_own = ent.path().string();
                     }
@@ -671,7 +698,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
                              "(#6132/#6574); if warm-up resets the GPU, add amdgpu.cwsr_enable=0 to kernel cmdline\n");
     }
     std::string error;
-    if (!state->table.load(path, arch, load_version, error)) {
+    if (!state->table.load(path, arch, load_version, error, sw.namekey)) {
         std::string folder(path);
         const size_t slash = folder.find_last_of("\\/");
         folder = slash == std::string::npos ? std::string(".") : folder.substr(0, slash);
@@ -683,6 +710,10 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     std::fprintf(stderr, "prefill gemm: hipBLASLt table status=%s key=%s\n", load_version == version ? "exact" : "nearest", key.c_str());
     std::fprintf(stderr, "prefill gemm: hipBLASLt tuning enabled (%zu rows, %s, version %d)\n",
                  state->table.rows().size(), arch.c_str(), version);
+    if (state->table.format_version() == 3)
+        std::fprintf(stderr, "prefill gemm: hipBLASLt V3 table (rows keyed by solution-name hash): %s\n",
+                     sw.namekey ? "STRATA_HIPBLASLT_NAMEKEY=1: rows are resolved by name when the index no longer names the tuned solution"
+                                : "STRATA_HIPBLASLT_NAMEKEY is off: every row acts as its plain solution-index row, no name check");
     // LEADS.md Part T T4 (opt-in STRATA_HIPBLASLT_WARM=1, default off): hipBLASLt 1.5.0 (ROCm 10.2) keeps its solution catalogs compressed and unpacks
     // them on first use, so the first prompt after a start can pay for it.  Resolve every table row once here (the same lookup a prompt GEMM does,
     // no kernel is launched, the table and the chosen solutions are unchanged), and say how long it took.
@@ -740,6 +771,121 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     return state;
 }
 
+// hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY=1, default off): the solution catalog of this build for one input type (TN, f32 C/D,
+// compute f32: the layout of every prompt GEMM), built on first use.  Index, solution-name hash and kernel-name hash per entry.
+static const HipLtCatalog& hipblaslt_catalog(HipLtState& st, strata::prefill::hipblaslt::InputType type) {
+    namespace hl = strata::prefill::hipblaslt;
+    std::lock_guard<std::mutex> lock(st.nk.mu);
+    HipLtCatalog& c = type == hl::InputType::bf16 ? st.nk.bf16 : st.nk.f16;
+    if (c.built) return c;
+    c.built = true;
+    const auto t0 = std::chrono::steady_clock::now();
+    const hipDataType it = type == hl::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+    std::vector<hipblasLtMatmulHeuristicResult_t> all;
+    const hipblasStatus_t status = hipblaslt_ext::getAllAlgos(st.handle, hipblaslt_ext::GemmType::HIPBLASLT_GEMM, HIPBLAS_OP_T, HIPBLAS_OP_N,
+                                                              it, it, HIP_R_32F, HIP_R_32F, HIPBLAS_COMPUTE_32F, all);
+    if (status == HIPBLAS_STATUS_SUCCESS) {
+        c.info.reserve(all.size());
+        for (auto& r : all) {
+            hl::AlgoInfo a;
+            a.index = hipblaslt_ext::getIndexFromAlgo(r.algo);
+            a.sol_name = hipblaslt_ext::getSolutionNameFromAlgo(st.handle, r.algo);
+            a.sol_hash = hl::fnv1a64(a.sol_name);
+            a.kern_hash = hl::fnv1a64(hipblaslt_ext::getKernelNameFromAlgo(st.handle, r.algo));
+            c.info.push_back(std::move(a));
+        }
+    }
+    c.hash = hl::catalog_hash(c.info);
+    c.build_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    const uint64_t want = st.table.catalog_fingerprint(type);
+    std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_NAMEKEY: catalog dtype=%s status=%d algos=%zu fingerprint=%s table=%s (%s) built in %.1f ms\n",
+                 type == hl::InputType::bf16 ? "bf16" : "f16", (int) status, c.info.size(), hl::hash16(c.hash).c_str(),
+                 hl::hash16(want).c_str(), want == c.hash ? "same build catalog, the index is valid" : "different catalog, rows resolve by name",
+                 c.build_ms);
+    return c;
+}
+
+// The V3 row of a call, resolved against this build's catalog (hipblaslt_names.hpp resolve_by_name).  Returns the same HipLtCachedAlgo the
+// index path would: the algorithm comes from getAlgosFromIndex of the chosen catalog index (round trip checked) and has passed
+// matmulIsAlgoSupported at the actual problem with a required workspace within the engine's.  Every outcome other than "the tuned index,
+// verified by hash" is said on stderr (once per call shape) and counted.
+static HipLtCachedAlgo hipblaslt_namekey_algo(HipLtState& state, const strata::prefill::hipblaslt::TuningRow& row,
+                                              strata::prefill::hipblaslt::InputType type, int t, int n, int k, int ldy, float beta,
+                                              HipLtDescriptors& desc) {
+    namespace hl = strata::prefill::hipblaslt;
+    HipLtCachedAlgo resolved;
+    const bool verbose = std::getenv("STRATA_HIPBLASLT_VERBOSE") != nullptr;
+    const char* dt = type == hl::InputType::bf16 ? "bf16" : "f16";
+    const HipLtCatalog& cat = hipblaslt_catalog(state, type);
+    const float alpha = 1.0f;
+    hipblasLtMatmulAlgo_t chosen{};
+    size_t chosen_ws = 0;
+    const auto usable = [&](const hl::AlgoInfo& a, std::string& why) {
+        std::vector<int> ids{a.index};
+        std::vector<hipblasLtMatmulHeuristicResult_t> cand;
+        if (hipblaslt_ext::getAlgosFromIndex(state.handle, ids, cand) != HIPBLAS_STATUS_SUCCESS || cand.empty() ||
+            cand.front().state != HIPBLAS_STATUS_SUCCESS || hipblaslt_ext::getIndexFromAlgo(cand.front().algo) != a.index) {
+            why = "index " + std::to_string(a.index) + " cannot be loaded";
+            return false;
+        }
+        auto algo = cand.front().algo;
+        if (hl::fnv1a64(hipblaslt_ext::getSolutionNameFromAlgo(state.handle, algo)) != a.sol_hash) {
+            why = "index " + std::to_string(a.index) + " loads another solution than the catalog lists";
+            return false;
+        }
+        size_t req = 0;
+        if (hipblaslt_ext::matmulIsAlgoSupported(state.handle, desc.op, &alpha, desc.a, desc.b, &beta, desc.c, desc.c, algo, req) !=
+            HIPBLAS_STATUS_SUCCESS) {
+            why = "index " + std::to_string(a.index) + " rejects actual T=" + std::to_string(t) + " N=" + std::to_string(n) + " K=" + std::to_string(k) + " ldy=" + std::to_string(ldy);
+            return false;
+        }
+        if (req > state.workspace_bytes) {
+            why = "needs workspace " + std::to_string(req) + " > engine workspace " + std::to_string(state.workspace_bytes);
+            return false;
+        }
+        chosen = algo;
+        chosen_ws = req;
+        return true;
+    };
+    hl::NameKeyRow nr;
+    nr.solution_id = row.solution_id;
+    nr.sol_hash = row.sol_hash;
+    nr.kern_hash = row.kern_hash;
+    nr.alt[0] = row.alt[0];
+    nr.alt[1] = row.alt[1];
+    const hl::NameResolution res = hl::resolve_by_name(nr, cat.info, state.table.catalog_fingerprint(type), usable);
+    if (res.kind == hl::ResolveKind::Missing) {
+        ++state.nk.rejected_missing;
+        if (res.ambiguous) ++state.nk.rejected_ambiguous;
+        if (res.unusable) ++state.nk.rejected_unusable;
+        if (res.index_moved) ++state.nk.rejected_moved;
+        std::fprintf(stderr,
+                     "prefill gemm: STRATA_HIPBLASLT_NAMEKEY: rejected by name dtype=%s T=%d N=%d K=%d ldy=%d: row solution %d (%s): %s; no usable alternate%s\n",
+                     dt, t, n, k, ldy, row.solution_id, hl::hash16(row.sol_hash).c_str(), res.reason.c_str(),
+                     hipblaslt_heuristic_on() ? " (heuristic arm follows)" : " (hipBLASEx fallback)");
+        if (hipblaslt_heuristic_on()) resolved = hipblaslt_heuristic_algo(state, type, t, n, k, ldy, beta);
+        return resolved;
+    }
+    if (res.kind == hl::ResolveKind::ByIndex) ++state.nk.applied_index;
+    else if (res.kind == hl::ResolveKind::ByName) ++state.nk.applied_name;
+    else ++state.nk.applied_alt;
+    if (res.kind != hl::ResolveKind::ByIndex) {
+        // the solution that runs is NOT the one the index named: E1 versus the index path (same math, last bits can differ)
+        std::fprintf(stderr,
+                     "prefill gemm: STRATA_HIPBLASLT_NAMEKEY: dtype=%s T=%d N=%d K=%d ldy=%d: row solution %d, applied %s -> index %d%s%s\n",
+                     dt, t, n, k, ldy, row.solution_id, hl::resolve_kind_name(res.kind), res.index,
+                     res.index != row.solution_id ? " (differs from the index-selected solution)" : " (same index)",
+                     res.reason.empty() ? "" : (std::string("; ") + res.reason).c_str());
+    }
+    resolved.supported = true;
+    resolved.algo = chosen;
+    resolved.workspace_bytes = chosen_ws;
+    if (verbose)
+        std::fprintf(stderr, "prefill gemm: Lt solution=%d via=%s dtype=%s T=%d N=%d K=%d ldy=%d beta=%.9g workspace=%zu\n", res.index,
+                     hl::resolve_kind_name(res.kind), dt, t, n, k, ldy, beta, chosen_ws);
+    return resolved;
+}
+
 HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
                                        int n, int k, int ldy, float beta) {
     uint32_t beta_bits = 0;
@@ -768,6 +914,11 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
     HipLtDescriptors desc;
     const hipDataType input_type = type == strata::prefill::hipblaslt::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
     if (!desc.init(input_type, t, n, k, ldy)) {
+        return state.cache.emplace(key, resolved).first->second;
+    }
+
+    if (state.sw.namekey && row->has_names) {   // hipBLASLt program T2: V3 row, STRATA_HIPBLASLT_NAMEKEY=1
+        resolved = hipblaslt_namekey_algo(state, *row, type, t, n, k, ldy, beta, desc);
         return state.cache.emplace(key, resolved).first->second;
     }
 
