@@ -28805,6 +28805,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_INK_SYNC_H2D",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 237,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-port1 (idea from tsampazk/Strata 0a4f4c609 / 425e233c3). =1: the tiny per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables, tree meta) are copied from pageable host memory with a synchronous hipMemcpy issued after the stream has drained, instead of hipMemcpyAsync. A correctness switch: same order as the async copy, no change in results unless the driver corrupts the async copy (the fork saw the first 64 bytes of sc_slot_ids_ corrupted on gfx1101). Stays async during graph capture. Off by default; costs one stream drain per batch step. Not run on a card yet.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_INK_TAIL_SKIP",
    "backends": [
     "cuda-hip"
