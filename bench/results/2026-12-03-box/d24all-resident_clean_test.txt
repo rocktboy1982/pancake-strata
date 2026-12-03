@@ -1,0 +1,5 @@
+resident_clean_test: random tier swaps and cleans
+  pool 200 budget 200 K  4 clean: 12000 rounds, 10017 swaps = 4 spare + 0 copied back + 10013 drops (68 of cleaned victims); 68 cleans, 5 cancelled, 3023 skipped; clean 0 -> 72
+  44 runs, 528000 rounds, 619 cleans, 619 drops of cleaned victims; copy backs + spare swaps saved vs plain (sum over runs): 19
+  overlap mode: 20 runs, 711 cleans, 5 copies cancelled because the round evicted the expert meanwhile
+resident_clean_test: 9600472 checks passed
