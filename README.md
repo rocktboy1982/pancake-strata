@@ -221,6 +221,10 @@ Prefill 993 (stock) vs 992 (pancake-exact) tok/s.
 
 Reading (dev ledger T-1982 / T-1983): with ECAP, edit +95% cold and +33% warm, short +9..+21%, long3k decode +18..+31%; exact members only, edit +8..+15%, short +2..+21%, long3k decode flat (-5..-3%, within noise); so the large edit gain is ECAP (lossy); prefill unchanged. Stock warm edit swings 82..123 between starts (the least settled number); one stock-late start is an outlier. Single runs.
 
+## 4e Roadmap (pointers only; no claims: status and numbers live in MOD_PLAN.md and TEST_LEDGER.md)
+
+Programs scheduled on the box as of 2026-12-03 (MOD_PLAN.md 'PROGRAMS AND SCHEDULE'): the IQ3_S async-in-arena confirmation and the IQ2_XS flag screen; the hipBLASLt tuning-table program (first measurement: what the table is worth over the library's own heuristic; MOD_PLAN.md 'hipBLASLt TABLE PROGRAM'); the Inkling 2 Mini program (stock baseline first, then new technologies; MOD_PLAN.md 'INKLING PROGRAM'); the Q2_0 program (baseline, flag triage, gates; MOD_PLAN.md 'Q2_0 PROGRAM'). Ideas not yet coded are listed with their switch names and evidence level in LEADS.md Part AE. Nothing in this paragraph is a result.
+
 ## 5. Validation status of this build
 
 - Box (RX 7900 XT, ROCm 10.0): HIP gfx1100 build rc=0 and `ctest` 402 of 404 on `origin/positives` (`b22caf3a4`; dev ledger T-1973);
