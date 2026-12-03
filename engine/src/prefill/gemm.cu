@@ -211,6 +211,9 @@ struct HipLtCachedAlgo {
     bool supported = false;
     hipblasLtMatmulAlgo_t algo{};
     size_t workspace_bytes = 0;
+    // T3 (table health): why a table row did not resolve (the REPORT pass reads it) and whether the heuristic, not a table row, chose the algorithm
+    strata::prefill::hipblaslt::RowOutcome reject = strata::prefill::hipblaslt::RowOutcome::Unsupported;
+    bool from_heuristic = false;
 };
 
 struct HipLtDescriptors;
@@ -274,8 +277,39 @@ struct HipLtState {
     std::mutex desc_mu;
     std::map<HipLtDescKey, HipLtDescEntry> desc_cache;
     uint64_t desc_tick = 0, desc_hits = 0, desc_misses = 0, desc_evictions = 0;
+    // T3 (STRATA_HIPBLASLT_REPORT, default off): the startup table report, the per-shape census and the exit summary.  census_mu guards the
+    // census; nothing here is touched unless REPORT or VERBOSE is on (hipblaslt_census_on()).
+    std::mutex census_mu;
+    strata::prefill::hipblaslt::Census census;
+    strata::prefill::hipblaslt::TableReport table_report;
+    bool have_table_report = false;
+    std::string table_file;
+    int table_version = 0;
+    bool exit_summary_done = false;
 
-    ~HipLtState() {
+    // The exit summary (REPORT or VERBOSE): the table line with the coverage filled in, then one census line per shape.  Called from the
+    // destructor and from an atexit hook (a std::exit before the owner is destroyed); kill -9 and SIGTERM still lose it.
+    void print_exit_summary() {
+        if (exit_summary_done || !(sw.report || std::getenv("STRATA_HIPBLASLT_VERBOSE"))) return;
+        exit_summary_done = true;
+        std::lock_guard<std::mutex> lk(census_mu);
+        if (have_table_report)
+            std::fprintf(stderr, "prefill gemm: %s\n",
+                         strata::prefill::hipblaslt::report_line(table_file, table_version, table_report, census.coverage()).c_str());
+        std::fprintf(stderr, "prefill gemm: hipBLASLt census shapes=%zu served=%zu launches=%llu fallbacks=%llu\n", census.shapes(),
+                     census.shapes_served(), (unsigned long long) lt_launches, (unsigned long long) fallbacks);
+        for (const std::string& line : census.lines()) std::fprintf(stderr, "prefill gemm: hipBLASLt %s\n", line.c_str());
+    }
+
+    ~HipLtState();
+};
+
+static HipLtState* g_hiplt_live = nullptr;   // T3: the state the atexit summary hook reads; cleared by the destructor
+
+HipLtState::~HipLtState() {
+    {
+        print_exit_summary();
+        if (g_hiplt_live == this) g_hiplt_live = nullptr;
         if (std::getenv("STRATA_HIPBLASLT_VERBOSE")) {
             std::fprintf(stderr, "prefill gemm: hipBLASLt summary launches=%llu fallbacks=%llu unique_fallback_shapes=%zu\n",
                          (unsigned long long) lt_launches, (unsigned long long) fallbacks, fallback_shapes.size());
@@ -294,7 +328,22 @@ struct HipLtState {
         desc_cache.clear();   // (pancake) the cached descriptors go before the handle
         if (handle) hipblasLtDestroy(handle);
     }
-};
+}
+
+// T3: true when REPORT or VERBOSE is set: the census is kept only then (zero cost otherwise).
+static bool hipblaslt_census_on() {
+    static const bool v = [] {
+        const char* r = std::getenv("STRATA_HIPBLASLT_REPORT");
+        return std::getenv("STRATA_HIPBLASLT_VERBOSE") != nullptr || strata::prefill::hipblaslt::switch_on(r);
+    }();
+    return v;
+}
+static void hipblaslt_census_note(HipLtState& st, strata::prefill::hipblaslt::InputType type, int t, int n, int k, int ldy,
+                                  strata::prefill::hipblaslt::Served by) {
+    if (!hipblaslt_census_on()) return;
+    std::lock_guard<std::mutex> lk(st.census_mu);
+    st.census.record(type, n, k, ldy, t, by);
+}
 
 // LEADS.md Part T T2 / T4 (opt-in, default off): STRATA_HIPBLASLT_WARN_MISSING=1 says on stderr, once, every way the hipBLASLt tuning table
 // is silently not used (no file for this hipBLASLt version, off, wrong card) and the first 32 GEMM shapes that fall back to hipBLASEx.  A
@@ -412,9 +461,17 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
 
 // No usable table: without STRATA_HIPBLASLT_HEURISTIC the prompt GEMMs run on hipBLASEx (nullptr, as always); with it the state is kept and
 // every shape asks the heuristic (resolve_hipblaslt_algo).
+// T3: STRATA_HIPBLASLT_REPORT=1 says so in a line that cannot satisfy the "rejected=0" proof pattern; STRATA_HIPBLASLT_TABLE_STRICT=2 refuses to start.
+static void hipblaslt_register_live(HipLtState* st);
 static std::unique_ptr<HipLtState> hipblaslt_no_table(std::unique_ptr<HipLtState> st, const std::string& why) {
     hipblaslt_warn_missing(why);
+    if (st->sw.report) std::fprintf(stderr, "prefill gemm: hipBLASLt table: none (%s)\n", why.c_str());
+    if (st->sw.strict2) {
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_TABLE_STRICT=2: no usable hipBLASLt tuning table (%s); refusing to start.\n", why.c_str());
+        std::exit(1);
+    }
     if (!hipblaslt_heuristic_on()) return nullptr;
+    hipblaslt_register_live(st.get());
     std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_HEURISTIC: no tuning table (%s): every prompt GEMM asks the hipBLASLt heuristic for its "
                          "algorithm (the last bit may differ from hipBLASEx; the quality gate decides)\n", why.c_str());
     st->desc_cap = hipblaslt_desc_cache_cap();
@@ -450,6 +507,7 @@ static HipLtCachedAlgo hipblaslt_heuristic_algo(HipLtState& state, strata::prefi
     }
     if (pick < 0) return r;
     r.supported = true;
+    r.from_heuristic = true;
     r.algo = res[pick].algo;
     r.workspace_bytes = required_workspace;
     static std::atomic<int> logged{0};
@@ -462,7 +520,7 @@ static HipLtCachedAlgo hipblaslt_heuristic_algo(HipLtState& state, strata::prefi
 
 std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t workspace_bytes) {
     namespace hl = strata::prefill::hipblaslt;
-    // (the six names are read with literal getenv calls so the settings register scan sees them)
+    // (the eight names are read with literal getenv calls so the settings register scan sees them)
     const hl::Switches sw = hl::Switches::from_env([](const char* n) -> const char* {
         if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_STRICT") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_STRICT");
         if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_NEAREST") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_NEAREST");
@@ -470,6 +528,8 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         if (std::strcmp(n, "STRATA_HIPBLASLT_HEURISTIC_COUNT") == 0) return std::getenv("STRATA_HIPBLASLT_HEURISTIC_COUNT");
         if (std::strcmp(n, "STRATA_HIPBLASLT_WARMUP") == 0) return std::getenv("STRATA_HIPBLASLT_WARMUP");
         if (std::strcmp(n, "STRATA_HIPBLASLT_WARMUP_MAX_MIB") == 0) return std::getenv("STRATA_HIPBLASLT_WARMUP_MAX_MIB");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_REPORT") == 0) return std::getenv("STRATA_HIPBLASLT_REPORT");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_TABLE_MIN_APPLIED") == 0) return std::getenv("STRATA_HIPBLASLT_TABLE_MIN_APPLIED");
         return nullptr;
     });
     if (!sw.note.empty()) std::fprintf(stderr, "prefill gemm: %s\n", sw.note.c_str());
@@ -626,7 +686,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
     // LEADS.md Part T T4 (opt-in STRATA_HIPBLASLT_WARM=1, default off): hipBLASLt 1.5.0 (ROCm 10.2) keeps its solution catalogs compressed and unpacks
     // them on first use, so the first prompt after a start can pay for it.  Resolve every table row once here (the same lookup a prompt GEMM does,
     // no kernel is launched, the table and the chosen solutions are unchanged), and say how long it took.
-    if (const char* wm = std::getenv("STRATA_HIPBLASLT_WARM"); wm != nullptr && wm[0] != ' ' && wm[0] != '0') {
+    if (const char* wm = std::getenv("STRATA_HIPBLASLT_WARM"); wm != nullptr && wm[0] != '\0' && wm[0] != '0') {
         const auto t0 = std::chrono::steady_clock::now();
         size_t resolved_rows = 0;
         for (const auto& row : state->table.rows())
@@ -635,10 +695,48 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARM: %zu of %zu table rows resolved in %.1f ms\n", resolved_rows,
                      state->table.rows().size(), ms);
     }
+    // T3 (STRATA_HIPBLASLT_REPORT=1, default off; exactness E0: nothing chosen or launched changes): resolve every table row once with its own T (the
+    // lookup a prompt GEMM does; the algorithm cache is filled as WARM does, so this pass includes the WARM cost: the catalog unpack), print ONE line, and
+    // with STRATA_HIPBLASLT_TABLE_STRICT=2 / STRATA_HIPBLASLT_TABLE_MIN_APPLIED refuse to start when rows were rejected.
+    if (sw.report) {
+        struct LtRowResolver final : hl::RowResolver {
+            HipLtState& st;
+            explicit LtRowResolver(HipLtState& s) : st(s) {}
+            hl::RowVerdict resolve(const hl::TuningRow& row) override {
+                const HipLtCachedAlgo r = resolve_hipblaslt_algo(st, row.type, row.t_bucket, row.n, row.k, row.ldy, 0.0f);
+                hl::RowVerdict v;
+                if (r.supported && !r.from_heuristic) {   // from_heuristic: the row's own algorithm was refused and the heuristic stood in
+                    v.outcome = hl::RowOutcome::Applied;
+                    v.workspace_bytes = r.workspace_bytes;
+                } else {
+                    v.outcome = r.supported ? hl::RowOutcome::Unsupported : r.reject;
+                }
+                return v;
+            }
+        } resolver(*state);
+        const auto t0 = std::chrono::steady_clock::now();
+        state->table_report = hl::build_report(state->table.rows(), resolver, (uint64_t) state->workspace_bytes);
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        state->have_table_report = true;
+        state->table_version = load_version;
+        {
+            const std::string p(path);
+            const size_t sl = p.find_last_of("\\/");
+            state->table_file = sl == std::string::npos ? p : p.substr(sl + 1);
+        }
+        std::fprintf(stderr, "prefill gemm: %s resolve_s=%.2f\n",
+                     hl::report_line(state->table_file, state->table_version, state->table_report, "pending").c_str(), secs);
+        const hl::StrictVerdict sv = hl::decide_strict(sw, state->table_report);
+        if (sv.stop) {
+            std::fprintf(stderr, "prefill gemm: %s\n", sv.message.c_str());
+            std::exit(1);
+        }
+    }
     state->desc_cap = hipblaslt_desc_cache_cap();   // pancake STRATA_HIPBLASLT_DESC_CACHE (unset: 0, off)
     if (state->desc_cap > 0)
         std::fprintf(stderr, "prefill gemm: hipBLASLt descriptor cache on, at most %zu shapes (STRATA_HIPBLASLT_DESC_CACHE)\n",
                      state->desc_cap);
+    hipblaslt_register_live(state.get());
     return state;
 }
 
@@ -659,6 +757,7 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
         return state.cache.emplace(key, resolved).first->second;
     }
     if (!row) {
+        resolved.reject = strata::prefill::hipblaslt::RowOutcome::MissingIndex;
         if (verbose) {
             std::fprintf(stderr, "prefill gemm: Lt fallback; no calibration for dtype=%s T=%d N=%d K=%d ldy=%d\n",
                          type == strata::prefill::hipblaslt::InputType::bf16 ? "bf16" : "f16", t, n, k, ldy);
@@ -677,6 +776,7 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
         if (hipblaslt_ext::getAlgosFromIndex(state.handle, solution_ids, candidates) != HIPBLAS_STATUS_SUCCESS ||
         candidates.empty() || candidates.front().state != HIPBLAS_STATUS_SUCCESS ||
         hipblaslt_ext::getIndexFromAlgo(candidates.front().algo) != row->solution_id) {
+        resolved.reject = strata::prefill::hipblaslt::RowOutcome::MissingIndex;
         if (verbose) {
             std::fprintf(stderr, "prefill gemm: Lt fallback; solution %d unavailable for T=%d N=%d K=%d ldy=%d\n",
                          row->solution_id, t, n, k, ldy);
@@ -689,6 +789,7 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
     if (!row->kernel_name.empty()) {
         const std::string actual_name = hipblaslt_ext::getKernelNameFromAlgo(state.handle, algo);
         if (!actual_name.empty() && actual_name != row->kernel_name) {
+            resolved.reject = strata::prefill::hipblaslt::RowOutcome::KernelMismatch;
             if (verbose) {
                 std::fprintf(stderr, "prefill gemm: Lt fallback; solution %d kernel '%s' != V2 expected '%s'\n",
                              row->solution_id, actual_name.c_str(), row->kernel_name.c_str());
@@ -745,11 +846,13 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     if (!resolved.supported) {
         ++state->fallbacks;
         hipblaslt_note_fallback(*state, type, (int) t, (int) n, (int) k, (int) ldy);
+        hipblaslt_census_note(*state, type, (int) t, (int) n, (int) k, (int) ldy, strata::prefill::hipblaslt::Served::Fallback);
         return false;
     }
     if (resolved.workspace_bytes > state->workspace_bytes) {
         ++state->fallbacks;
         hipblaslt_note_fallback(*state, type, (int) t, (int) n, (int) k, (int) ldy);
+        hipblaslt_census_note(*state, type, (int) t, (int) n, (int) k, (int) ldy, strata::prefill::hipblaslt::Served::Fallback);
         if (std::getenv("STRATA_HIPBLASLT_VERBOSE")) {
             std::fprintf(stderr, "prefill gemm: Lt fallback; solution needs %zu workspace bytes, have %zu\n",
                          resolved.workspace_bytes, state->workspace_bytes);
@@ -776,6 +879,8 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     }
     if (status == HIPBLAS_STATUS_SUCCESS) {
         ++state->lt_launches;
+        hipblaslt_census_note(*state, type, (int) t, (int) n, (int) k, (int) ldy,
+                              resolved.from_heuristic ? strata::prefill::hipblaslt::Served::Heuristic : strata::prefill::hipblaslt::Served::Table);
         return true;
     }
 
@@ -793,7 +898,20 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     if (cached != mutable_state->cache.end()) cached->second.supported = false;
     ++mutable_state->fallbacks;
     hipblaslt_note_fallback(*mutable_state, type, (int) t, (int) n, (int) k, (int) ldy);
+    hipblaslt_census_note(*mutable_state, type, (int) t, (int) n, (int) k, (int) ldy, strata::prefill::hipblaslt::Served::Fallback);
     return false;
+}
+
+// T3: the exit summary also runs from an atexit hook, so a std::exit of the process still prints it; only the destructor and this hook print,
+// kill -9 / SIGTERM lose it (the engine installs no signal handler; the bench stages stop it cleanly).
+static void hipblaslt_register_live(HipLtState* st) {
+    if (!st->sw.report && std::getenv("STRATA_HIPBLASLT_VERBOSE") == nullptr) return;
+    static const bool installed = [] {
+        std::atexit([] { if (g_hiplt_live) g_hiplt_live->print_exit_summary(); });
+        return true;
+    }();
+    (void) installed;
+    g_hiplt_live = st;
 }
 
 // T4: STRATA_HIPBLASLT_WARMUP=1 (default off).  hipBLASLt 1.5.0 keeps its solution catalogs compressed on disk and unpacks one on first
@@ -855,6 +973,7 @@ void hipblaslt_warm_at_init(void* opaque_state, void* stream) {
     state->lt_launches = launches;     // the warm-up is not prompt traffic: keep the VERBOSE summary honest
     state->fallbacks = fallbacks;
     state->fallback_shapes.clear();
+    { std::lock_guard<std::mutex> lk(state->census_mu); state->census.clear(); }   // T3: the warm-up is not prompt traffic
     std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARMUP: %d shapes ran, %d failed, %d over the cap, %.2f s (slowest %.2f s: %s N=%d K=%d T=%d)\n",
                  sum.ran, sum.failed, sum.skipped, sum.seconds, sum.slowest_seconds,
                  sum.slowest.type == hl::InputType::bf16 ? "bf16" : "f16", sum.slowest.n, sum.slowest.k, sum.slowest.t);

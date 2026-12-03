@@ -42,6 +42,7 @@
  "backend": "hip",
  "env": {
   "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/gfx1100-hipblaslt-100401.txt",
+  "STRATA_HIPBLASLT_REPORT": "1",
   "STRATA_VERIFY_ECAP": "0",
   "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
   "STRATA_ADAPT_SWAPS_AUTO": "1",

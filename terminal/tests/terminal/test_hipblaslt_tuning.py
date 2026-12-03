@@ -423,5 +423,33 @@ class SetupFindsThePackageTable(TempDir):
         self.assertTrue(any("no hipBLASLt tuning table" in str(line) for line in seen))
 
 
+class TableReportLineContract(unittest.TestCase):
+    """The engine's STRATA_HIPBLASLT_REPORT line (hipblaslt_policy.hpp report_line, tested natively in hipblaslt_policy_test) is what the bench
+    specs' proof patterns look for: the fields and their order must not drift from the pattern documented in tools/pancake/spec_lint.py."""
+
+    PROOF = r"hipBLASLt table: file=\S+ version=\d+ rows=\d+ applied=\d+ rejected=0 "
+
+    def test_a_clean_and_a_rejecting_line_against_the_proof_pattern(self):
+        import re
+        clean = ("prefill gemm: hipBLASLt table: file=gfx1100-hipblaslt-100500.txt version=100500 rows=24 applied=24 rejected=0 "
+                 "(missing_index=0 kernel_mismatch=0 unsupported=0 workspace=0) coverage=pending resolve_s=1.20")
+        bad = clean.replace("applied=24 rejected=0 (missing_index=0", "applied=20 rejected=4 (missing_index=4")
+        self.assertTrue(re.search(self.PROOF, clean))
+        self.assertFalse(re.search(self.PROOF, bad))
+        self.assertFalse(re.search(self.PROOF, "prefill gemm: hipBLASLt table: none (no file)"))
+
+    def test_the_engine_source_prints_those_fields_in_that_order(self):
+        src = (ROOT.parent / "engine" / "src" / "prefill" / "hipblaslt_policy.hpp").read_text(encoding="utf-8")
+        order = ["hipBLASLt table: file=", '" version="', '" rows="', '" applied="', '" rejected="', "(missing_index=", " kernel_mismatch=",
+                 " unsupported=", " workspace=", ") coverage="]
+        at = src.index("inline std::string report_line")
+        for piece in order:
+            at = src.index(piece, at) + len(piece)
+
+    def test_the_documented_pattern_is_in_spec_lint(self):
+        text = (ROOT.parent / "tools" / "pancake" / "spec_lint.py").read_text(encoding="utf-8")
+        self.assertIn("hipBLASLt table: file=", text)
+
+
 if __name__ == "__main__":
     unittest.main()

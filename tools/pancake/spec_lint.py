@@ -35,6 +35,8 @@ afterwards without rescoring; tool only, no document).  A spec may carry two OPT
   "stop":    ["text of a stop rule", ...]      (or [{"if": "...", "then": "..."}])
 A spec may also carry "proof": {"<arm>": ["<regex of an engine log line that shows the arm's switch ran>", ...]} (replay specs: under "replay";
 replay_turns.py prints the counts itself, proof_check.py does it for an abtest log): an arm whose count is 0 did not run its switch.  Shape checked here.
+A hipBLASLt table arm proves its table applied with the engine's STRATA_HIPBLASLT_REPORT line: "hipBLASLt table: file=[^ ]+ version=[0-9]+ rows=[0-9]+ applied=[0-9]+ rejected=0 "
+(engine/src/prefill/hipblaslt_policy.hpp report_line; set STRATA_HIPBLASLT_REPORT=1 in the arm, and STRATA_HIPBLASLT_TABLE_STRICT=2 to refuse a rejected row).
 The lint checks their shape (arm and case names exist, lo <= hi, numbers) and, with --require-predict-from N, demands both keys on every spec numbered N or
 more (a new spec after N must say what it expects and when to stop).  --score reads an OBSERVED json ({"<arm>/<case>": value} or {"<arm>": value} per
 metric key "pct"; {"<metric>": {"<arm>/<case>": value}} for another) and prints hit / MISS per prediction; the table is the record, nothing is rescored.
