@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <unordered_map>
 #include "strata/core/dispatch_stats.hpp"
 
 #if defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_HIP_GFX906)
@@ -29,6 +31,15 @@ namespace strata::kernels {
 
 bool rdna_q6k_enabled();
 bool rdna_q3k_enabled();
+bool rdna_q3k_fuse_enabled();
+void rdna_q3k_set_config(int mode, int repack, int hoist, int fuse);
+bool rdna_q3k_repack_requested();
+bool rdna_q3k_repack_enabled();
+bool rdna_q3k_repack_eligible(int n_in, int n_out);
+size_t rdna_q3k_packed_bytes(int n_in, int n_out);
+void rdna_q3k_pack_host(const void* src, void* dst, int n_in, int n_out);
+void rdna_q3k_register(const void* gguf_weights, const void* packed);
+void rdna_q3k_unregister(const void* gguf_weights);
 bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_q6k_mmvq2(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream,
                     const void* w2, float* y2, int n_out2);
@@ -297,6 +308,170 @@ void kq_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_
     }
 }
 
+// wsum32 in the generic warp_sum's order (xor 16, 8, 4, 2, 1): the same ops as wsum32 (row_xmask DPP, permlanex16) taken in the opposite
+// order.  x[l] + x[l ^ m] is commutative, so every step is the butterfly step of __shfl_xor_sync and the lane-0 value is the generic tree's.
+__device__ __forceinline__ float wsum32_xor_order(float v) {
+#define STRATA_DPP6(val, c) __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(val), c, 0xf, 0xf, false))
+    v += __int_as_float(__builtin_amdgcn_permlanex16(0, __float_as_int(v), 0x76543210, 0xfedcba98, false, false));
+    v += STRATA_DPP6(v, 0x168);
+    v += STRATA_DPP6(v, 0x164);
+    v += STRATA_DPP6(v, 0x162);
+    v += STRATA_DPP6(v, 0x161);
+#undef STRATA_DPP6
+    return v;
+}
+
+__device__ __forceinline__ uint32_t q3k_ld32(const uint8_t* p, bool aligned) {
+    return aligned ? *reinterpret_cast<const uint32_t*>(p) : strata::kernels::rq3k_ld32(p);
+}
+
+// block sb of a row; in the repacked copy every block is 16-byte aligned (112-byte stride, 256-byte aligned base), which lets the backend merge the
+// word loads of a block into 64 / 128-bit loads
+template <bool REPACK>
+__device__ __forceinline__ const uint8_t* q3k_blk(const uint8_t* wr, int sb, int stride) {
+    const uint8_t* b = wr + (size_t) sb * stride;
+    if constexpr (REPACK) b = static_cast<const uint8_t*>(__builtin_assume_aligned(b, 16));
+    return b;
+}
+
+// Q3_K variants of the wave32 GEMV (STRATA_RDNA_Q3K_* switches; the unchanged rdna_kq_kernel<11, NC> still serves STRATA_RDNA_Q3K=1 alone).
+//   EXACT : the generic layout's per-slice terms and sums (rdna_q3k_decode.hpp, "STRATA_RDNA_Q3K=exact"): a lane takes 16 values of every block of
+//           its parity (two blocks a wave step), four accumulators per column (the generic warps), reduced in the generic order.
+//   !EXACT: the fast order of rdna_kq_kernel<11> (a lane takes 8 values of one value group of every block).
+//   REPACK: weights are the 112-byte aligned decode copy (aligned 32-bit loads, scales + d one 16-byte record).
+//   HOIST : the scales are taken from three 32-bit words once per block and extracted with integer shifts (no per-scale byte loads).
+// Every variant is integer-exact in the weight decode and dot products; REPACK and HOIST change no arithmetic (same bits as without).
+template <int NC, bool EXACT, bool REPACK, bool HOIST>
+__global__ void __launch_bounds__(256) rdna_q3k_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x, float* __restrict__ y, int n_in,
+                                                       int n_out, const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
+    constexpr int BB_ = REPACK ? strata::kernels::kRq3kRepackStride : 110;
+    const int lane = threadIdx.x & 31;
+    int row = blockIdx.x * 8 + (threadIdx.x >> 5);
+    if (w2 != nullptr && row >= n_out) {
+        row -= n_out;
+        w = w2;
+        y = y2;
+        n_out = n_out2;
+    }
+    if (row >= n_out) return;
+    const int nsb = n_in / QK, xs = n_in / 32;
+    const uint8_t* wr = w + (size_t) row * nsb * BB_;
+    if constexpr (!EXACT) {
+        constexpr int UNR_ = NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1;
+        const int j = lane >> 2, l0 = (lane & 3) * 8;
+        float acc[NC];
+#pragma unroll
+        for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
+#pragma unroll UNR_
+        for (int sb = 0; sb < nsb; ++sb) {
+            const uint8_t* b = q3k_blk<REPACK>(wr, sb, BB_);
+            const uint8_t* qp = b + 32 + 32 * (j >> 2) + l0;
+            const uint8_t* hp = b + l0;
+            const int w0 = (int) strata::kernels::rq3k_w4(q3k_ld32(qp, REPACK), q3k_ld32(hp, REPACK), j);
+            const int w1 = (int) strata::kernels::rq3k_w4(q3k_ld32(qp + 4, REPACK), q3k_ld32(hp + 4, REPACK), j);
+            float f1;
+            if constexpr (HOIST) {
+                const uint32_t s0 = q3k_ld32(b + 96, REPACK), s1 = q3k_ld32(b + 100, REPACK), s2 = q3k_ld32(b + 104, REPACK);
+                const float d = __half2float(__ushort_as_half((unsigned short) (q3k_ld32(b + 108, REPACK) & 0xffffu)));
+                f1 = d * (float) strata::kernels::rq3k_scale_w(s0, s1, s2, 2 * j + (l0 >> 4));
+            } else {
+                f1 = __half2float(*reinterpret_cast<const __half*>(b + 108)) * (float) strata::kernels::rq3k_scale(b + 96, 2 * j + (l0 >> 4));
+            }
+#pragma unroll
+            for (int c = 0; c < NC; ++c) {
+                const Q81* xb8 = x + (size_t) c * xs + sb * 8 + j;
+                const int* q = reinterpret_cast<const int*>(xb8->qs) + (l0 >> 2);
+                const float d8 = __low2float(xb8->ds);
+                acc[c] = fmaf(d8 * f1, (float) dot2(w0, w1, q, 0), acc[c]);
+            }
+        }
+#pragma unroll
+        for (int c = 0; c < NC; ++c) {
+            const float v = wsum32(acc[c]);
+            if (lane == 0) y[(size_t) c * n_out + row] = v;
+        }
+    } else {
+        const int p = lane >> 4, q = lane & 15, h = q >> 3, q8 = q & 7;
+        float t[NC][4];
+#pragma unroll
+        for (int c = 0; c < NC; ++c)
+#pragma unroll
+            for (int g = 0; g < 4; ++g) t[c][g] = 0.0f;
+#pragma unroll 1
+        for (int sb0 = p; sb0 < nsb; sb0 += 8) {
+#pragma unroll
+            for (int g = 0; g < 4; ++g) {
+                const int sb = sb0 + 2 * g;
+                if (sb < nsb) {
+                    const uint8_t* b = q3k_blk<REPACK>(wr, sb, BB_);
+                    const uint32_t vl = q3k_ld32(b + 32 + 4 * q, REPACK), hm = q3k_ld32(b + 4 * q8, REPACK);
+                    int sc[4];
+                    float d3;
+                    if constexpr (HOIST) {
+                        const uint32_t s0 = q3k_ld32(b + 96, REPACK), s1 = q3k_ld32(b + 100, REPACK), s2 = q3k_ld32(b + 104, REPACK);
+                        d3 = __half2float(__ushort_as_half((unsigned short) (q3k_ld32(b + 108, REPACK) & 0xffffu)));
+#pragma unroll
+                        for (int i = 0; i < 4; ++i) sc[i] = strata::kernels::rq3k_scale_w(s0, s1, s2, strata::kernels::rq3k_exact_isc(q, i));
+                    } else {
+                        d3 = __half2float(*reinterpret_cast<const __half*>(b + 108));
+#pragma unroll
+                        for (int i = 0; i < 4; ++i) sc[i] = strata::kernels::rq3k_scale(b + 96, strata::kernels::rq3k_exact_isc(q, i));
+                    }
+                    int wq[4];
+#pragma unroll
+                    for (int i = 0; i < 4; ++i) wq[i] = (int) strata::kernels::rq3k_w4(vl, hm, 4 * h + i);
+#pragma unroll
+                    for (int c = 0; c < NC; ++c) {
+                        int dots[4];
+                        float d8[4];
+#pragma unroll
+                        for (int i = 0; i < 4; ++i) {
+                            const Q81* xb8 = x + (size_t) c * xs + sb * 8 + 4 * h + i;
+                            dots[i] = dot4_s8(wq[i], reinterpret_cast<const int*>(xb8->qs)[q8], 0);
+                            d8[i] = __low2float(xb8->ds);
+                        }
+                        t[c][g] += strata::kernels::rq3k_exact_combine(dots, sc, d8, d3);
+                    }
+                }
+            }
+        }
+#pragma unroll
+        for (int c = 0; c < NC; ++c) {
+            float v = t[c][0];
+            v += t[c][1];
+            v += t[c][2];
+            v += t[c][3];
+            v = wsum32_xor_order(v);
+            if (lane == 0) y[(size_t) c * n_out + row] = v;
+        }
+    }
+}
+
+template <bool EXACT, bool REPACK, bool HOIST>
+void q3k_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, int ncols, cudaStream_t s, const uint8_t* w2, float* y2,
+                      int n_out2) {
+    const unsigned blocks = (unsigned) ((n_out + 7) / 8 + (w2 ? (n_out2 + 7) / 8 : 0));
+#define STRATA_Q3K_CASE(N) \
+    case N: rdna_q3k_kernel<N, EXACT, REPACK, HOIST><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+    switch (ncols) {
+        STRATA_Q3K_CASE(1) STRATA_Q3K_CASE(2) STRATA_Q3K_CASE(3) STRATA_Q3K_CASE(4)
+        STRATA_Q3K_CASE(5) STRATA_Q3K_CASE(6) STRATA_Q3K_CASE(7) STRATA_Q3K_CASE(8)
+        default: break;
+    }
+#undef STRATA_Q3K_CASE
+}
+
+// the variant a configuration selects (false: the unchanged rdna_kq_kernel<11, NC> serves it)
+void q3k_dispatch(int exact, int repack, int hoist, const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, int nc, cudaStream_t s,
+                  const uint8_t* w2, float* y2, int n_out2) {
+#define STRATA_Q3K_V(E, R, H) \
+    if (exact == E && repack == R && hoist == H) { q3k_launch_slice<E == 1, R == 1, H == 1>(wb, x, y, n_in, n_out, nc, s, w2, y2, n_out2); return; }
+    STRATA_Q3K_V(0, 0, 1) STRATA_Q3K_V(0, 1, 0) STRATA_Q3K_V(0, 1, 1)
+    STRATA_Q3K_V(1, 0, 0) STRATA_Q3K_V(1, 0, 1) STRATA_Q3K_V(1, 1, 0) STRATA_Q3K_V(1, 1, 1)
+#undef STRATA_Q3K_V
+    kq_launch_slice<11>(wb, x, y, n_in, n_out, nc, s, w2, y2, n_out2);
+}
+
 // ---- T=8..16 Wave32 INT8 WMMA target-verify GEMM for Q8_0 x Q8_1 (direct __builtin_amdgcn_wmma_i32_16x16x16_iu8_w32) ----
 #if defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || \
     defined(__gfx1150__) || defined(__gfx1151__)
@@ -417,12 +592,67 @@ bool rdna_q6k_enabled() {
     return env == 1 ? true : arch_is_rdna3_or_4();
 }
 
-// STRATA_RDNA_Q3K=1 (default off; the Q2_0 pack's Q3_K dense GEMVs on gfx11): the wave32 K-quant kernel for type 11 instead of the generic four-warp
-// layout.  Not bitwise the generic kernel (another summation order, last bits); the engine's RDNA fast-decode gate (rdna_q6k_enabled) applies too.
-bool rdna_q3k_enabled() {
-    static const bool v = [] { const char* e = std::getenv("STRATA_RDNA_Q3K"); return e != nullptr && e[0] == '1' && e[1] == '\0'; }();
-    return v;
+// STRATA_RDNA_Q3K (default off; the Q2_0 pack's Q3_K dense GEMVs on gfx11): the wave32 K-quant kernel for type 11 instead of the generic four-warp
+// layout; the engine's RDNA fast-decode gate (rdna_q6k_enabled) applies too.
+//   1      the fast order (another summation order than the generic kernel: last bits, the text may differ)
+//   exact  the generic kernel's term and sum order reproduced (target: bitwise native_q3_k_mmvq_kernel; checked by rdna_q3k_exact_parity on a GPU,
+//          NOT yet run; end-to-end text identity is not established either: STRATA_RDNA_MMVQ_WAVE=3, bitwise in its own parity test, gave
+//          different text on the Q2_0 pack)
+// + STRATA_RDNA_Q3K_REPACK=1 (aligned 112-byte decode copy, +1.8% VRAM of each repacked matrix on top of the GGUF copy), STRATA_RDNA_Q3K_HOIST=1
+// (scales from three words), STRATA_RDNA_Q3K_FUSE=1 (gate + up of the shared expert in one launch).  REPACK / HOIST / FUSE never change a result.
+struct Q3kCfg { int mode = 0, repack = 0, hoist = 0, fuse = 0; };
+static Q3kCfg& q3k_cfg() {
+    static Q3kCfg c = [] {
+        Q3kCfg r;
+        const char* e = std::getenv("STRATA_RDNA_Q3K");
+        if (e != nullptr && std::strcmp(e, "1") == 0) r.mode = 1;
+        else if (e != nullptr && std::strcmp(e, "exact") == 0) r.mode = 2;
+        auto flag = [](const char* v) { return v != nullptr && std::strcmp(v, "1") == 0 ? 1 : 0; };
+        r.repack = flag(std::getenv("STRATA_RDNA_Q3K_REPACK"));
+        r.hoist = flag(std::getenv("STRATA_RDNA_Q3K_HOIST"));
+        r.fuse = flag(std::getenv("STRATA_RDNA_Q3K_FUSE"));
+        return r;
+    }();
+    return c;
 }
+static std::unordered_map<const void*, const void*>& q3k_registry() {
+    static std::unordered_map<const void*, const void*> r;
+    return r;
+}
+static void q3k_announce() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    const Q3kCfg& c = q3k_cfg();
+    if (c.mode == 0) return;
+    std::fprintf(stderr, "strata: STRATA_RDNA_Q3K=%s repack=%d hoist=%d fuse=%d: Q3_K wave32 decode GEMV, exactness class %s\n", c.mode == 2 ? "exact" : "1",
+                 c.repack, c.hoist, c.fuse,
+                 c.mode == 2 ? "E0-target (generic summation order reproduced; GPU parity and end-to-end text NOT verified)"
+                             : "E1 (same math as the generic kernel, other summation order; text may differ)");
+}
+
+bool rdna_q3k_enabled() { return q3k_cfg().mode != 0; }
+bool rdna_q3k_fuse_enabled() { return q3k_cfg().mode != 0 && q3k_cfg().fuse != 0; }
+// test hook (rdna_q3k_exact_parity): -1 keeps a field
+void rdna_q3k_set_config(int mode, int repack, int hoist, int fuse) {
+    Q3kCfg& c = q3k_cfg();
+    if (mode >= 0) c.mode = mode;
+    if (repack >= 0) c.repack = repack;
+    if (hoist >= 0) c.hoist = hoist;
+    if (fuse >= 0) c.fuse = fuse;
+}
+bool rdna_q3k_repack_requested() { return q3k_cfg().mode != 0 && q3k_cfg().repack != 0; }
+bool rdna_q3k_repack_enabled() { return rdna_q3k_repack_requested() && rdna_q6k_enabled(); }
+bool rdna_q3k_repack_eligible(int n_in, int n_out) { return n_in > 0 && n_out > 0 && n_in % QK == 0; }
+size_t rdna_q3k_packed_bytes(int n_in, int n_out) { return (size_t) (n_in / QK) * (size_t) n_out * strata::kernels::kRq3kRepackStride; }
+void rdna_q3k_pack_host(const void* src, void* dst, int n_in, int n_out) {
+    const size_t nb = (size_t) (n_in / QK) * (size_t) n_out;
+    for (size_t b = 0; b < nb; ++b)
+        strata::kernels::rq3k_repack_block(static_cast<const uint8_t*>(src) + b * strata::kernels::kRq3kBlock,
+                                           static_cast<uint8_t*>(dst) + b * strata::kernels::kRq3kRepackStride);
+}
+void rdna_q3k_register(const void* gguf_weights, const void* packed) { q3k_registry()[gguf_weights] = packed; }
+void rdna_q3k_unregister(const void* gguf_weights) { q3k_registry().erase(gguf_weights); }
 
 bool rdna_kq_mmvq(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream) {
     return rdna_kq_mmvq2(type, w, xq, y, n_in, n_out, ncols, stream, nullptr, nullptr, 0);
@@ -433,14 +663,34 @@ bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, 
     if (!rdna_q6k_enabled() || n_in % QK != 0 || ncols < 1 || ncols > 16) return false;
     if (w2v != nullptr && n_out % 8 != 0) return false;
     if (type == 11 && !rdna_q3k_enabled()) return false;
-    strata::dispatch::served(type == 12 ? "rdna.mmvq.kq_q4k" : type == 13 ? "rdna.mmvq.kq_q5k" : type == 23 ? "rdna.mmvq.kq_iq4xs" : type == 11 ? "rdna.mmvq.kq_q3k" : "rdna.mmvq.kq_iq3s");
     const auto* wb = static_cast<const uint8_t*>(w);
     const auto* w2 = static_cast<const uint8_t*>(w2v);
+    int q3_exact = 0, q3_repack = 0, q3_hoist = 0;
+    if (type == 11) {
+        const Q3kCfg& qc = q3k_cfg();
+        q3_exact = qc.mode == 2 ? 1 : 0;
+        q3_hoist = qc.hoist;
+        if (qc.repack != 0 && !q3k_registry().empty()) {   // STRATA_RDNA_Q3K_REPACK: the decode copies, both matrices or neither
+            const auto f1 = q3k_registry().find(w);
+            const auto f2 = w2 != nullptr ? q3k_registry().find(w2) : q3k_registry().end();
+            const bool r1 = f1 != q3k_registry().end(), r2 = w2 != nullptr && f2 != q3k_registry().end();
+            if (w2 != nullptr && r1 != r2) return false;   // a mixed pair: the caller launches the two separately
+            if (r1) {
+                wb = static_cast<const uint8_t*>(f1->second);
+                if (w2 != nullptr) w2 = static_cast<const uint8_t*>(f2->second);
+                q3_repack = 1;
+            }
+        }
+        q3k_announce();
+        strata::dispatch::served(w2 != nullptr ? "rdna.mmvq.kq_q3k_pair" : q3_exact ? "rdna.mmvq.kq_q3k_exact" : "rdna.mmvq.kq_q3k");
+    } else {
+        strata::dispatch::served(type == 12 ? "rdna.mmvq.kq_q4k" : type == 13 ? "rdna.mmvq.kq_q5k" : type == 23 ? "rdna.mmvq.kq_iq4xs" : "rdna.mmvq.kq_iq3s");
+    }
     const auto* x = static_cast<const Q81*>(xq);
     cudaStream_t s = (cudaStream_t) stream;
     const int xs = n_in / 32;
     // Q8_0 / Q8_1-kind types (8, 18) go through hip_unsloth_dp4a_mmvq, which takes 8 columns a call: STRATA_RDNA_KQ_MAXCOLS does not touch them
-    const int step = (type == 8 || type == 18) ? 8 : rdna_kq_maxcols();
+    const int step = (type == 8 || type == 18) ? 8 : (type == 11 && (q3_exact || q3_repack || q3_hoist) ? (rdna_kq_maxcols() < 8 ? rdna_kq_maxcols() : 8) : rdna_kq_maxcols());
     for (int c0 = 0; c0 < ncols; c0 += step) {
         const int nc = (ncols - c0) < step ? (ncols - c0) : step;
         const Q81* xc = x + (size_t) c0 * xs;
@@ -462,7 +712,7 @@ bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, 
                 kq_launch_slice<21>(wb, xc, yc, n_in, n_out, nc, s, w2, y2c, n_out2);
                 break;
             case 11:
-                kq_launch_slice<11>(wb, xc, yc, n_in, n_out, nc, s, w2, y2c, n_out2);
+                q3k_dispatch(q3_exact, q3_repack, q3_hoist, wb, xc, yc, n_in, n_out, nc, s, w2, y2c, n_out2);
                 break;
             case 8:
             case 18:
@@ -542,6 +792,15 @@ bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n
 
 bool rdna_q6k_enabled() { return false; }
 bool rdna_q3k_enabled() { return false; }
+bool rdna_q3k_fuse_enabled() { return false; }
+void rdna_q3k_set_config(int, int, int, int) {}
+bool rdna_q3k_repack_requested() { return false; }
+bool rdna_q3k_repack_enabled() { return false; }
+bool rdna_q3k_repack_eligible(int, int) { return false; }
+size_t rdna_q3k_packed_bytes(int, int) { return 0; }
+void rdna_q3k_pack_host(const void*, void*, int, int) {}
+void rdna_q3k_register(const void*, const void*) {}
+void rdna_q3k_unregister(const void*) {}
 bool rdna_q6k_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
 bool rdna_q6k_mmvq2(const void*, const void*, float*, int, int, int, void*, const void*, float*, int) { return false; }
 bool rdna_kq_mmvq(int, const void*, const void*, float*, int, int, int, void*) { return false; }

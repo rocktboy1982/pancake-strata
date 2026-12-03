@@ -60,6 +60,8 @@ namespace strata::kernels {
 bool rdna_q6k_enabled();
 bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_kq_mmvq(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
+bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream, const void* w2, float* y2, int n_out2);
+bool rdna_q3k_fuse_enabled();
 bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 
 namespace {
@@ -3881,6 +3883,14 @@ void q8_0_pair_launch(const Q80Block* w1, const Q80Block* w2, const Q81Block* x,
 
 bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void* x_q8_1, float* y1, float* y2,
                       int n_in, int n_out, int ncols, void* stream) {
+    // STRATA_RDNA_Q3K_FUSE=1 (with STRATA_RDNA_Q3K=1|exact): two dense Q3_K matrices of one shape in ONE wave32 launch, bitwise the two single launches
+    // (the row math is the one-matrix kernel's; rdna_kq_mmvq2 declines, launching nothing, wherever it would not take both calls)
+    if (ggml_type == 11) {
+        if (!rdna_q3k_fuse_enabled() || ncols < 1 || ncols > 16 || n_out <= 0 || !w1 || !w2 || !x_q8_1 || !y1 || !y2 || !stream) return false;
+        if (!rdna_kq_mmvq2(11, w1, x_q8_1, y1, n_in, n_out, ncols, stream, w2, y2, n_out)) return false;
+        launch_check();
+        return true;
+    }
     using F = SmallTraits<Q80Block, 8>;
     // only where both calls would run native_mmvq_multi_kernel<F, ncols, WARPS, 1> (exact layout, not packed)
     if (ggml_type != 8 || !g_multi_exact || ncols < 2 || ncols > 8 || n_out <= 0 || n_in <= 0 || n_in % 32 != 0 ||

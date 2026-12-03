@@ -23,5 +23,14 @@ namespace strata::kernels {
 bool rdna_q6k_enabled() { return false; }
 bool rdna_q6k_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
 bool rdna_kq_mmvq(int, const void*, const void*, float*, int, int, int, void*) { return false; }
+bool rdna_kq_mmvq2(int, const void*, const void*, float*, int, int, int, void*, const void*, float*, int) { return false; }
+bool rdna_q3k_fuse_enabled() { return false; }
+bool rdna_q3k_repack_requested() { return false; }
+bool rdna_q3k_repack_enabled() { return false; }
+bool rdna_q3k_repack_eligible(int, int) { return false; }
+size_t rdna_q3k_packed_bytes(int, int) { return 0; }
+void rdna_q3k_pack_host(const void*, void*, int, int) {}
+void rdna_q3k_register(const void*, const void*) {}
+void rdna_q3k_unregister(const void*) {}
 }  // namespace strata::kernels
 #endif

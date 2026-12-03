@@ -222,6 +222,7 @@ struct Pending {
     uint64_t bytes;
     DevicePtr data;
     DevicePtr packed;   // STRATA_Q8_PACKED=1 copy, or null
+    DevicePtr q3k_packed;   // STRATA_RDNA_Q3K_REPACK=1 decode copy of a dense Q3_K matrix, or null
     bool inplace_packed = false;
 };
 }
@@ -309,6 +310,11 @@ bool NativeDense::weight_bytes_for(const std::vector<std::string>& shards, Weigh
                     return false;
                 }
                 total += alloc_bytes(strata::kernels::native_mmvq_weight_bytes(tensor.type, (int) ref.ne0, (int) ref.ne1));
+                // STRATA_RDNA_Q3K_REPACK: the second (decode) copy `load` makes of a dense Q3_K matrix; env only here (no device), so a card
+                // where `load` declines the copy is over-priced, the safe side
+                if (tensor.type == 11 && strata::kernels::rdna_q3k_repack_requested() &&
+                    strata::kernels::rdna_q3k_repack_eligible((int) ref.ne0, (int) ref.ne1))
+                    total += alloc_bytes(strata::kernels::rdna_q3k_packed_bytes((int) ref.ne0, (int) ref.ne1));
             }
         }
         if (hc_q8_env())   // a bf16 pack: `load` quantizes the layers' down / up projections that the GGUF does not carry as Q8_0
@@ -351,7 +357,7 @@ void NativeDense::release() {
         for (auto& cl : dev)
             for (void*& b : cl)
                 if (b != nullptr && std::find(weights_.begin(), weights_.end(), b) != weights_.end()) b = nullptr;
-    for (const void* p : packed_keys_) strata::kernels::native_q8_0_packed_unregister(p);
+    for (const void* p : packed_keys_) { strata::kernels::native_q8_0_packed_unregister(p); strata::kernels::rdna_q3k_unregister(p); }
     if (scratch_) cudaFree(scratch_);
     for (void* p : weights_) cudaFree(p);
     scratch_ = nullptr;
@@ -384,7 +390,7 @@ bool NativeDense::load(const std::vector<std::string>& shards, WeightTable& tabl
         std::vector<Pending> pending;
         std::set<std::string> seen;
         int max_in = 0;
-        uint64_t total = 0, hc_q8_bytes = 0, allocated = 0, hc_q8_skipped_bytes = 0, hc_q8_skipped = 0;
+        uint64_t q3k_bytes = 0, total = 0, hc_q8_bytes = 0, allocated = 0, hc_q8_skipped_bytes = 0, hc_q8_skipped = 0;
         std::vector<uint64_t> per_layer;
         uint64_t split_count = 0, split_tensors = 0;
         std::set<uint64_t> split_numbers;
@@ -539,11 +545,28 @@ bool NativeDense::load(const std::vector<std::string>& shards, WeightTable& tabl
                         return false;
                     }
                 }
+                // STRATA_RDNA_Q3K_REPACK=1: a second, 112-byte aligned copy of a dense Q3_K matrix for the wave32 decode GEMV (the GGUF copy stays:
+                // the prompt path's kernels read it).  A failed allocation or upload leaves the matrix on the GGUF layout (no error).
+                DevicePtr q3k_packed;
+                if (tensor.type == 11 && strata::kernels::rdna_q3k_repack_enabled() &&
+                    strata::kernels::rdna_q3k_repack_eligible((int) ref.ne0, (int) ref.ne1)) {
+                    const size_t pbytes = strata::kernels::rdna_q3k_packed_bytes((int) ref.ne0, (int) ref.ne1);
+                    std::vector<uint8_t> host(pbytes);
+                    strata::kernels::rdna_q3k_pack_host(gguf.tensor_data(tensor), host.data(), (int) ref.ne0, (int) ref.ne1);
+                    void* pa = nullptr;
+                    if (cudaMalloc(&pa, pbytes) == cudaSuccess) {
+                        q3k_packed.reset(pa);
+                        if (cudaMemcpy(pa, host.data(), pbytes, cudaMemcpyHostToDevice) != cudaSuccess) { q3k_packed.reset(); cudaGetLastError(); }
+                    } else {
+                        cudaGetLastError();
+                    }
+                    if (q3k_packed) { q3k_bytes += pbytes; allocated += alloc_bytes(pbytes); }
+                }
                 if (strata::core::manifest::enabled()) {   // STRATA_MANIFEST: the dense formats as held, and the packed copies
                     strata::core::manifest::instance().tensors("dense", strata::ggml_type_name((uint32_t) tensor.type), 1, bytes);
                     if (packed) strata::core::manifest::instance().tensors("dense_packed_copy", "Q8_0", 1, bytes);
                 }
-                pending.push_back(Pending{&ref, (int) tensor.type, bytes, std::move(data), std::move(packed), do_inplace});
+                pending.push_back(Pending{&ref, (int) tensor.type, bytes, std::move(data), std::move(packed), std::move(q3k_packed), do_inplace});
             }
             if (strata::core::manifest::enabled()) {
                 const char* v = std::getenv("STRATA_HC_Q8");
@@ -702,7 +725,7 @@ bool NativeDense::load(const std::vector<std::string>& shards, WeightTable& tabl
         if (status != cudaSuccess) { err = std::string("native dense scratch: ") + cudaGetErrorString(status); return false; }        // All checks and allocations finish before publishing any reference.
         weights_.reserve(pending.size());
         uint64_t packed_bytes = 0, inplace_bytes = 0;
-        size_t packed_count = 0, inplace_count = 0;
+        size_t packed_count = 0, inplace_count = 0, q3k_count = 0;
         for (auto& item : pending) {
             item.ref->native_data = item.data.get();
             item.ref->native_type = item.type;
@@ -722,8 +745,17 @@ bool NativeDense::load(const std::vector<std::string>& shards, WeightTable& tabl
                 ++packed_count;
                 weights_.push_back(item.packed.release());
             }
+            if (item.q3k_packed) {   // STRATA_RDNA_Q3K_REPACK=1
+                strata::kernels::rdna_q3k_register(item.data.get(), item.q3k_packed.get());
+                packed_keys_.push_back(item.data.get());
+                ++q3k_count;
+                weights_.push_back(item.q3k_packed.release());
+            }
             weights_.push_back(item.data.release());
         }
+        if (q3k_count)
+            std::fprintf(stderr, "native dense: STRATA_RDNA_Q3K_REPACK=1 repacked %zu Q3_K matrices for decode (+%.1f MiB VRAM: a second copy, the GGUF copy stays for the prompt path)\n",
+                         q3k_count, q3k_bytes / 1048576.0);
         if (packed_count)
             std::fprintf(stderr, "native dense: STRATA_Q8_PACKED=1 packed %zu Q8_0 matrices for decode (+%.1f MiB)\n",
                          packed_count, packed_bytes / 1048576.0);
