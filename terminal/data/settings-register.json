@@ -21785,7 +21785,7 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-fuse (decode launch census and fusion plan, candidates 3-6). A bit set 0..31 (decimal; unset, 0, text or a value above 31 = off, the shipped path byte for byte) of EXACT fusions that remove kernel launches of the one-token (B <= 12) decode of the generic gfx11 path and keep the arithmetic order of every reduction: 1 = one launch for qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) instead of 3 to 5 (-72 launches per token); 2 = ShortConv of K and V inside the Q/R/K/V norm + KV store + rel-pos kernel (-48); 4 = split-KV attention part + reduce in one kernel, the last of the 4 split blocks merges (-48; not with STRATA_INK_DEC_SPLITS on global visits); 8 = router gemv + top-8 + f16 copy in one kernel, the last of the 128 row blocks selects (-48); 16 = the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages recomputed inside the router blocks (-24). Counts are read from the launch sites, not measured. Bit-exact by construction (same lane/element order, same fmaf nesting, same reductions; checked on the box by stage inkfuseparity: tokens and the STRATA_INK_HASH lines must equal the base). Only forward_batch_chunk (decode, B <= 12); the DFlash 2 tree verify keeps its kernels. Not run on a card yet.",
+   "note": "Inkling HIP engine, ink-fuse (decode launch census and fusion plan, candidates 3-6). A bit set 0..63 (decimal; unset, 0, text or a value above 63 = off, the shipped path byte for byte) of EXACT fusions that remove kernel launches of the one-token (B <= 12) decode of the generic gfx11 path and keep the arithmetic order of every reduction: 1 = one launch for qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) instead of 3 to 5 (-72 launches per token); 2 = ShortConv of K and V inside the Q/R/K/V norm + KV store + rel-pos kernel (-48); 4 = split-KV attention part + reduce in one kernel, the last of the 4 split blocks merges (-48; not with STRATA_INK_DEC_SPLITS on global visits); 8 = router gemv + top-8 + f16 copy in one kernel, the last of the 128 row blocks selects (-48); 16 = the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages recomputed inside the router blocks (-24); 32 (ink-r2) = expert down-projection w2 + weighted reduce + MLP ShortConv + residual add in one launch, the last of the 8 expert blocks of a column tile does the tail (-48; generic path, decode rows with distinct slots only). Counts are read from the launch sites, not measured. Bit-exact by construction (same lane/element order, same fmaf nesting, same reductions; checked on the box by stage inkfuseparity: tokens and the STRATA_INK_HASH lines must equal the base). Only forward_batch_chunk (decode, B <= 12); the DFlash 2 tree verify keeps its kernels. Not run on a card yet.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -26812,6 +26812,39 @@
    "status": "opt-in",
    "owner": "inkling2/cuda",
    "note": "strata-inkling CUDA, elastic K/V: explicit host RAM ceiling in MiB for the host-expert and K/V budgets.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_ROUTE_TRACE",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 1062,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-r2 (default off, no effect on the output). Expert routing trace: the path of a text file; every one-token decode step and every verify window of at most 16 rows appends one line per row with the final top-8 expert ids of every visit (header line: visit -> layer map), read by tools/pancake/ink_route_trace.py for the looped-core questions (expert overlap between the 3 loops, token-to-token reuse, LRU / pin hit rates, window unions). Generic gfx11 path only (not the R9700 sets, not the DFlash 2 tree verify, not prefill chunks of more than 16 rows); costs one tiny launch per visit and a stream sync per step, so it is a collection switch, not a speed setting. Not run on a card yet.",
    "retire_after": "",
    "retired_in": ""
   },

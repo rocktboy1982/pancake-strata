@@ -172,10 +172,11 @@ int main() {
 
     // ---- STRATA_INK_DEC_FUSE ----
     CHECK(dec_fuse_parse(nullptr) == 0); CHECK(dec_fuse_parse("") == 0); CHECK(dec_fuse_parse("0") == 0); CHECK(dec_fuse_parse("1") == 1);
-    CHECK(dec_fuse_parse("31") == 31); CHECK(dec_fuse_parse("16") == kFuseRouterMix); CHECK(dec_fuse_parse("32") == 0); CHECK(dec_fuse_parse("255") == 0);
+    CHECK(dec_fuse_parse("31") == 31); CHECK(dec_fuse_parse("16") == kFuseRouterMix); CHECK(dec_fuse_parse("32") == kFuseMoeTail); CHECK(dec_fuse_parse("63") == 63); CHECK(dec_fuse_parse("64") == 0); CHECK(dec_fuse_parse("255") == 0);
     CHECK(dec_fuse_parse("-1") == 0); CHECK(dec_fuse_parse("+1") == 0); CHECK(dec_fuse_parse("1x") == 0); CHECK(dec_fuse_parse("x") == 0);
     CHECK(dec_fuse_parse("0x3") == 0); CHECK(dec_fuse_parse(" 1") == 0); CHECK(dec_fuse_parse("99999999999999999999") == 0);
-    CHECK((kFuseQkv | kFuseKvSconv | kFuseAttn | kFuseRouter | kFuseRouterMix) == kFuseAll);
+    CHECK((kFuseQkv | kFuseKvSconv | kFuseAttn | kFuseRouter | kFuseRouterMix | kFuseMoeTail) == kFuseAll);
+    CHECK((kFuseRouterMix & kFuseMoeTail) == 0 && (kFuseAll & (kFuseAll + 1)) == 0);
     CHECK((kFuseQkv & kFuseKvSconv) == 0 && (kFuseKvSconv & kFuseAttn) == 0 && (kFuseAttn & kFuseRouter) == 0 && (kFuseRouter & kFuseRouterMix) == 0);
 
     {   // multi-input QKV gemv against the three unfused launches: qrg + sink grid (qrg_n + n_sink + 7) / 8, k grid (kv_dim + 7) / 8, v grid (kv_dim + 7) / 8
@@ -255,6 +256,42 @@ int main() {
         CHECK(fuse_attn_ticket(0, 0, 24) == 0 && fuse_attn_ticket(63, 23, 24) == 63 * 24 + 23);
         CHECK(fuse_router_ticket(0, 24) == kFuseMaxRows * 24 && fuse_router_ticket(kFuseMaxRows - 1, 24) == fuse_ticket_count(24) - 1);
         CHECK(fuse_attn_ticket(kFuseMaxRows - 1, 23, 24) < fuse_router_ticket(0, 24));   // the two families never share a counter
+    }
+
+    {   // ink-r2 bit 32: the MoE-tail tickets never collide with the attention / router tickets, and one counter per (row, 8-column tile)
+        const int D = 2304, nt = D / 8;
+        CHECK(fuse_moe_tail_ok(1, D, 8) && fuse_moe_tail_ok(12, D, 8) && !fuse_moe_tail_ok(13, D, 8) && !fuse_moe_tail_ok(0, D, 8));
+        CHECK(!fuse_moe_tail_ok(1, 2300, 8) && !fuse_moe_tail_ok(1, 4104, 8) && !fuse_moe_tail_ok(1, D, 9) && !fuse_moe_tail_ok(1, D, 0));
+        CHECK(nt <= kFuseMoeTiles && fuse_moe_ticket(24, 0, 0) == fuse_ticket_count(24));
+        CHECK(fuse_moe_ticket(24, 11, nt - 1) < fuse_ticket_total(24) && fuse_moe_ticket(24, kFuseMoeRows - 1, kFuseMoeTiles - 1) == fuse_ticket_total(24) - 1);
+        std::vector<int> seen(fuse_ticket_total(24), 0);
+        for (int m = 0; m < kFuseMaxRows; ++m) for (int h = 0; h < 24; ++h) ++seen[fuse_attn_ticket(m, h, 24)];
+        for (int m = 0; m < kFuseMaxRows; ++m) ++seen[fuse_router_ticket(m, 24)];
+        for (int b = 0; b < 12; ++b) for (int t2 = 0; t2 < nt; ++t2) ++seen[fuse_moe_ticket(24, b, t2)];
+        for (int c : seen) CHECK(c <= 1);
+        // the last of the top_k = 8 arrivals (in every arrival order) is the one that sees ticket 7, exactly one per tile
+        for (int order = 0; order < 50; ++order) {
+            int cnt = 0, lasts = 0;
+            for (int a = 0; a < 8; ++a) { if (fuse_is_last(cnt++, 8)) ++lasts; }
+            CHECK(lasts == 1 && cnt == 8);
+        }
+        // the fused tile covers the unfused reduce grid ((D + 255) / 256 blocks of 256 threads, one thread per d) column for column
+        std::vector<int> cov(D, 0);
+        for (int tile = 0; tile < nt; ++tile) for (int j = 0; j < 8; ++j) ++cov[tile * 8 + j];
+        for (int d = 0; d < D; ++d) CHECK(cov[d] == 1);
+    }
+
+    {   // ink-r2 route trace text format
+        CHECK(!route_trace_on(nullptr) && !route_trace_on("") && route_trace_on("t.txt"));
+        CHECK(route_trace_index(0, 0, 48, 0) == 0 && route_trace_index(0, 1, 48, 0) == 8 && route_trace_index(1, 0, 48, 0) == 48 * 8);
+        const int vl[3] = {0, 6, 7};
+        CHECK(route_trace_header(3, 8, 128, vl) == "# ink-route-trace v1 n_visits=3 top_k=8 n_experts=128 visit_layer=0,6,7\n");
+        std::vector<int16_t> ids(2 * 3 * 8, -1);
+        for (int v = 0; v < 3; ++v) for (int k = 0; k < 8; ++k) ids[route_trace_index(1, v, 3, k)] = static_cast<int16_t>(v * 10 + k);
+        const std::string ln = route_trace_line(7, "win", 2, 1, 100, 5, ids.data(), 3, 8);
+        CHECK(ln == "R 7 win 2 1 100 5 0,1,2,3,4,5,6,7|10,11,12,13,14,15,16,17|20,21,22,23,24,25,26,27\n");
+        const std::string l0 = route_trace_line(8, "win", 2, 0, 99, 4, ids.data(), 3, 8);
+        CHECK(l0.find("-1,-1") != std::string::npos);
     }
 
     {   // fused ShortConv: the K / V head blocks (h, tid < head_dim) cover the kv_dim channels exactly once, and head = c / (C / n_heads) = h

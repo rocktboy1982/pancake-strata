@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace strata::inkling2::port1 {
 
@@ -101,9 +102,11 @@ inline int gfx11_fast_chunk(const char* v) noexcept {
 //   4  kFuseAttn        split-KV decode attention part + reduce in one kernel (the last block of a head merges the 4 partials)           (-48)
 //   8  kFuseRouter      router gemv + top-8 + the f16 copy of the MLP input in one kernel (the last block of a row does the top-8)        (-48)
 //   16 kFuseRouterMix   the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages is recomputed inside the router blocks         (-24)
-inline constexpr unsigned kFuseQkv = 1u, kFuseKvSconv = 2u, kFuseAttn = 4u, kFuseRouter = 8u, kFuseRouterMix = 16u, kFuseAll = 31u;
+//   32 kFuseMoeTail     (ink-r2) expert down-projection w2 + the weighted reduce + MLP ShortConv + residual add in one launch: the last of the
+//                       top_k expert blocks of a column tile does the reduce/ShortConv/add of its 8 columns                                (-48)
+inline constexpr unsigned kFuseQkv = 1u, kFuseKvSconv = 2u, kFuseAttn = 4u, kFuseRouter = 8u, kFuseRouterMix = 16u, kFuseMoeTail = 32u, kFuseAll = 63u;
 
-// "0".."31" (decimal digits only) is the bit set; unset, empty, text, a sign, a value above 31 or a leading-garbage string is 0 (off).
+// "0".."63" (decimal digits only) is the bit set; unset, empty, text, a sign, a value above 63 or a leading-garbage string is 0 (off).
 inline unsigned dec_fuse_parse(const char* v) noexcept {
     if (v == nullptr || v[0] == '\0') return 0u;
     unsigned n = 0;
@@ -121,6 +124,12 @@ inline constexpr int kFuseMaxRows = 64;
 constexpr int fuse_attn_ticket(int m, int head, int n_head) noexcept { return m * n_head + head; }
 constexpr int fuse_router_ticket(int m, int n_head) noexcept { return kFuseMaxRows * n_head + m; }
 constexpr int fuse_ticket_count(int n_head) noexcept { return kFuseMaxRows * (n_head + 1); }
+// ink-r2 bit 32 (MoE tail): one ticket per (row, 8-column tile) after the attention and router tickets; the counter reaches top_k (arrivals) then resets.
+inline constexpr int kFuseMoeRows = 16, kFuseMoeTiles = 512;        // rows <= 16 (decode is B <= 12), tiles <= 512 (D <= 4096)
+constexpr int fuse_moe_ticket(int n_head, int row, int tile) noexcept { return fuse_ticket_count(n_head) + row * kFuseMoeTiles + tile; }
+constexpr int fuse_ticket_total(int n_head) noexcept { return fuse_ticket_count(n_head) + kFuseMoeRows * kFuseMoeTiles; }
+// Where bit 32 can run: the generic one-token path (the caller adds the path conditions); D a multiple of 8 so every 8-row tile is whole.
+constexpr bool fuse_moe_tail_ok(int B, int D, int top_k) noexcept { return B >= 1 && B <= 12 && D >= 8 && D <= 4096 && (D & 7) == 0 && top_k >= 1 && top_k <= 8; }
 constexpr bool fuse_is_last(int ticket, int n_arrivals) noexcept { return ticket == n_arrivals - 1; }
 
 // Multi-input QKV gemv: the rows of the concatenated weight [q | r | gate | k | v] followed by the n_sink sink rows; a block is 8 waves = 8 rows.
@@ -144,6 +153,31 @@ constexpr int qkv_gemv_blocks(int q_dim, int r_dim, int kv_dim, int n_sink) noex
 // Every segment starts on a block boundary: a block never mixes two activations.
 constexpr bool qkv_layout_ok(int q_dim, int r_dim, int kv_dim) noexcept {
     return (q_dim & 7) == 0 && (r_dim & 7) == 0 && (kv_dim & 7) == 0;
+}
+
+// ---- STRATA_INK_ROUTE_TRACE (ink-r2): expert routing trace of the decode / small-window forward, default off -------------------------------------
+// The device keeps int16 ids [row][visit][8] (-1 = not written / dropped); the host appends one text line per row per forward call:
+//   "R <seq> <kind> <B> <row> <pos> <tok> <ids of visit 0>|<ids of visit 1>|..."   ids comma separated, top_k per visit.
+// <kind> is dec (B == 1) or win (2..16 rows).  The header line (once per file) gives the visit -> layer map so loops can be told apart.
+inline constexpr int kRouteTraceMaxRows = 16, kRouteTraceTopK = 8;
+constexpr size_t route_trace_index(int row, int visit, int n_visits, int k) noexcept {
+    return (static_cast<size_t>(row) * static_cast<size_t>(n_visits) + static_cast<size_t>(visit)) * kRouteTraceTopK + static_cast<size_t>(k);
+}
+inline bool route_trace_on(const char* path) noexcept { return path != nullptr && path[0] != '\0'; }
+inline std::string route_trace_header(int n_visits, int top_k, int n_experts, const int* visit_layer) {
+    std::string s = "# ink-route-trace v1 n_visits=" + std::to_string(n_visits) + " top_k=" + std::to_string(top_k) + " n_experts=" + std::to_string(n_experts) + " visit_layer=";
+    for (int v = 0; v < n_visits; ++v) { if (v) s += ','; s += std::to_string(visit_layer ? visit_layer[v] : -1); }
+    s += '\n';
+    return s;
+}
+inline std::string route_trace_line(long seq, const char* kind, int B, int row, int pos, int tok, const int16_t* ids, int n_visits, int top_k) {
+    std::string s = "R " + std::to_string(seq) + " " + kind + " " + std::to_string(B) + " " + std::to_string(row) + " " + std::to_string(pos) + " " + std::to_string(tok) + " ";
+    for (int v = 0; v < n_visits; ++v) {
+        if (v) s += '|';
+        for (int k = 0; k < top_k; ++k) { if (k) s += ','; s += std::to_string(ids[route_trace_index(row, v, n_visits, k)]); }
+    }
+    s += '\n';
+    return s;
 }
 
 }  // namespace strata::inkling2::port1
