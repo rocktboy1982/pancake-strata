@@ -40,6 +40,8 @@ POSITIVES = [
     ("replay / proof / triage machinery", "T-1712 T-1729", "verdict machinery", ["tools/pancake/replay_turns.py", "tools/pancake/proof_check.py", "tools/pancake/lead_triage2.py"], "port/v0223-leads-coder 1b1a25923"),
     ("hipc_check / kernel_resources", "T-1738", "gfx1100 compile-only tools", ["tools/pancake/hipc_check.py", "tools/pancake/kernel_resources.py"], "port/v0223-leads"),
     ("abtest shared start + spec trace tool", "T-1860 T-1759", "harness tools", ["tools/pancake/test_abtest_shared.py", "tools/pancake/spec_trace_report.py"], "port/v0223-harness 69d3cba1c, port/v0223-speed a864cd99e"),
+    ("IQ3_S cost guard (opt-in)", "T-2044 T-2045 T-2050 T-2054 T-2058 T-2057", "POSITIVE, six pairs (+33 % short, +70 % edit, +34 % 32K with the ECAP gate; exact +7..34 %, one noisy pair), build + ctest 419 of 422", ["STRATA_ADAPT_COST_GUARD", "STRATA_ADAPT_COST_SHARE", "STRATA_SWAP_BUDGET_FIX", "engine/tests/program/adapt_cost_guard_test.cpp", "bench/specs/1150-pos-iq3s-guard.json"], "dev24-iq3-ctl 7a11b712c (positives line 85efc430a)"),
+    ("pancake-iq3 profile (opt-in, experimental, lossy)", "T-2035 T-2036 T-2047 T-2054", "CONFIRMED arena + overlap (n=4 pairs, 2 exact); profile smoke on the box NOT run", ["configs/pancake/flashnext-iq3_s-v0224-pancake-iq3-hip.json", "terminal/tools/test_setup_pancake_profile.py", "bench/specs/1121-v24-iq3s-arena.json", "bench/specs/1122-v24-iq3s-arena-confirm.json"], "setup3-iq3 c9148af28 + 72e17f200"),
     ("util_sample + comm kit tools", "T-1820 T-1850", "pure tools", ["tools/pancake/util_sample.py", "tools/pancake/comm_kit/hop_pipe.py"], "port/v0223-parallel 34d566b74, port/v0223-product-audit 3e99e87a0"),
 ]
 

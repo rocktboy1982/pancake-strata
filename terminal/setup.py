@@ -7700,6 +7700,8 @@ def carry_over(old: dict, cfg: dict, explicit: list[str] | None = None) -> list[
             cfg[k] = v
             kept.append(k)
     mine = SETUP_ENV if "-unsloth-" in str(cfg.get("model_name") or "") else SETUP_ENV - SETUP_ENV_UNSLOTH
+    if "-iq3_s" in str(cfg.get("model_name") or ""):   # pancake-iq3's arena entries are setup's in an IQ3_S config only: a run without the profile takes them out again
+        mine = mine | pancake_profile.IQ3_ENV_NAMES
     env = {k: v for k, v in (old.get("env") or {}).items() if k not in mine and k not in (cfg.get("env") or {})} \
         if isinstance(old.get("env"), dict) else {}
     # #6244: an entry of setup's own is refreshed on every run, but only to the values setup writes; any other value was put there by the person
@@ -9475,6 +9477,25 @@ def write_run_script(model, cfg_path, port, open_browser=True):
         script.write_text("#!/bin/sh\ncd \"" + str(ROOT) + "\"\nexec " + " ".join(f'"{x}"' for x in serve) + "\n",
                           encoding="utf-8")
         script.chmod(0o755)
+    return script
+
+
+def write_capped_run_script(model, cfg_path, port, open_browser, cap):
+    """run-<model>.sh for `--profile pancake-iq3` (Linux): the same server command as write_run_script, started in a memory-capped systemd scope
+    (`cap`, "58G"; the scope tools/pancake/capped.sh makes).  A separate function on purpose: write_run_script's signature is replaced by other
+    setups (sycl/setup_intel.py), so it stays as it was.  Without systemd-run the script does not start unless PANCAKE_IQ3_NOCAP=1."""
+    serve = [sys.executable, str(ROOT / "serve" / "server.py"), "--engine", "strata", "--config", str(cfg_path),
+             "--port", str(port)] + (["--open"] if open_browser else [])
+    home().mkdir(parents=True, exist_ok=True)
+    script = home() / f"run-{model.lower()}.sh"
+    words = " ".join(f'"{x}"' for x in serve)
+    scope = " ".join(pancake_profile.scope_prefix(cap))
+    script.write_text("#!/bin/sh\n# profile pancake-iq3 (experimental): the server runs in a " + cap + " memory scope (needs >= 62 GB RAM)\n"
+                      "cd \"" + str(ROOT) + "\"\nif command -v systemd-run >/dev/null 2>&1; then\n  exec " + scope + " " + words + "\nfi\n"
+                      "echo \"pancake-iq3: systemd-run not found; the arena needs the " + cap + " cap, so it does not start without it. "
+                      "The command: " + scope + " <server command>; PANCAKE_IQ3_NOCAP=1 starts it uncapped\" >&2\n"
+                      "[ \"${PANCAKE_IQ3_NOCAP:-0}\" = 1 ] || exit 1\nexec " + words + "\n", encoding="utf-8")
+    script.chmod(0o755)
     return script
 
 
@@ -11914,6 +11935,9 @@ def main() -> int:
                          "stock (plain upstream setup) writes the run config as always; pancake-exact (default) adds the exact tier settings (STRATA_ADAPT_SWAPS_AUTO, STRATA_PROMPT_TAIL W64, "
                          "STRATA_ADAPT_KMISS 2,4, --adapt-every 1 --adapt-swaps 32: same output as stock); pancake adds those plus a LOSSY "
                          "speculative-window cap (STRATA_VERIFY_ECAP=0, MIN_ROWS 5), measured +92%% cold / +40%% warm edit speed. "
+                         "pancake-iq3 is EXPERIMENTAL and opt-in only (never the default): the IQ3_S pack on one gfx1100 card, Linux, in arena mode "
+                         "(STRATA_RAM_KEEP_GIB=2, STRATA_ADAPT_OVERLAP=1, plus the stack, including the LOSSY cap); needs >= 62 GB RAM and a 58 GB memory "
+                         "scope that the run script sets up; stock undoes it. "
                          "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")
     ap.add_argument("--build", action="store_true", help="compile the engine instead of using the ready-made one")
     ap.add_argument("--source", choices=SOURCES, default=None,
@@ -12926,7 +12950,9 @@ def main() -> int:
     cfg, cfg_path, cal, args, ctx, kv, resident = (_built.cfg, _built.cfg_path, _built.cal, _built.args, _built.ctx, _built.kv, _built.resident)
     write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a),
                        after_carry=(lambda c: uma_cache_guard(c, model, gpu)) if gpu.get("uma") else None)
-    script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False)
+    cap = None if WIN else pancake_profile.scope_cap(cfg)          # --profile pancake-iq3 only; every other setup writes the script as always
+    script = (write_capped_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False, cap) if cap
+              else write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False))
     # offered only when someone answers: --yes installs and adopted earlier installs are not held up by it
     # P12: Skip is the default, as in the Terminal's first launch (T5): a person who presses Enter all the way does not wait 15-30 minutes
     if cal is None and not hip and not a.no_start and not a.yes and ask(TUNE_QUESTION.format(again=setup_command()), ["y", "n"], "n", a.yes, shown=TUNE_DEFAULT_SHOWN) == "y":

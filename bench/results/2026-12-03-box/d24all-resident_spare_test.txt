@@ -1,0 +1,10 @@
+  dup  0 spare   0/  0: 4000 swaps = 0 spare + 4000 copied back + 0 drops; clean 0 -> 0, unclean 72 -> 72, free 0
+  dup  0 spare   5/  5: 4001 swaps = 5 spare + 3684 copied back + 312 drops; clean 0 -> 5, unclean 72 -> 67, free 0
+  dup  0 spare  24/ 24: 4000 swaps = 24 spare + 2460 copied back + 1516 drops; clean 0 -> 24, unclean 72 -> 48, free 0
+  dup  0 spare  60/ 60: 4002 swaps = 60 spare + 541 copied back + 3401 drops; clean 0 -> 60, unclean 72 -> 12, free 0
+  dup  0 spare  72/1000: 4000 swaps = 72 spare + 0 copied back + 5928 drops; clean 0 -> 72, unclean 72 -> 0, free 928
+  dup 20 spare   0/  0: 4000 swaps = 0 spare + 2786 copied back + 1214 drops; clean 20 -> 20, unclean 52 -> 52, free 0
+  dup 20 spare  30/ 30: 4005 swaps = 30 spare + 1074 copied back + 2901 drops; clean 20 -> 50, unclean 52 -> 22, free 0
+  dup 40 spare  32/1000: 4001 swaps = 32 spare + 0 copied back + 5969 drops; clean 40 -> 72, unclean 32 -> 0, free 968
+  dup 72 spare   0/ 10: 4000 swaps = 0 spare + 0 copied back + 6000 drops; clean 72 -> 72, unclean 0 -> 0, free 10
+resident_spare_test: 569373 checks passed, 108031 swaps

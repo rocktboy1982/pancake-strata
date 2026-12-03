@@ -590,7 +590,7 @@ def config_for(inp: SetupInputs, lib) -> SetupConfig:
             say("  " + line)
     from strata_control import pancake_profile         # --profile stock|pancake-exact|pancake: the default is pancake-exact, only on HIP + gfx1100 + Flash-Next IQ2_XS (one card); stock changes nothing
     pancake_profile.apply(cfg, getattr(a, "profile", None), lib.ROOT, hip=bool(hip), say=lib.ok, warn=lib.warn,
-                          arch=(gpu or {}).get("arch"), family=family, model=model, multi=multi)
+                          arch=(gpu or {}).get("arch"), family=family, model=model, multi=multi, ram=ram, linux=not WIN)
     for line in bench_tips(cfg["args"], cfg.get("env"), ram, MODELS[model]["ram_gb"], gpu.get("vram_gb", 0.0), vision, WIN, gpu):
         if apu_hides_chunk_tip(gpu, line):
             continue

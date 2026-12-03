@@ -1,0 +1,53 @@
+{
+ "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+ "args": [
+  "--expert-profile",
+  "/home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/data/expert-profile.bin",
+  "--expert-cache",
+  "auto",
+  "--prefill",
+  "auto",
+  "--spec",
+  "4",
+  "--spec-min-p",
+  "0.5",
+  "--mtp",
+  "/home/dan/clone-of-d/Strata-data/mtp/rt",
+  "--max-context",
+  "131072",
+  "--kv",
+  "int8",
+  "--kv-resident",
+  "32768",
+  "--pack",
+  "/home/dan/clone-of-d/Strata-data/packs/iq3_s",
+  "--native",
+  "/home/dan/clone-of-d/Strata-data/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+  "--ple-gguf",
+  "/home/dan/clone-of-d/Strata-data/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+  "--adapt-every",
+  "1",
+  "--adapt-swaps",
+  "32"
+ ],
+ "cwd": "/home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal",
+ "tokenizer": "/home/dan/clone-of-d/Strata-data/packs/iq3_s/tokenizer",
+ "model_name": "qwen3.8-flash-next-iq3_s",
+ "log": "/home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/strata-iq2_xs.log",
+ "lib_dirs": [
+  "/opt/rocm/core-10.0/lib"
+ ],
+ "port": 8080,
+ "backend": "hip",
+ "env": {
+  "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt",
+  "STRATA_VERIFY_ECAP": "0",
+  "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+  "STRATA_ADAPT_SWAPS_AUTO": "1",
+  "STRATA_PROMPT_TAIL": "1",
+  "STRATA_PROMPT_TAIL_W": "64",
+  "STRATA_ADAPT_KMISS": "2,4",
+  "STRATA_DECODE_TIMING": "1",
+  "STRATA_RESIDENT_DUP": "8"
+ }
+}
