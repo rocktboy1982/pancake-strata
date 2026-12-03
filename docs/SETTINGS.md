@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (489)
+## Switches you can turn on (495)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -145,15 +145,20 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_ATTN_PROBE_NEEDLE` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_DEC_SPLITS` | text | AMD | - |
 | `STRATA_INK_DEC_SPLITS_MIN_CTX` | on / off | AMD | - |
+| `STRATA_INK_DF2_KV_COST` | text | AMD | - |
 | `STRATA_INK_DFLASH2_FORCE` | on / off | NVIDIA and AMD | [MODELS.md](MODELS.md) |
 | `STRATA_INK_DYNAMIC_PINNED_MIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_INK_ELASTIC_1M` | text | NVIDIA and AMD | [INKLING_SM120.md](INKLING_SM120.md) |
 | `STRATA_INK_FAST_KERNELS` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_INK_GFX11_CHUNK` | on / off | AMD | - |
 | `STRATA_INK_GFX11_FAST` | text | AMD | - |
+| `STRATA_INK_GQA_CHUNK` | text | AMD | - |
+| `STRATA_INK_GQA_SHARED` | text | AMD | - |
+| `STRATA_INK_GQA_SPLITS` | text | AMD | - |
 | `STRATA_INK_INTELARC` | text | Intel Arc | - |
 | `STRATA_INK_INTELARC_EXACT` | text | Intel Arc | - |
 | `STRATA_INK_KV_FIRST` | on / off | NVIDIA and AMD | - |
+| `STRATA_INK_KV_INT8` | text | AMD | - |
 | `STRATA_INK_KV_K8V4` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_KV_PREALLOC` | on / off | NVIDIA and AMD | [INKLING_KV.md](INKLING_KV.md) |
 | `STRATA_INK_KV_RAM_MB` | number | NVIDIA and AMD | - |
@@ -245,6 +250,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_TC_ATTN_SPLITS` | number | NVIDIA and AMD | - |
 | `STRATA_INK_TOPUP_MAXB` | number | AMD | - |
 | `STRATA_INK_TOPUP_MOE` | number | AMD | - |
+| `STRATA_INK_VERIFY_ECAP` | text | AMD | - |
 | `STRATA_INK_VERIFY_SHARED_KV` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_VERIFY_SHARED_ROWS` | number | NVIDIA and AMD | - |
 | `STRATA_IO_PF_AHEAD` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
