@@ -863,7 +863,14 @@ static HipLtCachedAlgo hipblaslt_namekey_algo(HipLtState& state, const strata::p
                      "prefill gemm: STRATA_HIPBLASLT_NAMEKEY: rejected by name dtype=%s T=%d N=%d K=%d ldy=%d: row solution %d (%s): %s; no usable alternate%s\n",
                      dt, t, n, k, ldy, row.solution_id, hl::hash16(row.sol_hash).c_str(), res.reason.c_str(),
                      hipblaslt_heuristic_on() ? " (heuristic arm follows)" : " (hipBLASEx fallback)");
-        if (hipblaslt_heuristic_on()) resolved = hipblaslt_heuristic_algo(state, type, t, n, k, ldy, beta);
+        // T3 integration: say why the row did not resolve, in the REPORT pass's own terms (absent/moved/ambiguous: missing_index; found but
+        // refused at the actual problem or over the workspace: unsupported)
+        const hl::RowOutcome why_rejected = (res.unusable && !res.absent) ? hl::RowOutcome::Unsupported : hl::RowOutcome::MissingIndex;
+        resolved.reject = why_rejected;
+        if (hipblaslt_heuristic_on()) {
+            resolved = hipblaslt_heuristic_algo(state, type, t, n, k, ldy, beta);
+            if (!resolved.supported) resolved.reject = why_rejected;
+        }
         return resolved;
     }
     if (res.kind == hl::ResolveKind::ByIndex) ++state.nk.applied_index;
