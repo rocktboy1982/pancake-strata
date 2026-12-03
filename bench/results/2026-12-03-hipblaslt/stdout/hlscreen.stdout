@@ -1,0 +1,151 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+case long100k: 320073 chars, sha1 de7aa27b48cb, target 100000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-03T15:32:07 prev_run_s=NA gap_s=NA rd_sect=60750262588 wr_sect=415513608 io_ticks_ms=37727398 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=5351980 mlocked_kb=0 memavail_kb=60746712 nvme_temp_c=48 compact_stall_d=NA
+STARTLOAD 2026-12-03T15:33:02 loaded 33.02 GiB at 0.92 GiB/s rate=0.92
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 28.77 39.5 s (0.73 GiB/s; stopped; waited 13.8 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 warmup               long64k 68.5/2549p 65194t long100k 78.8/3023p 100982t short 125.9 short 124.1  foreign CPU 1% [('kcompactd0', 3), ('kworker/20:0-events_freezable', 1), ('kworker/20:2-events', 0)]  gpu 2405/1249 MHz 73C 248W gtt 47M cpu 2344MHz 78C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 133 s run
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T15:34:45 prev_run_s=133 gap_s=158 rd_sect=60852228332 wr_sect=415740736 io_ticks_ms=37771082 d_rd_sect=101965744 d_wr_sect=227128 d_io_ticks_ms=43684 cached_kb=17966532 mlocked_kb=0 memavail_kb=60969856 nvme_temp_c=54 compact_stall_d=0
+STARTLOAD 2026-12-03T15:35:40 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.8 s (0.96 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a100-table           long64k 75.5/2550p 65194t long100k 107.1/2980p 100982t short 87.6 short 114.8  foreign CPU 4% [('kcompactd0', 11), ('kworker/23:3-mm_percpu_wq', 9), ('kworker/23:1-events_freezable', 6)]  gpu 2403/1249 MHz 74C 243W gtt 47M cpu 2316MHz 80C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 136 s run
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 12% [('kcompactd0', 12)], reclaim 12.4%
+  quiet after 10 s
+STARTDIAG 2026-12-03T15:37:32 prev_run_s=136 gap_s=167 rd_sect=60939144580 wr_sect=415741528 io_ticks_ms=37818696 d_rd_sect=86916248 d_wr_sect=792 d_io_ticks_ms=47614 cached_kb=17676336 mlocked_kb=0 memavail_kb=60945240 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-03T15:38:27 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.8 s (0.96 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a100-fallback        long64k 75.7/1954p 65194t long100k 98.1/2210p 100982t short 104.2 short 123.6  foreign CPU 2% [('kcompactd0', 13), ('kworker/0:0+events_freezable', 9), ('kswapd0', 5)]  gpu 2320/1249 MHz 77C 245W gtt 47M cpu 2314MHz 81C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 153 s run
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 49% [('kcompactd0', 48), ('udisksd', 1), ('snapd', 0)], reclaim 48.2%
+  quiet after 10 s
+STARTDIAG 2026-12-03T15:40:36 prev_run_s=153 gap_s=184 rd_sect=61025978780 wr_sect=415742264 io_ticks_ms=37859336 d_rd_sect=86834200 d_wr_sect=736 d_io_ticks_ms=40640 cached_kb=17799476 mlocked_kb=0 memavail_kb=60943212 nvme_temp_c=53 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:41:53 loaded 33.02 GiB at 0.58 GiB/s rate=0.58
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 59.8 s (0.61 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a100-heur            long64k 75.0/1627p 65194t long100k 93.8/2498p 100982t short 112.0 short 121.5  foreign CPU 2% [('kcompactd0', 12), ('kworker/0:1-events', 1), ('kswapd0', 1)]  gpu 2370/1231 MHz 76C 238W gtt 47M cpu 2326MHz 80C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE a100-heur: SLOW box state (cold 64K prefill 1627, pack load 0.58 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 180 s run
+STARTDIAG 2026-12-03T15:44:10 prev_run_s=180 gap_s=215 rd_sect=61112807036 wr_sect=415743000 io_ticks_ms=37950115 d_rd_sect=86828256 d_wr_sect=736 d_io_ticks_ms=90779 cached_kb=17747472 mlocked_kb=0 memavail_kb=60942408 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-03T15:45:05 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 37.8 s (0.96 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a100-heur            long64k 70.6/2154p 65194t long100k 109.6/2499p 100983t short 119.1 short 127.2  foreign CPU 2% [('kcompactd0', 6), ('kworker/0:0-events_freezable', 2), ('kworker/4:0-events_freezable', 2)]  gpu 2483/1249 MHz 76C 246W gtt 47M cpu 2388MHz 82C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED a100-heur: first start prefill 1627 / load 0.58 GiB/s (paused 15:43:35), second start prefill 2154 / load 0.97 GiB/s
+SETTLE 20 after a 144 s run
+STARTDIAG 2026-12-03T15:46:59 prev_run_s=144 gap_s=169 rd_sect=61199645284 wr_sect=415743568 io_ticks_ms=37990168 d_rd_sect=86838248 d_wr_sect=568 d_io_ticks_ms=40053 cached_kb=17696976 mlocked_kb=0 memavail_kb=60930628 nvme_temp_c=55 compact_stall_d=0
+STARTLOAD 2026-12-03T15:47:54 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 37.7 s (0.96 GiB/s; stopped; waited 13.5 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a102-table           long64k 76.0/1949p 65195t long100k 92.2/2212p 100983t short 132.7 short 124.1  foreign CPU 2% [('kcompactd0', 12), ('kworker/18:1-events_freezable', 4), ('kswapd0', 2)]  gpu 2370/1249 MHz 77C 249W gtt 47M cpu 2374MHz 80C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 154 s run
+STARTDIAG 2026-12-03T15:49:58 prev_run_s=154 gap_s=179 rd_sect=61286544828 wr_sect=415744128 io_ticks_ms=38030871 d_rd_sect=86899544 d_wr_sect=560 d_io_ticks_ms=40703 cached_kb=17765224 mlocked_kb=0 memavail_kb=60934676 nvme_temp_c=55 compact_stall_d=0
+STARTLOAD 2026-12-03T15:50:53 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 37.7 s (0.96 GiB/s; stopped; waited 13.5 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a102-fallback        long64k 69.6/1952p 65195t long100k 83.3/2228p 100983t short 123.1 short 121.2  foreign CPU 2% [('kcompactd0', 11), ('kworker/2:0-events_freezable', 3), ('kworker/2:2-events_freezable', 2)]  gpu 2389/1249 MHz 78C 251W gtt 47M cpu 2348MHz 80C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 154 s run
+STARTDIAG 2026-12-03T15:52:57 prev_run_s=154 gap_s=179 rd_sect=61373450564 wr_sect=415744760 io_ticks_ms=38071642 d_rd_sect=86905736 d_wr_sect=632 d_io_ticks_ms=40771 cached_kb=17902036 mlocked_kb=0 memavail_kb=60946412 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-03T15:53:52 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.47 37.9 s (0.96 GiB/s; stopped; waited 13.3 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a102-heur            long64k 75.5/2172p 65195t long100k 106.7/2488p 100983t short 119.2 short 128.4  foreign CPU 3% [('kcompactd0', 7), ('kworker/0:0-events_freezable', 6), ('kworker/4:1-events_freezable', 3)]  gpu 2457/1249 MHz 76C 244W gtt 47M cpu 2466MHz 81C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 145 s run
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T15:55:47 prev_run_s=145 gap_s=170 rd_sect=61460352156 wr_sect=415745512 io_ticks_ms=38112089 d_rd_sect=86901592 d_wr_sect=752 d_io_ticks_ms=40447 cached_kb=17805940 mlocked_kb=0 memavail_kb=60938884 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-03T15:56:42 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.30 37.7 s (0.96 GiB/s; stopped; waited 13.5 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a100-table-late      long64k 76.1/2506p 65195t long100k 93.7/3007p 100983t short 130.8 short 121.3  foreign CPU 3% [('kworker/19:0-events', 9), ('kcompactd0', 7), ('kworker/0:0-events', 3)]  gpu 2406/1249 MHz 75C 248W gtt 47M cpu 2542MHz 82C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 136 s run
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T15:58:28 prev_run_s=136 gap_s=161 rd_sect=61547221556 wr_sect=415746224 io_ticks_ms=38152407 d_rd_sect=86869400 d_wr_sect=712 d_io_ticks_ms=40318 cached_kb=17933976 mlocked_kb=0 memavail_kb=60936756 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-03T15:59:23 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.39 37.7 s (0.97 GiB/s; stopped; waited 13.5 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 a102-table-late      long64k 75.5/1969p 65195t long100k 109.2/2224p 100983t short 118.9 short 122.2  foreign CPU 2% [('kcompactd0', 6), ('udisksd', 2), ('kworker/0:0-events', 2)]  gpu 2394/1249 MHz 78C 249W gtt 47M cpu 2380MHz 81C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 154 s run
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T16:01:27 prev_run_s=154 gap_s=179 rd_sect=61634136076 wr_sect=415747184 io_ticks_ms=38192857 d_rd_sect=86914520 d_wr_sect=960 d_io_ticks_ms=40450 cached_kb=17923364 mlocked_kb=0 memavail_kb=60902560 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-03T16:02:23 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 38.7 s (0.94 GiB/s; stopped; waited 13.5 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 base-late            long64k 75.9/2484p 65195t long100k 92.4/3009p 100983t short 123.3 short 131.5  foreign CPU 3% [('kcompactd0', 9), ('kworker/1:0-events_freezable', 5), ('kworker/1:1-mm_percpu_wq', 3)]  gpu 2414/1249 MHz 75C 246W gtt 47M cpu 2505MHz 82C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  long64k a100-table             2549.5 +-   nan  (n=1)
+  long64k a100-fallback          1953.9 +-   nan  (n=1)   vs a100-table: -23.4% +-  nan%  -> no difference
+  long64k a100-heur              2154.5 +-   nan  (n=1)   vs a100-table: -15.5% +-  nan%  -> no difference
+  long64k a102-table             1949.0 +-   nan  (n=1)   vs a100-table: -23.6% +-  nan%  -> no difference
+  long64k a102-fallback          1951.6 +-   nan  (n=1)   vs a100-table: -23.5% +-  nan%  -> no difference
+  long64k a102-heur              2172.2 +-   nan  (n=1)   vs a100-table: -14.8% +-  nan%  -> no difference
+  long64k a100-table-late        2505.6 +-   nan  (n=1)   vs a100-table:  -1.7% +-  nan%  -> no difference
+  long64k a102-table-late        1969.3 +-   nan  (n=1)   vs a100-table: -22.8% +-  nan%  -> no difference
+  long64k base-late              2484.3 +-   nan  (n=1)   vs a100-table:  -2.6% +-  nan%  -> no difference
+  long100k a100-table             2980.0 +-   nan  (n=1)
+  long100k a100-fallback          2210.2 +-   nan  (n=1)   vs a100-table: -25.8% +-  nan%  -> no difference
+  long100k a100-heur              2499.4 +-   nan  (n=1)   vs a100-table: -16.1% +-  nan%  -> no difference
+  long100k a102-table             2211.7 +-   nan  (n=1)   vs a100-table: -25.8% +-  nan%  -> no difference
+  long100k a102-fallback          2227.6 +-   nan  (n=1)   vs a100-table: -25.2% +-  nan%  -> no difference
+  long100k a102-heur              2488.1 +-   nan  (n=1)   vs a100-table: -16.5% +-  nan%  -> no difference
+  long100k a100-table-late        3006.9 +-   nan  (n=1)   vs a100-table:  +0.9% +-  nan%  -> no difference
+  long100k a102-table-late        2223.8 +-   nan  (n=1)   vs a100-table: -25.4% +-  nan%  -> no difference
+  long100k base-late              3008.8 +-   nan  (n=1)   vs a100-table:  +1.0% +-  nan%  -> no difference
+  short  a100-table              101.2 +- 172.9  (n=2)
+                              drafts accepted 0.83
+  short  a100-fallback           113.9 +- 123.3  (n=2)   vs a100-table: +12.5% +- 49.0%  -> no difference
+                              drafts accepted 0.85
+  short  a100-heur               123.2 +-  51.5  (n=2)   vs a100-table: +21.7% +- 119.9%  -> no difference
+                              drafts accepted 0.84
+  short  a102-table              128.4 +-  54.7  (n=2)   vs a100-table: +26.9% +- 224.8%  -> no difference
+                              drafts accepted 0.86
+  short  a102-fallback           122.2 +-  12.1  (n=2)   vs a100-table: +20.7% +- 182.7%  -> no difference
+                              drafts accepted 0.84
+  short  a102-heur               123.8 +-  58.5  (n=2)   vs a100-table: +22.3% +- 113.0%  -> no difference
+                              drafts accepted 0.86
+  short  a100-table-late         126.1 +-  60.4  (n=2)   vs a100-table: +24.6% +- 230.5%  -> no difference
+                              drafts accepted 0.81
+  short  a102-table-late         120.6 +-  21.0  (n=2)   vs a100-table: +19.1% +- 150.1%  -> no difference
+                              drafts accepted 0.84
+  short  base-late               127.4 +-  52.1  (n=2)   vs a100-table: +25.9% +- 119.3%  -> no difference
+                              drafts accepted 0.85
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  a100-fallback        DIFFERENT text -> lossy or placement-dependent: quality gate
+  a100-heur            DIFFERENT text -> lossy or placement-dependent: quality gate
+  a102-table           DIFFERENT text -> lossy or placement-dependent: quality gate
+  a102-fallback        DIFFERENT text -> lossy or placement-dependent: quality gate
+  a102-heur            DIFFERENT text -> lossy or placement-dependent: quality gate
+  a100-table-late      DIFFERENT text -> lossy or placement-dependent: quality gate
+  a102-table-late      DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): long64k -2.6%  long100k +1.0%  short +25.9%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  a100-fallback        long64k -22.4%  long100k -26.2%  short -0.3%  -> drop
+  a100-heur            long64k -14.4%  long100k -16.5%  short +7.7%  -> drop
+  a102-table           long64k -22.6%  long100k -26.1%  short +12.3%  -> drop
+  a102-fallback        long64k -22.5%  long100k -25.6%  short +6.9%  -> drop
+  a102-heur            long64k -13.7%  long100k -16.9%  short +8.3%  -> drop
+  a100-table-late      long64k -0.4%  long100k +0.4%  short +10.3%  -> PROMOTE to confirm
+  a102-table-late      long64k -21.8%  long100k -25.7%  short +5.5%  -> drop
+SCREEN_DONE rc=0 prefill-min=1000
+ROCM_ROOT 10.2 proof lines (expect >= 6): 0
