@@ -922,9 +922,7 @@ int main(int argc,char **argv){
     if(o.format=="v3"){
         size_t nb=0,nf=0;
         cat_bf16=catalog_fingerprint(lt,true,&nb);cat_f16=catalog_fingerprint(lt,false,&nf);
-        std::printf("catalog dtype=bf16 algos=%zu fingerprint=%s
-catalog dtype=f16 algos=%zu fingerprint=%s
-",
+        std::printf("catalog dtype=bf16 algos=%zu fingerprint=%s\ncatalog dtype=f16 algos=%zu fingerprint=%s\n",
           nb,strata::prefill::hipblaslt::hash16(cat_bf16).c_str(),nf,strata::prefill::hipblaslt::hash16(cat_f16).c_str());
     }
     if(o.extended){

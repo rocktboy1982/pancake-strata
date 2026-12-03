@@ -127,7 +127,7 @@ class LegacyPathUnchanged(unittest.TestCase):
     def test_extended_path_only_behind_an_option(self):
         # every new option sets `extended`; main calls run_case (legacy) otherwise
         self.assertIn("if(o.extended){", SRC)
-        self.assertRegex(SRC, r"\} else\s+for\(size_t i=0;i<o\.shapes\.size\(\);\+\+i\)run_case\(blas,lt,o\.shapes\[i\],\(int\)i,o\.workspace,stream,arch,version,hipver,bests\);")
+        self.assertRegex(SRC, r"\} else\s+for\(size_t i=0;i<o\.shapes\.size\(\);\+\+i\)run_case\(blas,lt,o\.shapes\[i\],\(int\)i,o\.workspace,stream,arch,version,hipver,bests,o\.alt_pct\);")   # + T2 alt_pct argument
         for opt in ("--all-algos", "--census", "--measure", "--engine-ws-mib", "--warm-ms", "--rot-mib", "--iters", "--reps", "--halve-keep", "--seed", "--min-margin-pct", "--prev-table"):
             m = re.search(r'a=="' + re.escape(opt) + r'"[^\n]*\n?[^\n]*', SRC)
             self.assertIsNotNone(m, opt)
@@ -142,3 +142,23 @@ class LegacyPathUnchanged(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class FormatV3InExtendedPath(unittest.TestCase):
+    """hipb-all integration (T2 + T4): --format v3 must also work in the extended path.  Source-text guards (no GPU on the PC)."""
+
+    def test_extended_branch_writes_through_the_format_aware_tuning_file(self):
+        self.assertIn("tuning_file(o.tuning_out,arch,version,bests,o.format,cat_bf16,cat_f16);", SRC)
+        self.assertEqual(SRC.count("tuning_file(o.tuning_out"), 1)   # one call after the if/else: both paths share it
+        # the catalog fingerprint lines are printed before either path runs
+        self.assertLess(SRC.index("cat_bf16=catalog_fingerprint"), SRC.index("if(o.extended){"))
+        self.assertLess(SRC.index("g_hash_fields=(o.format==\"v3\")"), SRC.index("if(o.extended){"))
+
+    def test_extended_rows_carry_hashes_and_alternates(self):
+        i = SRC.index("void run_case_ex(")
+        body = SRC[i:]
+        self.assertIn("if (g_hash_fields)", body)
+        self.assertIn("rank_alternates(b.sol_hash, (float)c.ms, ac, o.alt_pct, o.engine_ws, b.alt);", body)
+        self.assertIn("b.kern_hash = strata::prefill::hipblaslt::fnv1a64(c.kernel)", body)
+
