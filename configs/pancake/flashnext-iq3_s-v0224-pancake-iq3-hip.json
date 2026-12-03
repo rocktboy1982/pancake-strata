@@ -1,5 +1,5 @@
 {
- "note": "EXPERIMENTAL tuned IQ3_S profile (setup --profile pancake-iq3, opt-in, never the default): the v0223 stock preset with the IQ3_S pack, plus the members of bench spec 1121 arm arena-keep2-overlap: the stack of the iq3s-stack arm (STRATA_ADAPT_SWAPS_AUTO=1, STRATA_PROMPT_TAIL=1 W=64, STRATA_ADAPT_KMISS=2,4, --adapt-every 1 --adapt-swaps 32, and the LOSSY speculative-window cap STRATA_VERIFY_ECAP=0 / MIN_ROWS 5) plus the IQ3_S ARENA mode (STRATA_RAM_KEEP_GIB=2 lets the engine pin the whole 46.9 GiB expert arena) and STRATA_ADAPT_OVERLAP=1 (valid in arena mode only). It must run in a 58 GB memory scope (systemd-run --user --scope -p MemoryMax=58G -p MemorySwapMax=0, tools/pancake/capped.sh with CAP=58G) on a PC with >= 62 GB RAM. Measured on spec 1121 (one pair, unconfirmed; a confirmation pair, spec 1122, is queued): decode +27..39% short, +21..46% edit, +29% at 32K against the resident-mode stack. STRATA_DECODE_TIMING=1 of the harness arms is a diagnostic and is not part of the profile.",
+ "note": "EXPERIMENTAL tuned IQ3_S profile, EXACT arena recipe (setup --profile pancake-iq3, opt-in, never the default; owner 2026-12-03): the v0223 stock preset with the IQ3_S pack, plus the members of bench spec 1123 arm arena-overlap-exact: the exact tier stack (STRATA_ADAPT_SWAPS_AUTO=1, STRATA_PROMPT_TAIL=1 W=64, STRATA_ADAPT_KMISS=2,4, --adapt-every 1 --adapt-swaps 32) plus the IQ3_S ARENA mode (STRATA_RAM_KEEP_GIB=2 lets the engine pin the whole 46.9 GiB expert arena) and STRATA_ADAPT_OVERLAP=1 (valid in arena mode only). No lossy switch: the lossy speculative-window cap (STRATA_VERIFY_ECAP) is --profile pancake-iq3-ecap. It must run in a 58 GB memory scope (systemd-run --user --scope -p MemoryMax=58G -p MemorySwapMax=0, tools/pancake/capped.sh with CAP=58G) on a PC with >= 62 GB RAM. Gates on IQ3_S (300 runs per arm, history task gate): reference 207/300, exact arena 204/300 (-1.0 pts, 95% [-3.0, +0.7], PASS); standard task gate 90/90; token forcing class A (-0.027 pt [-0.220, +0.157], noise 0.011 pt). Speed (decode tok/s, fast rows): short 96-109, edit 100-110, 32K 71, 64K 74-76, 64K prefill 3,140, against stock IQ3_S short 82, edit 81, 32K 51.0, 64K 57.7, prefill 2,356. Experimental until a second pair. STRATA_DECODE_TIMING=1 of the harness arms is a diagnostic and is not part of the profile.",
  "exe": "<REPO>/build-hip/strata",
  "args": [
   "--pack",
@@ -42,8 +42,6 @@
  "backend": "hip",
  "env": {
   "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/gfx1100-hipblaslt-100401.txt",
-  "STRATA_VERIFY_ECAP": "0",
-  "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
   "STRATA_ADAPT_SWAPS_AUTO": "1",
   "STRATA_PROMPT_TAIL": "1",
   "STRATA_PROMPT_TAIL_W": "64",
