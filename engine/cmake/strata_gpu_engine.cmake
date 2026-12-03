@@ -543,6 +543,8 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_compile_definitions(strata_prefill PRIVATE STRATA_HIPBLASLT_AVAILABLE=1)
     target_link_libraries(strata_prefill PRIVATE roc::hipblaslt)
 
+    # T4 (hipb-all): the extended tuner carries device kernels (k_err / k_fill / k_pad) and hipLaunchKernelGGL calls, so the file is HIP language, not plain host C++
+    set_source_files_properties(../terminal/tools/hip/tune_hipblaslt.cpp PROPERTIES LANGUAGE HIP)
     add_executable(tune_hipblaslt ../terminal/tools/hip/tune_hipblaslt.cpp)
     target_link_libraries(tune_hipblaslt PRIVATE hip::host roc::hipblas roc::hipblaslt)
   endif()
