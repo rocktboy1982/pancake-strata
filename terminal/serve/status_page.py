@@ -392,8 +392,20 @@ def live_counters(svc) -> dict:
         "pcie_share_pct_last": round(100 * last["pcie_share"], 1) if isinstance(last.get("pcie_share"), (int, float)) else None,
         "drafts_offered": t.get("drafts_offered"), "drafts_accepted": t.get("drafts_accepted"),
         "draft_accept_pct": round(100 * t["drafts_accepted"] / t["drafts_offered"], 1) if t.get("drafts_offered") else None,
+        # MOD_PLAN B4 (STRATA_TELEMETRY only): the engine's expert union per layer-window and its CPU-critical window share of the last
+        # request; the keys are absent without the switch, so the JSON is unchanged
+        **telemetry_live(hist),
         "conversation_cache": {k: cc.get(k) for k in ("parked", "parks", "restores", "evictions", "refused_total")},
     }
+
+
+def telemetry_live(hist: list) -> dict:
+    """The B4 keys of live_counters: only when a request of the history carries them (engine STRATA_TELEMETRY=1)."""
+    have = [h for h in hist if any(isinstance(h.get(k), (int, float)) for k in ("union_mean", "cpu_critical_pct"))]
+    if not have:
+        return {}
+    last = have[-1]
+    return {"expert_union_last": last.get("union_mean"), "cpu_critical_pct_last": last.get("cpu_critical_pct")}
 
 
 def hardware_now(svc) -> dict:
@@ -568,6 +580,8 @@ def view(d: dict) -> list[dict]:
         ["Expert cache hit, last request", pct(lv["expert_hit_pct_last"])],
         ["Expert cache hit, mean", pct(lv["expert_hit_pct_mean"])],
         ["PCIe share, last request", pct(lv["pcie_share_pct_last"])], ["Drafts accepted", drafts],
+        *([["Expert union per layer, last request", fmt(lv["expert_union_last"])],
+           ["CPU-critical windows, last request", pct(lv["cpu_critical_pct_last"])]] if "expert_union_last" in lv else []),
         ["Conversations parked now", fmt(cc.get("parked"))], ["Conversation parks", fmt(cc.get("parks"))],
         ["Conversation restores", fmt(cc.get("restores"))], ["Conversation evictions", fmt(cc.get("evictions"))]]))
     out.append(_table("turns", "Last turns", "newest first; numbers only",

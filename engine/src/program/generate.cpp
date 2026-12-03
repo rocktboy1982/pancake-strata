@@ -196,6 +196,8 @@
 #include "strata/core/device.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/window_trace.hpp"   // item 64 STRATA_WINDOW_TRACE / _NORMS (default off)
+#include "strata/core/telemetry.hpp"      // MOD_PLAN B4 STRATA_TELEMETRY (default off, observe only)
+#include "strata/core/switch_report.hpp"  // "strata switch: NAME acted" (B4: STRATA_TELEMETRY)
 #ifndef NOMINMAX
 #define NOMINMAX   // gguf_reader.hpp includes windows.h
 #endif
@@ -1733,6 +1735,11 @@ void drive_pool_multi_impl(void* user, const float* x_f, const int32_t* ids, int
             strata::core::window_trace().norms((int) layer, (int) n_tok, nrm.data());
         }
     }
+    // MOD_PLAN B4 (STRATA_TELEMETRY): the layer's expert union and tier counts, read from the placement array the dispatch just filled (no sync, no launch)
+    if (strata::core::telemetry().on())
+        strata::core::telemetry().layer((int) t->d.n_expert, (int) n_tok, (int) k, ids,
+                                        t->d.trace_kind.size() == (size_t) (n_tok * k) ? t->d.trace_kind.data() : nullptr,
+                                        t->d.cache_slot_off == nullptr ? (int64_t) t->d.cache_blob : 0);
     // STRATA_L3_PF: while the GPU runs the next layer's attention, the workers read the experts its router is likely to
     // pick from the RAM copy into their caches (a prediction moves no data the plan depends on)
     if (!t->l3_routers.empty() && !t->d.failed && t->d.host_res != nullptr && layer + 1 < (int64_t) t->l3_routers.size()) {
@@ -10815,7 +10822,8 @@ int main(int argc, char** argv) {
         drive.routing = routing;
     }
     strata::core::window_trace().open((int) g.n_layers, (int) g.n_expert, (int) g.n_expert_used);   // item 64 (opt-in)
-    drive.d.trace_kind_on = strata::core::window_trace().on();
+    strata::core::telemetry().init_from_env();   // MOD_PLAN B4 (opt-in): the per-window placement array is needed by the telemetry as well
+    drive.d.trace_kind_on = strata::core::window_trace().on() || strata::core::telemetry().on();
     strata::core::PoolFn pool_fn = o.no_pool ? nullptr : &drive_pool;
     // The hit hook rides the same switch as the pool: with no pool there is no `parts` staging to
     // write into, and a hit path with nowhere to write is a wrong token rather than an error.
@@ -23331,6 +23339,14 @@ int main(int argc, char** argv) {
             const uint64_t file_bytes0 = src.file_read_bytes();
             const int64_t decode_look0 = drive.d.cache_hits + drive.d.cache_admitted + drive.d.cache_refused;
             const int64_t offload0 = drive.d.offload_entries;   // #588
+            // MOD_PLAN B4 STRATA_TELEMETRY: this request's counters start here (nothing below runs with the switch unset)
+            auto tele_caps = [&] {
+                return strata::core::TelemetryCaps{drive.d.ecap_experts, drive.d.ecap_entries, drive.d.tail_experts, drive.d.tail_skipped,
+                                                   drive.d.wskip_experts};
+            };
+            const bool tele_on = strata::core::telemetry().on();
+            const bool tl_on = tele_on || strata::core::window_trace().timing_on();   // the window's host timing: the telemetry's and / or the trace's
+            if (tele_on) strata::core::telemetry().begin_request(tele_caps());
             pcie_auto.mark(drive.d.ms_run, drive.d.multi_misses);   // the prompt's windows are not the decode's
             if (cancelled) finish = nf_hit ? "nonfinite" : "cancel";
             // ======== --pipeline-windows 2: the decode windows with the two cards overlapped ========
@@ -24380,6 +24396,7 @@ int main(int argc, char** argv) {
                                                     : drafts[(size_t) i - 1];
                 for (int i = 0; i < chain_n; ++i) window[(size_t) (T_mtp + i)] = cbuf[(size_t) i];
                 if (strata::core::window_trace().on()) strata::core::window_trace().drop();   // a window that never committed leaves no stale records
+                if (strata::core::telemetry().on()) strata::core::telemetry().drop_window();
                 if (!keep_sync(false)) { std::printf("ERR %s\n", err.c_str()); return 1; }   // STRATA_EVENT_WAIT: may be a device-side wait
                 drive.d.layers = 0;
                 drive.d.experts = 0;
@@ -24567,6 +24584,8 @@ int main(int argc, char** argv) {
                 const Clock::time_point tw0 = Clock::now();
                 DecSnap ws_s0{}, ws_s1{};   // STRATA_WINDOW_SPLIT: the verifier's own host counters around the window (reads only)
                 if (ws_log.on()) ws_s0 = dec_snap();
+                DecSnap tl_s0{}, tl_s1{};   // MOD_PLAN B4: the same host counters around the window, for the telemetry / the trace's timing (reads only)
+                if (tl_on) tl_s0 = dec_snap();
                 // STRATA_SPEC_PROB: the MTP drafts' distributions q, judged by rejection sampling (core/spec_prob.hpp);
                 // a suffix window and the lookup chain's tail are point masses and keep the exact-match rule
                 // (never on a first window: a merged one holds prompt tokens, not drafts)
@@ -24713,6 +24732,7 @@ int main(int argc, char** argv) {
                 }
                 const Clock::time_point tw1 = Clock::now();
                 if (ws_log.on()) ws_s1 = dec_snap();
+                if (tl_on) tl_s1 = dec_snap();
                 // pancake STRATA_ADAPT_PERSIST=1 (opt-in, exact: the same work on another thread; MOD_PLAN.md section 3 item 75): one
                 // persistent worker (a JobThread, made on first use and kept for the life of the server) runs the adaptive tier beside
                 // the commit and the draft instead of a new std::thread per window; every path that joined the thread waits for the job
@@ -24793,7 +24813,18 @@ int main(int argc, char** argv) {
                     keep_ms += std::chrono::duration<double, std::milli>(Clock::now() - tk0).count();
                 }
 #endif
-                strata::core::window_trace().commit(T, merged ? -1 : a, (int64_t) p);   // item 64
+                float tl_tm[3] = {0.f, 0.f, 0.f};   // MOD_PLAN B4: GPU-reach wait, per-layer host (pool), verify run of this window (ms)
+                if (tl_on) {
+                    tl_tm[0] = (float) (tl_s1.wait - tl_s0.wait);
+                    tl_tm[1] = (float) (tl_s1.pool - tl_s0.pool);
+                    tl_tm[2] = (float) std::chrono::duration<double, std::milli>(tw1 - tw0).count();
+                }
+                strata::core::window_trace().commit(T, merged ? -1 : a, (int64_t) p, tl_on ? tl_tm : nullptr);   // item 64
+                if (tele_on) {
+                    strata::core::TelemetryWindowTiming wt;
+                    wt.have = true; wt.wait_ms = tl_tm[0]; wt.pool_ms = tl_tm[1]; wt.run_ms = tl_tm[2];
+                    strata::core::telemetry().window_end(T, merged, wt);
+                }
                 if (!merged) {   // (a merged window's rows are prompt tokens, not drafts)
                     draft_offered += T - 1;
                     draft_accepted += a;
@@ -25358,15 +25389,19 @@ int main(int argc, char** argv) {
             }
             strata::core::ctx_gate_print_request_lines();   // spec 1031: "strata ctx-gate: <member> gated off n windows" (nothing when no gate is set)
             if (lca.active) { o.adapt_swaps = lca.sv_swaps; o.adapt_every = lca.sv_every; lca.active = false; }
+            // MOD_PLAN B4 (STRATA_TELEMETRY): the request's snapshot, and the two additive DONE fields (union_mean, cpu_critical_pct; none when off)
+            const strata::core::RequestTelemetry::Snapshot tele_snap =
+                tele_on ? strata::core::telemetry().snapshot(tele_caps()) : strata::core::RequestTelemetry::Snapshot{};
+            const std::string tele_txt = tele_on ? strata::core::RequestTelemetry::done_fields(tele_snap) : std::string();
             std::printf("DONE %lld %lld %.1f %.1f %s %lld %lld %lld %lld %lld %lld %lld %.1f %lld %lld%s chunk=%lld "
-                        "experts_streamed=%lld%s\n",
+                        "experts_streamed=%lld%s%s\n",
                         (long long) produced_n,
                         (long long) n, prompt_ms, decode_ms, finish, (long long) draft_accepted, (long long) draft_offered,
                         (long long) resume, (long long) req_hits, (long long) req_look,
                         (long long) (src.ram_reads() - ram0), (long long) (src.file_reads() - files0),
                         (double) (src.file_read_bytes() - file_bytes0) / 1e6, (long long) read_n,
                         (long long) req_offload, chain_txt, (long long) req_chunk,
-                        (long long) (sp.chain_experts_streamed() - streamed0), ebandit_txt.c_str());
+                        (long long) (sp.chain_experts_streamed() - streamed0), tele_txt.c_str(), ebandit_txt.c_str());
             std::fflush(stdout);
             if (rtl::on()) {   // STRATA_REQ_TIMELINE: one line per request, the engine's half (tools/pancake/req_timeline.py joins it with the server's)
                 rtl::State& tls = rtl::state();
@@ -25578,6 +25613,14 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "strata serve: decode expert cache hit rate: %.1f%% (%lld hits / %lld lookups)%s\n",
                              100.0 * (double) req_hits / (double) req_look,
                              (long long) req_hits, (long long) req_look, off);
+            }
+            if (tele_on) {   // MOD_PLAN B4: one line per request, hit / pcie from the same counters as the line above
+                std::fprintf(stderr, "%s\n", strata::core::RequestTelemetry::format_line(
+                                                 tele_snap, (long long) produced_n, strata::core::TelemetryCounters{req_hits, req_look, req_offload},
+                                                 decode_ms).c_str());
+                if (tele_snap.windows == 0 && tele_snap.layer_windows() == 0)
+                    std::fprintf(stderr, "strata telemetry: no verify-window routing was recorded for this request (pipelined rounds and single-row paths are not counted)\n");
+                strata::switch_report::acted(strata::switch_report::telemetry, "per-request telemetry line (STRATA_TELEMETRY=1, observe only)");
             }
             if (drive.d.ecap_experts > 0)   // pancake STRATA_VERIFY_ECAP, cumulative
                 std::fprintf(stderr, "strata serve: STRATA_VERIFY_ECAP: %lld draft-only CPU experts skipped (%lld entries) "

@@ -37,6 +37,7 @@ inline Switch expdec_swiglu{"STRATA_EXPDEC_SWIGLU"};             // item 48, iq_
 inline Switch hip_global_weights{"STRATA_HIP_GLOBAL_WEIGHTS"};   // Phase 15, a build macro: iq_kernels.cu at start-up
 inline Switch wait_combine{"STRATA_WAIT_COMBINE"};               // android-imdad caa9b00115, verify.cpp's combine
 inline Switch wait_fuse_rows{"STRATA_WAIT_FUSE_ROWS"};           // android-imdad caa9b00115, verify.cpp's expert waits
+inline Switch telemetry{"STRATA_TELEMETRY"};                       // MOD_PLAN B4, generate.cpp: the per-request telemetry line
 
 inline constexpr const char* kActed = "acted";
 inline constexpr const char* kWillNotAct = "will not act";

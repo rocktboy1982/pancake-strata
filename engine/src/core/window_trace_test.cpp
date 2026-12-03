@@ -81,6 +81,49 @@ int main() {
         CHECK(v[0] == 2.5f && std::isnan(v[1]) && v[2] == 4.0f && std::isnan(v[3]));
     }
     std::remove(path.c_str());
+    // STRATA_WINDOW_TRACE_TIMING=1 (MOD_PLAN B4): the window record carries flags bit0 and 3 more f32 (wait, pool, run ms); a commit without timing
+    // is the plain record, and with the switch unset a timing argument is ignored (the file is byte-identical to the old format)
+    set_env("STRATA_WINDOW_TRACE", path.c_str());
+    set_env("STRATA_WINDOW_TRACE_TIMING", "1");
+    {
+        strata::core::WindowTrace t;
+        t.open(4, 8, 2);
+        CHECK(t.on() && t.timing_on());
+        const int32_t ids[4] = {3, 5, 1, 7};
+        const int32_t kind[4] = {-1, 0, -1, 1};
+        const float tm[3] = {12.5f, 3.25f, 18.0f};
+        t.layer(0, 2, ids, kind, nullptr);
+        t.commit(2, 1, 300, tm);
+        t.layer(0, 2, ids, kind, nullptr);
+        t.commit(2, 0, 301);   // no timing given: a plain record
+    }
+    set_env("STRATA_WINDOW_TRACE_TIMING", "");
+    const std::vector<uint8_t> c = slurp(path);
+    // 20 + (window 16 + 12 timing + layer 4 + 12) + (window 16 + layer 4 + 12)
+    CHECK(c.size() == 20 + (28 + 16) + (16 + 16));
+    if (c.size() == 20 + (28 + 16) + (16 + 16)) {
+        const uint8_t* w = c.data() + 20;
+        CHECK(w[0] == 2 && w[1] == 2 && w[2] == 1 && w[3] == 1);
+        float v[3];
+        std::memcpy(v, w + 16, 12);
+        CHECK(v[0] == 12.5f && v[1] == 3.25f && v[2] == 18.0f);
+        CHECK(w[28] == 1 && w[29] == 0);                       // the layer record follows the 12 timing bytes
+        const uint8_t* w2 = w + 28 + 16;
+        CHECK(w2[0] == 2 && w2[3] == 0 && w2[16] == 1);        // plain window record, its layer right after the 16 bytes
+    }
+    std::remove(path.c_str());
+    set_env("STRATA_WINDOW_TRACE", path.c_str());
+    {
+        strata::core::WindowTrace t;   // the switch is unset: a timing argument is ignored
+        t.open(4, 8, 2);
+        CHECK(t.on() && !t.timing_on());
+        const int32_t ids[4] = {3, 5, 1, 7};
+        const float tm[3] = {1.f, 2.f, 3.f};
+        t.layer(0, 2, ids, nullptr, nullptr);
+        t.commit(2, 1, 5, tm);
+    }
+    CHECK(slurp(path).size() == 20 + 16 + 16);
+    std::remove(path.c_str());
     if (g_fail == 0) std::printf("window_trace_test: all checks passed\n");
     return g_fail == 0 ? 0 : 1;
 }

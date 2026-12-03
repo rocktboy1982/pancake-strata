@@ -13,6 +13,12 @@ Window.row_miss (record 5, A22): the CPU-missed experts each row added over the 
 `to_replay_windows(tr)` gives the [(layer, ids[n_tok, k])...] lists tools/replay_cache_policy.py simulates.
 
     python tools/pancake/trace/wtrace.py FILE        summary (windows, acceptance, placement shares per layer band)
+    python tools/pancake/trace/wtrace.py FILE --union-hist     the expert union per verify window (MOD_PLAN B4): per row count M, the windows, the
+                                                              distinct experts per layer (mean) and per window, and the histogram of the per-layer union
+    python tools/pancake/trace/wtrace.py FILE --cpu-critical   the share of windows in which the CPU pool was the critical path (A-K's decision
+                                                              tool): pool >= GPU-reach wait, from the window records written with
+                                                              STRATA_WINDOW_TRACE_TIMING=1; a trace without timing gets the CPU-placement proxy
+                                                              (windows that had any CPU-placed entry), labelled as such
 """
 import struct
 import sys
@@ -42,6 +48,9 @@ class Window:
     target_p: np.ndarray | None = None    # record 8 (A56): the target's probability of each drafted token (f32), None unless STRATA_WINDOW_TRACE_TARGET=1
     draft_ent: np.ndarray | None = None   # record 7: the drafter's entropy (nats) of each draft row (f32), None unless STRATA_DRAFT_ENTROPY=1
     draft_top2: np.ndarray | None = None  # record 7: the drafter's runner-up probability of each draft row (f32)
+    wait_ms: float | None = None   # STRATA_WINDOW_TRACE_TIMING=1 (flags bit0 of the window record, MOD_PLAN B4): the host's GPU-reach wait in the window
+    pool_ms: float | None = None   # ... the per-layer host (pool) time in the window; None in a trace written without the switch
+    run_ms: float | None = None    # ... the verify run (window start to verdict)
 
 
 @dataclass
@@ -66,9 +75,14 @@ def read(path):
         if typ == 2:
             if off + 16 > n:
                 break
-            _, rows, acc, _, pos, ms = struct.unpack_from("<BBBBqf", raw, off)
+            _, rows, acc, wflags, pos, ms = struct.unpack_from("<BBBBqf", raw, off)
             off += 16
             cur = Window(rows, None if acc == 255 else acc, pos, ms)
+            if wflags & 1:   # MOD_PLAN B4: three more f32, the window's host timing; old files have flags 0 and no such bytes
+                if off + 12 > n:
+                    break
+                cur.wait_ms, cur.pool_ms, cur.run_ms = (float(x) for x in struct.unpack_from("<3f", raw, off))
+                off += 12
             wins.append(cur)
         elif typ == 1:
             _, layer, nt, flags = struct.unpack_from("<BBBB", raw, off)
@@ -208,6 +222,92 @@ def summary(tr):
         print(f"  layers {b0:2d}-{b0 + band - 1:2d}: " + "  ".join(f"{names[v]} {np.mean(kk == v):.1%}" for v in names if np.any(kk == v)))
 
 
+def union_hist(tr, bins=(1, 2, 4, 8, 12, 16, 24, 32, 48, 64)):
+    """The expert union of the verify windows of `tr`, per window row count M (merged prompt windows, accepted None, are left out).
+    -> {"windows": n, "layer_windows": n, "mean_per_layer": x, "mean_per_window": y,
+        "by_rows": {M: {"windows", "mean_per_layer", "mean_per_window"}}, "hist": {upper bin edge: layer-windows with a union <= edge (and > the previous edge)}}
+    The union of a layer is the number of DISTINCT expert ids its rows route (what the cache, the PCIe copy and the CPU pool read once)."""
+    by, hist = {}, {b: 0 for b in bins}
+    hist[float("inf")] = 0
+    nw = nlw = 0
+    tot_layer = tot_win = 0
+    for w in tr.windows:
+        if w.accepted is None or not w.layers:
+            continue
+        us = [len(np.unique(lay.ids)) for lay in w.layers.values()]
+        m = int(w.rows or 0)
+        e = by.setdefault(m, {"windows": 0, "layers": 0, "sum": 0})
+        e["windows"] += 1
+        e["layers"] += len(us)
+        e["sum"] += sum(us)
+        nw += 1
+        nlw += len(us)
+        tot_layer += sum(us)
+        tot_win += sum(us)
+        for u in us:
+            edge = next((b for b in bins if u <= b), float("inf"))
+            hist[edge] += 1
+    out = {"windows": nw, "layer_windows": nlw, "mean_per_layer": tot_layer / nlw if nlw else None,
+           "mean_per_window": tot_win / nw if nw else None, "hist": hist,
+           "by_rows": {m: {"windows": e["windows"], "mean_per_layer": e["sum"] / e["layers"], "mean_per_window": e["sum"] / e["windows"]}
+                       for m, e in sorted(by.items())}}
+    return out
+
+
+def cpu_critical(tr):
+    """The CPU-critical share of the decode windows of `tr` (merged prompt windows left out).
+    With timing records (STRATA_WINDOW_TRACE_TIMING=1): a window is CPU-critical when its pool time >= its GPU-reach wait (engine telemetry.hpp);
+    -> {"basis": "timing", "windows", "critical", "critical_pct", "pool_share_pct": pool time / window wall time, "by_rows": {M: {...}}}.
+    Without: {"basis": "cpu-placement proxy", ...}: the share of windows with at least one CPU-placed entry (kind -1), an UPPER bound of the
+    critical windows, not a measurement of them."""
+    use = [w for w in tr.windows if w.accepted is not None]
+    timed = [w for w in use if w.pool_ms is not None and w.wait_ms is not None]
+    by = {}
+    if timed:
+        crit = 0
+        for w in timed:
+            c = w.pool_ms >= w.wait_ms
+            crit += c
+            e = by.setdefault(int(w.rows or 0), [0, 0])
+            e[0] += 1
+            e[1] += c
+        wall = sum(w.ms for w in timed if w.ms)
+        pool = sum(w.pool_ms for w in timed)
+        return {"basis": "timing", "windows": len(timed), "critical": crit, "critical_pct": 100.0 * crit / len(timed),
+                "pool_share_pct": 100.0 * pool / wall if wall > 0 else None,
+                "by_rows": {m: {"windows": a, "critical": c, "critical_pct": 100.0 * c / a} for m, (a, c) in sorted(by.items())}}
+    crit = 0
+    for w in use:
+        c = any(bool(np.any(lay.kind == -1)) for lay in w.layers.values())
+        crit += c
+        e = by.setdefault(int(w.rows or 0), [0, 0])
+        e[0] += 1
+        e[1] += c
+    return {"basis": "cpu-placement proxy", "windows": len(use), "critical": crit, "critical_pct": 100.0 * crit / len(use) if use else None,
+            "pool_share_pct": None,
+            "by_rows": {m: {"windows": a, "critical": c, "critical_pct": 100.0 * c / a} for m, (a, c) in sorted(by.items())}}
+
+
+def print_union_hist(r):
+    print(f"{r['windows']} decode windows, {r['layer_windows']} layer-windows; distinct experts per layer {r['mean_per_layer']:.2f}, per window {r['mean_per_window']:.1f}"
+          if r["windows"] else "no decode windows with layer records")
+    for m, e in r["by_rows"].items():
+        print(f"  M={m:2d}: {e['windows']:6d} windows, union per layer {e['mean_per_layer']:6.2f}, per window {e['mean_per_window']:7.1f}")
+    print("  per-layer union histogram (layer-windows):  " + "  ".join(f"<={b if b != float('inf') else 'more'}: {c}" for b, c in r["hist"].items()))
+
+
+def print_cpu_critical(r):
+    if not r["windows"]:
+        print("no decode windows")
+        return
+    print(f"[{r['basis']}] {r['critical']} of {r['windows']} windows CPU-critical = {r['critical_pct']:.1f}%"
+          + (f"; pool time = {r['pool_share_pct']:.1f}% of the window wall time" if r.get("pool_share_pct") is not None else ""))
+    for m, e in r["by_rows"].items():
+        print(f"  M={m:2d}: {e['critical']:6d} of {e['windows']:6d} = {e['critical_pct']:5.1f}%")
+    if r["basis"] != "timing":
+        print("  (the trace has no timing records: run the engine with STRATA_WINDOW_TRACE_TIMING=1 for the measured share)")
+
+
 def _selftest():
     import os
     import tempfile
@@ -237,6 +337,29 @@ def _selftest():
     assert tr.windows[0].row_miss is not None and list(tr.windows[0].row_miss) == [14, 6] and tr.windows[1].row_miss is None
     assert list(row_new_miss(tr.windows[0])) == [14, 6]
     assert list(row_new_miss(Window(2, 1, 0, 1.0, {0: Layer(np.array([[1, 2], [2, 3]], np.int16), np.full((2, 2), -1, np.int8), None)}))) == [2, 1]
+    # B4: a window record with the timing flag, an old one without, and the two reports
+    with tempfile.NamedTemporaryFile(delete=False) as f:
+        f.write(b"STWT" + struct.pack("<4I", 1, 1, 512, 2))
+        f.write(struct.pack("<BBBBqf", 2, 2, 1, 1, 10, 22.0) + struct.pack("<3f", 3.0, 5.0, 12.0))   # pool 5 >= wait 3: critical
+        f.write(struct.pack("<BBBB", 1, 0, 2, 0))
+        for i in range(4):
+            f.write(struct.pack("<hb", [7, 8, 8, 9][i], 0 if i < 2 else -1))
+        f.write(struct.pack("<BBBBqf", 2, 1, 0, 0, 11, 20.0))   # an old-format window (flags 0): no timing
+        f.write(struct.pack("<BBBB", 1, 0, 1, 0))
+        for i in range(2):
+            f.write(struct.pack("<hb", [7, 7][i], 0))
+        path = f.name
+    tr = read(path)
+    os.unlink(path)
+    assert len(tr.windows) == 2 and tr.windows[0].wait_ms == 3.0 and tr.windows[0].pool_ms == 5.0 and tr.windows[0].run_ms == 12.0
+    assert tr.windows[1].wait_ms is None and tr.windows[1].rows == 1
+    uh = union_hist(tr)
+    assert uh["windows"] == 2 and uh["layer_windows"] == 2 and uh["by_rows"][2]["mean_per_layer"] == 3.0 and uh["by_rows"][1]["mean_per_layer"] == 1.0
+    assert sum(uh["hist"].values()) == uh["layer_windows"]
+    cc = cpu_critical(tr)
+    assert cc["basis"] == "timing" and cc["windows"] == 1 and cc["critical"] == 1
+    tr.windows[0].wait_ms = None
+    assert cpu_critical(tr)["basis"] == "cpu-placement proxy"
     print("selftest ok")
 
 
@@ -245,6 +368,13 @@ if __name__ == "__main__":
         _selftest()
     elif len(sys.argv) > 1:
         p = sys.argv[1]
-        summary(read(p) if open(p, "rb").read(4) == b"STWT" else from_dump_routing(p))
+        t = read(p) if open(p, "rb").read(4) == b"STWT" else from_dump_routing(p)
+        flags = set(sys.argv[2:])
+        if "--union-hist" in flags:
+            print_union_hist(union_hist(t))
+        if "--cpu-critical" in flags:
+            print_cpu_critical(cpu_critical(t))
+        if not flags & {"--union-hist", "--cpu-critical"}:
+            summary(t)
     else:
         print(__doc__)

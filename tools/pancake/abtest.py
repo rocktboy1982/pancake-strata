@@ -129,6 +129,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+try:   # MOD_PLAN B4: the engine's per-request telemetry line (STRATA_TELEMETRY=1) is recorded per row; without the module the rows are as before
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import telemetry_parse
+except ImportError:   # pragma: no cover - abtest copied alone to a box
+    telemetry_parse = None
+
 ROOT = Path(__file__).resolve().parents[2]
 # The frozen prompt sources (bench/corpus/): a byte copy, from port/rdna3-decode (7ad031c57, 2026-11-27), of the files the
 # prompts were cut from (its src/ .cpp files and five tools/pancake .py files).  The engine's sources moved to engine/ and
@@ -1553,13 +1559,16 @@ def _run_arm(name, cfg_path, cfg, cases, P, log_out, port, per_run=1, passes=1, 
     noise, top = mon.result()
     save_engine_log(log, s0, engine_log)
     rows = []
-    for line in log_lines(log)[n0:]:
+    new_lines = log_lines(log)[n0:]
+    for line in new_lines:
         m = LINE.search(line)
         # Flash-Next: "strata serve: prompt N tokens ..."; the Qwen3.6 (q36) engine: "strata serve: session S: prompt N tokens ..."
         if m and ("strata serve: prompt" in line or "strata serve: session" in line):
             acc = int(m[5]) / int(m[6]) if m[5] and int(m[6]) > 0 else None
             rows.append({"prompt": int(m[1]), "prompt_tps": float(m[2]), "gen": int(m[3]), "decode_tps": float(m[4]),
                          "accept": acc})
+    if telemetry_parse is not None:   # B4: a row gets "telemetry" when its request printed the line (STRATA_TELEMETRY=1), none otherwise
+        telemetry_parse.attach(rows, new_lines)
     stop_servers()
     want = len(plan)
     if len(rows) > want:   # an extra engine line (a retried / re-read request): the last ones are the cases'

@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (675)
+## Switches you can turn on (677)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -643,6 +643,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SYCL_BMG_EXPERT_WINDOW` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_SYCL_GEMM_STAGE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_SYCL_NO_XMX` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
+| `STRATA_TELEMETRY` | on / off | NVIDIA and AMD | - |
 | `STRATA_TEST_BELL_SLEEP_US` | number | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
 | `STRATA_THINK_PROBE` | on / off | NVIDIA and AMD | - |
 | `STRATA_TIER_MISS_BUDGET` | number | NVIDIA and AMD | - |
@@ -691,6 +692,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_WINDOW_TRACE_EVERY` | number | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_MAX_MB` | number | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_NORMS` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_TRACE_TIMING` | on / off | NVIDIA and AMD | - |
 
 ## Switches that go back to earlier behaviour (138)
 
