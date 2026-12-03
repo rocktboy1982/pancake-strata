@@ -18066,6 +18066,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HIPBLASLT_REPORT",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 336,
+     "backend": "hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 531,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "since": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "off unless =1 (hipBLASLt program T3 table health; exactness E0: reporting only, nothing chosen or launched changes; untested on the box): resolve every hipBLASLt tuning-table row once at start (the cost of the catalog unpack, the same as STRATA_HIPBLASLT_WARM) and print ONE line `hipBLASLt table: file= version= rows= applied= rejected= (missing_index= kernel_mismatch= unsupported= workspace=) coverage=`; at a clean exit (or std::exit) print the same line with coverage=<shapes served by hipBLASLt>/<shapes seen> and one census line per (dtype,N,K,ldy): launches, table/heuristic/fallback counts, T range. kill -9 / SIGTERM lose the exit summary.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HIPBLASLT_TABLE",
    "backends": [
     "hip"
@@ -18102,6 +18137,35 @@
    "status": "default",
    "owner": "prefill",
    "note": "the engine finds tuning/<arch>-hipblaslt-<version>.txt beside its executable by itself on gfx1151 (owner 2026-10-19); on another card only with =on; =off never uses it; STRATA_HIPBLASLT_TUNING=<file> names a table and always wins",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_HIPBLASLT_TABLE_MIN_APPLIED",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/gemm.cu",
+     "line": 532,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "since": null,
+   "status": "opt-in",
+   "owner": "prefill/gemm",
+   "note": "unset or 0 = off (hipBLASLt program T3; E0): a percent 0..100; with STRATA_HIPBLASLT_REPORT=1, refuse to start (exit 1, rejected rows named) when fewer than this percent of the table rows are applied. The softer sibling of STRATA_HIPBLASLT_TABLE_STRICT=2.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -18167,7 +18231,7 @@
    "last_date": "2026-12-02",
    "status": "opt-in",
    "owner": "prefill/gemm",
-   "note": "off unless =1 (LEADS.md Part T T2; untested, T-1918 PENDING): refuse to start (exit 1) when the card has no usable hipBLASLt tuning table, after printing the key looked for and the keys found; without it a missing table is a loud line and the old fall back.",
+   "note": "off unless =1 or =2 (LEADS.md Part T T2; untested, T-1918 PENDING): refuse to start (exit 1) when the card has no usable hipBLASLt tuning table, after printing the key looked for and the keys found; without it a missing table is a loud line and the old fall back. =2 (hipBLASLt program T3, E0, bench specs only) also refuses when a table that loads has a row rejected by the STRATA_HIPBLASLT_REPORT pass (names the first 8 rows with reason) or when the missing / failed / no-table paths find no usable table; any other value is said and means off.",
    "retire_after": "",
    "retired_in": ""
   },

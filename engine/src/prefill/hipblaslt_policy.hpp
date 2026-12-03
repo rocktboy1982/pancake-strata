@@ -10,6 +10,11 @@
 //       (STRATA_HIPBLASLT_HEURISTIC_COUNT candidates, default 1 = the top one); pick_heuristic() chooses among what came back.
 //   T4  STRATA_HIPBLASLT_WARMUP=1 (default off): the table's shapes are run once at engine start so the library unpacks its
 //       compressed solution catalogs before the first request; warm_plan() picks the shapes, run_warmup() runs and times them.
+//   T3  (program item T3, table health; exactness E0: reporting and refusal only, no arithmetic changes)
+//       STRATA_HIPBLASLT_REPORT=1 (default off): every table row is resolved once at start and ONE line says how many were applied or
+//       rejected and why (build_report / report_line); STRATA_HIPBLASLT_TABLE_STRICT=2 refuses to start when a row was rejected
+//       (decide_strict), STRATA_HIPBLASLT_TABLE_MIN_APPLIED=<pct> is the softer rule; the exit summary carries a per-shape launch
+//       census (Census).  The pure decisions are here so the host test covers them.
 #include "hipblaslt_tuning.hpp"
 
 #include <algorithm>
@@ -18,6 +23,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <tuple>
@@ -42,8 +48,19 @@ inline bool switch_on(const char* v) {
     return s == "1" || s == "on" || s == "true" || s == "yes";
 }
 
+// A value that clearly says "off": 0, off, false, no (any case).  Used to tell a junk value from an explicit off.
+inline bool switch_word_off(const char* v) {
+    if (v == nullptr) return true;
+    std::string s(v);
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char) std::tolower(c); });
+    return s.empty() || s == "0" || s == "off" || s == "false" || s == "no";
+}
+
 struct Switches {
-    bool strict = false;                       // STRATA_HIPBLASLT_TABLE_STRICT
+    bool strict = false;                       // STRATA_HIPBLASLT_TABLE_STRICT (1 or 2): refuse to start without a table
+    bool strict2 = false;                      // STRATA_HIPBLASLT_TABLE_STRICT=2: also refuse when a table row is rejected (needs the REPORT pass)
+    bool report = false;                       // STRATA_HIPBLASLT_REPORT: resolve every row at start, one report line, census at exit
+    int min_applied_pct = 0;                   // STRATA_HIPBLASLT_TABLE_MIN_APPLIED: refuse when applied rows < this percent (0 = off)
     bool nearest = false;                      // STRATA_HIPBLASLT_TABLE_NEAREST
     bool heuristic = false;                    // STRATA_HIPBLASLT_HEURISTIC
     int heuristic_count = 1;                   // STRATA_HIPBLASLT_HEURISTIC_COUNT, 1..kMaxHeuristicCount
@@ -55,7 +72,25 @@ struct Switches {
 
     static Switches from_env(const EnvGetter& get) {
         Switches s;
-        s.strict = switch_on(get("STRATA_HIPBLASLT_TABLE_STRICT"));
+        if (const char* st = get("STRATA_HIPBLASLT_TABLE_STRICT"); st != nullptr && std::string(st) == "2") {
+            s.strict = true;
+            s.strict2 = true;
+        } else {
+            s.strict = switch_on(st);
+            if (st != nullptr && *st && !s.strict && !switch_word_off(st))
+                s.note += std::string("STRATA_HIPBLASLT_TABLE_STRICT=") + st + " is not 0, 1 or 2; strict stays off. ";
+        }
+        s.report = switch_on(get("STRATA_HIPBLASLT_REPORT"));
+        if (const char* r = get("STRATA_HIPBLASLT_REPORT"); r != nullptr && *r && !s.report && !switch_word_off(r))
+            s.note += std::string("STRATA_HIPBLASLT_REPORT=") + r + " is not 0 or 1; the report stays off. ";
+        if (const char* m = get("STRATA_HIPBLASLT_TABLE_MIN_APPLIED"); m != nullptr && *m) {
+            char* end = nullptr;
+            const long v = std::strtol(m, &end, 10);
+            if (end == m || *end || v < 0 || v > 100)
+                s.note += std::string("STRATA_HIPBLASLT_TABLE_MIN_APPLIED=") + m + " is not 0..100; the rule stays off. ";
+            else
+                s.min_applied_pct = (int) v;
+        }
         s.nearest = switch_on(get("STRATA_HIPBLASLT_TABLE_NEAREST"));
         s.heuristic = switch_on(get("STRATA_HIPBLASLT_HEURISTIC"));
         s.warmup = switch_on(get("STRATA_HIPBLASLT_WARMUP"));
@@ -333,5 +368,178 @@ inline WarmSummary run_warmup(const WarmPlan& plan, WarmBackend& backend, const 
     s.seconds = now() - t0;
     return s;
 }
+
+// ---------------------------------------------------------------------------------------------------------------- T3: table health
+
+// What happened to one table row when the engine resolved it (the lookup a prompt GEMM would do).
+enum class RowOutcome { Applied, MissingIndex, KernelMismatch, Unsupported, Workspace };
+
+inline const char* outcome_name(RowOutcome o) {
+    switch (o) {
+        case RowOutcome::Applied: return "applied";
+        case RowOutcome::MissingIndex: return "missing_index";
+        case RowOutcome::KernelMismatch: return "kernel_mismatch";
+        case RowOutcome::Unsupported: return "unsupported";
+        case RowOutcome::Workspace: return "workspace";
+    }
+    return "unsupported";
+}
+
+struct RowVerdict {
+    RowOutcome outcome = RowOutcome::Unsupported;
+    uint64_t workspace_bytes = 0;   // what the chosen solution needs (only read when outcome == Applied)
+};
+
+// The library behind the report.  gemm.cu implements it with resolve_hipblaslt_algo; the host test fakes it.
+class RowResolver {
+public:
+    virtual ~RowResolver() = default;
+    virtual RowVerdict resolve(const TuningRow& row) = 0;
+};
+
+struct RejectedRow {
+    TuningRow row;
+    RowOutcome outcome = RowOutcome::Unsupported;
+};
+
+struct TableReport {
+    size_t rows = 0;
+    size_t applied = 0;
+    size_t missing_index = 0, kernel_mismatch = 0, unsupported = 0, workspace = 0;
+    std::vector<RejectedRow> rejected_first;   // the first kMaxRejectedListed rejected rows, table order
+    static constexpr size_t kMaxRejectedListed = 8;
+    size_t rejected() const { return missing_index + kernel_mismatch + unsupported + workspace; }
+};
+
+// Resolve every row once.  An applied row whose solution needs more than `workspace_limit` bytes is rejected as `workspace` (the
+// launch would fall back to hipBLASEx, as try_hipblaslt does).
+inline TableReport build_report(const std::vector<TuningRow>& rows, RowResolver& resolver, uint64_t workspace_limit) {
+    TableReport rep;
+    rep.rows = rows.size();
+    for (const auto& r : rows) {
+        RowVerdict v = resolver.resolve(r);
+        if (v.outcome == RowOutcome::Applied && v.workspace_bytes > workspace_limit) v.outcome = RowOutcome::Workspace;
+        switch (v.outcome) {
+            case RowOutcome::Applied: ++rep.applied; continue;
+            case RowOutcome::MissingIndex: ++rep.missing_index; break;
+            case RowOutcome::KernelMismatch: ++rep.kernel_mismatch; break;
+            case RowOutcome::Unsupported: ++rep.unsupported; break;
+            case RowOutcome::Workspace: ++rep.workspace; break;
+        }
+        if (rep.rejected_first.size() < TableReport::kMaxRejectedListed) rep.rejected_first.push_back({r, v.outcome});
+    }
+    return rep;
+}
+
+inline const char* dtype_name(InputType t) { return t == InputType::bf16 ? "bf16" : "f16"; }
+
+// "<prefix>hipBLASLt table: file=<name> version=<v> rows=<N> applied=<A> rejected=<R> (missing_index=a kernel_mismatch=b
+// unsupported=c workspace=d) coverage=<c>" -- the line the proof pattern of the bench specs looks for.  `coverage` is "pending" at start and
+// "<shapes served by hipBLASLt>/<shapes seen>" in the exit summary.
+inline std::string report_line(const std::string& file, int version, const TableReport& r, const std::string& coverage) {
+    return "hipBLASLt table: file=" + file + " version=" + std::to_string(version) + " rows=" + std::to_string(r.rows) +
+           " applied=" + std::to_string(r.applied) + " rejected=" + std::to_string(r.rejected()) +
+           " (missing_index=" + std::to_string(r.missing_index) + " kernel_mismatch=" + std::to_string(r.kernel_mismatch) +
+           " unsupported=" + std::to_string(r.unsupported) + " workspace=" + std::to_string(r.workspace) + ") coverage=" + coverage;
+}
+
+// "row bf16 N=.. K=.. ldy=.. T=.. solution=..: <reason>" for the rejected rows kept in the report.
+inline std::string rejected_rows_text(const TableReport& r) {
+    std::string s;
+    for (const auto& x : r.rejected_first) {
+        if (!s.empty()) s += "; ";
+        s += std::string(dtype_name(x.row.type)) + " N=" + std::to_string(x.row.n) + " K=" + std::to_string(x.row.k) +
+             " ldy=" + std::to_string(x.row.ldy) + " T=" + std::to_string(x.row.t_bucket) + " solution=" +
+             std::to_string(x.row.solution_id) + ": " + outcome_name(x.outcome);
+    }
+    if (r.rejected() > r.rejected_first.size())
+        s += "; ... " + std::to_string(r.rejected() - r.rejected_first.size()) + " more";
+    return s;
+}
+
+struct StrictVerdict {
+    bool stop = false;
+    std::string message;   // why (empty when stop is false)
+};
+
+// STRATA_HIPBLASLT_TABLE_STRICT=2: any rejected row stops the start.  STRATA_HIPBLASLT_TABLE_MIN_APPLIED=<pct>: applied rows below
+// pct percent of the table stop it.  Neither fires without a report (the caller only asks after a REPORT pass).
+inline StrictVerdict decide_strict(const Switches& sw, const TableReport& r) {
+    StrictVerdict v;
+    if (sw.strict2 && r.rejected() > 0) {
+        v.stop = true;
+        v.message = "STRATA_HIPBLASLT_TABLE_STRICT=2: " + std::to_string(r.rejected()) + " of " + std::to_string(r.rows) +
+                    " table rows were rejected (" + rejected_rows_text(r) + "); refusing to start.";
+    } else if (sw.min_applied_pct > 0 && r.rows > 0 && r.applied * 100 < (size_t) sw.min_applied_pct * r.rows) {
+        v.stop = true;
+        v.message = "STRATA_HIPBLASLT_TABLE_MIN_APPLIED=" + std::to_string(sw.min_applied_pct) + ": only " + std::to_string(r.applied) +
+                    " of " + std::to_string(r.rows) + " table rows were applied (" + rejected_rows_text(r) + "); refusing to start.";
+    }
+    return v;
+}
+
+// Census 2.0: per (dtype, N, K, ldy) the launches, who served them and the T range seen.
+enum class Served { Table = 0, Heuristic = 1, Fallback = 2 };
+
+inline const char* served_name(Served s) {
+    switch (s) {
+        case Served::Table: return "table";
+        case Served::Heuristic: return "heuristic";
+        case Served::Fallback: return "fallback";
+    }
+    return "fallback";
+}
+
+struct CensusKey {
+    InputType type = InputType::bf16;
+    int n = 0, k = 0, ldy = 0;
+    bool operator<(const CensusKey& o) const { return std::tie(type, n, k, ldy) < std::tie(o.type, o.n, o.k, o.ldy); }
+};
+
+struct CensusEntry {
+    uint64_t launches = 0;
+    uint64_t by[3] = {0, 0, 0};   // indexed by Served
+    int t_min = 0, t_max = 0;
+};
+
+class Census {
+public:
+    void record(InputType type, int n, int k, int ldy, int t, Served by) {
+        CensusEntry& e = map_[CensusKey{type, n, k, ldy}];
+        if (e.launches == 0) e.t_min = e.t_max = t;
+        e.t_min = std::min(e.t_min, t);
+        e.t_max = std::max(e.t_max, t);
+        ++e.launches;
+        ++e.by[(int) by];
+    }
+    void clear() { map_.clear(); }
+    size_t shapes() const { return map_.size(); }
+    // shapes with at least one launch and no launch left to hipBLASEx
+    size_t shapes_served() const {
+        size_t n = 0;
+        for (const auto& kv : map_) n += kv.second.by[(int) Served::Fallback] == 0 ? 1 : 0;
+        return n;
+    }
+    std::string coverage() const { return std::to_string(shapes_served()) + "/" + std::to_string(shapes()); }
+    const std::map<CensusKey, CensusEntry>& entries() const { return map_; }
+
+    // One line per shape, most launches first: "census dtype=bf16 N=.. K=.. ldy=.. launches=.. table=.. heuristic=.. fallback=.. T=min..max".
+    std::vector<std::string> lines() const {
+        std::vector<std::pair<CensusKey, CensusEntry>> v(map_.begin(), map_.end());
+        std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.second.launches > b.second.launches; });
+        std::vector<std::string> out;
+        for (const auto& kv : v) {
+            const CensusEntry& e = kv.second;
+            out.push_back(std::string("census dtype=") + dtype_name(kv.first.type) + " N=" + std::to_string(kv.first.n) +
+                          " K=" + std::to_string(kv.first.k) + " ldy=" + std::to_string(kv.first.ldy) + " launches=" +
+                          std::to_string(e.launches) + " table=" + std::to_string(e.by[0]) + " heuristic=" + std::to_string(e.by[1]) +
+                          " fallback=" + std::to_string(e.by[2]) + " T=" + std::to_string(e.t_min) + ".." + std::to_string(e.t_max));
+        }
+        return out;
+    }
+
+private:
+    std::map<CensusKey, CensusEntry> map_;
+};
 
 }  // namespace strata::prefill::hipblaslt
