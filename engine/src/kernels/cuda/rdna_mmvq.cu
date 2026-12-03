@@ -3,10 +3,12 @@
 //
 // src/kernels/cuda/rdna_mmvq.cu - RDNA3/RDNA3.5 (gfx1100..gfx1151) Wave32 multi-column decode GEMV & T=8..16 WMMA verify:
 //   - rdna_q6k_kernel<NC>: Q6_K x q8_1 decode GEMV (one Wave32 per row, DPP reduction, NC=1..8, sliced for 9..16)
-//   - rdna_kq_kernel<FMT, NC>: Q4_K (12), Q5_K (13), IQ4_XS (23), IQ3_S (21) using strata-quant-common.h iq3s_grid
+//   - rdna_kq_kernel<FMT, NC>: Q4_K (12), Q5_K (13), IQ4_XS (23), IQ3_S (21) using strata-quant-common.h iq3s_grid, and
+//     Q3_K (11, the dense type of the Q2_0 pack; STRATA_RDNA_Q3K=1, default off, decode in strata/kernels/rdna_q3k_decode.hpp)
 //   - rdna_q80_wmma_t8_kernel: T=8..16 Q8_0 x q8_1 direct Wave32 INT8 WMMA (__builtin_amdgcn_wmma_i32_16x16x16_iu8_w32)
 // Enabled via STRATA_RDNA_Q6K=1 or STRATA_HIP_FAST_DEC=1 on gfx1100..gfx1151 (zero rocWMMA dependency).
 #include "strata/kernels/gfx_arch.hpp"
+#include "strata/kernels/rdna_q3k_decode.hpp"
 #define GGML_COMMON_DECL_CUDA
 #define GGML_COMMON_IMPL_CUDA
 #include "strata/quant/strata-quant-common.h"
@@ -26,6 +28,7 @@
 namespace strata::kernels {
 
 bool rdna_q6k_enabled();
+bool rdna_q3k_enabled();
 bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_q6k_mmvq2(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream,
                     const void* w2, float* y2, int n_out2);
@@ -157,6 +160,7 @@ template <> struct KFmt<12> { static constexpr int B = 144; };
 template <> struct KFmt<13> { static constexpr int B = 176; };
 template <> struct KFmt<23> { static constexpr int B = 136; };
 template <> struct KFmt<21> { static constexpr int B = 110; };
+template <> struct KFmt<11> { static constexpr int B = 110; };
 
 template <int FMT, int NC, int UNR = (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1))>
 __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
@@ -199,6 +203,13 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
             w1 = neg_by_signbits4(g2, (sg >> 4) & 0x0Fu);
             const int sc = (b[106 + j / 2] >> (4 * (j & 1))) & 0x0f;
             f1 = __half2float(*reinterpret_cast<const __half*>(b)) * (float) (1 + 2 * sc);
+        } else if constexpr (FMT == 11) {
+            // Q3_K (STRATA_RDNA_Q3K=1): group j of the super-block, lane's eight values l0..l0+7; byte loads in 16-bit pieces (110-byte stride)
+            const uint8_t* qp = b + 32 + 32 * (j >> 2) + l0;
+            const uint8_t* hp = b + l0;
+            w0 = (int) strata::kernels::rq3k_w4(strata::kernels::rq3k_ld32(qp), strata::kernels::rq3k_ld32(hp), j);
+            w1 = (int) strata::kernels::rq3k_w4(strata::kernels::rq3k_ld32(qp + 4), strata::kernels::rq3k_ld32(hp + 4), j);
+            f1 = __half2float(*reinterpret_cast<const __half*>(b + 108)) * (float) strata::kernels::rq3k_scale(b + 96, 2 * j + (l0 >> 4));
         } else if constexpr (FMT == 23) {
             const int hl = l0 >= 16 ? 4 : 0;
             const uint32_t q0 = ld32u(b + 8 + 16 * j + (l0 & 15)), q1 = ld32u(b + 8 + 16 * j + (l0 & 15) + 4);
@@ -234,7 +245,7 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
             const int* q = reinterpret_cast<const int*>(xb8->qs) + (l0 >> 2);
             const float d8 = __low2float(xb8->ds);
             const int s1 = dot2(w0, w1, q, 0);
-            if constexpr (FMT == 23 || FMT == 21) {
+            if constexpr (FMT == 23 || FMT == 21 || FMT == 11) {
                 acc[c] = fmaf(d8 * f1, (float) s1, acc[c]);
             } else {
                 const int s2 = dot2(0x01010101, 0x01010101, q, 0);
@@ -406,6 +417,13 @@ bool rdna_q6k_enabled() {
     return env == 1 ? true : arch_is_rdna3_or_4();
 }
 
+// STRATA_RDNA_Q3K=1 (default off; the Q2_0 pack's Q3_K dense GEMVs on gfx11): the wave32 K-quant kernel for type 11 instead of the generic four-warp
+// layout.  Not bitwise the generic kernel (another summation order, last bits); the engine's RDNA fast-decode gate (rdna_q6k_enabled) applies too.
+bool rdna_q3k_enabled() {
+    static const bool v = [] { const char* e = std::getenv("STRATA_RDNA_Q3K"); return e != nullptr && e[0] == '1' && e[1] == '\0'; }();
+    return v;
+}
+
 bool rdna_kq_mmvq(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream) {
     return rdna_kq_mmvq2(type, w, xq, y, n_in, n_out, ncols, stream, nullptr, nullptr, 0);
 }
@@ -414,7 +432,8 @@ bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, 
                    const void* w2v, float* y2, int n_out2) {
     if (!rdna_q6k_enabled() || n_in % QK != 0 || ncols < 1 || ncols > 16) return false;
     if (w2v != nullptr && n_out % 8 != 0) return false;
-    strata::dispatch::served(type == 12 ? "rdna.mmvq.kq_q4k" : type == 13 ? "rdna.mmvq.kq_q5k" : type == 23 ? "rdna.mmvq.kq_iq4xs" : "rdna.mmvq.kq_iq3s");
+    if (type == 11 && !rdna_q3k_enabled()) return false;
+    strata::dispatch::served(type == 12 ? "rdna.mmvq.kq_q4k" : type == 13 ? "rdna.mmvq.kq_q5k" : type == 23 ? "rdna.mmvq.kq_iq4xs" : type == 11 ? "rdna.mmvq.kq_q3k" : "rdna.mmvq.kq_iq3s");
     const auto* wb = static_cast<const uint8_t*>(w);
     const auto* w2 = static_cast<const uint8_t*>(w2v);
     const auto* x = static_cast<const Q81*>(xq);
@@ -441,6 +460,9 @@ bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, 
                 break;
             case 21:
                 kq_launch_slice<21>(wb, xc, yc, n_in, n_out, nc, s, w2, y2c, n_out2);
+                break;
+            case 11:
+                kq_launch_slice<11>(wb, xc, yc, n_in, n_out, nc, s, w2, y2c, n_out2);
                 break;
             case 8:
             case 18:
@@ -519,6 +541,7 @@ bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n
 #else
 
 bool rdna_q6k_enabled() { return false; }
+bool rdna_q3k_enabled() { return false; }
 bool rdna_q6k_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
 bool rdna_q6k_mmvq2(const void*, const void*, float*, int, int, int, void*, const void*, float*, int) { return false; }
 bool rdna_kq_mmvq(int, const void*, const void*, float*, int, int, int, void*) { return false; }

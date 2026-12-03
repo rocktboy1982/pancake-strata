@@ -3690,6 +3690,8 @@ void native_q3_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(x_q8_1);
     validate_pointer(y);
     validate_stream(stream);
+    // STRATA_RDNA_Q3K=1 (default off): the wave32 K-quant GEMV of rdna_mmvq.cu for the Q2_0 pack's dense Q3_K (false when off or not gfx11)
+    if (rdna_kq_mmvq(11, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     STRATA_WAVE_MMVQ(Q3KTraits)
     if (ncols > 1) {
         launch_multi<Q3KTraits>(weights, x_q8_1, y, n_in, n_out, ncols, stream);

@@ -1,0 +1,52 @@
+{
+ "note": "EXPERIMENTAL design skeleton, NOT applied by setup, LOSSY (Q2_0 pack program, branch q20-audit): the exact skeleton plus the speculative-window expert cap (STRATA_VERIFY_ECAP=0, STRATA_VERIFY_ECAP_MIN_ROWS=5) of spec 1300 arm q20-ecap. Q2_0 is the weakest quant of the family (author KL 0.315 vs IQ3_S 0.144, docs/QUANTS.md), and no quality or task gate has run for ECAP on Q2_0 (spec q20-gate-spec.json, stages qgq20 / tgq20 / tgq20h are written, not run): it must not ship before they PASS. The exact skeleton comes first.",
+ "exe": "<REPO>/build-hip/strata",
+ "args": [
+  "--pack",
+  "<STRATA_DATA>/packs/q2_0",
+  "--native",
+  "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+  "--ple-gguf",
+  "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+  "--expert-profile",
+  "<REPO>/terminal/data/expert-profile.bin",
+  "--expert-cache",
+  "auto",
+  "--prefill",
+  "auto",
+  "--spec",
+  "4",
+  "--spec-min-p",
+  "0.5",
+  "--mtp",
+  "<STRATA_DATA>/mtp/rt",
+  "--max-context",
+  "131072",
+  "--kv",
+  "int8",
+  "--kv-resident",
+  "32768",
+  "--adapt-every",
+  "1",
+  "--adapt-swaps",
+  "32"
+ ],
+ "cwd": "<REPO>/terminal",
+ "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+ "model_name": "qwen3.8-flash-next-q2_0",
+ "log": "<REPO>/terminal/strata-q2_0.log",
+ "lib_dirs": [
+  "/opt/rocm/core-10.0/lib"
+ ],
+ "port": 8080,
+ "backend": "hip",
+ "env": {
+  "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/gfx1100-hipblaslt-100401.txt",
+  "STRATA_ADAPT_SWAPS_AUTO": "1",
+  "STRATA_PROMPT_TAIL": "1",
+  "STRATA_PROMPT_TAIL_W": "64",
+  "STRATA_ADAPT_KMISS": "2,4",
+  "STRATA_VERIFY_ECAP": "0",
+  "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+ }
+}
