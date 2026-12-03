@@ -239,8 +239,21 @@ __device__ __forceinline__ float e4m3fn_to_f32(uint8_t b) {
     return __builtin_bit_cast(float, f);
 }
 
+// STRATA_INK_KV_INT8=1 (ink-cap, default off, LOSSY): the FP8-layout K/V pool (1 byte per value + one float scale per token and per K / V) holds signed int8 codes
+// (scale = max|x| / 127) instead of e4m3 (scale = max|x| / 448).  The host sets this once at start (hipMemcpyToSymbol) before any KV is written; every reader of
+// the pool decodes through e4m3fn_x4_to_f32 and every writer is k3_kv_paged_store<true>, so one flag switches the whole generic path.  0 = e4m3, the shipped codec.
+__device__ __constant__ int g_ink_kv_int8 = 0;
+
 // Four FP8 K/V bytes of one word -> four floats times the token's scale: two packed converts on RDNA4 instead of four.
+// (With g_ink_kv_int8 the four bytes are signed int8 codes.)
 __device__ __forceinline__ void e4m3fn_x4_to_f32(uint32_t w, float s, float& a, float& b, float& c, float& d) {
+    if (g_ink_kv_int8 != 0) {
+        a = static_cast<float>(static_cast<int>(w << 24) >> 24) * s;
+        b = static_cast<float>(static_cast<int>(w << 16) >> 24) * s;
+        c = static_cast<float>(static_cast<int>(w << 8) >> 24) * s;
+        d = static_cast<float>(static_cast<int>(w) >> 24) * s;
+        return;
+    }
 #if defined(__gfx1200__) || defined(__gfx1201__)
     const auto lo = __builtin_amdgcn_cvt_pk_f32_fp8(static_cast<int>(w), false);
     const auto hi = __builtin_amdgcn_cvt_pk_f32_fp8(static_cast<int>(w), true);
