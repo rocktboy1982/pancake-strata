@@ -51,6 +51,7 @@
 #include "hipblaslt_tuning.hpp"
 #include "hipblaslt_policy.hpp"   // T2 / T3 / T4 (LEADS.md Part T): loud table miss, heuristic arm, warm-up; all default off
 #include "hipblaslt_names.hpp"    // hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY): V3 rows resolved by solution-name hash; default off
+#include "hipblaslt_autotune.hpp"  // hipBLASLt program T5 (STRATA_HIPBLASLT_AUTOTUNE): startup autotune of the shapes the table does not serve; default off
 #include <chrono>
 #include <vector>
 #include <filesystem>
@@ -215,6 +216,13 @@ struct HipLtCachedAlgo {
     // T3 (table health): why a table row did not resolve (the REPORT pass reads it) and whether the heuristic, not a table row, chose the algorithm
     strata::prefill::hipblaslt::RowOutcome reject = strata::prefill::hipblaslt::RowOutcome::Unsupported;
     bool from_heuristic = false;
+    bool autotuned = false;   // T5: the algorithm is the startup autotune's (STRATA_HIPBLASLT_AUTOTUNE), not a table row's and not the heuristic's
+};
+
+// T5: an algorithm the startup autotune chose for a shape (kept in HipLtState::autotuned, found by the nearest T bucket like a table row)
+struct HipLtAutoAlgo {
+    hipblasLtMatmulAlgo_t algo{};
+    size_t workspace_bytes = 0;
 };
 
 struct HipLtDescriptors;
@@ -303,6 +311,16 @@ struct HipLtState {
     int table_version = 0;
     bool exit_summary_done = false;
     HipLtNameKey nk;       // hipBLASLt program T2 (STRATA_HIPBLASLT_NAMEKEY)
+    // hipBLASLt program T5 (STRATA_HIPBLASLT_AUTOTUNE, default off): the switches, the autotuned algorithms (filled once at start, read-only after) and
+    // the facts the cache file key needs.  at_strict_deferred: STRICT=2 / MIN_APPLIED were held back until the autotune ran.
+    strata::prefill::hipblaslt::AutotuneSwitches at_sw;
+    strata::prefill::hipblaslt::AutoLookup<HipLtAutoAlgo> autotuned;
+    strata::prefill::hipblaslt::AutotuneSummary at_summary;
+    bool at_ran = false;
+    bool at_strict_deferred = false;
+    std::string arch;
+    int version = 0;
+    std::string table_path;   // the loaded tuning table's path ("" = none): the autotune cache must never overwrite it
 
     // The exit summary (REPORT or VERBOSE): the table line with the coverage filled in, then one census line per shape.  Called from the
     // destructor and from an atexit hook (a std::exit before the owner is destroyed); kill -9 and SIGTERM still lose it.
@@ -313,6 +331,7 @@ struct HipLtState {
         if (have_table_report)
             std::fprintf(stderr, "prefill gemm: %s\n",
                          strata::prefill::hipblaslt::report_line(table_file, table_version, table_report, census.coverage()).c_str());
+        if (at_ran) std::fprintf(stderr, "prefill gemm: %s\n", strata::prefill::hipblaslt::autotune_summary_line(at_summary).c_str());
         std::fprintf(stderr, "prefill gemm: hipBLASLt census shapes=%zu served=%zu launches=%llu fallbacks=%llu\n", census.shapes(),
                      census.shapes_served(), (unsigned long long) lt_launches, (unsigned long long) fallbacks);
         for (const std::string& line : census.lines()) std::fprintf(stderr, "prefill gemm: hipBLASLt %s\n", line.c_str());
@@ -483,6 +502,8 @@ std::string own_tuning_dir() {
 
 HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
                                        int n, int k, int ldy, float beta);
+HipLtCachedAlgo resolve_hipblaslt_algo_base(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
+                                            int n, int k, int ldy, float beta);
 
 // No usable table: without STRATA_HIPBLASLT_HEURISTIC the prompt GEMMs run on hipBLASEx (nullptr, as always); with it the state is kept and
 // every shape asks the heuristic (resolve_hipblaslt_algo).
@@ -495,10 +516,14 @@ static std::unique_ptr<HipLtState> hipblaslt_no_table(std::unique_ptr<HipLtState
         std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_TABLE_STRICT=2: no usable hipBLASLt tuning table (%s); refusing to start.\n", why.c_str());
         std::exit(1);
     }
-    if (!hipblaslt_heuristic_on()) return nullptr;
+    if (!hipblaslt_heuristic_on() && !st->at_sw.on) return nullptr;
     hipblaslt_register_live(st.get());
-    std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_HEURISTIC: no tuning table (%s): every prompt GEMM asks the hipBLASLt heuristic for its "
-                         "algorithm (the last bit may differ from hipBLASEx; the quality gate decides)\n", why.c_str());
+    if (hipblaslt_heuristic_on())
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_HEURISTIC: no tuning table (%s): every prompt GEMM asks the hipBLASLt heuristic for its "
+                             "algorithm (the last bit may differ from hipBLASEx; the quality gate decides)\n", why.c_str());
+    if (st->at_sw.on)
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: no tuning table (%s): the built-in shape list is timed at start, the rest stays on %s\n",
+                     why.c_str(), hipblaslt_heuristic_on() ? "the heuristic" : "hipBLASEx");
     st->desc_cap = hipblaslt_desc_cache_cap();
     return st;
 }
@@ -559,9 +584,22 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         return nullptr;
     });
     if (!sw.note.empty()) std::fprintf(stderr, "prefill gemm: %s\n", sw.note.c_str());
+    // T5 (the names are read with literal getenv calls so the settings register scan sees them)
+    const hl::AutotuneSwitches at_sw = hl::AutotuneSwitches::from_env([](const char* n) -> const char* {
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_N") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_N");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_SHAPES") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_SHAPES");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_SPLITK") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_SPLITK");
+        if (std::strcmp(n, "STRATA_HIPBLASLT_AUTOTUNE_CACHE") == 0) return std::getenv("STRATA_HIPBLASLT_AUTOTUNE_CACHE");
+        return nullptr;
+    });
+    if (!at_sw.note.empty()) std::fprintf(stderr, "prefill gemm: %s\n", at_sw.note.c_str());
     std::string path_own;
     const char* path = std::getenv("STRATA_HIPBLASLT_TUNING");
-    bool from_package = false, table_forced = false;
+    bool from_package = false, table_forced = false, table_off = false;
     if (!path || !*path) {
         const char* tsw = std::getenv("STRATA_HIPBLASLT_TABLE");     // the launcher's switch (strata_control/hipblaslt_tuning.py): off / on / auto
         std::string low = tsw != nullptr ? tsw : "";                   // trimmed and lower case, as the launcher reads it
@@ -574,7 +612,8 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         };
         if (word({"off", "0", "no", "false", "none", "disable", "disabled"})) {   // never the packaged table
             hipblaslt_warn_missing("STRATA_HIPBLASLT_TABLE is off");
-            return nullptr;
+            if (!at_sw.on) return nullptr;
+            table_off = true;   // T5: no table by request, but the autotune still times the built-in shape list (state kept below)
         }
         table_forced = word({"on", "1", "yes", "true", "force", "enable", "enabled"});          // any card that has a table beside the engine
         from_package = true;                                          // the file is found below, once the card and the version are known
@@ -582,6 +621,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
 
     auto state = std::make_unique<HipLtState>();
     state->sw = sw;
+    state->at_sw = at_sw;
     state->workspace = workspace;
     // ROCm 10.2.0 Known Issue: hipBLASLt 1.5.0 workspace sizes > UINT32_MAX trigger 32-bit internal overflow / UB.
     state->workspace_bytes = std::min<size_t>(workspace_bytes, static_cast<size_t>(UINT32_MAX));
@@ -614,6 +654,9 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         if (sw.strict) std::exit(1);
     };
     int load_version = version;
+    state->arch = arch;
+    state->version = version;
+    if (table_off) return hipblaslt_no_table(std::move(state), "STRATA_HIPBLASLT_TABLE is off");
 
     bool cwsr_safe = true;
 #if defined(__linux__)
@@ -707,6 +750,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         std::fprintf(stderr, "prefill gemm: %s; using hipBLASEx\n", error.c_str());
         return hipblaslt_no_table(std::move(state), error);
     }
+    state->table_path = path;
     std::fprintf(stderr, "prefill gemm: hipBLASLt table status=%s key=%s\n", load_version == version ? "exact" : "nearest", key.c_str());
     std::fprintf(stderr, "prefill gemm: hipBLASLt tuning enabled (%zu rows, %s, version %d)\n",
                  state->table.rows().size(), arch.c_str(), version);
@@ -736,7 +780,7 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
             hl::RowVerdict resolve(const hl::TuningRow& row) override {
                 const HipLtCachedAlgo r = resolve_hipblaslt_algo(st, row.type, row.t_bucket, row.n, row.k, row.ldy, 0.0f);
                 hl::RowVerdict v;
-                if (r.supported && !r.from_heuristic) {   // from_heuristic: the row's own algorithm was refused and the heuristic stood in
+                if (r.supported && !r.from_heuristic && !r.autotuned) {   // from_heuristic: the row's own algorithm was refused and the heuristic stood in
                     v.outcome = hl::RowOutcome::Applied;
                     v.workspace_bytes = r.workspace_bytes;
                 } else {
@@ -758,7 +802,9 @@ std::unique_ptr<HipLtState> create_hipblaslt_state(void* workspace, size_t works
         std::fprintf(stderr, "prefill gemm: %s resolve_s=%.2f\n",
                      hl::report_line(state->table_file, state->table_version, state->table_report, "pending").c_str(), secs);
         const hl::StrictVerdict sv = hl::decide_strict(sw, state->table_report);
-        if (sv.stop) {
+        if (sv.stop && state->at_sw.on) {
+            state->at_strict_deferred = true;   // T5: the autotune (hipblaslt_autotune_at_init) may cover the rejected rows; it decides after its pass
+        } else if (sv.stop) {
             std::fprintf(stderr, "prefill gemm: %s\n", sv.message.c_str());
             std::exit(1);
         }
@@ -893,8 +939,8 @@ static HipLtCachedAlgo hipblaslt_namekey_algo(HipLtState& state, const strata::p
     return resolved;
 }
 
-HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
-                                       int n, int k, int ldy, float beta) {
+HipLtCachedAlgo resolve_hipblaslt_algo_base(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
+                                            int n, int k, int ldy, float beta) {
     uint32_t beta_bits = 0;
     static_assert(sizeof(beta_bits) == sizeof(beta));
     std::memcpy(&beta_bits, &beta, sizeof(beta));
@@ -981,6 +1027,41 @@ HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipbl
     return state.cache.emplace(key, resolved).first->second;
 }
 
+// T5 (STRATA_HIPBLASLT_AUTOTUNE): the algorithm of a call.  Without autotuned entries (the autotune off, or nothing covered) this IS the base lookup above,
+// unchanged.  With them: a table row that resolved to its own algorithm wins (TABLE rows win); whatever the table did not serve (no row, a rejected row, or
+// the heuristic standing in for one) takes the autotuned algorithm of the nearest T bucket when it is supported at the actual problem within the engine's
+// workspace; else the base result (heuristic / hipBLASEx) stands.  Shapes held back by STRATA_HCD_EXACT are never autotuned, so they are untouched.
+HipLtCachedAlgo resolve_hipblaslt_algo(HipLtState& state, strata::prefill::hipblaslt::InputType type, int t,
+                                       int n, int k, int ldy, float beta) {
+    if (state.autotuned.empty()) return resolve_hipblaslt_algo_base(state, type, t, n, k, ldy, beta);
+    uint32_t beta_bits = 0;
+    std::memcpy(&beta_bits, &beta, sizeof(beta));
+    const HipLtCallKey key{type, t, n, k, ldy, beta_bits};
+    const auto cached = state.cache.find(key);
+    if (cached != state.cache.end()) return cached->second;
+    const HipLtCachedAlgo base = resolve_hipblaslt_algo_base(state, type, t, n, k, ldy, beta);
+    if (base.supported && !base.from_heuristic) return base;
+    const HipLtAutoAlgo* a = state.autotuned.closest(type, n, k, ldy, t);
+    if (a == nullptr) return base;
+    HipLtDescriptors desc;
+    const hipDataType input_type = type == strata::prefill::hipblaslt::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+    if (!desc.init(input_type, t, n, k, ldy)) return base;
+    const float alpha = 1.0f;
+    size_t required_workspace = 0;
+    hipblasLtMatmulAlgo_t algo = a->algo;
+    if (hipblaslt_ext::matmulIsAlgoSupported(state.handle, desc.op, &alpha, desc.a, desc.b, &beta, desc.c, desc.c, algo, required_workspace) !=
+            HIPBLAS_STATUS_SUCCESS ||
+        required_workspace > state.workspace_bytes)
+        return base;
+    HipLtCachedAlgo resolved;
+    resolved.supported = true;
+    resolved.algo = algo;
+    resolved.workspace_bytes = required_workspace;
+    resolved.autotuned = true;
+    state.cache[key] = resolved;
+    return resolved;
+}
+
 // the hipBLASLt solution index the tuning table gives this call (-1: none / unsupported)
 int hipblaslt_solution_for(void* opaque_state, strata::prefill::hipblaslt::InputType type, int64_t t, int64_t n, int64_t k,
                            int64_t ldy, float beta) {
@@ -1038,7 +1119,8 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
     if (status == HIPBLAS_STATUS_SUCCESS) {
         ++state->lt_launches;
         hipblaslt_census_note(*state, type, (int) t, (int) n, (int) k, (int) ldy,
-                              resolved.from_heuristic ? strata::prefill::hipblaslt::Served::Heuristic : strata::prefill::hipblaslt::Served::Table);
+                              resolved.autotuned ? strata::prefill::hipblaslt::Served::Autotuned
+                              : resolved.from_heuristic ? strata::prefill::hipblaslt::Served::Heuristic : strata::prefill::hipblaslt::Served::Table);
         return true;
     }
 
@@ -1135,6 +1217,548 @@ void hipblaslt_warm_at_init(void* opaque_state, void* stream) {
     std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_WARMUP: %d shapes ran, %d failed, %d over the cap, %.2f s (slowest %.2f s: %s N=%d K=%d T=%d)\n",
                  sum.ran, sum.failed, sum.skipped, sum.seconds, sum.slowest_seconds,
                  sum.slowest.type == hl::InputType::bf16 ? "bf16" : "f16", sum.slowest.n, sum.slowest.k, sum.slowest.t);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// hipBLASLt program T5 (STRATA_HIPBLASLT_AUTOTUNE=1, default off; exactness class E1: a timed winner can differ from the table's solution and from
+// hipBLASEx in the last bit).  At engine start, before "ready", the shapes the table does not serve (rejected rows, the SHAPES file, and the built-in
+// seed list where no row serves a shape family) are timed: the heuristic's top-N candidates (heuristic#0 is the incumbent) are gated against hipBLASEx on
+// the same operands and timed with the tuner's `--measure amd` method (clock ramp, rotating operand sets, median, successive halving; the logic is
+// hipblaslt_autotune.hpp / hipblaslt_timing.hpp).  A candidate replaces the incumbent only by more than the margin; else the heuristic result stays.
+// It runs on the engine's own handle and stream, never inside a graph capture and never on a request.  The pure decisions are host-tested; this is the
+// thin adapter (box only).
+namespace hla = strata::prefill::hipblaslt;
+
+__global__ void k_at_fill(uint16_t* p, size_t n, uint32_t seed, int bf16) {
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x) {
+        uint32_t x = (uint32_t) i * 2654435761u ^ (uint32_t) (i >> 32) * 97531u ^ seed;
+        x ^= x >> 15;
+        x *= 2246822519u;
+        x ^= x >> 13;
+        x *= 3266489917u;
+        x ^= x >> 16;
+        const float f = (float) ((int) (x & 0xFFFFu) - 32768) * (1.0f / 32768.0f);   // [-1, 1)
+        p[i] = bf16 ? (uint16_t) (__float_as_uint(f) >> 16) : (uint16_t) __half_as_ushort(__float2half(f));
+    }
+}
+__global__ void k_at_canary(float* p, size_t n, float v) {
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x) p[i] = v;
+}
+// the tuner's k_err / k_pad (tools/hip/tune_hipblaslt.cpp): error of `got` against `ref` over the n x t block, and the writes into the ldy padding
+__global__ void k_at_err(const float* ref, const float* got, int n, int ld, int t, double* part_d2, double* part_r2, float* part_max, int* part_bad) {
+    __shared__ double sd[256], sr[256];
+    __shared__ float sm[256];
+    __shared__ int sb[256];
+    double d2 = 0, r2 = 0;
+    float mx = 0;
+    int bad = 0;
+    const size_t total = (size_t) n * t;
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < total; i += (size_t) gridDim.x * blockDim.x) {
+        const size_t col = i / n, row = i % n;
+        const size_t idx = col * ld + row;
+        const float r = ref[idx], g = got[idx];
+        const float d = g - r;
+        if (!isfinite(r) || !isfinite(g)) {
+            bad = 1;
+            continue;
+        }
+        d2 += (double) d * d;
+        r2 += (double) r * r;
+        mx = fmaxf(mx, fabsf(d));
+    }
+    sd[threadIdx.x] = d2;
+    sr[threadIdx.x] = r2;
+    sm[threadIdx.x] = mx;
+    sb[threadIdx.x] = bad;
+    __syncthreads();
+    for (int s = 128; s > 0; s >>= 1) {
+        if ((int) threadIdx.x < s) {
+            sd[threadIdx.x] += sd[threadIdx.x + s];
+            sr[threadIdx.x] += sr[threadIdx.x + s];
+            sm[threadIdx.x] = fmaxf(sm[threadIdx.x], sm[threadIdx.x + s]);
+            sb[threadIdx.x] |= sb[threadIdx.x + s];
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) {
+        part_d2[blockIdx.x] = sd[0];
+        part_r2[blockIdx.x] = sr[0];
+        part_max[blockIdx.x] = sm[0];
+        part_bad[blockIdx.x] = sb[0];
+    }
+}
+__global__ void k_at_pad(const float* y, int n, int ld, int t, float canary, unsigned long long* cnt) {
+    const size_t w = (size_t) (ld - n), total = w * t;
+    unsigned long long local = 0;
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < total; i += (size_t) gridDim.x * blockDim.x) {
+        const size_t col = i / w, row = (size_t) n + i % w;
+        if (y[col * ld + row] != canary) ++local;
+    }
+    if (local) atomicAdd(cnt, local);
+}
+
+struct LtAutotuneBackend final : hla::AutotuneBackend {
+    static constexpr int kBlocks = 1024;
+    static constexpr float kCanary = 123456.25f;
+    HipLtState& st;
+    hipStream_t stream;
+    cublasHandle_t blas;
+    char* arena;
+    size_t arena_bytes;
+    hla::AutoShape cur;
+    std::unique_ptr<HipLtDescriptors> desc;
+    std::vector<hipblasLtMatmulAlgo_t> algos;   // parallel to the candidate list handed out by candidates()
+    std::vector<const uint16_t*> w, x;
+    float* ref = nullptr;
+    float* dy = nullptr;
+    int nrot = 1;
+    double* d2 = nullptr;
+    double* r2 = nullptr;
+    float* mx = nullptr;
+    int* bad = nullptr;
+    unsigned long long* pad = nullptr;
+    hipEvent_t e0 = nullptr, e1 = nullptr;
+    bool ready = false;
+    const float alpha = 1.0f, beta = 0.0f;
+
+    LtAutotuneBackend(HipLtState& s, hipStream_t str, cublasHandle_t b, char* a, size_t bytes)
+        : st(s), stream(str), blas(b), arena(a), arena_bytes(bytes) {
+        ready = hipMalloc((void**) &d2, kBlocks * sizeof(double)) == hipSuccess && hipMalloc((void**) &r2, kBlocks * sizeof(double)) == hipSuccess &&
+                hipMalloc((void**) &mx, kBlocks * sizeof(float)) == hipSuccess && hipMalloc((void**) &bad, kBlocks * sizeof(int)) == hipSuccess &&
+                hipMalloc((void**) &pad, sizeof(unsigned long long)) == hipSuccess && hipEventCreate(&e0) == hipSuccess && hipEventCreate(&e1) == hipSuccess;
+    }
+    ~LtAutotuneBackend() override {
+        (void) hipFree(d2);
+        (void) hipFree(r2);
+        (void) hipFree(mx);
+        (void) hipFree(bad);
+        (void) hipFree(pad);
+        if (e0) (void) hipEventDestroy(e0);
+        if (e1) (void) hipEventDestroy(e1);
+    }
+
+    bool candidates(const hla::AutoShape& s, int top_n, std::vector<hla::AutoCand>& out, std::string& err) override {
+        cur = s;
+        algos.clear();
+        desc = std::make_unique<HipLtDescriptors>();
+        const hipDataType it = s.type == hla::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+        if (!desc->init(it, s.t, s.n, s.k, s.ldy)) {
+            err = "descriptor creation failed";
+            return false;
+        }
+        hipblasLtMatmulPreference_t pref = nullptr;
+        if (hipblasLtMatmulPreferenceCreate(&pref) != HIPBLAS_STATUS_SUCCESS) {
+            err = "preference creation failed";
+            return false;
+        }
+        const uint64_t max_ws = st.workspace_bytes;
+        (void) hipblasLtMatmulPreferenceSetAttribute(pref, HIPBLASLT_MATMUL_PREF_MAX_WORKSPACE_BYTES, &max_ws, sizeof(max_ws));
+        std::vector<hipblasLtMatmulHeuristicResult_t> hs((size_t) std::max(1, top_n));
+        int found = 0;
+        const hipblasStatus_t status =
+            hipblasLtMatmulAlgoGetHeuristic(st.handle, desc->op, desc->a, desc->b, desc->c, desc->c, pref, top_n, hs.data(), &found);
+        (void) hipblasLtMatmulPreferenceDestroy(pref);
+        if (status != HIPBLAS_STATUS_SUCCESS) {
+            err = "hipblasLtMatmulAlgoGetHeuristic status " + std::to_string((int) status);
+            return false;
+        }
+        std::vector<hla::RawCand> raw;
+        for (int i = 0; i < found && i < top_n; ++i) {
+            hla::RawCand r;
+            r.c.heur_index = i;
+            r.state_ok = hs[(size_t) i].state == HIPBLAS_STATUS_SUCCESS;
+            r.c.workspace = hs[(size_t) i].workspaceSize;
+            if (r.state_ok) {
+                hipblasLtMatmulAlgo_t algo = hs[(size_t) i].algo;
+                size_t req = 0;
+                r.supported = hipblaslt_ext::matmulIsAlgoSupported(st.handle, desc->op, &alpha, desc->a, desc->b, &beta, desc->c, desc->c, algo, req) ==
+                              HIPBLAS_STATUS_SUCCESS;
+                r.c.solution_id = hipblaslt_ext::getIndexFromAlgo(algo);
+                r.c.name = hipblaslt_ext::getSolutionNameFromAlgo(st.handle, algo);
+                r.c.sol_hash = hla::fnv1a64(r.c.name);
+                r.c.kern_hash = hla::fnv1a64(hipblaslt_ext::getKernelNameFromAlgo(st.handle, algo));
+            }
+            raw.push_back(std::move(r));
+        }
+        out = hla::filter_candidates(raw, st.workspace_bytes, st.at_sw.splitk);
+        for (const auto& c : out) algos.push_back(hs[(size_t) c.heur_index].algo);
+        return true;
+    }
+
+    bool run_lt(size_t i, int r, float* out) {
+        return hipblasLtMatmul(st.handle, desc->op, &alpha, w[(size_t) r], desc->a, x[(size_t) r], desc->b, &beta, out, desc->c, out, desc->c, &algos[i],
+                               st.workspace, st.workspace_bytes, stream) == HIPBLAS_STATUS_SUCCESS;
+    }
+    bool run_ref(int r, float* out) {
+        const auto dt = cur.type == hla::InputType::bf16 ? CUDA_R_16BF : CUDA_R_16F;
+        return cublasGemmEx(blas, CUBLAS_OP_T, CUBLAS_OP_N, cur.n, cur.t, cur.k, &alpha, w[(size_t) r], dt, cur.k, x[(size_t) r], dt, cur.k, &beta, out,
+                            CUDA_R_32F, cur.ldy, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT) == CUBLAS_STATUS_SUCCESS;
+    }
+    void canary(float* p) {
+        k_at_canary<<<2048, 256, 0, stream>>>(p, (size_t) cur.ldy * (size_t) cur.t, kCanary);
+    }
+
+    bool begin(const hla::AutoShape& s, std::string& why) override {
+        cur = s;
+        if (!ready) {
+            why = "scratch buffers could not be created";
+            return false;
+        }
+        const uint64_t setb = s.set_bytes(), outb = s.out_bytes();
+        if (setb + outb > arena_bytes) {
+            why = "needs " + std::to_string((setb + outb) >> 20) + " MiB of scratch, " + std::to_string(arena_bytes >> 20) + " MiB available (STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB)";
+            return false;
+        }
+        // rotating operand sets (cache / clock rotation): about 128 MiB of operands, at most 4 sets, as many as the scratch holds
+        nrot = tune_logic::rotation_sets((size_t) setb, (size_t) (128ull << 20), 4, (size_t) outb, (size_t) (arena_bytes + arena_bytes / 9));
+        while (nrot > 1 && (uint64_t) nrot * setb + outb > arena_bytes) --nrot;
+        w.assign((size_t) nrot, nullptr);
+        x.assign((size_t) nrot, nullptr);
+        size_t off = 0;
+        const size_t wb = (size_t) hla::AutoShape::up256(2ull * (uint64_t) s.n * (uint64_t) s.k), xb = (size_t) hla::AutoShape::up256(2ull * (uint64_t) s.t * (uint64_t) s.k);
+        for (int r = 0; r < nrot; ++r) {
+            w[(size_t) r] = (const uint16_t*) (arena + off);
+            off += wb;
+            x[(size_t) r] = (const uint16_t*) (arena + off);
+            off += xb;
+        }
+        const size_t yb = (size_t) hla::AutoShape::up256(4ull * (uint64_t) s.ldy * (uint64_t) s.t);
+        ref = (float*) (arena + off);
+        dy = (float*) (arena + off + yb);
+        const uint32_t seed = 0x5A17C3u + (uint32_t) s.n * 31u + (uint32_t) s.k * 17u + (uint32_t) s.t + (s.type == hla::InputType::bf16 ? 0xB16u : 0xF16u);
+        const int bf = s.type == hla::InputType::bf16 ? 1 : 0;
+        k_at_fill<<<2048, 256, 0, stream>>>((uint16_t*) w[0], (size_t) s.n * (size_t) s.k, seed, bf);
+        k_at_fill<<<2048, 256, 0, stream>>>((uint16_t*) x[0], (size_t) s.t * (size_t) s.k, seed ^ 0x9E3779B9u, bf);
+        for (int r = 1; r < nrot; ++r) {
+            (void) hipMemcpyAsync((void*) w[(size_t) r], w[0], (size_t) 2 * s.n * s.k, hipMemcpyDeviceToDevice, stream);
+            (void) hipMemcpyAsync((void*) x[(size_t) r], x[0], (size_t) 2 * s.t * s.k, hipMemcpyDeviceToDevice, stream);
+        }
+        canary(ref);
+        if (!run_ref(0, ref)) {
+            (void) hipStreamSynchronize(stream);
+            why = "the reference hipblasGemmEx failed";
+            return false;
+        }
+        if (hipStreamSynchronize(stream) != hipSuccess || hipGetLastError() != hipSuccess) {
+            why = "the operand or reference kernels failed";
+            return false;
+        }
+        return true;
+    }
+
+    hla::AutoErr measure() {
+        hla::AutoErr e;
+        e.launched = true;
+        unsigned long long padn = 0;
+        if (cur.ldy > cur.n) {
+            (void) hipMemsetAsync(pad, 0, sizeof(unsigned long long), stream);
+            k_at_pad<<<1024, 256, 0, stream>>>(dy, cur.n, cur.ldy, cur.t, kCanary, pad);
+            (void) hipMemcpyAsync(&padn, pad, sizeof(padn), hipMemcpyDeviceToHost, stream);
+            (void) hipStreamSynchronize(stream);
+        }
+        k_at_err<<<kBlocks, 256, 0, stream>>>(ref, dy, cur.n, cur.ldy, cur.t, d2, r2, mx, bad);
+        std::vector<double> h1(kBlocks), h2(kBlocks);
+        std::vector<float> h3(kBlocks);
+        std::vector<int> h4(kBlocks);
+        (void) hipMemcpyAsync(h1.data(), d2, kBlocks * sizeof(double), hipMemcpyDeviceToHost, stream);
+        (void) hipMemcpyAsync(h2.data(), r2, kBlocks * sizeof(double), hipMemcpyDeviceToHost, stream);
+        (void) hipMemcpyAsync(h3.data(), mx, kBlocks * sizeof(float), hipMemcpyDeviceToHost, stream);
+        (void) hipMemcpyAsync(h4.data(), bad, kBlocks * sizeof(int), hipMemcpyDeviceToHost, stream);
+        (void) hipStreamSynchronize(stream);
+        double sd = 0, sr = 0;
+        float m = 0;
+        int b = 0;
+        for (int i = 0; i < kBlocks; ++i) {
+            sd += h1[(size_t) i];
+            sr += h2[(size_t) i];
+            m = std::max(m, h3[(size_t) i]);
+            b |= h4[(size_t) i];
+        }
+        e.padding_writes = (size_t) padn;
+        if (b) {
+            e.finite = false;
+            e.rel_l2 = e.max_abs = std::numeric_limits<double>::infinity();
+            return e;
+        }
+        e.rel_l2 = std::sqrt(sd / std::max(sr, 1e-300));
+        e.max_abs = (double) m;
+        return e;
+    }
+
+    hla::AutoErr check(size_t i) override {
+        canary(dy);
+        if (!run_lt(i, 0, dy)) {
+            (void) hipStreamSynchronize(stream);
+            return hla::AutoErr{};   // launched = false
+        }
+        if (hipStreamSynchronize(stream) != hipSuccess) return hla::AutoErr{};
+        return measure();
+    }
+
+    void ramp(double seconds) override {
+        const auto t0 = std::chrono::steady_clock::now();
+        while (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < seconds) {
+            for (int i = 0; i < 4; ++i) (void) run_ref(i % nrot, dy);
+            (void) hipStreamSynchronize(stream);
+        }
+    }
+
+    double batch(int entry, int iters) override {
+        (void) hipEventRecord(e0, stream);
+        bool good = true;
+        for (int i = 0; i < iters; ++i) good = (entry < 0 ? run_ref(i % nrot, dy) : run_lt((size_t) entry, i % nrot, dy)) && good;
+        (void) hipEventRecord(e1, stream);
+        (void) hipEventSynchronize(e1);
+        float ms = 0;
+        (void) hipEventElapsedTime(&ms, e0, e1);
+        return good ? (double) ms / iters : -1.0;
+    }
+
+    void end() override { (void) hipStreamSynchronize(stream); }
+};
+
+// A cache row's solution as an algorithm of this build, checked at the row's own shape: the catalog entry with the row's solution-name hash (index
+// first, then name, hipblaslt_names.hpp resolve_by_name), loadable, supported, within the engine workspace.
+static bool hipblaslt_autotune_cached_algo(HipLtState& st, const hla::CacheRow& row, const HipLtCatalog& cat, hipblasLtMatmulAlgo_t& out_algo,
+                                           size_t& out_ws, std::string& why) {
+    HipLtDescriptors desc;
+    const hipDataType it = row.shape.type == hla::InputType::bf16 ? HIP_R_16BF : HIP_R_16F;
+    if (!desc.init(it, row.shape.t, row.shape.n, row.shape.k, row.shape.ldy)) {
+        why = "descriptor creation failed";
+        return false;
+    }
+    const float alpha = 1.0f, beta = 0.0f;
+    hipblasLtMatmulAlgo_t chosen{};
+    size_t chosen_ws = 0;
+    const auto usable = [&](const hla::AlgoInfo& a, std::string& w) {
+        std::vector<int> ids{a.index};
+        std::vector<hipblasLtMatmulHeuristicResult_t> cand;
+        if (hipblaslt_ext::getAlgosFromIndex(st.handle, ids, cand) != HIPBLAS_STATUS_SUCCESS || cand.empty() || cand.front().state != HIPBLAS_STATUS_SUCCESS ||
+            hipblaslt_ext::getIndexFromAlgo(cand.front().algo) != a.index) {
+            w = "index " + std::to_string(a.index) + " cannot be loaded";
+            return false;
+        }
+        auto algo = cand.front().algo;
+        if (hla::fnv1a64(hipblaslt_ext::getSolutionNameFromAlgo(st.handle, algo)) != a.sol_hash) {
+            w = "index " + std::to_string(a.index) + " loads another solution than the catalog lists";
+            return false;
+        }
+        size_t req = 0;
+        if (hipblaslt_ext::matmulIsAlgoSupported(st.handle, desc.op, &alpha, desc.a, desc.b, &beta, desc.c, desc.c, algo, req) != HIPBLAS_STATUS_SUCCESS) {
+            w = "rejects the shape";
+            return false;
+        }
+        if (req > st.workspace_bytes) {
+            w = "needs more workspace than the engine has";
+            return false;
+        }
+        chosen = algo;
+        chosen_ws = req;
+        return true;
+    };
+    hla::NameKeyRow nr;
+    nr.solution_id = row.solution_id;
+    nr.sol_hash = row.sol_hash;
+    nr.kern_hash = row.kern_hash;
+    const hla::NameResolution res = hla::resolve_by_name(nr, cat.info, cat.hash, usable);
+    if (res.kind != hla::ResolveKind::ByIndex && res.kind != hla::ResolveKind::ByName) {
+        why = res.reason;
+        return false;
+    }
+    out_algo = chosen;
+    out_ws = chosen_ws;
+    return true;
+}
+
+// The pass.  Returns how many rejected table rows the autotune covers (the T3 STRICT rule reads it).
+static size_t hipblaslt_autotune_run(HipLtState& st, void* stream, void* blas) {
+    const hla::AutotuneSwitches& sw = st.at_sw;
+    const hla::EnvGetter env = hla::process_env();
+    const auto t_start = std::chrono::steady_clock::now();
+    if (stream != nullptr) {
+        hipStreamCaptureStatus cs = hipStreamCaptureStatusNone;
+        if (hipStreamIsCapturing((hipStream_t) stream, &cs) == hipSuccess && cs != hipStreamCaptureStatusNone) {
+            std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: the stream is inside a graph capture: not timing (the autotune never runs inside a capture)\n");
+            return 0;
+        }
+    }
+    // the table rows that did not resolve to their own algorithm (the same lookup a prompt GEMM does; cached by WARM / REPORT already)
+    std::vector<hla::AutoShape> rejected;
+    for (const auto& row : st.table.rows()) {
+        const HipLtCachedAlgo r = resolve_hipblaslt_algo(st, row.type, row.t_bucket, row.n, row.k, row.ldy, 0.0f);
+        if (r.supported && !r.from_heuristic && !r.autotuned && r.workspace_bytes <= st.workspace_bytes) continue;
+        hla::AutoShape s;
+        s.type = row.type;
+        s.n = row.n;
+        s.k = row.k;
+        s.ldy = row.ldy;
+        s.t = row.t_bucket;
+        rejected.push_back(s);
+    }
+    std::vector<hla::AutoShape> file_shapes;
+    if (!sw.shapes_file.empty()) {
+        std::ifstream in(sw.shapes_file);
+        if (!in) {
+            std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: cannot open STRATA_HIPBLASLT_AUTOTUNE_SHAPES=%s; using the rejected rows and the built-in list\n",
+                         sw.shapes_file.c_str());
+        } else {
+            std::ostringstream os;
+            os << in.rdbuf();
+            std::vector<std::string> errs;
+            file_shapes = hla::parse_shape_lines(os.str(), errs);
+            for (const auto& e : errs) std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE_SHAPES: %s\n", e.c_str());
+        }
+    }
+    size_t free_b = 0, total_b = 0;
+    if (hipMemGetInfo(&free_b, &total_b) != hipSuccess) {
+        (void) hipGetLastError();
+        free_b = 0;
+    }
+    const uint64_t arena_cap = std::min<uint64_t>(sw.max_bytes, (uint64_t) free_b / 2);
+    const char* hcd = std::getenv("STRATA_HCD_EXACT");   // as prefill.cpp reads it: a leading '1'
+    const bool hcd_on = hcd != nullptr && hcd[0] == '1';
+    const hla::AutotunePlan plan = hla::plan_shapes(
+        rejected, hla::builtin_seed_shapes(), file_shapes,
+        [&](hla::InputType t, int n, int k, int ldy) { return st.table.closest(t, n, k, ldy, 1) != nullptr; }, hcd_on, arena_cap);
+    hla::AutotuneSummary sum;
+    sum.skipped_memory = plan.skipped_memory.size();
+    sum.pinned = plan.pinned.size();
+    sum.budget_s = sw.budget_s;
+    std::fprintf(stderr,
+                 "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: on (E1, may differ from the table in the last bit): %zu table rows rejected, %zu shapes planned "
+                 "(%zu over the %llu MiB scratch cap, %zu pinned by STRATA_HCD_EXACT), N=%d budget=%.0f s margin=%.2f%% splitk=%d\n",
+                 rejected.size(), plan.shapes.size(), plan.skipped_memory.size(), (unsigned long long) (arena_cap >> 20), plan.pinned.size(), sw.top_n,
+                 sw.budget_s, sw.margin_pct, sw.splitk ? 1 : 0);
+    for (const auto& s : plan.skipped_memory)
+        std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: skipped %s: needs %llu MiB of scratch (raise STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB)\n",
+                     hla::shape_text(s).c_str(), (unsigned long long) (s.min_bytes() >> 20));
+
+    if (plan.shapes.empty()) {   // nothing to time or read: no catalog is built, no scratch is allocated
+        sum.rejected_rows = rejected.size();
+        sum.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+        st.at_summary = sum;
+        st.at_ran = true;
+        std::fprintf(stderr, "prefill gemm: %s\n", hla::autotune_summary_line(sum).c_str());
+        return 0;
+    }
+    const HipLtCatalog& cat_bf = hipblaslt_catalog(st, hla::InputType::bf16);
+    const HipLtCatalog& cat_f16 = hipblaslt_catalog(st, hla::InputType::f16);
+
+    // the cache file of this build
+    hla::CacheKey key;
+    key.arch = st.arch;
+    key.version = st.version;
+    key.cat_bf16 = cat_bf.hash;
+    key.cat_f16 = cat_f16.hash;
+    key.splitk = sw.splitk;
+    hla::AutotuneConfig cfg;
+    cfg.top_n = sw.top_n;
+    cfg.budget_s = sw.budget_s;
+    cfg.margin_pct = sw.margin_pct;
+    const std::string cache_dir = (cat_bf.info.empty() && cat_f16.info.empty()) ? std::string() : hla::autotune_cache_dir(sw, env);
+    const std::string cache_path = cache_dir.empty() ? std::string() : cache_dir + "/" + hla::autotune_cache_file_name(key);
+    std::vector<hla::CacheRow> old_rows;
+    if (!cache_path.empty()) {
+        std::ifstream in(cache_path, std::ios::binary);
+        if (in) {
+            std::ostringstream os;
+            os << in.rdbuf();
+            std::string why;
+            if (hla::parse_cache(os.str(), key, old_rows, why)) {
+                sum.cache_read = true;
+                std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: cache file %s: %zu rows\n", cache_path.c_str(), old_rows.size());
+            } else {
+                old_rows.clear();
+                std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: refusing cache file %s: %s; timing again (the file is not read or deleted)\n",
+                             cache_path.c_str(), why.c_str());
+            }
+        }
+    }
+    std::vector<hla::AutoResult> all_results;
+    std::vector<hla::AutoShape> to_time;
+    for (const auto& s : plan.shapes) {
+        const hla::CacheRow* hit = nullptr;
+        for (const auto& r : old_rows)
+            if (r.shape == s) hit = &r;
+        hipblasLtMatmulAlgo_t algo{};
+        size_t ws = 0;
+        std::string why;
+        if (hit != nullptr && hipblaslt_autotune_cached_algo(st, *hit, hit->shape.type == hla::InputType::bf16 ? cat_bf : cat_f16, algo, ws, why)) {
+            st.autotuned.put(s, HipLtAutoAlgo{algo, ws});
+            hla::AutoResult r;
+            r.shape = s;
+            r.outcome = hla::AutoOutcome::Cached;
+            r.chosen.solution_id = hit->solution_id;
+            r.chosen.sol_hash = hit->sol_hash;
+            r.chosen.workspace = ws;
+            r.ms = hit->ms;
+            r.ms_heur = hit->ms_heur;
+            r.ms_blas = hit->ms_blas;
+            ++sum.cached;
+            std::fprintf(stderr, "prefill gemm: %s\n", hla::autotune_decision_line(r, hit->kept ? "cached, heuristic kept" : "cached").c_str());
+            all_results.push_back(r);
+        } else {
+            if (hit != nullptr) std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: cache row for %s not usable (%s): timing it again\n", hla::shape_text(s).c_str(), why.c_str());
+            to_time.push_back(s);
+        }
+    }
+
+    if (!to_time.empty()) {
+        uint64_t need = 0;
+        for (const auto& s : to_time) need = std::max<uint64_t>(need, std::min<uint64_t>(arena_cap, s.min_bytes() + 3ull * s.set_bytes()));
+        void* arena = nullptr;
+        if (hipMalloc(&arena, (size_t) need) != hipSuccess) {
+            (void) hipGetLastError();
+            std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: cannot allocate %llu MiB of scratch; not timing\n", (unsigned long long) (need >> 20));
+        } else {
+            LtAutotuneBackend backend(st, (hipStream_t) stream, (cublasHandle_t) blas, (char*) arena, (size_t) need);
+            const auto clock_now = [t_start] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count(); };
+            const hla::AutotuneRun run = hla::run_autotune(to_time, backend, cfg, clock_now, [&](const hla::AutoResult& r) {
+                if (hla::autotune_covers(r.outcome) && r.cand >= 0 && (size_t) r.cand < backend.algos.size())
+                    st.autotuned.put(r.shape, HipLtAutoAlgo{backend.algos[(size_t) r.cand], (size_t) r.chosen.workspace});
+                std::fprintf(stderr, "prefill gemm: %s\n", hla::autotune_decision_line(r, hla::autotune_outcome_name(r.outcome)).c_str());
+            });
+            (void) hipStreamSynchronize((hipStream_t) stream);
+            for (const auto& r : run.results) {
+                hla::tally(sum, r);
+                all_results.push_back(r);
+            }
+            // the cache file: this run's rows merged over the old ones; never a table, written through a temp file
+            const auto fresh = hla::cache_rows_from(run.results);
+            if (!cache_path.empty() && !fresh.empty()) {
+                std::string err;
+                if (hla::write_cache_file(cache_path, hla::format_cache(key, cfg, hla::merge_cache_rows(old_rows, fresh)), st.table_path, err)) {
+                    sum.cache_written = true;
+                    std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: cache file written: %s (%zu new rows)\n", cache_path.c_str(), fresh.size());
+                } else {
+                    std::fprintf(stderr, "prefill gemm: STRATA_HIPBLASLT_AUTOTUNE: cache file not written: %s\n", err.c_str());
+                }
+            }
+        }
+        (void) hipFree(arena);
+    }
+    sum.planned = (int) plan.shapes.size();
+    sum.rejected_rows = rejected.size();
+    sum.covered_rows = hla::count_covered_rows(rejected, all_results);
+    sum.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+    st.at_summary = sum;
+    st.at_ran = true;
+    st.cache.clear();   // the algorithm memo: lookups now see the autotuned entries (table rows still win, see resolve_hipblaslt_algo)
+    std::fprintf(stderr, "prefill gemm: %s\n", hla::autotune_summary_line(sum).c_str());
+    return sum.covered_rows;
+}
+
+void hipblaslt_autotune_at_init(void* opaque_state, void* stream, void* blas) {
+    auto* st = static_cast<HipLtState*>(opaque_state);
+    if (!st || !st->at_sw.on) return;
+    const size_t covered = hipblaslt_autotune_run(*st, stream, blas);
+    if (st->at_strict_deferred) {   // T3: STRICT=2 / MIN_APPLIED were held back for the autotune to cover rejected rows
+        const hla::StrictVerdict sv = hla::decide_strict_autotune(st->sw, st->table_report, covered);
+        if (sv.stop) {
+            std::fprintf(stderr, "prefill gemm: %s\n", sv.message.c_str());
+            std::exit(1);
+        }
+    }
 }
 #endif
 
@@ -1392,6 +2016,7 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws_bytes).release();
     hipblaslt_warm_at_init(hipblaslt_state_, stream);
+    hipblaslt_autotune_at_init(hipblaslt_state_, stream, handle_);   // T5, default off
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
@@ -1473,6 +2098,7 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws).release();
     hipblaslt_warm_at_init(hipblaslt_state_, stream);
+    hipblaslt_autotune_at_init(hipblaslt_state_, stream, handle_);   // T5, default off
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();

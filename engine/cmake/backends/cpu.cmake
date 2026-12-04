@@ -74,6 +74,9 @@ if(STRATA_BUILD_TESTS)
   add_executable(hipblaslt_names_test src/prefill/hipblaslt_names_test.cpp)   # hipBLASLt program T2: name hash, catalog fingerprint, resolve_by_name
   target_include_directories(hipblaslt_names_test PRIVATE include src/prefill)
   add_test(NAME hipblaslt_names_test COMMAND hipblaslt_names_test)
+  add_executable(hipblaslt_autotune_test src/prefill/hipblaslt_autotune_test.cpp)   # hipBLASLt program T5: startup autotune logic (fake library), cache file, timing helpers
+  target_include_directories(hipblaslt_autotune_test PRIVATE include src/prefill)
+  add_test(NAME hipblaslt_autotune_test COMMAND hipblaslt_autotune_test)
   add_executable(adapt_async_default_test src/core/adapt_async_default_test.cpp)
   target_include_directories(adapt_async_default_test PRIVATE include)
   add_test(NAME adapt_async_default_test COMMAND adapt_async_default_test)
