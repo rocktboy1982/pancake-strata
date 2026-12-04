@@ -518,6 +518,21 @@ private:
     int64_t dg_calls_ = 0, dg_batches_ = 0, dg_phases_ = 0, dg_experts_ = 0, dg_entries_ = 0;
     int64_t dg_run_ns_ = 0, dg_wp_before_ns_ = 0, dg_phase_ns_ = 0, dg_wp_after_ns_ = 0, dg_quant_ns_ = 0;
     void diag_pool_print(const char* why);
+    // STRATA_POOL_IDLE_LOG=1 (default off): per request, the CPU wall time of the layer calls against the threads' summed busy time
+    // (the DiagW counters above, so it also switches them on).  A request ends where the next call starts 1 s or more after the last
+    // ended, or at the pool's destruction; the line is printed then.  `by experts` rows: calls with 1, 2, 3, 4, 5-6, 7-8, 9+ experts.
+    struct IdleReq {
+        static constexpr int kBuckets = 7;
+        int64_t calls = 0, wall_ns = 0, busy_ns = 0, wake_ns = 0, dep_batches = 0, two_phase_batches = 0, experts = 0;
+        int64_t b_calls[kBuckets] = {}, b_wall_ns[kBuckets] = {}, b_busy_ns[kBuckets] = {};
+        int64_t last_end_ns = 0;
+    };
+    IdleReq idle_;
+    int64_t idle_requests_ = 0;
+    int64_t dg_busy_sum() const;                 // the threads' busy ns so far (workers and the host)
+    int64_t dg_wake_sum() const;
+    void idle_log_call_end(int64_t t0_ns, int64_t t_end_ns, int64_t busy0, int64_t wake0, int n_experts, int64_t dep_b, int64_t two_b);
+    void idle_log_flush(const char* why);
     bool numa_phase() const { return numa_n_ > 0 && (mode_ == 5 || mode_ == 6); }
     /// The claim of `claim()` on slice `slice`'s head: `base + i`, or -1.
     int claim_slice(uint32_t epoch, int slice);

@@ -5,6 +5,7 @@
 #include "strata/kernels/cpu/expert_layout.hpp"
 #include "strata/kernels/cpu/numa_pool.hpp"
 #include "strata/kernels/cpu/pool_spin.hpp"
+#include "strata/kernels/cpu/pool_topo.hpp"
 #include "strata/kernels/cpu/cgroup_cpu.hpp"
 #include "strata/kernels/cpu/kq_avx2.hpp"
 
@@ -72,6 +73,24 @@ void dump_thread_stacks(std::vector<std::thread>& threads) {
 #else
 void dump_thread_stacks(std::vector<std::thread>&) {}
 #endif
+// STRATA_CPU_PIN_TOPO=1 (default off, pool_topo.hpp): the worker order by (L3, package, core) on a Linux CPU that is not hybrid.
+// The plan of the last detection is kept for the counter line; the proof line is said once.
+std::mutex g_topo_mu;
+TopoPlan g_topo_plan;
+bool g_topo_on = false;
+bool topo_pin_requested() {
+    static const bool on = topo_pin_switch(std::getenv("STRATA_CPU_PIN_TOPO"));
+    return on;
+}
+void topo_pin_note(const std::string& line, const TopoPlan* plan) {
+    static std::atomic<bool> told{false};
+    {
+        std::lock_guard<std::mutex> lk(g_topo_mu);
+        g_topo_on = plan != nullptr;
+        if (plan != nullptr) g_topo_plan = *plan;
+    }
+    if (!told.exchange(true)) std::fprintf(stderr, "%s\n", line.c_str());
+}
 // STRATA_POOL_UMWAIT=<TSC cycles> (experimental, x86 WAITPKG only): a parked worker waits with UMONITOR/UMWAIT on the
 // epoch's cache line instead of spinning on _mm_pause.  It wakes when the host publishes (a write to that line) or
 // after the cycles, in the light C0.1 state; on a laptop the CPU then gives back the power the spin took, which the
@@ -347,6 +366,8 @@ int planned_host_core(PoolAffinity affinity) { return detect_cpu_topology(true, 
 static CpuTopology detect_cpu_topology_impl(bool skip_first, PoolAffinity affinity) {
     CpuTopology topo;
 #if defined(_WIN32)
+    if (topo_pin_requested())
+        topo_pin_note("strata cpu pool: STRATA_CPU_PIN_TOPO=1: Linux sysfs only, no effect on Windows; the pool keeps its own placement", nullptr);
     // Ask the OS rather than assuming a layout.  `hardware_concurrency()` returns LOGICAL processors, and on
     // every SMT machine half of them are siblings - pinning one worker to each of the first N would put two
     // workers on each physical core and halve the bandwidth the expert kernel is bound by.
@@ -609,9 +630,23 @@ static CpuTopology detect_cpu_topology_impl(bool skip_first, PoolAffinity affini
                              [&](const CoreLinux& x, const CoreLinux& y) {
                                  return is_e(x) != is_e(y) ? !is_e(x) : x.cap > y.cap;
                              });
-        for (const auto& cl : all_cpus) {
-            if (!cl.is_sibling) topo.worker_cores.push_back(cl.cpu);
+        bool topo_done = false;
+        if (topo_pin_requested()) {
+            if (topo.is_hybrid) {
+                topo_pin_note("strata cpu pool: STRATA_CPU_PIN_TOPO=1: hybrid CPU, the P-core order stays; the pool keeps its own placement", nullptr);
+            } else {
+                const TopoPlan plan = topo_plan_sysfs("/sys/devices/system/cpu", allowed);
+                topo_pin_note(topo_proof_line(plan), plan.cpus.empty() ? nullptr : &plan);
+                if (!plan.cpus.empty()) {
+                    topo.worker_cores = plan.cpus;
+                    topo_done = true;
+                }
+            }
         }
+        if (!topo_done)
+            for (const auto& cl : all_cpus) {
+                if (!cl.is_sibling) topo.worker_cores.push_back(cl.cpu);
+            }
         if (skip_first && !topo.worker_cores.empty()) {
             topo.host_core = topo.worker_cores.front();
             topo.worker_cores.erase(topo.worker_cores.begin());
@@ -787,10 +822,21 @@ int64_t now_ns() {
         .count();
 }
 // STRATA_DIAG_POOL=1: time the parts of run_split_multi_native (measuring build only)
-bool diag_pool_on() {
+bool diag_pool_prints() {
     static const bool on = [] { const char* v = std::getenv("STRATA_DIAG_POOL"); return v != nullptr && v[0] == '1'; }();
     return on;
 }
+// STRATA_POOL_IDLE_LOG=1: the same accounting, summed per request (idle_log_call_end)
+bool idle_log_on() {
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_POOL_IDLE_LOG");
+        const bool o = v != nullptr && v[0] == '1' && v[1] == '\0';
+        if (o) std::fprintf(stderr, "strata cpu pool: STRATA_POOL_IDLE_LOG=1: per request, the layer calls' CPU wall time against the threads' busy time is printed (a request ends at a 1 s gap)\n");
+        return o;
+    }();
+    return on;
+}
+bool diag_pool_on() { return diag_pool_prints() || idle_log_on(); }
 // CBA: one plain global, written by the constructor and destructor of the pool that owns it; fine while pools are
 // built and destroyed on one thread (generate's measure pools, then the main one), an atomic owner if that changes.
 NumaSplitPlan g_numa_plan;
@@ -819,6 +865,10 @@ void ExpertPool::diag(std::FILE* f) const {
                     "%u sleeping; mode %d\n", epoch_.load(), batch, claimed, total, done, parked_count(), n_,
                  sleepers_.load(), mode_);
     if (numa_n_ > 0) std::fprintf(f, "  expert pool NUMA slices:%s\n", numa_counters().c_str());
+    {   // STRATA_CPU_PIN_TOPO counter line (nothing when the switch is off)
+        std::lock_guard<std::mutex> lk(g_topo_mu);
+        if (g_topo_on) std::fprintf(f, "%s\n", topo_counter_line(g_topo_plan, topo_.worker_cores, n_).c_str());
+    }
     std::fprintf(f, "  expert pool threads:");
     for (int i = 0; i < n_; ++i) {
         const int32_t s = wstate_[(size_t) i].load();
@@ -1095,6 +1145,13 @@ std::string ExpertPool::placement_line() const {
     std::vector<int> on(topo_.worker_cores.begin(), topo_.worker_cores.begin() + (std::min)((size_t) n_, topo_.worker_cores.size()));
     std::string s = describe_worker_placement(on, topo_.host_core, layout_, explicit_cores_);
     if ((int) on.size() < n_) s += " (" + std::to_string(n_ - (int) on.size()) + " more workers run unpinned)";
+    {   // STRATA_CPU_PIN_TOPO: the startup counter, the workers per L3 group of the worker list
+        std::lock_guard<std::mutex> lk(g_topo_mu);
+        if (g_topo_on) {
+            std::string t = topo_counter_line(g_topo_plan, topo_.worker_cores, n_);
+            s += "; " + t.substr(t.find_first_not_of(' '));
+        }
+    }
     return s;
 }
 
@@ -1122,7 +1179,8 @@ ExpertPool::~ExpertPool() {
         ExpertPool* me = this;
         g_preread_pool.compare_exchange_strong(me, nullptr);
     }
-    if (diag_pool_on() && dg_calls_ > 0) diag_pool_print("end");
+    if (diag_pool_prints() && dg_calls_ > 0) diag_pool_print("end");
+    if (idle_log_on()) idle_log_flush("end");
     const ExpertPool* self = this;
     g_diag_pool.compare_exchange_strong(self, nullptr);
     if (g_numa_owner == this) {
@@ -1716,6 +1774,8 @@ void ExpertPool::run_split_multi(ExpertJobMulti* jobs, int n) {
 void ExpertPool::run_split_multi_native(const NativeFmt& f, ExpertJobMulti* jobs, int n, NativeArithmetic arithmetic) {
     if (n <= 0) return;
     const auto t0 = std::chrono::steady_clock::now();
+    const int64_t idle_busy0 = idle_log_on() ? dg_busy_sum() : 0, idle_wake0 = idle_log_on() ? dg_wake_sum() : 0;
+    const int64_t idle_batches0 = dg_batches_, idle_phases0 = dg_phases_;
     // more distinct experts than buffers: run them in batches
     for (int b0 = 0; b0 < n; b0 += kMaxSplitMulti) {
         const int nb = (std::min)(kMaxSplitMulti, n - b0);
@@ -1784,8 +1844,71 @@ void ExpertPool::run_split_multi_native(const NativeFmt& f, ExpertJobMulti* jobs
         dg_experts_ += n;
         for (int e = 0; e < n; ++e) dg_entries_ += jobs[e].nt;
         dg_run_ns_ += std::chrono::duration_cast<std::chrono::nanoseconds>(t_end - t0).count();
-        if (dg_calls_ % 2000 == 0) diag_pool_print("running");
+        if (diag_pool_prints() && dg_calls_ % 2000 == 0) diag_pool_print("running");
     }
+    if (idle_log_on())
+        idle_log_call_end(std::chrono::duration_cast<std::chrono::nanoseconds>(t0.time_since_epoch()).count(),
+                          std::chrono::duration_cast<std::chrono::nanoseconds>(t_end.time_since_epoch()).count(), idle_busy0, idle_wake0, n,
+                          dg_batches_ - idle_batches0, dg_phases_ - idle_phases0);
+}
+
+int64_t ExpertPool::dg_busy_sum() const {
+    int64_t s = 0;
+    for (int i = 0; i <= n_; ++i) s += dg_w_[(size_t) i].busy.load(std::memory_order_relaxed);
+    return s;
+}
+
+int64_t ExpertPool::dg_wake_sum() const {
+    int64_t s = 0;
+    for (int i = 0; i < n_; ++i) s += dg_w_[(size_t) i].wake.load(std::memory_order_relaxed);
+    return s;
+}
+
+// one layer call done: add it to the request's totals, after flushing the previous request if this call began 1 s or more after it
+void ExpertPool::idle_log_call_end(int64_t t0_ns, int64_t t_end_ns, int64_t busy0, int64_t wake0, int n_experts, int64_t batches, int64_t phases) {
+    if (idle_.calls > 0 && t0_ns - idle_.last_end_ns >= 1000000000LL) idle_log_flush("request");
+    IdleReq& r = idle_;
+    const int64_t wall = t_end_ns - t0_ns, busy = dg_busy_sum() - busy0, wake = dg_wake_sum() - wake0;
+    ++r.calls;
+    r.wall_ns += wall;
+    r.busy_ns += busy;
+    r.wake_ns += wake;
+    r.experts += n_experts;
+    // a batch that ran one phase of mode 7 is the single-barrier batch (STRATA_POOL_DEP); two phases per batch otherwise
+    r.dep_batches += batches > 0 && phases == batches ? 1 : 0;
+    r.two_phase_batches += batches > 0 && phases > batches ? 1 : 0;
+    const int b = n_experts <= 4 ? (std::max)(1, n_experts) - 1 : n_experts <= 6 ? 4 : n_experts <= 8 ? 5 : 6;
+    ++r.b_calls[b];
+    r.b_wall_ns[b] += wall;
+    r.b_busy_ns[b] += busy;
+    r.last_end_ns = t_end_ns;
+}
+
+void ExpertPool::idle_log_flush(const char* why) {
+    IdleReq& r = idle_;
+    if (r.calls <= 0) return;
+    const int threads = n_ + (host_works_ ? 1 : 0);
+    const double wall_ms = r.wall_ns / 1e6, busy_ms = r.busy_ns / 1e6, cap_ms = wall_ms * threads;
+    const double idle = cap_ms > 0 ? 100.0 * (1.0 - busy_ms / cap_ms) : 0.0;
+    std::fprintf(stderr,
+                 "strata pool-idle (%s %lld): layer calls %lld (%.1f experts each), cpu wall %.3f ms (%.1f us per call), threads %d, "
+                 "thread busy %.3f ms of %.3f ms capacity, idle share %.1f%% (worker wake %.1f%% of capacity), "
+                 "single-barrier batches %lld, two-phase batches %lld\n",
+                 why, (long long) ++idle_requests_, (long long) r.calls, (double) r.experts / (double) r.calls, wall_ms,
+                 wall_ms * 1e3 / (double) r.calls, threads, busy_ms, cap_ms, idle, cap_ms > 0 ? 100.0 * (r.wake_ns / 1e6) / cap_ms : 0.0,
+                 (long long) r.dep_batches, (long long) r.two_phase_batches);
+    static const char* const names[IdleReq::kBuckets] = {"1", "2", "3", "4", "5-6", "7-8", "9+"};
+    std::string by;
+    for (int b = 0; b < IdleReq::kBuckets; ++b) {
+        if (r.b_calls[b] == 0) continue;
+        const double cap = (r.b_wall_ns[b] / 1e6) * threads;
+        char buf[96];
+        std::snprintf(buf, sizeof buf, " %s experts: %lld calls idle %.1f%%;", names[b], (long long) r.b_calls[b],
+                      cap > 0 ? 100.0 * (1.0 - (r.b_busy_ns[b] / 1e6) / cap) : 0.0);
+        by += buf;
+    }
+    std::fprintf(stderr, "strata pool-idle (%s %lld): by experts per call:%s\n", why, (long long) idle_requests_, by.c_str());
+    r = IdleReq{};
 }
 
 // The L3 cache group (a CCD on Zen) of a logical cpu: sysfs cache/index3/id on Linux, -1 when it is not known (and always elsewhere).
