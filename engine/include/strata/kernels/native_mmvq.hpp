@@ -159,6 +159,17 @@ bool native_mmvq_supported(int ggml_type) noexcept;
 std::size_t native_mmvq_weight_bytes(int ggml_type, int n_in, int n_out);
 void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                  int n_in, int n_out, int ncols, void* stream);
+/// STRATA_RDNA_Q3K_REPACK=1 (rdna_mmvq.cu; all false / 0 in builds without the RDNA kernels): a second, 112-byte aligned decode copy of a dense Q3_K
+/// matrix.  The caller (native_dense.cpp) builds it from the GGUF bytes (rdna_q3k_pack_host), owns the allocation and registers it under the GGUF
+/// matrix's device pointer; the decode GEMV takes the copy when the pointer is registered, the prompt path keeps reading the GGUF layout.
+bool rdna_q3k_fuse_enabled();       // STRATA_RDNA_Q3K_FUSE=1 with STRATA_RDNA_Q3K on
+bool rdna_q3k_repack_requested();   // env only (no device): for pricing
+bool rdna_q3k_repack_enabled();     // requested and the RDNA fast-decode gate is on for the current device
+bool rdna_q3k_repack_eligible(int n_in, int n_out);
+std::size_t rdna_q3k_packed_bytes(int n_in, int n_out);
+void rdna_q3k_pack_host(const void* src, void* dst, int n_in, int n_out);
+void rdna_q3k_register(const void* gguf_weights, const void* packed);
+void rdna_q3k_unregister(const void* gguf_weights);
 /// S26 STRATA_LFUSE: native_mmvq(w1 -> y1) and native_mmvq(w2 -> y2), same type / shape / input, in ONE launch,
 /// bitwise the two calls. Returns false (nothing launched) where that is not the case (Q8_0, 2-8 columns only).
 bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void* x_q8_1, float* y1, float* y2,

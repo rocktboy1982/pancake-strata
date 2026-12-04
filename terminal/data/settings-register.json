@@ -66777,7 +66777,40 @@
    "reads": [
     {
      "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
-     "line": 423,
+     "line": 607,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "text",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": null,
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "kernels/hip-rdna",
+   "note": "Q2_0 pack program (branch tx-q3k): the wave32 K-quant GEMV of rdna_mmvq.cu for Q3_K, the dense type of the Q2_0 pack (generic four-warp kernel otherwise); 1 = fast order (not bitwise the generic kernel: summation order, last bits); exact = the generic kernel's term and sum order reproduced (target: bitwise the generic kernel; host model rdna_q3k_decode_test part 2 passes, GPU parity rdna_q3k_exact_parity NOT run, end-to-end text identity NOT established); needs the RDNA fast-decode gate (STRATA_HIP_FAST_DEC, the gfx11 default); one startup line names the mode and its exactness class",
+   "retire_after": "",
+   "retired_in": ""
+  },
+ {
+   "name": "STRATA_RDNA_Q3K_FUSE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 613,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -66798,7 +66831,73 @@
    "last_date": "",
    "status": "opt-in",
    "owner": "kernels/hip-rdna",
-   "note": "Q2_0 pack program (branch q20-audit): the wave32 K-quant GEMV of rdna_mmvq.cu for Q3_K, the dense type of the Q2_0 pack (generic four-warp kernel otherwise); 1 = on, not bitwise the generic kernel (summation order, last bits), needs the RDNA fast-decode gate (STRATA_HIP_FAST_DEC, the gfx11 default); weight decode host-tested against dequant_row (rdna_q3k_decode_test), GPU parity row Q3_K in rdna_mmvq_parity; not run on a GPU",
+   "note": "with STRATA_RDNA_Q3K=1|exact: the shared expert's gate and up GEMVs (both dense Q3_K, one shape) in ONE wave32 launch (native_mmvq_pair, shared_expert.cu single-token and multi-token paths); bitwise the two single launches; declined (two launches as before) when a type, shape or the n_out % 8 rule does not fit",
+   "retire_after": "",
+   "retired_in": ""
+  },
+ {
+   "name": "STRATA_RDNA_Q3K_HOIST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 612,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": null,
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "kernels/hip-rdna",
+   "note": "with STRATA_RDNA_Q3K=1|exact: the packed 6-bit scales and d are taken from three 32-bit words once per block and extracted with integer shifts instead of per-scale byte loads; same bits (integer work)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+ {
+   "name": "STRATA_RDNA_Q3K_REPACK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 611,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": null,
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "kernels/hip-rdna",
+   "note": "with STRATA_RDNA_Q3K=1|exact: load-time second copy of each dense Q3_K matrix, 112-byte blocks (110 + 2 pad) with a 16-byte aligned base, for the wave32 decode GEMV; +112/110 of those matrices in VRAM on top of the GGUF copy (the prompt path reads the GGUF layout), priced in NativeDense::weight_bytes_for and logged; no arithmetic change (rdna_q3k_decode_test part 2, rdna_q3k_exact_parity)",
    "retire_after": "",
    "retired_in": ""
   },

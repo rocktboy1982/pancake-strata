@@ -863,6 +863,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(hip_dpp_shfl_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
     # upstream's RDNA decode GEMVs (rdna_mmvq.cu: Q4_K / Q5_K / Q6_K / IQ4_XS / IQ3_S, the two-matrix launches, the Q8_0 WMMA
     # verify GEMV) against a float64 host reference (bounded), and native_mmvq's generic kernels against the same reference
+    # STRATA_RDNA_Q3K=exact / _REPACK / _HOIST / _FUSE (rdna_mmvq.cu) against native_mmvq's generic Q3_K kernel, bit for bit (GPU, synthetic; box only)
+    add_executable(rdna_q3k_exact_parity src/kernels/rdna_q3k_exact_parity.cpp)
+    target_include_directories(rdna_q3k_exact_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(rdna_q3k_exact_parity PRIVATE strata_kernels strata_quant ${_strata_gpu_runtime_target})
+    add_test(NAME rdna_q3k_exact_parity COMMAND rdna_q3k_exact_parity)
+    set_tests_properties(rdna_q3k_exact_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1" SKIP_RETURN_CODE 77 TIMEOUT 600)
     add_executable(rdna_mmvq_parity src/kernels/rdna_mmvq_parity.cpp)
     target_include_directories(rdna_mmvq_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(rdna_mmvq_parity PRIVATE strata_kernels strata_quant ${_strata_gpu_runtime_target})
