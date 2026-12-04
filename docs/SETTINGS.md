@@ -103,7 +103,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_CONVERSATION_DISK_KEY_ENV` | text | NVIDIA and AMD | - |
 | `STRATA_COPY_ENGINE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_COPY_HIP_PRIO` | number | NVIDIA and AMD | - |
-| `STRATA_CPU_IQ3S_MULTIROW` | text | NVIDIA and AMD | - |
+| `STRATA_CPU_IQ3S_MULTIROW` | text | CPU | - |
 | `STRATA_CPU_REDUCE_MISS` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CPU_REDUCE_WAIT_MS` | number | NVIDIA and AMD | - |
 | `STRATA_CUDA_PEER_P2P` | number | NVIDIA and AMD | - |
@@ -561,12 +561,12 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PIPELINE_DEBUG` | on / off | NVIDIA and AMD, Intel Arc | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_PIPE_ADAPT_EVERY` | text | NVIDIA and AMD | [BATCHING.md](BATCHING.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_PIPE_BYIELD_NODRAIN` | on / off | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
-| `STRATA_PLACE_COMMIT_US` | number | NVIDIA and AMD | - |
-| `STRATA_PLACE_CPU_US` | number | NVIDIA and AMD | - |
-| `STRATA_PLACE_D2H_US` | number | NVIDIA and AMD | - |
-| `STRATA_PLACE_H2D_US` | number | NVIDIA and AMD | - |
-| `STRATA_PLACE_HORIZON` | number | NVIDIA and AMD | - |
-| `STRATA_PLACE_HYST` | number | NVIDIA and AMD | - |
+| `STRATA_PLACE_COMMIT_US` | text | NVIDIA and AMD | - |
+| `STRATA_PLACE_CPU_US` | text | NVIDIA and AMD | - |
+| `STRATA_PLACE_D2H_US` | text | NVIDIA and AMD | - |
+| `STRATA_PLACE_H2D_US` | text | NVIDIA and AMD | - |
+| `STRATA_PLACE_HORIZON` | text | NVIDIA and AMD | - |
+| `STRATA_PLACE_HYST` | text | NVIDIA and AMD | - |
 | `STRATA_PLE_COMPACT` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_COPY_STREAM` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_EARLY` | on / off | NVIDIA and AMD | - |
@@ -995,7 +995,7 @@ version made it the default.
 | `STRATA_WDDM_SHARED_RESERVE_MIB` | number | NVIDIA and AMD | v0.2.17 | - |
 | `STRATA_XN_F16` | on / off | NVIDIA and AMD | v0.2.16 | [DETAILS.md](DETAILS.md) |
 
-## Ling-3.2-Air options (2)
+## Ling-3.2-Air options (29)
 
 These are command-line options and variables of `strata launch` and setup, not engine variables. Nothing here is on unless you ask,
 except the thinking default (off) and the memory tier (chosen for your computer when you say `auto`).
@@ -1033,7 +1033,7 @@ except the thinking default (off) and the memory tier (chosen for your computer 
 | `--mtp FILE --spec mtp (Mac)` | the Metal engine takes the MTP sidecar like the CUDA and HIP ones since its command line was aligned (L32-METAL f9fbc1d186): --mtp FILE --spec mtp --spec-adaptive, only when its --info FILE --kv says mtp=1; a Mac keeps the whole model in memory: no tiers, no pictures | engine-flag | default |
 
 
-## Qwen4-35B-A3B options (2)
+## Qwen4-35B-A3B options (19)
 
 These are command-line options and variables of `strata launch` and setup, not engine variables. Nothing here is on unless you ask,
 except the build and the PLE table (chosen for your computer), pictures and the MTP sidecar (on by default; `--mtp off` and `--vision off` leave them out).
