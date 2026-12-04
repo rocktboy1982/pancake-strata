@@ -2036,6 +2036,7 @@ struct Engine {
     // our int8 expert kernels (native_expert_i8) for the layers neither the fused kernels nor MMQ take (q36_layer_route, include/strata/kernels/q36_prompt_route.hpp): the layer's
     // rows are quantized once, the groups come from group_entries, the output is the grouped kernels' (eparts by entry); a chunk with few rows per expert takes the grouped kernels
     std::vector<char> i8_on;      // by state index
+    std::vector<char> grp_on;     // STRATA_Q36_PF_GROUPED=1: a layer with no faster prompt route, run on the grouped kernels inside the prompt path (by state index)
     size_t n_i8 = 0;
     int i8_few = 0;               // native_expert_i8_few_rows_limit()
     void* i8x = nullptr;          // the activation image native_expert_i8 reads (native_expert_i8_quantize)
@@ -2419,6 +2420,8 @@ struct Engine {
         if (mmq_free) K::native_expert_i8_set_mmq_free();
         const int i8_raw = K::i8_switch_parse(std::getenv("STRATA_EXPERT_I8"));
         i8_on.assign(n_state, 0);
+        grp_on.assign(n_state, 0);
+        const bool pf_grouped = K::q36_pf_grouped_parse(std::getenv("STRATA_Q36_PF_GROUPED"));
         i8_few = K::native_expert_i8_few_rows_limit();
         use_pf = true;
         bool any_mmq = false;
@@ -2429,13 +2432,16 @@ struct Engine {
             const K::Q36Route r = K::q36_layer_route(fused_on[i] != 0, i8_raw, mmq_free, mmq_takes, !fused_on[i] && K::native_expert_i8_supported(Li.L));
             const bool mq = r == K::Q36Route::Mmq;
             i8_on[i] = r == K::Q36Route::Int8 ? 1 : 0;
-            if (r == K::Q36Route::Grouped) ++n_grouped;
+            if (r == K::Q36Route::Grouped) { ++n_grouped; grp_on[i] = 1; }
             any_mmq = any_mmq || mq;
             n_fused += fused_on[i] ? 1 : 0;
             n_i8 += i8_on[i];
         }
-        use_pf = K::q36_prompt_path_ok((int) n_state, (int) n_grouped);
-        if (!use_pf) {   // a layer has no route faster than the grouped kernels: every prompt chunk on the native grouped kernels, as before
+        use_pf = K::q36_prompt_path_ok((int) n_state, (int) n_grouped, pf_grouped);
+        if (pf_grouped && use_pf && n_grouped > 0)
+            std::fprintf(stderr, "strata-q36: STRATA_Q36_PF_GROUPED=1: %zu of %zu layers have no faster prompt route; their prompt chunks run on the grouped kernels inside the prompt path (the streamed hybrid path stays on)\n", n_grouped, n_state);
+        if (!use_pf) {
+            std::fill(grp_on.begin(), grp_on.end(), 0);   // a layer has no route faster than the grouped kernels: every prompt chunk on the native grouped kernels, as before
             std::fill(fused_on.begin(), fused_on.end(), 0);
             std::fill(i8_on.begin(), i8_on.end(), 0);
             n_fused = 0;
@@ -3407,7 +3413,8 @@ struct Engine {
                              T, li, peer.device, on_peer, ne, peer.device);
             }
             const bool fz = fused_on[li] != 0;
-            const bool i8l = i8_on[li] != 0;   // our int8 kernels (no sorted-row tables: they collect their own groups)
+            const bool gl = grp_on[li] != 0;   // STRATA_Q36_PF_GROUPED=1: no faster route for this layer: the grouped kernels, inside the prompt path
+            const bool i8l = i8_on[li] != 0 || gl;   // our int8 kernels (no sorted-row tables: they collect their own groups)
             const bool mql = !fz && !i8l;       // MMQ
             int64_t maxr = 0;
             if (mql || lhy(li)) {
@@ -3447,7 +3454,7 @@ struct Engine {
                 // our int8 expert kernels: the layer's rows quantized once, the groups per expert (blobs from wbase: the streamed ring in the hybrid mode), gate/up + SwiGLU + H to int8 and
                 // the down rows into eparts by entry (prow stays null, as the grouped kernels).  A chunk whose experts average few rows takes the grouped kernels (the few-rows route).
                 group_entries(L, nullptr, T, wbase);
-                if (K::q36_i8_chunk_takes(n_ent, ne, i8_few)) {
+                if (!gl && K::q36_i8_chunk_takes(n_ent, ne, i8_few)) {
                     K::native_expert_i8_quantize(h, T, N, i8x, st);
                     K::native_expert_i8(L.L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok, std::min<int64_t>(n_ent, g.n_expert), n_ent, i8x, escr, eparts, st);
                 } else {
@@ -4840,8 +4847,7 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
     E.main_hybrid = !mtp_only;
     if (E.main_hybrid) E.use_graph = false;   // the host takes part in every layer
     E.mtp_graph = false;                      // the MTP block's layer is hybrid either way
-    E.hybrid_t = std::max(1, std::min(hybrid_t, E.use_mmq ? E.tmax : E.tmax));
-    if (!E.use_pf) E.hybrid_t = E.tmax;   // no streamed prompt path: every batch on slots + the pool
+    E.hybrid_t = K::q36_hybrid_rows_effective(hybrid_t, E.tmax, E.use_pf);   // no streamed prompt path (use_pf false): every batch on slots + the pool (q36_prompt_route.hpp)
     // the slot count and the VRAM need (hybrid_fit.hpp); when the staging pair of the streamed prompt path does not fit the card, the plan without it (#5533)
     strata::qwen35::HybridIn hin;
     hin.fr = fr;
