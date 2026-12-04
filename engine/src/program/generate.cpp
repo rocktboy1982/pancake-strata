@@ -155,6 +155,7 @@
 #include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/adapt_cost_guard.hpp"   // STRATA_ADAPT_COST_GUARD (default off)
+#include "strata/program/place_score.hpp"   // STRATA_ADAPT_PLACE (code lead C, default off)
 #include "strata/program/draft_route.hpp"   // --draft-rule route (a request without draft= is routed by its prompt size and what each drafter did)
 #include "strata/program/req_timeline.hpp"   // STRATA_REQ_TIMELINE (request-path timeline, log only)
 #include "strata/program/idle_drain.hpp"   // STRATA_IDLE_ADAPT_DRAIN (the adaptive round in flight lands while idle)
@@ -16507,6 +16508,22 @@ int main(int argc, char** argv) {
                          cgd.cfg().mode, 100.0 * cgd.cfg().share, cgd.cfg().lo, cgd.cfg().mult_max,
                          cgd.cfg().mode == 2 ? "in every mode" : "in the resident RAM mode only (the arena is left as it is)");
         const auto cg_live = [&]() { return cgd.on() && cgd.active(src.complement_ready()); };
+        // STRATA_ADAPT_PLACE=1|2 (default off; place_score.hpp): the swaps the tier chose are filtered by a cost-weighted rule (rate x CPU cost against the
+        // swap's copy cost over a horizon, hysteresis, clean victims first).  Unset: place_live() is false and the swap lists are not touched.
+        const strata::program::place::Cfg place_cfg = strata::program::place::cfg_from_env();
+        strata::program::place::Stats place_req;   // this request's totals
+        if (place_cfg.mode > 0)
+            std::fprintf(stderr, "strata serve: STRATA_ADAPT_PLACE=%d: the adaptive tier's swaps are kept only when (candidate score - victim score) x %.0f windows beats the copy cost (H2D %.0f us, plus D2H %.0f + commit %.0f us for a victim without a RAM copy) and the candidate beats the victim by x%.2f (score = hits/window x %.0f us per CPU evaluation, scaled by the blob size); clean victims first among equals; %s; one line per request\n",
+                         place_cfg.mode, place_cfg.horizon, place_cfg.h2d_us, place_cfg.d2h_us, place_cfg.commit_us, place_cfg.hyst, place_cfg.cpu_us,
+                         place_cfg.mode == 2 ? "in every mode" : "in the resident RAM mode only (the arena is left as it is)");
+        const auto place_live = [&]() { return place_cfg.mode == 2 || (place_cfg.mode == 1 && src.complement_ready()); };
+        // the hook: `swaps` (struct with layer / in / out) is filtered and ranked in place; `usage` is the counts the choice used
+        const auto place_filter = [&](auto& swaps, const float* usage) {
+            strata::program::place::apply(place_cfg, swaps, usage, g.n_expert,
+                                          (1.0 - (double) o.adapt_decay) / (double) std::max(1, o.adapt_every),
+                                          [&](int64_t l, int64_t out) { return !src.complement_ready() || src.has_resident(l, out); },
+                                          [&](int64_t l) { return (double) strata::kernels::cpu::expert_layout().blob_bytes(l); }, place_req);
+        };
         // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off): 64 swaps a round until most of the routing mass is resident, then 16
         strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
         auto swap_cap_raw = [&]() -> int {
@@ -16651,6 +16668,7 @@ int main(int argc, char** argv) {
                 kmiss.end_round(nxt);
             }
             std::sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.gain > b.gain; });
+            if (place_live() && !rewarm_now) place_filter(swaps, usage_snap.data());   // STRATA_ADAPT_PLACE (off: skipped); the cost guard's cap follows
             if ((int) swaps.size() > swap_cap()) swaps.resize((size_t) swap_cap());
             if (aov) {   // 0.1.43: the copies go in layer order and each layer's landing is told to the verify window
                 std::stable_sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.layer < b.layer; });
@@ -17009,6 +17027,7 @@ int main(int argc, char** argv) {
                 }
             }
             std::sort(all.begin(), all.end(), [](const C& a, const C& b) { return a.gain > b.gain; });
+            if (place_live()) place_filter(all, a_usage.data());   // STRATA_ADAPT_PLACE (off: skipped); the caps below follow
             aswaps.clear();
             for (const C& c : all) {
                 if ((int64_t) aswaps.size() >= std::min<int64_t>(a_cap, swap_cap())) break;
@@ -23581,6 +23600,7 @@ int main(int argc, char** argv) {
             if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
             if (sbud_clock_fix) sbud.pause();        // STRATA_SWAP_BUDGET_FIX: the idle time and this prompt's read are not decode windows
             if (cgd.on()) cgd.request_begin();       // STRATA_ADAPT_COST_GUARD: this request's totals
+            if (place_cfg.mode > 0) place_req = {};   // STRATA_ADAPT_PLACE: this request's totals
             tr("prompt start", n - 1);
             // spec 1031: the request's context for the adaptive tiers' gates starts at its prompt length; counters are per request
             strata::core::ctx_gate_set_pos(n);
@@ -25924,6 +25944,8 @@ int main(int argc, char** argv) {
                 for (size_t wi = 0; wi < ws_log.size(); ++wi)
                     std::fprintf(stderr, "%s\n", strata::core::WindowSplitLog::format(wi, ws_log.recs()[wi]).c_str());
             }
+            if (place_cfg.mode > 0 && place_req.candidates > 0)   // STRATA_ADAPT_PLACE: one line per request
+                std::fprintf(stderr, "strata serve: %s\n", strata::program::place::line(place_req).c_str());
             if (dec_timing && dec_windows > 0) {
                 const DecSnap d1 = dec_snap();
                 const double w = (double) dec_windows, L = (double) g.n_layers;
