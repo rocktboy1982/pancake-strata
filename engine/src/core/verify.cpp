@@ -12,6 +12,7 @@
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/device_hits_plan.hpp"
+#include "strata/core/tail_renorm.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/head_wide.hpp"
 #include "strata/kernels/head_shortlist.hpp"
@@ -3625,7 +3626,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
         if (rs_on_ && G == 1 && n <= 16 && T <= 16)
             strata::kernels::route_marginal_stats(ids_ + tb * K, n, (int) K, rs_dev_ + ((size_t) T * (size_t) g.n_layers + (size_t) l) * 16, cs);
-        if (tail_renorm_env && !ar_on() && !batch_rec_ && remote_opt_ == nullptr && hits_.d_res != nullptr &&
+        if (tail_renorm_env && rfast) {
+            static bool said_rn = false;   // STRATA_ROUTE_FAST publishes the weights inside the router launch: a rescale after it would reach the GPU rows only
+            if (!said_rn) {
+                said_rn = true;
+                std::fprintf(stderr, "strata verify: %s\n", strata::core::tail_renorm_startup_text(strata::core::TailRenormMode::RouteFast));
+            }
+        }
+        if (tail_renorm_env && !rfast && !ar_on() && !batch_rec_ && remote_opt_ == nullptr && hits_.d_res != nullptr &&
             strata::core::tail_skip_rank() > 0) {
             route_tail_renorm(ids_ + tb * K, w_ + tb * K, hits_.d_res + l * g.n_expert, n, (int) K, (int) g.n_expert,
                               strata::core::tail_skip_rank(), cs);

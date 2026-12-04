@@ -53,6 +53,9 @@ if(STRATA_BUILD_TESTS)
   add_executable(device_hits_plan_test src/core/device_hits_plan_test.cpp)   # partial-VRAM device hit planning and tail-skip renorm
   target_include_directories(device_hits_plan_test PRIVATE include)
   add_test(NAME device_hits_plan_test COMMAND device_hits_plan_test)
+  add_executable(tail_renorm_test src/core/tail_renorm_test.cpp)   # STRATA_ROUTE_TAIL_RENORM: the rule on small windows (exhaustive) and 4000 random ones, the mode, the log text
+  target_include_directories(tail_renorm_test PRIVATE include)
+  add_test(NAME tail_renorm_test COMMAND tail_renorm_test)
   add_executable(window_split_test src/core/window_split_test.cpp)   # STRATA_WINDOW_SPLIT: the per-round host record, the env parse, the line format
   target_include_directories(window_split_test PRIVATE include)
   add_test(NAME window_split_test COMMAND window_split_test)

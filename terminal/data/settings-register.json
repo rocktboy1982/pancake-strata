@@ -67845,7 +67845,7 @@
    "last_date": "2026-11-21",
    "status": "opt-in",
    "owner": "core",
-   "note": "opt-in router tail renormalization mode in engine/src/core/verify.cpp:1536",
+   "note": "LOSSY, opt-in (needs STRATA_ROUTE_TAIL_SKIP > 0; unset: byte-identical): after the router the weights of the tokens whose missed tail experts are skipped are scaled so each row keeps the router's weight sum (the skipped expert still contributes nothing); rule core/device_hits_plan.hpp renormalize_tail_skipped_weights, device kernel verify_kernels.cu route_tail_renorm, gate core/tail_renorm.hpp; refused with STRATA_ROUTE_FAST (its launch publishes the weights first), not with STRATA_VERIFY_ECAP; startup line 'STRATA_ROUTE_TAIL_RENORM=1 is ON (LOSSY)' and exit counter 'route tail renorm: N token rows'; host test tail_renorm_test",
    "retire_after": "",
    "retired_in": ""
   },

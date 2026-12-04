@@ -732,6 +732,9 @@ struct ExpertDispatch {
     /// and the distinct experts behind them (neither copied nor computed)
     int64_t tail_skipped = 0;
     int64_t tail_experts = 0;
+    /// token rows with at least one skipped entry (STRATA_ROUTE_TAIL_RENORM rescales exactly these rows' weights; counted on the host, so it
+    /// is right under graph replay, where the renorm kernel's launch count is not)
+    int64_t tail_rows = 0;
     /// STRATA_MISS_BUDGET: the distinct experts the weight-based skips left out (their entries count in
     /// tail_skipped, as kind -2 rows; not in tail_experts)
     int64_t wskip_experts = 0;
