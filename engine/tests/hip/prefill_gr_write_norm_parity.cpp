@@ -2,7 +2,7 @@
 // half's norm row scale and BF16 images) must give the same bits as the two kernels it replaces, gr_write then
 // gr_norm_rs: R, rs, the BF16 image and its low half, in the BF16 and the FP16 image. Its vector (float4) path changed the
 // order of the sum of squares once, rs differed in the last bit and a few answers flipped (7 of 300 right to wrong).
-// Shapes cover the vector path (aligned, ldx = 10240 / 10304) and the scalar fallback (ldx odd), with and without the low
+// Shapes cover the vector path (aligned, ldx = 10240 / 10304) and the scalar fallback (ldx odd, 10241 / 10242 / 10243), with and without the low
 // image, and T from 1 to a few thousand tokens so that a rare last-bit difference shows.
 //   gr_write_norm_parity [--bench]    exit 0 pass, 1 mismatch, 77 no GPU
 #include "strata/prefill/kernels.hpp"
@@ -58,7 +58,10 @@ int main(int argc, char** argv) {
     size_t total_bad = 0;
     struct Cfg { int64_t T; int ldx; bool lo, f16; };
     const Cfg cfgs[] = {{1, D, false, false},    {7, D, true, false},     {64, D, false, true},   {1000, D, true, true},
-                        {4097, D, false, false}, {4097, D + 64, true, false}, {257, D + 1, false, false}, {257, D + 1, true, true}};
+                        {4097, D, false, false}, {4097, D + 64, true, false}, {257, D + 1, false, false}, {257, D + 1, true, true},
+                        // LEADS.md AC47 (ROCm 10.2 only mismatch of the scalar fallback at T=257 ldx=10241): more odd / half-aligned strides and a larger T,
+                        // so that a rare last-bit rs difference shows (rows of ldx 10242 are 8-byte aligned every other token, ldx 10243 every fourth)
+                        {2049, D + 1, true, false}, {1000, D + 2, false, true}, {1000, D + 3, true, true}, {64, D + 1, true, false}};
     for (const Cfg& c : cfgs) {
         const int64_t T = c.T;
         std::vector<float> R0((size_t) T * D), bo((size_t) T * N), inj((size_t) T * HC), w((size_t) HC * N);

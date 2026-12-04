@@ -1,0 +1,173 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "long64k",
+  "long100k",
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "proof": {
+  "rocm100": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)"
+  ],
+  "rocm102-notable": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: cannot open tuning file; using hipBLASEx"
+  ],
+  "rocm102-shipped": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "rocm102-tuned": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "rocm100-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)"
+  ],
+  "rocm102-tuned-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "arms": {
+  "rocm100": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "rocm102-notable": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "rocm102-shipped": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "rocm102-tuned": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "rocm100-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "rocm102-tuned-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24-102/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ },
+ "note": "ROCm 10.0 vs 10.2 on the v0.2.24 PORT (build-p24 vs build-p24-102, the SAME p24wt commit), all arms with the tuned daily stack. Target: cold prefill tok/s of long64k / long100k; decode of short / edit / longdec32k must not move (10.2's LLVM 24 compiles every decode kernel too). Arms: rocm100 = build-p24 on core-10.0 with the preset's 100401 table (control); rocm102-notable = 10.2 with NO table (absent file: hipBLASEx; v0.2.23-era measurement: no table 1950, hipBLASLt heuristic 2173, tuned 100401 table 2548-2650 tok/s, and 10.2 +0.7..1.0% over 10.0 when both are untuned); rocm102-shipped = 10.2 with the repo's terminal/tools/hip/gfx1100-hipblaslt-100500.txt (32 rows, from upstream's 10.2.0a20261003 NIGHTLY, UNTESTED here: the engine checks only the version number, so its solution ids may name other kernels on the 10.2.0 release); rocm102-tuned = 10.2 with the table tuned ON 10.2 by stage tune102p (tune-hipblaslt.v1.sh MODE=full, EXPECT_VER=100500, file $D/tune102p/gfx1100-hipblaslt-100500.txt; the stage refuses to run without it); rocm100-late / rocm102-tuned-late = drift arms (judge rocm102-tuned against the mean of rocm100 and rocm100-late). A version-mismatched table is NOT an arm: it silently loses 25-30% (hipBLASEx), see TABLE KEY below. TABLE KEY AND PROOF ON THE PORT: the port (v0.2.24) has NO 'hipBLASLt table status=...' / STRATA_HIPBLASLT_WARN_MISSING / _HEURISTIC / _WARM / _TABLE_STRICT / _TABLE_NEAREST code (those are dev's hipblaslt_policy.hpp; upstream v0.2.23 and v0.2.24 gemm.cu and hipblaslt_tuning.hpp are byte-identical to each other and do not have them). What the port prints (src/prefill/gemm.cu create_hipblaslt_state): 'prefill gemm: hipBLASLt tuning enabled (N rows, gfx1100, version V)' when the table loaded (V = hipblasLtGetVersion(): 1.4.1 = 100401, 1.5.0 = 100500); 'prefill gemm: hipBLASLt version mismatch: file=100401 runtime=100500; using hipBLASEx' for a V1 table of another version; 'prefill gemm: cannot open tuning file; using hipBLASEx' for a path that does not exist. A V2 table (kernel names, header STRATA_HIPBLASLT_TUNING_V2) with both versions >= 100500 may cross versions (upstream's 10.2 provision); the tuner here writes V1, and the shipped 100500 file is V1, so the version must match exactly. With STRATA_HIPBLASLT_TUNING unset and no STRATA_HIPBLASLT_TABLE the engine reads <exe dir>/tuning/gfx1100-hipblaslt-<version>.txt only when the launcher's switch is on; build-p24-102 has no tuning/ folder, so every 10.2 arm sets STRATA_HIPBLASLT_TUNING itself. The no-table case prints NO line at all when the variable is unset and the switch off; the notable arm therefore points the variable at an absent file, which prints the 'cannot open' line (the proof) and runs every prompt GEMM on hipBLASEx. TOOLCHAIN SWITCH: STRATA_ROCM_ROOT in the arm env (tools/pancake/abtest.py start_server, ported to the port tree by abtest-rocm-root-p24.patch; the port's own abtest.py hard-wires /opt/rocm/core-10.0/lib): the server process gets LD_LIBRARY_PATH=<root>/lib and the arm's work-dir config lib_dirs are rewritten to <root>/lib; abtest prints 'ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ...)' at the start of such an arm (missing = the arm ran on 10.0: INERT as a 10.2 test). PATH is deliberately not set in an arm env. STACK ON EVERY ARM: the tuned daily stack (ECAP 0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING), the same as arm stack of spec 1100, so that decode (short, edit, longdec32k) is measured under the 10.2 compiler with the production settings too, not only prefill. Run (box, stop pancake.service first; stage a102p in bench/results/2026-12-02-arch/stages-p102.txt): . env-p24.sh && . bench/results/2026-12-02-arch/screenp.sh && screenp NAME SPEC 1000 (floor 1000: the notable arm may truly run below the 2000 floor that screen() computes for a long64k spec, and with --regime-all that start would be redone as a 'slow box'). SINGLE-RUN SCREEN (owner policy 2026-12-01): one start per arm; judge long64k / long100k prompt tok/s and short / edit / longdec32k decode against the arms around it; a lossy hipBLASLt difference goes to quality_gate.py before anything ships. Written by the PC session, NOT RUN."
+}
