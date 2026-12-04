@@ -8,6 +8,8 @@ Tags: author numbers are on the author's hardware, not ours; "exact" = bit-ident
 
 ## Status by track (2026-12-01, branch `dev-prep`; refreshed when the coordinator asks; ids are ledger rows)
 
+- Inkling line ported onto v0.2.27 (`positives-v0227-ink`): not yet verified on the box. All switches default off; the non-positive members stay until the owner decides on a split.
+
 **Words (owner, 2026-12-02):** 'untested' means untested on OUR box: the idea may be published or measured by its author, but only a row of ours in TEST_LEDGER.md is a result. A switch is PORTED when its code is on branch `dev` (default off), NOT PORTED when the code stays on an archive tag or old branch (reason given), EXCLUDED when we hold a non-positive result or an owner decision, BLOCKED when a missing machinery piece stops the port, and NO CODE when it is an idea only. Box verdicts of 2026-12-02 are read on FAST-regime rows only (MOD_PLAN.md 'Box regime note').
 
 "coded" = default-off code exists on the named branch; "screened" = a box run exists. Branches: `consol` = `port/v0223-consolidated`, `leads` = `port/v0223-leads` (and `-coder*`), `speed`, `prefill`, `cpukern`, `survey` = `port/v0223-engines-survey`.
