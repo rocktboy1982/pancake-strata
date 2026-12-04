@@ -734,3 +734,6 @@ __global__ void __launch_bounds__(256) k4_router_topk_fused(
 }
 
 }  // namespace strata::inkling2::hip
+
+// ink-r2 (bit 32 MoE tail, route trace kernels)
+#include "ink_hip_r2.hip.h"
