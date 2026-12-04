@@ -4,7 +4,7 @@
   python3 tools/pancake/box_chains/av_ppl_run.py --spec bench/specs/1410-av-ppl-gate.json --corpora DIR --out DIR [--mode packs|arms|all] [--dry-run]
 
 mode packs: iq3s-ref, iq3s-ref-b (noise floor), iq2xs-ref, q20-ref        -> the cross-pack PPL table (8 x 4096 per corpus)
-mode arms : iq3s-ts7, iq3s-ts6, iq3s-ts5 (STRATA_ROUTE_TAIL_SKIP), iq3s-ecap -> deltas against iq3s-ref (ppl_gate.py compare, limit 1.0 %)
+mode arms : iq3s-ts7, iq3s-ts6, iq3s-ts5 (STRATA_ROUTE_TAIL_SKIP), iq3s-ecap -> deltas against iq3s-ref (ppl_gate_av.py compare, limit 1.0 %)
 Needs DIR/{en,fr,code}/ text files outside the repo, one tokenizer shared by the three packs (the vocab.json sha256 is checked), force_check.py score --path prompt
 (STRATA_LOGPOS through the verify windows).  --dry-run builds nothing and starts no engine: it prints every command and the time estimate.
 """
@@ -67,7 +67,7 @@ def main(argv=None):
         if len(set(sig.values())) != 1:
             raise SystemExit("the packs' tokenizers differ (vocab.json sha256): one token set cannot be scored on all: " + json.dumps(sig))
     setp = str(out / "ppl-set.json")
-    if sh([a.python, str(TOOLS / "ppl_gate.py"), "corpus", "--tokenizer", first_tok, "--corpus-dir", a.corpora, "--out", setp,
+    if sh([a.python, str(TOOLS / "ppl_gate_av.py"), "corpus", "--tokenizer", first_tok, "--corpus-dir", a.corpora, "--out", setp,
            "--windows", str(a.windows), "--len", str(a.len)], dry=a.dry_run):
         raise SystemExit("corpus build failed")
     tsv = {}
@@ -94,7 +94,7 @@ def main(argv=None):
             print("%s: scoring FAILED rc=%d" % (n, rc), flush=True)
             continue
         tsv[n] = tsvp
-        sh([a.python, str(TOOLS / "ppl_gate.py"), "ppl", tsvp, "--json", str(out / (n + ".ppl.json"))], dry=a.dry_run)
+        sh([a.python, str(TOOLS / "ppl_gate_av.py"), "ppl", tsvp, "--json", str(out / (n + ".ppl.json"))], dry=a.dry_run)
     est = len(names) * (MIN_START + MIN_SCORE)
     print("ESTIMATE: %d engine starts x (%d min start + %d min scoring) = %d min (%.1f h); not measured" % (len(names), MIN_START, MIN_SCORE, est, est / 60.0))
     if a.dry_run:
@@ -103,7 +103,7 @@ def main(argv=None):
     refs = [tsv[n] for n in ("iq3s-ref", "iq3s-ref-b") if n in tsv]
     for n in ARMS:
         if n in tsv and refs:
-            r = sh([a.python, str(TOOLS / "ppl_gate.py"), "compare", "--ref"] + refs + ["--cand", tsv[n], "--json", str(out / (n + ".compare.json"))])
+            r = sh([a.python, str(TOOLS / "ppl_gate_av.py"), "compare", "--ref"] + refs + ["--cand", tsv[n], "--json", str(out / (n + ".compare.json"))])
             print("%s: compare rc=%d (0 pass, 1 reject, 2 inconclusive)" % (n, r), flush=True)
             rc_all = max(rc_all, r)
     return rc_all
