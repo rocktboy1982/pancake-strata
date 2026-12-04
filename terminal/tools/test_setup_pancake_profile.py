@@ -170,7 +170,7 @@ class Apply(unittest.TestCase):
     def test_the_default_is_pancake_exact_and_the_flag_choices(self):
         self.assertEqual(PP.DEFAULT, "pancake-exact")
         self.assertEqual(PP.STOCK, "stock")
-        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap", "pancake-inkling-longctx"))   # the iq3 ones and the Inkling profile: explicit opt-in, never the default
+        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap", "pancake-inkling-longctx", "pancake-q36"))   # the iq3 ones and the Inkling profile: explicit opt-in, never the default
 
 
 class Setup(Base):
@@ -279,11 +279,13 @@ class Setup(Base):
         with mock.patch.object(sys, "argv", ["setup.py", "--help"]), redirect_stdout(buf), self.assertRaises(SystemExit):
             setup.main()
         text = re.sub(r"\s+", " ", buf.getvalue())
-        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-iq3-ecap,pancake-inkling-longctx}", text)
+        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-iq3-ecap,pancake-inkling-longctx,pancake-q36}", text)
         self.assertIn("pancake-iq3 is EXPERIMENTAL", text)
         self.assertIn("pancake-iq3-ecap", text)
         self.assertIn("pancake-inkling-longctx is opt-in only (never the default)", text)
         self.assertIn("NOT bit-exact", text)
+        self.assertIn("pancake-q36 is opt-in only (never the default)", text)
+        self.assertIn("long-context quality not yet gated", text)
         self.assertIn("LOSSY", text)
         self.assertIn("pancake-exact (default)", text)
         self.assertIn("stock (plain upstream setup)", text)
@@ -661,6 +663,65 @@ class InklingLongctx(unittest.TestCase):
     def test_description_is_honest(self):
         for w in ("NOT bit-exact", "+3% at 32K", "+12.5% at 64K", "+14% at 118K", "KL"):
             self.assertIn(w, PP.INK_DESCRIPTION)
+class Q36Profile(unittest.TestCase):
+    """--profile pancake-q36: exactly `--kv fp16`, explicit only, the q36 engine families on one HIP gfx1100 card."""
+
+    def run_kv(self, kv=None, hip=True, arch="gfx1100", family="qwen36", multi=False):
+        said, warned = [], []
+        r = PP.apply_q36_kv(kv, hip=hip, say=said.append, warn=warned.append, arch=arch, family=family, multi=multi)
+        return r, said, warned
+
+    def test_fp16_and_nothing_else(self):
+        self.assertEqual(PP.Q36, "pancake-q36")
+        self.assertEqual(PP.Q36_KV, "fp16")
+        for fam in ("qwen36", "ornith"):
+            r, said, warned = self.run_kv(family=fam)
+            self.assertEqual(r, "fp16")
+            self.assertIn("--kv fp16", said[0])
+            self.assertEqual(len(warned), 1)
+            self.assertIn("one repeat", warned[0])
+            self.assertIn("long-context quality", warned[0])
+
+    def test_an_explicit_kv_is_never_overridden(self):
+        for kv in ("fp32", "fp8", "fp4", "fp16"):
+            r, said, warned = self.run_kv(kv)
+            self.assertEqual(r, kv)
+            self.assertFalse(warned)
+
+    def test_not_applicable_keeps_the_default(self):
+        for kw in ({"hip": False}, {"arch": "gfx1101"}, {"arch": "gfx1201"}, {"arch": None}, {"multi": True}, {"family": "qwen"}, {"family": None}):
+            r, said, warned = self.run_kv(**kw)
+            self.assertIsNone(r, kw)
+            self.assertEqual(len(warned), 1, kw)
+            self.assertFalse(said)
+
+    def test_never_the_default_and_not_a_flash_next_profile(self):
+        for kw in (dict(), HERE):
+            c = {"args": ["a"]}
+            PP.apply(c, None, ROOT, hip=True, say=lambda m: None, warn=lambda m: None, **kw)
+            self.assertNotIn("--kv", c["args"])
+        warned = []
+        c = {"args": ["a"], "env": {"X": "1"}}
+        PP.apply(c, PP.Q36, ROOT, hip=True, say=lambda m: None, warn=warned.append, **HERE)
+        self.assertEqual(c, {"args": ["a"], "env": {"X": "1"}})
+        self.assertIn("q36 engine path", warned[0])
+
+    def test_no_env_entry_and_no_preset(self):
+        self.assertNotIn(PP.Q36, PP.PRESETS)                       # the profile is one engine option, not a preset delta
+        self.assertFalse(any("KV" in n for n in PP.ENV_NAMES))
+
+    def test_description_is_honest(self):
+        for w in ("opt-in", "--kv fp16", "+36%", "one repeat", "NOT yet gated", "Q6_K_XL and Ornith not measured"):
+            self.assertIn(w, PP.Q36_DESCRIPTION if w != "one repeat" else PP.Q36_NOTE)
+
+    def test_the_engine_has_the_width_the_profile_names(self):
+        src = (REPO / "engine" / "src" / "qwen35" / "q36_engine.cu").read_text(encoding="utf-8")
+        self.assertIn('v == "fp16"', src)                           # q36's --kv parser accepts exactly the word the profile writes
+
+    def test_install_own_path_calls_it(self):
+        src = (ROOT / "setup.py").read_text(encoding="utf-8")
+        i = src.index("def install_own_path(")
+        self.assertIn("pancake_profile.apply_q36_kv(", src[i:i + 40000])
 
 
 if __name__ == "__main__":
