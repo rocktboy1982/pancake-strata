@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (717)
+## Switches you can turn on (719)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -203,6 +203,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HIPBLASLT_HEURISTIC` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC_COUNT` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_MOE_MIN_B` | number | AMD | - |
+| `STRATA_HIPBLASLT_REPORT` | text | AMD | - |
+| `STRATA_HIPBLASLT_TABLE_MIN_APPLIED` | text | AMD | - |
 | `STRATA_HIPBLASLT_TABLE_NEAREST` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TABLE_STRICT` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TUNING` | on / off | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [AMD_HIP_PERFORMANCE.md](AMD_HIP_PERFORMANCE.md), [RADEON_780M.md](RADEON_780M.md) |
@@ -939,7 +941,7 @@ version made it the default.
 | `STRATA_WDDM_SHARED_RESERVE_MIB` | number | NVIDIA and AMD | v0.2.17 | - |
 | `STRATA_XN_F16` | on / off | NVIDIA and AMD | v0.2.16 | [DETAILS.md](DETAILS.md) |
 
-## Ling-3.2-Air options (29)
+## Ling-3.2-Air options (2)
 
 These are command-line options and variables of `strata launch` and setup, not engine variables. Nothing here is on unless you ask,
 except the thinking default (off) and the memory tier (chosen for your computer when you say `auto`).
@@ -977,7 +979,7 @@ except the thinking default (off) and the memory tier (chosen for your computer 
 | `--mtp FILE --spec mtp (Mac)` | the Metal engine takes the MTP sidecar like the CUDA and HIP ones since its command line was aligned (L32-METAL f9fbc1d186): --mtp FILE --spec mtp --spec-adaptive, only when its --info FILE --kv says mtp=1; a Mac keeps the whole model in memory: no tiers, no pictures | engine-flag | default |
 
 
-## Qwen4-35B-A3B options (19)
+## Qwen4-35B-A3B options (2)
 
 These are command-line options and variables of `strata launch` and setup, not engine variables. Nothing here is on unless you ask,
 except the build and the PLE table (chosen for your computer), pictures and the MTP sidecar (on by default; `--mtp off` and `--vision off` leave them out).

@@ -299,6 +299,133 @@ int main() {
         check(warm_plan({}, 1ull << 30).shapes.empty(), "no table rows: nothing to warm");
     }
 
+
+    // ---- T3: table health (REPORT, STRICT=2, MIN_APPLIED, census) ----
+    {
+        // env parsing
+        Switches d = Switches::from_env(env_of({}));
+        check(!d.report && !d.strict && !d.strict2 && d.min_applied_pct == 0 && d.note.empty(), "T3 default: report off, strict off, min-applied off, no note");
+        Switches r1 = Switches::from_env(env_of({{"STRATA_HIPBLASLT_REPORT", "1"}}));
+        check(r1.report && !r1.strict && r1.note.empty(), "T3 REPORT=1 turns the report on and nothing else");
+        check(!Switches::from_env(env_of({{"STRATA_HIPBLASLT_REPORT", "0"}})).report, "T3 REPORT=0 is off");
+        const Switches rj = Switches::from_env(env_of({{"STRATA_HIPBLASLT_REPORT", "banana"}}));
+        check(!rj.report && has(rj.note, "STRATA_HIPBLASLT_REPORT=banana"), "T3 REPORT=junk: off, said");
+        const Switches s0 = Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_STRICT", "0"}}));
+        check(!s0.strict && !s0.strict2 && s0.note.empty(), "T3 STRICT=0: off, no note");
+        const Switches s1 = Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_STRICT", "1"}}));
+        check(s1.strict && !s1.strict2, "T3 STRICT=1 keeps the dev meaning (no strict2)");
+        const Switches s2 = Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_STRICT", "2"}}));
+        check(s2.strict && s2.strict2 && s2.note.empty(), "T3 STRICT=2: strict and strict2");
+        const Switches s3 = Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_STRICT", "3"}}));
+        check(!s3.strict && !s3.strict2 && has(s3.note, "STRATA_HIPBLASLT_TABLE_STRICT=3"), "T3 STRICT=3 (junk): off, said");
+        check(Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_STRICT", "on"}})).strict, "T3 STRICT=on is still 1");
+        check(Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_MIN_APPLIED", "90"}})).min_applied_pct == 90, "T3 MIN_APPLIED=90");
+        const Switches mj = Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_MIN_APPLIED", "150"}}));
+        check(mj.min_applied_pct == 0 && has(mj.note, "MIN_APPLIED=150"), "T3 MIN_APPLIED=150: off, said");
+
+        // a fake resolver: outcome by solution id
+        struct FakeRows final : RowResolver {
+            std::vector<RowOutcome> by_solution;
+            uint64_t ws = 0;
+            int calls = 0;
+            RowVerdict resolve(const TuningRow& row) override {
+                ++calls;
+                RowVerdict v;
+                v.outcome = by_solution[(size_t) row.solution_id];
+                v.workspace_bytes = ws;
+                return v;
+            }
+        };
+        std::vector<TuningRow> rows;
+        FakeRows fake;
+        const auto add = [&](RowOutcome o, int n) {
+            TuningRow r;
+            r.type = n % 2 ? InputType::f16 : InputType::bf16;
+            r.n = n;
+            r.k = 320;
+            r.ldy = n;
+            r.t_bucket = 4096;
+            r.solution_id = (int) rows.size();
+            rows.push_back(r);
+            fake.by_solution.push_back(o);
+        };
+        for (int i = 0; i < 6; ++i) add(RowOutcome::Applied, 100 + 2 * i);
+        add(RowOutcome::MissingIndex, 200);
+        add(RowOutcome::MissingIndex, 202);
+        add(RowOutcome::KernelMismatch, 204);
+        add(RowOutcome::Unsupported, 206);
+        const TableReport rep = build_report(rows, fake, 1ull << 20);
+        check(fake.calls == 10 && rep.rows == 10 && rep.applied == 6 && rep.rejected() == 4, "T3 report: every row resolved once, 6 applied, 4 rejected");
+        check(rep.missing_index == 2 && rep.kernel_mismatch == 1 && rep.unsupported == 1 && rep.workspace == 0, "T3 report: rejected counted by reason");
+        check(rep.rejected_first.size() == 4 && rep.rejected_first.front().outcome == RowOutcome::MissingIndex &&
+                  rep.rejected_first.front().row.n == 200, "T3 report: the rejected rows are listed in table order");
+        const std::string line = report_line("gfx1100-hipblaslt-100500.txt", 100500, rep, "pending");
+        check(line == "hipBLASLt table: file=gfx1100-hipblaslt-100500.txt version=100500 rows=10 applied=6 rejected=4 (missing_index=2 "
+                      "kernel_mismatch=1 unsupported=1 workspace=0) coverage=pending", "T3 report line: exact format");
+
+        // workspace: an applied row that needs more than the limit is rejected as workspace
+        FakeRows big;
+        big.by_solution = {RowOutcome::Applied, RowOutcome::Applied};
+        big.ws = 2ull << 20;
+        std::vector<TuningRow> two(rows.begin(), rows.begin() + 2);
+        const TableReport w = build_report(two, big, 1ull << 20);
+        check(w.applied == 0 && w.workspace == 2 && w.rejected() == 2, "T3 report: workspace over the limit is rejected as workspace");
+        const TableReport w2 = build_report(two, big, 2ull << 20);
+        check(w2.applied == 2 && w2.rejected() == 0, "T3 report: workspace equal to the limit fits");
+
+        // only the first 8 rejected rows are kept, the text says how many more
+        FakeRows many;
+        std::vector<TuningRow> twenty;
+        for (int i = 0; i < 20; ++i) {
+            TuningRow r;
+            r.n = 300 + i;
+            r.k = 64;
+            r.ldy = r.n;
+            r.t_bucket = 1024;
+            r.solution_id = i;
+            twenty.push_back(r);
+            many.by_solution.push_back(RowOutcome::KernelMismatch);
+        }
+        const TableReport m = build_report(twenty, many, 1ull << 30);
+        check(m.rejected() == 20 && m.rejected_first.size() == 8, "T3 report: 20 rejected, the first 8 kept");
+        check(has(rejected_rows_text(m), "kernel_mismatch") && has(rejected_rows_text(m), "12 more"), "T3 report: text names reasons and the rest");
+
+        // STRICT=2 and MIN_APPLIED decisions
+        check(!decide_strict(s2, build_report({}, fake, 1)).stop, "T3 strict2: an empty table has no rejected rows");
+        const StrictVerdict sv2 = decide_strict(s2, rep);
+        check(sv2.stop && has(sv2.message, "STRATA_HIPBLASLT_TABLE_STRICT=2") && has(sv2.message, "4 of 10") && has(sv2.message, "missing_index") &&
+                  has(sv2.message, "N=200"), "T3 strict2: rejected > 0 stops, names the rows with reasons");
+        check(!decide_strict(s1, rep).stop && !decide_strict(d, rep).stop && !decide_strict(r1, rep).stop, "T3 strict1 / default / REPORT alone never stop on rejected rows");
+        FakeRows clean;
+        clean.by_solution = {RowOutcome::Applied, RowOutcome::Applied};
+        check(!decide_strict(s2, build_report(two, clean, 1)).stop, "T3 strict2: rejected=0 starts");
+        Switches ma = Switches::from_env(env_of({{"STRATA_HIPBLASLT_TABLE_MIN_APPLIED", "60"}}));
+        check(!decide_strict(ma, rep).stop, "T3 min-applied 60: 6 of 10 passes (exactly 60%)");
+        ma.min_applied_pct = 61;
+        const StrictVerdict mv = decide_strict(ma, rep);
+        check(mv.stop && has(mv.message, "MIN_APPLIED=61") && has(mv.message, "6 of 10"), "T3 min-applied 61: 6 of 10 stops");
+        ma.min_applied_pct = 100;
+        check(!decide_strict(ma, build_report({}, fake, 1)).stop, "T3 min-applied: an empty table does not divide or stop");
+
+        // census
+        Census c;
+        c.record(InputType::bf16, 2560, 320, 2560, 4096, Served::Table);
+        c.record(InputType::bf16, 2560, 320, 2560, 8192, Served::Table);
+        c.record(InputType::bf16, 2560, 320, 2560, 1024, Served::Fallback);
+        c.record(InputType::f16, 128, 2560, 128, 512, Served::Heuristic);
+        c.record(InputType::bf16, 9, 9, 9, 7, Served::Fallback);
+        check(c.shapes() == 3, "T3 census: shapes keyed by dtype N K ldy (T is a range, not a key)");
+        const auto& e = c.entries().at(CensusKey{InputType::bf16, 2560, 320, 2560});
+        check(e.launches == 3 && e.by[0] == 2 && e.by[2] == 1 && e.t_min == 1024 && e.t_max == 8192, "T3 census: launches, served-by and T range");
+        check(c.shapes_served() == 1 && c.coverage() == "1/3", "T3 census: coverage = shapes without a fallback launch / shapes seen");
+        const auto lines = c.lines();
+        check(lines.size() == 3 && lines[0] == "census dtype=bf16 N=2560 K=320 ldy=2560 launches=3 table=2 heuristic=0 fallback=1 T=1024..8192",
+              "T3 census: lines sorted by launches, exact format");
+        c.clear();
+        check(c.shapes() == 0 && c.coverage() == "0/0" && c.lines().empty(), "T3 census: clear");
+        check(report_line("f.txt", 1, rep, c.coverage()).find("coverage=0/0") != std::string::npos, "T3 report line carries the census coverage at exit");
+    }
+
     std::printf("hipblaslt_policy_test: %d checks, %d failures\n", g_total, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
