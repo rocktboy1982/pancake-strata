@@ -810,6 +810,95 @@ __global__ void __launch_bounds__(256) kernel_hcdown(const uint16_t* __restrict_
 #endif
 }
 
+// Per-shape dual dispatch (STRATA_PF_DISPATCH, MOD_PLAN.md hipBLASLt program item 8 / T9): kernel_bk64 with BF16 operands.  The same
+// 128 x 256 block, the same 64-k single-buffer LDS scheme, the same grouped tile order and the same WMMA sequence per accumulator
+// (v_wmma_f32_16x16x16_bf16 instead of _f16, which takes the same operand layout: kernel_hcdown above uses it), so the machine code
+// differs from kernel_bk64 only in the operand type and the intrinsic.  K a multiple of 64, N >= 1024 (the caller checks).  The k order of
+// the FP32 sum differs from hipBLASLt's solutions: E1 (rounding level).  Default launch only (no STRATA_PF_SCHED / NTSTORE / XSWZ variants).
+// Compile-checked on the PC only (hipc_check, SDK 10.2.0); never run on a GPU when this was written.
+__global__ void __launch_bounds__(256) kernel_bk64_bf16(const uint16_t* __restrict__ X, const uint16_t* __restrict__ W,
+                                                        float* __restrict__ Y, int M, int N, int K, int ldy, int accumulate,
+                                                        int ldx, int ldw) {
+#if defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || defined(__gfx1150__) || defined(__gfx1151__)
+    constexpr int BN = 256, WN = 64, BK64 = 64, LDK64 = BK64 + 8;
+    __shared__ __align__(16) uint16_t sA[BM][LDK64];
+    __shared__ __align__(16) uint16_t sB[BN][LDK64];
+    const int tid = threadIdx.x, lane = tid & 31, wave = tid >> 5, l16 = lane & 15, hi = lane >> 4;
+    const int wm = wave & 1, wn = wave >> 1;
+    const int num_m = (M + BM - 1) / BM, num_n = (N + BN - 1) / BN, b = blockIdx.x;
+    const int group = b / (GM * num_n), first_m = group * GM, gsize = min(GM, num_m - first_m);
+    const int m0 = (first_m + (b % (GM * num_n)) % gsize) * BM, n0 = ((b % (GM * num_n)) / gsize) * BN;
+    const int sr = tid >> 3, sq = tid & 7;            // 32 rows per pass, 8 x 8 elements per row
+    auto ldA = [&](int k0, int r) -> uint4 {
+        return *reinterpret_cast<const uint4*>(X + (size_t) min(m0 + r, M - 1) * ldx + k0 + 8 * sq);
+    };
+    auto ldB = [&](int k0, int r) -> uint4 {
+        return *reinterpret_cast<const uint4*>(W + (size_t) min(n0 + r, N - 1) * ldw + k0 + 8 * sq);
+    };
+    uint4 ra0, ra1, ra2, ra3, rb0, rb1, rb2, rb3, rb4, rb5, rb6, rb7;
+    auto load = [&](int k0) {
+        ra0 = ldA(k0, sr); ra1 = ldA(k0, sr + 32); ra2 = ldA(k0, sr + 64); ra3 = ldA(k0, sr + 96);
+        rb0 = ldB(k0, sr); rb1 = ldB(k0, sr + 32); rb2 = ldB(k0, sr + 64); rb3 = ldB(k0, sr + 96);
+        rb4 = ldB(k0, sr + 128); rb5 = ldB(k0, sr + 160); rb6 = ldB(k0, sr + 192); rb7 = ldB(k0, sr + 224);
+    };
+    auto store = [&]() {
+        *reinterpret_cast<uint4*>(&sA[sr][8 * sq]) = ra0; *reinterpret_cast<uint4*>(&sA[sr + 32][8 * sq]) = ra1;
+        *reinterpret_cast<uint4*>(&sA[sr + 64][8 * sq]) = ra2; *reinterpret_cast<uint4*>(&sA[sr + 96][8 * sq]) = ra3;
+        *reinterpret_cast<uint4*>(&sB[sr][8 * sq]) = rb0; *reinterpret_cast<uint4*>(&sB[sr + 32][8 * sq]) = rb1;
+        *reinterpret_cast<uint4*>(&sB[sr + 64][8 * sq]) = rb2; *reinterpret_cast<uint4*>(&sB[sr + 96][8 * sq]) = rb3;
+        *reinterpret_cast<uint4*>(&sB[sr + 128][8 * sq]) = rb4; *reinterpret_cast<uint4*>(&sB[sr + 160][8 * sq]) = rb5;
+        *reinterpret_cast<uint4*>(&sB[sr + 192][8 * sq]) = rb6; *reinterpret_cast<uint4*>(&sB[sr + 224][8 * sq]) = rb7;
+    };
+    f8 acc[4][4];
+#pragma unroll
+    for (int i = 0; i < 4; ++i)
+#pragma unroll
+        for (int j = 0; j < 4; ++j) acc[i][j] = f8{0, 0, 0, 0, 0, 0, 0, 0};
+    load(0);
+    store();
+    __syncthreads();
+    const int ar = 64 * wm + l16, br = WN * wn + l16;
+    for (int k0 = 0; k0 < K; k0 += BK64) {
+        const bool more = k0 + BK64 < K;
+        if (more) load(k0 + BK64);
+#pragma unroll
+        for (int ks = 0; ks < BK64; ks += 16) {
+            const hb16 a0 = bfrag(&sA[ar][ks]), a1 = bfrag(&sA[ar + 16][ks]), a2 = bfrag(&sA[ar + 32][ks]),
+                       a3 = bfrag(&sA[ar + 48][ks]);
+            const hb16 b0 = bfrag(&sB[br][ks]), b1 = bfrag(&sB[br + 16][ks]), b2 = bfrag(&sB[br + 32][ks]),
+                       b3 = bfrag(&sB[br + 48][ks]);
+#define PFG_ROWB(i, a)                                                                                                \
+    acc[i][0] = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32(a, b0, acc[i][0]);                                        \
+    acc[i][1] = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32(a, b1, acc[i][1]);                                        \
+    acc[i][2] = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32(a, b2, acc[i][2]);                                        \
+    acc[i][3] = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32(a, b3, acc[i][3]);
+            PFG_ROWB(0, a0) PFG_ROWB(1, a1) PFG_ROWB(2, a2) PFG_ROWB(3, a3)
+#undef PFG_ROWB
+        }
+        if (more) {
+            __syncthreads();   // every wave is done reading the tile
+            store();
+            __syncthreads();
+        }
+    }
+#pragma unroll
+    for (int i = 0; i < 4; ++i)
+#pragma unroll
+        for (int j = 0; j < 4; ++j) {
+            const int n = n0 + WN * wn + 16 * j + l16;
+            if (n >= N) continue;
+#pragma unroll
+            for (int e = 0; e < 8; ++e) {
+                const int m = m0 + 64 * wm + 16 * i + 2 * e + hi;
+                if (m < M) {
+                    float* y = Y + (size_t) m * ldy + n;
+                    *y = accumulate ? *y + acc[i][j][e] : acc[i][j][e];
+                }
+            }
+        }
+#endif
+}
+
 // S23/S (STRATA_HCD_EXACT=1): the HC down projection (N 320, K 10240, BF16 in, FP32 out) bitwise equal to hipBLASLt
 // solution 1176 / 1177 (MT32x96 / MT96x96, StaggerU 32, stride 256 B): every output is the k tiles of 32 accumulated in
 // order, 16 per WMMA, starting at k tile 4 * (token tile of 96 % 32) and wrapping (hcd_bit / hcd_perm probes: 0 of
@@ -1028,6 +1117,25 @@ bool strata_pf_gemm_f16_ld_variant(const uint16_t* X, int64_t ldx, const uint16_
     return pf_gemm_f16_ld_impl(X, ldx, W, ldw, Y, T, N, K, ldy, beta, stream, PfVar{sched, nts, xs, tilesel});
 }
 
+// Per-shape dual dispatch (STRATA_PF_DISPATCH + STRATA_PF_DISPATCH_BF16=1; pf_dispatch.hpp has the same acceptance rule in
+// dense_ineligible()): the BF16 128 x 256 BK 64 product.  False, nothing launched, for T < 64, N < 1024, K not a multiple of 64,
+// beta other than 0 / 1, strides that are not multiples of 8, or off gfx11.
+bool strata_pf_gemm_bf16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, int64_t ldw, float* Y, int64_t T, int64_t N,
+                            int64_t K, int64_t ldy, float beta, void* stream) {
+    if (!X || !W || !Y || T < 64 || N < 1024 || K < 64 || K % 64 != 0) return false;
+    if (beta != 0.0f && beta != 1.0f) return false;
+    if (ldy <= 0) ldy = N;
+    if (ldx < K || ldw < K || ldx % 8 != 0 || ldw % 8 != 0 || ldx > (1LL << 30) || ldw > (1LL << 30)) return false;
+    if (ldy < N || T > (1LL << 30) || N > (1LL << 30) || K > (1LL << 30)) return false;
+    if (!strata_wmma_gfx11_device()) return false;
+    const int64_t mt = (T + pfg::BM - 1) / pfg::BM;
+    const unsigned grid = (unsigned) (mt * ((N + 255) / 256));
+    strata::dispatch::served("pf.gemm.pf.bk64.bf16");
+    pfg::kernel_bk64_bf16<<<grid, 256, 0, static_cast<hipStream_t>(stream)>>>(X, W, Y, (int) T, (int) N, (int) K, (int) ldy,
+                                                                               beta == 1.0f ? 1 : 0, (int) ldx, (int) ldw);
+    return hipGetLastError() == hipSuccess;
+}
+
 #else
 // Non-GFX11 compilation fallback (forwards to RDNA4 gfx12 Wave32 WMMA when built with HIP)
 bool strata_pf_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
@@ -1051,6 +1159,10 @@ bool strata_pf_gemm_f16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, in
 bool strata_pf_gemm_f16_ld_variant(const uint16_t* X, int64_t ldx, const uint16_t* W, int64_t ldw, float* Y, int64_t T,
                                    int64_t N, int64_t K, int64_t ldy, float beta, void* stream, int, int, int, int) {
     return strata_pf_gemm_f16_ld(X, ldx, W, ldw, Y, T, N, K, ldy, beta, stream);
+}
+// The BF16 dense product of the per-shape dual dispatch exists on the gfx11 matrix cores only.
+bool strata_pf_gemm_bf16_ld(const uint16_t*, int64_t, const uint16_t*, int64_t, float*, int64_t, int64_t, int64_t, int64_t, float, void*) {
+    return false;
 }
 // Padded activation row stride is supported whenever gfx11 or gfx12 Wave32 WMMA is available.
 bool strata_pf_padded_gemm_available() {
