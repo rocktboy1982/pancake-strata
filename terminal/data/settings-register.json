@@ -63855,6 +63855,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_PF_GROUPED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2424,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "LEADS.md:AF26"
+   ],
+   "first_commit": "",
+   "first_date": "2026-12-04",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-04",
+   "status": "opt-in",
+   "owner": "qwen35",
+   "note": "off unless 1 (LEADS.md Part AF AF26): strata-q36 keeps the prompt path (the streamed hybrid prompt chunks, the CPU-batch limit of --hybrid-rows) when some layers have no faster prompt route (a Q4_K down tensor, as in 20 of 41 layers of Ornith-1.5-35B Q4_K_M): those layers' prompt chunks run on the native grouped kernels, the rest on their int8 kernels, instead of every layer's chunks going to the grouped kernels with every batch on the CPU pool. Exact (same kernels as the old path per layer). Qwen3.6 engine only. [engine/include/strata/kernels/q36_prompt_route.hpp, engine/src/qwen35/q36_engine.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_Q36_PLACE_DEBUG",
    "backends": [
     "cuda-hip"
