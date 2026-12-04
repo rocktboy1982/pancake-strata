@@ -27,9 +27,9 @@ Hardware of all numbers unless stated: RX 7900 XT 20 GB (gfx1100) + Ryzen 5950X,
 
 (Port of the v0.2.23 positives line: 65 commits ported clean, 7 with a resolved conflict, 1 already upstream, 7 document commits dropped; MOD_PLAN.md top. Commits: `git diff v0.2.24 HEAD`.) No tuned-flags profile is shipped (`terminal/data/tuned-flags.json`: empty `profiles`): plain `strata` start-up arguments are upstream's.
 
-## How pancake-strata works
+## How does it work?
 
-Sources: `docs/HOW_IT_WORKS.md`, `docs/DETAILS.md`, `MOD_PLAN.md` section 10, `engine/`; "inferred" = our reading.
+How pancake-strata works. Sources: `docs/HOW_IT_WORKS.md`, `docs/DETAILS.md`, `MOD_PLAN.md` section 10, `engine/`; "inferred" = our reading.
 
 **Layout.** Qwen3.8-Flash-Next: 48 layers x 512 experts, 10 active = 24,576 experts of 1.408 MB (MOD_PLAN section 5 item 15). The IQ2_XS pack (ISTA-DASLab GSQ-RCO) takes about 36 GB of experts + 6 GB in RAM. The **GPU** holds the dense part (attention and DeltaNet mixers, routers, shared experts, head, MTP layer, int8 KV with a 32768-token resident ring) and an **expert cache** of about 44% of the experts (MOD_PLAN section 10; about 10.8k slots, about 14 GiB, inferred; its 32K prefill loan: 10,733 slots / 14.37 GiB). **RAM** pins all experts; the **CPU pool** computes the ones the GPU lacks, in place, at the same time as the GPU. The **SSD** holds the 28.8 GB PLE n-gram table, a few rows per token (`--ple-io direct`).
 
@@ -207,6 +207,33 @@ Exact members add little on top of ECAP (T-1962: edit +3% cold / -6% warm, longd
 
 **Measurement rules (AGENTS.md):** paired A/B, never one run; **fast-regime rows only** (cold 32K prefill >= 1780 tok/s); verdict lines are untrusted when a base start was slow; text identity cannot judge exactness on this model (two starts of one build differ in 13..16 of 29 replies, T-1750), so exactness rests on parity ctests and the token-forcing / task gates; base drift up to 15% between sessions; every lossy arm needs a passing gate.
 
+## Performance vs stock Strata (measured)
+
+**These numbers were measured on the v0.2.24 base, before the port to v0.2.27, and are NOT re-measured on v0.2.27 (re-measurement is queued on the box).** Box for every row: RX 7900 XT 20 GB, Ryzen 9 5950X, 64 GB DDR4 (63.6 GB usable), PCIe 4.0 x16 (the link has been Gen4 since 26 Nov 2026; every row below is dated 2-4 Dec 2026, so none was measured at Gen3), ROCm 10.0, Linux. Harness: `tools/pancake/abtest.py` screen/confirm, **fast-regime rows only** (cold 32K prefill >= 1780 tok/s), decode tok/s, single engine start per arm unless a row says otherwise. Gain % = ours against stock, copied from the ledger row where it states one; "computed" = our division of two ledger cells. Opt-ins are default off; with nothing set the port equals stock within noise (T-2007).
+
+| model / pack | case | stock tok/s | ours tok/s | gain | ours = | ledger | regime note |
+|---|---|---|---|---|---|---|---|
+| Flash-Next IQ2_XS | short, cold / warm | 114.7 / 116.8 (mean of 2 stock starts) | 125.5 / 124.1 (mean of 2 ECAP starts) | +9.4% / +6.2% | tuned stack with lossy ECAP (section 3) | T-2007 | stock = upstream tag v0.2.24, 8 starts, harness verdict MUDDY (drift above 5% on small TTFT/prefill items); gates NOT rerun on v0.2.24 |
+| Flash-Next IQ2_XS | edit, cold / warm | 87.95 / 141.4 | 168.95 / 197.45 | +92.1% / +39.6% | same | T-2007 | same; stack run T-2006: edit +124% / +41% against the port base mean (not stock tree) |
+| Flash-Next IQ2_XS | long3k decode | 51.25 | 65.6 | +28.0% | same | T-2007 | same |
+| Flash-Next IQ2_XS | 32K decode | 70.5 | 79.0 (ECAP) / 89.4 (full stack, one start) | +12.1% / +27% | same | T-2007 | single starts |
+| Flash-Next IQ2_XS | prefill (edit cold, long3k, 32K) | 939, 1048, 2448 | 955, 1060, 2443 | flat (+1.7%, +1.1%, -0.2%, computed) | same | T-2007 | prefill is not changed by the stack |
+| Flash-Next IQ2_XS | short / edit / 32K / long3k, nothing set | see T-2007 | within noise of stock | none | port defaults | T-2007 | the default path is stock speed |
+| Flash-Next IQ3_S (arena mode) | short, cold / warm | 78.3 / 78.6 | 92.3 / 118.0 | +18% / +50% (computed) | arena + overlap, 58G scope cap (section 4d; opt-in, lossy label) | T-2036 (pair 1: T-2035) | **comparator = our tuned stack in the default resident RAM mode, not the stock tree** (stock tree not run on IQ3_S; that stack is within +3..6% of the nothing-set base, T-2028); n=2 independent pairs; gates run later (section 4d) |
+| Flash-Next IQ3_S (arena mode) | edit, cold / warm | 83.5 / 83.1 | 177.7 / 182.1 | +113% / +119% (ledger +116.0% harness mean) | same | T-2036 | same |
+| Flash-Next IQ3_S (arena mode) | 32K decode / 64K decode | 52.7 / 67.3 | 74.2 / 73.1 | +41% / +9% | same | T-2036 | same |
+| Flash-Next IQ3_S (arena mode) | 64K prefill / 32K prefill | 2380 / 2132 | 3128 / 1944 | +31% / -9% | same | T-2036 | 32K prefill lower with the arena |
+| Flash-Next Q2_0 pack | edit, cold | 136.9 | 174.7 and 184.9 (two ECAP-stack starts) | +27.6% / +35.1% (computed) | tuned stack with ECAP | T-2121 | OPEN-NO-DECISION; stock = harness base (stock v0.2.24 on the positives build); harness drift small, order effect noted; edit warm was -5.5% / +24.7% (computed), 64K decode -13.5% / -17.2% (computed): no net claim |
+| Flash-Next Q2_0 pack | exact stack (no ECAP) | edit 156.7 +-260.6 | n/a | edit +4.8..+11.5%, short -2.5..-5.3% | exact stack, with arena | T-2125 | INCONCLUSIVE-NEUTRAL (n=2, intervals huge): no proven effect |
+
+Not claimed (no measured stock-versus-ours row, or the feature is not in this tree):
+- **hipBLASLt table prefill gain:** the only stock-style number is "ours +32%" of our retuned table against the `hipblasGemmEx` fallback on ROCm 10.2 (T-2033, T-2075); that is not stock Strata's default (upstream's own 10.0 table), the 10.2 table is a dev-line item, and the heuristic-only arm is unrun. Not listed as a gain. Prefill against stock is flat (row above).
+- **Inkling-2:** decode wins (+20% at 32K, +35% at 64K, +51% at 118K for `STRATA_INK_GQA_SHARED`, T-2117) exist only on the dev line, not in `positives-v0227`; not a positives claim.
+- **Qwen3.6 (q36 engine):** the KV width and prefill rows (T-2131, T-2132) are dev-line items; no stock-versus-ours row for a feature in this tree.
+- **Qwen4, other models and GPUs (CUDA, RDNA2/4):** no stock comparison measured by us.
+- **Quality:** the ECAP quality and task gates were NOT rerun on v0.2.24 (they passed on an earlier build, T-1889 / T-1896); no KL or task-quality measurement of the IQ3_S or Q2_0 packs by us.
+- **Not re-measured on v0.2.27:** every row above.
+
 ## 4b Compared with stock Strata v0.2.24
 
 Source: bench spec 1080, stage cmp24, box 2026-12-02 (ledger T-2007; tuning screen T-2006). Raw stdout is NOT archived in the repo yet (box results folder `cmp24`); the numbers below are copied from the box run.
@@ -294,7 +321,7 @@ CUDA: `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86-real` (never HIP an
 
 ## 7. Install and run (from upstream)
 
-Kept from the upstream front page (Strata v0.2.24; installers `Strata-0.2.24-windows-x64-setup.exe`, `Strata-0.2.24-linux-x86_64.AppImage`, `Strata-0.2.24-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
+Kept from the upstream front page (Strata v0.2.27; installers `Strata-0.2.27-windows-x64-setup.exe`, `Strata-0.2.27-linux-x86_64.AppImage`, `Strata-0.2.27-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
 
 - **Desktop app:** [download Strata for Windows, Linux or Mac](https://github.com/Niko1221/Strata/releases/latest), install, choose a model, chat. On first start the app downloads the engine for your graphics card. [Installer help](docs/INSTALL.md#the-app).
 - **Terminal app:** install, then run `strata launch` (follow the prompts to download and start a model); `strata connect` shows setup for Claude Code, Codex CLI, OpenCode, Hermes Agent, OpenClaw and others (OpenAI- and Anthropic-compatible APIs). [Terminal guide](docs/TERMINAL_LAUNCH.md).
