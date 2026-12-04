@@ -2,6 +2,7 @@
 #include <hip/hip_fp16.h>
 #include <hip/hip_bfloat16.h>
 #include "../../../engine/include/strata/kernels/bf16_bits.hpp"
+#include "../../../engine/src/prefill/hipblaslt_names.hpp"   // T2: fnv1a64 / catalog_hash / hash16 (same function as engine and hl_h2h)
 #include <hip/hip_version.h>
 #include <hipblas/hipblas.h>
 #include <hipblaslt/hipblaslt.h>
@@ -65,6 +66,8 @@ struct Options {
     double min_margin_pct = 0.0;
     std::string prev_table;
     uint64_t seed = 12345;
+    std::string format = "v1";   // --format v1|v2|v3: the table format --tuning-out writes (v1 = unchanged output)
+    double alt_pct = 3.0;        // --alt-pct (v3): alternates are candidates within this percent of the winner's mean time
 };
 struct Err { double rel_l2, max_abs; bool finite; size_t padding_writes; };
 struct Best {
@@ -74,7 +77,10 @@ struct Best {
     float mean_ms;
     Err error;
     std::string solution, kernel, config;
+    uint64_t sol_hash = 0, kern_hash = 0;   // T2 (v3): FNV-1a 64 of the solution / kernel name
+    uint64_t alt[2] = {0, 0};               // T2 (v3): solution-name hashes of the ranked alternates (0 = none)
 };
+bool g_hash_fields = false;   // --format v3: append the hash fields at the END of candidate_json / best_json (other formats: output unchanged)
 
 constexpr int WARMUPS = 2;
 constexpr int REPS = 3;
@@ -168,6 +174,11 @@ std::vector<std::string> csv(const std::string &s) {
         b = p + 1;
     }
 }
+std::string hash_tail(const std::string &sol, const std::string &kernel) {
+    if (!g_hash_fields) return "";
+    return std::string(",\"solution_hash\":\"") + strata::prefill::hipblaslt::hash16(strata::prefill::hipblaslt::fnv1a64(sol)) +
+           "\",\"kernel_hash\":\"" + strata::prefill::hipblaslt::hash16(strata::prefill::hipblaslt::fnv1a64(kernel)) + "\"";
+}
 int positive(const std::string &s, const char *label) {
     char *e = nullptr; const long v = std::strtol(s.c_str(), &e, 10);
     if (s.empty() || !e || *e || v < 1 || v > std::numeric_limits<int>::max()) {
@@ -219,6 +230,7 @@ void load_shapes(Options &o) {
 void usage(const char *p) {
     std::printf("Usage: %s [--workspace-mib N] [--shape T,N,K]... [--case dtype,T,N,K,ldy]...\n",p);
     std::printf("       [--shapes-file PATH [--tokens T1,T2,...]] [--tuning-out PATH]\n");
+    std::printf("       [--format v1|v2|v3] [--alt-pct P]   (v3: name-keyed rows, STRATA_HIPBLASLT_NAMEKEY; default v1 = unchanged output)\n");
     std::printf("Defaults: original three shapes, f16+bf16, T=8192, workspace=32 MiB.\n");
     std::printf("Extended modes (opt-in; any of these options switches to the extended path, none = legacy output unchanged):\n");
     std::printf("       [--all-algos] [--measure legacy|amd] [--engine-ws-mib N=32] [--census]\n");
@@ -260,6 +272,14 @@ Options options(int argc,char **argv) {
             o.min_margin_pct=x;o.extended=true;
         }
         else if(a=="--prev-table"){o.prev_table=next();o.extended=true;}
+        else if(a=="--format"){
+            o.format=next();
+            if(o.format!="v1"&&o.format!="v2"&&o.format!="v3"){std::fprintf(stderr,"--format expects v1, v2 or v3\n");std::exit(2);}
+        } else if(a=="--alt-pct"){
+            std::string v=next(); char *e=nullptr; const double x=std::strtod(v.c_str(),&e);
+            if(v.empty()||!e||*e||!(x>=0.0)||x>100.0){std::fprintf(stderr,"bad --alt-pct (0..100)\n");std::exit(2);}
+            o.alt_pct=x;
+        }
         else {std::fprintf(stderr,"unknown option: %s\n",a.c_str());usage(argv[0]);std::exit(2);}
     }
     if(!o.shapes_file.empty()) load_shapes(o);
@@ -285,7 +305,12 @@ void emit_candidate(const Shape &s,size_t workspace,int h,int id,size_t req,size
       <<",\"relative_l2\":"<<std::setprecision(12)<<error.rel_l2<<",\"max_abs\":"<<error.max_abs
       <<",\"relative_l2_tolerance\":"<<REL_L2_TOL<<",\"max_abs_tolerance\":"<<MAX_ABS_TOL
       <<",\"mean_ms\":"<<std::setprecision(9)<<ms<<",\"solution_name\":"<<json(sol)
-      <<",\"kernel_name\":"<<json(kernel)<<",\"algo_config_hex\":"<<json(config)<<"}\n";
+      <<",\"kernel_name\":"<<json(kernel)<<",\"algo_config_hex\":"<<json(config)<<hash_tail(sol,kernel)<<"}\n";
+}
+std::string alt_tail(const Best &b) {   // v3: ,"alt_hashes":["<hex16>",...]
+    std::string s=",\"alt_hashes\":[";
+    for(int i=0;i<2&&b.alt[i];++i) s+=std::string(i?",":"")+"\""+strata::prefill::hipblaslt::hash16(b.alt[i])+"\"";
+    return s+"]";
 }
 void emit_best(const Best &b,size_t workspace,const std::string &arch,int version,int hipver) {
     const auto&s=b.s;
@@ -299,11 +324,12 @@ void emit_best(const Best &b,size_t workspace,const std::string &arch,int versio
       <<",\"relative_l2\":"<<std::setprecision(12)<<b.error.rel_l2<<",\"max_abs\":"<<b.error.max_abs
       <<",\"relative_l2_tolerance\":"<<REL_L2_TOL<<",\"max_abs_tolerance\":"<<MAX_ABS_TOL
       <<",\"solution_name\":"<<json(b.solution)<<",\"kernel_name\":"<<json(b.kernel)
-      <<",\"algo_config_hex\":"<<json(b.config)<<"}\n";
+      <<",\"algo_config_hex\":"<<json(b.config)<<hash_tail(b.solution,b.kernel)<<(g_hash_fields?alt_tail(b):std::string())<<"}\n";
 }
 
 void run_case(hipblasHandle_t blas,hipblasLtHandle_t lt,const Shape&s,int case_id,size_t ws,hipStream_t stream,
-              const std::string&arch,int version,int hipver,std::vector<Best>&bests) {
+              const std::string&arch,int version,int hipver,std::vector<Best>&bests,double alt_pct) {
+    std::vector<strata::prefill::hipblaslt::AltCandidate> cands;   // T2: the accuracy-passing candidates, for the v3 alternates
     const size_t na=(size_t)s.k*s.n, nb=(size_t)s.k*s.t, out_elems=(size_t)s.ldy*s.t;
     const hipDataType it=s.bf16?HIP_R_16BF:HIP_R_16F;
     const hipblasOperation_t ta=HIPBLAS_OP_T,tb=HIPBLAS_OP_N;
@@ -405,6 +431,7 @@ void run_case(hipblasHandle_t blas,hipblasLtHandle_t lt,const Shape&s,int case_i
               dtype(s.bf16),s.t,s.n,s.k,s.ldy,h,id,sol.c_str(),kernel.c_str(),config.c_str(),hs[h].workspaceSize,algo.max_workspace_bytes,
               error.finite?"true":"false",error.rel_l2,error.max_abs,error.padding_writes,ms[0],ms[1],ms[2],mean);
             emit_candidate(s,ws,h,id,hs[h].workspaceSize,algo.max_workspace_bytes,mean,error,arch,version,sol,kernel,config);
+            cands.push_back({mean,(size_t)hs[h].workspaceSize,strata::prefill::hipblaslt::fnv1a64(sol)});
             if(mean<best_ms){
                 best_h=h;best_id=id;best_ms=mean;best_req=hs[h].workspaceSize;best_maxws=algo.max_workspace_bytes;
                 best_sol=sol;best_kernel=kernel;best_config=config;best_error=error;
@@ -414,6 +441,8 @@ void run_case(hipblasHandle_t blas,hipblasLtHandle_t lt,const Shape&s,int case_i
                                 dtype(s.bf16),s.t,s.n,s.k,s.ldy,count);
         else{
             Best b{s,best_h,best_id,best_req,best_maxws,best_ms,best_error,best_sol,best_kernel,best_config};
+            b.sol_hash=strata::prefill::hipblaslt::fnv1a64(best_sol);b.kern_hash=strata::prefill::hipblaslt::fnv1a64(best_kernel);
+            strata::prefill::hipblaslt::rank_alternates(b.sol_hash,best_ms,cands,alt_pct,ws,b.alt);   // T2 (v3): ranked fallbacks within alt_pct
             bests.push_back(b);
             std::printf("lt_best dtype=%s T=%d N=%d K=%d ldy=%d heuristic_index=%d solution_id=%d solution=%s kernel=%s algo_config_hex=%s required_workspace_bytes=%zu algo_max_workspace_bytes=%zu mean_ms=%.4f speedup_vs_blas=%.4fx finite=%s relative_l2=%.9g max_abs=%.9g padding_writes=%zu\n",
               dtype(s.bf16),s.t,s.n,s.k,s.ldy,best_h,best_id,best_sol.c_str(),best_kernel.c_str(),best_config.c_str(),best_req,best_maxws,best_ms,base_mean/best_ms,
@@ -425,11 +454,33 @@ void run_case(hipblasHandle_t blas,hipblasLtHandle_t lt,const Shape&s,int case_i
     (void)hipblasLtMatrixLayoutDestroy(cd);(void)hipblasLtMatrixLayoutDestroy(bd);(void)hipblasLtMatrixLayoutDestroy(ad);
     (void)hipblasLtMatmulDescDestroy(op);
 }
-void tuning_file(const std::string &path,const std::string &arch,int version,const std::vector<Best>&rows){
+std::string mt_tag(const std::string &name){   // human-only "MT96x96x32" tag of a V3 row's comment
+    std::smatch m; static const std::regex re(R"(MT[0-9]+x[0-9]+x[0-9]+)");
+    return std::regex_search(name,m,re)?m.str():std::string("-");
+}
+void tuning_file(const std::string &path,const std::string &arch,int version,const std::vector<Best>&rows,
+                 const std::string &format,uint64_t cat_bf16,uint64_t cat_f16){
     if(path.empty())return;
     std::ofstream f(path);
     if(!f){std::fprintf(stderr,"cannot write tuning output: %s\n",path.c_str());std::exit(2);}
     f<<"# solution IDs are scoped to this hipBLASLt version and device architecture\n";
+    if(format=="v3"){
+        using namespace strata::prefill::hipblaslt;
+        f<<"# V3: rows keyed by the SOLUTION-name hash (FNV-1a 64, hipblaslt_names.hpp); cat_* = catalog fingerprint of getAllAlgos per dtype\n";
+        f<<"STRATA_HIPBLASLT_TUNING_V3 "<<arch<<" "<<version<<" cat_bf16="<<hash16(cat_bf16)<<" cat_f16="<<hash16(cat_f16)<<"\n";
+        for(const auto &b:rows){
+            f<<dtype(b.s.bf16)<<" "<<b.s.n<<" "<<b.s.k<<" "<<b.s.ldy<<" "<<b.s.t<<" "<<b.solution_id<<" "<<b.required_workspace<<" "
+             <<hash16(b.sol_hash)<<" "<<hash16(b.kern_hash);
+            for(int i=0;i<2&&b.alt[i];++i)f<<" "<<hash16(b.alt[i]);
+            f<<"   # "<<mt_tag(b.solution)<<"\n";
+        }
+        return;
+    }
+    if(format=="v2"){
+        f<<"STRATA_HIPBLASLT_TUNING_V2 "<<arch<<" "<<version<<"\n";
+        for(const auto &b:rows)f<<dtype(b.s.bf16)<<" "<<b.s.n<<" "<<b.s.k<<" "<<b.s.ldy<<" "<<b.s.t<<" "<<b.solution_id<<" "<<b.kernel<<"\n";
+        return;
+    }
     f<<"STRATA_HIPBLASLT_TUNING_V1 "<<arch<<" "<<version<<"\n";
     for(const auto &b:rows)f<<dtype(b.s.bf16)<<" "<<b.s.n<<" "<<b.s.k<<" "<<b.s.ldy<<" "<<b.s.t<<" "<<b.solution_id<<"\n";
 }
@@ -826,6 +877,21 @@ void run_case_ex(hipblasHandle_t blas, hipblasLtHandle_t lt, const Shape &s, int
     st.t_total += now_s() - t_case0;
 }
 
+// T2 (v3): FNV-1a 64 over the sorted solution-name hashes of getAllAlgos(TN, in=dtype, C/D=f32, compute32F) = the catalog fingerprint
+uint64_t catalog_fingerprint(hipblasLtHandle_t lt,bool bf16,size_t*count){
+    const hipDataType t=bf16?HIP_R_16BF:HIP_R_16F;
+    std::vector<hipblasLtMatmulHeuristicResult_t> all;
+    LT_CHECK(hipblaslt_ext::getAllAlgos(lt,hipblaslt_ext::GemmType::HIPBLASLT_GEMM,HIPBLAS_OP_T,HIPBLAS_OP_N,t,t,HIP_R_32F,HIP_R_32F,HIPBLAS_COMPUTE_32F,all));
+    std::vector<strata::prefill::hipblaslt::AlgoInfo> info;
+    for(auto &r:all){
+        strata::prefill::hipblaslt::AlgoInfo a;
+        a.index=hipblaslt_ext::getIndexFromAlgo(r.algo);
+        a.sol_hash=strata::prefill::hipblaslt::fnv1a64(hipblaslt_ext::getSolutionNameFromAlgo(lt,r.algo));
+        info.push_back(std::move(a));
+    }
+    if(count)*count=info.size();
+    return strata::prefill::hipblaslt::catalog_hash(info);
+}
 } // namespace
 
 int main(int argc,char **argv){
@@ -841,8 +907,17 @@ int main(int argc,char **argv){
       arch.c_str(),version,HIPBLASLT_VERSION_MAJOR,HIPBLASLT_VERSION_MINOR,HIPBLASLT_VERSION_PATCH,hipver);
     hipStream_t stream=nullptr;HIP_CHECK(hipStreamCreateWithFlags(&stream,hipStreamNonBlocking));
     std::vector<Best>bests;
+    g_hash_fields=(o.format=="v3");
+    uint64_t cat_bf16=0,cat_f16=0;
+    if(o.format=="v3"){
+        size_t nb=0,nf=0;
+        cat_bf16=catalog_fingerprint(lt,true,&nb);cat_f16=catalog_fingerprint(lt,false,&nf);
+        std::printf("catalog dtype=bf16 algos=%zu fingerprint=%s\ncatalog dtype=f16 algos=%zu fingerprint=%s\n",
+          nb,strata::prefill::hipblaslt::hash16(cat_bf16).c_str(),nf,strata::prefill::hipblaslt::hash16(cat_f16).c_str());
+    }
     if(o.extended){
-        // T4 extended path (opt-in). TODO(T2, branch hipb-namekey): --format v1|v2|v3 belongs to that branch; only the V1 table is written here.
+        // T4 extended path (opt-in). The extended path (run_case_ex) rows carry no alternates: with --format v3 they are written without them.
+        if(o.format!="v1")std::fprintf(stderr,"note: the extended modes write rows without alternates (--format %s)\n",o.format.c_str());
         ExtState st;
         if(!o.prev_table.empty()){
             std::ifstream f(o.prev_table);
@@ -858,8 +933,8 @@ int main(int argc,char **argv){
         std::printf("summary non_top16_wins=%d of %d cases kept_incumbent=%d needs_more_workspace=%d\n",st.non_top16,st.cases,st.kept_incumbent,st.needs_more_ws);
         std::printf("phase_times warm_s=%.1f check_s=%.1f candidates_s=%.1f wall_s=%.1f\n",st.t_warm,st.t_check,st.t_cand,wall);
     } else
-    for(size_t i=0;i<o.shapes.size();++i)run_case(blas,lt,o.shapes[i],(int)i,o.workspace,stream,arch,version,hipver,bests);
-    tuning_file(o.tuning_out,arch,version,bests);
+    for(size_t i=0;i<o.shapes.size();++i)run_case(blas,lt,o.shapes[i],(int)i,o.workspace,stream,arch,version,hipver,bests,o.alt_pct);
+    tuning_file(o.tuning_out,arch,version,bests,o.format,cat_bf16,cat_f16);
     HIP_CHECK(hipStreamSynchronize(stream));HIP_CHECK(hipStreamDestroy(stream));
     LT_CHECK(hipblasLtDestroy(lt));BLAS_CHECK(hipblasDestroy(blas));
     return 0;

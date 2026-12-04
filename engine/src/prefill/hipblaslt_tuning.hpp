@@ -1,5 +1,7 @@
 #pragma once
 
+#include "hipblaslt_names.hpp"
+
 #include <cstdint>
 #include <fstream>
 #include <limits>
@@ -20,11 +22,19 @@ struct TuningRow {
     int t_bucket = 0;
     int solution_id = -1;
     std::string kernel_name;   ///< V2 (ROCm 10.2+ hipBLASLt >= 100500): stable getAlgoName() kernel identifier
+    // V3 (STRATA_HIPBLASLT_NAMEKEY, hipblaslt_names.hpp): the row is keyed by the SOLUTION name hash; 0 in a hash = absent.
+    size_t ws_bytes = 0;       ///< workspace the solution needed at tuning time
+    uint64_t sol_hash = 0;     ///< FNV-1a 64 of getSolutionNameFromAlgo
+    uint64_t kern_hash = 0;    ///< FNV-1a 64 of getKernelNameFromAlgo (report only)
+    uint64_t alt[2] = {0, 0};  ///< solution-name hashes of the ranked fallbacks
+    bool has_names = false;    ///< true for a V3 row
 };
 
 class TuningTable {
 public:
-    bool load(const std::string& path, const std::string& expected_arch, int expected_version, std::string& err) {
+    /// `namekey` (STRATA_HIPBLASLT_NAMEKEY): a V3 table of another hipBLASLt version >= 100500 is accepted (rows are keyed by name, not index);
+    /// without it a V3 table is checked exactly like V1 (same version only).
+    bool load(const std::string& path, const std::string& expected_arch, int expected_version, std::string& err, bool namekey = false) {
         std::ifstream input(path);
         if (!input) {
             err = "cannot open tuning file";
@@ -46,12 +56,29 @@ public:
                 std::string arch;
                 int version = 0;
                 std::string extra;
-                if (!(row >> magic >> arch >> version) || (row >> extra) ||
-                    (magic != "STRATA_HIPBLASLT_TUNING_V1" && magic != "STRATA_HIPBLASLT_TUNING_V2")) {
+                std::string cat_a, cat_b;
+                if (!(row >> magic >> arch >> version) ||
+                    (magic != "STRATA_HIPBLASLT_TUNING_V1" && magic != "STRATA_HIPBLASLT_TUNING_V2" &&
+                     magic != "STRATA_HIPBLASLT_TUNING_V3")) {
                     err = "invalid tuning header at line " + std::to_string(line_number);
                     return false;
                 }
-                format_v = (magic == "STRATA_HIPBLASLT_TUNING_V2") ? 2 : 1;
+                if (magic == "STRATA_HIPBLASLT_TUNING_V3") {
+                    // V3: exactly 5 tokens: magic arch version cat_bf16=<hex16> cat_f16=<hex16>
+                    uint64_t cb = 0, cf = 0;
+                    if (!(row >> cat_a >> cat_b) || (row >> extra) || cat_a.rfind("cat_bf16=", 0) != 0 ||
+                        cat_b.rfind("cat_f16=", 0) != 0 || !parse_hash16(cat_a.substr(9), cb) || !parse_hash16(cat_b.substr(8), cf)) {
+                        err = "invalid tuning header at line " + std::to_string(line_number) +
+                              " (V3 needs cat_bf16=<16 hex> cat_f16=<16 hex>)";
+                        return false;
+                    }
+                    cat_bf16_ = cb;
+                    cat_f16_ = cf;
+                } else if (row >> extra) {
+                    err = "invalid tuning header at line " + std::to_string(line_number);
+                    return false;
+                }
+                format_v = (magic == "STRATA_HIPBLASLT_TUNING_V3") ? 3 : (magic == "STRATA_HIPBLASLT_TUNING_V2") ? 2 : 1;
                 // A table's solution IDs are scoped to its architecture FAMILY:
                 // gfx1200/gfx1201 (RDNA4), gfx1100/gfx1101/gfx1102 (RDNA3), and gfx1150..gfx1153 (RDNA3.5).
                 // V1 numeric solution IDs require an exact hipBLASLt version match; V2 carries getAlgoName()
@@ -70,7 +97,8 @@ public:
                     err = "tuning architecture mismatch: file=" + arch + " runtime=" + expected_arch;
                     return false;
                 }
-                const bool v2_cross_ok = (format_v == 2 && version >= 100500 && expected_version >= 100500);
+                const bool v2_cross_ok = (format_v == 2 && version >= 100500 && expected_version >= 100500) ||
+                                         (format_v == 3 && namekey && version >= 100500 && expected_version >= 100500);
                 if (version != expected_version && !v2_cross_ok) {
                     err = "hipBLASLt version mismatch: file=" + std::to_string(version) +
                           " runtime=" + std::to_string(expected_version);
@@ -86,18 +114,39 @@ public:
             std::string type_name;
             int n = 0, k = 0, ldy = 0, t_bucket = 0, solution_id = -1;
             std::string kname, extra;
-            const bool have_cols = (format_v == 2)
-                                       ? (static_cast<bool>(row >> type_name >> n >> k >> ldy >> t_bucket >> solution_id >> kname) &&
-                                          !(row >> extra) && !kname.empty())
-                                       : (static_cast<bool>(row >> type_name >> n >> k >> ldy >> t_bucket >> solution_id) &&
-                                          !(row >> extra));
+            TuningRow v3;
+            bool have_cols = false;
+            if (format_v == 3) {
+                // <dtype> N K ldy T solution_id ws_bytes sol_hash16 kern_hash16 [alt1_hash16 [alt2_hash16]]   # comment
+                std::string body = line.substr(first);
+                const auto hash_pos = body.find('#');
+                if (hash_pos != std::string::npos) body.resize(hash_pos);
+                std::istringstream cols(body);
+                long long ws = -1;
+                std::string sh, kh, a1, a2, more;
+                have_cols = static_cast<bool>(cols >> type_name >> n >> k >> ldy >> t_bucket >> solution_id >> ws >> sh >> kh) && ws >= 0 &&
+                            parse_hash16(sh, v3.sol_hash) && parse_hash16(kh, v3.kern_hash);
+                if (have_cols && (cols >> a1)) {
+                    have_cols = parse_hash16(a1, v3.alt[0]);
+                    if (have_cols && (cols >> a2)) have_cols = parse_hash16(a2, v3.alt[1]);
+                    if (have_cols && (cols >> more)) have_cols = false;
+                }
+                v3.ws_bytes = (size_t) (ws < 0 ? 0 : ws);
+                v3.has_names = true;
+            } else {
+                have_cols = (format_v == 2)
+                                ? (static_cast<bool>(row >> type_name >> n >> k >> ldy >> t_bucket >> solution_id >> kname) &&
+                                   !(row >> extra) && !kname.empty())
+                                : (static_cast<bool>(row >> type_name >> n >> k >> ldy >> t_bucket >> solution_id) &&
+                                   !(row >> extra));
+            }
             if (!have_cols ||
                 (type_name != "f16" && type_name != "bf16") || n <= 0 || k <= 0 || ldy < n || t_bucket <= 0 ||
                 solution_id < 0) {
                 err = "invalid tuning row at line " + std::to_string(line_number);
                 return false;
             }
-            TuningRow parsed;
+            TuningRow parsed = v3;
             parsed.type = type_name == "f16" ? InputType::f16 : InputType::bf16;
             parsed.n = n;
             parsed.k = k;
@@ -140,8 +189,12 @@ public:
     const std::string& arch() const { return arch_; }
     int version() const { return version_; }
     int format_version() const { return format_version_; }
+    /// V3 header fingerprint of the solution catalog (hipblaslt_names.hpp catalog_hash) for the dtype; 0 for a V1 / V2 table.
+    uint64_t catalog_fingerprint(InputType type) const { return type == InputType::bf16 ? cat_bf16_ : cat_f16_; }
 
 private:
+    uint64_t cat_bf16_ = 0;
+    uint64_t cat_f16_ = 0;
     std::string arch_;
     int version_ = 0;
     int format_version_ = 1;
