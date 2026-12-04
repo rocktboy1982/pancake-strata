@@ -67,6 +67,9 @@ struct ExpertJobMulti {
     /// 149-cold: this job's own layout (null: the layer's) - the GGUF read in place, where gate / up / down are three
     /// tensors: `blob` is the gate rows and the offsets reach the expert's up and down rows in the mapping.
     const NativeFmt* fmt = nullptr;
+    /// STRATA_CPU_Q4REPACK (iq3s_q4.hpp): this expert's Q4-like side copy of the IQ3_S gate/up rows ([gate | up], made from `blob`); null: none.  The gate/up phase
+    /// runs the rows on it when the token count and the arithmetic allow, else on `blob`.  Down rows always read `blob`.
+    const uint8_t* q4 = nullptr;
 };
 
 /// How worker threads are allocated across physical/logical CPU cores (#272).  `All` is the layout the pool has

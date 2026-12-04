@@ -158,6 +158,7 @@
 #include "strata/program/adapt_cost_guard.hpp"   // STRATA_ADAPT_COST_GUARD (default off)
 #include "strata/program/place_score.hpp"   // STRATA_ADAPT_PLACE (code lead C, default off)
 #include "strata/kernels/cpu/iq_avx2.hpp"   // STRATA_CPU_IQ3S_MULTIROW (code lead D, default off): the proof line and the per-request counters
+#include "strata/kernels/cpu/iq3s_q4.hpp"   // STRATA_CPU_Q4REPACK (code lead I, default off): the per-request counters (the startup line is the store's, at the first CPU evaluation)
 #include "strata/program/draft_route.hpp"   // --draft-rule route (a request without draft= is routed by its prompt size and what each drafter did)
 #include "strata/program/req_timeline.hpp"   // STRATA_REQ_TIMELINE (request-path timeline, log only)
 #include "strata/program/idle_drain.hpp"   // STRATA_IDLE_ADAPT_DRAIN (the adaptive round in flight lands while idle)
@@ -16580,6 +16581,7 @@ int main(int argc, char** argv) {
         // STRATA_CPU_IQ3S_MULTIROW=1|2 (default off; iq_avx2.hpp): the CPU pool's IQ3_S / IQ3_XXS gate/up rows decode each block once for every token of the window
         const int mr_mode = strata::kernels::cpu::iq3s_mr_mode();
         strata::kernels::cpu::Iq3sMrCounters mr_from;   // the counters at this request's start
+        strata::kernels::cpu::Iq3sQ4Counters q4_from;   // STRATA_CPU_Q4REPACK: the same for the Q4-like side copies
         if (mr_mode > 0)
             std::fprintf(stderr, "strata serve: STRATA_CPU_IQ3S_MULTIROW=%d: the CPU pool's IQ3_S / IQ3_XXS gate/up rows (AVX-2, no AVX-512) decode each 256-value block once into a scratch and apply it to all the tokens of the window (the u8 form from 3 tokens), bit for bit the multi-token rows%s; a lone token %s; one line per request\n",
                          mr_mode, mr_mode == 2 ? " and, for one token, ggml's AVX2 dot where that is the exact one" : "",
@@ -23831,6 +23833,7 @@ int main(int argc, char** argv) {
             if (cgd.on()) cgd.request_begin();       // STRATA_ADAPT_COST_GUARD: this request's totals
             if (place_cfg.mode > 0) place_req = {};   // STRATA_ADAPT_PLACE: this request's totals
             if (mr_mode > 0) mr_from = strata::kernels::cpu::iq3s_mr_counters();   // STRATA_CPU_IQ3S_MULTIROW: this request's counters start here
+            if (strata::kernels::cpu::iq3s_q4_enabled()) q4_from = strata::kernels::cpu::iq3s_q4_counters();   // STRATA_CPU_Q4REPACK
             tr("prompt start", n - 1);
             // spec 1031: the request's context for the adaptive tiers' gates starts at its prompt length; counters are per request
             strata::core::ctx_gate_set_pos(n);
@@ -26187,6 +26190,10 @@ int main(int argc, char** argv) {
             if (mr_mode > 0) {   // STRATA_CPU_IQ3S_MULTIROW: one line per request (nothing when no IQ3 expert ran on the CPU)
                 char mr_buf[512];
                 if (strata::kernels::cpu::iq3s_mr_line(mr_buf, sizeof mr_buf, mr_from) > 0) std::fprintf(stderr, "strata serve: %s\n", mr_buf);
+            }
+            if (strata::kernels::cpu::iq3s_q4_enabled()) {   // STRATA_CPU_Q4REPACK: one line per request (nothing when no repacked expert ran)
+                char q4_buf[768];
+                if (strata::kernels::cpu::iq3s_q4_line(q4_buf, sizeof q4_buf, q4_from) > 0) std::fprintf(stderr, "strata serve: %s\n", q4_buf);
             }
             if (dec_timing && dec_windows > 0) {
                 const DecSnap d1 = dec_snap();

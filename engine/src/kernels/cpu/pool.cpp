@@ -8,6 +8,7 @@
 #include "strata/kernels/cpu/pool_topo.hpp"
 #include "strata/kernels/cpu/cgroup_cpu.hpp"
 #include "strata/kernels/cpu/kq_avx2.hpp"
+#include "strata/kernels/cpu/iq3s_q4.hpp"   // STRATA_CPU_Q4REPACK: native_gu_rows_q4
 
 #if defined(__x86_64__) || defined(_M_X64)
 #include <xmmintrin.h>
@@ -1500,7 +1501,9 @@ void ExpertPool::native_rows_ph(int e, int r0, int r1, bool down) {
     } else if (gu_phase) {
         float* ff[MAXT];
         for (int t = 0; t < mjobs_[e].nt; ++t) ff[t] = sb.ff[t];
-        if (narithmetic_ == NativeArithmetic::WindowInvariant)
+        if (mjobs_[e].q4 != nullptr && native_gu_rows_q4(*nfmt, mjobs_[e].q4, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1, narithmetic_)) {
+            // STRATA_CPU_Q4REPACK: the rows came from the expert's Q4-like side copy
+        } else if (narithmetic_ == NativeArithmetic::WindowInvariant)
             native_gu_rows_invariant(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1);
         else
             native_gu_rows(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1);
@@ -1638,7 +1641,9 @@ void ExpertPool::dep_task(int i) {
         const NativeFmt* const nfmt = mjobs_[e].fmt != nullptr ? mjobs_[e].fmt : nfmt_;
         float* ff[MAXT];
         for (int t = 0; t < mjobs_[e].nt; ++t) ff[t] = sb.ff[t];
-        if (narithmetic_ == NativeArithmetic::WindowInvariant)
+        if (mjobs_[e].q4 != nullptr && native_gu_rows_q4(*nfmt, mjobs_[e].q4, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1, narithmetic_)) {
+            // STRATA_CPU_Q4REPACK: the rows came from the expert's Q4-like side copy
+        } else if (narithmetic_ == NativeArithmetic::WindowInvariant)
             native_gu_rows_invariant(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1);
         else
             native_gu_rows(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1);

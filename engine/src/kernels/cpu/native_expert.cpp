@@ -6,6 +6,7 @@
 #include "strata/kernels/cpu/expert.hpp"
 #include "strata/kernels/cpu/iq_avx512.hpp"
 #include "strata/kernels/cpu/iq_avx2.hpp"
+#include "strata/kernels/cpu/iq3s_q4.hpp"
 #include "strata/kernels/cpu/iq_avx1.hpp"
 #include "strata/kernels/cpu/kq_avx2.hpp"
 #include "strata/kernels/cpu/kq_avx512.hpp"
@@ -932,6 +933,21 @@ void native_gu_rows_invariant(const NativeFmt& f, const uint8_t* blob, const voi
 void native_down_rows_invariant(const NativeFmt& f, const uint8_t* blob, const void* const* hq, int nt,
                                 float* const* out, int r0, int r1) {
     native_down_rows_impl<NativeArithmetic::WindowInvariant>(f, blob, hq, nt, out, r0, r1);
+}
+
+// STRATA_CPU_Q4REPACK (iq3s_q4.hpp): the gate/up rows of an IQ3_S expert from its Q4-like side copy.  Taken only where the bits are the ones native_gu_rows gives:
+// the AVX-2 kernel's CPU (no AVX-512), the default arithmetic (WindowInvariant keeps its one-token rows for any window), up to kIq3sQ4MaxTokens tokens, and for a
+// lone token that ggml-cpu's dot would run (below the #152 rule) only where ggml-cpu's AVX2 dot is the exact order (the STRATA_CPU_IQ_ALL_EXACT1 guard).
+bool native_gu_rows_q4(const NativeFmt& f, const uint8_t* q4, const void* const* act, int nt, float* const* ff, int r0, int r1, NativeArithmetic arith) {
+    if (q4 == nullptr || arith != NativeArithmetic::Default || nt < 1 || nt > kIq3sQ4MaxTokens || r1 <= r0 || f.gu_type != 21 || !iq3s_q4_fmt_ok(f)) return false;
+    static const bool on = iq3s_q4_enabled();
+    if (!on) return false;
+    const bool ggml_order = nt == 1 && nt < native_gu_mt_min(f.gu_type);
+    static const bool ggml_exact = flavour_avx2() && !flavour_avx512();
+    if (ggml_order && !ggml_exact) return false;
+    iq3s_q4_gu_rows(ggml_order, f, q4, act, nt, ff, r0, r1);
+    iq3s_q4_count(nt, (uint64_t) (r1 - r0) * 2u * (uint64_t) (f.n_embd / 256), ggml_order);
+    return true;
 }
 
 }  // namespace strata::kernels::cpu
