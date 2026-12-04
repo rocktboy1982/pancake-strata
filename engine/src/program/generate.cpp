@@ -17789,7 +17789,11 @@ int main(int argc, char** argv) {
         // and serve/request_mode.py send the key only for a request the policy or the client put in the fast mode.
         const bool request_ecap_on = [] { const char* rv = std::getenv("STRATA_REQUEST_ECAP"); return rv != nullptr && rv[0] == '1' && rv[1] == '\0'; }();
         std::printf("READY %lld stop hold holdb%s%s\n", (long long) o.max_context,   // "stop": this engine honours STOP; "hold": GEN hold=N:ID; "holdb": the --batch slots end at the hold too (BDONE hold)
-                    grammar_vocab ? " grammar" : "", request_ecap_on ? " ecapreq" : "");   // pancake T-315: "grammar" = --grammar on, a request's grammar=<JSON> is enforced (absent: upstream's line)
+                    grammar_vocab ? " grammar" : "", request_ecap_on ? " ecapreq" : "");
+        if (request_ecap_on)   // the startup line of the lossy per-request switch (one line per start)
+            std::fprintf(stderr, "strata serve: STRATA_REQUEST_ECAP=1 (LOSSY per request, changes the output only for a request that carries ecap=<n>): "
+                                 "a request's ecap=<n>|off key sets the speculative-window cap of that request only (a number replaces the start-up cap, "
+                                 "_ROWS, _MINP and STRATA_WINDOW_POLICY for it; off is exact); no key = the start-up rules (cap %d)\n", ver.ecap());   // pancake T-315: "grammar" = --grammar on, a request's grammar=<JSON> is enforced (absent: upstream's line)
         std::fflush(stdout);
         std::string line;
         int64_t rounds = 0;
