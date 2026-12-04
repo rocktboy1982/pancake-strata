@@ -16,7 +16,10 @@
 #include "../ink_cold_store.hpp"
 #include "ink_vision.h"
 #include "ink_hip_ops.hip.h"
+#include "ink_hip_decfuse.hip.h"
 #include "ink_hip_tree.hip.h"
+#include "ink_hip_cap.hip.h"
+#include "ink_hip_combo.h"
 #include "ink_hip_moe_topup.hip.h"
 #include "ink_hip_blaslt.hpp"
 #include "ink_hip_hybrid.hpp"
@@ -227,6 +230,27 @@ static bool hip_ok(hipError_t e, const char* ctx, std::string& err) {
     return false;
 }
 
+// STRATA_INK_SYNC_H2D=1 (ink-port1, default off; idea from tsampazk/Strata 0a4f4c609 / 425e233c3): the tiny per-batch descriptors (slot ids, positions, token ids, image
+// indices, want rows, group tables, the page table) are copied from PAGEABLE host memory.  With the switch on each such copy is a synchronous hipMemcpy, issued after
+// the work already queued on the stream has finished (the stream is non-blocking, so a bare hipMemcpy would not wait for it): the same order as the async copy, no
+// dependence on how the driver stages a pageable async copy.  The fork saw gfx1101 corrupt the first 64 bytes of sc_slot_ids_ after back-to-back small async copies.
+// Results cannot differ from the async form unless that corruption happens; off (the default) it is the unchanged hipMemcpyAsync.  During graph capture it stays async.
+static bool ink_sync_h2d_on() {
+    static const bool v = strata::inkling2::port1::flag_on(std::getenv("STRATA_INK_SYNC_H2D"));
+    return v;
+}
+static hipError_t ink_h2d_desc(hipStream_t st, void* dst, const void* src, size_t bytes) {
+    if (ink_sync_h2d_on()) {
+        hipStreamCaptureStatus cap = hipStreamCaptureStatusNone;
+        if (hipStreamIsCapturing(st, &cap) == hipSuccess && cap == hipStreamCaptureStatusNone) {
+            hipError_t e = hipStreamSynchronize(st);
+            if (e != hipSuccess) return e;
+            return hipMemcpy(dst, src, bytes, hipMemcpyHostToDevice);
+        }
+    }
+    return hipMemcpyAsync(dst, src, bytes, hipMemcpyHostToDevice, st);
+}
+
 // Growable on-demand GPU Paged KV Pool for ONE visit (SWA or Global) across all max_slots!
 struct VisitKvPool {
     bool is_swa = true;
@@ -432,8 +456,7 @@ struct VisitKvPool {
     bool sync_pt(hipStream_t st, std::string& err) {
         if (!pt_dirty) return true;
         pt_dirty = false;
-        return hip_ok(hipMemcpyAsync(d_pt.dev_ptr, h_pt.data(), h_pt.size() * sizeof(int32_t),
-                                     hipMemcpyHostToDevice, st),
+        return hip_ok(ink_h2d_desc(st, d_pt.dev_ptr, h_pt.data(), h_pt.size() * sizeof(int32_t)),
                       "kv sync d_pt", err);
     }
 
@@ -543,6 +566,70 @@ public:
     int hip_eff_chunk_ = 0;
 
     bool dspark_ready() const override { return has_dspark_ || has_df2_; }
+
+    // ink-cap: read the switches once at start; every one is default off and prints one proof line when on (LOSSY ones say so).
+    void init_cap_switches(const BackendOpts& opts) {
+        (void)opts;
+        const char* arch = mem_info_.arch_name;
+        const bool gfx11 = strata::inkling2::port1::gfx11_fast_arch(arch);
+        const bool other_set = (r9700_ != nullptr) || (halo_ != nullptr);
+        const char* ec_txt = std::getenv("STRATA_INK_VERIFY_ECAP");
+        const int ec = cap::verify_ecap_parse(ec_txt);
+        if (ec == -2) {
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_VERIFY_ECAP=%s is not a whole number in 0..7: off\n", ec_txt);
+        } else if (ec >= 0 && (!gfx11 || other_set)) {
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_VERIFY_ECAP=%d is taken on the generic gfx1100..gfx1103 path only (not with the R9700 or Strix Halo sets): off\n", ec);
+        } else if (ec >= 0) {
+            verify_ecap_ = ec;
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_VERIFY_ECAP=%d (changes the output): in a DFlash 2 verify window each draft row (rows 1..M-1, never row 0) adds at most %d "
+                                 "expert(s) that row 0 and the rows before it do not already read, per layer visit, by routing rank; its other entries get weight 0 and an expert "
+                                 "that is read anyway (no renormalisation). Not applied where STRATA_INK_TAIL_SKIP is on\n", ec, ec);
+        }
+        if (cap::flag_on(std::getenv("STRATA_INK_GQA_SHARED"))) {
+            if (!gfx11 || other_set || !gqa_geom_ok()) {
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_GQA_SHARED=1 is taken on the generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only: off\n");
+            } else {
+                gqa_shared_ = true;
+                gqa_splits_ = cap::parse_range(std::getenv("STRATA_INK_GQA_SPLITS"), 4, 32, cap::kGqaSplitsDefault);
+                gqa_chunk_ = cap::parse_range(std::getenv("STRATA_INK_GQA_CHUNK"), 64, 8192, cap::kGqaChunkDefault);
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_GQA_SHARED=1: global-visit attention of a one-token step and of a DFlash 2 verify window reads each K/V token once for the 3 query "
+                                     "heads of a group (and up to 4 rows), %d..%d KV splits of whole 64-token pages (%d keys per split at least); not bit-exact (reduction order), "
+                                     "deterministic run to run\n", 1, gqa_splits_, gqa_chunk_);
+            }
+        }
+        if (cap::flag_on(std::getenv("STRATA_INK_KV_INT8"))) {
+            if (!gfx11 || other_set) {
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1 is taken on the generic gfx1100..gfx1103 path only (not with the R9700 or Strix Halo sets): off\n");
+            } else {
+                kv_int8_ = true;
+                const KvDtype kv_prev = default_kv_dtype_;
+                default_kv_dtype_ = KvDtype::FP8_E4M3;   // the 1-byte pool with a float scale per token and per K / V; the codec is int8 (g_ink_kv_int8)
+                const int one = 1;
+                if (hipMemcpyToSymbol(HIP_SYMBOL(strata::inkling2::hip::g_ink_kv_int8), &one, sizeof(int)) != hipSuccess) {
+                    kv_int8_ = false;
+                    default_kv_dtype_ = kv_prev;
+                    std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1: could not set the device flag: off\n");
+                } else {
+                    std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1 (changes the output): K/V of every visit are stored as signed int8 codes with one float scale per token "
+                                         "and per K / V (scale = max|x| / 127 over the token's 8 heads x 128 values, round to nearest), dequantised when read; 16 KiB per token over the 8 "
+                                         "global visits instead of 32 KiB; replaces --kv fp16 / auto\n");
+                }
+            }
+        }
+        df2_kv_cost_ = cap::kv_cost_parse(std::getenv("STRATA_INK_DF2_KV_COST"));
+        if (df2_kv_cost_ > 0.0)
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DF2_KV_COST=%g: the DFlash 2 window model adds %g x (position / 32768) x (1 + %.2f x (rows - 1)) plain steps of verify attention "
+                                 "(only the window size changes; verify still decides every token)\n", df2_kv_cost_, df2_kv_cost_, gqa_shared_ ? cap::kSharedRowSlope : 1.0);
+        // ink-all: the rules for combining the ink-fuse / ink-cap / ink-port1 / ink-r2 switches (ink_hip_combo.h); enforced here (bits that cannot run are cleared)
+        // and per visit by the shared branch predicates (combo::gqa_decode_visit / gqa_verify_visit / fuse_attn_decode).
+        strata::inkling2::combo::Switches cs;
+        cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.kv_int8 = kv_int8_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_; cs.kv_cost = df2_kv_cost_;
+        cs.trace = strata::inkling2::port1::route_trace_on(std::getenv("STRATA_INK_ROUTE_TRACE"));
+        const auto cr = strata::inkling2::combo::resolve(cs);
+        dec_fuse_ = cr.fuse;
+        if (cs.fuse != 0 || cs.gqa || cs.kv_int8 || cs.ecap >= 0 || cs.dec_splits > 4 || cs.trace)
+            for (const auto& ln : cr.lines) std::fprintf(stderr, "[ink-hip] %s\n", ln.c_str());
+    }
 
     // Opt-in router tail skip (cuda/ink_tail_skip.cuh): the HIP router reads the process-wide setting at every launch; the direct MoE path applies it.
     bool set_tail_skip(const std::string& spec, std::string& err) override {
@@ -918,6 +1005,10 @@ public:
             if (hcfg.prefill_chunk > 0) guard_.max_prefill_chunk = hcfg.prefill_chunk;
             if (hcfg.wddm_flush_stride >= 0) guard_.visit_flush_stride = hcfg.wddm_flush_stride;
             if (hcfg.zen5_l3) pin_zen5_physical_core_high_qos(0);
+            if (hcfg.gfx11_fast)
+                std::fprintf(stderr, "[ink-halo] STRATA_INK_GFX11_FAST=1: Strix Halo fast set on %s (%s): fused SWA prefill attention=%d (fp16 WMMA flash kernel, not bit-exact to the shipped one), "
+                                     "fused loop controllers (B<=16, D<=2304), prefill chunk=%d (STRATA_INK_GFX11_CHUNK), no Q8_G32 trunk, no Strix Halo UMA extras\n",
+                             mem_info_.device_name, mem_info_.arch_name, (int)hcfg.swa_fused, hcfg.prefill_chunk);
             if (!hcfg.default_set) std::fprintf(stderr,
                          "[ink-halo] Strix Halo gfx1151 %s mode ACTIVE (chunk=%d flush=%d slab=%d swa_fused=%d "
                          "pass0=%d(%d) tree16=%d sample=%d u4=%d pld=%d c64=%d | pf_i8=%d pf_iu4=%d q8_trunk=%d fp8_c64=%d turbo=%d | "
@@ -961,6 +1052,33 @@ public:
                                                                       !opts.kv_dtype_auto, kv_why).c_str());
         max_slots_ = std::max(1, std::min(kMaxParallelSlots, opts.parallel));
         max_ctx_ = std::max(256, opts.max_ctx);
+        dec_splits_ = strata::inkling2::port1::dec_splits_parse(std::getenv("STRATA_INK_DEC_SPLITS"));
+        dec_splits_min_ctx_ = strata::inkling2::port1::dec_splits_min_ctx_parse(std::getenv("STRATA_INK_DEC_SPLITS_MIN_CTX"));
+        if (dec_splits_ > 4)
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_SPLITS=%d: decode attention of the global visits uses %d KV splits from position %d on (4 below it and on every sliding-window visit); "
+                                 "not bit-exact (reduction order), deterministic run to run\n", dec_splits_, dec_splits_, dec_splits_min_ctx_);
+        dec_fuse_ = strata::inkling2::port1::dec_fuse_parse(std::getenv("STRATA_INK_DEC_FUSE"));
+        if (dec_fuse_ != 0) {
+            constexpr unsigned kTicketBits = strata::inkling2::port1::kFuseAttn | strata::inkling2::port1::kFuseRouter | strata::inkling2::port1::kFuseRouterMix |
+                                             strata::inkling2::port1::kFuseMoeTail;
+            if ((dec_fuse_ & kTicketBits) != 0) {
+                // device tickets of the last-block kernels, zero between launches (each last block resets its own counter)
+                const size_t tk_bytes = static_cast<size_t>((dec_fuse_ & strata::inkling2::port1::kFuseMoeTail) ? strata::inkling2::port1::fuse_ticket_total(c_.n_head)
+                                                                                                                : strata::inkling2::port1::fuse_ticket_count(c_.n_head)) * sizeof(int);
+                if (alloc_gpu_buffer(d_fuse_tickets_, tk_bytes, mem_info_.is_uma) != hipSuccess ||
+                    hipMemset(d_fuse_tickets_.dev_ptr, 0, tk_bytes) != hipSuccess) {
+                    free_gpu_buffer(d_fuse_tickets_);
+                    dec_fuse_ &= ~kTicketBits;
+                    std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_FUSE: the ticket buffer could not be allocated, bits 4, 8, 16 and 32 are off\n");
+                }
+            }
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_FUSE=%u: exact decode fusions on (1 QKV gemv one launch=%d, 2 ShortConv K/V in the KV-store kernel=%d, 4 attention part+reduce=%d, "
+                                 "8 router gemv+top-8=%d, 16 pre-MLP mix in the router=%d, 32 MoE w2+reduce+ShortConv+add=%d); bit-exact by construction, parity stage ink_fuse_parity.sh\n",
+                         dec_fuse_, (int)((dec_fuse_ >> 0) & 1u), (int)((dec_fuse_ >> 1) & 1u), (int)((dec_fuse_ >> 2) & 1u), (int)((dec_fuse_ >> 3) & 1u), (int)((dec_fuse_ >> 4) & 1u), (int)((dec_fuse_ >> 5) & 1u));
+        }
+        init_cap_switches(opts);
+        if (ink_sync_h2d_on())
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_SYNC_H2D=1: per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables) are copied with a synchronous hipMemcpy after the stream drains\n");
         // SWA KV ring. forward_batch_chunk stores K/V of all B batch tokens before attention reads the ring, so a
         // ring of exactly swa_win positions lets a later token of the same batch overwrite a key that an earlier
         // query of that batch still needs (ring slot (p - swa_win + j) % swa_win == (p + j) % swa_win).
@@ -1007,6 +1125,20 @@ public:
         if (const char* ev = std::getenv("STRATA_INK_EXACT_ROWS")) exact_verify_enabled_ = !(ev[0] == '0');
         if (const char* ev = std::getenv("STRATA_INK_HASH"); ev && ev[0] == '1') {
             dbg_hash_on_ = alloc_gpu_buffer(d_dbg_hash_, static_cast<size_t>(kTreeMaxM) * kDbgSlots * 8, mem_info_.is_uma) == hipSuccess;
+        }
+        if (const char* rt = std::getenv("STRATA_INK_ROUTE_TRACE"); strata::inkling2::port1::route_trace_on(rt)) {
+            const size_t rt_bytes = static_cast<size_t>(strata::inkling2::port1::kRouteTraceMaxRows) * static_cast<size_t>(c_.n_visits) * strata::inkling2::port1::kRouteTraceTopK * sizeof(int16_t);
+            route_trace_fp_ = std::fopen(rt, "ab");
+            if (route_trace_fp_ != nullptr && alloc_gpu_buffer(d_route_trace_, rt_bytes, mem_info_.is_uma) == hipSuccess && c_.top_k <= strata::inkling2::port1::kRouteTraceTopK) {
+                route_trace_visit_layer_.assign(static_cast<size_t>(c_.n_visits), -1);
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_ROUTE_TRACE=%s: the final top-%d expert ids of every visit are appended as text (one line per row of every one-token step and of every "
+                                     "window of <= %d rows; not the tree verify, not prefill chunks of more rows; generic gfx11 path); costs one launch per visit and a stream sync per step; "
+                                     "no effect on the output\n", rt, c_.top_k, strata::inkling2::port1::kRouteTraceMaxRows);
+            } else {
+                if (route_trace_fp_ != nullptr) { std::fclose(route_trace_fp_); route_trace_fp_ = nullptr; }
+                free_gpu_buffer(d_route_trace_);
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_ROUTE_TRACE: the trace file or buffer could not be opened (top_k %d), trace off\n", c_.top_k);
+            }
         }
         // Initialize dynamic hipBLASLt Tensile runner (RDNA3/3.5/4; cleanly falls back on RDNA2 or missing DLL/SO)
         (void)blaslt_.init(mem_info_.is_uma, mem_info_.gen);
@@ -3596,7 +3728,7 @@ public:
             if (mb < 3 && df2_plain_ <= 0.0) continue;
             const double e_tok = pref_p[mb - 1];
             const double exp_frac = 1.0 - std::pow(15.0 / 16.0, (double)mb);
-            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac);
+            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac + cap::kv_cost_term(mb, anchor_pos, df2_kv_cost_, gqa_shared_));   // STRATA_INK_DF2_KV_COST: 0 when off
             if (mb < 3) rate *= df2_plain_;
             if (rate > best_rate) { best_rate = rate; best_m = mb; }
         }
@@ -3977,11 +4109,11 @@ public:
                 h_tok[m] = 1;
                 h_img[m] = -1;
             }
-            (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tm, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
-            (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, 8 * 4, hipMemcpyHostToDevice, stream_);
-            (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, 8 * 4, hipMemcpyHostToDevice, stream_);
-            (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, h_tok, 8 * 4, hipMemcpyHostToDevice, stream_);
-            (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, 8 * 4, hipMemcpyHostToDevice, stream_);
+            (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tm, sizeof(TreeMetaDev));
+            (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, 8 * 4);
+            (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, 8 * 4);
+            (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, h_tok, 8 * 4);
+            (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, 8 * 4);
             for (int M = 2; M <= 8; ++M) {
                 r9700_->tgraph_seen_gen[0][M] = kv_gen_sum;
                 r9700_->tgraph_seen_slot[0][M] = 0;
@@ -4981,11 +5113,11 @@ public:
             tree_kv_desc_gen_ = kv_gen_sum;
         }
 
-        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
+        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
+        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
+        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
+        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
 
         if (!forward_tree_verify(M, slot, kv_gen_sum, err)) return 0;
 
@@ -5591,11 +5723,11 @@ public:
         }
 
         // ---- STAGE 3: Exact Batched Tree Verify (M tokens) + Zero-Logits-D2H On-GPU Argmax (1 HIP Graph!) ----
-        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
+        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
+        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
+        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
+        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
 
         if (!forward_tree_verify(M, slot, kv_gen_sum, err)) return 0;
         if (dbg_hash_on_) dbg_hash_print("tree", M, h_pos, anchor_pos, t_dep, t_tok, t_par);
@@ -5934,11 +6066,11 @@ public:
             for (int j = 0; j < L; ++j) h_pos_all[i * L + j] = anchor_pos[i] + j;
             for (int j = 0; j < K; ++j) h_want_draft[i * K + j] = i * L + 1 + j;
         }
-        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, anchor_toks, n_slots * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, slots, n_slots * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_grp_slot_.dev_ptr, anchor_pos, n_slots * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos_all.data(), B_tot * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, h_want_draft.data(), n_slots * K * 4, hipMemcpyHostToDevice, stream_);
+        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, anchor_toks, n_slots * 4);
+        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, slots, n_slots * 4);
+        (void)ink_h2d_desc(stream_, sc_grp_slot_.dev_ptr, anchor_pos, n_slots * 4);
+        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos_all.data(), B_tot * 4);
+        (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, h_want_draft.data(), n_slots * K * 4);
 
         float* cur = reinterpret_cast<float*>(sc_cur_.dev_ptr);
         float* h   = reinterpret_cast<float*>(sc_in0_.dev_ptr);
@@ -6341,11 +6473,11 @@ public:
             tree_kv_desc_gen_ = kv_gen_sum;
         }
 
-        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
+        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
+        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
+        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
+        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
         if (!forward_tree_verify(M, slot, kv_gen_sum, err, /*sampled_mode=*/true)) return 0;
 
         (void)hipMemcpyAsync(r9700_->d_st_tok.dev_ptr, t_tok, M * sizeof(int32_t), hipMemcpyHostToDevice, stream_);
@@ -7462,7 +7594,8 @@ private:
             !re(sc_sinks_, static_cast<size_t>(B) * c_.n_head * 4) || !re(sc_gate_a_, static_cast<size_t>(B) * q_dim * 4) ||
             !re(sc_k_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) || !re(sc_v_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) ||
             !re(sc_attn_out_, static_cast<size_t>(B) * q_dim * 4) ||
-            !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * 4 * 130 * 4) ||
+            !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(std::max(dec_splits_, 4)) * 130 * 4) ||
+            (gqa_shared_ && !re(sc_gqa_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(gqa_splits_ + 1) * 130 * 4)) ||
             !re(sc_o_proj_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_a_sconv_, static_cast<size_t>(B) * D * 4) || !re(sc_mlp_in_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_mlp_f16_, static_cast<size_t>(moe_gu_cap) * D * sizeof(half_t)) ||
@@ -7608,6 +7741,8 @@ private:
     bool forward_batch_chunk(const StepBatch& batch, float* logits_out, TapCapture* taps_out, std::string& err,
                              CandRows* cand_out = nullptr, int32_t* argmax_out_host = nullptr) {
         const int B = batch.n_tokens;
+        const bool rt_active = route_trace_begin(B);   // STRATA_INK_ROUTE_TRACE (off: false, nothing issued)
+        struct RouteTraceEnd { HipBackend* s; const StepBatch& bt; bool on; ~RouteTraceEnd() { if (on) s->route_trace_end(bt); } } rt_end_guard{this, batch, rt_active};
         r9700_fp8_now_ = !r9700_ || r9700_fp8_rows_ok(batch);
         r9700_taps_fp8_now_ = r9700_ && r9700_taps_fp8_rows_ok(batch);
         const int D = c_.hidden;
@@ -7646,9 +7781,9 @@ private:
                 h_grp_off.push_back(static_cast<int32_t>(h_grp_tok.size()));
             }
             n_groups = static_cast<int>(h_grp_slot.size());
-            (void)hipMemcpyAsync(sc_grp_slot_.dev_ptr, h_grp_slot.data(), h_grp_slot.size() * 4, hipMemcpyHostToDevice, stream_);
-            (void)hipMemcpyAsync(sc_grp_off_.dev_ptr, h_grp_off.data(), h_grp_off.size() * 4, hipMemcpyHostToDevice, stream_);
-            (void)hipMemcpyAsync(sc_grp_tok_.dev_ptr, h_grp_tok.data(), h_grp_tok.size() * 4, hipMemcpyHostToDevice, stream_);
+            (void)ink_h2d_desc(stream_, sc_grp_slot_.dev_ptr, h_grp_slot.data(), h_grp_slot.size() * 4);
+            (void)ink_h2d_desc(stream_, sc_grp_off_.dev_ptr, h_grp_off.data(), h_grp_off.size() * 4);
+            (void)ink_h2d_desc(stream_, sc_grp_tok_.dev_ptr, h_grp_tok.data(), h_grp_tok.size() * 4);
         }
 
         // Pre-ensure KV pages exist for all tokens in batch across all 40 SWA & 8 Global pools
@@ -7670,10 +7805,10 @@ private:
         for (auto& p : glob_pools_) if (!p.sync_pt(stream_, err)) return false;
 
         // Upload tiny batch descriptors
-        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, batch.slot_ids.data(), B * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_pos_.dev_ptr, batch.pos.data(), B * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, batch.token_ids.data(), B * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, batch.img_embed_idx.data(), B * 4, hipMemcpyHostToDevice, stream_);
+        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, batch.slot_ids.data(), B * 4);
+        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, batch.pos.data(), B * 4);
+        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, batch.token_ids.data(), B * 4);
+        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, batch.img_embed_idx.data(), B * 4);
 
         // Record PLD token history ONLY when opt-in R9700 spec is enabled (ZERO work when OFF!)
         if (r9700_ && r9700_->cfg.spec_opt && !r9700_->bspec_rec_active) {
@@ -8011,7 +8146,7 @@ private:
             }
             std::vector<int32_t> want_seq(B);
             for (int b = 0; b < B; ++b) want_seq[b] = b;
-            (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_seq.data(), B * 4, hipMemcpyHostToDevice, stream_);
+            (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_seq.data(), B * 4);
 
             hipGraphExec_t& g_exec = is_verify_graph ? graph_verify_exec_[B] : graph_exec_;
             const bool r9700_cand_ok = (!r9700_ || (r9700_->cand_in_graph == want_cand_graph && (!want_cand_graph || r9700_->cand_graph_q4 == r9700_q4_cand_graph)));
@@ -8607,6 +8742,25 @@ private:
                     }
                 } else {
                     const int qrg_n = 2 * q_dim + r_dim;
+                    // STRATA_INK_DEC_FUSE bit 1: qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) in ONE launch (k_bf16_gemv1_qkvrg_mi).
+                    // Only where the unfused path runs exactly those kernels: B == 1, f32 sink, no FP8 trunk, hipBLASLt not taken for M = 1, f32 dynamic projections.
+                    const bool qkv_mi_dyn = (!is_swa && trunk_bf16_.count(p + ".attn.k_sconv.weight_proj") == 0 && trunk_bf16_.count(p + ".attn.v_sconv.weight_proj") == 0 &&
+                                             (D & 3) == 0 && D >= 256 && c_.n_kv * 4 <= 128);
+                    const bool qkv_mi = ((dec_fuse_ & strata::inkling2::port1::kFuseQkv) != 0 && B == 1 && D <= 4096 && (D & 7) == 0 && sink_is_f32 &&
+                                         strata::inkling2::port1::qkv_layout_ok(q_dim, r_dim, kv_dim) && !r9700_ && !(blaslt_.ready() && blaslt_min_m_ <= 1) &&
+                                         (is_swa || qkv_mi_dyn));
+                    if (qkv_mi) {
+                        const int n_dyn = (!is_swa) ? c_.n_kv * 4 : 0;
+                        const int nb = strata::inkling2::port1::qkv_gemv_blocks(q_dim, r_dim, kv_dim, c_.n_head) + 2 * n_dyn;
+                        k_bf16_gemv1_qkvrg_mi<<<nb, 256, 0, stream_>>>(
+                            w_cat, q_in, k_in, v_in, q, r_raw, gatea, k_raw, v_raw,
+                            f32_ptr(p + ".attn.attn_sink_proj.weight"), sinks,
+                            (n_dyn > 0) ? f32_ptr(p + ".attn.k_sconv.weight_proj") : nullptr, (n_dyn > 0) ? f32_ptr(p + ".attn.v_sconv.weight_proj") : nullptr,
+                            k_dyn, v_dyn, q_dim, r_dim, kv_dim, c_.n_head, n_dyn, D);
+                        sink_done = true;
+                        kvdyn_done = (n_dyn > 0);
+                    }
+                    if (!qkv_mi) {
                     if (B == 1 && D <= 4096 && (D & 7) == 0) {
                         const int ns = sink_is_f32 ? c_.n_head : 0;
                         bool ran_fp8_qrg = false;
@@ -8636,6 +8790,7 @@ private:
                     }
                     launch_bf16_opt(w_cat + static_cast<size_t>(qrg_n) * D, k_in, nullptr, k_raw, B, kv_dim, D);
                     launch_bf16_opt(w_cat + static_cast<size_t>(qrg_n + kv_dim) * D, v_in, nullptr, v_raw, B, kv_dim, D);
+                    }  // !qkv_mi
                 }
             } else {
                 launch_trunk_linear(p + ".attn.wq_du.weight", q_in, q,     B, q_dim, D);
@@ -8696,8 +8851,19 @@ private:
                  ip < static_cast<int>(r9700_->q8_wo.size()) && r9700_->q8_wo[ip].ready);
             bool r9700_pf_quant_aout = false;
             const bool fuse_r9700_kv_sconv = (use_r9700_gqa4_dec && all_distinct_slots && rec_slot < 0);
+            const bool use_halo_fused_attn = (halo_ && halo_->cfg.swa_fused && is_contiguous_single_slot && B >= 64 &&
+                                              c_.head_dim == 128 && c_.d_rel <= 16 &&
+                                              ip < static_cast<int>(halo_->rel_proj_f16.size()) &&
+                                              halo_->rel_proj_f16[ip].dev_ptr != nullptr &&
+                                              mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown);
+            // STRATA_INK_DEC_FUSE bit 2: where the generic K/V + rel-pos kernel below runs (the last branch of the attention chain) and the
+            // pair ShortConv kernel would run before it, the ShortConv moves into that kernel (k2_sconv_qrkv_kvstore_relpos_fused).
+            const bool dec_fuse_kvs = ((dec_fuse_ & strata::inkling2::port1::kFuseKvSconv) != 0 && !fuse_r9700_kv_sconv && all_distinct_slots && rec_slot < 0 &&
+                                       !use_r9700_chunk_attn && !use_r9700_gqa4_dec && !use_halo_fused_attn && !is_fp8 &&
+                                       c_.head_dim <= 128 && c_.d_rel <= 16 && (c_.rel_extent & 3) == 0);
 
-            if (!fuse_r9700_kv_sconv) {
+
+            if (!fuse_r9700_kv_sconv && !dec_fuse_kvs) {
                 if (all_distinct_slots && rec_slot < 0) {
                     const size_t kv_vstride = static_cast<size_t>(max_slots_) * 3u * static_cast<size_t>(kv_dim) * sizeof(uint16_t);
                     k2_shortconv4_kv_pair<<<dim3((kv_dim + 255) / 256, 2 * B), 256, 0, stream_>>>(
@@ -8712,11 +8878,6 @@ private:
                 }
             }
 
-            const bool use_halo_fused_attn = (halo_ && halo_->cfg.swa_fused && is_contiguous_single_slot && B >= 64 &&
-                                              c_.head_dim == 128 && c_.d_rel <= 16 &&
-                                              ip < static_cast<int>(halo_->rel_proj_f16.size()) &&
-                                              halo_->rel_proj_f16[ip].dev_ptr != nullptr &&
-                                              mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown);
             if (!use_r9700_chunk_attn && !use_r9700_gqa4_dec && !use_halo_fused_attn) {
                 const size_t rb_need = static_cast<size_t>(B) * c_.n_head * c_.rel_extent * sizeof(float);
                 if (sc_rel_bias_.bytes < rb_need) {
@@ -9380,7 +9541,23 @@ private:
                 }
                 }
             } else {
-            if (!is_fp8 && c_.head_dim <= 128 && c_.d_rel <= 16 && (c_.rel_extent & 3) == 0) {
+            if (dec_fuse_kvs) {
+                const size_t kv_vstride_f = static_cast<size_t>(max_slots_) * 3u * static_cast<size_t>(kv_dim) * sizeof(uint16_t);
+                k2_sconv_qrkv_kvstore_relpos_fused<<<dim3(2 * c_.n_head + 2 * c_.n_kv, B), 128, 0, stream_>>>(
+                    q, f32_ptr(q_sc_k), q_sc_stride,
+                    r_raw, f32_ptr(r_sc_k), r_sc_stride,
+                    f32_ptr(p + ".attn.rel_logits_proj.proj"), rbias,
+                    k_raw, reinterpret_cast<const float*>(static_sconv_.at(p + ".k_sconv").dev_ptr), is_swa ? nullptr : k_dyn,
+                    reinterpret_cast<uint16_t*>(d_sconv_k_all_.dev_ptr + visit * kv_vstride_f), k_cv,
+                    v_raw, reinterpret_cast<const float*>(static_sconv_.at(p + ".v_sconv").dev_ptr), is_swa ? nullptr : v_dyn,
+                    reinterpret_cast<uint16_t*>(d_sconv_v_all_.dev_ptr + visit * kv_vstride_f), v_cv,
+                    reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                    reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                    reinterpret_cast<half_t*>(kvp.k_pool.dev_ptr),
+                    reinterpret_cast<half_t*>(kvp.v_pool.dev_ptr),
+                    !is_swa, c_.qk_l2_clip, c_.rel_l2_clip, c_.rms_eps,
+                    B, c_.n_head, c_.n_kv, c_.head_dim, c_.d_rel, swa_r, c_.rel_extent);
+            } else if (!is_fp8 && c_.head_dim <= 128 && c_.d_rel <= 16 && (c_.rel_extent & 3) == 0) {
                 k2_qrkv_kvstore_relpos_fused<<<dim3(2 * c_.n_head + 2 * c_.n_kv, B), 128, 0, stream_>>>(
                     q, f32_ptr(q_sc_k), q_sc_stride,
                     r_raw, f32_ptr(r_sc_k), r_sc_stride,
@@ -9443,10 +9620,68 @@ private:
                         kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
                         aout, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent);
                 }
+            } else if (strata::inkling2::combo::gqa_decode_visit(gqa_shared_, is_swa, B, exact_rows_, gqa_geom_ok())) {
+                // STRATA_INK_GQA_SHARED: one K/V read for the 3 query heads of a group, up to gqa_splits_ splits chosen on the device from the position (graph-safe)
+                float* gpart = reinterpret_cast<float*>(sc_gqa_part_.dev_ptr);
+                const dim3 gg(c_.n_kv, 1, gqa_splits_ + 1);
+                if (is_fp8) {
+                    k3_gqa_shared_part<1, 1><<<dim3(c_.n_kv, 1, gqa_splits_), 256, 0, stream_>>>(
+                        q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), nullptr, pos_dev,
+                        reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                        kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                        reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                        nullptr, nullptr, gpart, 1, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                } else {
+                    k3_gqa_shared_part<0, 1><<<dim3(c_.n_kv, 1, gqa_splits_), 256, 0, stream_>>>(
+                        q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), nullptr, pos_dev,
+                        reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                        kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                        nullptr, nullptr, gpart, 1, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                }
+                (void)gg;
+                k3_gqa_shared_reduce<<<dim3(c_.n_head, 1), 32, 0, stream_>>>(gpart, gatea, aout, pos_dev, nullptr, 1, c_.n_head, gqa_splits_, gqa_chunk_);
             } else if (B <= 4 || exact_rows_) {   // #6671: the one-token kernel for every verify row
                 // 2-Stage FlashDecoding Split-KV (96 blocks x 8 waves = 768 waves at B=1 -> saturates ALL CUs!)
                 float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
-                if (is_fp8) {
+                // STRATA_INK_DEC_FUSE bit 4: part + reduce in one kernel (the last of the 4 split blocks of a head merges); not with the DEC_SPLITS kernels of the global visits
+                const bool fuse_attn = strata::inkling2::combo::fuse_attn_decode(dec_fuse_, strata::inkling2::combo::gqa_decode_visit(gqa_shared_, is_swa, B, exact_rows_, gqa_geom_ok()),
+                                                                                 dec_splits_, is_swa, B, d_fuse_tickets_.dev_ptr != nullptr, c_.head_dim);
+                if (fuse_attn) {
+                    if (is_fp8) {
+                        k3_flash_splitkv_fused<true, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent,
+                            gatea, aout, reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr));
+                    } else {
+                        k3_flash_splitkv_fused<false, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent,
+                            gatea, aout, reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr));
+                    }
+                } else if (dec_splits_ > 4 && !is_swa) {
+                    // STRATA_INK_DEC_SPLITS: global visits, dec_splits_ KV splits from dec_splits_min_ctx_ on (per row, by the row's own position); below it the arithmetic of the 4-split kernel
+                    if (is_fp8) {
+                        k3_flash_splitkv_part_dyn<true><<<dim3(c_.n_head, B, dec_splits_), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent, dec_splits_, dec_splits_min_ctx_);
+                    } else {
+                        k3_flash_splitkv_part_dyn<false><<<dim3(c_.n_head, B, dec_splits_), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent, dec_splits_, dec_splits_min_ctx_);
+                    }
+                    k3_flash_splitkv_reduce_dyn<<<dim3(c_.n_head, B), 32, 0, stream_>>>(
+                        sp_part, gatea, aout, pos_dev, B, c_.n_head, swa_w, dec_splits_, dec_splits_min_ctx_);
+                } else if (is_fp8) {
                     k3_flash_splitkv_part<true, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
                         q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
                         reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
@@ -9460,7 +9695,7 @@ private:
                         kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
                         sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent);
                 }
-                k3_flash_splitkv_reduce<4><<<dim3(c_.n_head, B), 32, 0, stream_>>>(
+                if (!fuse_attn && !(dec_splits_ > 4 && !is_swa)) k3_flash_splitkv_reduce<4><<<dim3(c_.n_head, B), 32, 0, stream_>>>(
                     sp_part, gatea, aout, B, c_.n_head);
             } else if (B <= 8 || (halo_ && halo_->cfg.c64_opt && !halo_->cfg.exact_mode && all_distinct_slots && B <= 64)) {
                 if (is_fp8) {
@@ -9581,6 +9816,16 @@ private:
             const bool r9700_direct_b = use_r9700_fast_rq ? (B == 1) : (B <= 4);
             bool fused_router_f16 = false;
             bool r9700_mlpin_q8_done = false;
+            // STRATA_INK_DEC_FUSE bits 8 / 16: router gemv + top-8 (+ f16 copy) in one kernel; bit 16 also takes the pre-MLP AttnRes mix + RMSNorm of a visit without
+            // loop messages.  Only where the unfused path is exactly k_f32_gemv_hiocc (M <= 12, N = 128, f32 gate) + k4_moe_router_topk_f16 without tail skip.
+            const bool rt_gate_f32_path = !((B >= 8 || r9700_v2()) && !exact_rows_ && trunk_bf16_.count(p + ".mlp.gate.weight") > 0 &&
+                                            mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown);
+            const bool rt_fuse_base = ((dec_fuse_ & (strata::inkling2::port1::kFuseRouter | strata::inkling2::port1::kFuseRouterMix)) != 0 &&
+                                       !use_r9700_fast_rq && !ep2_active_ && layer_all_gpu_[ip] && (r9700_direct_b || exact_rows_) &&
+                                       (D & 3) == 0 && D >= 256 && D <= 4096 && B <= 12 && rt_gate_f32_path && c_.n_experts == 128 && c_.top_k <= 8 &&
+                                       d_fuse_tickets_.dev_ptr != nullptr && !hip_tail_args(visit, true).on);
+            const bool rt_fuse_mix = (rt_fuse_base && (dec_fuse_ & strata::inkling2::port1::kFuseRouterMix) != 0 && !has_msgs);
+            const bool rt_fuse = (rt_fuse_base && (rt_fuse_mix || (dec_fuse_ & strata::inkling2::port1::kFuseRouter) != 0));
             if (use_r9700_fast_rq) {
                 int8_t* xq = reinterpret_cast<int8_t*>(r9700_->d_x_q8_pin.dev_ptr);
                 float*  xs = reinterpret_cast<float*>(r9700_->d_x_sc_pin.dev_ptr);
@@ -9687,8 +9932,10 @@ private:
                     }
                 }
             } else if (!has_msgs) {
-                run_attnres_norm(blk_ptrs, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)),
-                                 f32_ptr(p + ".mlp_norm.weight"), mlpin);
+                if (!rt_fuse_mix) {   // with bit 16 the mix + norm runs inside the router kernel below
+                    run_attnres_norm(blk_ptrs, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)),
+                                     f32_ptr(p + ".mlp_norm.weight"), mlpin);
+                }
             } else {
                 run_attnres(blk_ptrs, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)), 1, mlpin);
                 run_loop_ctrl(mlpin, 3, p + ".controllers.mlp");
@@ -9697,7 +9944,7 @@ private:
 
             // k4: Top-8/128 Sigmoid Router (Q8_g32 + exact Col-2027 GEMV reading X_q8 -> ZERO ACQ_REL cache flushes!)
             dbg_hash(visit * 4 + 0, cur, B, D);
-            dbg_hash(visit * 4 + 1, mlpin, B, D);
+            if (!rt_fuse_mix) dbg_hash(visit * 4 + 1, mlpin, B, D);
             pmark(5);
             const HipTailArgs tail_a = hip_tail_args(visit, layer_all_gpu_[ip] && (r9700_direct_b || exact_rows_) && !ep2_active_);
             bool r9700_defer_topk_dir = false;
@@ -9738,6 +9985,25 @@ private:
                 if (!r9700_defer_topk_dir && !r9700_defer_topk_hyb) {
                     r9700::k_r9700_router_topk8_w32<<<B, 32, 0, stream_>>>(rlog, gb, tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
+            } else if (rt_fuse) {
+                BlockPtrs12 bp{};
+                const int nb = static_cast<int>(blk_ptrs.size());
+                for (int i = 0; i < nb && i < 12; ++i) bp.p[i] = blk_ptrs[i];
+                int* const rt_tickets = reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr);
+                if (rt_fuse_mix) {
+                    k4_router_topk_fused<true><<<dim3(128, B), 256, 0, stream_>>>(
+                        bp, nb, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)), f32_ptr(p + ".mlp_norm.weight"), c_.rms_eps,
+                        mlpin, f32_ptr(p + ".mlp.gate.weight"), rlog, f32_ptr(p + ".mlp.gate.bias"), mlpf16, tk_i, tk_w, rt_tickets,
+                        B, D, c_.top_k, c_.route_scale, c_.n_head);
+                    dbg_hash(visit * 4 + 1, mlpin, B, D);
+                } else {
+                    k4_router_topk_fused<false><<<dim3(128, B), 256, 0, stream_>>>(
+                        bp, nb, cur, nullptr, nullptr, c_.rms_eps,
+                        mlpin, f32_ptr(p + ".mlp.gate.weight"), rlog, f32_ptr(p + ".mlp.gate.bias"), mlpf16, tk_i, tk_w, rt_tickets,
+                        B, D, c_.top_k, c_.route_scale, c_.n_head);
+                }
+                dbg_hash(visit * 4 + 3, rlog, B, c_.n_experts);
+                fused_router_f16 = true;
             } else {
                 if ((B >= 8 || (r9700_v2())) && !exact_rows_ && trunk_bf16_.count(p + ".mlp.gate.weight") > 0 &&
                     mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown) {
@@ -9753,6 +10019,11 @@ private:
                 } else {
                     k4_moe_router_topk<<<B, 128, 0, stream_>>>(rlog, f32_ptr(p + ".mlp.gate.bias"), tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
+            }
+
+            if (route_trace_fp_ != nullptr && rt_active && visit < c_.n_visits) {   // STRATA_INK_ROUTE_TRACE: the final ids of this visit
+                k_route_trace<<<1, 128, 0, stream_>>>(tk_i, reinterpret_cast<int16_t*>(d_route_trace_.dev_ptr), B, c_.top_k, visit, c_.n_visits);
+                route_trace_visit_layer_[static_cast<size_t>(visit)] = ip;
             }
 
             // MoE Expert Execution:
@@ -9839,6 +10110,11 @@ private:
                                      (layer_dn_class_[ip] == 1 || layer_dn_class_[ip] == 2));
                 float* y_part = reinterpret_cast<float*>(sc_bucket_y_.dev_ptr);
                 bool r9700_w2_fused_done = false;
+                // STRATA_INK_DEC_FUSE bit 32: w2 + weighted reduce + MLP ShortConv + residual add in ONE launch, exactly where the generic path would run
+                // k_moe_direct_w2_par followed by k_moe_reduce_sconv_add (not the r9700 / nt variants, not the verify-window form).
+                const bool moe_tail_fuse = ((dec_fuse_ & strata::inkling2::port1::kFuseMoeTail) != 0 && !use_r9700_q8_dir && !use_nt && !r9700_ && !ep2_active_ &&
+                                            all_distinct_slots && rec_slot < 0 && d_fuse_tickets_.dev_ptr != nullptr &&
+                                            strata::inkling2::port1::fuse_moe_tail_ok(B, D, c_.top_k));
                 if (use_r9700_q8_dir) {
                     int8_t* xq = reinterpret_cast<int8_t*>(r9700_->d_x_q8_pin.dev_ptr);
                     float*  xs = reinterpret_cast<float*>(r9700_->d_x_sc_pin.dev_ptr);
@@ -10016,6 +10292,15 @@ private:
                         r9700::k_r9700_moe_direct_w2_par_nt<<<dim3((D + 7) / 8, B * c_.top_k), 256, 0, stream_>>>(
                             d_exps, tk_i, reinterpret_cast<const half_t*>(sc_moe_act_.dev_ptr),
                             y_part, B, c_.top_k, D, c_.inter);
+                    } else if (moe_tail_fuse) {
+                        const size_t vstride_t = static_cast<size_t>(max_slots_) * 3u * static_cast<size_t>(D) * sizeof(uint16_t);
+                        k_moe_direct_w2_par_tail<<<dim3((D + 7) / 8, B * c_.top_k), 256, 0, stream_>>>(
+                            d_exps, tk_i, reinterpret_cast<const half_t*>(sc_moe_act_.dev_ptr), y_part, tk_w,
+                            reinterpret_cast<const float*>(static_sconv_.at(p + ".mlp_sconv").dev_ptr),
+                            reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr),
+                            reinterpret_cast<uint16_t*>(d_sconv_mlp_all_.dev_ptr + visit * vstride_t), cur,
+                            reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr) + strata::inkling2::port1::fuse_ticket_count(c_.n_head),
+                            B, c_.top_k, D, c_.inter);
                     } else {
                         k_moe_direct_w2_par<<<dim3((D + 7) / 8, B * c_.top_k), 256, 0, stream_>>>(
                             d_exps, tk_i, reinterpret_cast<const half_t*>(sc_moe_act_.dev_ptr),
@@ -10026,7 +10311,9 @@ private:
                     if (visit == 0) dbg_hash(202, y_part, B, c_.top_k * D);
                     if (all_distinct_slots && rec_slot < 0) {
                         const size_t vstride = static_cast<size_t>(max_slots_) * 3u * static_cast<size_t>(D) * sizeof(uint16_t);
-                        if (r9700_v2() && !exact_rows_) {
+                        if (moe_tail_fuse) {
+                            // reduce + ShortConv + add already done by the last expert block of every column tile (k_moe_direct_w2_par_tail)
+                        } else if (r9700_v2() && !exact_rows_) {
                             r9700::k_r9700_moe_reduce_sconv_add<<<dim3((D + 63) / 64, B), 64, 0, stream_>>>(
                                 y_part, tk_w, reinterpret_cast<const float*>(static_sconv_.at(p + ".mlp_sconv").dev_ptr),
                                 reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr),
@@ -11128,7 +11415,7 @@ private:
                     const int32_t* w_dev = (n_want == 1 || n_want == B) ? nullptr : reinterpret_cast<const int32_t*>(sc_want_idx_.dev_ptr);
                     const int b_src = (n_want == 1) ? 1 : B;
                     if (w_dev != nullptr) {
-                        (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4, hipMemcpyHostToDevice, stream_);
+                        (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4);
                     }
                     const bool head_already_q8 = (fuse_out_q8 && w_dev == nullptr && h_src == h_norm && b_src == B);
                     if (cand_out != nullptr) {
@@ -11163,7 +11450,7 @@ private:
                                     "argmax D2H", err)) return false;
                     }
                 } else {
-                    (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4, hipMemcpyHostToDevice, stream_);
+                    (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4);
                     const auto& unemb_pk = packed_trunk_.at("model.llm.unembed.weight");
                     if (prof_on) (void)hipEventRecord(pev[9], stream_);
                     if (halo_ && halo_->cfg.c64_opt && !halo_->cfg.exact_mode && !exact_rows_ &&
@@ -11360,7 +11647,7 @@ private:
             }
             std::vector<int32_t> want_seq(B);
             for (int b = 0; b < B; ++b) want_seq[b] = b;
-            (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_seq.data(), B * 4, hipMemcpyHostToDevice, stream_);
+            (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_seq.data(), B * 4);
         }
         hipGraphExec_t& g_exec = use_r9700_tgraph
             ? (sampled_mode ? r9700_->graph_tree16_sampled[B] : r9700_->graph_tree16_greedy[B])
@@ -12107,7 +12394,26 @@ private:
                     B, c_.n_head, c_.n_kv, c_.head_dim, c_.d_rel, c_.rel_extent);
 
                 pm(3);
-                if (exact_rows_ && !is_fp8) {
+                if (strata::inkling2::combo::gqa_verify_visit(gqa_shared_, is_swa, B, exact_rows_, gqa_geom_ok())) {
+                    // STRATA_INK_GQA_SHARED: one K/V read for the 3 heads of a group and up to 4 rows; the window's own ancestors in the extra block (split index gqa_splits_)
+                    float* gpart = reinterpret_cast<float*>(sc_gqa_part_.dev_ptr);
+                    const dim3 gg(c_.n_kv, (B + 3) / 4, gqa_splits_ + 1);
+                    if (is_fp8) {
+                        k3_gqa_shared_part<1, 4><<<gg, 256, 0, stream_>>>(
+                            q, rbias, sinks, nullptr, d_tm, pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            tk_v, tv_v, gpart, B, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                    } else {
+                        k3_gqa_shared_part<0, 4><<<gg, 256, 0, stream_>>>(
+                            q, rbias, sinks, nullptr, d_tm, pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            tk_v, tv_v, gpart, B, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                    }
+                    k3_gqa_shared_reduce<<<dim3(c_.n_head, B), 32, 0, stream_>>>(gpart, gatea, aout, pos_dev, d_tm, B, c_.n_head, gqa_splits_, gqa_chunk_);
+                } else if (exact_rows_ && !is_fp8) {
                     float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
                     k3_flash_tree_splitkv_part<<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
                         q, rbias, sinks, d_tm, pos_dev,
@@ -12360,6 +12666,9 @@ private:
                     k4_moe_router_topk<<<B, 128, 0, stream_>>>(rlog, f32_ptr(p + ".mlp.gate.bias"), tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
             }
+            // STRATA_INK_VERIFY_ECAP (LOSSY, default off; generic path only, never with the R9700 sets): cap the experts the draft rows add (row 0 untouched)
+            if (verify_ecap_ >= 0 && B >= 2 && !tail_a.on && !r9700_tree_defer_topk_dir && !r9700_tree_defer_topk_hyb)
+                k4_verify_ecap<<<1, 32, 0, stream_>>>(tk_i, tk_w, B, c_.top_k, verify_ecap_);
 
             const GpuExpertDesc* d_exps = reinterpret_cast<const GpuExpertDesc*>(d_layer_exps_[ip].dev_ptr);
             if (use_direct_moe) {
@@ -13416,11 +13725,11 @@ private:
         h_sp.min_p = min_p;
         h_sp.rng_seed = rng_seed;
         h_sp.rng_offset = rng_offset;
-        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
-        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
+        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
+        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
+        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
+        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
         (void)hipMemcpyAsync(halo_->d_draft_q.dev_ptr, t_cond_q, M * sizeof(float), hipMemcpyHostToDevice, stream_);
         (void)hipMemcpyAsync(halo_->d_cum_prior.dev_ptr, t_prob, M * sizeof(float), hipMemcpyHostToDevice, stream_);
         (void)hipMemcpyAsync(halo_->d_step_params.dev_ptr, &h_sp, sizeof(HaloStepParams), hipMemcpyHostToDevice, stream_);
@@ -14522,7 +14831,7 @@ private:
         free_gpu_buffer(sc_q_); free_gpu_buffer(sc_k_raw_); free_gpu_buffer(sc_v_raw_); free_gpu_buffer(sc_k_conv_);
         free_gpu_buffer(sc_v_conv_); free_gpu_buffer(sc_r_raw_); free_gpu_buffer(sc_rel_bias_);
         free_gpu_buffer(sc_sinks_); free_gpu_buffer(sc_gate_a_); free_gpu_buffer(sc_k_dyn_); free_gpu_buffer(sc_v_dyn_);
-        free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
+        free_gpu_buffer(d_fuse_tickets_); free_gpu_buffer(d_route_trace_); if (route_trace_fp_ != nullptr) { std::fclose(route_trace_fp_); route_trace_fp_ = nullptr; } free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_gqa_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
         free_gpu_buffer(sc_mlp_in_); free_gpu_buffer(sc_mlp_f16_); free_gpu_buffer(sc_r_logits_);
         free_gpu_buffer(sc_topk_ids_); free_gpu_buffer(sc_topk_w_); free_gpu_buffer(sc_moe_act_);
         free_gpu_buffer(sc_moe_gu_); free_gpu_buffer(sc_moe_ye_); free_gpu_buffer(sc_moe_out_); free_gpu_buffer(sc_m_sconv_);
@@ -14581,6 +14890,37 @@ private:
     bool exact_verify_enabled_ = true;
     // #6671 diagnostics (STRATA_INK_HASH=1): per row hashes of cur before the MoE (slot 4v), mlpin (4v+1), the router logits (4v+3),
     // cur at the end of the visit (4v+2) and the final norm (192), printed as [HASH] lines by dbg_hash_print.
+    // STRATA_INK_ROUTE_TRACE (ink-r2): expert routing trace, default off
+    FILE* route_trace_fp_ = nullptr;
+    GpuBuffer d_route_trace_;
+    std::vector<int> route_trace_visit_layer_;
+    long route_trace_seq_ = 0;
+    bool route_trace_header_done_ = false;
+    bool route_trace_begin(int B) {
+        if (route_trace_fp_ == nullptr || r9700_ || B < 1 || B > strata::inkling2::port1::kRouteTraceMaxRows) return false;
+        hipStreamCaptureStatus cap = hipStreamCaptureStatusNone;
+        if (hipStreamIsCapturing(stream_, &cap) != hipSuccess || cap != hipStreamCaptureStatusNone) return false;
+        const size_t rt_bytes = static_cast<size_t>(strata::inkling2::port1::kRouteTraceMaxRows) * static_cast<size_t>(c_.n_visits) * strata::inkling2::port1::kRouteTraceTopK * sizeof(int16_t);
+        return hipMemsetAsync(d_route_trace_.dev_ptr, 0xFF, rt_bytes, stream_) == hipSuccess;   // every id -1 until a visit writes it
+    }
+    void route_trace_end(const StepBatch& batch) {
+        const int B = batch.n_tokens;
+        if (route_trace_fp_ == nullptr || B < 1 || B > strata::inkling2::port1::kRouteTraceMaxRows) return;
+        (void)hipStreamSynchronize(stream_);
+        std::vector<int16_t> h(static_cast<size_t>(strata::inkling2::port1::kRouteTraceMaxRows) * static_cast<size_t>(c_.n_visits) * strata::inkling2::port1::kRouteTraceTopK);
+        if (hipMemcpy(h.data(), d_route_trace_.dev_ptr, h.size() * sizeof(int16_t), hipMemcpyDeviceToHost) != hipSuccess) return;
+        if (!route_trace_header_done_) {
+            const std::string hd = strata::inkling2::port1::route_trace_header(c_.n_visits, c_.top_k, c_.n_experts, route_trace_visit_layer_.data());
+            std::fwrite(hd.data(), 1, hd.size(), route_trace_fp_);
+            route_trace_header_done_ = true;
+        }
+        for (int r = 0; r < B; ++r) {
+            const std::string ln = strata::inkling2::port1::route_trace_line(route_trace_seq_, B == 1 ? "dec" : "win", B, r, batch.pos[r], batch.token_ids[r], h.data(), c_.n_visits, c_.top_k);
+            std::fwrite(ln.data(), 1, ln.size(), route_trace_fp_);
+        }
+        ++route_trace_seq_;
+        std::fflush(route_trace_fp_);
+    }
     bool dbg_hash_on_ = false;
     GpuBuffer d_dbg_hash_;
     static constexpr int kDbgSlots = 208;
@@ -14606,6 +14946,19 @@ private:
         ~ExactRowsScope() { f = old; }
     };
     int blaslt_moe_min_b_ = 999999;
+    // ink-cap switches (ink_hip_cap.h), all default off
+    int verify_ecap_ = -1;               // STRATA_INK_VERIFY_ECAP=<n> (LOSSY): new experts one draft row of a verify window may add; -1 = off
+    bool gqa_shared_ = false;            // STRATA_INK_GQA_SHARED=1: shared-K/V split-KV attention of the global visits (decode B=1, tree verify)
+    int gqa_splits_ = 16;                // STRATA_INK_GQA_SPLITS
+    int gqa_chunk_ = 256;                // STRATA_INK_GQA_CHUNK
+    bool kv_int8_ = false;               // STRATA_INK_KV_INT8=1 (LOSSY): the FP8-layout pool holds int8 + per-token scales
+    double df2_kv_cost_ = 0.0;           // STRATA_INK_DF2_KV_COST=x: long-context term of the DFlash 2 window model
+    GpuBuffer sc_gqa_part_;
+    bool gqa_geom_ok() const { return c_.n_head == 3 * c_.n_kv && c_.head_dim == 128; }
+    int dec_splits_ = 4;                 // STRATA_INK_DEC_SPLITS (8 / 16 / 32; 4 = shipped): KV splits of the one-token decode attention on the global visits
+    int dec_splits_min_ctx_ = 8192;      // STRATA_INK_DEC_SPLITS_MIN_CTX: the split count applies from this position on
+    unsigned dec_fuse_ = 0;              // STRATA_INK_DEC_FUSE bit set (port1::kFuse*), 0 = the shipped path
+    GpuBuffer d_fuse_tickets_;           // port1::fuse_ticket_count(n_head) ints, zero between launches (bits 4, 8, 16)
     // STRATA_INK_TOPUP_MOE / STRATA_INK_TOPUP_MAXB: 8-wave int8 grouped MoE for prefill chunks 64 <= B <= topup_maxb_
     bool topup_moe_ = false;
     int topup_maxb_ = 256;
