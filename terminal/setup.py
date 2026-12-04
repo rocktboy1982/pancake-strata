@@ -10125,6 +10125,8 @@ def install_own_path(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     kv = a.kv if a.kv in ("fp32", "fp16", "fp8", "fp4") else None   # q36's own --kv widths; Flash-Next's int8/q4_0/k8v4 do not apply here
     if a.kv and kv is None:
         warn(f"--kv {a.kv} is a Flash-Next memory format: {fam['title']} takes fp32, fp16, fp8 or fp4 - kept at its default (fp32)")
+    if getattr(a, "profile", None) == pancake_profile.Q36:          # explicit opt-in only; no profile (and --profile stock) writes the config as always
+        kv = pancake_profile.apply_q36_kv(kv, hip=bool(hip), say=ok, warn=warn, arch=gpu.get("arch"), family=family, multi=bool(multi) and peer_gpu is None)
     folder = Path(a.gguf_dir) if a.gguf_dir else Path(a.models_dir) / tag
     published = fam["file"].format(q=model)           # the published file's name: its pinned size and SHA-256
     gguf = folder / published
@@ -11867,6 +11869,9 @@ def main() -> int:
                          "stock (plain upstream setup) writes the run config as always; pancake-exact (default) adds the exact tier settings (STRATA_ADAPT_SWAPS_AUTO, STRATA_PROMPT_TAIL W64, "
                          "STRATA_ADAPT_KMISS 2,4, --adapt-every 1 --adapt-swaps 32: same output as stock); pancake adds those plus a LOSSY "
                          "speculative-window cap (STRATA_VERIFY_ECAP=0, MIN_ROWS 5), measured +92%% cold / +40%% warm edit speed. "
+                         "pancake-q36 is opt-in only (never the default), Qwen3.6-35B-A3B / Ornith-1.5 (the q36 engine) on one HIP gfx1100 card: --kv fp16 and nothing "
+                         "else (an explicit --kv is kept); measured on Qwen3.6 UD-Q4_K_XL only: decode at 32K +36%% (one repeat), text identical to fp32 on the short "
+                         "cases, 64K prefill unchanged; long-context quality not yet gated. "
                          "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")
     ap.add_argument("--build", action="store_true", help="compile the engine instead of using the ready-made one")
     ap.add_argument("--source", choices=SOURCES, default=None,
