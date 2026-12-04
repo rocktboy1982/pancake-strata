@@ -52,7 +52,10 @@ class RenderHookTest(unittest.TestCase):
     def _svc(self):
         from serve.server import Service
         svc = object.__new__(Service)
-        svc._render_prompt_raw = lambda messages, tools, kwargs: "sys\n\n\n\nuser\n\n\nx"
+        # render_prompt calls Service._render_prompt_raw(self, ...) on the class (the raw render reads self.hy4 / self.inkling / ... that a bare object lacks)
+        p = unittest.mock.patch.object(Service, "_render_prompt_raw", lambda self, messages, tools, kwargs: "sys\n\n\n\nuser\n\n\nx")
+        p.start()
+        self.addCleanup(p.stop)
         return svc, Service
 
     def test_off_is_raw(self):
