@@ -193,6 +193,7 @@
   "src/kernels/cuda/fused_gr.cu",
   "src/kernels/cuda/gdn.cu",
   "src/kernels/cuda/head_shortlist.cu",
+  "src/kernels/cuda/i8_expert.cuh",
   "src/kernels/cuda/iq_kernels.cu",
   "src/kernels/cuda/native_mmvq.cu",
   "src/kernels/cuda/native_qsa_score.cu",
@@ -321,5 +322,9 @@
   "tools/pancake/win_cuda_queue_plan.json",
   "tools/pancake/window_policy.py",
   "tools/replay_cache_policy.py"
+ ],
+ "specs": [
+  "024",
+  "025"
  ]
 }
