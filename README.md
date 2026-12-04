@@ -207,6 +207,27 @@ Exact members add little on top of ECAP (T-1962: edit +3% cold / -6% warm, longd
 
 **Measurement rules (AGENTS.md):** paired A/B, never one run; **fast-regime rows only** (cold 32K prefill >= 1780 tok/s); verdict lines are untrusted when a base start was slow; text identity cannot judge exactness on this model (two starts of one build differ in 13..16 of 29 replies, T-1750), so exactness rests on parity ctests and the token-forcing / task gates; base drift up to 15% between sessions; every lossy arm needs a passing gate.
 
+## Model lineup (from upstream Strata v0.2.27)
+
+The Inkling 2 Mini builds below are upstream's lineup (sizes from upstream's model guide, `docs/MODELS.md`); nothing in this block is a pancake measurement.
+
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/models/thinking-machines-white.png"><img src="docs/media/models/thinking-machines.png" height="22" alt="Thinking Machines" align="middle"></picture> &nbsp;<b>Inkling 2 Mini</b></summary>
+
+| Provider | Choices |
+| --- | --- |
+| **Strata** | SQ-20 (19.37 GB), SQ-15 (14.35 GB), SQ-10 (10.47 GB) |
+| **GSQ-RCO** | IQ3\_S (11.43 GB) |
+| **Unsloth** | UD-Q4\_K\_XL (17.63 GB) |
+
+SQ-20 is made for a 24 GiB graphics card, SQ-15 for 16 GiB and SQ-10 for 12 GiB. A 4 GiB card is enough to start.
+
+[Strata packs on Hugging Face](https://huggingface.co/strata-engine/Inkling-2-Mini-Strata) · [GSQ-RCO GGUF file](https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF) · [Unsloth GGUF files](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF)
+
+</details>
+
+<a id="the-other-sizes"></a>
+
 ## Performance vs stock Strata (measured)
 
 **These numbers were measured on the v0.2.24 base, before the port to v0.2.27, and are NOT re-measured on v0.2.27 (re-measurement is queued on the box).** Box for every row: RX 7900 XT 20 GB, Ryzen 9 5950X, 64 GB DDR4 (63.6 GB usable), PCIe 4.0 x16 (the link has been Gen4 since 26 Nov 2026; every row below is dated 2-4 Dec 2026, so none was measured at Gen3), ROCm 10.0, Linux. Harness: `tools/pancake/abtest.py` screen/confirm, **fast-regime rows only** (cold 32K prefill >= 1780 tok/s), decode tok/s, single engine start per arm unless a row says otherwise. Gain % = ours against stock, copied from the ledger row where it states one; "computed" = our division of two ledger cells. Opt-ins are default off; with nothing set the port equals stock within noise (T-2007).
