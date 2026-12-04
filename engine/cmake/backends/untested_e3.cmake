@@ -27,6 +27,9 @@ if(STRATA_BUILD_TESTS)
   find_package(Threads REQUIRED)
   strata_untested_e3_test(switch_report_test tests/core/switch_report_test.cpp)
   target_link_libraries(switch_report_test PRIVATE Threads::Threads)
+  # B3: exactness classes + the one "strata combination: bit-exact against the stock build = yes|NO" line (core/switch_class.hpp), and the check that its table equals the register
+  strata_untested_e3_test(switch_class_test tests/core/switch_class_test.cpp)
+  target_compile_definitions(switch_class_test PRIVATE STRATA_REGISTER_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../terminal/data/settings-register.json")
   # F14 (STRATA_EXP_MODE=9 / 10, STRATA_EXP9_DOWN): host proof that the Q2_0 down row on 4 lanes keeps its bits, plus a guard that the arithmetic it
   # transcribes is still in iq_kernels.cu
   strata_untested_e3_test(gpu_rewrite_parity_test tests/core/gpu_rewrite_parity_test.cpp)

@@ -27,6 +27,7 @@
 #include "strata/core/adapt_async_default.hpp"
 #include "strata/core/arch_defaults.hpp"
 #include "strata/core/env_dump.hpp"
+#include "strata/core/switch_class.hpp"
 #include "strata/core/window_split.hpp"
 #include "strata/core/prompt_checkpoint_grid.hpp"
 #include "strata/core/reader_room.hpp"
@@ -4614,6 +4615,9 @@ int main(int argc, char** argv) {
         if (o.ram_keep > 0 && !(hv != nullptr && std::atof(hv) >= 0.0) && o.resident_headroom < o.ram_keep)
             o.resident_headroom = o.ram_keep;
     }
+    // B3: one line that says whether the switches set so far keep the output bit-exact against the stock build (core/switch_class.hpp);
+    // nothing is printed while no catalogued switch is set.  Before apply_arch_defaults, so an engine default is not counted as a user's switch.
+    strata::switch_class::report_combination();
 #if defined(STRATA_USE_HIP)
     {   // gfx1151 (Strix Halo): the switches that are exact there are on by default (strata/core/arch_defaults.hpp); before
         // any engine code reads its switches (they are read at first use), and the user's own settings are kept
