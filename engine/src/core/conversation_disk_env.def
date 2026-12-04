@@ -719,6 +719,7 @@ STRATA_ENV("STRATA_MTP_STAGE0", Speed, "drafting/stop policy: the tokens change,
 STRATA_ENV("STRATA_MTP_TOP2", Speed, "drafting/stop policy: the tokens change, the state of given tokens does not")
 STRATA_ENV("STRATA_MULTI_BLOCK_ARGMAX", Speed, "bitwise: documented (docs/README/code comment/parity test)")
 STRATA_ENV("STRATA_NH_DYNQ", Speed, "native_h11p_kernel (STRATA_PF_F16=2) claims its work items from a device counter instead of a static stride; every output byte the same (ctest hip_prefill_fused_iq_h11p_parity)")
+STRATA_ENV("STRATA_NH_TILE", Speed, "native_h11p_kernel (STRATA_PF_F16=2) takes 3 / 4 tiles of 64 tokens (192 / 256) a work item instead of 2; the reduction of every output is the same (ctest hip_prefill_fused_iq_h11p_parity)")
 STRATA_ENV("STRATA_NH_XLDS", Speed, "native_h11p_kernel second LDS stage buffer: needs 73,728 B of LDS (limit 65,536), refused with one stderr line; no kernel is built")
 STRATA_ENV("STRATA_NIB_GU_PROTO", Speed, "bitwise: documented (docs/README/code comment/parity test)")
 STRATA_ENV("STRATA_NORM_ROPE", Speed, "bitwise: documented (docs/README/code comment/parity test)")

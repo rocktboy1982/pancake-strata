@@ -21,6 +21,7 @@
 // (SwiGLU, H to int8 per 32 features; down into the per-slot rows) are moe_fused.cu's.
 #include "strata/prefill/moe_fused_iq.hpp"
 #include "strata/prefill/nh_dynq.hpp"
+#include "strata/prefill/nh_tile.hpp"
 #include "strata/core/dispatch_stats.hpp"
 #include "strata/prefill/moe_mmq.hpp"
 #include "strata/prefill/nvfp4_prefill_mode.hpp"
@@ -2305,13 +2306,36 @@ __host__ __device__ constexpr int nh_wpe(int t, bool gu) {
 //             have on gfx11, whatever the codebook; no instance can be built.  The code below is complete but is only instantiated with
 //             -DSTRATA_NH_XL_BUILD (a scratch compile for the VGPR / occupancy numbers); the host never launches it.
 constexpr int NHV_DYNQ = 1, NHV_XLDS = 2;
+//   NHV_G3 / NHV_G4 (env STRATA_NH_TILE=192 / 256): the work item is a group of 3 / 4 sixty-four-token tiles instead of a pair (128 tokens): each
+//             K stage's weight decode is shared by 192 / 256 tokens, not 128 (LEADS AC3, best-bets R15).  The block has 128 * G threads: the first
+//             256 decode the weight tile exactly as before, every thread loads one half row of the activation tile, wave (wm, wn) with wn = 0..G-1
+//             owns tokens 64 wn .. 64 wn + 63 and runs the same acc[2][4] WMMA loop, so the reduction of every output element (K stages 0..NS-1,
+//             q 0..3, the WMMA's own order) is the one of the pair kernel and the output bytes are the same (which token a column holds changes,
+//             the sum of a column does not).  LDS: (128 + 64 G) x 72 halves, so G = 4 does not fit every type under the 65,536 B of a workgroup
+//             (IQ2_XS gate/up needs about 67,000 B): such an instance is not built and the host runs the pair kernel for it (nh_var_eff).
+constexpr int NHV_G3 = 4, NHV_G4 = 8;
+__host__ __device__ constexpr int nh_gtiles(int var) { return (var & NHV_G4) != 0 ? 4 : (var & NHV_G3) != 0 ? 3 : 2; }
+__host__ __device__ constexpr int nh_threads(int var) { return 128 * nh_gtiles(var); }   // (the pair kernel: NW_THREADS = 256)
+// the static LDS of native_h11p_kernel: the sum of its __shared__ arrays (the compiler's number is a few bytes higher: alignment, checked by the census)
+__host__ __device__ constexpr int nh_lds_bytes(int wt, bool dq, int var) {
+    const int g = nh_gtiles(var), tp = g * kTileRows;
+    const bool hg = STRATA_NH_HGRID && grid_bytes(wt) > 0;
+    const int gb = grid_bytes(wt) > 0 ? grid_bytes(wt) : 16;
+    const bool ss = hg && sign_entries(wt) == 256;
+    const int sgn = ss ? 8 : (wt == T_IQ2_XXS || wt == T_IQ2_XS || wt == T_IQ2_S || wt == T_IQ3_XXS || wt == T_IQ3_S) ? sign_entries(wt) : 1;
+    return ((var & NHV_XLDS) != 0 ? 2 : 1) * (NW_ROWS + tp) * HLD * 2 + (hg ? 2 * gb : gb) + sgn * 16 + tp * 4 + (kMaxBatch + 1) * 4 + (dq ? 4 : 0) + 64;
+}
+// a tile-group variant that does not fit a workgroup (64 KB, 64 B of slack kept for alignment) is dropped: the pair kernel runs instead
+__host__ __device__ constexpr int nh_var_eff(int wt, int var) {
+    return nh_lds_bytes(wt, (var & NHV_DYNQ) != 0, var) <= 65536 ? var : (var & ~(NHV_G3 | NHV_G4));
+}
 template <bool DQ>
 __device__ __forceinline__ int* nh_dq_slot() { return nullptr; }
 template <>
 __device__ __forceinline__ int* nh_dq_slot<true>() { __shared__ int s; return &s; }
 
 template <int WT, bool GU, bool D16 = false, int VAR = 0>
-__global__ void __launch_bounds__(NW_THREADS) __attribute__((amdgpu_waves_per_eu(nh_wpe(WT, GU))))
+__global__ void __launch_bounds__(nh_threads(VAR)) __attribute__((amdgpu_waves_per_eu(nh_wpe(WT, GU))))
 native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _Float16* __restrict__ act,
                    const int32_t* __restrict__ src, _Float16* __restrict__ out, float* __restrict__ dm,
                    int* __restrict__ dq_ctr) {
@@ -2322,9 +2346,11 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
     constexpr int BS = block_bytes(WT);
     constexpr bool K16 = per16(WT);
     constexpr int GB = grid_bytes(WT) > 0 ? grid_bytes(WT) : 16;
-    constexpr int TP = 2 * kTileRows;
-    constexpr int NTH = NW_THREADS;
+    constexpr int G = nh_gtiles(VAR);   // 64-token tiles an item takes: 2 (the pair kernel), 3 or 4 (STRATA_NH_TILE)
+    constexpr int TP = G * kTileRows;
+    constexpr int NTH = nh_threads(VAR);
     constexpr bool DQ = (VAR & NHV_DYNQ) != 0, XL = (VAR & NHV_XLDS) != 0;
+    static_assert(G == 2 || nh_lds_bytes(WT, DQ, VAR) <= 65536, "a tile-group instance must fit the LDS of a workgroup (nh_var_eff)");
     constexpr int STG = (NW_ROWS + TP) * HLD;   // halves of one stage buffer (wt then bt)
     __shared__ __align__(32) _Float16 smem[(XL ? 2 : 1) * STG];
     auto wtb = [&](int buf) { return reinterpret_cast<_Float16(*)[HLD]>(smem + buf * STG); };
@@ -2373,7 +2399,7 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
         }
     }
     const int ne = b.e1 - b.e0;
-    if (tid < ne) spp[tid + 1] = (tb.ts[b.e0 + tid + 1] - tb.ts[b.e0 + tid] + 1) >> 1;
+    if (tid < ne) spp[tid + 1] = G == 2 ? ((tb.ts[b.e0 + tid + 1] - tb.ts[b.e0 + tid] + 1) >> 1) : nht::groups(tb.ts[b.e0 + tid + 1] - tb.ts[b.e0 + tid], G);   // (the pair kernel keeps its own expression)
     nw_barrier();
     if (tid == 0) {
         spp[0] = 0;
@@ -2401,9 +2427,9 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
             const int mid = (lo + hi2 + 1) >> 1;
             if (spp[mid] <= p) lo = mid; else hi2 = mid - 1;
         }
-        const int t = tb.ts[b.e0 + lo] + 2 * (p - spp[lo]);
+        const int t = tb.ts[b.e0 + lo] + G * (p - spp[lo]);   // the first 64-token tile of the item's group (G consecutive tiles of one expert: nht::first_tile)
         const int2 tl = tb.tiles[t];
-        const int e = tl.x, row0 = tl.y, nrows = min(TP, tb.off[e + 1] - row0);
+        const int e = tl.x, row0 = tl.y, nrows = min(TP, tb.off[e + 1] - row0);   // (nht::group_rows)
         const uint8_t* blob = b.blob[e - b.e0];
         float t_gate = 1.0f, t_up = 1.0f, t_down = 1.0f;
         if constexpr (WT == T_NVFP4) {
@@ -2419,7 +2445,9 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
             return (WT == T_IQ4_NL || WT == T_Q5_0 || WT == T_Q5_1 || WT == T_Q8_0) ? wrow + (2 * s + uj) * BS : wrow + s * BS;
         };
         auto sub = [&](int s) { return GU256 ? 2 * (s & 3) + uj : uj; };
+        const bool wdec = G == 2 || ur < NW_ROWS;   // (tile groups: the threads above the first 256 only load activations and run WMMA)
         auto put = [&](const uint32_t (&raw)[raw_words(WT)], int buf) {
+            if (!wdec) return;
             if constexpr (HG || (STRATA_NH_Q2FAST && WT == T_Q2_0)) {
                 uint32_t hw[16];
                 nh_put_fast<WT, SS>(raw, sgrid, ssign, hw);
@@ -2457,7 +2485,7 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
             srow[tid] = GU ? src[r] : r;
         }
         uint32_t raw[raw_words(WT)] = {};
-        load_unit<WT>(unit(0), sub(0), raw);
+        if (wdec) load_unit<WT>(unit(0), sub(0), raw);
         nw_barrier();
         const uint4* bsrc = reinterpret_cast<const uint4*>(act + (size_t) srow[ur] * KD + 32 * uj);
         uint4 b0 = bsrc[0], b1 = bsrc[1], b2 = bsrc[2], b3 = bsrc[3];
@@ -2465,7 +2493,7 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
         put(raw, 0);
         bdst[0] = b0; bdst[1] = b1; bdst[2] = b2; bdst[3] = b3;
         if (NS > 1) {
-            load_unit<WT>(unit(1), sub(1), raw);
+            if (wdec) load_unit<WT>(unit(1), sub(1), raw);
             b0 = bsrc[8]; b1 = bsrc[9]; b2 = bsrc[10]; b3 = bsrc[11];
         }
         const bool on = 64 * wn < nrows;
@@ -2483,7 +2511,7 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
                     uint4* bd = reinterpret_cast<uint4*>(&btb((s + 1) & 1)[ur][32 * uj]);
                     bd[0] = b0; bd[1] = b1; bd[2] = b2; bd[3] = b3;
                     if (s + 2 < NS) {
-                        load_unit<WT>(unit(s + 2), sub(s + 2), raw);
+                        if (wdec) load_unit<WT>(unit(s + 2), sub(s + 2), raw);
                         b0 = bsrc[8 * (s + 2)]; b1 = bsrc[8 * (s + 2) + 1]; b2 = bsrc[8 * (s + 2) + 2]; b3 = bsrc[8 * (s + 2) + 3];
                     }
                 }
@@ -2531,7 +2559,7 @@ native_h11p_kernel(const Batch b, const NativeGeom geo, const Tables tb, const _
                 put(raw, 0);
                 bdst[0] = b0; bdst[1] = b1; bdst[2] = b2; bdst[3] = b3;
                 if (s + 2 < NS) {
-                    load_unit<WT>(unit(s + 2), sub(s + 2), raw);
+                    if (wdec) load_unit<WT>(unit(s + 2), sub(s + 2), raw);
                     b0 = bsrc[8 * (s + 2)]; b1 = bsrc[8 * (s + 2) + 1]; b2 = bsrc[8 * (s + 2) + 2]; b3 = bsrc[8 * (s + 2) + 3];
                 }
             }
@@ -2623,7 +2651,7 @@ int nh_blocks_wgp() {
         }
         const int lds = std::max<int>(1, (int) fa.sharedSizeBytes);
         const int waves = std::min(16, 1536 / ((fa.numRegs + 23) / 24 * 24));
-        return std::max(1, std::min({3, 131072 / lds, waves / 2}));
+        return std::max(1, std::min({3, 131072 / lds, waves / nh_gtiles(VAR)}));   // (waves per SIMD over the G waves a block puts on each: 2 for the pair kernel)
     }();
     return v;
 }
@@ -3839,7 +3867,10 @@ static int nh_env_variant() {
     static const int v = [] {
         const char* d = std::getenv("STRATA_NH_DYNQ");
         const char* x = std::getenv("STRATA_NH_XLDS");
-        return (d != nullptr && d[0] == '1' ? NHV_DYNQ : 0) | (x != nullptr && x[0] == '1' ? NHV_XLDS : 0);
+        const char* t = std::getenv("STRATA_NH_TILE");   // 192 / 256: the item is a group of 3 / 4 tiles of 64 tokens (default: 128, a pair)
+        const int tile = t != nullptr ? std::atoi(t) : 0;
+        return (d != nullptr && d[0] == '1' ? NHV_DYNQ : 0) | (x != nullptr && x[0] == '1' ? NHV_XLDS : 0) |
+               (tile == 192 ? NHV_G3 : tile == 256 ? NHV_G4 : 0);
     }();
     return v;
 }
@@ -3856,6 +3887,14 @@ static int nh_variant() {
         m &= ~NHV_XLDS;
     }
 #endif
+    if ((m & (NHV_G3 | NHV_G4)) != 0) {
+        static std::once_flag once;
+        std::call_once(once, [m] {
+            std::fprintf(stderr, "strata: native_h11p tile group of %d tokens on (STRATA_NH_TILE=%d); a type whose tile does not fit 64 KB of LDS keeps 128 tokens%s\n",
+                         64 * nh_gtiles(m), 64 * nh_gtiles(m), (m & NHV_DYNQ) != 0 ? "; STRATA_NH_DYNQ is not combined with it and is ignored" : "");
+        });
+        m &= ~NHV_DYNQ;   // (the tile-group instances are built for the static stride only)
+    }
     if ((m & NHV_DYNQ) != 0) {
         static std::once_flag once;
         std::call_once(once, [] { std::fprintf(stderr, "strata: native_h11p dynamic item queue on (STRATA_NH_DYNQ=1)\n"); });
@@ -3897,10 +3936,19 @@ bool h11p_variant_built(int variant_mask) {
 #ifdef STRATA_NH_XL_BUILD
     return variant_mask >= 0 && variant_mask <= 3;
 #else
-    return variant_mask >= 0 && variant_mask <= 1;   // (bit 1, XLDS, exceeds the LDS limit)
+    return variant_mask == 0 || variant_mask == 1 || variant_mask == NHV_G3 || variant_mask == NHV_G4;   // (bit 1, XLDS, exceeds the LDS limit)
 #endif
 #else
     return variant_mask == 0;
+#endif
+}
+int h11p_tile_tokens(int variant_mask, int type, bool gate_up) {
+#if defined(__HIPCC__)
+    (void) gate_up;
+    return 64 * nh_gtiles(nh_var_eff(type, variant_mask & ~NHV_DYNQ));
+#else
+    (void) variant_mask; (void) type; (void) gate_up;
+    return 128;
 #endif
 }
 bool h11p_takes_pair(int gu_type, int d_type) {
@@ -3982,8 +4030,8 @@ void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n
         // with empty-column skip, 128B nibble sign LUT (3 blocks/WGP), and optional FP16 down output (moe_combine16).
         if (h11p_wanted() && g_p1a_x16 != nullptr && !g_rot_on && d.g11_wmma && h11p_takes_pair(g.gu_type, g.d_type) &&
             (size_t) n * kMoeFF * 2 <= g_p1a_h_bytes) {
-            const int64_t gp_gu_items = (tiles / 2 + (b.e1 - b.e0)) * (GU_ROWS_N / NW_ROWS);
-            const int64_t gp_d_items = (tiles / 2 + (b.e1 - b.e0)) * (D_ROWS_N / NW_ROWS);
+            // work items of one launch of the instance `ve`: groups of G tiles (G = 2: the pair kernel), at most tiles / G plus one partial group an expert
+            const auto nh_items = [&](int ve, int rows_n) -> int64_t { return (tiles / nh_gtiles(ve) + (b.e1 - b.e0)) * (rows_n / NW_ROWS); };
             const _Float16* x16 = (const _Float16*) g_p1a_x16;
             _Float16* h16 = (_Float16*) ha;
             const bool d16_h = g_dm16_want;
@@ -4000,11 +4048,11 @@ void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n
             const int64_t nh_cap = g_nh_grid_cap.load(std::memory_order_relaxed) > 0 ? (int64_t) g_nh_grid_cap.load(std::memory_order_relaxed)
                                                                                       : std::numeric_limits<int64_t>::max();
 #ifdef STRATA_NH_XL_BUILD
-#define STRATA_NH_PICK(M, T) do { switch (var) { case 1: M(T, 1); break; case 2: M(T, 2); break; case 3: M(T, 3); break; default: M(T, 0); } } while (0)
+#define STRATA_NH_PICK(M, T) do { switch (var) { case 1: M(T, 1); break; case 2: M(T, 2); break; case 3: M(T, 3); break; case NHV_G3: M(T, NHV_G3); break; case NHV_G4: M(T, NHV_G4); break; default: M(T, 0); } } while (0)
 #else
-#define STRATA_NH_PICK(M, T) do { if ((var & NHV_DYNQ) != 0) M(T, 1); else M(T, 0); } while (0)
+#define STRATA_NH_PICK(M, T) do { if ((var & NHV_G4) != 0) M(T, NHV_G4); else if ((var & NHV_G3) != 0) M(T, NHV_G3); else if ((var & NHV_DYNQ) != 0) M(T, 1); else M(T, 0); } while (0)
 #endif
-#define STRATA_NH_GU1(T, V) native_h11p_kernel<T, true, false, V><<<(unsigned) std::min<int64_t>(std::min<int64_t>(gp_gu_items, (int64_t) d.sms * nh_blocks_wgp<T, true, false, V>()), nh_cap), NW_THREADS, 0, s>>>(b, g, tb, x16, src, h16, nullptr, (V & NHV_DYNQ) ? ctr_gu : nullptr)
+#define STRATA_NH_GU1(T, V) native_h11p_kernel<T, true, false, nh_var_eff(T, V)><<<(unsigned) std::min<int64_t>(std::min<int64_t>(nh_items(nh_var_eff(T, V), GU_ROWS_N), (int64_t) d.sms * nh_blocks_wgp<T, true, false, nh_var_eff(T, V)>()), nh_cap), nh_threads(nh_var_eff(T, V)), 0, s>>>(b, g, tb, x16, src, h16, nullptr, (V & NHV_DYNQ) ? ctr_gu : nullptr)
 #define STRATA_NH_GU(T) STRATA_NH_PICK(STRATA_NH_GU1, T)
             switch (g.gu_type) {
                 case T_IQ2_XXS: STRATA_NH_GU(T_IQ2_XXS); break;
@@ -4021,8 +4069,8 @@ void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n
 #undef STRATA_NH_GU
 #undef STRATA_NH_GU1
 #define STRATA_NH_D1(T, V) do { \
-    if (d16_h) native_h11p_kernel<T, false, true, V><<<(unsigned) std::min<int64_t>(std::min<int64_t>(gp_d_items, (int64_t) d.sms * nh_blocks_wgp<T, false, true, V>()), nh_cap), NW_THREADS, 0, s>>>(b, g, tb, h16, src, nullptr, dm, (V & NHV_DYNQ) ? ctr_d : nullptr); \
-    else native_h11p_kernel<T, false, false, V><<<(unsigned) std::min<int64_t>(std::min<int64_t>(gp_d_items, (int64_t) d.sms * nh_blocks_wgp<T, false, false, V>()), nh_cap), NW_THREADS, 0, s>>>(b, g, tb, h16, src, nullptr, dm, (V & NHV_DYNQ) ? ctr_d : nullptr); \
+    if (d16_h) native_h11p_kernel<T, false, true, nh_var_eff(T, V)><<<(unsigned) std::min<int64_t>(std::min<int64_t>(nh_items(nh_var_eff(T, V), D_ROWS_N), (int64_t) d.sms * nh_blocks_wgp<T, false, true, nh_var_eff(T, V)>()), nh_cap), nh_threads(nh_var_eff(T, V)), 0, s>>>(b, g, tb, h16, src, nullptr, dm, (V & NHV_DYNQ) ? ctr_d : nullptr); \
+    else native_h11p_kernel<T, false, false, nh_var_eff(T, V)><<<(unsigned) std::min<int64_t>(std::min<int64_t>(nh_items(nh_var_eff(T, V), D_ROWS_N), (int64_t) d.sms * nh_blocks_wgp<T, false, false, nh_var_eff(T, V)>()), nh_cap), nh_threads(nh_var_eff(T, V)), 0, s>>>(b, g, tb, h16, src, nullptr, dm, (V & NHV_DYNQ) ? ctr_d : nullptr); \
 } while (0)
 #define STRATA_NH_D(T) STRATA_NH_PICK(STRATA_NH_D1, T)
             if (g.d_type == T_Q2_0) STRATA_NH_D(T_Q2_0);

@@ -36699,6 +36699,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_NH_TILE",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/moe_fused_iq.cu",
+     "line": 3870,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill/moe_fused_iq",
+   "note": "off unless 192 or 256 (2026-12-04, best-bets R15 / LEADS AC3, NOT RUN on a GPU): native_h11p_kernel (STRATA_PF_F16=2 prompt experts) takes 3 / 4 tiles of 64 tokens (192 / 256 tokens) per work item instead of a pair (128), so each K stage's weight decode is shared by more tokens; same reduction order per output element, output byte-identical by construction (ctest hip_prefill_fused_iq_h11p_parity, masks 4 / 8, not run); LDS 47,364 B (192) / 56,836 B (256) a block: IQ2_XS and IQ2_S gate/up do not fit 256 and keep 192; STRATA_NH_DYNQ is not combined with it; expected +0.7..1.6% prefill (ESTIMATE, 23.4% x 3-7%), occupancy table in bench/results/2026-12-04-kernels",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_NH_XLDS",
    "backends": [
     "hip"
