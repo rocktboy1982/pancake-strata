@@ -9,6 +9,7 @@
 // Enabled via STRATA_RDNA_Q6K=1 or STRATA_HIP_FAST_DEC=1 on gfx1100..gfx1151 (zero rocWMMA dependency).
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/rdna_q3k_decode.hpp"
+#include "strata/kernels/rdna_unr.hpp"
 #define GGML_COMMON_DECL_CUDA
 #define GGML_COMMON_IMPL_CUDA
 #include "strata/quant/strata-quant-common.h"
@@ -20,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
+#include <atomic>
 #include "strata/core/dispatch_stats.hpp"
 
 #if defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_HIP_GFX906)
@@ -93,7 +95,7 @@ __device__ __forceinline__ int dot2(int w0, int w1, const int* q, int acc) {
     return dot4_s8(w1, q[1], acc);
 }
 
-template <int NC, int UNR = (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1)>
+template <int NC, int UNR = rdna_unr_default(14, NC)>   // (14 = Q6_K; the table is rdna_unr.hpp, STRATA_RDNA_UNR)
 __global__ void __launch_bounds__(256) rdna_q6k_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                        float* __restrict__ y, int n_in, int n_out,
                                                        const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -173,7 +175,7 @@ template <> struct KFmt<23> { static constexpr int B = 136; };
 template <> struct KFmt<21> { static constexpr int B = 110; };
 template <> struct KFmt<11> { static constexpr int B = 110; };
 
-template <int FMT, int NC, int UNR = (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : NC <= 8 ? 2 : 1))>
+template <int FMT, int NC, int UNR = rdna_unr_default(FMT, NC)>
 __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                       float* __restrict__ y, int n_in, int n_out,
                                                       const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -284,19 +286,58 @@ inline int rdna_kq_maxcols() {
     return v;
 }
 
+// STRATA_RDNA_UNR=1 / 2 / 4 / 8 (default off, read once): launches of up to 8 columns run the kernel with that unroll count (rdna_unr.hpp); 0 = the tree's counts.
+// Exact: the K loop's FMA chain is not reordered (see rdna_unr.hpp); the instances of the default counts are untouched.
+std::atomic<int> g_unr_test{-1};
+inline int rdna_unr_override() {
+    const int t = g_unr_test.load(std::memory_order_relaxed);
+    if (t >= 0) return rdna_unr_valid(t) ? t : 0;
+    static const int v = [] {
+        const char* e = std::getenv("STRATA_RDNA_UNR");
+        const int n = e != nullptr ? std::atoi(e) : 0;
+        if (rdna_unr_valid(n)) std::fprintf(stderr, "strata: RDNA dense GEMV unroll %d on (STRATA_RDNA_UNR=%d, up to 8 columns)\n", n, n);
+        return rdna_unr_valid(n) ? n : 0;
+    }();
+    return v;
+}
+
+template <int FMT, int NC>
+void kq_launch_nc(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, cudaStream_t s, const uint8_t* w2, float* y2,
+                  int n_out2, int unr) {
+    switch (unr) {
+        case 1: rdna_kq_kernel<FMT, NC, rdna_unr_pick(FMT, NC, 1)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 2: rdna_kq_kernel<FMT, NC, rdna_unr_pick(FMT, NC, 2)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 4: rdna_kq_kernel<FMT, NC, rdna_unr_pick(FMT, NC, 4)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 8: rdna_kq_kernel<FMT, NC, rdna_unr_pick(FMT, NC, 8)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        default: rdna_kq_kernel<FMT, NC><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+    }
+}
+template <int NC>
+void q6k_launch_nc(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, cudaStream_t s, const uint8_t* w2, float* y2,
+                   int n_out2, int unr) {
+    switch (unr) {
+        case 1: rdna_q6k_kernel<NC, rdna_unr_pick(14, NC, 1)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 2: rdna_q6k_kernel<NC, rdna_unr_pick(14, NC, 2)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 4: rdna_q6k_kernel<NC, rdna_unr_pick(14, NC, 4)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 8: rdna_q6k_kernel<NC, rdna_unr_pick(14, NC, 8)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        default: rdna_q6k_kernel<NC><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+    }
+}
+
 template <int FMT>
 void kq_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, int ncols, cudaStream_t s,
                      const uint8_t* w2, float* y2, int n_out2) {
     const unsigned blocks = (unsigned) ((n_out + 7) / 8 + (w2 ? (n_out2 + 7) / 8 : 0));
+    const int unr = ncols <= 8 ? rdna_unr_override() : 0;   // STRATA_RDNA_UNR
     switch (ncols) {
-        case 1: rdna_kq_kernel<FMT, 1><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 2: rdna_kq_kernel<FMT, 2><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 3: rdna_kq_kernel<FMT, 3><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 4: rdna_kq_kernel<FMT, 4><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 5: rdna_kq_kernel<FMT, 5><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 6: rdna_kq_kernel<FMT, 6><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 7: rdna_kq_kernel<FMT, 7><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
-        case 8: rdna_kq_kernel<FMT, 8><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
+        case 1: kq_launch_nc<FMT, 1>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 2: kq_launch_nc<FMT, 2>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 3: kq_launch_nc<FMT, 3>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 4: kq_launch_nc<FMT, 4>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 5: kq_launch_nc<FMT, 5>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 6: kq_launch_nc<FMT, 6>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 7: kq_launch_nc<FMT, 7>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
+        case 8: kq_launch_nc<FMT, 8>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, unr); break;
         case 9: rdna_kq_kernel<FMT, 9><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
         case 10: rdna_kq_kernel<FMT, 10><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
         case 11: rdna_kq_kernel<FMT, 11><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
@@ -582,6 +623,8 @@ bool arch_is_gfx11_wmma() {
 
 }  // namespace
 
+void rdna_unr_test_override(int ovr) { g_unr_test.store(ovr, std::memory_order_relaxed); }
+
 bool rdna_q6k_enabled() {
     static const int env = [] {
         if (const char* v = std::getenv("STRATA_RDNA_Q6K")) return v[0] == '1' ? 1 : 0;
@@ -749,15 +792,16 @@ bool rdna_q6k_mmvq2(const void* w, const void* xq, float* y, int n_in, int n_out
         const Q81* xc = x + (size_t) c0 * xs;
         float* yc = y + (size_t) c0 * n_out;
         float* y2c = y2 ? (y2 + (size_t) c0 * n_out2) : nullptr;
+        const int unr = nc <= 8 ? rdna_unr_override() : 0;   // STRATA_RDNA_UNR
         switch (nc) {
-            case 1: rdna_q6k_kernel<1><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 2: rdna_q6k_kernel<2><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 3: rdna_q6k_kernel<3><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 4: rdna_q6k_kernel<4><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 5: rdna_q6k_kernel<5><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 6: rdna_q6k_kernel<6><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 7: rdna_q6k_kernel<7><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
-            case 8: rdna_q6k_kernel<8><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
+            case 1: q6k_launch_nc<1>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 2: q6k_launch_nc<2>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 3: q6k_launch_nc<3>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 4: q6k_launch_nc<4>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 5: q6k_launch_nc<5>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 6: q6k_launch_nc<6>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 7: q6k_launch_nc<7>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
+            case 8: q6k_launch_nc<8>(blocks, wb, xc, yc, n_in, n_out, s, w2, y2c, n_out2, unr); break;
             case 9: rdna_q6k_kernel<9><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
             case 10: rdna_q6k_kernel<10><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
             case 11: rdna_q6k_kernel<11><<<blocks, 256, 0, s>>>(wb, xc, yc, n_in, n_out, w2, y2c, n_out2); break;
@@ -790,6 +834,7 @@ bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n
 
 #else
 
+void rdna_unr_test_override(int) {}
 bool rdna_q6k_enabled() { return false; }
 bool rdna_q3k_enabled() { return false; }
 bool rdna_q3k_fuse_enabled() { return false; }
