@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (777)
+## Switches you can turn on (781)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -605,6 +605,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PREFILL_STANDIN` | number | NVIDIA and AMD | - |
 | `STRATA_PREFILL_STREAM_ALL` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_PRIMARY_DEVICE` | number | NVIDIA and AMD | [SECOND_GPU.md](SECOND_GPU.md) |
+| `STRATA_PROFILE_PRIOR` | number | NVIDIA and AMD | - |
 | `STRATA_PROMPT_ATTN_IMMA` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PROMPT_DIRECT` | on / off | NVIDIA and AMD | [QUANTS.md](QUANTS.md) |
 | `STRATA_PROMPT_TAIL` | text | NVIDIA and AMD | - |
@@ -664,6 +665,9 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_RDNA_UNR` | number | NVIDIA and AMD | - |
 | `STRATA_REQUEST_ECAP` | on / off | NVIDIA and AMD | - |
 | `STRATA_REQ_TIMELINE` | text | NVIDIA and AMD | - |
+| `STRATA_RESIDENT_CLEAN` | text | NVIDIA and AMD | - |
+| `STRATA_RESIDENT_CLEAN_OVERLAP` | on / off | NVIDIA and AMD | - |
+| `STRATA_RESIDENT_CLEAN_SLOTS` | number | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_COMMIT_LOG` | on / off | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_COMMIT_THREADS` | on / off | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_DUP` | text | NVIDIA and AMD | - |

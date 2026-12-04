@@ -24,6 +24,7 @@
 #include "strata/platform/iommu_note.hpp"
 #include "strata/spec/disco.hpp"
 #include "strata/program/expert_seed.hpp"
+#include "strata/program/profile_prior.hpp"   // STRATA_PROFILE_PRIOR
 #include "strata/core/adapt_async_default.hpp"
 #include "strata/core/arch_defaults.hpp"
 #include "strata/core/env_dump.hpp"
@@ -811,7 +812,10 @@ bool resident_stage_swaps(strata::core::FileExpertSource& src, const std::vector
     for (const Swap& s : swaps) {
         const bool in_has = src.has_resident(s.layer, s.in), out_has = src.has_resident(s.layer, s.out);
         if (!in_has || out_has) {
-            if (in_has) ++no_copy_back;   // a clean victim: dropped, one H2D
+            if (in_has) {
+                ++no_copy_back;   // a clean victim: dropped, one H2D
+                src.note_clean_drop(s.layer, s.out);   // STRATA_RESIDENT_CLEAN: counted when the cleaner made it clean
+            }
             kept.push_back(s);
             continue;
         }
@@ -16057,6 +16061,17 @@ int main(int argc, char** argv) {
                              (long long) seed_top, ec ? " (the directory could not be read)" : "");
             }
         }
+        // STRATA_PROFILE_PRIOR=<strength> (default off; profile_prior.hpp): at the start of a request that does not continue the session's conversation, the
+        // tier's usage counters are replaced by a prior from the loaded profile's rank (strength x rate(rank) / (1 - decay)); the counters otherwise persist
+        // across requests and decay only, and the profile places the cache once at boot.  The same one-switch hook runs before the group-E3 seeder.
+        const float prior_strength = strata::program::parse_profile_prior(std::getenv("STRATA_PROFILE_PRIOR"));
+        std::vector<float> prior_counts;   // built at the first request (and again if the decay changed)
+        float prior_decay = -1.0f;
+        int64_t prior_seeded = 0, prior_kept = 0;   // requests seeded / requests that continued a conversation (not seeded)
+        if (prior_strength > 0.0f && !drive.d.usage.empty())
+            std::fprintf(stderr, "strata serve: STRATA_PROFILE_PRIOR=%g: at a request that does not continue the conversation the tier's usage counters start from the profile's rank "
+                                 "(strength x %.2g x (rank+1)^-%.1f / (1 - decay)) instead of the counts the previous request left; one line per request\n",
+                         (double) prior_strength, (double) strata::program::kProfilePriorRate0, (double) strata::program::kProfilePriorAlpha);
         PcieAuto pcie_auto;
         if (o.pcie_frac_auto && !all_experts_resident && o.batch == 0 && o.peer_device < 0 && (n_stages == 1 || pcie_auto_split_ok())) {
             const auto& pl = strata::kernels::cpu::expert_layout();
@@ -16533,6 +16548,27 @@ int main(int argc, char** argv) {
                          cgd.cfg().mode, 100.0 * cgd.cfg().share, cgd.cfg().lo, cgd.cfg().mult_max,
                          cgd.cfg().mode == 2 ? "in every mode" : "in the resident RAM mode only (the arena is left as it is)");
         const auto cg_live = [&]() { return cgd.on() && cgd.active(src.complement_ready()); };
+        // STRATA_RESIDENT_CLEAN=<n>|auto (default off; resident_clean.hpp): the write-behind cleaner.  In a window where the tier posts no swaps, up to n of
+        // the coldest GPU-cached experts that have no RAM slot are copied D2H into spare slots of the RAM copy on a low-priority stream; the copies are
+        // waited for at the next window start (before any tier round can touch a slot) and the slots assigned, so a later eviction of them is a clean drop.
+        // The blocking tier on one GPU, resident RAM mode, pinned copy only (see clean_step).  `clean_protect`: the experts the last round admitted.
+        const strata::core::ResidentCleanSpec clean_spec = [] {
+            strata::core::ResidentCleanSpec cs = strata::core::parse_resident_clean(std::getenv("STRATA_RESIDENT_CLEAN"));
+            cs.overlap = strata::core::parse_resident_clean_overlap(std::getenv("STRATA_RESIDENT_CLEAN_OVERLAP"));   // also in windows that carry a tier round
+            return cs;
+        }();
+        strata::core::ResidentCleanStats clean_st;
+        std::vector<uint8_t> clean_protect;
+        bool clean_banner = false;
+        struct CleanRun {
+            struct Item { int32_t layer, expert; uint8_t* spare; };
+            cudaStream_t st = nullptr;
+            cudaEvent_t ev = nullptr;
+            bool failed = false;                  // a setup or copy error: the cleaner is off for the rest of the run
+            std::vector<Item> items;              // the copies in flight (their slots are reserved, not owned)
+            std::vector<size_t> cache;            // coldest candidates picked at the last refill (revalidated at use)
+            std::vector<float> rank_hot;          // per pair: 1 - profile rank / n (a tie-break among equal counts: the hotter by the profile is kept)
+        } clean_run;
         // STRATA_ADAPT_PLACE=1|2 (default off; place_score.hpp): the swaps the tier chose are filtered by a cost-weighted rule (rate x CPU cost against the
         // swap's copy cost over a horizon, hysteresis, clean victims first).  Unset: place_live() is false and the swap lists are not touched.
         const strata::program::place::Cfg place_cfg = strata::program::place::cfg_from_env();
@@ -16637,6 +16673,13 @@ int main(int argc, char** argv) {
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
+            // STRATA_RESIDENT_CLEAN: the cleaner's D2H copies of this window read GPU slots this round may overwrite (its victims are the coldest, as the
+            // cleaner's candidates are): wait for them before the first copy below (they are ~0.3 ms and started at the window start; the main thread does not
+            // touch the cleaner's state until the next window start, after this job is joined)
+            if (clean_spec.on && clean_run.ev != nullptr && !clean_run.items.empty()) {
+                if (cudaEventSynchronize(clean_run.ev) != cudaSuccess) (void) cudaGetLastError();
+                ++clean_st.waits_round;
+            }
             ctx_round_note();
             if (!rewarm_now && !(sbud_clock_fix && tail_cap > 0)) sbud.round(o.adapt_every);   // (the prompt-tail round is not a decode window sample with the clock fix)
             if (kmiss.on()) kmiss.observe(usage_snap, host_res.data());   // the counts grown since the last round's end
@@ -16726,6 +16769,10 @@ int main(int argc, char** argv) {
             };
             if (!resident_stage_swaps(src, host_res, g.n_expert, swaps, home_of)) return false;
             adapt_nswaps += (int64_t) swaps.size();   // (read after the thread's join)
+            if (clean_spec.on) {   // STRATA_RESIDENT_CLEAN: the experts this round admitted are not cleaned (they are the hottest, and not on the GPU yet)
+                clean_protect.assign(host_res.size(), 0);
+                for (const Swap& s : swaps) clean_protect[(size_t) s.layer * (size_t) g.n_expert + (size_t) s.in] = 1;
+            }
             if (pin_blobs_on()) {   // lock the batch's source pages (a file-backed arena on AMD; see pin_blobs)
                 std::vector<std::pair<uintptr_t, uintptr_t>> spans;
                 for (const Swap& s : swaps)
@@ -17029,6 +17076,127 @@ int main(int argc, char** argv) {
             if (cudaEventRecord(h.ev, h.stream) != cudaSuccess) a_err = true;
             (void) cudaStreamQuery(h.stream);
             h.used = true;
+        };
+        // ---- STRATA_RESIDENT_CLEAN: the cleaner's two steps (the serve decode loop calls them at a window start; resident_clean.hpp has the design)
+        const auto clean_live = [&]() {
+            return clean_spec.on && !clean_run.failed && src.complement_ready() && src.clean_budget() > 0 && !multi_gpu && !peer.valid() && !remote_opt &&
+                   o.batch == 0 && !drive.d.usage.empty();
+        };
+        // Waits for the copies of the window before (an event; they are long done in practice: ms of window against a 0.3 ms copy), then assigns each
+        // slot to its expert (FileExpertSource::clean_assign).  Anything that cannot be assigned (an exchange staged, the async tier has started, a copy
+        // error) gives the slot back (spare_cancel: it was never published).  Cheap when nothing is in flight.
+        const auto clean_finalize = [&]() {
+            if (clean_run.items.empty()) return;
+            bool ok = true;
+            if (cudaEventQuery(clean_run.ev) != cudaSuccess) {
+                (void) cudaGetLastError();
+                ++clean_st.waits;
+                ok = cudaEventSynchronize(clean_run.ev) == cudaSuccess;
+            }
+            const bool tier_free = !ajob && pending.empty();
+            for (const CleanRun::Item& it : clean_run.items) {
+                if (ok && tier_free && src.clean_assign(it.layer, it.expert, it.spare)) {
+                    ++clean_st.cleans;
+                } else {
+                    src.spare_cancel(it.layer, it.spare);
+                    ++clean_st.cancelled;
+                }
+            }
+            clean_run.items.clear();
+            if (!ok) {
+                (void) cudaGetLastError();
+                clean_run.failed = true;
+                std::fprintf(stderr, "strata serve: STRATA_RESIDENT_CLEAN: a clean copy failed: the cleaner is off for this run\n");
+            }
+        };
+        // At a window start (after the previous round's copies landed): finalise the last window's copies, then, when this window carries no tier round and
+        // none is in flight, start up to K new ones.  `tier_round_now`: the loop posts a tier round after this window.
+        const auto clean_step = [&](bool tier_round_now) {
+            clean_finalize();
+            if (!clean_live()) return;
+            const int64_t left = std::min<int64_t>(src.clean_budget() - src.cleans_done(), src.resident_spare_free());
+            if (left <= 0) return;
+            const bool busy = !pending.empty() || ajob || src.exchanges_staged();
+            const int k = strata::core::resident_clean_allowance(clean_spec, tier_round_now, busy, !clean_run.items.empty(), left);
+            if (k <= 0) { ++clean_st.skipped_busy; clean_run.cache.clear(); return; }   // (a round follows or is in flight: its swaps move the residency)
+            const size_t ne = (size_t) g.n_expert;
+            const auto eligible = [&](size_t i) {
+                return i < host_res.size() && host_res[i] >= 0 && (i >= clean_protect.size() || clean_protect[i] == 0) &&
+                       (pinned_pair.empty() || pinned_pair[i] == 0) && !src.has_resident((int64_t) (i / ne), (int64_t) (i % ne));
+            };
+            if (clean_run.cache.empty()) {   // refill: the 8 k coldest by the tier's count (the profile's rank breaks ties)
+                if (clean_run.rank_hot.empty()) {
+                    clean_run.rank_hot.assign(drive.d.usage.size(), 0.0f);
+                    const auto& rk = profile_all.empty() ? profile : profile_all;
+                    for (size_t r = 0; r < rk.size(); ++r) {
+                        const size_t i = (size_t) rk[r].first * ne + (size_t) rk[r].second;
+                        if (i < clean_run.rank_hot.size()) clean_run.rank_hot[i] = 1.0f - (float) r / (float) rk.size();
+                    }
+                }
+                std::vector<float> score(drive.d.usage.size());
+                for (size_t i = 0; i < score.size(); ++i) score[i] = drive.d.usage[i] + 1.0e-3f * clean_run.rank_hot[i];
+                const auto cands = strata::core::pick_clean_candidates(score, eligible, (size_t) k * 8);
+                for (const auto& c : cands) clean_run.cache.push_back(c.index);   // coldest first
+            }
+            if (clean_run.st == nullptr) {
+                int lo = 0, hi = 0;
+                const bool pr = cudaDeviceGetStreamPriorityRange(&lo, &hi) == cudaSuccess;
+                if (cudaStreamCreateWithPriority(&clean_run.st, cudaStreamNonBlocking, pr ? lo : 0) != cudaSuccess ||
+                    cudaEventCreateWithFlags(&clean_run.ev, cudaEventDisableTiming) != cudaSuccess) {
+                    (void) cudaGetLastError();
+                    clean_run.failed = true;
+                    std::fprintf(stderr, "strata serve: STRATA_RESIDENT_CLEAN: no low-priority stream: the cleaner is off for this run\n");
+                    return;
+                }
+            }
+            const strata::core::OnDevice on(-1);
+            while (!clean_run.cache.empty() && (int) clean_run.items.size() < k) {
+                const size_t i = clean_run.cache.front();
+                clean_run.cache.erase(clean_run.cache.begin());
+                if (!eligible(i)) continue;   // moved since the refill (a round's swap, a duplicate)
+                const int32_t layer = (int32_t) (i / ne), expert = (int32_t) (i % ne);
+                const int32_t slot = host_res[i];
+                uint8_t* spare = src.spare_reserve(layer);
+                if (spare == nullptr) break;   // none of this blob size is free
+                if (!src.spare_pinned(layer, spare)) {   // a pageable slot: the copy would block this thread
+                    src.spare_cancel(layer, spare);
+                    clean_run.failed = true;
+                    std::fprintf(stderr, "strata serve: STRATA_RESIDENT_CLEAN: the spare slots are not page-locked: the cleaner is off for this run\n");
+                    break;
+                }
+                nib::guard_raw(layer, "the cleaner's copy back (clean_step)");
+                if (const cudaError_t e = cudaMemcpyAsync(spare, xcache.device_slot(slot), (size_t) strata::kernels::cpu::expert_layout().blob_bytes(layer),
+                                                          cudaMemcpyDeviceToHost, clean_run.st); e != cudaSuccess) {
+                    std::fprintf(stderr, "strata serve: STRATA_RESIDENT_CLEAN: copy of layer %d slot %d failed: %s\n", (int) layer, (int) slot, cudaGetErrorString(e));
+                    (void) cudaGetLastError();
+                    src.spare_cancel(layer, spare);
+                    clean_run.failed = true;
+                    break;
+                }
+                clean_run.items.push_back({layer, expert, spare});
+                ++clean_st.started;
+            }
+            if (clean_run.items.empty()) return;
+            if (cudaEventRecord(clean_run.ev, clean_run.st) != cudaSuccess) {   // cannot wait for them: finalise now (a stream sync), then stop
+                (void) cudaGetLastError();
+                if (cudaStreamSynchronize(clean_run.st) != cudaSuccess) clean_run.failed = true;
+                (void) cudaGetLastError();
+                for (const CleanRun::Item& it : clean_run.items) {
+                    if (!clean_run.failed && src.clean_assign(it.layer, it.expert, it.spare)) ++clean_st.cleans;
+                    else { src.spare_cancel(it.layer, it.spare); ++clean_st.cancelled; }
+                }
+                clean_run.items.clear();
+                clean_run.failed = true;
+                return;
+            }
+            (void) cudaStreamQuery(clean_run.st);   // submit now (WDDM)
+            if (!clean_banner) {
+                clean_banner = true;
+                std::fprintf(stderr, "strata serve: STRATA_RESIDENT_CLEAN=%s: up to %d cleans a window (the coldest GPU-cached experts without a RAM slot, D2H into spare slots on a low-priority stream, "
+                                     "%s), budget %lld slots; one line per request\n",
+                             clean_spec.automatic ? "auto" : std::getenv("STRATA_RESIDENT_CLEAN"), clean_spec.per_window,
+                             clean_spec.overlap ? "also in windows with a tier round: the round waits for the copies" : "in windows without a tier round", (long long) src.clean_budget());
+            }
         };
         auto a_pick = [&]() {   // step 1's choice (host work)
             struct C { float gain; int32_t layer, in, out; };
@@ -21105,6 +21273,25 @@ int main(int argc, char** argv) {
             cur = ids;
             // MOD_PLAN 11 item 4 (group E3, expert_seed.hpp): the tier's seed for this request, before its prompt is read.  `live` is still
             // the conversation the previous request left.  A one-shot request (ckpt=0: a title, a probe) is a side request: it does not seed.
+            if (clean_spec.on) clean_finalize();   // STRATA_RESIDENT_CLEAN: before this request's prompt can move any slot
+            if (prior_strength > 0.0f && req_ckpt && !drive.d.usage.empty()) {   // STRATA_PROFILE_PRIOR (a one-shot request, ckpt=0, is a side request: it does not seed)
+                static const std::vector<int32_t> none_p;
+                if (strata::program::ExpertSeeder::continues(live_ok ? live : none_p, ids)) {
+                    ++prior_kept;   // the next turn of the conversation: the tier holds its working set, the counts go on
+                } else {
+                    const auto& pr_rank = profile_all.empty() ? profile : profile_all;
+                    if (prior_counts.size() != drive.d.usage.size() || prior_decay != o.adapt_decay) {
+                        prior_counts = strata::program::make_profile_prior(pr_rank, g.n_layers, g.n_expert, prior_strength, o.adapt_decay);
+                        prior_decay = o.adapt_decay;
+                    }
+                    if (strata::program::blend_profile_prior(drive.d.usage, prior_counts, strata::program::kProfilePriorKeep)) {
+                        ++prior_seeded;
+                        std::fprintf(stderr, "strata serve: STRATA_PROFILE_PRIOR=%g: usage counters seeded from the profile (%zu ranked pairs, decay %.2f); %lld requests seeded, "
+                                             "%lld continued a conversation\n", (double) prior_strength, pr_rank.size(), (double) o.adapt_decay,
+                                     (long long) prior_seeded, (long long) prior_kept);
+                    }
+                }
+            }
             if (seeder.on() && req_ckpt) {
                 static const std::vector<int32_t> none;
                 const std::string what = seeder.begin_request(drive.d.usage, ids, live_ok ? live : none, req_domain);
@@ -25366,6 +25553,14 @@ int main(int argc, char** argv) {
                         if (file_left > 0) { --file_left; src.replace_resident(x.layer, x.in, x.out); }
                     }
                 }
+                // STRATA_RESIDENT_CLEAN: the last window's copies are finalised at every window start (before the tier can post a round); new ones start in a
+                // window that carries no tier round (the loop below posts one when (rounds + 1) % cg_every == 0)
+                if (clean_spec.on) {
+                    clean_finalize();
+                    if (!first_window && !merged)
+                        clean_step(!drive.d.usage.empty() &&
+                                   ((rounds + 1) % (cg_live() ? o.adapt_iv(rounds) * cgd.mult() : o.adapt_iv(rounds))) == 0);
+                }
                 if (!adapt_tick(false)) {   // --adapt-async: the round in flight moves on a step when it can
                     std::printf("ERR an adaptive refill failed\n");
                     return 1;
@@ -26494,6 +26689,13 @@ int main(int argc, char** argv) {
                              (long long) src.resident_spare_slots(), (double) src.resident_spare_bytes() / 1073741824.0,
                              (long long) src.swaps_spare(), (long long) src.swaps_copied_back(), (long long) src.swaps_no_copy_back(),
                              (long long) src.resident_spare_free());
+            if (clean_spec.on && src.complement_ready() && src.clean_budget() > 0) {   // STRATA_RESIDENT_CLEAN, cumulative
+                char cl_line[256];
+                strata::core::format_resident_clean_line(cl_line, sizeof cl_line, src.clean_budget(), clean_st, src.clean_drops());
+                std::fprintf(stderr, "strata serve: %s (%lld started, %lld cancelled, %lld waited for a copy at a window start, %lld rounds met a clean in flight%s; %lld slots still free)\n", cl_line, (long long) clean_st.started,
+                             (long long) clean_st.cancelled, (long long) clean_st.waits, (long long) clean_st.waits_round,
+                             clean_spec.overlap ? " (STRATA_RESIDENT_CLEAN_OVERLAP=1)" : "", (long long) src.resident_spare_free());
+            }
             if (ram_adapt2.on)   // 149-prefetch: the staged promotions, cumulative
                 std::fprintf(stderr, "strata serve: resident RAM (STRATA_RAM_ADAPT2): %lld promotions read on the I/O thread, "
                                      "%lld installed, %lld skipped at the install (%lld of them: the GPU tier took one of the pair)\n",
