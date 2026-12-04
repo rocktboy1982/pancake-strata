@@ -17784,8 +17784,12 @@ int main(int argc, char** argv) {
             }
         }
         g_gpu_pause_idle.idle(gpu_pause_now());   // AMD on Linux: the gap before the first request starts here (the start-up's own pauses are not a "between")
-        std::printf("READY %lld stop hold holdb%s\n", (long long) o.max_context,   // "stop": this engine honours STOP; "hold": GEN hold=N:ID; "holdb": the --batch slots end at the hold too (BDONE hold)
-                    grammar_vocab ? " grammar" : "");   // pancake T-315: "grammar" = --grammar on, a request's grammar=<JSON> is enforced (absent: upstream's line)
+        // pancake per-request ecap (default off): STRATA_REQUEST_ECAP=1 lets a request's `ecap=<n>|off` key set the cap of that request's decode
+        // windows (READY says "ecapreq"); without it the key is ignored and the READY line is as before.  Lossy per request: serve/request_policy.py
+        // and serve/request_mode.py send the key only for a request the policy or the client put in the fast mode.
+        const bool request_ecap_on = [] { const char* rv = std::getenv("STRATA_REQUEST_ECAP"); return rv != nullptr && rv[0] == '1' && rv[1] == '\0'; }();
+        std::printf("READY %lld stop hold holdb%s%s\n", (long long) o.max_context,   // "stop": this engine honours STOP; "hold": GEN hold=N:ID; "holdb": the --batch slots end at the hold too (BDONE hold)
+                    grammar_vocab ? " grammar" : "", request_ecap_on ? " ecapreq" : "");   // pancake T-315: "grammar" = --grammar on, a request's grammar=<JSON> is enforced (absent: upstream's line)
         std::fflush(stdout);
         std::string line;
         int64_t rounds = 0;
@@ -20668,6 +20672,7 @@ int main(int argc, char** argv) {
             // slot_read=1 (BGEN): the server takes DONE and BADM without a token, so the turn may be read in its slot
             // (STRATA_SLOT_READ, below).  Absent = the admission's first token on the main sessions, as before.
             bool req_slot_read = false;
+            int req_ecap = strata::core::kEcapRequestNone;   // pancake per-request ecap: ecap=<n> (the lossy cap for this request) | ecap=off (exact); absent = the start-up rules
             if (endp != nullptr) {   // GENI takes the same keys (#75: image requests were always greedy); its
                                      // embedding file path is the first token without an =
                 for (;;) {
@@ -20729,6 +20734,7 @@ int main(int argc, char** argv) {
                     else if (key == "pipe") req_pipe = std::max(0.0, (double) fv);
                     else if (key == "aux_cpus") req_aux_cpus = std::atoi(tok.c_str() + eq + 1) != 0 ? 1 : 0;
                     else if (key == "slot_read") req_slot_read = std::atoi(tok.c_str() + eq + 1) != 0;
+                    else if (key == "ecap") { if (request_ecap_on) req_ecap = strata::core::verify_ecap_request_parse(tok.c_str() + eq + 1); }   // pancake: ignored unless STRATA_REQUEST_ECAP=1; an invalid value is ignored too
                     else if (key == "cls") req_cls = std::clamp(std::atoi(tok.c_str() + eq + 1), 0, 2);
                     else if (key == "img_keys") {
                         req_img_keys.clear();
@@ -20768,6 +20774,10 @@ int main(int argc, char** argv) {
                 req_loop_cd_omega = 0.0f;
             }
 #endif
+            ver.set_ecap_request(req_ecap);   // pancake per-request ecap: every request sets it, so none carries over (kEcapRequestNone = the start-up rules)
+            if (req_ecap != strata::core::kEcapRequestNone)   // one line per request that carries the key: the scalar cap its windows use (-1 = exact: "off", or this engine takes no cap)
+                std::fprintf(stderr, "strata serve: per-request ecap=%d (-1 off) -> windows capped at %d (start-up cap %d)\n",
+                             req_ecap, ver.ecap_effective(), ver.ecap());
             next_park_cls = req_cls;   // the class the next park carries
             bool req_df2 = use_df2;   // --draft auto: this request's drafter, decided once the prompt is parsed (below)
             std::vector<float> req_bias;
@@ -25307,7 +25317,7 @@ int main(int argc, char** argv) {
                 // tool-call gate.  One window of granularity: the window that opens the call may still be capped, and the
                 // guard still masks a refused row.
                 const bool ecap_grammar_hold = gguard != nullptr && gguard->enforcing();
-                if (ver.ecap() >= 0) ver.set_ecap_window(!merged && T >= 2 && !ecap_grammar_hold);
+                if (ver.ecap_effective() >= 0) ver.set_ecap_window(!merged && T >= 2 && !ecap_grammar_hold);
                 exit_if_gpu_fatal("");   // (the test hook counts windows here)
                 if (!ver.run(T, window.data(), p, decode_pool_fn, win_pool_user, outv.data(), err) || drive.d.failed) {
                     exit_if_gpu_fatal(drive.d.failed && drive.d.fail ? drive.d.fail : err);
@@ -27726,7 +27736,7 @@ int main(int argc, char** argv) {
             else if (strata::spec::mtp_q_applies(use_mtp, spec_uses_df2, use_mtp && mtp.prob(), from_sfx, first_window, T_mtp) && o.spec_corrupt <= 0)
                 ver.set_spec_q(mtp.spec_q(), T_mtp - 1);
             const auto decode_pool_fn = use_mtp && mtp.prob() ? &drive_pool_multi_invariant : &drive_pool_multi;
-            if (ver.ecap() >= 0) ver.set_ecap_window(!first_window && T >= 2);   // pancake STRATA_VERIFY_ECAP (opt-in; no grammar here)
+            if (ver.ecap_effective() >= 0) ver.set_ecap_window(!first_window && T >= 2);   // pancake STRATA_VERIFY_ECAP (opt-in; no grammar here)
             if (!ver.run(T, window.data(), p, decode_pool_fn, &drive, outv.data(), err)) {
                 // The graph of a window size is captured the first time it is used, and the draft source took VRAM: when the capture runs
                 // out of memory the window gets one row narrower (the widths below it are already captured) instead of the run failing.

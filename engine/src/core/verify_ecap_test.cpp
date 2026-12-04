@@ -305,6 +305,29 @@ int main() {
         (void) run(w, first, K, &dk);
         CHECK(dk == 0);
     }
+    // per-request override (verify_ecap_effective, verify_ecap_request_parse): no key = the start-up value, off = exact, a number = that cap,
+    // never past what the engine allows (allowed false, or a cap of k or more = exact)
+    CHECK(verify_ecap_effective(-1, kEcapRequestNone, true, 8) == -1);     // exact server, no key: exact
+    CHECK(verify_ecap_effective(0, kEcapRequestNone, true, 8) == 0);       // capped server, no key: the server's cap
+    CHECK(verify_ecap_effective(0, -1, true, 8) == -1);                    // ecap=off on a capped server: exact
+    CHECK(verify_ecap_effective(0, -1, false, 8) == -1);
+    CHECK(verify_ecap_effective(-1, 0, true, 8) == 0);                     // ecap=0 on an exact server: the fast mode of this request
+    CHECK(verify_ecap_effective(-1, 2, true, 8) == 2);
+    CHECK(verify_ecap_effective(1, 2, true, 8) == 2);                      // the request's cap replaces the server's
+    CHECK(verify_ecap_effective(-1, 0, false, 8) == -1);                   // --remote-expert-opt / STRATA_ROUTE_TAIL_RENORM: never
+    CHECK(verify_ecap_effective(-1, 8, true, 8) == -1);                    // a cap of k or more drops nothing: exact
+    CHECK(verify_ecap_effective(-1, 7, true, 8) == 7);
+    CHECK(verify_ecap_effective(0, 7, true, 8) == 7);                      // (a v2 list / gate / policy server reports init_cap 0: a request's number still replaces it)
+    CHECK(verify_ecap_request_parse(nullptr) == kEcapRequestNone);
+    CHECK(verify_ecap_request_parse("off") == -1);
+    CHECK(verify_ecap_request_parse("0") == 0);
+    CHECK(verify_ecap_request_parse("5") == 5);
+    CHECK(verify_ecap_request_parse("63") == 63);
+    CHECK(verify_ecap_request_parse("64") == kEcapRequestNone);            // out of range: the key is ignored
+    CHECK(verify_ecap_request_parse("-1") == kEcapRequestNone);
+    CHECK(verify_ecap_request_parse("x") == kEcapRequestNone);
+    CHECK(verify_ecap_request_parse("") == kEcapRequestNone);
+    CHECK(verify_ecap_request_parse("offx") == kEcapRequestNone);
     if (total_dropped == 0) { std::fprintf(stderr, "FAIL the random windows never dropped an entry\n"); ++fails; }
     if (fails == 0) std::printf("verify_ecap_test: ok (%lld windows, %lld entries dropped)\n", (long long) windows,
                                 (long long) total_dropped);

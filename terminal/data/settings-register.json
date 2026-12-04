@@ -66813,6 +66813,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_REQUEST_ECAP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 17229,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "core",
+   "note": "pancake, LOSSY per request (class LOSSY where a request carries a number; ecap=off is exact), default off: =1 lets a request's ecap=<n>|off key set the speculative-window cap of that request (READY says ecapreq); a number replaces the start-up cap, _ROWS, _MINP and STRATA_WINDOW_POLICY for that request, off is exact even on a server started with them; without the variable the key is ignored and the READY line is unchanged. Sent by serve/request_mode.py (client field strata.mode) and serve/request_policy.py (STRATA_REQUEST_POLICY, a Python-side switch not read by the engine, so not in this register); not measured yet (spec 1400 proposal)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_REQ_TIMELINE",
    "backends": [
     "cuda-hip"

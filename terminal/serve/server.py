@@ -368,6 +368,7 @@ from serve import owner_guard  # noqa: E402
 from serve import launch_identity  # noqa: E402
 from serve import logit_bias as bias_api  # noqa: E402
 from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, TEST_LEDGER.md T-315)
+from serve import request_mode  # noqa: E402  (pancake per-request mode, default off: serve/request_mode.py)
 from serve import agent_loop  # noqa: E402
 from serve import context_dedup  # noqa: E402  (group E3: ported from ContextPilot, Apache-2.0; lossy opt-in, default off)
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
@@ -959,6 +960,12 @@ class StrataEngine:
         not supported").  False for every other engine, which is then sent no key."""
         return bool(self.__dict__.get("can_grammar")) and not self.batch
 
+    @property
+    def ecap_request(self) -> bool:
+        """pancake per-request mode (serve/request_mode.py): this engine takes a request's ecap=<n>|off key - its READY line said `ecapreq`
+        (STRATA_REQUEST_ECAP=1) and it runs no batch slots (the cap is never taken in a batch window).  False for every other engine."""
+        return bool(self.__dict__.get("can_ecap")) and not self.batch
+
     def __init__(self, exe: str, args: list[str], cwd: str | None = None, log: str | None = None,
                  env: dict | None = None, lazy: bool = False, cpus: list[int] | None = None, _attempt: int = 0,
                  retry_args: list[str] | None = None, retry_vram_args: list[str] | None = None,
@@ -991,6 +998,7 @@ class StrataEngine:
         self.can_hold = False            # the engine takes GEN hold=N:ID (READY <ctx> ... hold)
         self.can_hold_batch = False      # ... and its --batch slots end at the hold too, BDONE hold (READY ... holdb)
         self.can_grammar = False         # pancake --grammar on: a request's grammar=<JSON> is held to (READY ... grammar; serve/grammar.py)
+        self.can_ecap = False            # pancake per-request mode: the engine takes ecap=<n>|off (READY ... ecapreq, STRATA_REQUEST_ECAP=1; serve/request_mode.py)
         self.last = {}
         self.info = {}                   # INFO key=value facts (engine 0.1.8+): kv, expert slots, ... (Monitor tab)
         self.terminal_stages: list[dict] = []  # final layer ranges from this engine start's bounded stderr log
@@ -1084,6 +1092,7 @@ class StrataEngine:
                 self.can_hold = "hold" in f[2:]
                 self.can_hold_batch = "holdb" in f[2:]
                 self.can_grammar = "grammar" in f[2:]
+                self.can_ecap = "ecapreq" in f[2:]
                 break
         loading.set()
         if self.max_context <= 0:
@@ -1894,7 +1903,7 @@ class StrataEngine:
         # pancake --grammar on: the request's grammar (serve/grammar.py; set only for an engine whose READY line says
         # "grammar", so every other engine gets the line it always got)
         return keys + StrataEngine.projection_key(sampling) + bias_api.engine_key(sampling.get("logit_bias")) + \
-            grammar_api.engine_key(sampling.get(grammar_api.REQUEST_KEY))
+            grammar_api.engine_key(sampling.get(grammar_api.REQUEST_KEY)) + request_mode.engine_key(sampling.get(request_mode.REQUEST_KEY))
 
     @staticmethod
     def projection_key(sampling: dict) -> str:
@@ -5123,6 +5132,11 @@ class Service(LoopGuardService):
     def force_text(self, force):
         """forced_call's opening of the call the reply must make, in this model's spelling."""
         return self._force_text(force) if self._force_text is not None else force
+
+    def mode_for(self, req: dict) -> dict:
+        """pancake per-request mode (serve/request_mode.py, default off): the request's `strata.mode` (exact | fast) under request_mode.REQUEST_KEY,
+        for an engine started with STRATA_REQUEST_ECAP=1; for any other engine nothing is set (and a client's own value is dropped)."""
+        return request_mode.attach(req, self.engine)
 
     def grammar_for(self, req: dict, tools, response_format, deferred: bool = False) -> dict:
         """pancake --grammar on (serve/grammar.py, TEST_LEDGER.md T-315): the request's tool-call or JSON grammar under
@@ -10140,6 +10154,7 @@ def make_handler(svc: Service):
             check_request_sampling(req)                       # ... and a sampling field of the wrong type
             svc.grammar_for(req, tools, req.get("response_format"))   # pancake --grammar on (the MCP tools too); else no key
             svc.validate_loop_request(req)                    # ... and an unsupported loop_passes value
+            svc.mode_for(req)   # pancake per-request mode (default off; serve/request_mode.py)
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
             if warm is not None:                             # STRATA_PREFILL_TYPING: a newer warm cancels the queued older ones
@@ -10434,6 +10449,7 @@ def make_handler(svc: Service):
                                           "reasoning.encrypted_content" in include, validator is not None)
             # pancake --grammar on (the tools found above too, text.format); else no key
             svc.grammar_for(req, tools, responses_api.text_format(req))
+            svc.mode_for(req)   # pancake per-request mode (default off; serve/request_mode.py)
             # the request is also the sampling dict, as on the chat path (temperature, top_p, top_k, seed, ...)
             return ids, thinking, tools, max_new, asm, validator, req, force
 
@@ -10462,6 +10478,7 @@ def make_handler(svc: Service):
             check_request_sampling(req)                       # ... and a sampling field of the wrong type
             svc.grammar_for(req, callable_tools, None, deferred)   # pancake --grammar on (callable tools, as the parser); else no key
             svc.validate_loop_request(req)                    # ... and an unsupported loop_passes value
+            svc.mode_for(req)   # pancake per-request mode (default off; serve/request_mode.py)
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
             try:
