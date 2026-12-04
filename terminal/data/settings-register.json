@@ -1316,7 +1316,9 @@
    "note": "off unless 1 or 2 (code lead C, IQ3_S): a cost-weighted admission rule over the swaps the adaptive tier chose. score(expert) = hits per window x host us of one CPU evaluation; a swap is kept only when (score(candidate) - score(victim)) x STRATA_PLACE_HORIZON windows beats its copy cost (H2D, plus D2H and commit when the victim has no RAM copy) and score(candidate) > STRATA_PLACE_HYST x score(victim); admitted swaps are ranked by benefit with clean victims first among equals; the cost guard's cap follows. 1: resident RAM mode only; 2: every mode. Placement only: outputs unchanged. One line per request: 'placement: candidates N, admitted A, dropped D (net negative), clean victims C'. [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_ADAPT_SIEVE",
@@ -6552,7 +6554,9 @@
    "owner": "kernels/cpu",
    "note": "off unless 1 or 2 (code lead D, IQ3_S): the CPU pool's IQ3_S and IQ3_XXS gate/up rows on a CPU without AVX-512 (AVX2) decode each 256-value block once into a scratch and apply it to every token of the verify window (the u8 form from 3 tokens); bitwise equal to the rows the multi-token kernel gives today (iq3s_mr_parity, cpu_dispatch_dump). 1: the groups of 2 or more tokens only; 2: also a lone token, in ggml's float order, where ggml-cpu's AVX2 dot is the exact one (the STRATA_CPU_IQ_ALL_EXACT1 guard). Startup line 'STRATA_CPU_IQ3S_MULTIROW=N: ...' and one counter line per request (range calls by token count, blocks decoded, token-blocks served). [engine/src/kernels/cpu/iq_avx2.cpp]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_CPU_IQ_ALL_EXACT1",
@@ -26444,7 +26448,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-cap (default off; changes only the DFlash 2 window size, every token is still decided by the verify). A number x in (0, 100]: the window-size model (df2_draft: tokens per cost, cost in plain steps) gets a long-context term x * (position / 32768) * (1 + slope * (rows - 1)); slope 1 while the verify attention reads the committed prefix once per row (the shipped tree kernel), 0.25 with STRATA_INK_GQA_SHARED=1 (a guess). x is what reading a 32K-deep global KV once costs, in plain steps: a third-party SQ-10 curve gives about 0.54 (6.4 ms of 11.8 ms), to be fitted on the box. Windows are smaller deeper in the context. Lossless in the speculative sense (a different window is a different batch shape, so not bit-exact to another window size). Unset, 0, text or out of range = the shipped model. Not used by the R9700 window model.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_DF2_NO_Q4_SCREEN",
@@ -28075,7 +28081,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the global visits (8 of 48) of a contiguous single-slot prefill batch of 64 rows or more run the same fp16 WMMA flash kernel (K/V read from the pool). Class: PRECISION-CHANGING (fp16 operands), not bit-exact. Independent of STRATA_INK_FAST_ATTN_SWA (no ring change). Off by default.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_FAST_ATTN_SWA",
@@ -28108,7 +28116,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the sliding-window visits of a contiguous single-slot prefill batch of 64 rows or more run the fp16 WMMA flash kernel (Q, K, V, P in fp16, fp32 accumulate, rel-pos table in fp16) with the fused Q/R/K/V norm-clip, a fixed SWA ring (window + 64) and the tail store. Class: PRECISION-CHANGING (fp16 operands), not bit-exact. Does not touch the global visits (STRATA_INK_FAST_ATTN_GLOBAL), decode, or the verify window. Off by default.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_FAST_CHUNK",
@@ -28141,7 +28151,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only; the bundle is the five STRATA_INK_FAST_* together). =1: the prefill step is STRATA_INK_GFX11_CHUNK rows (default 2048) and the dispatch-guard cap is set to it; no kernel changes. Class: UNVERIFIED (expected reduction-order only: the shipped kernels pick tiles by batch size). Not bit-exact until a parity run says so. Off by default.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_FAST_FLUSH",
@@ -28174,7 +28186,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the periodic stream flush of a prefill batch of 32 rows or more (every guard-stride visits) is a hipEventRecord + hipEventQuery instead of hipStreamSynchronize. Class: EXACT (host scheduling only, no arithmetic). Off by default.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_FAST_KERNELS",
@@ -28270,7 +28284,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the 3 attention loop controllers (RMS + down + up) and the post-norm of a visit run as ONE launch (k1_loop_ctrl_fused_norm_halo) for batches of 16 rows or fewer with D <= 2304 (decode step, verify window; never the prefill chunk). Class: REDUCTION-ORDER (own RMS / dot reduction trees, fp32 operands), not bit-exact by construction. Off by default.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_GFX11_CHUNK",
@@ -28303,7 +28319,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-port1. Prefill rows per step (64 to 16384, default 2048) of the STRATA_INK_GFX11_FAST=1 set; no effect while that switch is off.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_GFX11_FAST",
@@ -28342,7 +28360,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-port1 (idea from pengin0503/Strata 83d04b4e3, which widened the Strix Halo gate to gfx1101). =1 on gfx1100/1101/1102 (discrete) or gfx1103: the Strix Halo release default set runs there: the fused SWA prefill attention (fp16 WMMA flash kernel, rel_logits_proj fused; single-slot prefill chunks of 64 rows or more), the fused loop controllers (B <= 16, D <= 2304), and the prefill chunk STRATA_INK_GFX11_CHUNK (2048). Since ink-fast it is the five STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (each default off, one part each, with its own exactness class); only the bundle also refuses STRATA_INK_GQA_SHARED / KV_INT8 / VERIFY_ECAP. Not the Q8_G32 trunk, not the Strix Halo UMA extras. NOT bit-exact to the shipped prefill attention. The maintainer never ran Inkling on gfx1100; the fork measured on gfx1101 only. Off by default; ignored (a line says so) on any other card; never with the two-GPU split.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_GGUF_CHUNK256",
@@ -29417,7 +29437,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-cap. LOSSY, default off (generic gfx1100..gfx1103 path only). 1: the K/V pool of the global visits is stored as signed int8 codes with ONE float scale per token and per K / V (scale = max|x| / 127 over the token's 8 kv heads x 128 values, round to nearest, clamp +-127; the scale lives in the per-token float array of the FP8 layout) and dequantised where it is read (e4m3fn_x4_to_f32 reads int8 while the device flag is set). 16 KiB per token over the 8 global visits instead of 32 KiB (plus 8 B of scales). It replaces --kv fp16 / auto / fp8 (the FP8 layout is reused; e4m3 is not used while it is on). The quality cost (KL, tasks) is not measured; coarser than per-head scales. Startup line says 'changes the output'. Unset or any other value = the shipped KV types.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_KV_K8V4",
@@ -31398,7 +31420,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-q8 (default off; LOSSY, not bit-exact). 1 = on a discrete gfx1100 / gfx1101 / gfx1102 or gfx1103 card the dense attention matrices (qkv+r+gate and wo of every layer) are also held as Q8_G32 (int8, one fp16 scale per 32 weights, 1.0625 byte per weight; +650 MiB of VRAM next to the BF16 copy) and every forward pass of 16 rows or fewer (one-token steps, verify windows, a short prompt tail) reads them with the activations quantised to Q8_G32 per row (W8A8, dot4); larger prefill batches keep BF16. Reuses the Strix Halo Q8_G32 trunk kernels, which are switched on for these cards; nothing else of the Strix Halo set changes (the fused loop controllers stay off unless STRATA_INK_GFX11_FAST=1). Only the exact value 1 turns it on. Startup line: STRATA_INK_Q8_TRUNK=1 (LOSSY: ...). Third-party figure on a Strix Halo (not measured on gfx1100): verify-width KLD 0.007 prose / 0.006 code.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_Q8_TRUNK_WO",
@@ -31437,7 +31461,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-q8 (default on, read only while STRATA_INK_Q8_TRUNK=1). 0 = keep the output projection wo on the fused BF16 decode kernel (one launch with the ShortConv) while the QKV projection runs Q8; the Q8 wo needs two more launches per one-token visit (activation quantiser, separate ShortConv). Anything else (unset, empty, 1) builds the Q8 wo too. No effect without STRATA_INK_Q8_TRUNK=1.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_Q8_UNEMBED",
@@ -31476,7 +31502,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-q8 (default off; LOSSY, not bit-exact). 1 = a BF16 / F16 / F32 unembedding (LM head, 201024 x 2304) is re-quantised at load to the engine's Q8_ROW format (one fp32 scale per row plus int8; every unembedding kernel already reads it) before the upload: half the bytes of a BF16 table. An unembedding that is already held at 8 bit or less (Q8_ROW, SF4, S*_K, MX8) is left alone, because Q8_ROW would be larger. The startup line says which happened: STRATA_INK_Q8_UNEMBED=1 (LOSSY): ... Only the exact value 1 turns it on.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_QUEST_DECODE_BLKS",
@@ -33345,7 +33373,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-r2 (default off, no effect on the output). Expert routing trace: the path of a text file; every one-token decode step and every verify window of at most 16 rows appends one line per row with the final top-8 expert ids of every visit (header line: visit -> layer map), read by tools/pancake/ink_route_trace.py for the looped-core questions (expert overlap between the 3 loops, token-to-token reuse, LRU / pin hit rates, window unions). Generic gfx11 path only (not the R9700 sets, not the DFlash 2 tree verify, not prefill chunks of more than 16 rows); costs one tiny launch per visit and a stream sync per step, so it is a collection switch, not a speed setting. Not run on a card yet.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_RTX5060TI",
@@ -35565,7 +35595,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-port1 (idea from tsampazk/Strata 0a4f4c609 / 425e233c3). =1: the tiny per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables, tree meta) are copied from pageable host memory with a synchronous hipMemcpy issued after the stream has drained, instead of hipMemcpyAsync. A correctness switch: same order as the async copy, no change in results unless the driver corrupts the async copy (the fork saw the first 64 bytes of sc_slot_ids_ corrupted on gfx1101). Stays async during graph capture. Off by default; costs one stream drain per batch step. Not run on a card yet.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_TAIL_SKIP",
@@ -36216,7 +36248,9 @@
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-cap. LOSSY, default off (generic gfx1100..gfx1103 DFlash 2 verify path only). Whole number 0..7: in a verify window each draft row (rows 1..M-1, never row 0) adds at most n experts that row 0 and the rows before it do not already read, per layer visit, in routing-rank order; its other entries get the weight 0 and the id of row 0's rank-0 expert (an expert read anyway), no renormalisation. Same rule and idea as STRATA_VERIFY_ECAP of the Qwen engine (there the cost is PCIe/CPU, here it is HBM bytes of the expert union: about 10.7 ms of expert reads at 8 rows on SQ-10 at an assumed 650 GB/s, an estimate from the code with uniform routing, see the box proposal). Also after MoE-Spec (arXiv 2602.16052). Changes the output (a dropped expert can flip a draft row's pick and the acceptance, and the K/V and state a committed draft row writes); needs a token-forcing and a task gate before any use. Not applied where STRATA_INK_TAIL_SKIP is on, nor with the R9700 or Strix Halo sets. Startup line says 'changes the output'. 8 or more, text, negative = off (one line printed); unset = off.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_INK_VERIFY_SHARED_KV",
@@ -49035,7 +49069,9 @@
    "owner": "prefill/moe_fused_iq",
    "note": "off unless 192 or 256 (2026-12-04, best-bets R15 / LEADS AC3, NOT RUN on a GPU): native_h11p_kernel (STRATA_PF_F16=2 prompt experts) takes 3 / 4 tiles of 64 tokens (192 / 256 tokens) per work item instead of a pair (128), so each K stage's weight decode is shared by more tokens; same reduction order per output element, output byte-identical by construction (ctest hip_prefill_fused_iq_h11p_parity, masks 4 / 8, not run); LDS 47,364 B (192) / 56,836 B (256) a block: IQ2_XS and IQ2_S gate/up do not fit 256 and keep 192; STRATA_NH_DYNQ is not combined with it; expected +0.7..1.6% prefill (ESTIMATE, 23.4% x 3-7%), occupancy table in bench/results/2026-12-04-kernels",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_NH_XLDS",
@@ -53156,7 +53192,9 @@
    "owner": "prefill/gemm",
    "note": "off (default; unset, empty, 0, off, false, no) / table / auto. For each prompt GEMM shape choose between the library (hipBLASLt: tuning table, T5 autotune, heuristic, hipBLASEx) and OUR dense WMMA kernel from a MEASURED table. table: the rows of STRATA_PF_DISPATCH_TABLE (written by terminal/tools/hip/hl_h2h --dispatch-out, or by auto) decide the shapes they cover; every other shape keeps the legacy order (f16 to our kernel first when STRATA_PF_GEMM=1, bf16 to the library). A dense row sends an f16 shape to our kernel even without STRATA_PF_GEMM=1; a library row keeps it on the library even with STRATA_PF_GEMM=1. auto: the same file is read as a cache and the seed-list shapes it does not cover are timed at engine start (library as served vs our kernel, the accuracy gate rel_l2 <= 1e-4 / max_abs <= 1e-2 against hipblasGemmEx and STRATA_PF_DISPATCH_MARGIN_PCT), then written back; the file name must be pf-dispatch-*.txt; budget and scratch cap are those of the T5 autotune (STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S / _MAX_MIB). A table of another arch or hipBLASLt version is refused as a whole. The bf16 HC-down shape pinned by STRATA_HCD_EXACT=1 is never routed. The startup line is 'prefill gemm: pf dispatch: mode=...'; the exit line counts the calls per route. Disk key class KeyIfSet (conversation_disk_env.def). Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PF_DISPATCH_BF16",
@@ -53189,7 +53227,9 @@
    "owner": "prefill/gemm",
    "note": "1 / on / true / yes = on, anything else off. Needs STRATA_PF_DISPATCH=table|auto: lets bf16 shapes take our dense kernel (pfg::kernel_bk64_bf16: 128 x 256 BK 64, N >= 1024, K a multiple of 64, T >= 64, beta 0 or 1). Off: bf16 rows of the table are ignored (counted as bf16_off in the startup line) and every bf16 GEMM stays on the library. Separate from STRATA_PF_DISPATCH because the bf16 kernel has no GPU run behind it. Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PF_DISPATCH_MARGIN_PCT",
@@ -53222,7 +53262,9 @@
    "owner": "prefill/gemm",
    "note": "percent, 0..50, default 3: in mode auto our dense kernel must be faster than the library as served by more than this to take a shape (0 = any faster); the hard guard that the dispatch cannot leave a shape slower than the library by more than this. Needs STRATA_PF_DISPATCH=auto. Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PF_DISPATCH_TABLE",
@@ -53255,7 +53297,9 @@
    "owner": "prefill/gemm",
    "note": "path of the dispatch table / cache file (header STRATA_PF_DISPATCH_TABLE_V1 <arch> <hipblaslt_version>; rows 'dtype N K ldy T library|dense library_ms dense_ms [kernel]'). Read in mode table and auto (any file name); written only in mode auto, only when the name is pf-dispatch-*.txt and it is not the loaded tuning table. Unset in mode table: no row, the legacy order stands; unset in mode auto: timed in memory only. Per-shape dual dispatch (MOD_PLAN.md hipBLASLt program item 8), default OFF, exactness class E1, no GPU run yet (written on the PC, compile-checked only).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PF_DM16",
@@ -57922,7 +57966,9 @@
    "note": "microseconds of the host memcpy commit of an evicted expert without a RAM copy, for a 2.05 MB slot (default 170; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PLACE_CPU_US",
@@ -57951,7 +57997,9 @@
    "note": "microseconds of one CPU evaluation of an expert, for a 2.05 MB slot (default 100; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PLACE_D2H_US",
@@ -57980,7 +58028,9 @@
    "note": "microseconds of the device-to-host copy back of an evicted expert without a RAM copy, for a 2.05 MB slot (default 85; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PLACE_H2D_US",
@@ -58009,7 +58059,9 @@
    "note": "microseconds of the host-to-device copy of one expert, for a 2.05 MB slot (default 85; scaled by the blob size), used by STRATA_ADAPT_PLACE. [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PLACE_HORIZON",
@@ -58038,7 +58090,9 @@
    "note": "windows a swap is credited for under STRATA_ADAPT_PLACE (default 64; a value outside [1, 1e6] is the default). [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PLACE_HYST",
@@ -58067,7 +58121,9 @@
    "note": "factor by which the candidate's score must beat the victim's under STRATA_ADAPT_PLACE (default 1.3, as llama.cpp PR #26563; a value outside [1, 100] is the default). [engine/include/strata/program/place_score.hpp]",
    "retire_after": "",
    "retired_in": "",
-   "since": null
+   "since": null,
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_PLE_AUTO_MMAP",
@@ -64151,7 +64207,9 @@
    "owner": "qwen35",
    "note": "off unless 1 (LEADS.md Part AF AF26): strata-q36 keeps the prompt path (the streamed hybrid prompt chunks, the CPU-batch limit of --hybrid-rows) when some layers have no faster prompt route (a Q4_K down tensor, as in 20 of 41 layers of Ornith-1.5-35B Q4_K_M): those layers' prompt chunks run on the native grouped kernels, the rest on their int8 kernels, instead of every layer's chunks going to the grouped kernels with every batch on the CPU pool. Exact (same kernels as the old path per layer). Qwen3.6 engine only. [engine/include/strata/kernels/q36_prompt_route.hpp, engine/src/qwen35/q36_engine.cu]",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_Q36_PLACE_DEBUG",
@@ -67064,9 +67122,11 @@
    "owner": "kernels/hip-rdna",
    "note": "Q2_0 pack program (branch tx-q3k): the wave32 K-quant GEMV of rdna_mmvq.cu for Q3_K, the dense type of the Q2_0 pack (generic four-warp kernel otherwise); 1 = fast order (not bitwise the generic kernel: summation order, last bits); exact = the generic kernel's term and sum order reproduced (target: bitwise the generic kernel; host model rdna_q3k_decode_test part 2 passes, GPU parity rdna_q3k_exact_parity NOT run, end-to-end text identity NOT established); needs the RDNA fast-decode gate (STRATA_HIP_FAST_DEC, the gfx11 default); one startup line names the mode and its exactness class",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
- {
+  {
    "name": "STRATA_RDNA_Q3K_FUSE",
    "backends": [
     "cuda-hip"
@@ -67097,9 +67157,11 @@
    "owner": "kernels/hip-rdna",
    "note": "with STRATA_RDNA_Q3K=1|exact: the shared expert's gate and up GEMVs (both dense Q3_K, one shape) in ONE wave32 launch (native_mmvq_pair, shared_expert.cu single-token and multi-token paths); bitwise the two single launches; declined (two launches as before) when a type, shape or the n_out % 8 rule does not fit",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
- {
+  {
    "name": "STRATA_RDNA_Q3K_HOIST",
    "backends": [
     "cuda-hip"
@@ -67130,9 +67192,11 @@
    "owner": "kernels/hip-rdna",
    "note": "with STRATA_RDNA_Q3K=1|exact: the packed 6-bit scales and d are taken from three 32-bit words once per block and extracted with integer shifts instead of per-scale byte loads; same bits (integer work)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
- {
+  {
    "name": "STRATA_RDNA_Q3K_REPACK",
    "backends": [
     "cuda-hip"
@@ -67163,7 +67227,9 @@
    "owner": "kernels/hip-rdna",
    "note": "with STRATA_RDNA_Q3K=1|exact: load-time second copy of each dense Q3_K matrix, 112-byte blocks (110 + 2 pad) with a 16-byte aligned base, for the wave32 decode GEMV; +112/110 of those matrices in VRAM on top of the GGUF copy (the prompt path reads the GGUF layout), priced in NativeDense::weight_bytes_for and logged; no arithmetic change (rdna_q3k_decode_test part 2, rdna_q3k_exact_parity)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_RDNA_Q6K",
@@ -67257,7 +67323,9 @@
    "owner": "kernels/cuda",
    "note": "off unless 1, 2, 4 or 8 (2026-12-04, best-bets R12 / LEADS AD36, NOT RUN on a GPU): the RDNA dense decode GEMVs (rdna_q6k_kernel, rdna_kq_kernel; need STRATA_RDNA_Q6K=1) run launches of up to 8 columns with this unroll of the K loop instead of the tree's counts (5 / 3 / 2); the FMA chain of a column is not reordered, so the output is byte-identical by construction (ctest rdna_unr_parity, not run); 8 with 7 or 8 columns is 4 (those instances spilled); expected +0..1.5% decode (ESTIMATE: dense MMVQ 17.4% of kernel time x 5-8%), box microbench rdna_unr_parity --time first",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_READ_AHEAD",
@@ -67529,7 +67597,9 @@
    "owner": "core",
    "note": "pancake, LOSSY per request (class LOSSY where a request carries a number; ecap=off is exact), default off: =1 lets a request's ecap=<n>|off key set the speculative-window cap of that request (READY says ecapreq); a number replaces the start-up cap, _ROWS, _MINP and STRATA_WINDOW_POLICY for that request, off is exact even on a server started with them; without the variable the key is ignored and the READY line is unchanged. Sent by serve/request_mode.py (client field strata.mode) and serve/request_policy.py (STRATA_REQUEST_POLICY, a Python-side switch not read by the engine, so not in this register); not measured yet (spec 1400 proposal)",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_REQ_TIMELINE",
@@ -67595,7 +67665,9 @@
    "first_date": "",
    "since": "",
    "last_commit": "",
-   "last_date": ""
+   "last_date": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_RESIDENT_COMMIT_THREADS",
@@ -67628,7 +67700,9 @@
    "first_date": "",
    "since": "",
    "last_commit": "",
-   "last_date": ""
+   "last_date": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_RESIDENT_DUP",
@@ -67667,7 +67741,9 @@
    "first_date": "",
    "since": "",
    "last_commit": "",
-   "last_date": ""
+   "last_date": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_RESIDENT_DUP_RESERVE_GIB",
@@ -67700,7 +67776,9 @@
    "first_date": "",
    "since": "",
    "last_commit": "",
-   "last_date": ""
+   "last_date": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_RESIDENT_HEADROOM_GIB",
@@ -67896,7 +67974,9 @@
    "first_date": "",
    "since": "",
    "last_commit": "",
-   "last_date": ""
+   "last_date": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_RING_BYTES",
@@ -76328,7 +76408,9 @@
    "owner": "",
    "note": "off unless 1 (MOD_PLAN B4, class E0: it only observes; no kernel, no sync, no launch). Per request the engine prints one line `strata telemetry: req=.. tokens=.. windows=.. hit=..% pcie=..% cpu=..% skip=..% union[M=1..12]=.. rows[M=1..12+]=.. union_mean=.. cpu_critical_windows=..% cpu_exposed=..% ..` (hit / pcie from the same counters as the `decode expert cache hit rate` line), appends union_mean= and cpu_critical_pct= to the DONE line (history rows, GET /v1/status `telemetry`, the status page), and registers `strata switch: STRATA_TELEMETRY acted`. A CPU-critical window is one whose per-layer host (pool) time is at least its GPU-reach wait. Serial decode windows only (pipelined rounds are not counted). Parser: tools/pancake/telemetry_parse.py; host test telemetry_test. Not run on the box.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_TEST_BELL_SLEEP_US",
@@ -79592,7 +79674,9 @@
    "owner": "core",
    "note": "REJECTED (IQ3_S token forcing: wb30 REJECT, +0.82 pt, 2 large-margin events; owner has not confirmed removing the code): kept default-off in dev-v0227, do not promote. Q2_0 program round 2 (branch q20-r2), LOSSY: =b (0..1 exclusive) a draft row of a decode verify window (rows 1..T-1, never row 0) may lose at most b of its router-weight sum to skipped CPU experts, lightest total weight first, an expert only when no committed row names it and every draft row naming it has budget (core/verify_ecap.hpp verify_ecap_wbudget_drop); zero rows, no renormalisation, same windows and refusals as STRATA_VERIFY_ECAP and combinable with it; the verifier publishes the routing weights when it is on. Model only: on the real weighted window trace (IQ2_XS routing) about 15% less skipped weight and 28% less squared weight than the count cap at equal CPU-expert savings; not measured on any pack, the quality gates of ECAP are required; host test verify_ecap_test (20,000 random windows); engine glue syntax-checked only",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_VERIFY_FIND",
@@ -81052,7 +81136,9 @@
    "owner": "",
    "note": "off unless 1, needs STRATA_WINDOW_TRACE (MOD_PLAN B4, class E0): window records of the STWT trace carry flags bit0 and three more f32 (GPU-reach wait, per-layer host pool time, verify run, in ms), the input of wtrace.py --cpu-critical. A trace written without it is unchanged and wtrace.py reads both; a reader older than B4 must not be given a trace written with it. window_trace_test covers the record bytes. Not run on the box.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "dev-v0227: no class proved yet (switch comes from a dev / tx branch, see its note and the ledger); not to be promoted without one"
   },
   {
    "name": "STRATA_WINDOW_WARM",
