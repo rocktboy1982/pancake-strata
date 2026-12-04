@@ -1,0 +1,3 @@
+# name|quiet_min|command   (test fixture: the first line is fine, the second runs a gate word in the command line)
+tfaok|1|sh /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_gate.sh
+tfabad|1|python3 tools/pancake/abtest.py bench/specs/1.json --out x
