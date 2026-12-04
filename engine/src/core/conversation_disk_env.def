@@ -39,6 +39,7 @@ STRATA_ENV("STRATA_ROUTE_RANGE", Key, "route prior bonus in units of the token's
 STRATA_ENV("STRATA_ROUTE_RESIDENT", Key, "residency-biased routing after the router (lossy)")
 STRATA_ENV("STRATA_ROUTE_RESIDENT_MTP", Key, "the draft layer routed like ROUTE_RESIDENT")
 STRATA_ENV("STRATA_ROUTE_RESIDENT_RANKS", Key, "rank band of ROUTE_RESIDENT")
+STRATA_ENV("STRATA_ROUTE_TAIL_RENORM", KeyIfSet, "rescales the surviving routing weights after a tail skip (lossy; only with STRATA_ROUTE_TAIL_SKIP > 0)")
 STRATA_ENV("STRATA_ROUTE_TAIL_SKIP", Key, "skips missed tail experts (default 7 on CUDA serve; changes the output)")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU", Key, "CPU rows deferred a window: lossy")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_BELOW", Key, "deferral threshold")

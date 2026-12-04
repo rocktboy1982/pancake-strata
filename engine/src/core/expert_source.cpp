@@ -6303,6 +6303,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
     bool first_pass = true;
     uint8_t want = 0;
     double run_ms_extra = 0, cr_ms = 0;
+    int64_t tail_row_mark = -1;   // last token row counted in d.tail_rows
     for (;;) {
     for (int64_t t = 0; t < n_tok; ++t)
         for (int64_t j = 0; j < k; ++j) {
@@ -6326,7 +6327,10 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
             if (kind[i] == -2) {            // STRATA_ROUTE_TAIL_SKIP: a skipped tail expert contributes zero
                 std::memset(row, 0, (size_t) H * sizeof(float));
                 if ((ecap_bits[i >> 6] >> (i & 63)) & 1u) ++d.ecap_entries;   // pancake STRATA_VERIFY_ECAP: draft-only
-                else ++d.tail_skipped;
+                else {
+                    ++d.tail_skipped;
+                    if (tail_row_mark != t) { tail_row_mark = t; ++d.tail_rows; }
+                }
                 continue;
             }
             if (kind[i] >= 0) {             // CUDA0, PCIe, or a remote/peer result staged into this row below

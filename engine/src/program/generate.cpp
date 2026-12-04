@@ -79,6 +79,7 @@
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/coupled_draft.hpp"
 #include "strata/core/expert_source.hpp"
+#include "strata/core/tail_renorm.hpp"
 #include "strata/core/foresight_swap.hpp"
 #include "strata/core/pinned.hpp"
 #include "strata/core/pin_budget.hpp"
@@ -15389,6 +15390,11 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "strata serve: STRATA_ROUTE_TAIL_SKIP=%d is ON: a missed expert that every token of a verify window routes at rank %d or "
                                  "lower is skipped (answers differ slightly); it is off when STRATA_ROUTE_TAIL_SKIP is not set or is 0\n",
                          strata::core::tail_skip_rank(), strata::core::tail_skip_rank());
+        // STRATA_ROUTE_TAIL_RENORM=1 (opt-in, LOSSY, default off; core/tail_renorm.hpp): one line, only when the switch is set.  Unset: nothing printed.
+        if (strata::core::route_tail_renorm_env_on(std::getenv("STRATA_ROUTE_TAIL_RENORM"))) {
+            const char* rn = strata::core::tail_renorm_startup_text(strata::core::tail_renorm_mode(true, strata::core::tail_skip_rank(), false));
+            if (rn != nullptr) std::fprintf(stderr, "strata serve: %s\n", rn);
+        }
         // Issue #4870 + Track 6A + #6509 (v0.2.20): coverage-based adaptive defaults.
         // - Mid-coverage (15%..65% of total layer-experts): faster 2 / 192 / 0.92 curve (+8% hit rate; decode +6..9% on an RTX A4000 (CUDA), but
         //   up to 8% slower on an RX 7900 XT, slower in 10 of 13 cells, #6791), so since 0.2.21 it is on for the CUDA build and off for the HIP build;
@@ -25599,6 +25605,9 @@ int main(int argc, char** argv) {
             if (drive.d.tail_experts > 0)   // STRATA_ROUTE_TAIL_SKIP, cumulative
                 std::fprintf(stderr, "strata serve: route tail skip: %lld missed experts skipped (%lld entries) since the "
                                      "start\n", (long long) drive.d.tail_experts, (long long) drive.d.tail_skipped);
+            if (drive.d.tail_rows > 0 && strata::core::route_tail_renorm_env_on(std::getenv("STRATA_ROUTE_TAIL_RENORM")))   // STRATA_ROUTE_TAIL_RENORM, cumulative
+                std::fprintf(stderr, "strata serve: route tail renorm: %lld token rows had skipped experts and got their surviving weights rescaled "
+                                     "since the start\n", (long long) drive.d.tail_rows);
             if (drive.d.wskip_experts > 0)   // STRATA_MISS_BUDGET, cumulative (entries in the tail count)
                 std::fprintf(stderr, "strata serve: weight miss skip: %lld missed experts skipped since the start\n",
                              (long long) drive.d.wskip_experts);
