@@ -26,6 +26,10 @@ preset is a change of the profile and nothing is written twice.
   opt-in: `flashnext-iq3_s-v0224-pancake-iq3-ecap-hip.json` (the arena arm of bench spec 1122).  Lossy-small: about -3 points on the
   history task gate (197/300 against 207/300, 95% [-6.7, -0.0], inconclusive); edit decode 178-182 tok/s.
 
+* `pancake-inkling-longctx` - Inkling-2-Mini, explicit opt-in only (never the default): STRATA_INK_GQA_SHARED=1, STRATA_INK_DEC_SPLITS=16,
+  STRATA_INK_DEC_FUSE=31 and nothing else; HIP, one card, gfx1100..gfx1103.  Near-equivalent, NOT bit-exact (see INK_DESCRIPTION).
+  `--profile stock` or a re-run without the profile takes the three entries out again.
+
 Only the HIP backend is touched (the settings are engine-wide, but only measured on gfx1100); another backend gets one warning
 and the stock config.  `STRATA_TUNED_FLAGS` / `--no-tuned-flags` belong to the server's per-hardware file
 (strata_control/tuned_flags.py) and are not changed here.
@@ -38,7 +42,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Callable
 
-PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap")
+INK = "pancake-inkling-longctx"   # explicit opt-in only, Inkling-2-Mini (HIP, gfx1100..gfx1103): never the default (see apply_inkling())
+PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap", INK)
 IQ3 = "pancake-iq3"            # explicit opt-in only: never the default (see apply()); since 2026-12-03 the EXACT arena recipe
 IQ3_ECAP = "pancake-iq3-ecap"  # explicit opt-in only: the same plus the LOSSY speculative-window cap
 IQ3_PROFILES = (IQ3, IQ3_ECAP)
@@ -76,6 +81,21 @@ ENV_NAMES = frozenset({"STRATA_VERIFY_ECAP", "STRATA_VERIFY_ECAP_MIN_ROWS", "STR
                        "STRATA_PROMPT_TAIL_W", "STRATA_ADAPT_KMISS"})
 LOSSY_NOTE = ("lossy: STRATA_VERIFY_ECAP caps the experts of speculative-window draft rows (measured on v0.2.24: edit +92% cold / "
               "+40% warm; quality gates passed on an earlier build, not rerun on v0.2.24)")
+
+
+#: pancake-inkling-longctx: exactly these three switches, nothing else (owner decision 2026-12-04).  The engine takes them on the generic
+#: gfx1100..gfx1103 path only (strata-inkling logs "off" elsewhere), so the profile is refused on any other card.
+INK_ENV = {"STRATA_INK_GQA_SHARED": "1", "STRATA_INK_DEC_SPLITS": "16", "STRATA_INK_DEC_FUSE": "31"}
+INK_ENV_NAMES = frozenset(INK_ENV)
+INK_ARCHES = ("gfx1100", "gfx1101", "gfx1102", "gfx1103")
+INK_FAMILY = "inkling-2-mini"
+#: the one-line description shown by `setup --profile` (help) and printed when the profile is applied
+INK_DESCRIPTION = ("pancake-inkling-longctx (opt-in, Inkling-2-Mini on gfx1100..gfx1103, HIP): STRATA_INK_GQA_SHARED=1, STRATA_INK_DEC_SPLITS=16, "
+                   "STRATA_INK_DEC_FUSE=31; NEAR-equivalent, NOT bit-exact (only DEC_FUSE=31 is): decode +3% at 32K, +12.5% at 64K, +14% at 118K "
+                   "with the DFlash 2 drafter, edit / 4K -1..-3%; mean KL vs stock logits 1.4e-4..7e-4, top-1 flips 0-3 of 128 rows")
+INK_NOTE = ("pancake-inkling-longctx is NOT bit-exact: the shared-K/V attention and the 16-split decode attention reorder reductions "
+            "(deterministic run to run; compare with greedy agreement, not hashes).  Measured with the DFlash 2 drafter: decode +3% at 32K, "
+            "+12.5% at 64K, +14% at 118K, edit / 4K -1..-3%.  Use it for long contexts; `--profile stock` (or a re-run without the profile) undoes it")
 
 
 def preset_dir(root: Path) -> Path:
@@ -196,6 +216,31 @@ def _apply_iq3(cfg: dict[str, Any], root: Path, *, hip: bool, say: Callable[[str
     return cfg
 
 
+def applies_inkling(*, hip: bool, arch: Any = None, multi: Any = None) -> bool:
+    """True when the install is the one pancake-inkling-longctx was measured on: HIP, one card, gfx1100..gfx1103."""
+    return bool(hip) and not multi and str(arch or "").split(":")[0].lower() in INK_ARCHES
+
+
+def apply_inkling(cfg: dict[str, Any], *, hip: bool, say: Callable[[str], None] = print, warn: Callable[[str], None] = print,
+                  arch: Any = None, multi: Any = None) -> dict[str, Any]:
+    """`--profile pancake-inkling-longctx` for an Inkling-2-Mini config (explicit only): adds the three INK_ENV entries to "env" and nothing
+    else.  Not applicable here: one warning and the config untouched."""
+    if not applies_inkling(hip=hip, arch=arch, multi=multi):
+        warn(f"--profile {INK}: measured on HIP, one card, gfx1100..gfx1103 (the engine takes the switches on that path only); "
+             "this install is another, the stock config is kept")
+        return cfg
+    cfg["env"] = {**(cfg.get("env") or {}), **INK_ENV}
+    say(f"profile {INK}: " + ", ".join(f"{k}={v}" for k, v in INK_ENV.items()))
+    warn(INK_NOTE)
+    return cfg
+
+
+def drop_inkling_env(old_env: dict[str, Any]) -> set[str]:
+    """The profile's entries of an earlier run config that setup owns (the value is the profile's own): a re-run without the profile
+    removes them; a value the person set by hand is not touched."""
+    return {k for k, v in (old_env or {}).items() if k in INK_ENV and str(v) == INK_ENV[k]}
+
+
 def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, say: Callable[[str], None] = print,
           warn: Callable[[str], None] = print, arch: Any = None, family: Any = None, model: Any = None,
           multi: Any = None, ram: Any = None, linux: bool = True) -> dict[str, Any]:
@@ -203,6 +248,9 @@ def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, sa
     `profile` None or "" is the DEFAULT (pancake-exact): it acts only where applies() holds, and is silent everywhere else, so
     every other setup is unchanged.  An explicit profile name acts on any HIP install (and warns on another backend)."""
     implicit = profile in (None, "")
+    if profile == INK:                                 # Inkling-2-Mini only (setup.install_inkling2 calls apply_inkling); a Qwen install ignores it
+        warn(f"--profile {INK} applies to Inkling-2-Mini only; this install is another model, the stock config is kept")
+        return cfg
     if profile == STOCK:
         return cfg
     if implicit:
@@ -210,7 +258,7 @@ def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, sa
             return cfg
         profile = DEFAULT
     if profile not in PRESETS:
-        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-iq3-ecap): the stock config is kept")
+        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-iq3-ecap, pancake-inkling-longctx): the stock config is kept")
         return cfg
     if profile in IQ3_PROFILES:                        # explicit only: the implicit default above is always pancake-exact
         if not hip:

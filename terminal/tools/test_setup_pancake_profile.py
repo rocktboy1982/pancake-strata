@@ -170,7 +170,7 @@ class Apply(unittest.TestCase):
     def test_the_default_is_pancake_exact_and_the_flag_choices(self):
         self.assertEqual(PP.DEFAULT, "pancake-exact")
         self.assertEqual(PP.STOCK, "stock")
-        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap"))   # the iq3 ones: explicit opt-in, never the default
+        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap", "pancake-inkling-longctx"))   # the iq3 ones and the Inkling profile: explicit opt-in, never the default
 
 
 class Setup(Base):
@@ -279,9 +279,11 @@ class Setup(Base):
         with mock.patch.object(sys, "argv", ["setup.py", "--help"]), redirect_stdout(buf), self.assertRaises(SystemExit):
             setup.main()
         text = re.sub(r"\s+", " ", buf.getvalue())
-        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-iq3-ecap}", text)
+        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-iq3-ecap,pancake-inkling-longctx}", text)
         self.assertIn("pancake-iq3 is EXPERIMENTAL", text)
         self.assertIn("pancake-iq3-ecap", text)
+        self.assertIn("pancake-inkling-longctx is opt-in only (never the default)", text)
+        self.assertIn("NOT bit-exact", text)
         self.assertIn("LOSSY", text)
         self.assertIn("pancake-exact (default)", text)
         self.assertIn("stock (plain upstream setup)", text)
@@ -599,6 +601,66 @@ class Iq3Setup(Setup):
         self.assertIn("command -v systemd-run", capped)
         self.assertIn("PANCAKE_IQ3_NOCAP", capped)
         self.assertEqual(capped.count("server.py"), 2)                      # the scope start and the explicit-override start
+
+
+class InklingLongctx(unittest.TestCase):
+    """--profile pancake-inkling-longctx: exactly three Inkling switches, explicit only, gfx1100..gfx1103 HIP."""
+
+    def run_apply(self, cfg=None, hip=True, arch="gfx1100", multi=False):
+        said, warned = [], []
+        c = PP.apply_inkling(cfg if cfg is not None else {"args": ["--ctx", "8192"]}, hip=hip, say=said.append, warn=warned.append, arch=arch, multi=multi)
+        return c, said, warned
+
+    def test_exactly_the_three_switches(self):
+        self.assertEqual(PP.INK_ENV, {"STRATA_INK_GQA_SHARED": "1", "STRATA_INK_DEC_SPLITS": "16", "STRATA_INK_DEC_FUSE": "31"})
+        c, said, warned = self.run_apply()
+        self.assertEqual(c["env"], PP.INK_ENV)
+        self.assertEqual(c["args"], ["--ctx", "8192"])                   # nothing else changes
+        self.assertEqual(set(c), {"args", "env"})
+        self.assertIn("NOT bit-exact", warned[0])
+        self.assertIn("+12.5% at 64K", warned[0])
+
+    def test_keeps_other_env_and_works_on_gfx1101(self):
+        c, _, _ = self.run_apply({"env": {"X": "1"}}, arch="gfx1101")
+        self.assertEqual(c["env"], {"X": "1", **PP.INK_ENV})
+
+    def test_not_applicable_leaves_config_alone(self):
+        for kw in ({"hip": False}, {"arch": "gfx1151"}, {"arch": "gfx1201"}, {"arch": None}, {"multi": True}):
+            c, said, warned = self.run_apply({"args": ["a"]}, **kw)
+            self.assertEqual(c, {"args": ["a"]}, kw)
+            self.assertEqual(len(warned), 1, kw)
+            self.assertFalse(said)
+
+    def test_never_the_default_and_ignored_by_the_qwen_path(self):
+        for kw in (dict(), HERE):
+            c = {"args": ["a"]}
+            PP.apply(c, None, ROOT, hip=True, say=lambda m: None, warn=lambda m: None, **kw)
+            self.assertNotIn("STRATA_INK_GQA_SHARED", c.get("env") or {})
+        warned = []
+        c = {"args": ["a"]}
+        PP.apply(c, PP.INK, ROOT, hip=True, say=lambda m: None, warn=warned.append, **HERE)
+        self.assertEqual(c, {"args": ["a"]})
+        self.assertIn("Inkling-2-Mini only", warned[0])
+
+    def test_every_name_is_in_the_settings_register(self):
+        reg = json.loads((ROOT / "data" / "settings-register.json").read_text(encoding="utf-8"))
+        names = {e["name"] for e in (reg if isinstance(reg, list) else reg.get("settings", reg.get("entries", [])))}
+        for k in PP.INK_ENV:
+            self.assertIn(k, names)
+
+    def test_rerun_without_the_profile_removes_its_own_values_only(self):
+        old = {"env": {**PP.INK_ENV, "STRATA_INK_DEC_SPLITS": "8", "STRATA_INK_DEC_FUSE": "31"}}
+        self.assertEqual(PP.drop_inkling_env(old["env"]), {"STRATA_INK_GQA_SHARED", "STRATA_INK_DEC_FUSE"})   # DEC_SPLITS=8 was set by hand
+        cfg = {"model_name": "inkling-2-mini-q4", "args": []}
+        setup.carry_over(old, cfg)
+        self.assertEqual(cfg.get("env"), {"STRATA_INK_DEC_SPLITS": "8"})
+        cfg2 = {"model_name": "qwen3.8-flash-next-iq2_xs", "args": []}      # another model: carried over as any hand-set env
+        setup.carry_over({"env": dict(PP.INK_ENV)}, cfg2)
+        self.assertEqual(cfg2.get("env"), PP.INK_ENV)
+
+    def test_description_is_honest(self):
+        for w in ("NOT bit-exact", "+3% at 32K", "+12.5% at 64K", "+14% at 118K", "KL"):
+            self.assertIn(w, PP.INK_DESCRIPTION)
 
 
 if __name__ == "__main__":
