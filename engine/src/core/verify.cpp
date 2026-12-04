@@ -1205,6 +1205,25 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
             if (rn > 0) ecap_rows_n_ = rn;
             if (mp > 0.0f) ecap_minp_ = mp;
         }
+        ecap_wb_ = -1.0f;
+        {   // STRATA_VERIFY_ECAP_WBUDGET=<b> (q20-r2, opt-in, LOSSY; core/verify_ecap.hpp verify_ecap_wbudget_drop)
+            const char* bv = std::getenv("STRATA_VERIFY_ECAP_WBUDGET");
+            const float wb = strata::core::verify_ecap_wbudget_parse(bv);
+            if (wb < 0.0f)
+                std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_WBUDGET=%s is not a share in (0, 1): off\n", bv);
+            else if (wb > 0.0f && remote_opt_ != nullptr)
+                std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_WBUDGET is not taken with --remote-expert-opt: off\n");
+            else if (wb > 0.0f && route_tail_renorm_env_on(std::getenv("STRATA_ROUTE_TAIL_RENORM")))
+                std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_WBUDGET is not taken with STRATA_ROUTE_TAIL_RENORM: off\n");
+            else if (wb > 0.0f) {
+                ecap_wb_ = wb;
+                std::fprintf(stderr, "strata verify: STRATA_VERIFY_ECAP_WBUDGET=%g (LOSSY, changes the output): in a decode window each "
+                                     "draft row (rows 1..T-1, never row 0) may lose at most %g of its routing weight to skipped CPU experts "
+                                     "(lightest first, an expert only when no committed row needs it and every draft row naming it has "
+                                     "budget; zero rows, no renormalisation).  Same windows as STRATA_VERIFY_ECAP; combines with it "
+                                     "(both rules drop).  Needs the quality gates of ECAP; not measured on any pack\n", (double) wb, (double) wb);
+            }
+        }
         {   // STRATA_WINDOW_POLICY (opt-in, changes the output)
             const char* wv = std::getenv("STRATA_WINDOW_POLICY");
             const strata::spec::WindowPolicyCfg wc = strata::spec::window_policy_parse(wv);
@@ -3490,6 +3509,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         const bool rpub_shape = !rfast && g_rpub && !dfr && dec_batch && n > 1 && n <= 8 && w_router != nullptr && native_router_enabled() &&
                                 NE == 512 && K == 10 && !ar_on() && !device_plan_ && remote_opt_ == nullptr && !always_publish_ &&
                                 !strata::core::window_trace().on() &&   // STRATA_WINDOW_TRACE records the weights: route_publish_res publishes none
+                                !strata::core::pool_weights_wanted() &&   // MISS_BUDGET / ECAP_WBUDGET read the weights too
                                 std::getenv("STRATA_ROUTE_PRIOR") == nullptr && route_resident_cfg().margin <= 0.0f
 #if defined(STRATA_USE_HIP)
                                 && !g_doorbell_store
@@ -3675,7 +3695,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             // #578: the helper GPUs reduce with the routing weights - publish them; set_always_publish: the rows
             // whatever the device's residency table says (pipelined windows)
             // (STRATA_VERIFY_DEFER_CPU_BELOW: the pool reads the weights too, so a deferring window publishes them)
-            if (remote_opt_ || always_publish_ || heavy || strata::core::window_trace().on())   // trace: doorbell_publish_res publishes no weights
+            if (remote_opt_ || always_publish_ || heavy || strata::core::window_trace().on() || strata::core::pool_weights_wanted())   // trace: doorbell_publish_res publishes no weights
                 doorbell_publish(xm, ids_ + tb * K, w_ + tb * K, (int64_t) n * N, (int64_t) n * K, m_x_ + tb * N,
                                  m_ids_ + tb * K, m_w_ + tb * K, m_seq_, cs);
             else if (!rpub) {   // (STRATA_ROUTE_PUBLISH: the router's launch published already)
@@ -5578,6 +5598,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         sink_.ecap_conf = ecap_win && ecap_conf_n_ > 0 ? ecap_conf_ : nullptr;
         sink_.ecap_conf_n = ecap_win ? ecap_conf_n_ : 0;
         sink_.ecap_minp = ecap_win && !ecap_req ? ecap_minp_ : -1.0f;
+        sink_.ecap_wb = ecap_win && !ecap_req ? ecap_wb_ : -1.0f;   // WBUDGET (REJECTED, default off): a per-request ecap key replaces it, as it does MINP
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW: this layer's split, if post(l) waits for it
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;
@@ -5587,7 +5608,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
             pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
         sink_.ecap = -1;
-        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f; sink_.ecap_wb = -1.0f;   // (ECAP v2 fields too)
         sink_.weights = nullptr;
         sink_.partial = nullptr;
         if (remote_opt_) remote_opt_->end();
@@ -7126,7 +7147,7 @@ bool Verifier::run_slot_rows(const int* rows, int S, const int32_t* tokens, cons
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
         sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ : nullptr;   // STRATA_MISS_BUDGET (rows 0..S-1)
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: a batch window's rows are every slot's committed row)
-        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f; sink_.ecap_wb = -1.0f;   // (ECAP v2 fields too)
         if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, l);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
@@ -7351,7 +7372,7 @@ int Verifier::batch_serve(PoolMultiFn pool, void* user) {
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
         sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ : nullptr;   // STRATA_MISS_BUDGET (as run_slot_rows)
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: never in a batch window)
-        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f; sink_.ecap_wb = -1.0f;   // (ECAP v2 fields too)
         if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, lb_ + k);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
@@ -7820,7 +7841,7 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
         progress_at("verify window (pipelined): the CPU experts of layer", l);
         sink_.skip_w = strata::core::pool_weights_wanted() ? h_w_ + (size_t) tb * ss.k : nullptr;   // STRATA_MISS_BUDGET
         sink_.ecap = -1;   // (pancake STRATA_VERIFY_ECAP: no decode loop opts a pipelined window in)
-        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f;   // (ECAP v2 fields too)
+        sink_.ecap_rows = nullptr; sink_.ecap_rows_n = 0; sink_.ecap_conf = nullptr; sink_.ecap_conf_n = 0; sink_.ecap_minp = -1.0f; sink_.ecap_wb = -1.0f;   // (ECAP v2 fields too)
         if (defer_heavy_ > 0.0f) {   // STRATA_VERIFY_DEFER_CPU_BELOW (as run)
             const bool split = heavy_layer(T, l);
             sink_.weights = split ? h_w_ + (size_t) tb * ss.k : nullptr;

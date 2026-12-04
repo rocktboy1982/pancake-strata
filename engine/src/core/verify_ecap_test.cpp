@@ -329,6 +329,96 @@ int main() {
     CHECK(verify_ecap_request_parse("") == kEcapRequestNone);
     CHECK(verify_ecap_request_parse("offx") == kEcapRequestNone);
     if (total_dropped == 0) { std::fprintf(stderr, "FAIL the random windows never dropped an entry\n"); ++fails; }
+    // ---- STRATA_VERIFY_ECAP_WBUDGET (verify_ecap_wbudget_drop): worked window, then random windows against the promises ----
+    {
+        CHECK(verify_ecap_wbudget_parse(nullptr) == 0.0f && verify_ecap_wbudget_parse("") == 0.0f);
+        CHECK(verify_ecap_wbudget_parse("0.25") > 0.24f && verify_ecap_wbudget_parse("0.25") < 0.26f);
+        CHECK(verify_ecap_wbudget_parse("0") < 0.0f && verify_ecap_wbudget_parse("1") < 0.0f && verify_ecap_wbudget_parse("x") < 0.0f);
+        // worked: k = 4, 3 rows; row 0 reads 1,2 (missed); row 1 names 1,5,6,7 with weights .4 .3 .2 .1; row 2 names 8,5,9,2 .5 .2 .2 .1
+        // all of 1,2,5,6,7,8,9 missed.  Budget 0.25: row 1 may lose .25 (6:.2 ok, 7:.1 would make .3 > .25), row 2 may lose .25.
+        // 7 (.1) and 6 (.2) cost .1 / .2, 9 (.2), 8 (.5), 5 (.3 + .2 = .5 over both rows).  Ascending: 7(.1) fits row 1 (.1), 6(.2): .3 > .25 no,
+        // 9(.2) fits row 2 (.2), 5 (.5) no, 8 no.  Expert 2 and 1 are read by row 0: never dropped.
+        Win w = make(3, 4, {1, 2, 3, 4, 1, 5, 6, 7, 8, 5, 9, 2}, {1, 2, 5, 6, 7, 8, 9});
+        const float wt[12] = {.4f, .3f, .2f, .1f, .4f, .3f, .2f, .1f, .5f, .2f, .2f, .1f};
+        bool miss[12], drop[12];
+        for (int i = 0; i < 12; ++i) miss[i] = w.missed[(size_t) i] != 0;
+        const int64_t d = verify_ecap_wbudget_drop(w.first_of.data(), miss, wt, 3, 4, 1, 0.25f, drop);
+        CHECK(d == 2);
+        CHECK(drop[7] && drop[10]);   // experts 7 and 9
+        CHECK(!drop[6] && !drop[5] && !drop[8] && !drop[9] && !drop[4] && !drop[11]);
+        for (int i = 0; i < 4; ++i) CHECK(!drop[i]);   // the committed row
+        // budget so small nothing fits; no weights; bad weights
+        CHECK(verify_ecap_wbudget_drop(w.first_of.data(), miss, wt, 3, 4, 1, 0.01f, drop) == 0);
+        CHECK(verify_ecap_wbudget_drop(w.first_of.data(), miss, nullptr, 3, 4, 1, 0.25f, drop) == 0);
+        float bad[12];
+        for (int i = 0; i < 12; ++i) bad[i] = wt[i];
+        bad[5] = -1.0f;   // row 1 has a bad weight: its experts (5,6,7) are not droppable; 9 still is
+        CHECK(verify_ecap_wbudget_drop(w.first_of.data(), miss, bad, 3, 4, 1, 0.25f, drop) == 1 && drop[10]);
+        // nothing missed: nothing dropped; first >= n_tok: nothing dropped
+        bool none[12] = {};
+        CHECK(verify_ecap_wbudget_drop(w.first_of.data(), none, wt, 3, 4, 1, 0.9f, drop) == 0);
+        CHECK(verify_ecap_wbudget_drop(w.first_of.data(), miss, wt, 3, 4, 3, 0.9f, drop) == 0);
+    }
+    {
+        std::mt19937 rg(20261203);
+        int64_t wins = 0, wdropped = 0;
+        for (int iter = 0; iter < 20000; ++iter) {
+            const int64_t K = 10, T = 2 + (int64_t) (rg() % 11);
+            const int64_t first = (rg() % 4 == 0) ? 0 : 1;
+            Win w;
+            w.n_tok = T;
+            w.k = K;
+            w.ids.resize((size_t) (T * K));
+            std::vector<float> wt((size_t) (T * K));
+            for (int64_t t = 0; t < T; ++t) {
+                std::vector<int32_t> pool(64);
+                for (int i = 0; i < 64; ++i) pool[(size_t) i] = i;
+                std::shuffle(pool.begin(), pool.end(), rg);
+                std::vector<float> r((size_t) K);
+                float sum = 0;
+                for (auto& x : r) { x = 0.01f + (rg() % 1000) / 1000.0f; sum += x; }
+                std::sort(r.begin(), r.end(), std::greater<float>());
+                for (int64_t j = 0; j < K; ++j) { w.ids[(size_t) (t * K + j)] = pool[(size_t) j]; wt[(size_t) (t * K + j)] = r[(size_t) j] / sum; }
+            }
+            w.missed.assign(w.ids.size(), 0);
+            std::vector<char> pm(64);
+            for (auto& m : pm) m = (rg() % 5) < 3;
+            for (size_t i = 0; i < w.ids.size(); ++i) w.missed[i] = pm[(size_t) w.ids[i]];
+            fill_first_of(w);
+            const size_t n = w.ids.size();
+            std::unique_ptr<bool[]> miss(new bool[n]), drop(new bool[n]);
+            for (size_t i = 0; i < n; ++i) miss[i] = w.missed[i] != 0;
+            const float b = 0.02f + (rg() % 40) / 100.0f;
+            const int64_t d = verify_ecap_wbudget_drop(w.first_of.data(), miss.get(), wt.data(), T, K, first, b, drop.get());
+            ++wins;
+            wdropped += d;
+            std::set<int32_t> committed;
+            for (int64_t i = 0; i < first * K; ++i)
+                if (w.missed[(size_t) i]) committed.insert(w.ids[(size_t) i]);
+            int64_t count = 0;
+            for (size_t i = 0; i < n; ++i) {
+                count += drop[i];
+                if (drop[i]) CHECK(w.missed[i]);
+                if ((int64_t) i < first * K) CHECK(!drop[i]);
+                CHECK(drop[i] == drop[(size_t) w.first_of[i]]);
+                if (drop[i]) CHECK(!committed.count(w.ids[i]));
+            }
+            CHECK(count == d);
+            for (int64_t t = first; t < T; ++t) {   // the promise: a draft row loses at most b of its weight
+                double lost = 0, sum = 0;
+                for (int64_t j = 0; j < K; ++j) { sum += wt[(size_t) (t * K + j)]; if (drop[(size_t) (t * K + j)]) lost += wt[(size_t) (t * K + j)]; }
+                CHECK(lost <= (double) b * sum * (1.0 + 1e-5));
+            }
+            // monotone in b for the number of dropped entries is NOT promised (greedy); a larger budget never makes the
+            // per-row loss limit smaller, checked above.  Determinism:
+            std::unique_ptr<bool[]> drop2(new bool[n]);
+            const int64_t d2 = verify_ecap_wbudget_drop(w.first_of.data(), miss.get(), wt.data(), T, K, first, b, drop2.get());
+            CHECK(d2 == d);
+            for (size_t i = 0; i < n; ++i) CHECK(drop[i] == drop2[i]);
+        }
+        if (wdropped == 0) { std::fprintf(stderr, "FAIL the weight rule never dropped an entry\n"); ++fails; }
+        std::printf("verify_ecap_test: wbudget ok (%lld windows, %lld entries dropped)\n", (long long) wins, (long long) wdropped);
+    }
     if (fails == 0) std::printf("verify_ecap_test: ok (%lld windows, %lld entries dropped)\n", (long long) windows,
                                 (long long) total_dropped);
     return fails == 0 ? 0 : 1;

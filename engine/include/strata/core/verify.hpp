@@ -232,7 +232,7 @@ public:
     /// prompt read, a batch or pipelined window) is never capped.
     void set_ecap_window(bool drafts) { ecap_next_ = drafts; if (next_) next_->set_ecap_window(drafts); }
     /// STRATA_VERIFY_ECAP as init took it: the cap per draft row, -1 off.
-    int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || wpol_.on() ? 0 : -1); }
+    int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || ecap_wb_ > 0.0f || wpol_.on() ? 0 : -1); }
     /// pancake per-request ecap (STRATA_REQUEST_ECAP=1, default off): the request's `ecap=<n>|off` key (core/verify_ecap.hpp: verify_ecap_effective).
     /// kEcapRequestNone (-2, set again before every request) = the start-up rules stand.  Like set_ecap_window it reaches the next verifier too.
     void set_ecap_request(int request) { ecap_req_ = request; if (next_) next_->set_ecap_request(request); }
@@ -695,6 +695,7 @@ private:
     int8_t ecap_rows_[strata::core::kEcapRowsMax] = {};
     int ecap_rows_n_ = 0;                  ///< init: values in ecap_rows_, 0 off
     float ecap_minp_ = -1.0f;              ///< init: the confidence gate, <= 0 off
+    float ecap_wb_ = -1.0f;                ///< init: STRATA_VERIFY_ECAP_WBUDGET (weight share a draft row may lose), <= 0 off
     float ecap_conf_[8] = {};              ///< this run's draft probabilities (the board, taken in run)
     int ecap_conf_n_ = 0;
     // STRATA_WINDOW_POLICY=N[,margin[,cap]] (spec/window_policy.hpp, MOD_PLAN section 6 item 21): the causal last-N-windows

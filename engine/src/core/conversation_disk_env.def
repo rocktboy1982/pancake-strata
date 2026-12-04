@@ -45,7 +45,7 @@ STRATA_ENV("STRATA_VERIFY_DEFER_CPU", Key, "CPU rows deferred a window: lossy")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_BELOW", Key, "deferral threshold")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_TOP", Key, "deferral top-k")
 
-// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (109) ----
+// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (110) ----
 STRATA_ENV("STRATA_AMD_COMMUNITY_TUNING", KeyIfSet, "makes SELECT_SIMT=2 the default on gfx103x (other summation order, KL 0.0256) and loads community GEMM tables")
 STRATA_ENV("STRATA_POOL_MICRO_Q2FMA2", KeyIfSet, "B110: one-token Q2_0 CPU row with two accumulator chains; reassociated sum, rounding class (pool_micro_parity_test)")
 STRATA_ENV("STRATA_POOL_MICRO_SWIGLU", KeyIfSet, "B110: 8-lane exp in the one-token IQ gate/up SwiGLU; exp within a few ulp of std::exp (pool_micro_parity_test)")
@@ -243,6 +243,7 @@ STRATA_ENV("STRATA_VERIFY_ECAP_ROWS", KeyIfSet, "ECAP v2: cap per window row, co
 STRATA_ENV("STRATA_VERIFY_ECAP_MINP", KeyIfSet, "ECAP v2: a draft row below this MTP probability gets cap 0 (lossy)")
 STRATA_ENV("STRATA_VERIFY_ECAP_MAX_ROWS", KeyIfSet, "ECAP acts only in windows of this many rows or fewer (lossy)")
 STRATA_ENV("STRATA_REQUEST_ECAP", KeyIfSet, "a request key ecap=<n> caps that request's draft rows (lossy per request); keyed when set so a disk state saved under it is never read by a run without it (the key cannot tell which request was fast: see the request policy note on lossy K/V reuse)")
+STRATA_ENV("STRATA_VERIFY_ECAP_WBUDGET", KeyIfSet, "weight-aware draft-row budget: a draft row loses at most this share of its router weight to skipped CPU experts (lossy)")
 STRATA_ENV("STRATA_VERIFY_DEFER_AUTO", KeyIfSet, "which windows defer CPU rows (MOD_PLAN 17.1 note): changes the output vs plain deferral")
 STRATA_ENV("STRATA_VERIFY_DEFER_AUTO_MIN_T", KeyIfSet, "the smallest lookup window that defers (with STRATA_VERIFY_DEFER_AUTO)")
 STRATA_ENV("STRATA_TYPICAL_THINK", KeyIfSet, "Medusa typical acceptance inside the thinking (LEADS.md section 3, lossy accept): keyed conservatively")

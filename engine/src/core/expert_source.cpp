@@ -5774,7 +5774,7 @@ const strata::program::TierMissBudget* miss_budget_table() {
 
 // STRATA_SER / STRATA_SER_POOL / STRATA_SER_LAYERS are not ported (excluded: T-628, T-633, T-901 flat); the published-weight plumbing below stays for MISS_BUDGET / SHADOW_MISS_W.
 }  // namespace
-bool pool_weights_wanted() { return miss_budget_b() > 0.0f || shadow_miss_weights_on(); }
+bool pool_weights_wanted() { return miss_budget_b() > 0.0f || shadow_miss_weights_on() || strata::core::ecap_wbudget_on(); }
 
 
 namespace {
@@ -5990,7 +5990,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
         // claimed outside this plan), as the tail skip.  STRATA_VERIFY_DEVICE_HITS keeps working as for the tail skip: the GPU's
         // own plan takes only resident experts (never capped) and every other row, a capped one's zeros included, comes from
         // the host rows.
-        if ((d.plan->ecap >= 0 || d.plan->ecap_rows_n > 0 || d.plan->ecap_minp > 0.0f) && n_tok > d.plan->ecap_first &&
+        if ((d.plan->ecap >= 0 || d.plan->ecap_rows_n > 0 || d.plan->ecap_minp > 0.0f || d.plan->ecap_wb > 0.0f) && n_tok > d.plan->ecap_first &&
             d.peer == nullptr && d.remote_count == 0) {
             int q_of[kMaxWindowEntries];
             for (int q = 0; q < nd; ++q) q_of[distinct[q]] = q;
@@ -6000,10 +6000,27 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 missed[i] = e >= 0 && e < d.n_expert && !skip_d[q_of[first_of[i]]] &&
                             d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] < 0;
             }
-            if (strata::core::verify_ecap_drop_rows(first_of, missed, n_tok, k, d.plan->ecap_first, d.plan->ecap_base,
+            // STRATA_VERIFY_ECAP_WBUDGET (q20-r2, lossy): the weight rule runs on the entries the count rule left missed; its drops are
+            // merged into the same skip below.  No weights (a window that published none) or too large a window: nothing dropped.
+            bool wb_drop[kMaxWindowEntries];
+            for (int64_t i = 0; i < n; ++i) wb_drop[i] = false;
+            const bool count_rule = d.plan->ecap >= 0 || d.plan->ecap_rows_n > 0 || d.plan->ecap_minp > 0.0f;
+            int64_t ecap_n = 0;
+            if (count_rule)
+                ecap_n = strata::core::verify_ecap_drop_rows(first_of, missed, n_tok, k, d.plan->ecap_first, d.plan->ecap_base,
                                                     d.plan->ecap, d.plan->ecap_rows, d.plan->ecap_rows_n,
                                                     d.plan->ecap_conf, d.plan->ecap_conf_n, d.plan->ecap_minp, ecap_read,
-                                                    ecap_drop) > 0) {
+                                                    ecap_drop);
+            else
+                for (int64_t i = 0; i < n; ++i) ecap_read[i] = ecap_drop[i] = false;
+            if (d.plan->ecap_wb > 0.0f && d.plan->skip_w != nullptr && n <= 256) {
+                bool m2[kMaxWindowEntries];
+                for (int64_t i = 0; i < n; ++i) m2[i] = missed[i] && !ecap_drop[i];
+                ecap_n += strata::core::verify_ecap_wbudget_drop(first_of, m2, d.plan->skip_w, n_tok, k, d.plan->ecap_first,
+                                                                 d.plan->ecap_wb, wb_drop);
+                for (int64_t i = 0; i < n; ++i) ecap_drop[i] = ecap_drop[i] || wb_drop[i];
+            }
+            if (ecap_n > 0) {
                 for (int q = 0; q < nd; ++q)
                     if (ecap_drop[distinct[q]]) {   // (every entry of the expert is dropped with its first one)
                         skip_d[q] = true;

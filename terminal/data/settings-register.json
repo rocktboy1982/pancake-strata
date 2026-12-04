@@ -79000,6 +79000,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_VERIFY_ECAP_WBUDGET",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/verify_ecap.hpp",
+     "line": 174,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": null,
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "core",
+   "note": "Q2_0 program round 2 (branch q20-r2), LOSSY: =b (0..1 exclusive) a draft row of a decode verify window (rows 1..T-1, never row 0) may lose at most b of its router-weight sum to skipped CPU experts, lightest total weight first, an expert only when no committed row names it and every draft row naming it has budget (core/verify_ecap.hpp verify_ecap_wbudget_drop); zero rows, no renormalisation, same windows and refusals as STRATA_VERIFY_ECAP and combinable with it; the verifier publishes the routing weights when it is on. Model only: on the real weighted window trace (IQ2_XS routing) about 15% less skipped weight and 28% less squared weight than the count cap at equal CPU-expert savings; not measured on any pack, the quality gates of ECAP are required; host test verify_ecap_test (20,000 random windows); engine glue syntax-checked only",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_VERIFY_FIND",
    "backends": [
     "sycl"

@@ -176,4 +176,102 @@ inline int64_t verify_ecap_drop(const int64_t* first_of, const bool* missed, int
     return verify_ecap_drop_rows(first_of, missed, n_tok, k, first, 0, cap, nullptr, 0, nullptr, 0, 0.0f, read, drop);
 }
 
+/// STRATA_VERIFY_ECAP_WBUDGET=<b> (Q2_0 program round 2, branch q20-r2; opt-in, LOSSY, default off): the WEIGHT-aware draft-row
+/// rule.  Where ECAP caps the COUNT of new CPU experts per draft row, this caps the router-weight SHARE a draft row may lose: a
+/// draft row (window rows 1..T-1, never row 0) may lose at most b of its own routing-weight sum to skipped experts.  Experts are
+/// dropped in ascending order of the total weight they carry in the draft rows that name them (greedy, one skip zeroes every row
+/// of the expert as the pool's tail skip does), an expert is droppable only when it is missed (outside VRAM), no committed row
+/// names it, and every draft row naming it still has budget for it.  Same skip semantics as ECAP (zero row, no renormalisation).
+/// Why: offline on the real weighted window trace (IQ2_XS routing) at equal CPU-expert savings the skipped weight mass is about
+/// 15% lower and the squared mass (a noise-energy proxy) about 28% lower than the count cap; MODEL, one workload, not measured on
+/// Q2_0 or on the engine.  Needs the routing weights on the host (the verifier publishes them when this is on).
+inline float verify_ecap_wbudget_parse(const char* v) {
+    if (v == nullptr || v[0] == '\0') return 0.0f;
+    char* end = nullptr;
+    const double b = std::strtod(v, &end);
+    if (end == v || *end != '\0' || !(b > 0.0) || !(b < 1.0)) return -1.0f;   // -1: a bad value (the caller says so and stays off)
+    return (float) b;
+}
+inline float ecap_wbudget_value() {
+    static const float b = verify_ecap_wbudget_parse(std::getenv("STRATA_VERIFY_ECAP_WBUDGET"));
+    return b;
+}
+inline bool ecap_wbudget_on() { return ecap_wbudget_value() > 0.0f; }
+
+/// The rule.  first_of/missed/n_tok/k/first as verify_ecap_drop; w[i] the routing weight of entry i (token * k + j); b in (0,1).
+/// drop[] (n_tok * k) is set for every dropped entry; returns the number of dropped entries.  Limits: n_tok <= 32, k <= 64
+/// (larger: nothing dropped).  A NaN or negative weight in a draft row, or a draft row with weight sum <= 0, makes that row
+/// non-droppable (it keeps every expert).
+inline int64_t verify_ecap_wbudget_drop(const int64_t* first_of, const bool* missed, const float* w, int64_t n_tok, int64_t k,
+                                        int64_t first, float b, bool* drop) {
+    const int64_t n = n_tok * k;
+    for (int64_t i = 0; i < n; ++i) drop[i] = false;
+    if (!(b > 0.0f) || k <= 0 || k > 64 || n_tok > 32 || w == nullptr) return 0;
+    if (first < 0) first = 0;
+    if (first >= n_tok) return 0;
+    double lim[32], acc[32];
+    bool rowok[32];
+    for (int64_t t = first; t < n_tok; ++t) {
+        double sum = 0.0;
+        bool ok = true;
+        for (int64_t j = 0; j < k; ++j) {
+            const float x = w[t * k + j];
+            if (!(x >= 0.0f)) ok = false;
+            sum += (double) x;
+        }
+        rowok[t] = ok && sum > 0.0;
+        lim[t] = (double) b * sum * (1.0 + 1e-6);
+        acc[t] = 0.0;
+    }
+    // candidates: the first entry of every missed expert that no committed row names; cost = its weight over the draft rows
+    int64_t cand[64 * 32];
+    double cost[64 * 32];
+    int64_t nc = 0;
+    for (int64_t i = first * k; i < n; ++i) {
+        if (!missed[i] || first_of[i] != i) continue;   // the expert's first entry of the call
+        bool needed = false, bad = false;
+        double c = 0.0;
+        for (int64_t j = 0; j < n; ++j) {
+            if (first_of[j] != i) continue;
+            if (j < first * k) needed = true;
+            else {
+                if (!rowok[j / k]) bad = true;
+                c += (double) w[j];
+            }
+        }
+        if (needed || bad) continue;
+        cand[nc] = i;
+        cost[nc++] = c;
+        if (nc >= 64 * 32) break;
+    }
+    // ascending cost, ties to the later entry (the weaker routing rank)
+    for (int64_t a = 1; a < nc; ++a) {
+        const int64_t ci = cand[a];
+        const double cc = cost[a];
+        int64_t p = a - 1;
+        while (p >= 0 && (cost[p] > cc || (cost[p] == cc && cand[p] < ci))) {
+            cand[p + 1] = cand[p];
+            cost[p + 1] = cost[p];
+            --p;
+        }
+        cand[p + 1] = ci;
+        cost[p + 1] = cc;
+    }
+    int64_t dropped = 0;
+    for (int64_t a = 0; a < nc; ++a) {
+        const int64_t e0 = cand[a];
+        double add[32] = {};
+        for (int64_t j = 0; j < n; ++j)
+            if (first_of[j] == e0) add[j / k] += (double) w[j];
+        bool fits = true;
+        for (int64_t t = first; t < n_tok; ++t)
+            if (add[t] > 0.0 && acc[t] + add[t] > lim[t]) { fits = false; break; }
+        if (!fits) continue;
+        for (int64_t t = first; t < n_tok; ++t) acc[t] += add[t];
+        for (int64_t j = 0; j < n; ++j)
+            if (first_of[j] == e0) { drop[j] = true; ++dropped; }
+    }
+    return dropped;
+}
+
 }  // namespace strata::core
