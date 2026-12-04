@@ -282,6 +282,68 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
         if (xn16_lo) xn16_lo[xo + d] = bf_lo(x, h);
     }
 }
+// STRATA_HC_WN4=1 (default off; nicejunjie/Strata-rdna3 3dbb40516, rebuilt here from its commit text): gr_write_norm_rs_kernel's
+// vector path as its own kernel.  The caller (gr_write_norm_rs4) has checked the layout once for the whole launch (16-byte R, bo,
+// w, 8-byte image bases, ldx % 4 == 0), so there is no per-row alignment branch and no scalar tail in the kernel; the images are
+// compile-time (LO: the low BF16 image, F16: the FP16 copy of the BF16 image).  Elementwise values are the scalar kernel's
+// expressions (fmaf(bo, sc, R), v * rs * w, act16 / bf_lo); the row's sum of squares is rebuilt from the LDS copy in the scalar
+// kernel's per-thread order (d = tid + 256 k, k ascending, `ss += x * x`) and the same block_sum, so R, rs and the images are the
+// same bits.  Needs N % 4 == 0 and N / 4 <= 3 * 256.
+template <bool LO, bool F16>
+__global__ void __launch_bounds__(256) gr_write_norm_rs4_kernel(float* __restrict__ R, const float* __restrict__ bo,
+                                                                const float* __restrict__ inj, int64_t inj_ld,
+                                                                const float* __restrict__ w, float eps,
+                                                                float* __restrict__ rs_out, uint16_t* __restrict__ xn16,
+                                                                uint16_t* __restrict__ xn16_lo, int64_t ldx) {
+    static_assert(N % 4 == 0 && N / 4 <= 3 * 256, "gr_write_norm_rs4_kernel: at most 3 float4 a thread");
+    constexpr int F = N / 4;
+    __shared__ float sh[32];
+    __shared__ __align__(16) float xs[N];
+    const int64_t row = blockIdx.x;                 // t * 4 + c
+    const int64_t t = row / HC;
+    const int c = (int) (row % HC);
+    float4* r4 = reinterpret_cast<float4*>(R + row * N);
+    const float4* b4 = reinterpret_cast<const float4*>(bo + t * N);
+    const int64_t xo = t * ldx + (int64_t) c * N;
+    const float sc = 2.0f * sigm(inj[t * inj_ld + c] / (float) HC);
+    float4 v[3];
+#pragma unroll
+    for (int j = 0; j < 3; ++j) {
+        const int f = threadIdx.x + 256 * j;
+        if (f < F) {
+            const float4 a = r4[f], b = b4[f];
+            const float4 x = make_float4(fmaf(b.x, sc, a.x), fmaf(b.y, sc, a.y), fmaf(b.z, sc, a.z), fmaf(b.w, sc, a.w));
+            r4[f] = x;
+            v[j] = x;
+            reinterpret_cast<float4*>(xs)[f] = x;
+        }
+    }
+    __syncthreads();
+    float ss = 0.0f;
+#pragma unroll
+    for (int d = threadIdx.x; d < N; d += 256) ss += xs[d] * xs[d];
+    const float rs = rsqrtf(block_sum(ss, sh) / (float) N + eps);
+    if (threadIdx.x == 0) rs_out[row] = rs;
+    const float4* w4 = reinterpret_cast<const float4*>(w + c * N);
+    uint2* x4 = reinterpret_cast<uint2*>(xn16 + xo);
+    uint2* xlo4 = LO ? reinterpret_cast<uint2*>(xn16_lo + xo) : nullptr;
+#pragma unroll
+    for (int j = 0; j < 3; ++j) {
+        const int f = threadIdx.x + 256 * j;
+        if (f < F) {
+            const float4 g = w4[f];
+            const float y0 = v[j].x * rs * g.x, y1 = v[j].y * rs * g.y, y2 = v[j].z * rs * g.z, y3 = v[j].w * rs * g.w;
+            const uint16_t h0 = act16(y0), h1 = act16(y1), h2 = act16(y2), h3 = act16(y3);
+            const uint16_t o0 = F16 ? bf_to_hf_conv(h0) : h0, o1 = F16 ? bf_to_hf_conv(h1) : h1;
+            const uint16_t o2 = F16 ? bf_to_hf_conv(h2) : h2, o3 = F16 ? bf_to_hf_conv(h3) : h3;
+            x4[f] = make_uint2((uint32_t) o0 | ((uint32_t) o1 << 16), (uint32_t) o2 | ((uint32_t) o3 << 16));
+            if (LO) {
+                const uint16_t l0 = bf_lo(y0, h0), l1 = bf_lo(y1, h1), l2 = bf_lo(y2, h2), l3 = bf_lo(y3, h3);
+                xlo4[f] = make_uint2((uint32_t) l0 | ((uint32_t) l1 << 16), (uint32_t) l2 | ((uint32_t) l3 << 16));
+            }
+        }
+    }
+}
 // S23 (opt-in STRATA_CVEC_FUSE=1): a steered layer's FFN write, its control vector and the next half's norm in one
 // pass over R (was gr_write + cvec_apply + gr_norm_rs: three).  The write is gr_write_kernel's, the vector
 // cvec_kernel's (the same per-thread dot order over d = tid + 256 k, the same two-level xor reduction), the norm
@@ -3110,8 +3172,35 @@ bool gr_upmix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const 
     return true;
 #endif
 }
+bool gr_write_norm_rs4(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
+                       float* rs, uint16_t* xn16, int64_t T, void* stream, int64_t ldx, uint16_t* xn16_lo, bool f16img) {
+    const int64_t ld = ldx > 0 ? ldx : D;
+    // the layout the kernel assumes for every row: 16-byte R / bo / w rows (N floats, N % 4 == 0), 8-byte image rows (ldx % 4 == 0)
+    if (T <= 0 || ld % 4 != 0 || ((uintptr_t) xn16 & 7) != 0 || ((uintptr_t) R & 15) != 0 || ((uintptr_t) bo & 15) != 0 ||
+        ((uintptr_t) w_norm_next & 15) != 0 || (xn16_lo != nullptr && ((uintptr_t) xn16_lo & 7) != 0))
+        return false;
+    const unsigned grid = (unsigned) (T * HC);
+    const cudaStream_t st = (cudaStream_t) stream;
+    if (xn16_lo) {
+        if (f16img) gr_write_norm_rs4_kernel<true, true><<<grid, 256, 0, st>>>(R, bo, inj, inj_ld, w_norm_next, eps, rs, xn16, xn16_lo, ld);
+        else gr_write_norm_rs4_kernel<true, false><<<grid, 256, 0, st>>>(R, bo, inj, inj_ld, w_norm_next, eps, rs, xn16, xn16_lo, ld);
+    } else {
+        if (f16img) gr_write_norm_rs4_kernel<false, true><<<grid, 256, 0, st>>>(R, bo, inj, inj_ld, w_norm_next, eps, rs, xn16, nullptr, ld);
+        else gr_write_norm_rs4_kernel<false, false><<<grid, 256, 0, st>>>(R, bo, inj, inj_ld, w_norm_next, eps, rs, xn16, nullptr, ld);
+    }
+    check("gr_write_norm_rs4");
+    return true;
+}
 void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
                       float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo, int64_t ldx, bool f16img) {
+    // STRATA_HC_WN4=1 (default off, read once): the 16-byte-access kernel where its layout holds (same bits); otherwise the kernel below
+    static const bool wn4 = [] {
+        const char* e = std::getenv("STRATA_HC_WN4");
+        const bool on = e != nullptr && e[0] == '1';
+        if (on) std::fprintf(stderr, "strata: the prompt HC write + norm 16-byte kernel: STRATA_HC_WN4 on\n");
+        return on;
+    }();
+    if (wn4 && gr_write_norm_rs4(R, bo, inj, inj_ld, w_norm_next, eps, rs, xn16, T, stream, ldx, xn16_lo, f16img)) return;
     gr_write_norm_rs_kernel<<<(unsigned) (T * HC), 256, 0, (cudaStream_t) stream>>>(R, bo, inj, inj_ld, w_norm_next, eps,
                                                                                       rs, xn16, xn16_lo,
                                                                                       ldx > 0 ? ldx : D, f16img ? 1 : 0);

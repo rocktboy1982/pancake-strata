@@ -1,0 +1,10 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-wn4, NOT RUN)
+#
+# STRATA_HC_WN4 (gr_write_norm_rs4, the 16-byte prompt HC write + norm; was a dead reference: gr_wn4_parity.cu called a function defined nowhere).  Install: copy the
+# lines into the box stages.txt; the files come with the dev checkout (tar xmf, mtimes reset) and the build must contain commit dev-wn4 (build-mrg rebuilt).
+#   1. wn4-ctest   ctest hip_prefill_gr_wn4_parity: rs4 vs gr_write_norm_rs by memcmp (R, rs, BF16 image, low image, FP16 image) for T 1..4097, ldx 10240 / 10241 / 10304,
+#                  lo 0/1, f16 0/1; ldx 10241 must be REFUSED.  A FAIL line = stop, do not run wn4-1064.  Also run hip_prefill_gr_write_norm_parity (existing kernel) for the record.
+#   2. wn4-1064    the screen: cold long64k prompt tok/s, base / plus-wn4 / base-late.  Expected about 0 (the base already runs the same float4 path where aligned); the
+#                  best case is -1.5% of the read (kernel 5.0% of it, 430 -> 600 GB/s); judge the fast-regime rows only.
+wn4-ctest|2|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/wn4-ctest && cd /home/dan/clone-of-d/pancake-box/leads-test/build-mrg && /home/linuxbrew/.linuxbrew/bin/ctest -R '^(hip_prefill_gr_wn4_parity|hip_prefill_gr_write_norm_parity)$' -V --output-on-failure > /home/dan/clone-of-d/pancake-box/leads-test/results/wn4-ctest/wn4-ctest.txt 2>&1
+wn4-1064|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 wn4-1064 1064-v0223-gr-wn4-mrg long64k base,plus-wn4,base-late

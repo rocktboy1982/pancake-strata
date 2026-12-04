@@ -1,0 +1,44 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "PROMPT HC WRITE + NORM, 16-BYTE KERNEL (STRATA_HC_WN4, dev-wn4, 2026-12-02). prefill::gr_write_norm_rs_kernel is 5.0% of a cold 64K prefill (282 launches x ~4.1 ms, memory bound at ~430-680 GB/s of ~800). STRATA_HC_WN4=1 routes gr_write_norm_rs through gr_write_norm_rs4 (nicejunjie/Strata-rdna3 3dbb40516, rebuilt from the commit text of the lost patch bench/results/2026-12-02-untested-consolidation/f-blocked-patches/997845fab.patch): float4 R / bo / w loads, 8-byte image stores, the RMS sum rebuilt from an LDS copy in the scalar kernel's per-thread order, so R, rs and the images are the SAME BITS (ctest hip_prefill_gr_wn4_parity, memcmp). HONEST EXPECTATION: about flat. The existing kernel already takes the same float4 path per row whenever R / bo / w / image rows are 16 / 8-byte aligned (the production ldx is D or the hc_pad stride; both multiples of 4 if hc_pad pads by a multiple of 4: see the stop line), so rs4 only drops its per-row alignment branch and scalar-tail code (compile, gfx11 10.2: 30 -> 27 VGPR, 2510 -> 1478..1836 instructions, same 10368 B LDS, occupancy 16 both). If the kernel gains 430 -> 600 GB/s that is about 1.5% of the read; 0 +-0.5% is the likely outcome and a DROP is a normal answer. Exact (lossy=false): the answer text must equal base. Judge the fast-regime rows only. Proof line prints once at the first call. Needs the merged dev build with this commit (env-mrg.sh). Written by the PC session, NOT RUN.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-wn4": [
+   "strata: the prompt HC write + norm 16-byte kernel: STRATA_HC_WN4 on"
+  ]
+ },
+ "stop": [
+  "plus-wn4 with proof line count 0 is INERT: not a result (build without this commit; or every call was refused for layout: check that stderr has no refusal, the production ldx must be a multiple of 4)",
+  "an answer text different from base: the kernel is meant to be bit-exact, stop and run ctest hip_prefill_gr_wn4_parity first (stage wn4-ctest)"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0"
+   }
+  },
+  "plus-wn4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HC_WN4": "1"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mrg/strata",
+   "env": {
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0"
+   }
+  }
+ }
+}
