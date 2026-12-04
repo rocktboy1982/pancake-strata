@@ -869,6 +869,13 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     # same reference and bound as rdna_mmvq_parity (the old line's 192 / 192 parity run, T-372)
     add_test(NAME rdna_mmvq_parity_maxcols16 COMMAND rdna_mmvq_parity)
     set_tests_properties(rdna_mmvq_parity_maxcols16 PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1;STRATA_RDNA_KQ_MAXCOLS=16" SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # STRATA_RDNA_UNR (default off): the RDNA dense GEMVs with the K loop unrolled 1 / 2 / 4 / 8 times against the tree's counts, byte for byte
+    # (`rdna_unr_parity --time` prints the launch time of each count on dense shapes: the box microbench of best-bets R12)
+    add_executable(rdna_unr_parity src/kernels/rdna_unr_parity.cpp)
+    target_include_directories(rdna_unr_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(rdna_unr_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME rdna_unr_parity COMMAND rdna_unr_parity)
+    set_tests_properties(rdna_unr_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1" SKIP_RETURN_CODE 77 TIMEOUT 300)
     # upstream's RDNA hyper-connection read (rdna_gr.cu) against the default multi read (bounded): BF16 rows, the int8 rows with
     # fp32 scales (STRATA_HC_REQ8 layout; the RDNA read's int8 activations make it lossy: 3e-2), and that with STRATA_GR_FUSED=1
     add_executable(rdna_gr_parity src/kernels/rdna_gr_parity.cpp)

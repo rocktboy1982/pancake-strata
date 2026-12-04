@@ -53548,6 +53548,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_RDNA_UNR",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 274,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "off unless 1, 2, 4 or 8 (2026-12-04, best-bets R12 / LEADS AD36, NOT RUN on a GPU): the RDNA dense decode GEMVs (rdna_q6k_kernel, rdna_kq_kernel; need STRATA_RDNA_Q6K=1) run launches of up to 8 columns with this unroll of the K loop instead of the tree's counts (5 / 3 / 2); the FMA chain of a column is not reordered, so the output is byte-identical by construction (ctest rdna_unr_parity, not run); 8 with 7 or 8 columns is 4 (those instances spilled); expected +0..1.5% decode (ESTIMATE: dense MMVQ 17.4% of kernel time x 5-8%), box microbench rdna_unr_parity --time first",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_READ_AHEAD",
    "backends": [
     "cuda-hip"
