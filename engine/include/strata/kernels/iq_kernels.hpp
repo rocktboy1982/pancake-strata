@@ -198,5 +198,7 @@ bool gemm_iq_f16_grouped(int ty, const void* W, size_t expert_bytes, int n_out, 
                          const int32_t* bounds, int n_experts, int max_rows, float* Y, int ldy, void* stream);
 void iq_set_old_kernels(bool old);
 bool iq_old_kernels();
+/// STRATA_GPU_NT_LOADS for a test: -1 the environment (the default), 0 / 1 force the IQ3_S gate/up weight loads plain / non-temporal (HIP builds; a no-op elsewhere).
+void gpu_nt_loads_set(int v);
 
 }  // namespace strata::kernels
