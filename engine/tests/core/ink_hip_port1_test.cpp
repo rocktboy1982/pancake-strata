@@ -6,7 +6,6 @@
 //  - STRATA_INK_DEC_FUSE (ink-fuse): the bit-set parser, the row -> (segment, index, activation) map of the multi-input QKV gemv against the grids of the
 //    three unfused launches, the thread layout of the router fusion against the loop of k_f32_gemv_hiocc, the last-block ticket protocol (exactly one last
 //    block in every arrival order, the counter is zero again), the K/V head -> channel cover of the fused ShortConv, and the -0.0 + 0.0 rule of k / v rows.
-//  - STRATA_INK_GFX11_FAST: the arch selection predicate (gfx1100..gfx1103 yes, gfx1151 / gfx1201 / gfx1030 no, EP-2 no, off by default).
 // MIT License - Copyright (c) 2026 Strata contributors
 #include "ink_hip_port1.h"
 
@@ -154,29 +153,13 @@ int main() {
         CHECK(std::fabs((double) a - reference_attention(sc, v, true, 0.5f, 1024, 5000)) < 2e-5 * 8);
     }
 
-    // ---- gfx11 fast set gate ----
-    CHECK(gfx11_fast_arch("gfx1100")); CHECK(gfx11_fast_arch("gfx1101")); CHECK(gfx11_fast_arch("gfx1102")); CHECK(gfx11_fast_arch("gfx1103"));
-    CHECK(gfx11_fast_arch("gfx1100:sramecc-:xnack-"));
-    CHECK(!gfx11_fast_arch("gfx1151")); CHECK(!gfx11_fast_arch("gfx1150")); CHECK(!gfx11_fast_arch("gfx1201")); CHECK(!gfx11_fast_arch("gfx1030"));
-    CHECK(!gfx11_fast_arch("gfx11000")); CHECK(!gfx11_fast_arch("gfx110")); CHECK(!gfx11_fast_arch("")); CHECK(!gfx11_fast_arch(nullptr));
-    CHECK(gfx11_fast_applies("gfx1100", false, false, true));
-    CHECK(gfx11_fast_applies("gfx1101:sramecc-:xnack-", false, false, true));
-    CHECK(!gfx11_fast_applies("gfx1100", false, false, false));    // switch off: never
-    CHECK(!gfx11_fast_applies("gfx1100", false, true, true));      // two-GPU split: never
-    CHECK(!gfx11_fast_applies("gfx1100", true, false, true));      // a gfx1100 that reports integrated: no
-    CHECK(gfx11_fast_applies("gfx1103", true, false, true));       // gfx1103 is an iGPU by construction
-    CHECK(!gfx11_fast_applies("gfx1151", false, false, true));     // Strix Halo has its own gate
-    CHECK(!gfx11_fast_applies("gfx1201", false, false, true));
-    CHECK(gfx11_fast_chunk(nullptr) == 2048); CHECK(gfx11_fast_chunk("") == 2048); CHECK(gfx11_fast_chunk("4096") == 4096);
-    CHECK(gfx11_fast_chunk("63") == 2048); CHECK(gfx11_fast_chunk("16385") == 2048); CHECK(gfx11_fast_chunk("x") == 2048); CHECK(gfx11_fast_chunk("64") == 64);
-
     // ---- STRATA_INK_DEC_FUSE ----
     CHECK(dec_fuse_parse(nullptr) == 0); CHECK(dec_fuse_parse("") == 0); CHECK(dec_fuse_parse("0") == 0); CHECK(dec_fuse_parse("1") == 1);
-    CHECK(dec_fuse_parse("31") == 31); CHECK(dec_fuse_parse("16") == kFuseRouterMix); CHECK(dec_fuse_parse("32") == kFuseMoeTail); CHECK(dec_fuse_parse("63") == 63); CHECK(dec_fuse_parse("64") == 0); CHECK(dec_fuse_parse("255") == 0);
+    CHECK(dec_fuse_parse("31") == 31); CHECK(dec_fuse_parse("16") == kFuseRouterMix); CHECK(dec_fuse_parse("32") == 0); CHECK(dec_fuse_parse("63") == 0); CHECK(dec_fuse_parse("64") == 0); CHECK(dec_fuse_parse("255") == 0);
     CHECK(dec_fuse_parse("-1") == 0); CHECK(dec_fuse_parse("+1") == 0); CHECK(dec_fuse_parse("1x") == 0); CHECK(dec_fuse_parse("x") == 0);
     CHECK(dec_fuse_parse("0x3") == 0); CHECK(dec_fuse_parse(" 1") == 0); CHECK(dec_fuse_parse("99999999999999999999") == 0);
-    CHECK((kFuseQkv | kFuseKvSconv | kFuseAttn | kFuseRouter | kFuseRouterMix | kFuseMoeTail) == kFuseAll);
-    CHECK((kFuseRouterMix & kFuseMoeTail) == 0 && (kFuseAll & (kFuseAll + 1)) == 0);
+    CHECK((kFuseQkv | kFuseKvSconv | kFuseAttn | kFuseRouter | kFuseRouterMix) == kFuseAll);
+    CHECK((kFuseAll & (kFuseAll + 1)) == 0);
     CHECK((kFuseQkv & kFuseKvSconv) == 0 && (kFuseKvSconv & kFuseAttn) == 0 && (kFuseAttn & kFuseRouter) == 0 && (kFuseRouter & kFuseRouterMix) == 0);
 
     {   // multi-input QKV gemv against the three unfused launches: qrg + sink grid (qrg_n + n_sink + 7) / 8, k grid (kv_dim + 7) / 8, v grid (kv_dim + 7) / 8
@@ -256,42 +239,6 @@ int main() {
         CHECK(fuse_attn_ticket(0, 0, 24) == 0 && fuse_attn_ticket(63, 23, 24) == 63 * 24 + 23);
         CHECK(fuse_router_ticket(0, 24) == kFuseMaxRows * 24 && fuse_router_ticket(kFuseMaxRows - 1, 24) == fuse_ticket_count(24) - 1);
         CHECK(fuse_attn_ticket(kFuseMaxRows - 1, 23, 24) < fuse_router_ticket(0, 24));   // the two families never share a counter
-    }
-
-    {   // ink-r2 bit 32: the MoE-tail tickets never collide with the attention / router tickets, and one counter per (row, 8-column tile)
-        const int D = 2304, nt = D / 8;
-        CHECK(fuse_moe_tail_ok(1, D, 8) && fuse_moe_tail_ok(12, D, 8) && !fuse_moe_tail_ok(13, D, 8) && !fuse_moe_tail_ok(0, D, 8));
-        CHECK(!fuse_moe_tail_ok(1, 2300, 8) && !fuse_moe_tail_ok(1, 4104, 8) && !fuse_moe_tail_ok(1, D, 9) && !fuse_moe_tail_ok(1, D, 0));
-        CHECK(nt <= kFuseMoeTiles && fuse_moe_ticket(24, 0, 0) == fuse_ticket_count(24));
-        CHECK(fuse_moe_ticket(24, 11, nt - 1) < fuse_ticket_total(24) && fuse_moe_ticket(24, kFuseMoeRows - 1, kFuseMoeTiles - 1) == fuse_ticket_total(24) - 1);
-        std::vector<int> seen(fuse_ticket_total(24), 0);
-        for (int m = 0; m < kFuseMaxRows; ++m) for (int h = 0; h < 24; ++h) ++seen[fuse_attn_ticket(m, h, 24)];
-        for (int m = 0; m < kFuseMaxRows; ++m) ++seen[fuse_router_ticket(m, 24)];
-        for (int b = 0; b < 12; ++b) for (int t2 = 0; t2 < nt; ++t2) ++seen[fuse_moe_ticket(24, b, t2)];
-        for (int c : seen) CHECK(c <= 1);
-        // the last of the top_k = 8 arrivals (in every arrival order) is the one that sees ticket 7, exactly one per tile
-        for (int order = 0; order < 50; ++order) {
-            int cnt = 0, lasts = 0;
-            for (int a = 0; a < 8; ++a) { if (fuse_is_last(cnt++, 8)) ++lasts; }
-            CHECK(lasts == 1 && cnt == 8);
-        }
-        // the fused tile covers the unfused reduce grid ((D + 255) / 256 blocks of 256 threads, one thread per d) column for column
-        std::vector<int> cov(D, 0);
-        for (int tile = 0; tile < nt; ++tile) for (int j = 0; j < 8; ++j) ++cov[tile * 8 + j];
-        for (int d = 0; d < D; ++d) CHECK(cov[d] == 1);
-    }
-
-    {   // ink-r2 route trace text format
-        CHECK(!route_trace_on(nullptr) && !route_trace_on("") && route_trace_on("t.txt"));
-        CHECK(route_trace_index(0, 0, 48, 0) == 0 && route_trace_index(0, 1, 48, 0) == 8 && route_trace_index(1, 0, 48, 0) == 48 * 8);
-        const int vl[3] = {0, 6, 7};
-        CHECK(route_trace_header(3, 8, 128, vl) == "# ink-route-trace v1 n_visits=3 top_k=8 n_experts=128 visit_layer=0,6,7\n");
-        std::vector<int16_t> ids(2 * 3 * 8, -1);
-        for (int v = 0; v < 3; ++v) for (int k = 0; k < 8; ++k) ids[route_trace_index(1, v, 3, k)] = static_cast<int16_t>(v * 10 + k);
-        const std::string ln = route_trace_line(7, "win", 2, 1, 100, 5, ids.data(), 3, 8);
-        CHECK(ln == "R 7 win 2 1 100 5 0,1,2,3,4,5,6,7|10,11,12,13,14,15,16,17|20,21,22,23,24,25,26,27\n");
-        const std::string l0 = route_trace_line(8, "win", 2, 0, 99, 4, ids.data(), 3, 8);
-        CHECK(l0.find("-1,-1") != std::string::npos);
     }
 
     {   // fused ShortConv: the K / V head blocks (h, tid < head_dim) cover the kv_dim channels exactly once, and head = c / (C / n_heads) = h

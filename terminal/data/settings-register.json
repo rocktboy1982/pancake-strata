@@ -14013,7 +14013,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 261,
+     "line": 219,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -15021,7 +15021,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1346,
+     "line": 1269,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -15054,7 +15054,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1353,
+     "line": 1276,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -15351,31 +15351,31 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 9195,
+     "line": 9116,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 9397,
+     "line": 9318,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 10418,
+     "line": 10329,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 12564,
+     "line": 12464,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 13021,
+     "line": 12917,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -15408,13 +15408,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4060,
+     "line": 3983,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4060,
+     "line": 3983,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -15592,13 +15592,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1240,
+     "line": 1181,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1240,
+     "line": 1181,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -15673,7 +15673,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1359,
+     "line": 1282,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -15706,25 +15706,25 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4266,
+     "line": 4189,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4266,
+     "line": 4189,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 8340,
+     "line": 8261,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 8340,
+     "line": 8261,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -16059,49 +16059,49 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4267,
+     "line": 4190,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4267,
+     "line": 4190,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5624,
+     "line": 5547,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5624,
+     "line": 5547,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 11939,
+     "line": 11839,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 11939,
+     "line": 11839,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 13697,
+     "line": 13593,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 13697,
+     "line": 13593,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22263,7 +22263,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1258,
+     "line": 1199,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22284,7 +22284,7 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-fuse (decode launch census and fusion plan, candidates 3-6). A bit set 0..63 (decimal; unset, 0, text or a value above 63 = off, the shipped path byte for byte) of EXACT fusions that remove kernel launches of the one-token (B <= 12) decode of the generic gfx11 path and keep the arithmetic order of every reduction: 1 = one launch for qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) instead of 3 to 5 (-72 launches per token); 2 = ShortConv of K and V inside the Q/R/K/V norm + KV store + rel-pos kernel (-48); 4 = split-KV attention part + reduce in one kernel, the last of the 4 split blocks merges (-48; not with STRATA_INK_DEC_SPLITS on global visits); 8 = router gemv + top-8 + f16 copy in one kernel, the last of the 128 row blocks selects (-48); 16 = the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages recomputed inside the router blocks (-24); 32 (ink-r2) = expert down-projection w2 + weighted reduce + MLP ShortConv + residual add in one launch, the last of the 8 expert blocks of a column tile does the tail (-48; generic path, decode rows with distinct slots only). Counts are read from the launch sites, not measured. Bit-exact by construction (same lane/element order, same fmaf nesting, same reductions; checked on the box by stage inkfuseparity: tokens and the STRATA_INK_HASH lines must equal the base). Only forward_batch_chunk (decode, B <= 12); the DFlash 2 tree verify keeps its kernels. Not run on a card yet.",
+   "note": "Inkling HIP engine, ink-fuse (decode launch census and fusion plan, candidates 3-6). A bit set 0..31 (decimal; unset, 0, text or a value above 31 = off, the shipped path byte for byte) of EXACT fusions that remove kernel launches of the one-token (B <= 12) decode of the generic gfx11 path and keep the arithmetic order of every reduction: 1 = one launch for qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) instead of 3 to 5 (-72 launches per token); 2 = ShortConv of K and V inside the Q/R/K/V norm + KV store + rel-pos kernel (-48); 4 = split-KV attention part + reduce in one kernel, the last of the 4 split blocks merges (-48; not with STRATA_INK_DEC_SPLITS on global visits); 8 = router gemv + top-8 + f16 copy in one kernel, the last of the 128 row blocks selects (-48); 16 = the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages recomputed inside the router blocks (-24). Counts are read from the launch sites, not measured. Bit-exact by construction (same lane/element order, same fmaf nesting, same reductions; checked on the box by stage inkfuseparity: tokens and the STRATA_INK_HASH lines must equal the base). Only forward_batch_chunk (decode, B <= 12); the DFlash 2 tree verify keeps its kernels. Not run on a card yet.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -22329,7 +22329,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1253,
+     "line": 1194,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22362,7 +22362,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1254,
+     "line": 1195,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22384,39 +22384,6 @@
    "status": "opt-in",
    "owner": "inkling2",
    "note": "Inkling HIP engine, ink-port1. The position (number, default 8192) from which STRATA_INK_DEC_SPLITS applies to a global-visit decode row; 0 = every position. No effect while STRATA_INK_DEC_SPLITS is off or 4.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_DF2_KV_COST",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 817,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-cap (default off; changes only the DFlash 2 window size, every token is still decided by the verify). A number x in (0, 100]: the window-size model (df2_draft: tokens per cost, cost in plain steps) gets a long-context term x * (position / 32768) * (1 + slope * (rows - 1)); slope 1 while the verify attention reads the committed prefix once per row (the shipped tree kernel), 0.25 with STRATA_INK_GQA_SHARED=1 (a guess). x is what reading a 32K-deep global KV once costs, in plain steps: a third-party SQ-10 curve gives about 0.54 (6.4 ms of 11.8 ms), to be fitted on the box. Windows are smaller deeper in the context. Lossless in the speculative sense (a different window is a different batch shape, so not bit-exact to another window size). Unset, 0, text or out of range = the shipped model. Not used by the R9700 window model.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -22692,25 +22659,25 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 3993,
+     "line": 3916,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 3993,
+     "line": 3916,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5202,
+     "line": 5125,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5202,
+     "line": 5125,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22783,7 +22750,7 @@
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2101,
+     "line": 2024,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22890,13 +22857,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 3955,
+     "line": 3878,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5512,
+     "line": 5435,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22929,7 +22896,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15654,
+     "line": 15516,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -22962,7 +22929,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 8462,
+     "line": 8383,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23028,7 +22995,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 3855,
+     "line": 3778,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23068,13 +23035,13 @@
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4268,
+     "line": 4191,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4268,
+     "line": 4191,
      "backend": "hip",
      "fn": "getenv"
     },
@@ -23119,7 +23086,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 3852,
+     "line": 3775,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23263,7 +23230,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15655,
+     "line": 15517,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23650,7 +23617,7 @@
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2763,
+     "line": 2686,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23718,7 +23685,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15135,
+     "line": 15031,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23819,7 +23786,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15736,
+     "line": 15598,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23852,7 +23819,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15737,
+     "line": 15599,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23885,7 +23852,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15735,
+     "line": 15597,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -23993,7 +23960,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1323,
+     "line": 1260,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24082,72 +24049,6 @@
    "retired_in": ""
   },
   {
-   "name": "STRATA_INK_GFX11_CHUNK",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 206,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "flag",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-port1. Prefill rows per step (64 to 16384, default 2048) of the STRATA_INK_GFX11_FAST=1 set; no effect while that switch is off.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_GFX11_FAST",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 171,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-port1 (idea from pengin0503/Strata 83d04b4e3, which widened the Strix Halo gate to gfx1101). =1 on gfx1100/1101/1102 (discrete) or gfx1103: the Strix Halo release default set runs there: the fused SWA prefill attention (fp16 WMMA flash kernel, rel_logits_proj fused; single-slot prefill chunks of 64 rows or more), the fused loop controllers (B <= 16, D <= 2304), and the prefill chunk STRATA_INK_GFX11_CHUNK (2048). Not the Q8_G32 trunk, not the Strix Halo UMA extras. NOT bit-exact to the shipped prefill attention. The maintainer never ran Inkling on gfx1100; the fork measured on gfx1101 only. Off by default; ignored (a line says so) on any other card; never with the two-GPU split.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
    "name": "STRATA_INK_GGUF_CHUNK256",
    "backends": [
     "cuda-hip",
@@ -24168,13 +24069,13 @@
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2061,
+     "line": 1984,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2061,
+     "line": 1984,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24384,7 +24285,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 792,
+     "line": 761,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24417,7 +24318,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 786,
+     "line": 755,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24438,7 +24339,7 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-cap (default off; NOT bit-exact: reduction order, deterministic run to run; generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only). 1: the attention of the GLOBAL visits reads each K/V token once for the 3 query heads of a GQA group and, in a DFlash 2 verify window, for up to 4 rows (the shipped tree kernel has one block per (head, row) and no key split, the shipped decode kernel one block per (head, split)); one-token steps (B=1) and verify windows (2..16 rows) use it, split-KV with a log-sum-exp merge, the window's own ancestors in one extra block. Per query the arithmetic of k3_flash_splitkv_part_dyn; only the split boundaries differ. Not with the exact-rows mode. Works on FP16, FP8 and (STRATA_INK_KV_INT8) int8 KV. Not measured on a GPU (compile-checked only). Unset or any other value = shipped kernels.",
+   "note": "Inkling HIP engine, ink-cap (default off; NOT bit-exact: reduction order, deterministic run to run; generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only). 1: the attention of the GLOBAL visits reads each K/V token once for the 3 query heads of a GQA group and, in a DFlash 2 verify window, for up to 4 rows (the shipped tree kernel has one block per (head, row) and no key split, the shipped decode kernel one block per (head, split)); one-token steps (B=1) and verify windows (2..16 rows) use it, split-KV with a log-sum-exp merge, the window's own ancestors in one extra block. Per query the arithmetic of k3_flash_splitkv_part_dyn; only the split boundaries differ. Not with the exact-rows mode. Works on FP16 and FP8 KV. Not measured on a GPU (compile-checked only). Unset or any other value = shipped kernels.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -24450,7 +24351,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 791,
+     "line": 760,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24483,7 +24384,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15352,
+     "line": 15248,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24523,7 +24424,7 @@
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1324,
+     "line": 1261,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -25164,7 +25065,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15039,
+     "line": 14935,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -25186,39 +25087,6 @@
    "status": "opt-in",
    "owner": "inkling2/hip",
    "note": "strata-inkling HIP, elastic K/V: free memory the card keeps when the K/V takes new chunks, in MiB (0..8192, default 256; the R9700 keeps at least its 768 MiB headroom).",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_KV_INT8",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 798,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-cap. LOSSY, default off (generic gfx1100..gfx1103 path only). 1: the K/V pool of the global visits is stored as signed int8 codes with ONE float scale per token and per K / V (scale = max|x| / 127 over the token's 8 kv heads x 128 values, round to nearest, clamp +-127; the scale lives in the per-token float array of the FP8 layout) and dequantised where it is read (e4m3fn_x4_to_f32 reads int8 while the device flag is set). 16 KiB per token over the 8 global visits instead of 32 KiB (plus 8 B of scales). It replaces --kv fp16 / auto / fp8 (the FP8 layout is reused; e4m3 is not used while it is on). The quality cost (KL, tasks) is not measured; coarser than per-head scales. Startup line says 'changes the output'. Unset or any other value = the shipped KV types.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -25440,13 +25308,13 @@
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2748,
+     "line": 2671,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2762,
+     "line": 2685,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -25825,7 +25693,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1122,
+     "line": 1067,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27325,7 +27193,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 6978,
+     "line": 6901,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27358,7 +27226,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 6974,
+     "line": 6897,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27424,7 +27292,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 6982,
+     "line": 6905,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27457,7 +27325,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1145,
+     "line": 1090,
      "backend": "hip",
      "fn": "env_set"
     },
@@ -27498,13 +27366,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1141,
+     "line": 1086,
      "backend": "hip",
      "fn": "env_set"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1177,
+     "line": 1122,
      "backend": "hip",
      "fn": "env_set"
     },
@@ -27578,7 +27446,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5177,
+     "line": 5100,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27644,7 +27512,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5140,
+     "line": 5063,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27677,7 +27545,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5144,
+     "line": 5067,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27710,7 +27578,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5185,
+     "line": 5108,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27743,7 +27611,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5237,
+     "line": 5160,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27776,7 +27644,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5181,
+     "line": 5104,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -27809,7 +27677,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 5233,
+     "line": 5156,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -28066,7 +27934,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 3895,
+     "line": 3818,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -28099,13 +27967,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15016,
+     "line": 14912,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15022,
+     "line": 14918,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -28171,7 +28039,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 9398,
+     "line": 9319,
      "backend": "hip",
      "fn": "parse_env_truthy"
     }
@@ -28270,7 +28138,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 8347,
+     "line": 8268,
      "backend": "hip",
      "fn": "parse_env_int"
     }
@@ -28303,7 +28171,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 2917,
+     "line": 2840,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -28435,7 +28303,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 4265,
+     "line": 4188,
      "backend": "hip",
      "fn": "parse_env_truthy"
     }
@@ -28633,7 +28501,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1758,
+     "line": 1681,
      "backend": "hip",
      "fn": "parse_env_truthy"
     }
@@ -28798,7 +28666,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 11974,
+     "line": 11874,
      "backend": "hip",
      "fn": "parse_env_int"
     }
@@ -28864,7 +28732,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 10419,
+     "line": 10330,
      "backend": "hip",
      "fn": "parse_env_truthy"
     }
@@ -28930,13 +28798,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 10420,
+     "line": 10331,
      "backend": "hip",
      "fn": "parse_env_truthy"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 13022,
+     "line": 12918,
      "backend": "hip",
      "fn": "parse_env_truthy"
     }
@@ -28991,45 +28859,6 @@
    "status": "opt-in",
    "owner": "inkling2/cuda",
    "note": "strata-inkling CUDA, elastic K/V: explicit host RAM ceiling in MiB for the host-expert and K/V budgets.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_ROUTE_TRACE",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 825,
-     "backend": "hip",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1327,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-r2 (default off, no effect on the output). Expert routing trace: the path of a text file; every one-token decode step and every verify window of at most 16 rows appends one line per row with the final top-8 expert ids of every visit (header line: visit -> layer map), read by tools/pancake/ink_route_trace.py for the looped-core questions (expert overlap between the 3 loops, token-to-token reuse, LRU / pin hit rates, window unions). Generic gfx11 path only (not the R9700 sets, not the DFlash 2 tree verify, not prefill chunks of more than 16 rows); costs one tiny launch per visit and a stream sync per step, so it is a collection switch, not a speed setting. Not run on a card yet.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -30345,13 +30174,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 96,
+     "line": 94,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 101,
+     "line": 99,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30384,7 +30213,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 250,
+     "line": 208,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30417,7 +30246,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 247,
+     "line": 205,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30450,7 +30279,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 249,
+     "line": 207,
      "backend": "hip",
      "fn": "env_int"
     }
@@ -30483,7 +30312,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 248,
+     "line": 206,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30516,13 +30345,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 228,
+     "line": 186,
      "backend": "hip",
      "fn": "env_int"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 236,
+     "line": 194,
      "backend": "hip",
      "fn": "env_int"
     }
@@ -30555,7 +30384,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 106,
+     "line": 104,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30588,7 +30417,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 234,
+     "line": 192,
      "backend": "hip",
      "fn": "env_int"
     }
@@ -30621,7 +30450,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 262,
+     "line": 220,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30654,7 +30483,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 252,
+     "line": 210,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30687,7 +30516,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 239,
+     "line": 197,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30720,7 +30549,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 240,
+     "line": 198,
      "backend": "hip",
      "fn": "env_int"
     }
@@ -30753,7 +30582,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 258,
+     "line": 216,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30786,7 +30615,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 257,
+     "line": 215,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30819,7 +30648,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 246,
+     "line": 204,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30852,7 +30681,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 242,
+     "line": 200,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30885,7 +30714,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 243,
+     "line": 201,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30918,7 +30747,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 15006,
+     "line": 14902,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -30951,7 +30780,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 233,
+     "line": 191,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -30984,13 +30813,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 226,
+     "line": 184,
      "backend": "hip",
      "fn": "env_truthy"
     },
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 238,
+     "line": 196,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -31023,7 +30852,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 241,
+     "line": 199,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -31056,7 +30885,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 259,
+     "line": 217,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -31089,7 +30918,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 260,
+     "line": 218,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -31122,7 +30951,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 263,
+     "line": 221,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -31155,7 +30984,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 245,
+     "line": 203,
      "backend": "hip",
      "fn": "env_truthy"
     }
@@ -31189,7 +31018,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1300,
+     "line": 1237,
      "backend": "hip",
      "fn": "getenv"
     },
@@ -31217,39 +31046,6 @@
    "status": "research",
    "owner": "inkling2/hip",
    "note": "strata-inkling HIP (0221 DETERM, #6878): N overrides the size of the sliding-window K/V ring (tokens); default is sized for the batch span so a batch cannot overwrite K/V its own earlier rows still read. For A/B and the --ring-check test.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_SYNC_H2D",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 257,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-port1 (idea from tsampazk/Strata 0a4f4c609 / 425e233c3). =1: the tiny per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables, tree meta) are copied from pageable host memory with a synchronous hipMemcpy issued after the stream has drained, instead of hipMemcpyAsync. A correctness switch: same order as the async copy, no change in results unless the driver corrupts the async copy (the fork saw the first 64 bytes of sc_slot_ids_ corrupted on gfx1101). Stays async during graph capture. Off by default; costs one stream drain per batch step. Not run on a card yet.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -31335,7 +31131,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 982,
+     "line": 927,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -31780,7 +31576,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1436,
+     "line": 1359,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -31813,7 +31609,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 1434,
+     "line": 1357,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -31868,39 +31664,6 @@
    "status": "research",
    "owner": "inkling2/cuda",
    "note": "strata-inkling CUDA hybrid (0221 INKPLACE): path of a routing trace file (which experts each token asked for); diagnostic.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_VERIFY_ECAP",
-   "backends": [
-    "hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
-     "line": 774,
-     "backend": "hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
-   "since": null,
-   "last_commit": null,
-   "last_date": null,
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-cap. LOSSY, default off (generic gfx1100..gfx1103 DFlash 2 verify path only). Whole number 0..7: in a verify window each draft row (rows 1..M-1, never row 0) adds at most n experts that row 0 and the rows before it do not already read, per layer visit, in routing-rank order; its other entries get the weight 0 and the id of row 0's rank-0 expert (an expert read anyway), no renormalisation. Same rule and idea as STRATA_VERIFY_ECAP of the Qwen engine (there the cost is PCIe/CPU, here it is HBM bytes of the expert union: about 10.7 ms of expert reads at 8 rows on SQ-10 at an assumed 650 GB/s, an estimate from the code with uniform routing, see the box proposal). Also after MoE-Spec (arXiv 2602.16052). Changes the output (a dropped expert can flip a draft row's pick and the acceptance, and the K/V and state a committed draft row writes); needs a token-forcing and a task gate before any use. Not applied where STRATA_INK_TAIL_SKIP is on, nor with the R9700 or Strix Halo sets. Startup line says 'changes the output'. 8 or more, text, negative = off (one line printed); unset = off.",
    "retire_after": "",
    "retired_in": ""
   },

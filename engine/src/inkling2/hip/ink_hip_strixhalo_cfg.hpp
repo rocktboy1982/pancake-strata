@@ -16,7 +16,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "ink_hip_port1.h"
 #include "strata/hip_uma_guard.hpp"
 
 namespace strata::inkling2::hip {
@@ -24,7 +23,6 @@ namespace strata::inkling2::hip {
 struct StrixHaloCfg {
     bool enabled = false;        // Master switch (STRATA_INK_STRIXHALO=1) AND real-card gate passed
     bool exact_mode = false;     // STRATA_INK_STRIXHALO_EXACT=1 -> forces ALL lossy paths OFF (bit-exact to OFF)
-    bool gfx11_fast = false;     // STRATA_INK_GFX11_FAST=1 on gfx1100..gfx1103: the release default set (fused SWA prefill, fused loop controllers, chunk) on a card that is not a Strix Halo
     bool default_set = false;    // STRATA_INK_STRIXHALO unset: the release default for a verified gfx1151 (fused SWA prefill attention only); =1 is the full FAST set, =0 turns everything off
 
     // Lossless / exact-safe workstreams (enabled in both Exact and Fast modes unless overridden)
@@ -160,52 +158,12 @@ inline bool verify_strixhalo_device(int dev) noexcept {
     return pass;
 }
 
-// STRATA_INK_GFX11_FAST=1 (ink-port1, idea from pengin0503/Strata 83d04b4e3): the Strix Halo fast set on gfx1100/1101/1102/1103.  Cached per ordinal like the
-// Strix Halo gate; with the switch unset it is never reached (no HIP call).  The arch rule is the pure function port1::gfx11_fast_applies (host unit test).
-inline std::atomic<int8_t>& gfx11_gate_slot(int dev) noexcept {
-    static std::atomic<int8_t> slots[16]{};
-    return slots[dev & 15];
-}
-
-inline bool gfx11_fast_env_requested() noexcept {
-    static const bool req = port1::flag_on(std::getenv("STRATA_INK_GFX11_FAST"));
-    return req;
-}
-
-inline bool verify_gfx11_fast_device(int dev) noexcept {
-    if (dev < 0 || dev >= 16) return false;
-    const int8_t cached = gfx11_gate_slot(dev).load(std::memory_order_acquire);
-    if (cached != 0) return cached > 0;
-    hipDeviceProp_t dp{};
-    bool pass = false;
-    if (hipGetDeviceProperties(&dp, dev) == hipSuccess) {
-        pass = port1::gfx11_fast_applies(dp.gcnArchName, dp.integrated != 0, false, true);
-        if (!pass) {
-            std::fprintf(stderr, "[ink-hip] STRATA_INK_GFX11_FAST=1 ignored on GPU %d (%s, arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103; running baseline\n",
-                         dev, dp.name, dp.gcnArchName, dp.integrated);
-        }
-    }
-    gfx11_gate_slot(dev).store(pass ? 1 : -1, std::memory_order_release);
-    return pass;
-}
-
 }  // namespace detail
 
 // Query Strix Halo opt-in configuration for a specific HIP ordinal `dev` (0..15).
 // Returns an all-false StrixHaloCfg with ZERO HIP calls when STRATA_INK_STRIXHALO is unset/0.
 inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int peer_dev = -1) noexcept {
     StrixHaloCfg cfg{};
-    // STRATA_INK_GFX11_FAST=1: the Strix Halo release default set on a gfx110x card (not on gfx1151, which keeps its own gate; never with the two-GPU split).
-    // Fused SWA prefill attention + fused loop controllers + the chunk below.  Not bit-exact to the shipped prefill attention (fp16 WMMA flash kernel).
-    if (!ep2_active && detail::gfx11_fast_env_requested() && detail::verify_gfx11_fast_device(dev)) {
-        cfg.enabled = true;
-        cfg.gfx11_fast = true;
-        cfg.default_set = true;          // the silent default-set form: no [ink-halo] FAST banner (the engine prints its own STRATA_INK_GFX11_FAST line)
-        cfg.wddm_flush_stride = -1;      // leave the shipped flush stride alone
-        cfg.swa_fused = true;
-        cfg.prefill_chunk = port1::gfx11_fast_chunk(std::getenv("STRATA_INK_GFX11_CHUNK"));
-        return cfg;
-    }
     if (!detail::master_env_requested()) return cfg;
     if (ep2_active) {
         // Multi-GPU EP2: require BOTH ordinals to pass hardware verification independently
