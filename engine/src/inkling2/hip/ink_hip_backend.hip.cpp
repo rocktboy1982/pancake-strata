@@ -16,7 +16,10 @@
 #include "../ink_cold_store.hpp"
 #include "ink_vision.h"
 #include "ink_hip_ops.hip.h"
+#include "ink_hip_decfuse.hip.h"
 #include "ink_hip_tree.hip.h"
+#include "ink_hip_cap.hip.h"
+#include "ink_hip_combo.h"
 #include "ink_hip_moe_topup.hip.h"
 #include "ink_hip_blaslt.hpp"
 #include "ink_hip_hybrid.hpp"
@@ -743,6 +746,34 @@ public:
 
     bool dspark_ready() const override { return has_dspark_ || has_df2_; }
 
+    // ink-cap: read the switch once at start; it is default off and prints one proof line when on.
+    void init_cap_switches(const BackendOpts& opts) {
+        (void)opts;
+        const char* arch = mem_info_.arch_name;
+        const bool gfx11 = strata::inkling2::cap::gfx11_arch(arch);
+        const bool other_set = (r9700_ != nullptr) || (halo_ != nullptr);
+        if (cap::flag_on(std::getenv("STRATA_INK_GQA_SHARED"))) {
+            if (!gfx11 || other_set || !gqa_geom_ok()) {
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_GQA_SHARED=1 is taken on the generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only: off\n");
+            } else {
+                gqa_shared_ = true;
+                gqa_splits_ = cap::parse_range(std::getenv("STRATA_INK_GQA_SPLITS"), 4, 32, cap::kGqaSplitsDefault);
+                gqa_chunk_ = cap::parse_range(std::getenv("STRATA_INK_GQA_CHUNK"), 64, 8192, cap::kGqaChunkDefault);
+                std::fprintf(stderr, "[ink-hip] STRATA_INK_GQA_SHARED=1: global-visit attention of a one-token step and of a DFlash 2 verify window reads each K/V token once for the 3 query "
+                                     "heads of a group (and up to 4 rows), %d..%d KV splits of whole 64-token pages (%d keys per split at least); not bit-exact (reduction order), "
+                                     "deterministic run to run\n", 1, gqa_splits_, gqa_chunk_);
+            }
+        }
+        // ink-all: the rules for combining the ink-fuse / ink-cap / ink-port1 switches (ink_hip_combo.h); enforced here
+        // and per visit by the shared branch predicates (combo::gqa_decode_visit / gqa_verify_visit / fuse_attn_decode).
+        strata::inkling2::combo::Switches cs;
+        cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.dec_splits = dec_splits_;
+        const auto cr = strata::inkling2::combo::resolve(cs);
+        dec_fuse_ = cr.fuse;
+        if (cs.fuse != 0 || cs.gqa || cs.dec_splits > 4)
+            for (const auto& ln : cr.lines) std::fprintf(stderr, "[ink-hip] %s\n", ln.c_str());
+    }
+
     // Opt-in router tail skip (cuda/ink_tail_skip.cuh): the HIP router reads the process-wide setting at every launch; the direct MoE path applies it.
     bool set_tail_skip(const std::string& spec, std::string& err) override {
         strata::ink::InkTailCfg c;
@@ -1160,6 +1191,29 @@ public:
                                                                       !opts.kv_dtype_auto, kv_why).c_str());
         max_slots_ = std::max(1, std::min(kMaxParallelSlots, opts.parallel));
         max_ctx_ = std::max(256, opts.max_ctx);
+        dec_splits_ = strata::inkling2::port1::dec_splits_parse(std::getenv("STRATA_INK_DEC_SPLITS"));
+        dec_splits_min_ctx_ = strata::inkling2::port1::dec_splits_min_ctx_parse(std::getenv("STRATA_INK_DEC_SPLITS_MIN_CTX"));
+        if (dec_splits_ > 4)
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_SPLITS=%d: decode attention of the global visits uses %d KV splits from position %d on (4 below it and on every sliding-window visit); "
+                                 "not bit-exact (reduction order), deterministic run to run\n", dec_splits_, dec_splits_, dec_splits_min_ctx_);
+        dec_fuse_ = strata::inkling2::port1::dec_fuse_parse(std::getenv("STRATA_INK_DEC_FUSE"));
+        if (dec_fuse_ != 0) {
+            constexpr unsigned kTicketBits = strata::inkling2::port1::kFuseAttn | strata::inkling2::port1::kFuseRouter | strata::inkling2::port1::kFuseRouterMix;
+            if ((dec_fuse_ & kTicketBits) != 0) {
+                // device tickets of the last-block kernels, zero between launches (each last block resets its own counter)
+                const size_t tk_bytes = static_cast<size_t>(strata::inkling2::port1::fuse_ticket_count(c_.n_head)) * sizeof(int);
+                if (alloc_gpu_buffer(d_fuse_tickets_, tk_bytes, mem_info_.is_uma) != hipSuccess ||
+                    hipMemset(d_fuse_tickets_.dev_ptr, 0, tk_bytes) != hipSuccess) {
+                    free_gpu_buffer(d_fuse_tickets_);
+                    dec_fuse_ &= ~kTicketBits;
+                    std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_FUSE: the ticket buffer could not be allocated, bits 4, 8 and 16 are off\n");
+                }
+            }
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_DEC_FUSE=%u: exact decode fusions on (1 QKV gemv one launch=%d, 2 ShortConv K/V in the KV-store kernel=%d, 4 attention part+reduce=%d, "
+                                 "8 router gemv+top-8=%d, 16 pre-MLP mix in the router=%d); bit-exact by construction, parity stage ink_fuse_parity.sh\n",
+                         dec_fuse_, (int)((dec_fuse_ >> 0) & 1u), (int)((dec_fuse_ >> 1) & 1u), (int)((dec_fuse_ >> 2) & 1u), (int)((dec_fuse_ >> 3) & 1u), (int)((dec_fuse_ >> 4) & 1u));
+        }
+        init_cap_switches(opts);
         // SWA KV ring. forward_batch_chunk stores K/V of all B batch tokens before attention reads the ring, so a
         // ring of exactly swa_win positions lets a later token of the same batch overwrite a key that an earlier
         // query of that batch still needs (ring slot (p - swa_win + j) % swa_win == (p + j) % swa_win).
@@ -7720,7 +7774,8 @@ private:
             !re(sc_sinks_, static_cast<size_t>(B) * c_.n_head * 4) || !re(sc_gate_a_, static_cast<size_t>(B) * q_dim * 4) ||
             !re(sc_k_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) || !re(sc_v_dyn_, static_cast<size_t>(B) * c_.n_kv * 4 * 4) ||
             !re(sc_attn_out_, static_cast<size_t>(B) * q_dim * 4) ||
-            !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * 4 * 130 * 4) ||
+            !re(sc_splitkv_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(std::max(dec_splits_, 4)) * 130 * 4) ||
+            (gqa_shared_ && !re(sc_gqa_part_, static_cast<size_t>(std::max(B, 4)) * c_.n_head * static_cast<size_t>(gqa_splits_ + 1) * 130 * 4)) ||
             !re(sc_o_proj_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_a_sconv_, static_cast<size_t>(B) * D * 4) || !re(sc_mlp_in_, static_cast<size_t>(B) * D * 4) ||
             !re(sc_mlp_f16_, static_cast<size_t>(moe_gu_cap) * D * sizeof(half_t)) ||
@@ -8878,6 +8933,25 @@ private:
                     }
                 } else {
                     const int qrg_n = 2 * q_dim + r_dim;
+                    // STRATA_INK_DEC_FUSE bit 1: qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) in ONE launch (k_bf16_gemv1_qkvrg_mi).
+                    // Only where the unfused path runs exactly those kernels: B == 1, f32 sink, no FP8 trunk, hipBLASLt not taken for M = 1, f32 dynamic projections.
+                    const bool qkv_mi_dyn = (!is_swa && trunk_bf16_.count(p + ".attn.k_sconv.weight_proj") == 0 && trunk_bf16_.count(p + ".attn.v_sconv.weight_proj") == 0 &&
+                                             (D & 3) == 0 && D >= 256 && c_.n_kv * 4 <= 128);
+                    const bool qkv_mi = ((dec_fuse_ & strata::inkling2::port1::kFuseQkv) != 0 && B == 1 && D <= 4096 && (D & 7) == 0 && sink_is_f32 &&
+                                         strata::inkling2::port1::qkv_layout_ok(q_dim, r_dim, kv_dim) && !r9700_ && !(blaslt_.ready() && blaslt_min_m_ <= 1) &&
+                                         (is_swa || qkv_mi_dyn));
+                    if (qkv_mi) {
+                        const int n_dyn = (!is_swa) ? c_.n_kv * 4 : 0;
+                        const int nb = strata::inkling2::port1::qkv_gemv_blocks(q_dim, r_dim, kv_dim, c_.n_head) + 2 * n_dyn;
+                        k_bf16_gemv1_qkvrg_mi<<<nb, 256, 0, stream_>>>(
+                            w_cat, q_in, k_in, v_in, q, r_raw, gatea, k_raw, v_raw,
+                            f32_ptr(p + ".attn.attn_sink_proj.weight"), sinks,
+                            (n_dyn > 0) ? f32_ptr(p + ".attn.k_sconv.weight_proj") : nullptr, (n_dyn > 0) ? f32_ptr(p + ".attn.v_sconv.weight_proj") : nullptr,
+                            k_dyn, v_dyn, q_dim, r_dim, kv_dim, c_.n_head, n_dyn, D);
+                        sink_done = true;
+                        kvdyn_done = (n_dyn > 0);
+                    }
+                    if (!qkv_mi) {
                     if (B == 1 && D <= 4096 && (D & 7) == 0) {
                         const int ns = sink_is_f32 ? c_.n_head : 0;
                         bool ran_fp8_qrg = false;
@@ -8907,6 +8981,7 @@ private:
                     }
                     launch_bf16_opt(w_cat + static_cast<size_t>(qrg_n) * D, k_in, nullptr, k_raw, B, kv_dim, D);
                     launch_bf16_opt(w_cat + static_cast<size_t>(qrg_n + kv_dim) * D, v_in, nullptr, v_raw, B, kv_dim, D);
+                    }  // !qkv_mi
                 }
             } else {
                 launch_trunk_linear(p + ".attn.wq_du.weight", q_in, q,     B, q_dim, D);
@@ -8967,8 +9042,19 @@ private:
                  ip < static_cast<int>(r9700_->q8_wo.size()) && r9700_->q8_wo[ip].ready);
             bool r9700_pf_quant_aout = false;
             const bool fuse_r9700_kv_sconv = (use_r9700_gqa4_dec && all_distinct_slots && rec_slot < 0);
+            const bool use_halo_fused_attn = (halo_ && halo_->cfg.swa_fused && is_contiguous_single_slot && B >= 64 &&
+                                              c_.head_dim == 128 && c_.d_rel <= 16 &&
+                                              ip < static_cast<int>(halo_->rel_proj_f16.size()) &&
+                                              halo_->rel_proj_f16[ip].dev_ptr != nullptr &&
+                                              mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown);
+            // STRATA_INK_DEC_FUSE bit 2: where the generic K/V + rel-pos kernel below runs (the last branch of the attention chain) and the
+            // pair ShortConv kernel would run before it, the ShortConv moves into that kernel (k2_sconv_qrkv_kvstore_relpos_fused).
+            const bool dec_fuse_kvs = ((dec_fuse_ & strata::inkling2::port1::kFuseKvSconv) != 0 && !fuse_r9700_kv_sconv && all_distinct_slots && rec_slot < 0 &&
+                                       !use_r9700_chunk_attn && !use_r9700_gqa4_dec && !use_halo_fused_attn && !is_fp8 &&
+                                       c_.head_dim <= 128 && c_.d_rel <= 16 && (c_.rel_extent & 3) == 0);
 
-            if (!fuse_r9700_kv_sconv) {
+
+            if (!fuse_r9700_kv_sconv && !dec_fuse_kvs) {
                 if (all_distinct_slots && rec_slot < 0) {
                     const size_t kv_vstride = static_cast<size_t>(max_slots_) * 3u * static_cast<size_t>(kv_dim) * sizeof(uint16_t);
                     k2_shortconv4_kv_pair<<<dim3((kv_dim + 255) / 256, 2 * B), 256, 0, stream_>>>(
@@ -8983,11 +9069,6 @@ private:
                 }
             }
 
-            const bool use_halo_fused_attn = (halo_ && halo_->cfg.swa_fused && is_contiguous_single_slot && B >= 64 &&
-                                              c_.head_dim == 128 && c_.d_rel <= 16 &&
-                                              ip < static_cast<int>(halo_->rel_proj_f16.size()) &&
-                                              halo_->rel_proj_f16[ip].dev_ptr != nullptr &&
-                                              mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown);
             if (!use_r9700_chunk_attn && !use_r9700_gqa4_dec && !use_halo_fused_attn) {
                 const size_t rb_need = static_cast<size_t>(B) * c_.n_head * c_.rel_extent * sizeof(float);
                 if (sc_rel_bias_.bytes < rb_need) {
@@ -9651,7 +9732,23 @@ private:
                 }
                 }
             } else {
-            if (!is_fp8 && c_.head_dim <= 128 && c_.d_rel <= 16 && (c_.rel_extent & 3) == 0) {
+            if (dec_fuse_kvs) {
+                const size_t kv_vstride_f = static_cast<size_t>(max_slots_) * 3u * static_cast<size_t>(kv_dim) * sizeof(uint16_t);
+                k2_sconv_qrkv_kvstore_relpos_fused<<<dim3(2 * c_.n_head + 2 * c_.n_kv, B), 128, 0, stream_>>>(
+                    q, f32_ptr(q_sc_k), q_sc_stride,
+                    r_raw, f32_ptr(r_sc_k), r_sc_stride,
+                    f32_ptr(p + ".attn.rel_logits_proj.proj"), rbias,
+                    k_raw, reinterpret_cast<const float*>(static_sconv_.at(p + ".k_sconv").dev_ptr), is_swa ? nullptr : k_dyn,
+                    reinterpret_cast<uint16_t*>(d_sconv_k_all_.dev_ptr + visit * kv_vstride_f), k_cv,
+                    v_raw, reinterpret_cast<const float*>(static_sconv_.at(p + ".v_sconv").dev_ptr), is_swa ? nullptr : v_dyn,
+                    reinterpret_cast<uint16_t*>(d_sconv_v_all_.dev_ptr + visit * kv_vstride_f), v_cv,
+                    reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                    reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                    reinterpret_cast<half_t*>(kvp.k_pool.dev_ptr),
+                    reinterpret_cast<half_t*>(kvp.v_pool.dev_ptr),
+                    !is_swa, c_.qk_l2_clip, c_.rel_l2_clip, c_.rms_eps,
+                    B, c_.n_head, c_.n_kv, c_.head_dim, c_.d_rel, swa_r, c_.rel_extent);
+            } else if (!is_fp8 && c_.head_dim <= 128 && c_.d_rel <= 16 && (c_.rel_extent & 3) == 0) {
                 k2_qrkv_kvstore_relpos_fused<<<dim3(2 * c_.n_head + 2 * c_.n_kv, B), 128, 0, stream_>>>(
                     q, f32_ptr(q_sc_k), q_sc_stride,
                     r_raw, f32_ptr(r_sc_k), r_sc_stride,
@@ -9714,10 +9811,68 @@ private:
                         kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
                         aout, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent);
                 }
+            } else if (strata::inkling2::combo::gqa_decode_visit(gqa_shared_, is_swa, B, exact_rows_, gqa_geom_ok())) {
+                // STRATA_INK_GQA_SHARED: one K/V read for the 3 query heads of a group, up to gqa_splits_ splits chosen on the device from the position (graph-safe)
+                float* gpart = reinterpret_cast<float*>(sc_gqa_part_.dev_ptr);
+                const dim3 gg(c_.n_kv, 1, gqa_splits_ + 1);
+                if (is_fp8) {
+                    k3_gqa_shared_part<1, 1><<<dim3(c_.n_kv, 1, gqa_splits_), 256, 0, stream_>>>(
+                        q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), nullptr, pos_dev,
+                        reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                        kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                        reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                        nullptr, nullptr, gpart, 1, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                } else {
+                    k3_gqa_shared_part<0, 1><<<dim3(c_.n_kv, 1, gqa_splits_), 256, 0, stream_>>>(
+                        q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), nullptr, pos_dev,
+                        reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                        kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                        nullptr, nullptr, gpart, 1, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                }
+                (void)gg;
+                k3_gqa_shared_reduce<<<dim3(c_.n_head, 1), 32, 0, stream_>>>(gpart, gatea, aout, pos_dev, nullptr, 1, c_.n_head, gqa_splits_, gqa_chunk_);
             } else if (B <= 4 || exact_rows_) {   // #6671: the one-token kernel for every verify row
                 // 2-Stage FlashDecoding Split-KV (96 blocks x 8 waves = 768 waves at B=1 -> saturates ALL CUs!)
                 float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
-                if (is_fp8) {
+                // STRATA_INK_DEC_FUSE bit 4: part + reduce in one kernel (the last of the 4 split blocks of a head merges); not with the DEC_SPLITS kernels of the global visits
+                const bool fuse_attn = strata::inkling2::combo::fuse_attn_decode(dec_fuse_, strata::inkling2::combo::gqa_decode_visit(gqa_shared_, is_swa, B, exact_rows_, gqa_geom_ok()),
+                                                                                 dec_splits_, is_swa, B, d_fuse_tickets_.dev_ptr != nullptr, c_.head_dim);
+                if (fuse_attn) {
+                    if (is_fp8) {
+                        k3_flash_splitkv_fused<true, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent,
+                            gatea, aout, reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr));
+                    } else {
+                        k3_flash_splitkv_fused<false, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent,
+                            gatea, aout, reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr));
+                    }
+                } else if (dec_splits_ > 4 && !is_swa) {
+                    // STRATA_INK_DEC_SPLITS: global visits, dec_splits_ KV splits from dec_splits_min_ctx_ on (per row, by the row's own position); below it the arithmetic of the 4-split kernel
+                    if (is_fp8) {
+                        k3_flash_splitkv_part_dyn<true><<<dim3(c_.n_head, B, dec_splits_), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent, dec_splits_, dec_splits_min_ctx_);
+                    } else {
+                        k3_flash_splitkv_part_dyn<false><<<dim3(c_.n_head, B, dec_splits_), 256, 0, stream_>>>(
+                            q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent, dec_splits_, dec_splits_min_ctx_);
+                    }
+                    k3_flash_splitkv_reduce_dyn<<<dim3(c_.n_head, B), 32, 0, stream_>>>(
+                        sp_part, gatea, aout, pos_dev, B, c_.n_head, swa_w, dec_splits_, dec_splits_min_ctx_);
+                } else if (is_fp8) {
                     k3_flash_splitkv_part<true, 4><<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
                         q, rbias, sinks, reinterpret_cast<const int32_t*>(sc_slot_ids_.dev_ptr), pos_dev,
                         reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
@@ -9731,7 +9886,7 @@ private:
                         kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
                         sp_part, B, c_.n_head, c_.n_kv, swa_w, swa_r, c_.rel_extent);
                 }
-                k3_flash_splitkv_reduce<4><<<dim3(c_.n_head, B), 32, 0, stream_>>>(
+                if (!fuse_attn && !(dec_splits_ > 4 && !is_swa)) k3_flash_splitkv_reduce<4><<<dim3(c_.n_head, B), 32, 0, stream_>>>(
                     sp_part, gatea, aout, B, c_.n_head);
             } else if (B <= 8 || (halo_ && halo_->cfg.c64_opt && !halo_->cfg.exact_mode && all_distinct_slots && B <= 64)) {
                 if (is_fp8) {
@@ -9852,6 +10007,16 @@ private:
             const bool r9700_direct_b = use_r9700_fast_rq ? (B == 1) : (B <= 4);
             bool fused_router_f16 = false;
             bool r9700_mlpin_q8_done = false;
+            // STRATA_INK_DEC_FUSE bits 8 / 16: router gemv + top-8 (+ f16 copy) in one kernel; bit 16 also takes the pre-MLP AttnRes mix + RMSNorm of a visit without
+            // loop messages.  Only where the unfused path is exactly k_f32_gemv_hiocc (M <= 12, N = 128, f32 gate) + k4_moe_router_topk_f16 without tail skip.
+            const bool rt_gate_f32_path = !((B >= 8 || r9700_v2()) && !exact_rows_ && trunk_bf16_.count(p + ".mlp.gate.weight") > 0 &&
+                                            mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown);
+            const bool rt_fuse_base = ((dec_fuse_ & (strata::inkling2::port1::kFuseRouter | strata::inkling2::port1::kFuseRouterMix)) != 0 &&
+                                       !use_r9700_fast_rq && !ep2_active_ && layer_all_gpu_[ip] && (r9700_direct_b || exact_rows_) &&
+                                       (D & 3) == 0 && D >= 256 && D <= 4096 && B <= 12 && rt_gate_f32_path && c_.n_experts == 128 && c_.top_k <= 8 &&
+                                       d_fuse_tickets_.dev_ptr != nullptr && !hip_tail_args(visit, true).on);
+            const bool rt_fuse_mix = (rt_fuse_base && (dec_fuse_ & strata::inkling2::port1::kFuseRouterMix) != 0 && !has_msgs);
+            const bool rt_fuse = (rt_fuse_base && (rt_fuse_mix || (dec_fuse_ & strata::inkling2::port1::kFuseRouter) != 0));
             if (use_r9700_fast_rq) {
                 int8_t* xq = reinterpret_cast<int8_t*>(r9700_->d_x_q8_pin.dev_ptr);
                 float*  xs = reinterpret_cast<float*>(r9700_->d_x_sc_pin.dev_ptr);
@@ -9958,8 +10123,10 @@ private:
                     }
                 }
             } else if (!has_msgs) {
-                run_attnres_norm(blk_ptrs, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)),
-                                 f32_ptr(p + ".mlp_norm.weight"), mlpin);
+                if (!rt_fuse_mix) {   // with bit 16 the mix + norm runs inside the router kernel below
+                    run_attnres_norm(blk_ptrs, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)),
+                                     f32_ptr(p + ".mlp_norm.weight"), mlpin);
+                }
             } else {
                 run_attnres(blk_ptrs, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)), 1, mlpin);
                 run_loop_ctrl(mlpin, 3, p + ".controllers.mlp");
@@ -9968,7 +10135,7 @@ private:
 
             // k4: Top-8/128 Sigmoid Router (Q8_g32 + exact Col-2027 GEMV reading X_q8 -> ZERO ACQ_REL cache flushes!)
             dbg_hash(visit * 4 + 0, cur, B, D);
-            dbg_hash(visit * 4 + 1, mlpin, B, D);
+            if (!rt_fuse_mix) dbg_hash(visit * 4 + 1, mlpin, B, D);
             pmark(5);
             const HipTailArgs tail_a = hip_tail_args(visit, lgpu && (r9700_direct_b || exact_rows_) && !ep2_active_);
             bool r9700_defer_topk_dir = false;
@@ -10009,6 +10176,25 @@ private:
                 if (!r9700_defer_topk_dir && !r9700_defer_topk_hyb) {
                     r9700::k_r9700_router_topk8_w32<<<B, 32, 0, stream_>>>(rlog, gb, tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
+            } else if (rt_fuse) {
+                BlockPtrs12 bp{};
+                const int nb = static_cast<int>(blk_ptrs.size());
+                for (int i = 0; i < nb && i < 12; ++i) bp.p[i] = blk_ptrs[i];
+                int* const rt_tickets = reinterpret_cast<int*>(d_fuse_tickets_.dev_ptr);
+                if (rt_fuse_mix) {
+                    k4_router_topk_fused<true><<<dim3(128, B), 256, 0, stream_>>>(
+                        bp, nb, cur, f32_ptr("model.llm.attn_res.mlp_queries." + std::to_string(ip)), f32_ptr(p + ".mlp_norm.weight"), c_.rms_eps,
+                        mlpin, f32_ptr(p + ".mlp.gate.weight"), rlog, f32_ptr(p + ".mlp.gate.bias"), mlpf16, tk_i, tk_w, rt_tickets,
+                        B, D, c_.top_k, c_.route_scale, c_.n_head);
+                    dbg_hash(visit * 4 + 1, mlpin, B, D);
+                } else {
+                    k4_router_topk_fused<false><<<dim3(128, B), 256, 0, stream_>>>(
+                        bp, nb, cur, nullptr, nullptr, c_.rms_eps,
+                        mlpin, f32_ptr(p + ".mlp.gate.weight"), rlog, f32_ptr(p + ".mlp.gate.bias"), mlpf16, tk_i, tk_w, rt_tickets,
+                        B, D, c_.top_k, c_.route_scale, c_.n_head);
+                }
+                dbg_hash(visit * 4 + 3, rlog, B, c_.n_experts);
+                fused_router_f16 = true;
             } else {
                 if ((B >= 8 || (r9700_v2())) && !exact_rows_ && trunk_bf16_.count(p + ".mlp.gate.weight") > 0 &&
                     mem_info_.gen != AmdGen::Rdna2 && mem_info_.gen != AmdGen::Unknown) {
@@ -12412,7 +12598,26 @@ private:
                     B, c_.n_head, c_.n_kv, c_.head_dim, c_.d_rel, c_.rel_extent);
 
                 pm(3);
-                if (exact_rows_ && !is_fp8) {
+                if (strata::inkling2::combo::gqa_verify_visit(gqa_shared_, is_swa, B, exact_rows_, gqa_geom_ok())) {
+                    // STRATA_INK_GQA_SHARED: one K/V read for the 3 heads of a group and up to 4 rows; the window's own ancestors in the extra block (split index gqa_splits_)
+                    float* gpart = reinterpret_cast<float*>(sc_gqa_part_.dev_ptr);
+                    const dim3 gg(c_.n_kv, (B + 3) / 4, gqa_splits_ + 1);
+                    if (is_fp8) {
+                        k3_gqa_shared_part<1, 4><<<gg, 256, 0, stream_>>>(
+                            q, rbias, sinks, nullptr, d_tm, pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr,
+                            reinterpret_cast<const float*>(kvp.k_scales.dev_ptr), reinterpret_cast<const float*>(kvp.v_scales.dev_ptr),
+                            tk_v, tv_v, gpart, B, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                    } else {
+                        k3_gqa_shared_part<0, 4><<<gg, 256, 0, stream_>>>(
+                            q, rbias, sinks, nullptr, d_tm, pos_dev,
+                            reinterpret_cast<const int32_t*>(kvp.d_pt.dev_ptr), kvp.max_pages_per_slot,
+                            kvp.k_pool.dev_ptr, kvp.v_pool.dev_ptr, nullptr, nullptr,
+                            tk_v, tv_v, gpart, B, c_.n_head, c_.n_kv, c_.rel_extent, gqa_splits_, gqa_chunk_);
+                    }
+                    k3_gqa_shared_reduce<<<dim3(c_.n_head, B), 32, 0, stream_>>>(gpart, gatea, aout, pos_dev, d_tm, B, c_.n_head, gqa_splits_, gqa_chunk_);
+                } else if (exact_rows_ && !is_fp8) {
                     float* sp_part = reinterpret_cast<float*>(sc_splitkv_part_.dev_ptr);
                     k3_flash_tree_splitkv_part<<<dim3(c_.n_head, B, 4), 256, 0, stream_>>>(
                         q, rbias, sinks, d_tm, pos_dev,
@@ -12665,7 +12870,6 @@ private:
                     k4_moe_router_topk<<<B, 128, 0, stream_>>>(rlog, f32_ptr(p + ".mlp.gate.bias"), tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
             }
-
             const GpuExpertDesc* d_exps = reinterpret_cast<const GpuExpertDesc*>(d_layer_exps_[ip].dev_ptr);
             if (use_direct_moe) {
                 const bool use_r9700_q8_dir = (r9700_v2() && r9700_->cfg.kcoal_moe && !exact_rows_ &&
@@ -15203,7 +15407,7 @@ private:
         free_gpu_buffer(sc_q_); free_gpu_buffer(sc_k_raw_); free_gpu_buffer(sc_v_raw_); free_gpu_buffer(sc_k_conv_);
         free_gpu_buffer(sc_v_conv_); free_gpu_buffer(sc_r_raw_); free_gpu_buffer(sc_rel_bias_);
         free_gpu_buffer(sc_sinks_); free_gpu_buffer(sc_gate_a_); free_gpu_buffer(sc_k_dyn_); free_gpu_buffer(sc_v_dyn_);
-        free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
+        free_gpu_buffer(d_fuse_tickets_); free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_gqa_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
         free_gpu_buffer(sc_mlp_in_); free_gpu_buffer(sc_mlp_f16_); free_gpu_buffer(sc_r_logits_);
         free_gpu_buffer(sc_topk_ids_); free_gpu_buffer(sc_topk_w_); free_gpu_buffer(sc_moe_act_);
         free_gpu_buffer(sc_moe_gu_); free_gpu_buffer(sc_moe_ye_); free_gpu_buffer(sc_moe_out_); free_gpu_buffer(sc_m_sconv_);
@@ -15287,6 +15491,16 @@ private:
         ~ExactRowsScope() { f = old; }
     };
     int blaslt_moe_min_b_ = 999999;
+    // ink-cap switch (ink_hip_cap.h), default off
+    bool gqa_shared_ = false;            // STRATA_INK_GQA_SHARED=1: shared-K/V split-KV attention of the global visits (decode B=1, tree verify)
+    int gqa_splits_ = 16;                // STRATA_INK_GQA_SPLITS
+    int gqa_chunk_ = 256;                // STRATA_INK_GQA_CHUNK
+    GpuBuffer sc_gqa_part_;
+    bool gqa_geom_ok() const { return c_.n_head == 3 * c_.n_kv && c_.head_dim == 128; }
+    int dec_splits_ = 4;                 // STRATA_INK_DEC_SPLITS (8 / 16 / 32; 4 = shipped): KV splits of the one-token decode attention on the global visits
+    int dec_splits_min_ctx_ = 8192;      // STRATA_INK_DEC_SPLITS_MIN_CTX: the split count applies from this position on
+    unsigned dec_fuse_ = 0;              // STRATA_INK_DEC_FUSE bit set (port1::kFuse*), 0 = the shipped path
+    GpuBuffer d_fuse_tickets_;           // port1::fuse_ticket_count(n_head) ints, zero between launches (bits 4, 8, 16)
     // STRATA_INK_TOPUP_MOE / STRATA_INK_TOPUP_MAXB: 8-wave int8 grouped MoE for prefill chunks 64 <= B <= topup_maxb_
     bool topup_moe_ = false;
     int topup_maxb_ = 256;

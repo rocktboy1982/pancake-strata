@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (504)
+## Switches you can turn on (510)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -147,6 +147,9 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_ATTN_PROBE_NEEDLE` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_B70_KERNELS` | text | Intel Arc | - |
 | `STRATA_INK_B70_TURBO` | text | NVIDIA and AMD, Intel Arc | - |
+| `STRATA_INK_DEC_FUSE` | text | AMD | - |
+| `STRATA_INK_DEC_SPLITS` | text | AMD | - |
+| `STRATA_INK_DEC_SPLITS_MIN_CTX` | on / off | AMD | - |
 | `STRATA_INK_DF2_RING_PLAN` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_DFLASH2_FORCE` | on / off | NVIDIA and AMD | [MODELS.md](MODELS.md) |
 | `STRATA_INK_DYNAMIC_PINNED_MIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -157,6 +160,9 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_ELASTIC_HOST_GIB` | number | AMD | - |
 | `STRATA_INK_FAST_KERNELS` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_INK_GGUF_DP4A` | on / off | Intel Arc | - |
+| `STRATA_INK_GQA_CHUNK` | text | AMD | - |
+| `STRATA_INK_GQA_SHARED` | text | AMD | - |
+| `STRATA_INK_GQA_SPLITS` | text | AMD | - |
 | `STRATA_INK_INTELARC` | text | Intel Arc | [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_INK_INTELARC_BF16_SCONV` | on / off | Intel Arc | - |
 | `STRATA_INK_INTELARC_BMG_FAST` | text | Intel Arc | - |

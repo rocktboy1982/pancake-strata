@@ -1,0 +1,127 @@
+// engine/tests/core/ink_hip_combo_test.cpp - the combination rules of the Inkling switches (ink-all, no GPU, no HIP).
+//  - which attention a decode visit runs for every combination of GQA_SHARED, DEC_FUSE bit 4, DEC_SPLITS, visit kind, batch rows, exact-rows, tickets
+//  - DEC_FUSE bit 4 and GQA_SHARED never on the same visit; bit 4 stays on the sliding-window visits; switches off = the stock choice
+//  - the verify-window predicate (2..16 rows, global visits) is disjoint from the one-token predicate
+//  - resolve(): every DEC_FUSE bit survives, bit-exact flag, one line per rule, nothing for an all-off start
+// MIT License - Copyright (c) 2026 Strata contributors
+#include "ink_hip_combo.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+using namespace strata::inkling2::combo;
+namespace p1 = strata::inkling2::port1;
+
+namespace {
+int failed = 0;
+#define CHECK(expr)                                                                         \
+    do {                                                                                    \
+        if (!(expr)) {                                                                      \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr);            \
+            ++failed;                                                                       \
+        }                                                                                   \
+    } while (0)
+
+bool has(const Resolved& r, const char* needle) {
+    for (const auto& l : r.lines) if (l.find(needle) != std::string::npos) return true;
+    return false;
+}
+
+void test_decode_paths() {
+    const int Bs[] = {1, 2, 3, 4, 5, 8, 12, 16, 64};
+    const int splits[] = {4, 8, 16, 32};
+    long n = 0, gqa_n = 0, fused_n = 0;
+    for (unsigned fuse = 0; fuse <= p1::kFuseAll; ++fuse)
+        for (int gqa = 0; gqa < 2; ++gqa)
+            for (int geom = 0; geom < 2; ++geom)
+                for (int ds : splits)
+                    for (int swa = 0; swa < 2; ++swa)
+                        for (int B : Bs)
+                            for (int ex = 0; ex < 2; ++ex)
+                                for (int tk = 0; tk < 2; ++tk) {
+                                    ++n;
+                                    const DecAttn pth = decode_attn_path(gqa, geom, fuse, ds, swa, B, ex, tk, 128);
+                                    const bool g = gqa_decode_visit(gqa, swa, B, ex, geom);
+                                    CHECK((pth == DecAttn::GqaShared) == g);                          // GqaShared exactly where the predicate says
+                                    const bool f4 = fuse_attn_decode(fuse, g, ds, swa, B, tk, 128);
+                                    CHECK(!(g && f4));                                                 // bit 4 and GQA_SHARED never on one visit
+                                    if (pth == DecAttn::FusedSplit) { CHECK(!g); CHECK((fuse & p1::kFuseAttn) != 0); ++fused_n; }
+                                    if (g) { ++gqa_n; CHECK(gqa && !swa && B == 1 && !ex && geom); }
+                                    // sliding-window visits: GQA_SHARED changes nothing
+                                    if (swa) CHECK(pth == decode_attn_path(false, geom, fuse, ds, swa, B, ex, tk, 128));
+                                    // GQA_SHARED off: bit 4 off -> the stock choice (4 splits, or the DEC_SPLITS kernels on a global visit)
+                                    if (!gqa && (fuse & p1::kFuseAttn) == 0 && (B <= 4 || ex))
+                                        CHECK(pth == ((ds > 4 && !swa) ? DecAttn::SplitDyn : DecAttn::Split4));
+                                    // bit 4 + DEC_SPLITS>4: the DEC_SPLITS kernels win on global visits
+                                    if (!g && (fuse & p1::kFuseAttn) != 0 && ds > 4 && !swa && (B <= 4 || ex)) CHECK(pth == DecAttn::SplitDyn);
+                                    // a batch of 5+ rows without exact rows never takes the 4-split family
+                                    if (!g && B > 4 && !ex) CHECK(pth == DecAttn::Other);
+                                    // global visit, one token, GQA on, supported geometry: GQA_SHARED whatever DEC_FUSE says
+                                    if (gqa && geom && !swa && B == 1 && !ex) CHECK(pth == DecAttn::GqaShared);
+                                    // bit 4 on a supported sliding-window visit is taken (the saving of bit 4 is mostly there)
+                                    if ((fuse & p1::kFuseAttn) != 0 && swa && (B <= 4 || ex) && tk) CHECK(pth == DecAttn::FusedSplit);
+                                }
+    CHECK(n == 32L * 2 * 2 * 4 * 2 * 9 * 2 * 2);
+    CHECK(gqa_n > 0 && fused_n > 0);
+}
+
+void test_verify_predicate() {
+    for (int gqa = 0; gqa < 2; ++gqa)
+        for (int swa = 0; swa < 2; ++swa)
+            for (int ex = 0; ex < 2; ++ex)
+                for (int geom = 0; geom < 2; ++geom)
+                    for (int B = 1; B <= 20; ++B) {
+                        const bool v = gqa_verify_visit(gqa, swa, B, ex, geom);
+                        const bool d = gqa_decode_visit(gqa, swa, B, ex, geom);
+                        CHECK(!(v && d));                                           // one row -> decode kernel, 2..16 rows -> verify kernel
+                        CHECK(v == (gqa && !swa && !ex && geom && B >= 2 && B <= 16));
+                    }
+    CHECK(gqa_verify_visit(true, false, 2, false, true));
+    CHECK(gqa_verify_visit(true, false, 16, false, true));
+    CHECK(!gqa_verify_visit(true, false, 17, false, true));
+    CHECK(!gqa_verify_visit(true, false, 1, false, true));
+}
+
+void test_resolve() {
+    // all off: nothing changes, bit exact, no lines except the summary line
+    {
+        Switches s; const Resolved r = resolve(s);
+        CHECK(r.fuse == 0 && r.bit_exact && r.lines.size() == 1);
+    }
+    // every DEC_FUSE value alone: unchanged and bit exact
+    for (unsigned f = 0; f <= p1::kFuseAll; ++f) {
+        Switches s; s.fuse = f; const Resolved r = resolve(s);
+        CHECK(r.fuse == f && r.bit_exact);
+    }
+    // GQA_SHARED never clears a bit (bit 4 is excluded per visit, not globally); the rule line is there when bit 4 is on
+    for (unsigned f = 0; f <= p1::kFuseAll; ++f) {
+        Switches s; s.fuse = f; s.gqa = true; const Resolved r = resolve(s);
+        CHECK(r.fuse == f && !r.bit_exact);
+        CHECK(has(r, "bit 4 is not used there") == ((f & p1::kFuseAttn) != 0));
+    }
+    // the reordering switches flip bit_exact; DEC_FUSE does not
+    { Switches s; s.dec_splits = 8; CHECK(!resolve(s).bit_exact); }
+    { Switches s; s.fuse = 31; CHECK(resolve(s).bit_exact); }
+    // rule lines
+    { Switches s; s.gqa = true; s.dec_splits = 16; CHECK(has(resolve(s), "wins over STRATA_INK_DEC_SPLITS")); }
+    { Switches s; s.fuse = 4; s.dec_splits = 16; CHECK(has(resolve(s), "DEC_SPLITS>4 wins over STRATA_INK_DEC_FUSE bit 4")); }
+    // idempotent: resolving the resolved set changes nothing
+    for (unsigned f = 0; f <= p1::kFuseAll; ++f) {
+        Switches s; s.fuse = f; const Resolved r = resolve(s);
+        Switches s2 = s; s2.fuse = r.fuse; CHECK(resolve(s2).fuse == r.fuse);
+    }
+    // the best-guess set (fuse 31 + GQA): every bit stays, exact flag false
+    { Switches s; s.fuse = 31; s.gqa = true; const Resolved r = resolve(s); CHECK(r.fuse == 31 && !r.bit_exact); }
+}
+}  // namespace
+
+int main() {
+    CHECK(p1::kFuseAll == 31u);
+    test_decode_paths();
+    test_verify_predicate();
+    test_resolve();
+    if (failed != 0) { std::fprintf(stderr, "ink_hip_combo_test: %d failure(s)\n", failed); return 1; }
+    std::printf("ink_hip_combo_test ok\n");
+    return 0;
+}
