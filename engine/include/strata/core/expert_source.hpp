@@ -25,6 +25,7 @@
 #include "strata/core/pinned.hpp"
 #include "strata/core/exchange_storage.hpp"
 #include "strata/core/hit_hook.hpp"
+#include "strata/core/resident_dup.hpp"   // STRATA_RESIDENT_SPARE (the spare-slot pool)
 #include "strata/kernels/cpu/pool.hpp"
 #include "strata/program/lookahead_ctrl.hpp"   // STRATA_LOOKAHEAD_CTRL (MOD_PLAN.md section 6 (the BigMoeOnEdge switches, LEADS.md Part I))
 
@@ -937,6 +938,25 @@ public:
     }
     int64_t swaps_copied_back() const { return swaps_copied_back_.load(std::memory_order_relaxed); }
     int64_t swaps_no_copy_back() const { return swaps_no_copy_back_.load(std::memory_order_relaxed); }
+    // ---- STRATA_RESIDENT_SPARE (resident_dup.hpp, default off): spare slots at the end of the copy.  An unclean victim `out` is copied
+    // from its GPU slot straight into a spare slot (`spare_reserve` -> D2H -> `stage_spare`): `out` is read from there through the
+    // override table until the swap lands, `commit_*` then only assigns the slot (no exchange buffer, no host memcpy), and `in` keeps its
+    // own slot (it is clean from then on).  A slot taken is never given back; `spare_cancel` returns one that was never staged.
+    /// Spare slots planned at start (0: the switch is off, nothing fitted, or STRATA_EXCHANGE_ROTATE), their bytes, how many are still free.
+    int64_t resident_spare_slots() const { return spare_slots_; }
+    uint64_t resident_spare_bytes() const { return spare_bytes_; }
+    int64_t resident_spare_free() const { return spare_pool_.free_total(); }
+    /// A spare slot of `layer`'s blob size is free (the swap cost the placement rule judges: no commit memcpy when true).
+    bool spare_available(int64_t layer) const;
+    /// Takes a free spare slot of `layer`'s size and returns its host address (page-locked when the copy is), or null: none free, or no
+    /// compact copy, or STRATA_EXCHANGE_ROTATE.  The caller copies `out`'s bytes there, waits for the copy, then `stage_spare`s - or `spare_cancel`s.
+    uint8_t* spare_reserve(int64_t layer);
+    void spare_cancel(int64_t layer, uint8_t* spare);
+    /// Requires `has_resident(layer, in)`, `!has_resident(layer, out)` and `spare` (from spare_reserve) holding out's blob, copied and landed.
+    /// From now on `out` is read from `spare`; `commit_exchanges` / `commit_flip` assign the slot.  False: nothing staged (the slot is still reserved).
+    bool stage_spare(int64_t layer, int64_t in, int64_t out, uint8_t* spare);
+    void count_resident_spare(int64_t n) { swaps_spare_.fetch_add(n, std::memory_order_relaxed); }
+    int64_t swaps_spare() const { return swaps_spare_.load(std::memory_order_relaxed); }
 
     // ---- the resident RAM mode and the adaptive tier.  A swap puts `in` (held here) into a GPU slot and evicts
     // `out` (held only by that slot).  Before the slot is overwritten the caller copies it back into an exchange
@@ -1411,16 +1431,21 @@ private:
     int64_t dup_kept_ = 0;            ///< STRATA_RESIDENT_DUP: experts kept twice (GPU cache and RAM copy)
     uint64_t dup_bytes_ = 0;
     std::atomic<int64_t> swaps_copied_back_{0}, swaps_no_copy_back_{0};
+    ResidentSparePool spare_pool_;       ///< STRATA_RESIDENT_SPARE: the free spare slots (offsets into the copy)
+    int64_t spare_slots_ = 0;
+    uint64_t spare_bytes_ = 0;
+    std::atomic<int64_t> swaps_spare_{0};
     std::vector<std::vector<std::pair<int32_t, int32_t>>> stage_lend_regions_;  ///< a split: each stage's lend region
     bool budget_automatic_ = false;           ///< budget_is_automatic
     std::vector<const uint8_t*> override_;   ///< staged exchanges: an evicted expert read from its exchange buffer
-    struct Exchange { size_t in, out; int64_t q; uint64_t bytes; };
+    struct Exchange { size_t in, out; int64_t q; uint64_t bytes; uint64_t spare_at = ~uint64_t{0}; };   // spare_at != ~0: a spare swap (q = -1)
     std::vector<Exchange> staged_;
     std::atomic<ForesightSwap*> fs_swap_{nullptr};   ///< set_foresight_swap
     void fs_hold_staged(bool hold);
     /// STRATA_RESIDENT_COMMIT_THREADS (resident_commit.hpp): every staged exchange's bytes into `in`'s place in one batched pass on n threads;
     /// true = done (the callers then skip their own memcpy).  Off (the default) or nothing staged: false and nothing touched.
     bool batch_commit_copies();
+    std::vector<uint64_t> soft_spare_;        ///< soft_commit_exchanges: per `out` index, the spare slot it will take (~0: none)
     std::vector<size_t> soft_in_;             ///< soft_commit_exchanges: per `out` index, the `in` whose place it will take (SIZE_MAX: none)
     const uint8_t* xstage_dev_ = nullptr;     ///< the exchange buffers' device alias (soft_commit_exchanges)
     uint8_t* xstage_ = nullptr;               ///< exchange buffers, `xstage_cap_ x xstage_blob_`

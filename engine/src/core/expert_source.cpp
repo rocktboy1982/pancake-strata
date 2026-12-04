@@ -1722,6 +1722,10 @@ void FileExpertSource::close() {
     xstage_blob_ = 0;
     override_.clear();
     staged_.clear();
+    soft_spare_.clear();
+    spare_pool_.clear();
+    spare_slots_ = 0;
+    spare_bytes_ = 0;
     exchange_storage_.clear();
     exchanges_ = 0;
     file_reads_.store(0);
@@ -4565,6 +4569,50 @@ bool FileExpertSource::pin_cache_complement(
         }
     }
 
+    // STRATA_RESIDENT_SPARE (resident_dup.hpp, default off): journal phase 2.  Spare slots at the end of the copy, after the duplicates: a swap
+    // whose evicted expert has no slot copies it straight into one (D2H, no exchange buffer, no commit memcpy) and `in` keeps its own slot, so
+    // the clean set grows by one per such swap until the spare slots are used up.  The same spare-RAM rule as the duplicates: what is free
+    // after the copy AND the duplicates (`bytes` here includes them), less the reserve (4 GiB, at least the resident headroom;
+    // STRATA_RESIDENT_DUP_RESERVE_GIB is shared), read again here.  `auto` is at most 12 GiB.  Not with STRATA_EXCHANGE_ROTATE=1 (that mode
+    // moves buffer ownership instead).
+    std::vector<strata::core::ResidentSpareSlot> spare_plan;
+    uint64_t spare_taken = 0;
+    if (const strata::core::ResidentDupSpec sp = strata::core::parse_resident_spare(std::getenv("STRATA_RESIDENT_SPARE")); sp.on) {
+        const char* sw = std::getenv("STRATA_RESIDENT_SPARE");
+        const char* rot = std::getenv("STRATA_EXCHANGE_ROTATE");
+        uint64_t physical = 0, commit = std::numeric_limits<uint64_t>::max();
+        std::string sp_why;
+        const bool read_ok = available_memory_bytes(physical, &commit, &sp_why);
+#if defined(_WIN32)
+        const bool shared_segment = pin;
+#else
+        const bool shared_segment = false;
+#endif
+        if (rot != nullptr && std::strcmp(rot, "1") == 0) {
+            std::fprintf(stderr, "FileExpertSource: resident spare (STRATA_RESIDENT_SPARE=%s): none: STRATA_EXCHANGE_ROTATE=1 moves buffer ownership instead\n", sw);
+        } else if (!read_ok || shared_segment) {
+            std::fprintf(stderr, "FileExpertSource: resident spare (STRATA_RESIDENT_SPARE=%s): none: %s\n", sw,
+                         shared_segment ? "a page-locked copy on Windows is charged to the GPU's shared segment" : sp_why.c_str());
+        } else {
+            uint64_t reserve = strata::core::kResidentDupReserve;
+            if (const char* r = std::getenv("STRATA_RESIDENT_DUP_RESERVE_GIB"); r != nullptr && std::atof(r) >= 0.0)
+                reserve = (uint64_t) (std::atof(r) * 1073741824.0);
+            reserve = std::max<uint64_t>(reserve, headroom_bytes);
+            const uint64_t available = std::min(physical, commit);
+            const uint64_t cap = strata::core::resident_spare_cap_bytes(sp, available, bytes, reserve);
+            const uint64_t before = bytes;
+            spare_plan = strata::core::plan_resident_spare(bytes, layer_blob_bytes_, cap,
+                                                           sp.by_count ? sp.count : std::numeric_limits<uint64_t>::max(), spare_taken);
+            std::fprintf(stderr, "FileExpertSource: resident spare (STRATA_RESIDENT_SPARE=%s): %lld spare slots (%.2f GiB) allocated beside the "
+                                 "copy; it grows %.2f -> %.2f GiB (spare after the copy and duplicates %.2f GiB, reserve %.2f GiB, room "
+                                 "%.2f GiB); a swap whose evicted expert has no RAM slot copies it into one (no staging, no commit memcpy)%s\n",
+                         sw, (long long) spare_plan.size(), (double) spare_taken / 1073741824.0, (double) before / 1073741824.0,
+                         (double) bytes / 1073741824.0, (double) (available > before ? available - before : 0) / 1073741824.0,
+                         (double) reserve / 1073741824.0, (double) cap / 1073741824.0,
+                         spare_plan.empty() ? " (nothing fits: the copy is as without the switch)" : "");
+        }
+    }
+
     void* arena = nullptr;
     const uint8_t* host = nullptr;
     const uint8_t* device = nullptr;
@@ -5065,6 +5113,10 @@ bool FileExpertSource::pin_cache_complement(
     complement_lent_slots_ += stage_lent;   // and the split stages' regions: pairs the copy kept of them
     dup_kept_ = dup_kept;                   // STRATA_RESIDENT_DUP
     dup_bytes_ = dup_taken;
+    spare_pool_.clear();                    // STRATA_RESIDENT_SPARE: the slots planned above, all free
+    for (const auto& sl : spare_plan) spare_pool_.add(sl.bytes, sl.offset);
+    spare_slots_ = (int64_t) spare_plan.size();
+    spare_bytes_ = spare_taken;
     complement_ready_ = true;
     std::fprintf(stderr, "FileExpertSource: %s cache complement ready: resident %.2f GiB, pinned %.2f GiB in %.0f s%s%s\n",
                  complement_pinned_ ? "mapped pinned" : pin ? "locked resident" : "pageable resident",
@@ -5209,6 +5261,50 @@ bool FileExpertSource::stage_exchange(int64_t layer, int64_t in, int64_t out, in
     return true;
 }
 
+bool FileExpertSource::spare_available(int64_t layer) const {
+    if (spare_slots_ <= 0 || !complement_ready_ || layer < 0 || layer >= n_layers_) return false;
+    return spare_pool_.free_count(layer_blob_bytes_[(size_t) layer]) > 0;
+}
+
+uint8_t* FileExpertSource::spare_reserve(int64_t layer) {
+    if (spare_slots_ <= 0 || !complement_ready_ || complement_host_ == nullptr || exchange_storage_.active() || layer < 0 ||
+        layer >= n_layers_) return nullptr;
+    const uint64_t b = layer_blob_bytes_[(size_t) layer];
+    const uint64_t at = spare_pool_.reserve(b);
+    if (at == kNoComplement) return nullptr;
+    if (at > complement_bytes_ || b > complement_bytes_ - at) {   // cannot happen (the plan is inside the copy): never hand out a bad slot
+        std::fprintf(stderr, "FileExpertSource: resident spare slot out of bounds (offset %llu, %llu bytes); dropped\n",
+                     (unsigned long long) at, (unsigned long long) b);
+        return nullptr;
+    }
+    return (uint8_t*) complement_host_ + (size_t) at;
+}
+
+void FileExpertSource::spare_cancel(int64_t layer, uint8_t* spare) {
+    if (spare == nullptr || complement_host_ == nullptr || layer < 0 || layer >= n_layers_ || spare < complement_host_) return;
+    const uint64_t at = (uint64_t) (spare - complement_host_);
+    for (const Exchange& x : staged_)
+        if (x.spare_at == at) return;   // staged (published to the readers): never recycled
+    spare_pool_.release(layer_blob_bytes_[(size_t) layer], at);
+}
+
+bool FileExpertSource::stage_spare(int64_t layer, int64_t in, int64_t out, uint8_t* spare) {
+    if (spare == nullptr || complement_host_ == nullptr || exchange_storage_.active() || out < 0 || out >= n_expert_ ||
+        !has_resident(layer, in) || has_resident(layer, out) || spare < complement_host_) return false;
+    const uint64_t at = (uint64_t) (spare - complement_host_);
+    const uint64_t b = layer_blob_bytes_[(size_t) layer];
+    if (at > complement_bytes_ || b > complement_bytes_ - at) return false;
+    const size_t i_in = (size_t) layer * (size_t) n_expert_ + (size_t) in;
+    const size_t i_out = (size_t) layer * (size_t) n_expert_ + (size_t) out;
+    if (override_.empty()) override_.assign((size_t) blobs_, nullptr);
+    if (override_[i_out] != nullptr) return false;
+    for (const Exchange& x : staged_)
+        if (x.in == i_in || x.out == i_out || x.spare_at == at) return false;
+    override_[i_out] = spare;   // `out` is read from its spare slot from now on (the same bytes as its GPU slot, whose copy has landed)
+    staged_.push_back({i_in, i_out, -1, b, at});
+    return true;
+}
+
 bool FileExpertSource::soft_commit_exchanges() {
     if (staged_.empty()) return true;
     if (exchange_storage_.active() || !xstage_pinned_ || xstage_ == nullptr || !complement_pinned_ || complement_device_ == nullptr)
@@ -5219,7 +5315,11 @@ bool FileExpertSource::soft_commit_exchanges() {
         xstage_dev_ = (const uint8_t*) d;
     }
     if (soft_in_.empty()) soft_in_.assign((size_t) blobs_, SIZE_MAX);
-    for (const Exchange& x : staged_) soft_in_[x.out] = x.in;
+    if (soft_spare_.empty()) soft_spare_.assign((size_t) blobs_, kNoComplement);
+    for (const Exchange& x : staged_) {
+        if (x.spare_at != kNoComplement) soft_spare_[x.out] = x.spare_at;   // a spare swap: judged by its spare slot
+        else soft_in_[x.out] = x.in;
+    }
     return true;
 }
 
@@ -5241,6 +5341,7 @@ bool FileExpertSource::batch_commit_copies() {
     std::vector<strata::core::CommitCopy> copies;
     copies.reserve(staged_.size());
     for (const Exchange& x : staged_) {   // the serial loops' own test, per exchange
+        if (x.spare_at != kNoComplement) continue;   // a spare swap has nothing to copy: its bytes are in the slot already
         const uint8_t* src = override_.empty() ? nullptr : override_[x.out];
         const uint64_t at = complement_offsets_[x.in];
         if (src != nullptr && at != kNoComplement && at <= complement_bytes_ && x.bytes <= complement_bytes_ - at)
@@ -5259,10 +5360,21 @@ int64_t FileExpertSource::commit_exchanges() {
     int64_t n = 0;
     fs_hold_staged(true);   // #2134: both experts' bytes move (in's place takes out's bytes, out leaves its buffer)
     const bool batched = batch_commit_copies();   // STRATA_RESIDENT_COMMIT_THREADS: the bytes are in already
-    for (const Exchange& x : staged_)
+    for (const Exchange& x : staged_) {
         if (!soft_in_.empty()) soft_in_[x.out] = SIZE_MAX;
+        if (!soft_spare_.empty()) soft_spare_[x.out] = kNoComplement;
+    }
     for (const Exchange& x : staged_) {
         const uint8_t* src = override_[x.out];
+        if (x.spare_at != kNoComplement) {   // STRATA_RESIDENT_SPARE: ownership only; `in` keeps its slot, `out` takes the spare one
+            if (strata::core::assign_spare_slot(complement_offsets_, x.out, x.spare_at)) ++n;
+            else {   // `out` gained a slot while staged: impossible; keep the invariant (one expert per slot) and give the slot back
+                std::fprintf(stderr, "FileExpertSource: resident spare commit refused (out already has a slot)\n");
+                spare_pool_.release(x.bytes, x.spare_at);
+            }
+            override_[x.out] = nullptr;
+            continue;
+        }
         if (exchange_storage_.active()) {
             if (!exchange_storage_.commit(x.in, x.out, (size_t)x.q, src, (size_t)x.bytes)) {
                 // Admitting the GPU swap after a failed RAM ownership update would lose an expert.
@@ -5479,6 +5591,7 @@ void FileExpertSource::commit_copies() {
     if (exchange_storage_.active()) return;   // STRATA_EXCHANGE_ROTATE: ownership moves in commit_flip, nothing to copy
     if (batch_commit_copies()) return;        // STRATA_RESIDENT_COMMIT_THREADS
     for (const Exchange& x : staged_) {
+        if (x.spare_at != kNoComplement) continue;   // STRATA_RESIDENT_SPARE: no bytes to move
         const uint8_t* src = override_.empty() ? nullptr : override_[x.out];
         const uint64_t at = complement_offsets_[x.in];
         if (src != nullptr && at != kNoComplement && at <= complement_bytes_ && x.bytes <= complement_bytes_ - at &&
@@ -5492,6 +5605,16 @@ int64_t FileExpertSource::commit_flip() {
     fs_hold_staged(true);   // (already held by commit_copies; idempotent)
     for (const Exchange& x : staged_) {
         const uint8_t* src = override_[x.out];
+        if (x.spare_at != kNoComplement) {   // STRATA_RESIDENT_SPARE: as commit_exchanges
+            if (!soft_spare_.empty()) soft_spare_[x.out] = kNoComplement;
+            if (strata::core::assign_spare_slot(complement_offsets_, x.out, x.spare_at)) ++n;
+            else {
+                std::fprintf(stderr, "FileExpertSource: resident spare commit refused (out already has a slot)\n");
+                spare_pool_.release(x.bytes, x.spare_at);
+            }
+            override_[x.out] = nullptr;
+            continue;
+        }
         if (exchange_storage_.active()) {   // STRATA_EXCHANGE_ROTATE: the same ownership transfer as commit_exchanges
             if (!exchange_storage_.commit(x.in, x.out, (size_t) x.q, src, (size_t) x.bytes)) {
                 std::fprintf(stderr, "FileExpertSource: invalid exchange rotation commit; refusing corrupt residency\n");
@@ -5599,6 +5722,9 @@ bool FileExpertSource::pinned(int64_t layer, int64_t expert) const {
         layer >= n_layers_ || expert >= n_expert_) return false;
     const size_t index = (size_t) layer * (size_t) n_expert_ + (size_t) expert;
     if (exchange_storage_.active()) return exchange_storage_.resident(index).host != nullptr;
+    // soft_commit_exchanges: a spare swap's `out` is judged by its spare slot
+    if (!soft_spare_.empty() && soft_spare_[index] != kNoComplement)
+        return !complement_partial_ || soft_spare_[index] + layer_blob_bytes_[(size_t) layer] <= complement_pin_limit_;
     // soft_commit_exchanges: a staged `out` is judged by the place it will take (`in`'s), as after the commit
     const size_t at_index = !soft_in_.empty() && soft_in_[index] != SIZE_MAX ? soft_in_[index] : index;
     if (at_index >= complement_offsets_.size() || complement_offsets_[at_index] == kNoComplement) return false;
@@ -5611,6 +5737,8 @@ const uint8_t* FileExpertSource::device_alias(int64_t layer, int64_t expert) con
     if (!pinned(layer, expert) || complement_device_ == nullptr) return nullptr;
     const size_t index = (size_t) layer * (size_t) n_expert_ + (size_t) expert;
     if (exchange_storage_.active()) return exchange_storage_.resident(index).device;
+    if (!soft_spare_.empty() && soft_spare_[index] != kNoComplement)   // soft_commit_exchanges: a spare swap's out is read from its spare slot
+        return complement_device_ + (size_t) soft_spare_[index];
     if (!soft_in_.empty() && soft_in_[index] != SIZE_MAX)   // soft_commit_exchanges: out is read from its exchange buffer
         return override_.empty() || override_[index] == nullptr || xstage_dev_ == nullptr
                    ? nullptr : xstage_dev_ + (size_t) (override_[index] - xstage_);

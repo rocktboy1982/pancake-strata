@@ -794,36 +794,53 @@ template <class Swap, class Locate>
 bool resident_stage_swaps(strata::core::FileExpertSource& src, const std::vector<int32_t>& host_res,
                           int64_t n_expert, std::vector<Swap>& swaps, Locate locate) {
     if (!src.complement_ready() || swaps.empty()) return true;
-    struct Staged { int32_t layer, in, out; int64_t q; };
+    // `spare` != null: STRATA_RESIDENT_SPARE: the copy back goes straight into a spare slot of the RAM copy (no exchange buffer, `q` unused)
+    struct Staged { int32_t layer, in, out; int64_t q; uint8_t* spare; };
     std::vector<Staged> staged;
     std::vector<SwapHome> used;
     std::vector<Swap> kept;
     kept.reserve(swaps.size());
     int64_t no_copy_back = 0;   // STRATA_RESIDENT_DUP: `in` and `out` both held in RAM: one H2D copy, nothing copied back
+    int64_t n_exchange = 0;     // the exchange buffers taken (spare swaps take none)
+    int64_t n_spare = 0;
+    // a failure after slots were reserved: give back the ones not staged yet (the ones staged stay, as the exchanges do on this fatal path)
+    auto cancel_unstaged = [&](size_t from) {
+        for (size_t k = from; k < staged.size(); ++k)
+            if (staged[k].spare != nullptr) src.spare_cancel(staged[k].layer, staged[k].spare);
+    };
     for (const Swap& s : swaps) {
-        if (!src.has_resident(s.layer, s.in) || src.has_resident(s.layer, s.out)) {
-            if (src.has_resident(s.layer, s.in)) ++no_copy_back;
+        const bool in_has = src.has_resident(s.layer, s.in), out_has = src.has_resident(s.layer, s.out);
+        if (!in_has || out_has) {
+            if (in_has) ++no_copy_back;   // a clean victim: dropped, one H2D
             kept.push_back(s);
             continue;
         }
-        const int64_t q = (int64_t) staged.size();
-        if (q >= src.exchange_capacity()) continue;
+        uint8_t* spare = src.spare_reserve(s.layer);   // STRATA_RESIDENT_SPARE (null when off or none free)
+        if (spare == nullptr && n_exchange >= src.exchange_capacity()) continue;
         const int32_t slot = host_res[(size_t) s.layer * (size_t) n_expert + (size_t) s.out];
-        if (slot < 0) continue;
+        if (slot < 0) {
+            if (spare != nullptr) src.spare_cancel(s.layer, spare);
+            continue;
+        }
         const SwapHome home = locate(s.layer);
         const strata::core::OnDevice on(home.dev);
         nib::guard_raw(s.layer, "the adaptive tier's copy back (resident_stage_swaps)");
-        if (const cudaError_t e = cudaMemcpyAsync(src.exchange_buffer(q, s.layer), home.cache->device_slot(slot),
+        uint8_t* dst = spare != nullptr ? spare : src.exchange_buffer(n_exchange, s.layer);
+        if (const cudaError_t e = cudaMemcpyAsync(dst, home.cache->device_slot(slot),
                             (size_t) strata::kernels::cpu::expert_layout().blob_bytes(s.layer), cudaMemcpyDeviceToHost,
                             home.stream); e != cudaSuccess) {
             std::fprintf(stderr, "strata: copy back of layer %d slot %d (device %d) failed: %s\n", (int) s.layer,
                          (int) slot, home.dev, cudaGetErrorString(e));
+            if (spare != nullptr) src.spare_cancel(s.layer, spare);
+            cancel_unstaged(0);
             return false;
         }
         bool seen = false;
         for (const SwapHome& u : used) seen = seen || u.stream == home.stream;
         if (!seen) used.push_back(home);
-        staged.push_back({s.layer, s.in, s.out, q});
+        staged.push_back({s.layer, s.in, s.out, spare != nullptr ? -1 : n_exchange, spare});
+        if (spare != nullptr) ++n_spare;
+        else ++n_exchange;
         kept.push_back(s);
     }
     if (!staged.empty()) {
@@ -831,17 +848,24 @@ bool resident_stage_swaps(strata::core::FileExpertSource& src, const std::vector
             const strata::core::OnDevice on(u.dev);
             if (const cudaError_t e = cudaStreamSynchronize(u.stream); e != cudaSuccess) {
                 std::fprintf(stderr, "strata: copy back sync (device %d) failed: %s\n", u.dev, cudaGetErrorString(e));
+                cancel_unstaged(0);
                 return false;
             }
         }
-        for (const Staged& x : staged)
-            if (!src.stage_exchange(x.layer, x.in, x.out, x.q)) {
-                std::fprintf(stderr, "strata: stage_exchange refused layer %d in %d out %d\n", (int) x.layer,
-                             (int) x.in, (int) x.out);
+        for (size_t k = 0; k < staged.size(); ++k) {
+            const Staged& x = staged[k];
+            const bool ok = x.spare != nullptr ? src.stage_spare(x.layer, x.in, x.out, x.spare)
+                                               : src.stage_exchange(x.layer, x.in, x.out, x.q);
+            if (!ok) {
+                std::fprintf(stderr, "strata: %s refused layer %d in %d out %d\n", x.spare != nullptr ? "stage_spare" : "stage_exchange",
+                             (int) x.layer, (int) x.in, (int) x.out);
+                cancel_unstaged(k);
                 return false;
             }
+        }
     }
-    src.count_resident_swaps((int64_t) staged.size(), no_copy_back);
+    src.count_resident_swaps(n_exchange, no_copy_back);
+    src.count_resident_spare(n_spare);
     swaps.swap(kept);
     return true;
 }
@@ -16530,7 +16554,8 @@ int main(int argc, char** argv) {
             strata::program::place::apply(place_cfg, swaps, usage, g.n_expert,
                                           (1.0 - (double) o.adapt_decay) / (double) std::max(1, o.adapt_every),
                                           [&](int64_t l, int64_t out) { return !src.complement_ready() || src.has_resident(l, out); },
-                                          [&](int64_t l) { return (double) strata::kernels::cpu::expert_layout().blob_bytes(l); }, place_req);
+                                          [&](int64_t l) { return (double) strata::kernels::cpu::expert_layout().blob_bytes(l); }, place_req,
+                                          [&](int64_t l) { return src.complement_ready() && src.spare_available(l); });   // STRATA_RESIDENT_SPARE: an unclean victim then costs no commit memcpy
         };
         // STRATA_SWAP_BUDGET_RESIDENCY (LEADS.md Part S row S8, default off): 64 swaps a round until most of the routing mass is resident, then 16
         strata::program::ResidencyBudget rbud = strata::program::ResidencyBudget::from_env(o.adapt_swaps, g.n_layers * g.n_expert_used);
@@ -16941,7 +16966,7 @@ int main(int argc, char** argv) {
         // read the expert cache - so a slot whose expert was marked non-resident here may be overwritten right away;
         // and the job thread never touches host_res or drive.d.usage (it works on the snapshots a_usage / a_res).
         // Anything that gives a slot to something else (kvg_ensure's quiesce, a prompt's lend) calls adapt_quiesce first.
-        struct ASwap { int32_t layer, in, out, slot; int home; int64_t j; bool exchange; const uint8_t* from; };
+        struct ASwap { int32_t layer, in, out, slot; int home; int64_t j; bool exchange; const uint8_t* from; uint8_t* spare = nullptr; };   // spare: STRATA_RESIDENT_SPARE, the slot of the copy `out` is copied into
         struct AHome { strata::core::ExpertCache* cache; cudaStream_t stream; cudaEvent_t ev; int dev; bool used; };
         enum class AState { Idle, Pick, CopyBack, SwapIn, RamFence, Commit };
         AState astate = AState::Idle;
@@ -17044,8 +17069,10 @@ int main(int argc, char** argv) {
                 // an exchange (as resident_stage_swaps): `in` from the RAM copy, `out` held by its slot alone takes its
                 // place there; otherwise `out` is in the copy already (the lend region) or `in` is not (a RAM budget)
                 const bool x = !a_arena && src.has_resident(c.layer, c.in) && !src.has_resident(c.layer, c.out);
+                // STRATA_RESIDENT_SPARE: the copy back goes into a spare slot of the copy when one is free (no exchange buffer, no commit memcpy)
+                uint8_t* spare = x ? src.spare_reserve(c.layer) : nullptr;
                 aswaps.push_back({c.layer, c.in, c.out, slot, multi_gpu ? stage_of(c.layer) : 0, (int64_t) aswaps.size(), x,
-                                  nullptr});
+                                  nullptr, spare});
             }
         };
         auto a_back = [&](int hi) {   // step 1's copies back (D2H) from home hi's cache, then its event
@@ -17056,7 +17083,7 @@ int main(int argc, char** argv) {
                 for (const ASwap& w : aswaps) {
                     if (w.home != hi || !w.exchange) continue;
                     nib::guard_raw(w.layer, "the async adaptive tier's copy back (a_back)");
-                    if (const cudaError_t e = cudaMemcpyAsync(src.exchange_buffer(w.j, w.layer), h.cache->device_slot(w.slot),
+                    if (const cudaError_t e = cudaMemcpyAsync(w.spare != nullptr ? w.spare : src.exchange_buffer(w.j, w.layer), h.cache->device_slot(w.slot),
                                                               (size_t) strata::kernels::cpu::expert_layout().blob_bytes(w.layer),
                                                               cudaMemcpyDeviceToHost, h.stream); e != cudaSuccess) {
                         std::fprintf(stderr, "strata serve: adaptive tier: copy back of layer %d slot %d (CUDA%d) failed: %s\n",
@@ -17225,12 +17252,19 @@ int main(int argc, char** argv) {
                     for (size_t i = 0; i < aswaps.size(); ++i) {
                         const ASwap w = aswaps[i];
                         const size_t out = (size_t) w.layer * g.n_expert + w.out;
-                        if (host_res[out] != w.slot) continue;   // the table moved since the snapshot: not this one
-                        if (w.exchange && !src.stage_exchange(w.layer, w.in, w.out, w.j)) {
-                            std::fprintf(stderr, "strata serve: adaptive tier: stage_exchange refused layer %d in %d out %d\n",
-                                         (int) w.layer, (int) w.in, (int) w.out);
+                        if (host_res[out] != w.slot) {   // the table moved since the snapshot: not this one
+                            if (w.spare != nullptr) src.spare_cancel(w.layer, w.spare);   // never published: the slot is free again
+                            continue;
+                        }
+                        if (w.exchange && !(w.spare != nullptr ? src.stage_spare(w.layer, w.in, w.out, w.spare)
+                                                               : src.stage_exchange(w.layer, w.in, w.out, w.j))) {
+                            std::fprintf(stderr, "strata serve: adaptive tier: %s refused layer %d in %d out %d\n",
+                                         w.spare != nullptr ? "stage_spare" : "stage_exchange", (int) w.layer, (int) w.in, (int) w.out);
                             return false;
                         }
+                        if (w.spare != nullptr) src.count_resident_spare(1);                       // the stats lines' S, C and D
+                        else if (w.exchange) src.count_resident_swaps(1, 0);
+                        else if (src.has_resident(w.layer, w.in)) src.count_resident_swaps(0, 1);
                         host_res[out] = strata::core::kNotResident;   // the CPU computes it from the next window on
                         srcp->prefetch(w.layer, w.out);
                         aswaps[k++] = w;
@@ -26454,6 +26488,12 @@ int main(int argc, char** argv) {
                                      "%lld copied back\n", (long long) src.resident_dup_kept(),
                              (double) src.resident_dup_bytes() / 1073741824.0, (long long) src.swaps_no_copy_back(),
                              (long long) src.swaps_copied_back());
+            if (src.complement_ready() && src.resident_spare_slots() > 0)   // STRATA_RESIDENT_SPARE, cumulative
+                std::fprintf(stderr, "strata serve: resident spare: %lld spare slots (%.2f GiB); %lld swaps took a spare slot (no staging), "
+                                     "%lld copied back through the exchange buffer, %lld drops of clean victims; %lld spare slots still free\n",
+                             (long long) src.resident_spare_slots(), (double) src.resident_spare_bytes() / 1073741824.0,
+                             (long long) src.swaps_spare(), (long long) src.swaps_copied_back(), (long long) src.swaps_no_copy_back(),
+                             (long long) src.resident_spare_free());
             if (ram_adapt2.on)   // 149-prefetch: the staged promotions, cumulative
                 std::fprintf(stderr, "strata serve: resident RAM (STRATA_RAM_ADAPT2): %lld promotions read on the I/O thread, "
                                      "%lld installed, %lld skipped at the install (%lld of them: the GPU tier took one of the pair)\n",
@@ -28055,6 +28095,11 @@ int main(int argc, char** argv) {
             std::printf("%-24s %lld GPU-cached experts (%.2f GiB) also in RAM: %lld swaps with no copy back, %lld copied back\n",
                         "resident dup", (long long) src.resident_dup_kept(), (double) src.resident_dup_bytes() / 1073741824.0,
                         (long long) src.swaps_no_copy_back(), (long long) src.swaps_copied_back());
+        if (src.complement_ready() && src.resident_spare_slots() > 0)   // STRATA_RESIDENT_SPARE
+            std::printf("%-24s %lld spare slots (%.2f GiB); %lld swaps took a spare slot (no staging), %lld copied back through the exchange "
+                        "buffer, %lld drops of clean victims; %lld spare slots still free\n", "resident spare", (long long) src.resident_spare_slots(),
+                        (double) src.resident_spare_bytes() / 1073741824.0, (long long) src.swaps_spare(), (long long) src.swaps_copied_back(),
+                        (long long) src.swaps_no_copy_back(), (long long) src.resident_spare_free());
         if (srcp == &src) {  // CS-T: the RAM and file tiers (the GPU cache's share is the hit rate above)
             const double fms = src.file_ms() - fms0, fmb = (double) (src.file_blob_bytes() - fbytes0) / 1e6;
             std::printf("%-24s decode: RAM %lld blobs, files %lld blobs, %.1f MB read from the files (%.2f MB/round, "
