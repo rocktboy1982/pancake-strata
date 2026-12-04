@@ -45,7 +45,7 @@ STRATA_ENV("STRATA_VERIFY_DEFER_CPU", Key, "CPU rows deferred a window: lossy")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_BELOW", Key, "deferral threshold")
 STRATA_ENV("STRATA_VERIFY_DEFER_CPU_TOP", Key, "deferral top-k")
 
-// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (108) ----
+// ---- KeyIfSet: changes what a state holds; part of the key only when set (an empty value counts as set: several are read by presence alone), so a run without it keeps its key (109) ----
 STRATA_ENV("STRATA_AMD_COMMUNITY_TUNING", KeyIfSet, "makes SELECT_SIMT=2 the default on gfx103x (other summation order, KL 0.0256) and loads community GEMM tables")
 STRATA_ENV("STRATA_POOL_MICRO_Q2FMA2", KeyIfSet, "B110: one-token Q2_0 CPU row with two accumulator chains; reassociated sum, rounding class (pool_micro_parity_test)")
 STRATA_ENV("STRATA_POOL_MICRO_SWIGLU", KeyIfSet, "B110: 8-lane exp in the one-token IQ gate/up SwiGLU; exp within a few ulp of std::exp (pool_micro_parity_test)")
@@ -63,6 +63,7 @@ STRATA_ENV("STRATA_BFLA_KMAX", KeyIfSet, "sparse selection knob")
 STRATA_ENV("STRATA_BFLA_SINK", KeyIfSet, "sparse selection knob")
 STRATA_ENV("STRATA_BFLA_LOCAL", KeyIfSet, "sparse selection knob")
 STRATA_ENV("STRATA_BFLA_TAIL", KeyIfSet, "sparse selection knob")
+STRATA_ENV("STRATA_RDNA_Q3K", KeyIfSet, "Q3_K wave32 GEMV (Q2_0 pack dense): another summation order than the generic kernel")
 STRATA_ENV("STRATA_TEAL", KeyIfSet, "TEAL threshold on the shared expert's SwiGLU product (lossy)")
 STRATA_ENV("STRATA_TEAL_UNION", KeyIfSet, "BlockFFN union mask over the window's rows (lossy)")
 STRATA_ENV("STRATA_DOWN_T", KeyIfSet, "FP16 transposed shared-expert down, unquantized activation (not bitwise the MMVQ)")

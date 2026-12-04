@@ -66770,6 +66770,39 @@
    "exactness_evidence": "register note: value 3 emulates the generic four-warp sums, bitwise the exact layout (rdna_wave_parity), other values off; measured on gfx1100 only"
   },
   {
+   "name": "STRATA_RDNA_Q3K",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 423,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": null,
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "kernels/hip-rdna",
+   "note": "Q2_0 pack program (branch q20-audit): the wave32 K-quant GEMV of rdna_mmvq.cu for Q3_K, the dense type of the Q2_0 pack (generic four-warp kernel otherwise); 1 = on, not bitwise the generic kernel (summation order, last bits), needs the RDNA fast-decode gate (STRATA_HIP_FAST_DEC, the gfx11 default); weight decode host-tested against dequant_row (rdna_q3k_decode_test), GPU parity row Q3_K in rdna_mmvq_parity; not run on a GPU",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_RDNA_Q6K",
    "backends": [
     "cuda-hip"

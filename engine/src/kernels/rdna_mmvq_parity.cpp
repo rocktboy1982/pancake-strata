@@ -75,6 +75,7 @@ constexpr Fmt kFmts[] = {
     {14, "Q6_K", 256, 210, {208, -1}, 1},
     {23, "IQ4_XS", 256, 136, {0, -1}, 1},
     {21, "IQ3_S", 256, 110, {0, -1}, 1},
+    {11, "Q3_K", 256, 110, {108, -1}, 1},   // the Q2_0 pack's dense type; the kernel is behind STRATA_RDNA_Q3K=1 (set in main)
     {8, "Q8_0", 32, 34, {0, -1}, 8},   // the WMMA verify GEMV (rdna_q80_wmma_mmvq)
 };
 struct Shape { int n_in, n_out; };
@@ -183,6 +184,7 @@ int main(int argc, char** argv) {
     const bool native_mode = argc > 1 && std::strcmp(argv[1], "--native") == 0;
     unsetenv("STRATA_RDNA_KQ_ALL");   // rdna_kq_mmvq2 reads it on every call: Q4_K / Q5_K from 4 columns
     unsetenv("STRATA_RDNA_Q80_WMMA");
+    setenv("STRATA_RDNA_Q3K", "1", 1);   // the Q3_K row below tests the RDNA kernel (default off in the engine)
     k::native_mmvq_set_rdna_wave(0);   // the generic side is the generic kernels (STRATA_RDNA_MMVQ_WAVE=3 is bitwise them anyway)
     int ndev = 0;
     if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) {
