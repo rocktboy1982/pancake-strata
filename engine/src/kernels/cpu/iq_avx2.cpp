@@ -583,6 +583,83 @@ void iq256_gu_rows_v(int variant, int type, const uint8_t* blob, size_t gu_row, 
     else plain::gu_type<false>(type, nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo);
 }
 
+int iq3s_mr_mode() noexcept {
+    static const int m = [] {
+        const char* v = std::getenv("STRATA_CPU_IQ3S_MULTIROW");
+        if (v == nullptr || v[0] == '\0' || v[1] != '\0') return 0;
+        return v[0] == '1' ? 1 : v[0] == '2' ? 2 : 0;
+    }();
+    return m;
+}
+
+bool iq3s_mr_supported(int type) noexcept { return type == 18 || type == 21; }
+
+namespace {
+struct MrStats {
+    std::atomic<uint64_t> calls[9], blocks{0}, token_blocks{0}, u8_calls{0}, ggml_calls{0};
+    MrStats() { for (auto& c : calls) c.store(0); }
+};
+MrStats& mr_stats() { static MrStats s; return s; }
+}  // namespace
+
+void iq3s_mr_gu_rows_v(int variant, int u8_mode, bool ggml_order, int type, const uint8_t* blob, size_t gu_row, size_t up_off, int n,
+                       const void* const* act, int nt, float* const* ff, int r0, int r1) {
+    if (nt < 1 || nt > 8 || r1 <= r0 || !iq3s_mr_supported(type)) return;
+    const bool g = (variant & kIq256Gather) != 0;
+    const bool go = ggml_order && nt == 1;
+#if STRATA_AVXVNNI
+    if (variant & kIq256Vnni) {
+        if (go) { if (g) vnni::mr_gu_type<true, true>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); else vnni::mr_gu_type<false, true>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); }
+        else { if (g) vnni::mr_gu_type<true, false>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); else vnni::mr_gu_type<false, false>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); }
+    } else
+#endif
+    {
+        if (go) { if (g) plain::mr_gu_type<true, true>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); else plain::mr_gu_type<false, true>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); }
+        else { if (g) plain::mr_gu_type<true, false>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); else plain::mr_gu_type<false, false>(type, nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1); }
+    }
+    MrStats& st = mr_stats();
+    const uint64_t blocks = (uint64_t) (r1 - r0) * 2u * (uint64_t) (n / 256);
+    st.calls[nt].fetch_add(1, std::memory_order_relaxed);
+    st.blocks.fetch_add(blocks, std::memory_order_relaxed);
+    st.token_blocks.fetch_add(blocks * (uint64_t) nt, std::memory_order_relaxed);
+    if (!go && (u8_mode < 0 ? nt >= 3 : u8_mode != 0)) st.u8_calls.fetch_add(1, std::memory_order_relaxed);
+    if (go) st.ggml_calls.fetch_add(1, std::memory_order_relaxed);
+}
+
+void iq3s_mr_gu_rows(bool ggml_order, int type, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, int nt,
+                     float* const* ff, int r0, int r1) {
+    iq3s_mr_gu_rows_v(iq256_variant(), -1, ggml_order, type, blob, gu_row, up_off, n, act, nt, ff, r0, r1);
+}
+
+Iq3sMrCounters iq3s_mr_counters() noexcept {
+    MrStats& st = mr_stats();
+    Iq3sMrCounters c;
+    for (int t = 0; t < 9; ++t) c.calls[t] = st.calls[t].load(std::memory_order_relaxed);
+    c.blocks = st.blocks.load(std::memory_order_relaxed);
+    c.token_blocks = st.token_blocks.load(std::memory_order_relaxed);
+    c.u8_calls = st.u8_calls.load(std::memory_order_relaxed);
+    c.ggml_calls = st.ggml_calls.load(std::memory_order_relaxed);
+    return c;
+}
+
+int iq3s_mr_line(char* buf, size_t cap, const Iq3sMrCounters& from) noexcept {
+    const Iq3sMrCounters now = iq3s_mr_counters();
+    uint64_t calls = 0;
+    for (int t = 1; t < 9; ++t) calls += now.calls[t] - from.calls[t];
+    if (calls == 0) { if (cap > 0) buf[0] = '\0'; return 0; }
+    const uint64_t b = now.blocks - from.blocks, tb = now.token_blocks - from.token_blocks;
+    return std::snprintf(buf, cap,
+                         "STRATA_CPU_IQ3S_MULTIROW=%d: this request: %llu range calls (tokens per call 1:%llu 2:%llu 3:%llu 4:%llu 5:%llu 6:%llu 7+:%llu; u8 form %llu, ggml order %llu), "
+                         "%llu blocks decoded, %llu token-blocks served (%.2f tokens per decode)",
+                         iq3s_mr_mode(), (unsigned long long) calls, (unsigned long long) (now.calls[1] - from.calls[1]),
+                         (unsigned long long) (now.calls[2] - from.calls[2]), (unsigned long long) (now.calls[3] - from.calls[3]),
+                         (unsigned long long) (now.calls[4] - from.calls[4]), (unsigned long long) (now.calls[5] - from.calls[5]),
+                         (unsigned long long) (now.calls[6] - from.calls[6]),
+                         (unsigned long long) (now.calls[7] - from.calls[7] + now.calls[8] - from.calls[8]),
+                         (unsigned long long) (now.u8_calls - from.u8_calls), (unsigned long long) (now.ggml_calls - from.ggml_calls),
+                         (unsigned long long) b, (unsigned long long) tb, b ? (double) tb / (double) b : 0.0);
+}
+
 void iq256_rows_v(int variant, int type, const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,
                   float* const* out, int r0, int r1) {
     const bool g = (variant & kIq256Gather) != 0;

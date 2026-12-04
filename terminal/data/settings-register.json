@@ -6522,6 +6522,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_CPU_IQ3S_MULTIROW",
+   "backends": [
+    "cpu"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cpu/iq_avx2.cpp",
+     "line": 588,
+     "backend": "cpu",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-03",
+   "since": "",
+   "last_commit": "",
+   "last_date": "2026-12-03",
+   "status": "opt-in",
+   "owner": "kernels/cpu",
+   "note": "off unless 1 or 2 (code lead D, IQ3_S): the CPU pool's IQ3_S and IQ3_XXS gate/up rows on a CPU without AVX-512 (AVX2) decode each 256-value block once into a scratch and apply it to every token of the verify window (the u8 form from 3 tokens); bitwise equal to the rows the multi-token kernel gives today (iq3s_mr_parity, cpu_dispatch_dump). 1: the groups of 2 or more tokens only; 2: also a lone token, in ggml's float order, where ggml-cpu's AVX2 dot is the exact one (the STRATA_CPU_IQ_ALL_EXACT1 guard). Startup line 'STRATA_CPU_IQ3S_MULTIROW=N: ...' and one counter line per request (range calls by token count, blocks decoded, token-blocks served). [engine/src/kernels/cpu/iq_avx2.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_CPU_IQ_ALL_EXACT1",
    "backends": [
     "cpu"

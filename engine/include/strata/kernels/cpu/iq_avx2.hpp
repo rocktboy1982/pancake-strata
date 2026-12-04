@@ -19,6 +19,28 @@ void iq256_gu_rows_exact_one(int ggml_type, const uint8_t* blob, size_t gu_row, 
 /// ff[t][r] = silu(gate_r . a[t]) * (up_r . a[t]), rows [r0, r1); gate rows at blob, up rows at blob + up_off.
 void iq256_gu_rows(int ggml_type, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act,
                    int nt, float* const* ff, int r0, int r1);
+/// STRATA_CPU_IQ3S_MULTIROW (default off; iq_avx2_rows.inl, mr_*): the IQ3_S (21) and IQ3_XXS (18) gate/up rows of 1..8 tokens with every block
+/// decoded once into a scratch and applied to all the tokens (u8 weights x u8 activations from 3 tokens on).  Bit for bit the rows of iq256_gu_rows
+/// (mode 1: groups of tokens, the engine's #152 rule decides which) and, for ONE token with ggml_order, of iq256_gu_rows_exact_one (mode 2: where
+/// ggml-cpu's AVX2 dot is that one).  The caller checks AVX2 support.
+/// 0 = off, 1 = the kernel for the groups the multi-token rows serve today, 2 = also for one token where ggml's AVX2 dot would run.
+int iq3s_mr_mode() noexcept;
+bool iq3s_mr_supported(int ggml_type) noexcept;
+/// u8_mode: -1 = the default rule (the u8 form from 3 tokens), 0 = the sign form, 1 = the u8 form (tests and benches).  nt in 1..8.
+void iq3s_mr_gu_rows_v(int variant, int u8_mode, bool ggml_order, int ggml_type, const uint8_t* blob, size_t gu_row, size_t up_off, int n,
+                       const void* const* act, int nt, float* const* ff, int r0, int r1);
+void iq3s_mr_gu_rows(bool ggml_order, int ggml_type, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act,
+                     int nt, float* const* ff, int r0, int r1);
+/// What the kernel did since the process began: calls (range calls) by token count 1..8, blocks decoded, token-blocks applied (blocks x tokens),
+/// calls that took the u8 form, calls in ggml's order.  The serve loop prints the difference over a request.
+struct Iq3sMrCounters {
+    uint64_t calls[9] = {};
+    uint64_t blocks = 0, token_blocks = 0, u8_calls = 0, ggml_calls = 0;
+};
+Iq3sMrCounters iq3s_mr_counters() noexcept;
+/// "STRATA_CPU_IQ3S_MULTIROW=1: this request: ..." for the work since `from`, or "" when the kernel did nothing.
+int iq3s_mr_line(char* buf, size_t cap, const Iq3sMrCounters& from) noexcept;
+
 /// out[t][r] = w_r . a[t], rows [r0, r1).
 void iq256_rows(int ggml_type, const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,
                 float* const* out, int r0, int r1);
