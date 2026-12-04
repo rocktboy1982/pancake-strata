@@ -1,0 +1,259 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "UPSTREAM-0.2.24 FLAG TUNING on our port build (owner order 2026-12-02: look at the other flags that came from 0.2.24 Strata, tune the build with them, and observe whether several flags together bring performance). Build: port/v0224 (build-p24), every arm the same exe, arms differ only in env. DESIGN: the reference is `stack` (the tuned daily stack: ECAP 0 / MIN_ROWS 5 + SWAPS_AUTO + PROMPT_TAIL W64 + KMISS 2,4 + --adapt-every 1 --adapt-swaps 32, DECODE_TIMING on); every candidate arm is stack + ONE flag (measured alone on top of the stack); stack-ple-gu is the pair of the two most plausible exact flags; all-compatible is stack + every compatible candidate at once (PLE_COMPACT + PLE_COPY_STREAM + GU_SWIGLU + B6_MMVQ_ROWS + SPEC_FIXED; the DETERMINISTIC arm is left out of it because it forces SPEC_FIXED=1 and --pcie-frac 1 and cannot be combined with the lossy ECAP/adaptive stack without changing its meaning). Synergy reading: all-compatible against the best single and against the sum of the singles; stack-ple-gu against its two singles. base = port with only DECODE_TIMING (upstream default path), base-late and stack-late are the drift arms (judge fast-regime rows only; drift_check on). HONEST PRIOR (inventory 2026-12-02): the 179 setting names new in v0.2.24 are 120 Hy4-Flash, 44 Inkling (R9700 / CUDA), 4 multi-GPU peer, 5 Metal, 2 MLA, and only ONE that reaches this box: STRATA_DETERMINISTIC (stack-det; expected NEGATIVE: it sets --pcie-frac 1 and every pcie-frac > 0 lost 10-30% decode here, T-197 / T-268, and drops the prompt CPU share). The other four candidates are older switches that v0.2.24 ships (docs / nv_defaults.cpp sets them on NVIDIA cards, gfx11 does not) and the ledger never screened on gfx1100; each is MAYBE and may be inert on HIP (GU_SWIGLU returns false by default under HIP, B6 needs a B6X format, PLE_COMPACT falls back silently when the PLE table cannot give raw IQ4_NL rows). EXACTNESS per arm: stack = LOSSY (ECAP changes the output); ple / gu / b6 are documented BITWISE (exact on top of the stack's own lossy state); specfixed changes the verify window sizes (output can differ in the last bits, treat as LOSSY class); det changes where experts run (own numerics, LOSSY vs the default). Any lossy or unverified member needs the quality gates (GATES-DEV) before it can enter any default; an exact flag still needs a speed win above the 0.2% cut on two clean runs. PROOF: only the stack members and DETERMINISTIC print a start-up line; the four old flags print NONE, so for them 'inert' is judged by effect: an exact flag whose arm equals stack within drift is inert or no-gain, and the DECODE_TIMING sections of the arm and of stack are the second evidence. Cases: short, edit, longdec32k, longdec64k (decode on a long context), long3k and long64k (prompt side: cold prefill tok/s is the p value of the long cases, prefill:true; PLE_COMPACT / PLE_COPY_STREAM / DETERMINISTIC's CPU-share-off act on prompts). COST: 12 arms x about 8-9 min (start 3-4 min + short/edit about 1 min + the long cases about 4 min; the long64k adds about 1 min) = about 1.7-1.9 h, over 2 h with slow-disk retries: if the box is behind schedule drop base-late first, then stack-det. NOT RUN (written 2026-12-02 by the PC session).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "longdec64k",
+  "long3k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "stack-ple": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "stack-gu": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "stack-b6": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "stack-specfixed": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "stack-det": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata: deterministic mode ON \\(--deterministic / STRATA_DETERMINISTIC=1\\)"
+  ],
+  "stack-ple-gu": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "all-compatible": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "stack-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-ple": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PLE_COMPACT": "1",
+    "STRATA_PLE_COPY_STREAM": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-gu": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GU_SWIGLU": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-b6": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_B6_MMVQ_ROWS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-specfixed": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_SPEC_FIXED": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-det": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DETERMINISTIC": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-ple-gu": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PLE_COMPACT": "1",
+    "STRATA_PLE_COPY_STREAM": "1",
+    "STRATA_GU_SWIGLU": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "all-compatible": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PLE_COMPACT": "1",
+    "STRATA_PLE_COPY_STREAM": "1",
+    "STRATA_GU_SWIGLU": "1",
+    "STRATA_B6_MMVQ_ROWS": "1",
+    "STRATA_SPEC_FIXED": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "stop": [
+  "a stack arm whose proof line count is 0 is INERT for that stack member; stack-det without the 'deterministic mode ON' line did not run det",
+  "ple / gu / b6 have no start-up line: equal to stack within drift on every case = inert or no-gain, do not read it as a result",
+  "stack below base on any case: the stack regressed, stop and read before anything else",
+  "stack-det decode below stack by more than 10% on short and edit: expected (pcie-frac 1), record it and do not run its prompt cases again",
+  "any arm that fails to start twice: drop it from the run and list it, do not let it hold the queue",
+  "all-compatible above stack: not a result until each exact member is above the 0.2% cut alone on two clean runs; SPEC_FIXED is lossy-class and needs the quality gates before any default"
+ ]
+}
