@@ -13,6 +13,9 @@
 //   attention of a verify window (forward_tree_verify): GQA_SHARED for 2..16 rows on global visits, else the shipped kernels (DEC_FUSE never touches it).
 //   DEC_FUSE bit 2 needs the FP16 KV layout (the fused kernel has no FP8 store): KV_INT8 forces the FP8 layout, so bit 2 is cleared at start.
 //   VERIFY_ECAP acts in forward_tree_verify only; DEC_FUSE and ROUTE_TRACE act in forward_batch_chunk only: no overlap.
+//   ink-fast: STRATA_INK_GFX11_FAST=1 is the five bits of STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (port1::kFastAll); the bundle takes the
+//   Strix Halo state of the engine, which refuses GQA_SHARED / KV_INT8 / VERIFY_ECAP (their proof lines vanish).  The sub-switches alone leave those three allowed.
+//   Every active fast bit prints its exactness class on the 'combination:' lines; the result is bit-exact only with FLUSH alone.
 //   ROUTE_TRACE reads tk_i after the router (fused or not), before the MoE: the final top-8 for every DEC_FUSE router bit; not the tree verify.
 // MIT License - Copyright (c) 2026 Strata contributors
 #pragma once
@@ -26,6 +29,18 @@
 namespace strata::inkling2::combo {
 
 namespace p1 = strata::inkling2::port1;
+
+// one line of text per fast bit: what it changes (the startup line and the box scripts quote it)
+inline const char* fast_bit_what(unsigned bit) noexcept {
+    switch (bit) {
+        case p1::kFastChunk: return "prefill chunk of STRATA_INK_GFX11_CHUNK rows (default 2048) and the dispatch-guard cap set to it; the shipped kernels, bigger batches";
+        case p1::kFastAttnSwa: return "sliding-window visits of a contiguous single-slot prefill batch of >= 64 rows: fp16 WMMA flash kernel, fused norm-clip, fixed SWA ring (window + 64) with tail store";
+        case p1::kFastAttnGlobal: return "global visits of the same batches: the same fp16 WMMA flash kernel";
+        case p1::kFastLoopCtrl: return "the 3 attention loop controllers + post-norm in one launch for batches of <= 16 rows (decode step, verify window)";
+        case p1::kFastFlush: return "the periodic stream flush of a prefill batch is an event record + query, not a synchronise";
+        default: return "";
+    }
+}
 
 inline bool gqa_decode_visit(bool gqa, bool is_swa, int B, bool exact_rows, bool geom_ok) noexcept {
     return gqa && !is_swa && B == 1 && !exact_rows && geom_ok;
@@ -58,6 +73,8 @@ struct Switches {
     bool trace = false;
     bool q8_trunk = false;   // STRATA_INK_Q8_TRUNK requested (ink-q8; LOSSY; the device gate may still refuse it)
     bool q8_unembed = false; // STRATA_INK_Q8_UNEMBED requested (ink-q8; LOSSY; a file whose unembedding is already <= 8 bit is left alone)
+    unsigned fast = 0;       // port1::kFast* bits that are on (STRATA_INK_FAST_<NAME>, or all five for STRATA_INK_GFX11_FAST=1)
+    bool fast_bundle = false;// ... because STRATA_INK_GFX11_FAST=1 was written
 };
 struct Resolved {
     unsigned fuse = 0;                 // the bit set that stays active
@@ -91,8 +108,22 @@ inline Resolved resolve(const Switches& s) {
     if (s.q8_trunk || s.q8_unembed)
         r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK / STRATA_INK_Q8_UNEMBED (LOSSY weight quantisation; Q8_TRUNK=" + std::string(s.q8_trunk ? "1" : "0") + ", Q8_UNEMBED=" + std::string(s.q8_unembed ? "1" : "0") +
                           "): the output changes slightly; verify windows use the same Q8 weights as one-token steps (row-independent kernels)");
-    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed);
-    r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits, if any)" : "NO (a lossy or reordering switch is on: compare by greedy agreement, not by hash)"));
+    if (s.fast != 0) {
+        for (int i = 0; i < 5; ++i) {
+            if ((s.fast & p1::kFastBitOf[i]) == 0u) continue;
+            r.lines.push_back(std::string("combination: STRATA_INK_FAST_") + p1::kFastNameOf[i] + " = " + p1::fast_class_name(p1::kFastClassOf[i]) + ": " + fast_bit_what(p1::kFastBitOf[i]));
+        }
+        if (s.fast_bundle)
+            r.lines.push_back("combination rule: STRATA_INK_GFX11_FAST=1 is the five STRATA_INK_FAST_* bits together (" + std::to_string(s.fast) +
+                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED, STRATA_INK_KV_INT8 and STRATA_INK_VERIFY_ECAP are refused (off); "
+                              "the STRATA_INK_FAST_* switches written one by one leave them allowed");
+        if ((s.fast & (p1::kFastAttnSwa | p1::kFastAttnGlobal)) != 0 && s.dec_splits > 4)
+            r.lines.push_back("combination rule: STRATA_INK_FAST_ATTN_* acts on prefill batches of >= 64 rows only; STRATA_INK_DEC_SPLITS acts on one-token steps (no overlap)");
+        if ((s.fast & p1::kFastLoopCtrl) != 0 && (r.fuse & (p1::kFuseQkv | p1::kFuseKvSconv | p1::kFuseAttn | p1::kFuseRouter | p1::kFuseRouterMix | p1::kFuseMoeTail)) != 0)
+            r.lines.push_back("combination rule: STRATA_INK_FAST_LOOPCTRL fuses the loop controllers before the attention; STRATA_INK_DEC_FUSE fuses the launches after them (both can be on)");
+    }
+    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed || !p1::fast_bits_exact(s.fast));
+    r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits and the FLUSH bit, if any)" : "NO (a lossy, reordering or unverified switch is on: compare by greedy agreement / KL, not by hash)"));
     return r;
 }
 
