@@ -1,5 +1,7 @@
 # pancake-strata: Strata v0.2.24 plus measured additions
 
+> **Branch `positives-v0227` (2026-12-04): upstream Strata v0.2.27 merged into the positives line (merge commit, 14 conflicts resolved by hand, ours default-off). Every number below was measured on the v0.2.24 base and is NOT re-measured on v0.2.27 (box verification pending); the text below still says v0.2.24 where it describes those measurements.**
+
 <p align="center"><img src="docs/media/pancake-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup" width="900"></p>
 
 Fork of Niko1221/Strata (upstream front page: https://github.com/Niko1221/Strata#readme).

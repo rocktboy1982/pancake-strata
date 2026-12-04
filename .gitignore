@@ -130,3 +130,5 @@ node_modules/
 # run-pancake-v0224.sh: the rendered preset
 /pancake-v0224-*.json
 /pancake-turns.jsonl
+# scratch folder of local audit scripts (never committed)
+_tmp_audit/
