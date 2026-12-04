@@ -67329,6 +67329,144 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_RESIDENT_COMMIT_LOG",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5251,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "diagnostic: with STRATA_RESIDENT_COMMIT_THREADS, one stderr line per batched commit (copies, ms, threads); no effect on output or speed beyond the line",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_COMMIT_THREADS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 5239,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless >= 2 (2026-12-02, code lead B3, dev24-iq3-swap): the host memcpy commit of the resident mode swaps (exchange buffer into the RAM copy) as one batched pass split by bytes over n threads (max 16, at least 4 MiB); bytes and destinations identical to the serial loop (ctest resident_dup_test); box spec 1131",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_DUP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4514,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4515,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless set (2026-12-02, code lead B1, dev24-iq3-swap): auto | <GiB> | <n>n. The resident RAM copy also keeps a slot for the coldest GPU-cached experts (profile rank), so an adaptive swap that evicts one copies nothing back from its GPU slot and needs no commit memcpy (one H2D copy, as the arena mode); weights are read-only, so the RAM slot stays valid; bounded by free RAM after the copy less a 4 GiB reserve (auto: at most 8 GiB); engine log \"resident dup (STRATA_RESIDENT_DUP=...\"; ctest resident_dup_test; box spec 1131",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_DUP_RESERVE_GIB",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 4529,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "float",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "RAM kept free after the copy and the STRATA_RESIDENT_DUP duplicates, GiB (default 4, never below the resident headroom); only read with STRATA_RESIDENT_DUP",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
+  },
+  {
    "name": "STRATA_RESIDENT_HEADROOM_GIB",
    "backends": [
     "cuda-hip",
@@ -67490,6 +67628,39 @@
    "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.40.1",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_RESIDENT_THP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/pinned.cu",
+     "line": 614,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "core",
+   "note": "off unless 1 (2026-12-02, code lead B2, port of v0.2.23 X10 ElXreno 2ec8d23b87, commit 8e8a2cde8): the resident RAM copy is a 2 MiB-aligned block asked for transparent huge pages and registered with the driver instead of a cudaHostAlloc block (4 KiB pages); same request rule as the expert arena (STRATA_NO_ARENA_THP, THP always, #2126 free-block check, STRATA_ARENA_THP=1 forces); Linux only; ctest resident_thp_test; box spec 1131",
+   "retire_after": "",
+   "retired_in": "",
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": ""
   },
   {
    "name": "STRATA_RING_BYTES",

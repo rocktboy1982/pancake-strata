@@ -797,8 +797,13 @@ bool resident_stage_swaps(strata::core::FileExpertSource& src, const std::vector
     std::vector<SwapHome> used;
     std::vector<Swap> kept;
     kept.reserve(swaps.size());
+    int64_t no_copy_back = 0;   // STRATA_RESIDENT_DUP: `in` and `out` both held in RAM: one H2D copy, nothing copied back
     for (const Swap& s : swaps) {
-        if (!src.has_resident(s.layer, s.in) || src.has_resident(s.layer, s.out)) { kept.push_back(s); continue; }
+        if (!src.has_resident(s.layer, s.in) || src.has_resident(s.layer, s.out)) {
+            if (src.has_resident(s.layer, s.in)) ++no_copy_back;
+            kept.push_back(s);
+            continue;
+        }
         const int64_t q = (int64_t) staged.size();
         if (q >= src.exchange_capacity()) continue;
         const int32_t slot = host_res[(size_t) s.layer * (size_t) n_expert + (size_t) s.out];
@@ -834,6 +839,7 @@ bool resident_stage_swaps(strata::core::FileExpertSource& src, const std::vector
                 return false;
             }
     }
+    src.count_resident_swaps((int64_t) staged.size(), no_copy_back);
     swaps.swap(kept);
     return true;
 }
@@ -26408,6 +26414,11 @@ int main(int argc, char** argv) {
                                      "VRAM tier, %lld blob reads from the file\n",
                              (double) src.resident_bytes() / 1073741824.0, (long long) src.exchanges(),
                              (long long) src.file_reads());
+            if (src.complement_ready() && src.resident_dup_kept() > 0)   // STRATA_RESIDENT_DUP, cumulative
+                std::fprintf(stderr, "strata serve: resident dup: %lld GPU-cached experts (%.2f GiB) also in RAM: %lld swaps with no copy back, "
+                                     "%lld copied back\n", (long long) src.resident_dup_kept(),
+                             (double) src.resident_dup_bytes() / 1073741824.0, (long long) src.swaps_no_copy_back(),
+                             (long long) src.swaps_copied_back());
             if (ram_adapt2.on)   // 149-prefetch: the staged promotions, cumulative
                 std::fprintf(stderr, "strata serve: resident RAM (STRATA_RAM_ADAPT2): %lld promotions read on the I/O thread, "
                                      "%lld installed, %lld skipped at the install (%lld of them: the GPU tier took one of the pair)\n",
@@ -28005,6 +28016,10 @@ int main(int argc, char** argv) {
             std::printf("%-24s %.2f GiB of experts in RAM, %lld exchanged with the VRAM tier, %lld blob reads from "
                         "the file\n", "resident RAM", (double) src.resident_bytes() / 1073741824.0,
                         (long long) src.exchanges(), (long long) src.file_reads());
+        if (src.complement_ready() && src.resident_dup_kept() > 0)   // STRATA_RESIDENT_DUP
+            std::printf("%-24s %lld GPU-cached experts (%.2f GiB) also in RAM: %lld swaps with no copy back, %lld copied back\n",
+                        "resident dup", (long long) src.resident_dup_kept(), (double) src.resident_dup_bytes() / 1073741824.0,
+                        (long long) src.swaps_no_copy_back(), (long long) src.swaps_copied_back());
         if (srcp == &src) {  // CS-T: the RAM and file tiers (the GPU cache's share is the hit rate above)
             const double fms = src.file_ms() - fms0, fmb = (double) (src.file_blob_bytes() - fbytes0) / 1e6;
             std::printf("%-24s decode: RAM %lld blobs, files %lld blobs, %.1f MB read from the files (%.2f MB/round, "

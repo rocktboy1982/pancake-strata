@@ -926,6 +926,17 @@ public:
     uint64_t locked_bytes() const { return complement_locked_; }
     /// Lend-region slots whose experts the compact copy holds (the last ones of the cache).
     int64_t resident_lent_slots() const { return complement_lent_slots_; }
+    /// STRATA_RESIDENT_DUP (resident_dup.hpp): GPU-cached experts that also keep a slot in the copy beyond the lend regions' (chosen at
+    /// pin_cache_complement), the bytes they take, and, since the start, the adaptive swaps that copied the evicted expert back
+    /// (`out` had no slot) and those that did not (`out` had one: the lend regions' experts and the duplicates).
+    int64_t resident_dup_kept() const { return dup_kept_; }
+    uint64_t resident_dup_bytes() const { return dup_bytes_; }
+    void count_resident_swaps(int64_t copied_back, int64_t no_copy_back) {
+        swaps_copied_back_.fetch_add(copied_back, std::memory_order_relaxed);
+        swaps_no_copy_back_.fetch_add(no_copy_back, std::memory_order_relaxed);
+    }
+    int64_t swaps_copied_back() const { return swaps_copied_back_.load(std::memory_order_relaxed); }
+    int64_t swaps_no_copy_back() const { return swaps_no_copy_back_.load(std::memory_order_relaxed); }
 
     // ---- the resident RAM mode and the adaptive tier.  A swap puts `in` (held here) into a GPU slot and evicts
     // `out` (held only by that slot).  Before the slot is overwritten the caller copies it back into an exchange
@@ -1397,6 +1408,9 @@ private:
     bool complement_ready_ = false;
     uint64_t complement_locked_ = 0;          ///< bytes held in the working set (pin refused)
     int64_t complement_lent_slots_ = 0;
+    int64_t dup_kept_ = 0;            ///< STRATA_RESIDENT_DUP: experts kept twice (GPU cache and RAM copy)
+    uint64_t dup_bytes_ = 0;
+    std::atomic<int64_t> swaps_copied_back_{0}, swaps_no_copy_back_{0};
     std::vector<std::vector<std::pair<int32_t, int32_t>>> stage_lend_regions_;  ///< a split: each stage's lend region
     bool budget_automatic_ = false;           ///< budget_is_automatic
     std::vector<const uint8_t*> override_;   ///< staged exchanges: an evicted expert read from its exchange buffer
@@ -1404,6 +1418,9 @@ private:
     std::vector<Exchange> staged_;
     std::atomic<ForesightSwap*> fs_swap_{nullptr};   ///< set_foresight_swap
     void fs_hold_staged(bool hold);
+    /// STRATA_RESIDENT_COMMIT_THREADS (resident_commit.hpp): every staged exchange's bytes into `in`'s place in one batched pass on n threads;
+    /// true = done (the callers then skip their own memcpy).  Off (the default) or nothing staged: false and nothing touched.
+    bool batch_commit_copies();
     std::vector<size_t> soft_in_;             ///< soft_commit_exchanges: per `out` index, the `in` whose place it will take (SIZE_MAX: none)
     const uint8_t* xstage_dev_ = nullptr;     ///< the exchange buffers' device alias (soft_commit_exchanges)
     uint8_t* xstage_ = nullptr;               ///< exchange buffers, `xstage_cap_ x xstage_blob_`
