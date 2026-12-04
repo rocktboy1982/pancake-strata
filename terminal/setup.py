@@ -7729,6 +7729,8 @@ def carry_over(old: dict, cfg: dict, explicit: list[str] | None = None) -> list[
     mine = SETUP_ENV if "-unsloth-" in str(cfg.get("model_name") or "") else SETUP_ENV - SETUP_ENV_UNSLOTH
     if "-iq3_s" in str(cfg.get("model_name") or ""):   # pancake-iq3's arena entries are setup's in an IQ3_S config only: a run without the profile takes them out again
         mine = mine | pancake_profile.IQ3_ENV_NAMES
+    if str(cfg.get("model_name") or "").startswith(pancake_profile.INK_FAMILY):   # pancake-inkling-longctx: its three entries, at the profile's own values, are setup's in an Inkling config
+        mine = mine | pancake_profile.drop_inkling_env(old.get("env"))
     env = {k: v for k, v in (old.get("env") or {}).items() if k not in mine and k not in (cfg.get("env") or {})} \
         if isinstance(old.get("env"), dict) else {}
     # #6244: an entry of setup's own is refreshed on every run, but only to the values setup writes; any other value was put there by the person
@@ -13030,6 +13032,8 @@ def install_inkling2(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     if a.browser is not None:
         cfg["open_browser"] = a.browser
     cfg_path = home() / f"strata-{tag.lower()}.json"
+    if getattr(a, "profile", None) == pancake_profile.INK:         # explicit opt-in only; no profile (and --profile stock) writes the config as always
+        pancake_profile.apply_inkling(cfg, hip=bool(hip), say=ok, warn=warn, arch=arch, multi=bool(ink_gpus))
     write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a))
     script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False)
     ok(f"start script: {script.name}")
@@ -13692,6 +13696,9 @@ def main() -> int:
                          "pancake-iq3 is EXPERIMENTAL and opt-in only (never the default): the IQ3_S pack on one gfx1100 card, Linux, in arena mode "
                          "(STRATA_RAM_KEEP_GIB=2, STRATA_ADAPT_OVERLAP=1, plus the stack, including the LOSSY cap); needs >= 62 GB RAM and a 58 GB memory "
                          "scope that the run script sets up; stock undoes it. "
+                         "pancake-inkling-longctx is opt-in only (never the default), Inkling-2-Mini on HIP gfx1100..gfx1103: STRATA_INK_GQA_SHARED=1, "
+                         "STRATA_INK_DEC_SPLITS=16, STRATA_INK_DEC_FUSE=31 and nothing else; near-equivalent, NOT bit-exact: decode +3%% at 32K, +12.5%% at 64K, "
+                         "+14%% at 118K with the DFlash 2 drafter (edit / 4K -1..-3%%), mean KL vs stock logits 1.4e-4..7e-4, top-1 flips 0-3 of 128 rows. "
                          "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")
     ap.add_argument("--build", action="store_true", help="compile the engine instead of using the ready-made one")
     ap.add_argument("--source", choices=SOURCES, default=None,
