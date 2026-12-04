@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (497)
+## Switches you can turn on (502)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -150,7 +150,12 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_DFLASH2_FORCE` | on / off | NVIDIA and AMD | [MODELS.md](MODELS.md) |
 | `STRATA_INK_DYNAMIC_PINNED_MIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_INK_ELASTIC_1M` | text | NVIDIA and AMD | [INKLING_SM120.md](INKLING_SM120.md) |
+| `STRATA_INK_FAST_ATTN_GLOBAL` | text | AMD | - |
+| `STRATA_INK_FAST_ATTN_SWA` | text | AMD | - |
+| `STRATA_INK_FAST_CHUNK` | text | AMD | - |
+| `STRATA_INK_FAST_FLUSH` | text | AMD | - |
 | `STRATA_INK_FAST_KERNELS` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
+| `STRATA_INK_FAST_LOOPCTRL` | text | AMD | - |
 | `STRATA_INK_GFX11_CHUNK` | on / off | AMD | - |
 | `STRATA_INK_GFX11_FAST` | text | AMD | - |
 | `STRATA_INK_GQA_CHUNK` | text | AMD | - |

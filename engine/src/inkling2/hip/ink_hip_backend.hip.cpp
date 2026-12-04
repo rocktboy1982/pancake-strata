@@ -572,7 +572,8 @@ public:
         (void)opts;
         const char* arch = mem_info_.arch_name;
         const bool gfx11 = strata::inkling2::port1::gfx11_fast_arch(arch);
-        const bool other_set = (r9700_ != nullptr) || (halo_ != nullptr);
+        // ink-fast: a Strix Halo state that only carries STRATA_INK_FAST_<NAME> sub-switches does not stop GQA_SHARED / KV_INT8 / VERIFY_ECAP; the bundle (STRATA_INK_GFX11_FAST=1) does, as before
+        const bool other_set = (r9700_ != nullptr) || (halo_ != nullptr && !halo_->cfg.gfx11_subset_only());
         const char* ec_txt = std::getenv("STRATA_INK_VERIFY_ECAP");
         const int ec = cap::verify_ecap_parse(ec_txt);
         if (ec == -2) {
@@ -625,9 +626,11 @@ public:
         strata::inkling2::combo::Switches cs;
         cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.kv_int8 = kv_int8_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_; cs.kv_cost = df2_kv_cost_;
         cs.trace = strata::inkling2::port1::route_trace_on(std::getenv("STRATA_INK_ROUTE_TRACE"));
+        cs.fast = halo_ ? halo_->cfg.fast_bits : 0u;                 // ink-fast: the gfx11 fast bits that are on (0 on every other path)
+        cs.fast_bundle = halo_ && halo_->cfg.gfx11_bundle;
         const auto cr = strata::inkling2::combo::resolve(cs);
         dec_fuse_ = cr.fuse;
-        if (cs.fuse != 0 || cs.gqa || cs.kv_int8 || cs.ecap >= 0 || cs.dec_splits > 4 || cs.trace)
+        if (cs.fuse != 0 || cs.gqa || cs.kv_int8 || cs.ecap >= 0 || cs.dec_splits > 4 || cs.trace || cs.fast != 0)
             for (const auto& ln : cr.lines) std::fprintf(stderr, "[ink-hip] %s\n", ln.c_str());
     }
 
@@ -1005,10 +1008,21 @@ public:
             if (hcfg.prefill_chunk > 0) guard_.max_prefill_chunk = hcfg.prefill_chunk;
             if (hcfg.wddm_flush_stride >= 0) guard_.visit_flush_stride = hcfg.wddm_flush_stride;
             if (hcfg.zen5_l3) pin_zen5_physical_core_high_qos(0);
-            if (hcfg.gfx11_fast)
-                std::fprintf(stderr, "[ink-halo] STRATA_INK_GFX11_FAST=1: Strix Halo fast set on %s (%s): fused SWA prefill attention=%d (fp16 WMMA flash kernel, not bit-exact to the shipped one), "
-                                     "fused loop controllers (B<=16, D<=2304), prefill chunk=%d (STRATA_INK_GFX11_CHUNK), no Q8_G32 trunk, no Strix Halo UMA extras\n",
-                             mem_info_.device_name, mem_info_.arch_name, (int)hcfg.swa_fused, hcfg.prefill_chunk);
+            if (hcfg.gfx11_fast) {
+                if (hcfg.gfx11_bundle)
+                    std::fprintf(stderr, "[ink-halo] STRATA_INK_GFX11_FAST=1: Strix Halo fast set on %s (%s): fused SWA prefill attention=%d (fp16 WMMA flash kernel, not bit-exact to the shipped one), "
+                                         "fused loop controllers (B<=16, D<=2304), prefill chunk=%d (STRATA_INK_GFX11_CHUNK), no Q8_G32 trunk, no Strix Halo UMA extras\n",
+                                 mem_info_.device_name, mem_info_.arch_name, (int)hcfg.swa_fused, hcfg.prefill_chunk);
+                else
+                    std::fprintf(stderr, "[ink-halo] STRATA_INK_FAST_<NAME>: gfx11 fast set taken apart on %s (%s): bits %u of %u (see the lines below)\n",
+                                 mem_info_.device_name, mem_info_.arch_name, hcfg.fast_bits, strata::inkling2::port1::kFastAll);
+                // ink-fast: the bundle is the five bits together; one line per bit that is on, with its exactness class (the bundle prints them too)
+                for (int i = 0; i < 5; ++i) {
+                    if ((hcfg.fast_bits & strata::inkling2::port1::kFastBitOf[i]) == 0u) continue;
+                    std::fprintf(stderr, "[ink-halo] STRATA_INK_FAST_%s=1 (%s): %s\n", strata::inkling2::port1::kFastNameOf[i],
+                                 strata::inkling2::port1::fast_class_name(strata::inkling2::port1::kFastClassOf[i]), strata::inkling2::combo::fast_bit_what(strata::inkling2::port1::kFastBitOf[i]));
+                }
+            }
             if (!hcfg.default_set) std::fprintf(stderr,
                          "[ink-halo] Strix Halo gfx1151 %s mode ACTIVE (chunk=%d flush=%d slab=%d swa_fused=%d "
                          "pass0=%d(%d) tree16=%d sample=%d u4=%d pld=%d c64=%d | pf_i8=%d pf_iu4=%d q8_trunk=%d fp8_c64=%d turbo=%d | "
@@ -2716,7 +2730,7 @@ public:
         if (halo_) {
             if (halo_->cfg.pld) halo_->pld.resize(max_slots_);
             halo_->slot_ewma_acc.assign(max_slots_, 2.0f);
-            if (halo_->cfg.swa_fused && c_.d_rel <= 16) {
+            if ((halo_->cfg.swa_fused || halo_->cfg.attn_global_fused()) && c_.d_rel <= 16) {
                 halo_->rel_proj_f16.resize(c_.n_phys);
                 const size_t rpt_bytes = static_cast<size_t>(c_.rel_extent) * 16u * sizeof(half_t);
                 const int rpt_n = c_.rel_extent * 16;
@@ -7575,7 +7589,7 @@ private:
         const int b_qkvrg = (r97_slim && r9700_->q8_trunk_ready) ? std::min(B, 64) : B;
         const int b_ctrl  = (r97_slim && c_.gate_rank == 64 && (D & 63) == 0) ? std::min(B, 64) : B;
         const int b_rbias = ((r97_slim && (r9700_->cfg.gqa4_attn || (r9700_->cfg.fused_rel_attn && max_slots_ == 1))) ||
-                             (halo_ && halo_->cfg.swa_fused && max_slots_ == 1)) ? std::min(B, 64) : B;
+                             (halo_ && halo_->cfg.swa_fused && halo_->cfg.attn_global_fused() && max_slots_ == 1)) ? std::min(B, 64) : B;
         const int b_bx16  = (r97_slim && !ep2_active_ && vram_experts_loaded_ == adj_dir_.size()) ? std::min(B, 64) : B;
         if (!re(sc_slot_ids_, B * 4) || !re(sc_pos_, B * 4) || !re(sc_tok_ids_, B * 4) || !re(sc_img_idx_, B * 4) ||
             !re(sc_want_idx_, B * 4) || !re(sc_grp_slot_, B * 4) || !re(sc_grp_off_, (B + 1) * 4) || !re(sc_grp_tok_, B * 4) ||
@@ -8490,7 +8504,7 @@ private:
                 const bool all_f32 = (trunk_bf16_.count(c0 + ".down_weight") == 0 &&
                                       trunk_bf16_.count(c1 + ".down_weight") == 0 &&
                                       trunk_bf16_.count(c2 + ".down_weight") == 0);
-                if (halo_ && !halo_->cfg.exact_mode && !exact_rows_ && B <= 16 && D <= 2304 && c_.gate_rank <= 64 && (D & 3) == 0 && (all_bf || all_f32)) {
+                if (halo_ && halo_->cfg.ctrl_fused() && !halo_->cfg.exact_mode && !exact_rows_ && B <= 16 && D <= 2304 && c_.gate_rank <= 64 && (D & 3) == 0 && (all_bf || all_f32)) {
                     // Wave-7 Fusion 4: Collapse 3x loop_ctrl (rms + down + up) + rms_norm3 -> 1 single launch!
                     if (is_swa) q_in = mx3;
                     FPtr3 src_p = is_swa ? FPtr3{{in0, in0, in0}} : FPtr3{{in0, in1, in2}};
@@ -8851,7 +8865,7 @@ private:
                  ip < static_cast<int>(r9700_->q8_wo.size()) && r9700_->q8_wo[ip].ready);
             bool r9700_pf_quant_aout = false;
             const bool fuse_r9700_kv_sconv = (use_r9700_gqa4_dec && all_distinct_slots && rec_slot < 0);
-            const bool use_halo_fused_attn = (halo_ && halo_->cfg.swa_fused && is_contiguous_single_slot && B >= 64 &&
+            const bool use_halo_fused_attn = (halo_ && (is_swa ? halo_->cfg.swa_fused : halo_->cfg.attn_global_fused()) && is_contiguous_single_slot && B >= 64 &&
                                               c_.head_dim == 128 && c_.d_rel <= 16 &&
                                               ip < static_cast<int>(halo_->rel_proj_f16.size()) &&
                                               halo_->rel_proj_f16[ip].dev_ptr != nullptr &&
@@ -11191,7 +11205,7 @@ private:
 
             // Periodic TDR/MES flush on heavy prefill batches (skipped during HIP Graph capture!)
             if (!use_graph && B >= 32 && guard_.visit_flush_stride > 0 && (visit % guard_.visit_flush_stride == 0)) {
-                if (halo_) {
+                if (halo_ && halo_->cfg.flush_nonblocking()) {
                     halo_->tdr_slicer.kick_nonblocking(stream_);
                 } else if (!hip_ok(hipStreamSynchronize(stream_), "tdr visit flush", err)) {
                     return false;
@@ -11961,7 +11975,7 @@ private:
                 const bool all_f32 = (trunk_bf16_.count(c0 + ".down_weight") == 0 &&
                                       trunk_bf16_.count(c1 + ".down_weight") == 0 &&
                                       trunk_bf16_.count(c2 + ".down_weight") == 0);
-                if (halo_ && !halo_->cfg.exact_mode && !exact_rows_ && B <= 16 && D <= 2304 && c_.gate_rank <= 64 && (D & 3) == 0 && (all_bf || all_f32)) {
+                if (halo_ && halo_->cfg.ctrl_fused() && !halo_->cfg.exact_mode && !exact_rows_ && B <= 16 && D <= 2304 && c_.gate_rank <= 64 && (D & 3) == 0 && (all_bf || all_f32)) {
                     // Wave-7 Fusion 4: Collapse 3x loop_ctrl (rms + down + up) + rms_norm3 -> 1 single launch!
                     if (is_swa) q_in = mx3;
                     FPtr3 src_p = is_swa ? FPtr3{{in0, in0, in0}} : FPtr3{{in0, in1, in2}};

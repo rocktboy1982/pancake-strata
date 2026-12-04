@@ -130,6 +130,63 @@ void test_resolve() {
     // the lossy arm (fuse 63 + GQA + int8): bit 2 cleared
     { Switches s; s.fuse = 63; s.gqa = true; s.kv_int8 = true; const Resolved r = resolve(s); CHECK(r.fuse == 61 && !r.bit_exact); }
 }
+
+// ink-fast: STRATA_INK_FAST_<NAME> sub-switches and the STRATA_INK_GFX11_FAST bundle on the combination lines
+void test_fast() {
+    // nothing on: no fast line, exact stays yes
+    { Switches s; const Resolved r = resolve(s); CHECK(r.bit_exact && !has(r, "STRATA_INK_FAST_")); }
+    // every switch alone: its own line with its class; only FLUSH keeps the result exact
+    for (int i = 0; i < 5; ++i) {
+        Switches s; s.fast = p1::kFastBitOf[i];
+        const Resolved r = resolve(s);
+        const std::string tag = std::string("STRATA_INK_FAST_") + p1::kFastNameOf[i] + " = " + p1::fast_class_name(p1::kFastClassOf[i]);
+        CHECK(has(r, tag.c_str()));
+        CHECK(r.bit_exact == (p1::kFastBitOf[i] == p1::kFastFlush));
+        CHECK(!has(r, "is the five STRATA_INK_FAST_* bits together"));          // only the bundle says this
+        int n_fast = 0; for (const auto& l : r.lines) if (l.find("combination: STRATA_INK_FAST_") != std::string::npos) ++n_fast;
+        CHECK(n_fast == 1);
+        CHECK(r.lines.back().find("combination: bit-exact against the stock build = ") == 0);   // the engine line the box scripts grep, still last
+        CHECK(r.lines.back().find(r.bit_exact ? "= yes" : "= NO") != std::string::npos);
+    }
+    // the bundle: five lines (one per bit), the rule line that it refuses GQA / KV_INT8 / ECAP, not exact
+    {
+        Switches s; s.fast = p1::kFastAll; s.fast_bundle = true;
+        const Resolved r = resolve(s);
+        int n_fast = 0; for (const auto& l : r.lines) if (l.find("combination: STRATA_INK_FAST_") != std::string::npos) ++n_fast;
+        CHECK(n_fast == 5);
+        CHECK(has(r, "is the five STRATA_INK_FAST_* bits together (31)"));
+        CHECK(has(r, "GQA_SHARED, STRATA_INK_KV_INT8 and STRATA_INK_VERIFY_ECAP are refused"));
+        CHECK(!r.bit_exact);
+        // the same five bits written one by one: the same five lines and the same exactness, without the bundle rule line
+        Switches t; t.fast = p1::kFastAll;
+        const Resolved q = resolve(t);
+        int n2 = 0; for (const auto& l : q.lines) if (l.find("combination: STRATA_INK_FAST_") != std::string::npos) ++n2;
+        CHECK(n2 == 5 && !q.bit_exact && !has(q, "is the five STRATA_INK_FAST_* bits together"));
+        for (int i = 0; i < 5; ++i) {
+            const std::string tag = std::string("combination: STRATA_INK_FAST_") + p1::kFastNameOf[i];
+            bool a = false, b = false;
+            for (const auto& l : r.lines) if (l.find(tag) == 0) a = true;
+            for (const auto& l : q.lines) if (l.find(tag) == 0) b = true;
+            CHECK(a && b);
+        }
+    }
+    // the fast bits never change the fuse set and never clear a DEC_FUSE bit
+    for (unsigned f = 0; f <= p1::kFuseAll; ++f)
+        for (unsigned fb = 0; fb <= p1::kFastAll; ++fb) {
+            Switches s; s.fuse = f; s.fast = fb; CHECK(resolve(s).fuse == f);
+        }
+    // exact DEC_FUSE + FLUSH stays exact; any other fast bit makes the result inexact; GQA etc. are independent of the fast bits
+    { Switches s; s.fuse = 31; s.fast = p1::kFastFlush; CHECK(resolve(s).bit_exact); }
+    { Switches s; s.fuse = 31; s.fast = p1::kFastFlush | p1::kFastChunk; CHECK(!resolve(s).bit_exact); }
+    { Switches s; s.gqa = true; s.fast = p1::kFastLoopCtrl; const Resolved r = resolve(s); CHECK(!r.bit_exact && has(r, "STRATA_INK_FAST_LOOPCTRL")); }
+    // rule lines for the overlaps
+    { Switches s; s.fast = p1::kFastAttnSwa; s.dec_splits = 16; CHECK(has(resolve(s), "acts on prefill batches of >= 64 rows only")); }
+    { Switches s; s.fast = p1::kFastLoopCtrl; s.fuse = 8; CHECK(has(resolve(s), "both can be on")); }
+    { Switches s; s.fast = p1::kFastLoopCtrl; CHECK(!has(resolve(s), "both can be on")); }
+    // every bit has a description
+    for (int i = 0; i < 5; ++i) CHECK(std::string(fast_bit_what(p1::kFastBitOf[i])).size() > 20);
+    CHECK(std::string(fast_bit_what(3u)).empty());
+}
 }  // namespace
 
 int main() {
@@ -137,6 +194,7 @@ int main() {
     test_decode_paths();
     test_verify_predicate();
     test_resolve();
+    test_fast();
     if (failed != 0) { std::fprintf(stderr, "ink_hip_combo_test: %d failure(s)\n", failed); return 1; }
     std::printf("ink_hip_combo_test ok\n");
     return 0;

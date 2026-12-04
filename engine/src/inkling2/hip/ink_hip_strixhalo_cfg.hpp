@@ -26,6 +26,17 @@ struct StrixHaloCfg {
     bool exact_mode = false;     // STRATA_INK_STRIXHALO_EXACT=1 -> forces ALL lossy paths OFF (bit-exact to OFF)
     bool gfx11_fast = false;     // STRATA_INK_GFX11_FAST=1 on gfx1100..gfx1103: the release default set (fused SWA prefill, fused loop controllers, chunk) on a card that is not a Strix Halo
     bool default_set = false;    // STRATA_INK_STRIXHALO unset: the release default for a verified gfx1151 (fused SWA prefill attention only); =1 is the full FAST set, =0 turns everything off
+    // ink-fast: STRATA_INK_GFX11_FAST taken apart (gfx1100..gfx1103 path only; port1::kFast* bits).  On every other path gfx11_subset stays false and the three
+    // predicates below return what the code did before the split (global fused attention follows swa_fused; loop-controller fusion and the non-blocking flush are on
+    // whenever halo_ exists), so the Strix Halo (gfx1151) behaviour is unchanged.
+    bool gfx11_subset = false;   // the config comes from the gfx11 path (bundle or sub-switches)
+    bool gfx11_bundle = false;   // ... and STRATA_INK_GFX11_FAST=1 itself is on (not only STRATA_INK_FAST_<NAME>)
+    unsigned fast_bits = 0;      // port1::kFast* bits that are on (gfx11 path)
+    bool attn_global_fused() const noexcept { return gfx11_subset ? (fast_bits & port1::kFastAttnGlobal) != 0u : swa_fused; }
+    bool ctrl_fused() const noexcept { return gfx11_subset ? (fast_bits & port1::kFastLoopCtrl) != 0u : true; }
+    bool flush_nonblocking() const noexcept { return gfx11_subset ? (fast_bits & port1::kFastFlush) != 0u : true; }
+    // the Strix Halo state exists only to carry the gfx11 sub-switches: it must not stop STRATA_INK_GQA_SHARED / KV_INT8 / VERIFY_ECAP (the bundle keeps doing so, as before)
+    bool gfx11_subset_only() const noexcept { return gfx11_subset && !gfx11_bundle; }
 
     // Lossless / exact-safe workstreams (enabled in both Exact and Fast modes unless overridden)
     bool slab_arena = false;     // WS1: 256 MiB UmaSlabArena spanning carveout hipMalloc + WDDM mapped slabs
@@ -172,6 +183,22 @@ inline bool gfx11_fast_env_requested() noexcept {
     return req;
 }
 
+// ink-fast: the bit set of STRATA_INK_GFX11_FAST (all five) and STRATA_INK_FAST_<NAME> (one each); 0 = nothing requested, no HIP call is made.
+inline unsigned gfx11_fast_bits_requested() noexcept {
+    // the same rule as port1::fast_bits_requested (host test), written with literal names so tools/settings_register.py sees every read
+    static const unsigned bits = [] {
+        if (port1::flag_on(std::getenv("STRATA_INK_GFX11_FAST"))) return port1::kFastAll;
+        unsigned b = 0u;
+        if (port1::flag_on(std::getenv("STRATA_INK_FAST_CHUNK"))) b |= port1::kFastChunk;
+        if (port1::flag_on(std::getenv("STRATA_INK_FAST_ATTN_SWA"))) b |= port1::kFastAttnSwa;
+        if (port1::flag_on(std::getenv("STRATA_INK_FAST_ATTN_GLOBAL"))) b |= port1::kFastAttnGlobal;
+        if (port1::flag_on(std::getenv("STRATA_INK_FAST_LOOPCTRL"))) b |= port1::kFastLoopCtrl;
+        if (port1::flag_on(std::getenv("STRATA_INK_FAST_FLUSH"))) b |= port1::kFastFlush;
+        return b;
+    }();
+    return bits;
+}
+
 inline bool verify_gfx11_fast_device(int dev) noexcept {
     if (dev < 0 || dev >= 16) return false;
     const int8_t cached = gfx11_gate_slot(dev).load(std::memory_order_acquire);
@@ -181,7 +208,7 @@ inline bool verify_gfx11_fast_device(int dev) noexcept {
     if (hipGetDeviceProperties(&dp, dev) == hipSuccess) {
         pass = port1::gfx11_fast_applies(dp.gcnArchName, dp.integrated != 0, false, true);
         if (!pass) {
-            std::fprintf(stderr, "[ink-hip] STRATA_INK_GFX11_FAST=1 ignored on GPU %d (%s, arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103; running baseline\n",
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_GFX11_FAST=1 / STRATA_INK_FAST_<NAME>=1 ignored on GPU %d (%s, arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103; running baseline\n",
                          dev, dp.name, dp.gcnArchName, dp.integrated);
         }
     }
@@ -197,13 +224,18 @@ inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int pe
     StrixHaloCfg cfg{};
     // STRATA_INK_GFX11_FAST=1: the Strix Halo release default set on a gfx110x card (not on gfx1151, which keeps its own gate; never with the two-GPU split).
     // Fused SWA prefill attention + fused loop controllers + the chunk below.  Not bit-exact to the shipped prefill attention (fp16 WMMA flash kernel).
-    if (!ep2_active && detail::gfx11_fast_env_requested() && detail::verify_gfx11_fast_device(dev)) {
+    // ink-fast: the same set, bit by bit (STRATA_INK_FAST_<NAME>=1 = one part; the bundle = all five bits, so STRATA_INK_GFX11_FAST=1 behaves as before the split).
+    if (const unsigned fbits = detail::gfx11_fast_bits_requested(); !ep2_active && fbits != 0u && detail::verify_gfx11_fast_device(dev)) {
         cfg.enabled = true;
         cfg.gfx11_fast = true;
+        cfg.gfx11_subset = true;
+        cfg.gfx11_bundle = detail::gfx11_fast_env_requested();
+        cfg.fast_bits = fbits;
         cfg.default_set = true;          // the silent default-set form: no [ink-halo] FAST banner (the engine prints its own STRATA_INK_GFX11_FAST line)
         cfg.wddm_flush_stride = -1;      // leave the shipped flush stride alone
-        cfg.swa_fused = true;
-        cfg.prefill_chunk = port1::gfx11_fast_chunk(std::getenv("STRATA_INK_GFX11_CHUNK"));
+        const port1::FastPlan plan = port1::fast_plan(fbits, std::getenv("STRATA_INK_GFX11_CHUNK"));
+        cfg.swa_fused = plan.swa_fused;  // ring, rel-pos table, SWA visits (global visits: attn_global_fused())
+        cfg.prefill_chunk = plan.chunk;  // 0 = the shipped chunk
         return cfg;
     }
     if (!detail::master_env_requested()) return cfg;

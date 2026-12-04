@@ -7,6 +7,8 @@
 //    three unfused launches, the thread layout of the router fusion against the loop of k_f32_gemv_hiocc, the last-block ticket protocol (exactly one last
 //    block in every arrival order, the counter is zero again), the K/V head -> channel cover of the fused ShortConv, and the -0.0 + 0.0 rule of k / v rows.
 //  - STRATA_INK_GFX11_FAST: the arch selection predicate (gfx1100..gfx1103 yes, gfx1151 / gfx1201 / gfx1030 no, EP-2 no, off by default).
+//  - STRATA_INK_FAST_<NAME> (ink-fast): the bundle is exactly the five sub-switch bits (the plan of the bundle == the set the engine had before the split), each switch
+//    alone gives its own bit and nothing else, anything but "1" is off, the classes (only FLUSH is exact), the visit-kind attention gate.
 // MIT License - Copyright (c) 2026 Strata contributors
 #include "ink_hip_port1.h"
 
@@ -77,6 +79,83 @@ double reference_attention(const std::vector<float>& score, const std::vector<fl
     return o / tot;
 }
 }  // namespace
+
+const char* g_env_name[8]; const char* g_env_val[8]; int g_env_n = 0;
+const char* fake_getenv(const char* n) {
+    for (int i = 0; i < g_env_n; ++i) if (std::strcmp(g_env_name[i], n) == 0) return g_env_val[i];
+    return nullptr;
+}
+void env_clear() { g_env_n = 0; }
+void env_set(const char* n, const char* v) { g_env_name[g_env_n] = n; g_env_val[g_env_n] = v; ++g_env_n; }
+
+void test_fast_bits() {
+    // nothing set -> nothing on
+    env_clear();
+    CHECK(fast_bits_requested(fake_getenv) == 0u);
+    CHECK(!fast_bundle_requested(fake_getenv));
+    CHECK(fast_bits_requested(nullptr) == 0u);
+    // the bundle == all five bits, and its plan is the set the engine had before the split (swa_fused, global attention, loop controllers, flush, chunk 2048)
+    env_set("STRATA_INK_GFX11_FAST", "1");
+    CHECK(fast_bits_requested(fake_getenv) == kFastAll && kFastAll == 31u);
+    CHECK(fast_bundle_requested(fake_getenv));
+    {
+        const FastPlan p = fast_plan(fast_bits_requested(fake_getenv), nullptr);
+        CHECK(p.swa_fused && p.attn_global && p.ctrl && p.flush && p.chunk == 2048);
+        CHECK(p.chunk == gfx11_fast_chunk(nullptr));
+        const FastPlan q = fast_plan(kFastAll, "4096");
+        CHECK(q.chunk == 4096 && q.swa_fused && q.attn_global && q.ctrl && q.flush);
+    }
+    // bundle + sub-switches: the bundle wins (still all five)
+    env_set("STRATA_INK_FAST_CHUNK", "1");
+    CHECK(fast_bits_requested(fake_getenv) == kFastAll);
+    // the bundle value must be exactly "1"
+    env_clear(); env_set("STRATA_INK_GFX11_FAST", "0"); CHECK(fast_bits_requested(fake_getenv) == 0u);
+    env_clear(); env_set("STRATA_INK_GFX11_FAST", "true"); CHECK(fast_bits_requested(fake_getenv) == 0u);
+    env_clear(); env_set("STRATA_INK_GFX11_FAST", "11"); CHECK(fast_bits_requested(fake_getenv) == 0u);
+    env_clear(); env_set("STRATA_INK_GFX11_FAST", ""); CHECK(fast_bits_requested(fake_getenv) == 0u);
+    // each switch alone: its own bit only
+    unsigned all = 0;
+    for (int i = 0; i < 5; ++i) {
+        env_clear(); env_set(kFastEnv[i], "1");
+        const unsigned b = fast_bits_requested(fake_getenv);
+        CHECK(b == kFastBitOf[i] && !fast_bundle_requested(fake_getenv));
+        CHECK((all & b) == 0u);
+        all |= b;
+        env_clear(); env_set(kFastEnv[i], "0"); CHECK(fast_bits_requested(fake_getenv) == 0u);
+        env_clear(); env_set(kFastEnv[i], "yes"); CHECK(fast_bits_requested(fake_getenv) == 0u);
+    }
+    CHECK(all == kFastAll);                                         // the five bits cover the bundle exactly once
+    // all five written one by one == the bundle bits
+    env_clear(); for (int i = 0; i < 5; ++i) env_set(kFastEnv[i], "1");
+    CHECK(fast_bits_requested(fake_getenv) == kFastAll);
+    // names: STRATA_INK_FAST_ + name
+    for (int i = 0; i < 5; ++i) CHECK(std::string(kFastEnv[i]) == std::string("STRATA_INK_FAST_") + kFastNameOf[i]);
+    // plans of single bits: one field each
+    { const FastPlan p = fast_plan(kFastChunk, "1024");   CHECK(p.chunk == 1024 && !p.swa_fused && !p.attn_global && !p.ctrl && !p.flush); }
+    { const FastPlan p = fast_plan(kFastChunk, nullptr);  CHECK(p.chunk == 2048); }
+    { const FastPlan p = fast_plan(kFastAttnSwa, "1024"); CHECK(p.swa_fused && !p.attn_global && !p.ctrl && !p.flush && p.chunk == 0); }
+    { const FastPlan p = fast_plan(kFastAttnGlobal, nullptr); CHECK(!p.swa_fused && p.attn_global && !p.ctrl && !p.flush && p.chunk == 0); }
+    { const FastPlan p = fast_plan(kFastLoopCtrl, nullptr);   CHECK(!p.swa_fused && !p.attn_global && p.ctrl && !p.flush && p.chunk == 0); }
+    { const FastPlan p = fast_plan(kFastFlush, nullptr);      CHECK(!p.swa_fused && !p.attn_global && !p.ctrl && p.flush && p.chunk == 0); }
+    { const FastPlan p = fast_plan(0u, nullptr);              CHECK(!p.swa_fused && !p.attn_global && !p.ctrl && !p.flush && p.chunk == 0); }
+    // classes: only FLUSH is exact; the attention bits are precision-changing; LOOPCTRL reduction-order; CHUNK unverified
+    CHECK(fast_class(kFastFlush) == FastClass::Exact);
+    CHECK(fast_class(kFastAttnSwa) == FastClass::Precision && fast_class(kFastAttnGlobal) == FastClass::Precision);
+    CHECK(fast_class(kFastLoopCtrl) == FastClass::ReductionOrder);
+    CHECK(fast_class(kFastChunk) == FastClass::Unverified);
+    CHECK(fast_class(3u) == FastClass::Unverified);                 // not one bit
+    CHECK(fast_bits_exact(0u) && fast_bits_exact(kFastFlush));
+    for (int i = 0; i < 4; ++i) CHECK(!fast_bits_exact(kFastBitOf[i]) && !fast_bits_exact(kFastBitOf[i] | kFastFlush));
+    CHECK(!fast_bits_exact(kFastAll));
+    for (int i = 0; i < 5; ++i) CHECK(std::string(fast_class_name(kFastClassOf[i])).size() > 3);
+    // visit-kind gate of the fused attention: SWA visits follow ATTN_SWA, global visits ATTN_GLOBAL
+    for (unsigned b = 0; b <= kFastAll; ++b) {
+        CHECK(fast_attn_visit(b, true) == ((b & kFastAttnSwa) != 0u));
+        CHECK(fast_attn_visit(b, false) == ((b & kFastAttnGlobal) != 0u));
+    }
+    CHECK(fast_attn_visit(kFastAll, true) && fast_attn_visit(kFastAll, false));
+    CHECK(!fast_attn_visit(0u, true) && !fast_attn_visit(0u, false));
+}
 
 int main() {
     // ---- parsing ----
@@ -316,6 +395,7 @@ int main() {
         const float s = x + pz; CHECK(s == 1.5f);
     }
 
+    test_fast_bits();
     std::printf("ink_hip_port1_test: %s (%d split cases; worst rel err vs double: n=4 %.2e, 8 %.2e, 16 %.2e, 32 %.2e)\n", failed ? "FAILED" : "ok", cases, worst4, worst8, worst16, worst32);
     return failed ? 1 : 0;
 }
