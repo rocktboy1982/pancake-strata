@@ -1,0 +1,9 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-arch.txt / stages-ple.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-iq3, NOT RUN)
+#
+# IQ3_S TUNING SCREEN (owner order 2026-12-02: improve the IQ3_S model; scouting in the knowledge base first).  Spec 1120 = the IQ3_S stack (the stage iq3s24 / spec 1092 stack arm) plus ONE knob per arm, one a-priori combination, base-late = the late stack arm.
+# D (set by the stage runner, as for iq3s24 / up24) = /home/dan/clone-of-d/pancake-box/leads-test.  INSTALL FIRST: put bench/specs/1120-v24-iq3s-tuning.json into $D/specs-extra/ (scp / tar xmf, mtimes reset); the stage fails at the cp if it is missing.
+# Needs: $D/env-p24.sh, $D/p24wt (the port/v0224 checkout), $D/build-p24 built, $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh, the IQ3_S pack dir packs/iq3_s (built by stage iq3pack), NO other job, build or pancake.service engine (RAM behaviour is measured).
+# About 2-2.3 h (11 starts + base-late, each loads about 47 GiB of experts).  Drop shadow-iq2xs and arena-keep2 first when behind schedule.
+# CAP=60G: the arena arm (arena-keep2) pins the whole 46.9 GiB of experts and the stage's usual scope cap (54G) would kill it; the cap only bounds the engine's own systemd scope (the desktop stays protected by it).  If the box owner refuses the 60G, delete the arena-keep2 arm from the spec instead.
+#
+iq3t24|1|. $D/env-p24.sh && cp $D/specs-extra/1120-v24-iq3s-tuning.json $D/p24wt/bench/specs/ && export CAP=60G && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp iq3t24 1120-v24-iq3s-tuning 1000
