@@ -7,7 +7,8 @@
 //   1. against FP64, the new kernel's error is no larger than a small multiple of the old kernel's (both FP32 math);
 //   2. the new and old outputs agree to a relative 1e-4 of the output scale;
 // then times both over a prompt chunk (the old one in batches of 32, as prefill.cpp calls it).
-// HIP builds (S6): the same checks for the RDNA4 matrix-core kernel (STRATA_HIP_WMMA), skipped (77) off gfx12.
+// HIP builds (S6): the same checks for the RDNA4 matrix-core kernel (STRATA_HIP_WMMA), skipped (77) off gfx11 / gfx12; and the exact
+// fragment variants STRATA_PA_VFRAG / STRATA_PA_KCVT must equal the original kernel bit for bit (memcmp), their times printed.
 // Usage: qsa_prompt_attn_parity [context=32768] [queries=2048] [reps=5]
 #include "strata/kernels/qsa.hpp"
 #include "strata/kernels/qsa_decode_attn.hpp"
@@ -211,6 +212,9 @@ int run(int fmt, int64_t ctx, int64_t nq, int reps) {   // fmt 1 int8, 0 fp16, 2
     };
     // int8 KV: v2 here, and the opt-in INT8-MMA kernel (STRATA_PROMPT_ATTN_IMMA) checked and timed below beside it
     if (fmt == 1) k::qsa_prompt_attn_set_imma(0);
+#if defined(__HIP_PLATFORM_AMD__)
+    k::qsa_prompt_attn_set_frag(0);   // the reference output: the original kernel whatever STRATA_PA_VFRAG / STRATA_PA_KCVT say
+#endif
     auto new_run = [&]() {
         if (!k::qsa_prompt_attn_batch(d_q, pl, d_ids, d_steps, cap, s, d_new, nq, nullptr)) {
             std::fprintf(stderr, "qsa_prompt_attn_batch refused the pools\n");
@@ -244,6 +248,70 @@ int run(int fmt, int64_t ctx, int64_t nq, int reps) {   // fmt 1 int8, 0 fp16, 2
         for (float x : im) bad += !std::isfinite(x);
         if (bad) { std::printf("FAIL ctx %lld, %lld queries: %lld non-finite outputs\n", (long long) ctx, (long long) nq, bad); return 1; }
     }
+#if defined(__HIP_PLATFORM_AMD__)
+    // STRATA_PA_VFRAG (P.V fragments from dword reads + register transpose), STRATA_PA_KCVT (perm + magic-add K convert) and both: exact
+    // variants, so each must reproduce the original kernel's output bit for bit (memcmp against `nw`, the mask-0 output), over the same
+    // pools; the time of each is printed (per chunk of queries, the second of two alternating rounds) for the box.
+    int frag_bad = 0;
+    if (fmt == 1) {
+        std::vector<float> fv(nw.size());
+        float ms_fr[4] = {0, 0, 0, 0};
+        for (int round = 0; round < 2; ++round)
+            for (int mask = 0; mask < 4; ++mask) {
+                k::qsa_prompt_attn_set_frag(mask);
+                new_run();
+                ck(cudaDeviceSynchronize(), "frag run");
+                if (round == 0 && mask != 0) {
+                    ck(cudaMemcpy(fv.data(), d_new, fv.size() * 4, cudaMemcpyDeviceToHost), "down");
+                    size_t nbad = 0;
+                    for (size_t i = 0; i < fv.size(); ++i) nbad += std::memcmp(&fv[i], &nw[i], 4) != 0;
+                    std::printf("%s fragment variants mask %d (%s%s) ctx %lld, %lld queries: %zu of %zu output floats differ from the original kernel\n",
+                                nbad == 0 ? "PASS" : "FAIL", mask, mask & 1 ? "VFRAG" : "", mask & 2 ? (mask & 1 ? "+KCVT" : "KCVT") : "",
+                                (long long) ctx, (long long) nq, nbad, fv.size());
+                    frag_bad += nbad != 0;
+                }
+                cudaEvent_t f0, f1;
+                cudaEventCreate(&f0);
+                cudaEventCreate(&f1);
+                cudaEventRecord(f0);
+                for (int r = 0; r < reps; ++r) new_run();
+                cudaEventRecord(f1);
+                ck(cudaEventSynchronize(f1), "time");
+                cudaEventElapsedTime(&ms_fr[mask], f0, f1);
+                cudaEventDestroy(f0);
+                cudaEventDestroy(f1);
+            }
+        {   // the gated epilogue (the production path, STRATA_QSA_FUSE_GATE): o16 = half(attn * sigmoid(gate)), VFRAG stores another dim order
+            std::vector<float> qfh((size_t) (nq * NH * 2 * HD));
+            for (auto& x : qfh) x = nd(rng) * 2.0f;
+            float* d_qf = up(qfh);
+            uint16_t* d_o = nullptr;
+            const int64_t ld16 = NH * HD;
+            ck(cudaMalloc(&d_o, (size_t) (nq * ld16) * 2), "malloc");
+            std::vector<uint16_t> ref((size_t) (nq * ld16)), got(ref.size());
+            for (int mask = 0; mask < 4; ++mask) {
+                k::qsa_prompt_attn_set_frag(mask);
+                if (!k::qsa_prompt_attn_batch_gated(d_q, pl, d_ids, d_steps, cap, s, d_qf, d_o, ld16, nq, nullptr)) {
+                    std::fprintf(stderr, "qsa_prompt_attn_batch_gated refused the pools\n");
+                    std::exit(2);
+                }
+                ck(cudaDeviceSynchronize(), "gated run");
+                ck(cudaMemcpy(mask == 0 ? ref.data() : got.data(), d_o, ref.size() * 2, cudaMemcpyDeviceToHost), "down");
+                if (mask == 0) continue;
+                const size_t nbad = std::memcmp(ref.data(), got.data(), ref.size() * 2) == 0 ? 0 : (size_t) std::count_if(
+                    ref.begin(), ref.end(), [&](const uint16_t& r) { return r != got[(size_t) (&r - ref.data())]; });
+                std::printf("%s gated fragment variants mask %d ctx %lld, %lld queries: %zu of %zu FP16 outputs differ from the original kernel\n",
+                            nbad == 0 ? "PASS" : "FAIL", mask, (long long) ctx, (long long) nq, nbad, ref.size());
+                frag_bad += nbad != 0;
+            }
+            cudaFree(d_qf);
+            cudaFree(d_o);
+        }
+        std::printf("fragment variants ms per chunk: base %.3f  VFRAG %.3f  KCVT %.3f  VFRAG+KCVT %.3f\n", ms_fr[0] / reps, ms_fr[1] / reps,
+                    ms_fr[2] / reps, ms_fr[3] / reps);
+        k::qsa_prompt_attn_set_frag(0);
+    }
+#endif
     // 1. FP64 reference on a sample of queries
     double err_old = 0, err_new = 0, err_im = 0, ref_scale = 0;
     for (int64_t i = 0; i < nq; i += std::max<int64_t>(1, nq / 16)) {
@@ -327,6 +395,9 @@ int run(int fmt, int64_t ctx, int64_t nq, int reps) {   // fmt 1 int8, 0 fp16, 2
                     err_im, err_new, err_old, d_iv, d_iv / scale, ms_v2 / reps, ms_im / reps, ms_v2 / ms_im);
     }
     k::qsa_prompt_attn_set_imma(-1);
+#if defined(__HIP_PLATFORM_AMD__)
+    k::qsa_prompt_attn_set_frag(-1);
+#endif
     cudaFree(d_im);
     const bool ok1 = err_new <= std::max(4.0 * err_old, 1e-6 * ref_scale) && ok_im;
     const bool ok2 = diff <= 1e-4 * scale;
@@ -345,7 +416,15 @@ int run(int fmt, int64_t ctx, int64_t nq, int reps) {   // fmt 1 int8, 0 fp16, 2
     cudaFree((void*) pl.k_q); cudaFree((void*) pl.v_q); cudaFree((void*) pl.k_scale); cudaFree((void*) pl.v_scale);
     cudaFree((void*) pl.k_pool); cudaFree((void*) pl.v_pool); cudaFree((void*) pl.page_table);
     cudaFree((void*) pl.k_q4); cudaFree((void*) pl.v_q4);
+#if defined(__HIP_PLATFORM_AMD__)
+    // STRATA_PA_FAST=1 (the production kernel: one FP16 q and p) is rounding-level, so the 1e-4 / FP64 bounds above are not its contract: the
+    // test run under it (hip_prompt_attn_wmma_fast) gates the bit-identity of the fragment variants only
+    const char* fe = std::getenv("STRATA_PA_FAST");
+    const bool fast_run = fe != nullptr && fe[0] == '1';
+    return (fast_run || (ok1 && ok2)) && frag_bad == 0 ? 0 : 1;
+#else
     return ok1 && ok2 ? 0 : 1;
+#endif
 }
 }  // namespace
 

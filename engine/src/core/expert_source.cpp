@@ -1,7 +1,12 @@
 // src/core/expert_source.cpp - the adapter.  See the header for the three clauses of the contract.
 #include "strata/core/expert_source.hpp"
+#include "strata/core/miss_budget.hpp"   // STRATA_MISS_BUDGET
+#include "strata/program/tier_miss_budget.hpp"   // (its STRATA_TIER_MISS_FILE table, read here only)
+#include "strata/program/lookahead_weights.hpp"   // STRATA_PRED_DUMP (the rpd2 trace writer; the LOOKAHEAD_WEIGHTS loader is not wired here)
 #include "strata/core/verify_ecap.hpp"
+#include "strata/program/lookahead_weights.hpp"   // STRATA_LOOKAHEAD_WEIGHTS / _B / _TAU, STRATA_PRED_DUMP (default off)
 #include "strata/core/defer_rank.hpp"   // pancake STRATA_VERIFY_DEFER_CPU_BELOW
+#include "strata/core/actq_skip.hpp"
 #include "strata/core/expert_nibble.hpp"
 #include "strata/core/tail_skip_default.hpp"
 #include "strata/core/conversation_memory.hpp"
@@ -25,6 +30,8 @@
 #include "strata/kernels/cpu/kq_avx1.hpp"
 #include "strata/kernels/cpu/kq_avx2.hpp"
 #include "strata/kernels/cpu/pool.hpp"
+#include "strata/core/live_knobs.hpp"
+#include "strata/core/shadow_miss_gate.hpp"
 
 #include <cuda_runtime.h>
 #ifndef _WIN32
@@ -3544,6 +3551,36 @@ static inline int la_pc64(uint64_t x) {   // (portable: no compiler builtin)
     return n;
 }
 
+// STRATA_LOOKAHEAD_CTRL: the router GEMV on the host, nt rows of x -> logits [nt][n_expert].  The same dispatch as the
+// predictor thread's own (AVX2 / AVX1 / plain), kept separate so that thread's loop is untouched.
+static void la_router_logits(const uint16_t* rw, int64_t n_expert, int64_t n_embd, const float* x, int64_t nt, float* logits) {
+#if defined(__aarch64__) && !defined(STRATA_GPU_METAL)
+    strata::kernels::cpu::bf16_rows_dot_multi(rw, (int) n_expert, (int) n_embd, x, (int) nt, logits);
+#else
+    if (strata::kernels::cpu::cpu_avx2_ok()) {
+        strata::kernels::cpu::bf16_rows_dot_multi(rw, (int) n_expert, (int) n_embd, x, (int) nt, logits);
+    } else if (strata::kernels::cpu::cpu_avx1_ok()) {
+        strata::kernels::cpu::bf16_rows_dot_multi_avx1(rw, (int) n_expert, (int) n_embd, x, (int) nt, logits);
+    } else {
+        for (int64_t r = 0; r < n_expert; ++r) {
+            const uint16_t* wr = rw + (size_t) r * (size_t) n_embd;
+            for (int64_t t = 0; t < nt; ++t) {
+                const float* xr = x + (size_t) t * (size_t) n_embd;
+                float acc = 0.0f;
+                for (int64_t c = 0; c < n_embd; ++c) {
+                    const uint32_t bits = (uint32_t) wr[c] << 16;
+                    float wf;
+                    std::memcpy(&wf, &bits, sizeof wf);
+                    acc += wf * xr[c];
+                }
+                logits[(size_t) t * (size_t) n_expert + (size_t) r] = acc;
+            }
+        }
+    }
+#endif
+}
+
+
 RouterLookahead::~RouterLookahead() {
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -3575,6 +3612,40 @@ bool RouterLookahead::start(std::vector<std::vector<uint16_t>> routers, int64_t 
     n_expert_ = n_expert;
     k_ = k < 1 ? 1 : k > (int) n_expert ? (int) n_expert : k;
     src_ = src;
+    // STRATA_LOOKAHEAD_WEIGHTS=<file> (opt-in, read once; MOD_PLAN.md section 6 item 29): a trained per-layer predictor (LKW1,
+    // include/strata/program/lookahead_weights.hpp) takes the router's place in the CPU thread; _B the most experts warmed
+    // per layer (default 8), _TAU a probability floor.  A file of another shape is refused.  Prefetch only.
+    if (const char* wpath = std::getenv("STRATA_LOOKAHEAD_WEIGHTS"); wpath != nullptr && wpath[0] != '\0') {
+        std::FILE* f = std::fopen(wpath, "rb");
+        uint32_t head[4] = {0, 0, 0, 0};
+        if (f == nullptr || std::fread(head, sizeof head, 1, f) != 1 ||
+            !strata::program::lkw_header_ok(head, (uint64_t) routers_.size(), (uint64_t) n_expert, (uint64_t) n_embd)) {
+            if (f != nullptr) std::fclose(f);
+            err = std::string("RouterLookahead: STRATA_LOOKAHEAD_WEIGHTS ") + wpath + " is not a predictor for this model";
+            return false;
+        }
+        learned_.assign(routers_.size(), std::vector<uint16_t>((size_t) (n_embd * n_expert)));
+        bias_.assign(routers_.size(), std::vector<float>((size_t) n_expert, 0.0f));
+        bool ok = true;
+        for (size_t l = 0; l < routers_.size() && ok; ++l)
+            ok = std::fread(learned_[l].data(), 2, learned_[l].size(), f) == learned_[l].size() &&
+                 std::fread(bias_[l].data(), 4, bias_[l].size(), f) == bias_[l].size();
+        std::fclose(f);
+        if (!ok) {
+            learned_.clear();
+            bias_.clear();
+            err = std::string("RouterLookahead: STRATA_LOOKAHEAD_WEIGHTS ") + wpath + " is short";
+            return false;
+        }
+        const char* bv = std::getenv("STRATA_LOOKAHEAD_B");
+        budget_ = bv != nullptr && std::atoi(bv) > 0 ? std::atoi(bv) : 8;
+        const char* tv = std::getenv("STRATA_LOOKAHEAD_TAU");
+        tau_ = tv != nullptr && std::atof(tv) > 0.0 ? (float) std::atof(tv) : 0.0f;
+        k_ = std::min<int>(budget_, (int) n_expert);
+        budget_ = k_;
+        std::fprintf(stderr, "strata lookahead: trained predictor %s: up to %d non-resident experts of the next layer%s\n", wpath, budget_,
+                     tau_ > 0.0f ? (" above probability " + std::to_string(tau_)).c_str() : " by the window's best score");
+    }
     x_.assign((size_t) (8 * n_embd), 0.f);
     thread_ = std::thread([this] {
         strata::platform::name_this_thread("strata-lookahead");
@@ -3594,7 +3665,7 @@ void RouterLookahead::submit(int64_t layer, const float* x, int64_t n_tok, const
         n_tok_ = std::min<int64_t>(n_tok, 8);
         if (gpu_table_ != nullptr)   // pancake STRATA_LOOKAHEAD_GPU: layer + 1's picks, written by the window before this doorbell
             gids_.assign(gpu_table_ + layer * gpu_stride_, gpu_table_ + layer * gpu_stride_ + n_tok_ * gpu_k_);
-        else
+        if (gpu_table_ == nullptr || ctrl_on_)   // CTRL: the host router needs the rows beside the GPU's picks
             std::memcpy(x_.data(), x, (size_t) (n_tok_ * n_embd_) * sizeof(float));
         layer_ = layer + 1;
         has_res_ = host_res != nullptr;
@@ -3619,13 +3690,48 @@ void RouterLookahead::enable_stats(int64_t n_layers) {
     stats_on_ = true;
 }
 
+void RouterLookahead::enable_ctrl(int64_t n_layers) {
+    if (!stats_on_ || n_layers <= 0) return;
+    ctrl_k_ = k_;
+    ctl_.init((int) n_layers);
+    ptok_.assign((size_t) n_layers * 8 * (size_t) ctrl_k_, -1);
+    ctok_.assign((size_t) n_layers * 8 * (size_t) ctrl_k_, -1);
+    ctl_logits_.assign((size_t) (8 * n_expert_), 0.f);
+    cpu_logits_.assign((size_t) (8 * n_expert_), 0.f);
+    ctrl_on_ = true;
+}
+
 // the dispatch thread: score the prediction made for `layer` against the experts it routes outside the GPU cache
-void RouterLookahead::stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num) {
+void RouterLookahead::stats_score(int64_t layer, const int32_t* ids, int64_t n, const int32_t* host_res, int pcie_num,
+                                  const float* x_true, int64_t k_routed) {
     if (!stats_on_ || layer < 1 || layer >= (int64_t) routers_.size()) return;
     ++st_layers_;
+    const bool ctrl = ctrl_on_ && x_true != nullptr && k_routed > 0 && n >= k_routed && layer < (int64_t) ctl_.n_layers;
+    const int64_t ctok_n = ctrl ? std::min<int64_t>(n / k_routed, 8) : 0;
+    if (ctrl) {   // control: this layer's router on its OWN true input must give the routing it just made; prev: the token before
+        la_router_logits(routers_[(size_t) layer].data(), n_expert_, n_embd_, x_true, ctok_n, ctl_logits_.data());
+        int32_t top[64];
+        const int kc = (int) std::min<int64_t>(k_routed, 64);
+        for (int64_t t = 0; t < ctok_n; ++t) {
+            const int nc = strata::program::ctrl_topk(ctl_logits_.data() + (size_t) (t * n_expert_), (int) n_expert_, kc, top);
+            ctl_.add((int) layer, strata::program::CtrlKind::Control, top, nc, ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+            if (t > 0)
+                ctl_.add((int) layer, strata::program::CtrlKind::Prev, ids + (size_t) ((t - 1) * k_routed), (int) k_routed,
+                         ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+        }
+    }
     if (pstamp_[(size_t) layer].load(std::memory_order_acquire) != gen_.load(std::memory_order_relaxed) + 1) {
         ++st_nopred_;
         return;
+    }
+    if (ctrl) {   // all-slots overlap of the stale prediction (equal size to the true k) with the true routing
+        const int np = (int) std::min<int64_t>(k_routed, ctrl_k_);
+        for (int64_t t = 0; t < ctok_n; ++t) {
+            ctl_.add((int) layer, strata::program::CtrlKind::StaleGpu, ptok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), np,
+                     ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+            ctl_.add((int) layer, strata::program::CtrlKind::StaleCpu, ctok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), np,
+                     ids + (size_t) (t * k_routed), (int) k_routed, (int) n_expert_);
+        }
     }
     std::vector<uint64_t> act((size_t) words_, 0);
     for (int64_t i = 0; i < n; ++i) {
@@ -3700,6 +3806,10 @@ void RouterLookahead::stats_score(int64_t layer, const int32_t* ids, int64_t n, 
                          st_pch_ ? (double) st_pcov_[s] / (double) st_pch_ : 0.0,
                          scored ? (double) st_pch_ / (double) scored : 0.0);
         std::fprintf(stderr, "\n");
+        if (ctrl_on_) {   // STRATA_LOOKAHEAD_CTRL: the summary and one line per layer (tools/pancake/lookahead_ctrl.py reads them)
+            std::fprintf(stderr, "%s\n", ctl_.summary_line().c_str());
+            for (int l = 1; l < ctl_.n_layers; ++l) std::fprintf(stderr, "%s\n", ctl_.layer_line(l).c_str());
+        }
     }
 }
 
@@ -3758,19 +3868,19 @@ void RouterLookahead::run() {
                 }
         } else
 #if defined(__aarch64__) && !defined(STRATA_GPU_METAL)   // Metal (Apple silicon) keeps the plain loop below: its bf16_rows_dot_multi is a stub
-        strata::kernels::cpu::bf16_rows_dot_multi(routers_[(size_t) layer].data(), (int) n_expert_, (int) n_embd_,
+        strata::kernels::cpu::bf16_rows_dot_multi(lrw(layer), (int) n_expert_, (int) n_embd_,
                                                   work_x_.data(), (int) nt, logits.data());
 #else
         if (strata::kernels::cpu::cpu_avx2_ok()) {
-            strata::kernels::cpu::bf16_rows_dot_multi(routers_[(size_t) layer].data(), (int) n_expert_, (int) n_embd_,
+            strata::kernels::cpu::bf16_rows_dot_multi(lrw(layer), (int) n_expert_, (int) n_embd_,
                                                       work_x_.data(), (int) nt, logits.data());
         } else if (strata::kernels::cpu::cpu_avx1_ok()) {
-            strata::kernels::cpu::bf16_rows_dot_multi_avx1(routers_[(size_t) layer].data(), (int) n_expert_,
+            strata::kernels::cpu::bf16_rows_dot_multi_avx1(lrw(layer), (int) n_expert_,
                                                            (int) n_embd_, work_x_.data(), (int) nt, logits.data());
         } else {
             // a mul and an add, not std::fma: without an FMA instruction that is a libm call per element (74x
             // slower on a Xeon E5-2665, measured by the fork)
-            const uint16_t* rw = routers_[(size_t) layer].data();
+            const uint16_t* rw = lrw(layer);
             for (int64_t r = 0; r < n_expert_; ++r) {
                 const uint16_t* wr = rw + (size_t) r * (size_t) n_embd_;
                 for (int64_t t = 0; t < nt; ++t) {
@@ -3792,11 +3902,30 @@ void RouterLookahead::run() {
         const int ks[3] = {std::min(k_, kmax), (int) std::min<int64_t>(k_ + 4, kmax), kmax};
         std::vector<uint64_t> sm;
         if (stats_on_) sm.assign((size_t) (3 * words_), 0);
+        if (budget_ > 0) {   // STRATA_LOOKAHEAD_WEIGHTS: the trained predictor's picks (best score over the window's tokens, bias, floor)
+            std::vector<int32_t> pw, rk;
+            std::vector<float> pc;
+            strata::program::lookahead_weights_pick(logits.data(), (int) nt, (int) n_expert_, bias_[(size_t) layer].data(),
+                                                    host_res != nullptr ? host_res + (size_t) ((layer - layer0) * n_expert_) : nullptr,
+                                                    budget_, tau_, kmax, pw, pc, rk);
+            for (size_t i = 0; i < pw.size(); ++i) {
+                want.push_back(pw[i]);
+                wconf.push_back(pc[i] * (dj == 0 ? 1.0f : std::pow(0.5f, (float) dj)));   // halved per layer ahead, as the router path
+            }
+            if (stats_on_ && dj == 0)
+                for (size_t j = 0; j < rk.size(); ++j)
+                    for (int s = 0; s < 3; ++s)
+                        if ((int) j < ks[s]) sm[(size_t) (s * words_ + (rk[j] >> 6))] |= 1ull << (rk[j] & 63);
+        } else
         for (int64_t t = 0; t < nt; ++t) {
             const float* lt = logits.data() + (size_t) (t * n_expert_);
             for (int64_t e = 0; e < n_expert_; ++e) order[(size_t) e] = (int32_t) e;
             std::partial_sort(order.begin(), order.begin() + kmax, order.end(),
                               [&](int32_t a, int32_t b) { return lt[(size_t) a] > lt[(size_t) b]; });
+            if (ctrl_on_ && dj == 0 && t < 8) {   // CTRL: this token's stale top picks (the stamp below publishes them)
+                int32_t* dst = ptok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_);
+                for (int j = 0; j < ctrl_k_; ++j) dst[j] = j < kmax ? order[(size_t) j] : -1;
+            }
             for (int j = 0; j < kmax; ++j) {
                 const int64_t e = order[(size_t) j];
                 if (gpu_table_ != nullptr && lt[(size_t) e] < 0.0f) break;   // (no GPU pick left for this token)
@@ -3812,6 +3941,20 @@ void RouterLookahead::run() {
                 if (stats_on_ && dj == 0)
                     for (int s = 0; s < 3; ++s)
                         if (j < ks[s]) sm[(size_t) (s * words_ + (e >> 6))] |= 1ull << (e & 63);
+            }
+        }
+        if (ctrl_on_ && dj == 0) {   // CTRL: the host BF16 router on the same rows (the FATE definition), next to the GPU's picks
+            for (int64_t t = nt; t < 8; ++t) {
+                std::fill_n(ptok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), ctrl_k_, -1);
+                std::fill_n(ctok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_), ctrl_k_, -1);
+            }
+            if (gpu_table_ != nullptr) la_router_logits(routers_[(size_t) layer].data(), n_expert_, n_embd_, x_.data(), nt, cpu_logits_.data());
+            const float* cl = gpu_table_ != nullptr ? cpu_logits_.data() : logits.data();
+            std::vector<int32_t> tk((size_t) ctrl_k_);
+            for (int64_t t = 0; t < nt; ++t) {
+                const int nc = strata::program::ctrl_topk(cl + (size_t) (t * n_expert_), (int) n_expert_, ctrl_k_, tk.data());
+                int32_t* dst = ctok_.data() + (size_t) ((layer * 8 + t) * ctrl_k_);
+                for (int j = 0; j < ctrl_k_; ++j) dst[j] = j < nc ? tk[(size_t) j] : -1;
             }
         }
         if (stats_on_ && dj == 0) {
@@ -5517,6 +5660,174 @@ int tail_skip_rank() {
 }
 void set_tail_skip_rank(int r) { g_tail_skip_rank.store(r > 0 && r < 10 ? r : 0, std::memory_order_relaxed); }
 
+namespace {
+// LEADS.md A27 (sub-2-bit copy on a CPU miss; HOBBIT / MC-MoE low-precision miss copies), STRATA_SHADOW_MISS=<gguf>
+// (opt-in, lossy; read once): a CPU-computed (missed) expert reads its gate/up rows from a shadow GGUF (blk.L.ffn_gate_exps /
+// ffn_up_exps re-encoded to IQ1_M, about a quarter fewer bytes than IQ2_XS) and its down rows from the model as always; the
+// GPU tier keeps the model's own experts.  A layer missing from the shadow, a Hadamard-folded layer, or one whose shadow
+// format needs other activations keeps the model's rows.  The shadow file is mapped (page cache), never copied.  Unset:
+// nothing is opened.
+// STRATA_SHADOW_MISS_W=<share> in (0, 1) gates it (old commit 4acc14d84, group J): only an entry whose router weight share is
+// under it reads the shadow.  The shares come from the verifier's weight sink (GpuPlanSink::skip_w, published when
+// pool_weights_wanted() says so - shadow_miss_weights_on() is one of its reasons); a window with no weights reads no shadow.
+struct ShadowMiss {
+    bool on = false;
+    float w_share = 0.0f;
+    std::unique_ptr<strata::GgufFile> file;
+    std::vector<const uint8_t*> gate, up;   // per layer: expert 0's rows (null: not in the shadow)
+    std::vector<int> type;                  // per layer: the shadow's ggml type
+    std::vector<uint64_t> ne0, ne1, ne2;    // per layer: the tensors' shape [n_embd, n_ff, n_expert]
+};
+ShadowMiss& shadow_miss() {
+    static ShadowMiss* s = [] {
+        auto* m = new ShadowMiss;
+        const char* p = std::getenv("STRATA_SHADOW_MISS");
+        if (p == nullptr || p[0] == '\0' || std::string(p) == "0") return m;
+        m->w_share = strata::core::shadow_miss_share_parse(std::getenv("STRATA_SHADOW_MISS_W"));
+        try {
+            m->file = std::make_unique<strata::GgufFile>(p);
+        } catch (const std::exception& ex) {
+            std::fprintf(stderr, "strata: STRATA_SHADOW_MISS=%s: %s - off\n", p, ex.what());
+            return m;
+        }
+        int found = 0;
+        for (int l = 0; l < 256; ++l) {
+            const std::string b = "blk." + std::to_string(l) + ".ffn_";
+            const strata::TensorInfo* g = m->file->find(b + "gate_exps.weight");
+            const strata::TensorInfo* u = m->file->find(b + "up_exps.weight");
+            if (g == nullptr || u == nullptr || g->type != u->type || g->shape.size() != 3 || u->shape != g->shape) continue;
+            if ((size_t) l >= m->gate.size()) {
+                m->gate.resize((size_t) l + 1, nullptr);
+                m->up.resize((size_t) l + 1, nullptr);
+                m->type.resize((size_t) l + 1, -1);
+                m->ne0.resize((size_t) l + 1, 0);
+                m->ne1.resize((size_t) l + 1, 0);
+                m->ne2.resize((size_t) l + 1, 0);
+            }
+            m->gate[(size_t) l] = m->file->tensor_data(*g);
+            m->up[(size_t) l] = m->file->tensor_data(*u);
+            m->type[(size_t) l] = (int) g->type;
+            m->ne0[(size_t) l] = g->shape[0];
+            m->ne1[(size_t) l] = g->shape[1];
+            m->ne2[(size_t) l] = g->shape[2];
+            ++found;
+        }
+        m->on = found > 0;
+        std::fprintf(stderr, "strata: STRATA_SHADOW_MISS=%s: %d shadow layers (CPU misses read their gate/up there%s)\n", p,
+                     found, m->w_share > 0.0f ? "; only entries under STRATA_SHADOW_MISS_W's router share" : "");
+        return m;
+    }();
+    return *s;
+}
+// The per-job format of a shadow read of (layer, expert), whose model blob is `blob` with format `mf`; false = keep the
+// model's rows.  `f` gets the shadow's gate/up type and rows, the up and down offsets relative to the shadow gate rows
+// (modular, as the 149-cold zero-copy formats: the three need not be in one allocation).
+bool shadow_fmt(int64_t layer, int64_t expert, const uint8_t* blob, const strata::kernels::cpu::NativeFmt& mf,
+                strata::kernels::cpu::NativeFmt& f, const uint8_t*& gate_rows) {
+    ShadowMiss& s = shadow_miss();
+    if (!s.on || layer < 0 || (size_t) layer >= s.gate.size() || s.gate[(size_t) layer] == nullptr) return false;
+    if (mf.had_gu || mf.had_d || mf.tail_off != 0) return false;
+    if (s.ne0[(size_t) layer] != (uint64_t) mf.n_embd || s.ne1[(size_t) layer] != (uint64_t) mf.n_ff ||
+        (uint64_t) expert >= s.ne2[(size_t) layer]) return false;   // another model's shadow
+    strata::kernels::cpu::NativeFmt sf;
+    std::string err;
+    if (!strata::kernels::cpu::native_fmt(s.type[(size_t) layer], mf.d_type, mf.n_embd, mf.n_ff, sf, err)) return false;
+    if (sf.gu_act != mf.gu_act) return false;    // the job's activations are quantized for the model's gate/up type
+    const size_t es = sf.gu_row * (size_t) mf.n_ff;   // one expert's rows in each [n_embd, n_ff, n_expert] tensor
+    const uint8_t* g = s.gate[(size_t) layer] + (size_t) expert * es;
+    const uint8_t* u = s.up[(size_t) layer] + (size_t) expert * es;
+    f = mf;
+    f.gu_type = sf.gu_type;
+    f.gu_row = sf.gu_row;
+    f.up_off = (size_t) ((uintptr_t) u - (uintptr_t) g);
+    f.down_off = (size_t) ((uintptr_t) (blob + mf.down_off) - (uintptr_t) g);
+    gate_rows = g;
+    return true;
+}
+}  // namespace
+// STRATA_SHADOW_MISS with STRATA_SHADOW_MISS_W: the verifier must publish the window's routing weights to the pool (skip_w)
+bool shadow_miss_weights_on() { return shadow_miss().on && shadow_miss().w_share > 0.0f; }
+namespace {
+// STRATA_MISS_BUDGET=<weight share> (opt-in, lossy; core/miss_budget.hpp, MOD_PLAN.md section 6 item 20): read once, 0 off.
+float miss_budget_b() { static const float b = strata::core::miss_budget_parse(std::getenv("STRATA_MISS_BUDGET")); return b; }
+// The optional candidate table of the budget: STRATA_TIER_MISS_FILE with STRATA_TIER_MISS_BUDGET (item 20 step 1): only the
+// experts it marks low-importance may be skipped.  Loaded once; null (every missed expert is a candidate) when either is unset
+// or the file is bad (one stderr line).  A table of another shape than the model is ignored by the caller.
+const strata::program::TierMissBudget* miss_budget_table() {
+    static strata::program::TierMissBudget t;
+    static const bool ok = [] {
+        const char* f = std::getenv("STRATA_TIER_MISS_FILE");
+        const double tb = strata::program::TierMissBudget::budget_from_env();
+        if (miss_budget_b() <= 0.0f || f == nullptr || f[0] == '\0' || !(tb > 0.0)) return false;
+        if (!t.load_file(f)) {
+            std::fprintf(stderr, "strata pool: STRATA_MISS_BUDGET: cannot read the importance table %s: every missed expert "
+                                 "is a candidate\n", f);
+            return false;
+        }
+        t.build(tb);
+        std::fprintf(stderr, "strata pool: STRATA_MISS_BUDGET=%g with the importance table %s (tier budget %g): %lld "
+                             "experts are candidates\n", (double) miss_budget_b(), f, tb, (long long) t.n_stay_out());
+        return t.on();
+    }();
+    return ok ? &t : nullptr;
+}
+
+// STRATA_SER / STRATA_SER_POOL / STRATA_SER_LAYERS are not ported (excluded: T-628, T-633, T-901 flat); the published-weight plumbing below stays for MISS_BUDGET / SHADOW_MISS_W.
+}  // namespace
+bool pool_weights_wanted() { return miss_budget_b() > 0.0f || shadow_miss_weights_on(); }
+
+
+namespace {
+// STRATA_PRED_DUMP=<dir> (measurement, opt-in, read once; MOD_PLAN.md section 6 item 29): every verify-window layer's MoE input
+// (bf16), routing, residency and residency bitmap appended to <dir>/trace.bin (RPD2, include/strata/program/lookahead_weights.hpp),
+// the data tools/pancake/fit_lookahead.py trains the look-ahead predictor on.  Slows the window: for a data run only.
+struct PredDump {
+    std::FILE* f = nullptr;
+    uint64_t window = 0;
+    std::vector<uint16_t> x;
+    std::vector<int16_t> ids;
+    std::vector<uint8_t> res, map;
+    PredDump() {
+        const char* dir = std::getenv("STRATA_PRED_DUMP");
+        if (dir == nullptr || dir[0] == '\0') return;
+        const std::string path = std::string(dir) + "/trace.bin";
+        f = std::fopen(path.c_str(), "ab");
+        if (f != nullptr) std::setvbuf(f, nullptr, _IOFBF, 16u << 20);
+        std::fprintf(stderr, "strata: STRATA_PRED_DUMP: %s %s\n", path.c_str(), f != nullptr ? "open" : "FAILED");
+    }
+    ~PredDump() { if (f != nullptr) std::fclose(f); }
+    void write(int64_t layer, const float* x_f, int64_t n_tok, const int32_t* routed, int64_t k, const int32_t* host_res, int64_t n_expert) {
+        if (f == nullptr || n_tok < 1 || k < 1) return;
+        if (layer == 0) { ++window; std::fflush(f); }
+        const int64_t h = strata::kernels::cpu::H;
+        x.resize((size_t) (n_tok * h));
+        for (int64_t i = 0; i < n_tok * h; ++i) x[(size_t) i] = strata::program::pred_bf16(x_f[i]);
+        ids.resize((size_t) (n_tok * k));
+        res.resize((size_t) (n_tok * k));
+        for (int64_t i = 0; i < n_tok * k; ++i) {
+            const int32_t e = routed[i];
+            ids[(size_t) i] = (int16_t) e;
+            res[(size_t) i] = host_res != nullptr && e >= 0 && e < n_expert && host_res[(size_t) (layer * n_expert + e)] >= 0;
+        }
+        map.assign((size_t) ((n_expert + 7) / 8), 0);
+        if (host_res != nullptr)
+            for (int64_t e = 0; e < n_expert; ++e)
+                if (host_res[(size_t) (layer * n_expert + e)] >= 0) map[(size_t) (e >> 3)] |= (uint8_t) (1u << (e & 7));
+        uint32_t head[7];
+        strata::program::pred_head(head, (uint32_t) layer, (uint32_t) n_tok, (uint32_t) k, window, (uint32_t) n_expert);
+        std::fwrite(head, sizeof head, 1, f);
+        std::fwrite(x.data(), 2, x.size(), f);
+        std::fwrite(ids.data(), 2, ids.size(), f);
+        std::fwrite(res.data(), 1, res.size(), f);
+        std::fwrite(map.data(), 1, map.size(), f);
+    }
+};
+PredDump& pred_dump() {
+    static PredDump p;
+    return p;
+}
+}  // namespace
+
 void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32_t* ids, int64_t n_tok, int64_t k,
                                 float* out, strata::kernels::cpu::NativeArithmetic arithmetic) {
     using namespace strata::kernels::cpu;
@@ -5527,10 +5838,11 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
         d.fail_layer = d.layers;
         return;
     }
+    pred_dump().write(d.layers, x_f, n_tok, ids, k, d.host_res, d.n_expert);   // STRATA_PRED_DUMP (off: one null check)
     if (d.lookahead != nullptr) {
         if (d.lookahead->stats_on()) {
             if (d.layers == 0) d.lookahead->stats_window_start();
-            d.lookahead->stats_score(d.layers, ids, n_tok * k, d.host_res, d.pcie_num);
+            d.lookahead->stats_score(d.layers, ids, n_tok * k, d.host_res, d.pcie_num, x_f, k);
         }
         d.lookahead->submit(d.layers, x_f, n_tok, d.host_res);   // CS-T: warm layer + 1
     }
@@ -5594,6 +5906,17 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                     !(d.peer != nullptr && d.peer->has(d.layers, e)) && !helper_holds(e)) ++nmiss;
             }
         }
+        if (d.fs != nullptr && d.fs->affinity_k > 0) {   // STRATA_FS_AFFINITY (opt-in, LEADS.md Part E ExFlow); off: skipped
+            int32_t ex_aff[kMaxWindowEntries];
+            int n_aff = 0;
+            for (int q = 0; q < nd; ++q) {
+                const int32_t e = ids[distinct[q]];
+                if (e >= 0 && e < d.n_expert) ex_aff[n_aff++] = e;
+            }
+            const int32_t* res_next = (d.host_res != nullptr && d.layers + 1 < d.fs->n_layers)
+                                          ? d.host_res + (size_t) (d.layers + 1) * (size_t) d.n_expert : nullptr;
+            d.fs->affinity(d.src, d.layers, ex_aff, n_aff, res_next);
+        }
         // STRATA_ROUTE_TAIL_SKIP=R (default 7 on CUDA serve, =0 off; changes the output): a missed expert that EVERY token of the window routes
         // only at rank >= R (the smallest weights of the top-10) is neither copied nor computed; its contribution is
         // zero, without renormalisation (the others keep the weight the router gave them).  Less PCIe and CPU work.
@@ -5620,6 +5943,45 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 ++d.tail_experts;
             }
         }
+        // STRATA_MISS_BUDGET=<b> (opt-in, lossy, default off; core/miss_budget.hpp, MOD_PLAN.md section 6 item 20): per token the
+        // missed (non-resident) experts, lightest router weight first, are skipped while the skipped weight stays within b of the
+        // token's weight sum; skipped like the tail expert (kind -2, a zero row, no renormalisation).  An expert goes only when
+        // every token of the window that routes it skips it, as the other skips here.  With the importance table only its low-importance
+        // experts are candidates.  Weights: the window's doorbell publishes skip_w when the budget is on.  Not with a peer or
+        // helper GPU.  Unset: nothing runs.
+        if (miss_budget_b() > 0.0f && d.plan != nullptr && d.plan->skip_w != nullptr && d.peer == nullptr &&
+            d.remote_count == 0 && k <= 64) {
+            const float* sw = d.plan->skip_w;
+            const strata::program::TierMissBudget* tab = miss_budget_table();
+            if (tab != nullptr && (tab->experts() != (int64_t) d.n_expert || (int64_t) d.layers >= tab->layers())) tab = nullptr;
+            int q_of[kMaxWindowEntries];
+            for (int q = 0; q < nd; ++q) q_of[distinct[q]] = q;
+            bool keep[kMaxWindowEntries];   // per distinct expert: some token keeps it
+            for (int q = 0; q < nd; ++q) keep[q] = false;
+            for (int64_t t = 0; t < n_tok; ++t) {
+                bool cand[64], sk[64];
+                for (int64_t j = 0; j < k; ++j) {
+                    const int64_t i = t * k + j;
+                    const int32_t e = ids[i];
+                    const int q = q_of[first_of[i]];
+                    cand[j] = e >= 0 && e < d.n_expert && !skip_d[q] &&
+                              d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] < 0 &&
+                              (tab == nullptr || tab->may_stay_out((int64_t) d.layers, e));
+                }
+                (void) strata::core::miss_budget_token(sw + t * k, cand, (int) k, miss_budget_b(), sk);
+                for (int64_t j = 0; j < k; ++j)
+                    if (cand[j] && !sk[j]) keep[q_of[first_of[t * k + j]]] = true;
+            }
+            for (int q = 0; q < nd; ++q) {
+                const int32_t e = ids[distinct[q]];
+                if (keep[q] || skip_d[q] || e < 0 || e >= d.n_expert) continue;
+                if (d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0) continue;   // resident: never skipped
+                if (tab != nullptr && !tab->may_stay_out((int64_t) d.layers, e)) continue;
+                skip_d[q] = true;
+                --nmiss;
+                ++d.wskip_experts;
+            }
+        }
         // pancake STRATA_VERIFY_ECAP=<n> (opt-in, changes the output; core/verify_ecap.hpp; TEST_LEDGER.md T-588, T-589, T-591): the
         // verifier sets plan->ecap only for a decode window's draft rows (never row 0, a prompt read, a merged first window, a
         // batch or a pipelined window).  Each draft row reads at most n missed experts that the committed row and the earlier
@@ -5628,7 +5990,8 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
         // claimed outside this plan), as the tail skip.  STRATA_VERIFY_DEVICE_HITS keeps working as for the tail skip: the GPU's
         // own plan takes only resident experts (never capped) and every other row, a capped one's zeros included, comes from
         // the host rows.
-        if (d.plan->ecap >= 0 && n_tok > d.plan->ecap_first && d.peer == nullptr && d.remote_count == 0) {
+        if ((d.plan->ecap >= 0 || d.plan->ecap_rows_n > 0 || d.plan->ecap_minp > 0.0f) && n_tok > d.plan->ecap_first &&
+            d.peer == nullptr && d.remote_count == 0) {
             int q_of[kMaxWindowEntries];
             for (int q = 0; q < nd; ++q) q_of[distinct[q]] = q;
             bool missed[kMaxWindowEntries], ecap_read[kMaxWindowEntries], ecap_drop[kMaxWindowEntries];
@@ -5637,8 +6000,10 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 missed[i] = e >= 0 && e < d.n_expert && !skip_d[q_of[first_of[i]]] &&
                             d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] < 0;
             }
-            if (strata::core::verify_ecap_drop(first_of, missed, n_tok, k, d.plan->ecap_first, d.plan->ecap, ecap_read,
-                                               ecap_drop) > 0) {
+            if (strata::core::verify_ecap_drop_rows(first_of, missed, n_tok, k, d.plan->ecap_first, d.plan->ecap_base,
+                                                    d.plan->ecap, d.plan->ecap_rows, d.plan->ecap_rows_n,
+                                                    d.plan->ecap_conf, d.plan->ecap_conf_n, d.plan->ecap_minp, ecap_read,
+                                                    ecap_drop) > 0) {
                 for (int q = 0; q < nd; ++q)
                     if (ecap_drop[distinct[q]]) {   // (every entry of the expert is dropped with its first one)
                         skip_d[q] = true;
@@ -5880,12 +6245,22 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                         d.dres_check[(size_t) d.layers * (size_t) d.n_expert + (size_t) ids[i]] < 0;
         if (!published) ++d.stale_x;
     }
+    if (d.trace_kind_on) d.trace_kind.assign(kind, kind + n);   // item 64: the window trace's placement field
     const auto c1 = std::chrono::steady_clock::now();
     if (any_cpu) {
         // #578 --remote-expert-opt: a token whose experts all run on a GPU (CUDA0 or a helper) needs no CPU activation
         const bool ep = d.remote_count > 0 && d.remote[0]->optimized_decode();
+        // STRATA_SKIP_UNUSED_ACTQ=1 (opt-in; LEADS.md Part Z Z6, actq_skip.hpp): on one GPU a token whose experts are all on the card or skipped has no CPU job, so its row is not quantized
+        static const bool skip_unused_actq = strata::core::actq_skip_parse(std::getenv("STRATA_SKIP_UNUSED_ACTQ"));
+        const bool single_gpu_skip = skip_unused_actq && d.remote_count == 0 && d.peer == nullptr;
         for (int64_t t = 0; t < n_tok; ++t) {
             if (ep && std::all_of(kind + t * k, kind + (t + 1) * k, [](int32_t v) { return v >= 0; })) continue;
+            if (strata::core::actq_token_unused(single_gpu_skip, kind + t * k, (int) k)) {
+                static std::atomic<bool> said{false};
+                if (!said.exchange(true))   // proof line of STRATA_SKIP_UNUSED_ACTQ, once
+                    std::fprintf(stderr, "strata: STRATA_SKIP_UNUSED_ACTQ=1: a token whose experts are all on the card gets no CPU activation quantization (first: layer %d)\n", (int) d.layers);
+                continue;
+            }
             if (native && strata::kernels::cpu::q2_native_kernels(lay.fmt[(size_t) d.layers].gu_type))   // a native Q2_0 pack: the Q2_0 kernels' activations
                 act_quant_any(x_f + (size_t) t * H, H, d.act_multi[(size_t) t]);
             else if (native)
@@ -6000,6 +6375,18 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                     f.down_off = (size_t) ((uintptr_t) zp[2] - (uintptr_t) zp[0]);   // in the file does not matter
                     nj.fmt = &f;
                     ++d.cold_zc;
+                } else if (native && shadow_miss().on) {   // STRATA_SHADOW_MISS (opt-in, lossy; LEADS.md A27)
+                    // the gate (STRATA_SHADOW_MISS_W): the router share of the entry that opens the job (its first token)
+                    const bool want = strata::core::shadow_miss_gate_open(d.plan != nullptr ? d.plan->skip_w : nullptr, i, k,
+                                                                          shadow_miss().w_share);   // (core/shadow_miss_gate.hpp)
+                    if (want) {
+                        if (d.zc_fmt.size() < d.jobs_multi.size()) d.zc_fmt.resize(d.jobs_multi.size());
+                        const uint8_t* g = nullptr;
+                        if (shadow_fmt(d.layers, e, b, lay.fmt[(size_t) d.layers], d.zc_fmt[(size_t) jo], g)) {
+                            nj.blob = g;
+                            nj.fmt = &d.zc_fmt[(size_t) jo];
+                        }
+                    }
                 }
             }
             if (d.jobs_multi[(size_t) jo].nt == MAXT) {
@@ -6090,8 +6477,9 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
     int nfirst = njobs;
     if (split && njobs > 0) {
         bool heavy_job[kMaxWindowEntries] = {};
+        const int top = ps->top >= 0 ? ps->top : strata::core::defer_top();   // A44: the window's staged rank guard
         for (int64_t i = 0; i < n; ++i)
-            if (kind[i] == -1 && strata::core::defer_heavy_entry(ps->weights, i, (int) k, ps->heavy, strata::core::defer_top()))
+            if (kind[i] == -1 && strata::core::defer_heavy_entry(ps->weights, i, (int) k, ps->heavy, top))
                 heavy_job[d.job_of[(size_t) ids[i]]] = true;
         static thread_local std::vector<ExpertJobMulti> order;
         order.clear();
@@ -7144,6 +7532,27 @@ void ArenaExpertSource::close() {
     n_expert_ = 0;
 }
 
+// pancake-strata STRATA_POOL_PREREAD: the lookahead's predicted CPU experts of the next layer are posted to the parked
+// pool workers, which read them until the next real job.  Data movement only (bitwise exact).  MOD_PLAN A44
+// (STRATA_BANDIT=preread) can turn the posts off for a window through live_knobs().preread_off.
+void ArenaExpertSource::warm(int64_t layer, const int64_t* experts, int64_t n) {
+#if defined(__x86_64__) || defined(_M_X64)
+    if (!preread_ || base_ == nullptr || layer < 0) return;
+    if (strata::core::live_knobs().preread_off.load(std::memory_order_relaxed)) return;
+    const auto& lay = strata::kernels::cpu::expert_layout();
+    const uint64_t bytes = lay.blob_bytes(layer);
+    if (strata::kernels::cpu::ExpertPool* pool = strata::kernels::cpu::ExpertPool::preread_pool()) {
+        const uint8_t* ptrs[strata::kernels::cpu::ExpertPool::kPrereadMax];
+        int m = 0;
+        for (int64_t i = 0; i < n && m < strata::kernels::cpu::ExpertPool::kPrereadMax; ++i)
+            if (experts[i] >= 0 && experts[i] < n_expert_) ptrs[m++] = blob_at(layer, experts[i]);
+        pool->post_preread(ptrs, m, (size_t) bytes);
+    }
+#else
+    (void) layer; (void) experts; (void) n;
+#endif
+}
+
 void ArenaExpertSource::prefetch(int64_t layer, int64_t expert) {
 #if defined(_WIN32)
     (void) layer; (void) expert;
@@ -7463,6 +7872,47 @@ void ForesightSwap::request_locked(ExpertSource* src, int64_t layer, int32_t exp
     cv_.notify_one();
 }
 
+// STRATA_FS_AFFINITY (LEADS.md Part E, ExFlow inter-layer affinity): count, then predict.  Off: never called with effect.
+void ForesightSwap::affinity(ExpertSource* src, int64_t layer, const int32_t* ex, int n, const int32_t* host_res_next) {
+    if (affinity_k <= 0 || layer < 0 || layer >= n_layers || n <= 0) return;
+    std::lock_guard<std::mutex> smu_lk(smu_);
+    const size_t E = (size_t) n_expert;
+    if (aff_.empty()) {
+        if (n_layers < 2) return;
+        aff_.assign((size_t) (n_layers - 1) * E * E, 0);
+        aff_score_.assign(E, 0);
+    }
+    if (aff_prev_layer_ == layer - 1 && layer >= 1) {   // the previous layer of the same token(s) -> this layer
+        for (const int32_t a : aff_prev_) {
+            uint16_t* row = aff_.data() + ((size_t) (layer - 1) * E + (size_t) a) * E;
+            bool halve = false;
+            for (int i = 0; i < n; ++i)
+                if (ex[i] >= 0 && (size_t) ex[i] < E && ++row[ex[i]] == 0xFFFF) halve = true;
+            if (halve) for (size_t b = 0; b < E; ++b) row[b] >>= 1;   // decay, so the table follows the conversation
+        }
+    }
+    aff_prev_.clear();
+    for (int i = 0; i < n; ++i) if (ex[i] >= 0 && (size_t) ex[i] < E) aff_prev_.push_back(ex[i]);
+    aff_prev_layer_ = layer;
+    if (layer + 1 >= n_layers) return;
+    std::fill(aff_score_.begin(), aff_score_.end(), 0u);
+    for (const int32_t a : aff_prev_) {
+        const uint16_t* row = aff_.data() + ((size_t) layer * E + (size_t) a) * E;
+        for (size_t b = 0; b < E; ++b) aff_score_[b] += row[b];
+    }
+    for (int k = 0; k < affinity_k; ++k) {
+        size_t best = E;
+        uint32_t bs = 0;
+        for (size_t b = 0; b < E; ++b)
+            if (aff_score_[b] > bs && (host_res_next == nullptr || host_res_next[b] < 0)) { bs = aff_score_[b]; best = b; }
+        if (best == E) break;
+        aff_score_[best] = 0;
+        const uint64_t before = copies;
+        request_locked(src, layer + 1, (int32_t) best, true);
+        if (copies != before) ++affinity_pred;
+    }
+}
+
 std::string ForesightSwap::report() const {
     std::lock_guard<std::mutex> smu_lk(const_cast<std::mutex&>(smu_));
     char buf[320];
@@ -7472,6 +7922,7 @@ std::string ForesightSwap::report() const {
                   (unsigned long long) pending, (unsigned long long) busy, (unsigned long long) over_budget, verify ? "" : "");
     std::string r = buf;
     if (dropped > 0) r += ", " + std::to_string(dropped) + " dropped by exchanges";
+    if (affinity_k > 0) r += ", " + std::to_string(affinity_pred) + " copies from the affinity table (STRATA_FS_AFFINITY)";
     if (verify) r += ", verified " + std::to_string(verify_ok) + " ok / " + std::to_string(verify_bad) + " BAD";
     return r;
 }
@@ -7494,6 +7945,7 @@ ForesightSwap* foresight_swap_from_env(int64_t layers, int64_t experts, const st
     f->admit = env_int("STRATA_FS_ADMIT", 1, 1);
     f->depth = env_int("STRATA_FS_DEPTH", 4, 2);
     f->verify = env_int("STRATA_FS_VERIFY", 0, 0) != 0;
+    f->affinity_k = std::min(env_int("STRATA_FS_AFFINITY", 0, 0), 64);   // opt-in (LEADS.md Part E, ExFlow)
     std::string err;
     if (!f->init(std::min(slots, 64), layers, experts, card_of_layer, devices, err)) {
         std::fprintf(stderr, "strata serve: foresight swap: %s - swap space off\n", err.c_str());

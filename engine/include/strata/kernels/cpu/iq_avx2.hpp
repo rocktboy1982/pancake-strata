@@ -35,6 +35,19 @@ void iq256x_rows(int ggml_type, const uint8_t* w, size_t row_bytes, int n, const
 /// kIq256Vnni: AVX-VNNI's vpdpwssd / vpdpbusd, every format and iq4nl256_down_rows (cpu_avxvnni_ok).
 inline constexpr int kIq256Gather = 1;
 inline constexpr int kIq256Vnni = 2;
+/// kIq256Sctab: the IQ2_XS gate/up rows read each half's scale vector from a table (STRATA_IQ2XS_SCTAB, default off).
+/// kIq256Gupair: the IQ2_XS gate and up rows of an output row share one block loop, 1 or 2 tokens (STRATA_IQ2XS_GUPAIR,
+/// default off).  Both give the default's bits; the other formats ignore them.
+inline constexpr int kIq256Sctab = 4;
+inline constexpr int kIq256Gupair = 8;
+/// kIq256Vexp: the gate/up rows' silu(gate) * up uses a vectorised exp (STRATA_IQ_SILU_VEXP, default off).  NOT bitwise:
+/// silu_mul_avx2 below is within kSiluVexpRelBound of the exact value; it is not in iq256_variants() (the bitwise tests).
+inline constexpr int kIq256Vexp = 16;
+/// Relative error bound of silu_mul_avx2 against the exact silu(g) * u in double (checked by iq_avx2_parity).
+inline constexpr double kSiluVexpRelBound = 4.0e-7;
+/// out[i] = g[i] / (1 + exp(-g[i])) * u[i], 8 lanes at a time with a degree-7 polynomial exp (round-to-nearest range
+/// reduction by ln 2, two-constant Cody-Waite); n values, any n.  AVX2 + FMA callers only.
+void silu_mul_avx2(const float* g, const float* u, float* out, int n) noexcept;
 /// The variant iq256_gu_rows / iq256_rows take on the calling thread.
 int iq256_variant() noexcept;
 /// Every variant bit this build and this CPU can run (tests and benches).

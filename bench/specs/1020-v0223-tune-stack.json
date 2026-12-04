@@ -1,0 +1,146 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "TUNE STACK of the main Strata (owner 2026-12-02: prioritise a tuning of main with the latest flags; PC session, branch dev-tune, NOT RUN). Base = the main preset (configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json, identical on origin/main and origin/dev) on the POSITIVES build (build-pos / worktree poswt, env-pos.sh). STACKED arms: a stacked result never adds or removes a single flag (AGENTS.md rules 9-14, flag testing protocol); it only validates the combination. Each member was judged alone on its own screen. Members and their sources: ECAP lowered gate STRATA_VERIFY_ECAP=0 + STRATA_VERIFY_ECAP_MIN_ROWS=5 (LOSSY; spec 535b arm plus-ecap0-from5, ledger T-1887 / T-1927; gates qg535 T-1889 + tg535 T-1896 PASS on the old build); tail-auto = STRATA_ADAPT_SWAPS_AUTO=1 + STRATA_PROMPT_TAIL=1 + STRATA_PROMPT_TAIL_W=64 (spec 512 arm plus-tail-auto, exact, T-1933 / T-1934: edit +8.6% then +2.4% contaminated; the SWAP_BUDGET_CLOCK arm is NOT part of the stack: muddy, and the flag is not in the positives tree); CPU adaptive k-miss STRATA_ADAPT_KMISS=2,4 with --adapt-every 1 --adapt-swaps 32 (spec 537 arm plus-kmiss-2-4, exact, box result edit +4..+7%, longdec32k +2..+12%: the ledger rows of the cpk1/s537 result are not on origin/dev, numbers from the owner's message); STRATA_DF2_GEMM_NCOLS=1 (spec 523 arm plus-df2-gemm-ncols, exact, LOW +0.4..0.9%, T-1937: kept as the last exact member to be judged by the stack only; drop it first if the stack regresses). CAVEATS: (1) STRATA_ADAPT_KMISS, STRATA_DF2_GEMM_NCOLS and STRATA_SWAP_BUDGET_CLOCK are coded on dev only, NOT in the positives tree 30d3de431 (MOD_PLAN 'coded but without a box verdict, live on dev, not on positives'): on build-pos their proof lines never print and the arms are INERT for them (the proof check says so); stage tune1d runs the same spec on the merged dev build where they are live. (2) --adapt-every 1 --adapt-swaps 32 are the 537 arms' args (engine defaults are 4 and 96); they are placement only but they also move the start of the ADAPT_SWAPS_AUTO climb, so arm plus-adapt-1-32 judges those args alone. (3) expert deferral is NOT in the stack: it added nothing on top of ECAP (T-1927, MOD_PLAN decision 3) and is not in the preset. Arms: base (main preset), plus-ecap (base + ECAP lowered gate, lossy), plus-adapt-1-32 (control: the 537 adaptive args alone), plus-exact-stack (base + tail-auto + kmiss 2,4 + GEMM_NCOLS: exact flags only, the text must be identical to base; the harness reports a difference), plus-all (plus-exact-stack + ECAP), base-late and plus-all-late (drift). Pass rule: plus-exact-stack must be at or above base on every case and text-identical; plus-all must beat plus-ecap; otherwise bisect by removing the last member (never decide a single flag from this spec). LOSSY member ECAP: the final comparison needs quality_gate.py + task_gate.py of plus-all against base on the positives build (stages qg1020 / tg1020 of bench/results/2026-12-02-tune/stages-tune.txt). Run: ABTEST_PREREAD=2 python tools/pancake/abtest.py <this spec> --tier screen --regime-all --regime-prefill-min 1900 --out bench/results/<day>-<name>.jsonl (stage tune1). Judge FAST-regime rows only, base drift judged. Owner policy (rule 14): a single-run screen, then the gates.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long3k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-ecap": [
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-exact-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+  ],
+  "plus-all": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-all-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "plus-ecap",
+   "case": "edit",
+   "lo": 30.0,
+   "hi": 110.0,
+   "why": "T-1887 / T-1927: edit +45%..+99%"
+  },
+  {
+   "arm": "plus-exact-stack",
+   "case": "edit",
+   "lo": 0.0,
+   "hi": 12.0,
+   "why": "tail-auto +2..+9%, kmiss +4..+7%"
+  },
+  {
+   "arm": "plus-all",
+   "case": "edit",
+   "lo": 35.0,
+   "hi": 120.0,
+   "why": "ECAP plus the exact members"
+  }
+ ],
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that member: not a result for it",
+  "plus-exact-stack text differs from base: an exact member is not exact, bisect before anything else",
+  "plus-all below plus-ecap on edit or longdec32k: remove the last exact member and rerun"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-ecap": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "plus-adapt-1-32": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-exact-stack": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   }
+  },
+  "plus-all": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-all-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  }
+ }
+}

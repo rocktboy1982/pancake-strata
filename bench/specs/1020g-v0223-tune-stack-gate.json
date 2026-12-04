@@ -1,0 +1,30 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Gate spec of the tune stack (PC session 2026-12-02, NOT RUN): the arm list for quality_gate.py (token forcing, bench/quality/set-v2.json) and task_gate.py (bench/tasks/default.json) on the POSITIVES build: plain = the main preset (first arm = the stock, scored twice by quality_gate), plus-all = the stack of spec 1020 (ECAP lowered gate is the lossy member; the exact members are exact by construction and ride along because the final combination is what ships). Same env and args as arm plus-all of bench/specs/1020-v0223-tune-stack.json (keep both in step). Stages qg1020 / tg1020 in bench/results/2026-12-02-tune/stages-tune.txt; precedent: spec 535g, ledger T-1889 (qg535) and T-1896 (tg535).",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "plain": {
+   "env": {}
+  },
+  "plus-all": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  }
+ }
+}

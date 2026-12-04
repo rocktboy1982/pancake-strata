@@ -1,0 +1,81 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Multi-turn replay of the conversation DISK tier switches (the template is spec 402b; T-1709 / T-1731 were INERT because the harness never wrote a disk image): plus-snap-state-f16-disk = STRATA_SNAP_STATE_F16_DISK=1 (T-1921, S6: the disk image stores the checkpoint GDN state as an FP16 blob, about half the bytes; LOSSY, relative error <= 2^-11 per value: quality_gate.py AND task_gate.py on the plus arm); plus-session-streamed = STRATA_SESSION_STREAMED=1 and plus-session-two-pass = STRATA_SESSION_TWO_PASS=1 (c / f2b, UNTESTED on dev; two-pass restore, implies STREAMED; exact restore path; the 11-09 replay screened STREAMED with no resolved gain, T-818). Every arm runs --conversation-cache-mib 256 so a parked conversation is written to the SSD tier ('spilled N tokens to the SSD tier') and read back ('restored'). Metrics: 'on SSD ... MiB' total (about half for the F16 arm), restore ms, prompt time of the turns after a spill. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "lossy": true,
+ "cases": [
+  "short"
+ ],
+ "reps": 1,
+ "temperature": 1.0,
+ "top_p": 0.95,
+ "replay": {
+  "synthetic": "multiturn",
+  "reps": 1,
+  "arms": [
+   "base",
+   "plus-snap-state-f16-disk",
+   "plus-session-streamed",
+   "plus-session-two-pass",
+   "base-m1"
+  ],
+  "proof": {
+   "base": [
+    "conversation cache: parked \\d+ tokens",
+    "conversation cache: restored \\d+ tokens"
+   ],
+   "plus-snap-state-f16-disk": [
+    "conversation cache: parked \\d+ tokens",
+    "conversation cache: restored \\d+ tokens",
+    "STRATA_SNAP_STATE_F16_DISK=1: conversation disk images store the GDN state as FP16"
+   ],
+   "plus-session-streamed": [
+    "conversation cache: parked \\d+ tokens",
+    "conversation cache: restored \\d+ tokens"
+   ],
+   "plus-session-two-pass": [
+    "conversation cache: parked \\d+ tokens",
+    "conversation cache: restored \\d+ tokens"
+   ],
+   "base-m1": [
+    "conversation cache: parked \\d+ tokens",
+    "conversation cache: restored \\d+ tokens"
+   ]
+  }
+ },
+ "arms": {
+  "base": {
+   "args": {
+    "--conversation-cache-mib": "256"
+   }
+  },
+  "plus-snap-state-f16-disk": {
+   "env": {
+    "STRATA_SNAP_STATE_F16_DISK": "1"
+   },
+   "args": {
+    "--conversation-cache-mib": "256"
+   }
+  },
+  "plus-session-streamed": {
+   "env": {
+    "STRATA_SESSION_STREAMED": "1"
+   },
+   "args": {
+    "--conversation-cache-mib": "256"
+   }
+  },
+  "plus-session-two-pass": {
+   "env": {
+    "STRATA_SESSION_TWO_PASS": "1"
+   },
+   "args": {
+    "--conversation-cache-mib": "256"
+   }
+  },
+  "base-m1": {
+   "args": {
+    "--conversation-cache-mib": "256"
+   }
+  }
+ }
+}

@@ -1019,6 +1019,7 @@ class Decision:
     note: str = ""               # plain words when the choice could not be applied; "" otherwise
     flags: tuple[str, ...] = ()  # engine flags added
     vocab: str = ""              # log line (not shown to the person): which draft vocabulary file a DFlash2 start uses and why; "" for the other drafters
+    dual: bool = False           # STRATA_DRAFT_DUAL=1: this DFlash2 start also keeps the MTP layer (--draft auto), a request picks one
 
 
 def normalize(value: Any) -> str:
@@ -1885,6 +1886,46 @@ def _flag_value(args: list[Any], flag: str) -> str | None:
     return items[items.index(flag) + 1] if flag in items and items.index(flag) + 1 < len(items) else None
 
 
+def dual_requested() -> bool:
+    """STRATA_DRAFT_DUAL=1 (default off): a start that would run DFlash2 keeps the MTP layer too (``--draft auto``) and a request picks one."""
+    return os.environ.get("STRATA_DRAFT_DUAL") == "1"
+
+
+def dual_args(args: list[Any], flags: list[str], keep_spec: bool = False) -> list[str]:
+    """The engine arguments of a dual start (STRATA_DRAFT_DUAL=1): the config's own arguments WITH the MTP layer (``--mtp DIR``... stay), the DFlash2 options of ``flags`` with
+    ``--draft auto`` in place of ``--draft dflash2`` and no ``--draft-fallback`` (the engine refuses ``--draft auto --draft-fallback none``: both drafters stay), and
+    ``--draft-rule`` (STRATA_DRAFT_RULE: route, learn, df2 or mtp; route is the default of a dual start) for a request that carries no ``draft=`` key, then ``--lookup-max-t 12``
+    (dual_lookup_args: STRATA_DUAL_LOOKUP_T, unless the person gave --lookup-max-t / --lookup-sizes)."""
+    base = strip_draft_flags(args)
+    base = _without_flag(base, "--mtp-draft-vocab")            # the DFlash2 flags bring the vocabulary again
+    if not keep_spec:
+        base = _without_flag(base, "--spec")                   # the DFlash2 window (the person's own --spec stays)
+    out = _without_flag(list(flags), "--draft-fallback")
+    if keep_spec:
+        out = _without_flag(out, "--spec")
+    out[out.index("--draft") + 1] = "auto"
+    rule = os.environ.get("STRATA_DRAFT_RULE") or "route"
+    return base + out + ["--draft-rule", rule] + dual_lookup_args(base)
+
+
+DUAL_LOOKUP_T = 12
+
+
+def dual_lookup_args(args: list[Any]) -> list[str]:
+    """``--lookup-max-t 12`` for a dual start (STRATA_DRAFT_DUAL=1 only; plain MTP and DFlash2 starts never get it). The window of the MTP requests: the box measured MTP + lookup 12 +25% /
+    +3% on the 32K / 64K long decodes (spec 1022), while the same dual without it sent 64K prompts to the MTP with plain windows (-24%). The engine keeps a DFlash2 request's windows at the
+    drafter's 8 rows (generate.cpp, auto_request_lookup_window). STRATA_DUAL_LOOKUP_T=N sets the value (0 = off, no argument); the person's own ``--lookup-max-t`` or ``--lookup-sizes`` stays."""
+    items = [str(a) for a in args or []]
+    if any(a in ("--lookup-max-t", "--lookup-sizes") or a.startswith(("--lookup-max-t=", "--lookup-sizes=")) for a in items):
+        return []
+    raw = (os.environ.get("STRATA_DUAL_LOOKUP_T") or "").strip()
+    try:
+        t = int(raw) if raw else DUAL_LOOKUP_T
+    except ValueError:
+        t = DUAL_LOOKUP_T
+    return ["--lookup-max-t", str(t)] if t > 0 else []
+
+
 def _without_flag(args: list[str], flag: str) -> list[str]:
     out: list[str] = []
     i = 0
@@ -1996,6 +2037,9 @@ def apply(cfg: dict[str, Any], *, klass: str = "other", data_dir: str | Path | N
             i = flags.index("--spec")
             del flags[i:i + 2]
         cfg["args"] = base + flags
+        if dual_requested() and mtp_here is not False and form != FORM_NONE:
+            cfg["args"] = dual_args(args, flags, keep_spec=_flag_value(mine, "--spec") is not None)
+            decision.dual = True
     return decision
 
 

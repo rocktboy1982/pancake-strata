@@ -1,0 +1,226 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "TUNE STACK WITH THE DUAL DRAFTER ON (owner order 2026-12-02: 'dual drafter on for tuning'). Same stack as spec 1020 plus-all (ECAP lowered gate + tail-auto + k-miss 2,4 + GEMM_NCOLS, with --adapt-every 1 --adapt-swaps 32), and the dual drafter (STRATA_DRAFT_DUAL=1: `--draft auto` keeps DFlash2 and the MTP layer resident; STRATA_DRAFT_RULE=learn learns the better drafter per prompt size, no rule = the size prior (<16K DFlash2, >=16K MTP)). Arms: base (stock v0.2.23 preset), plus-all (stack, DFlash2 only: the reference), plus-all-dual (stack + dual learn), plus-all-dual-route (stack + dual size prior), base-late / plus-all-late / plus-all-dual-late for drift. Cases include longdec64k where MTP can matter. Judge on fast-regime rows only. Reads: plus-all-dual vs plus-all per case (the dual must not lose; a gain on longdec shows the router works); m974 (same dual on the plain base) showed dual-learn = base, MTP alone -2..-5% on long decode on this setup. Needs the merged dev build (kmiss/GEMM_NCOLS/dual exist only on dev): env-mrg.sh. Added after the dual-flag analysis (bench/results/2026-12-02-dual-analysis/candidates.tsv, branch dev-analysis): plus-all-mtp-lookup12 = the stack with the MTP drafter and --lookup-max-t 12 (the missing T-1887 arm: with ECAP the MTP warm edit flipped from -5% to +6.9% on an older setup; ECAP gate 5 acts on lookup windows of 9-12 rows) and plus-all-dual-lookup12 = the dual drafter with --lookup-max-t 12. Per-case reading: does the MTP+ECAP combination win a case that DFlash2 loses (warm edit, long decode), and does the dual pick it.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "longdec64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "plus-all": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-all-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-all-dual": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "draft route:",
+   "the MTP layer stays"
+  ],
+  "plus-all-dual-route": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "draft route:",
+   "the MTP layer stays"
+  ],
+  "plus-all-dual-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "draft route:",
+   "the MTP layer stays"
+  ],
+  "plus-all-mtp-lookup12": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-all-dual-lookup12": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "draft route:",
+   "the MTP layer stays"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "plus-all",
+   "case": "edit",
+   "lo": 35.0,
+   "hi": 120.0,
+   "why": "ECAP plus the exact members"
+  }
+ ],
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that member: not a result for it",
+  "plus-exact-stack text differs from base: an exact member is not exact, bisect before anything else",
+  "plus-all below plus-ecap on edit or longdec32k: remove the last exact member and rerun"
+ ],
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-all": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "plus-all-dual": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_DRAFT_DUAL": "1",
+    "STRATA_DRAFT_RULE": "learn"
+   }
+  },
+  "plus-all-dual-route": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_DRAFT_DUAL": "1"
+   }
+  },
+  "plus-all-mtp-lookup12": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "drafting": "mtp"
+  },
+  "plus-all-dual-lookup12": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_DRAFT_DUAL": "1",
+    "STRATA_DRAFT_RULE": "learn"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-all-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "plus-all-dual-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_DRAFT_DUAL": "1",
+    "STRATA_DRAFT_RULE": "learn"
+   }
+  }
+ }
+}

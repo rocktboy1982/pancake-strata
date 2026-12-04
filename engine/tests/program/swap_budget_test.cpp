@@ -70,6 +70,48 @@ static Clock::time_point at_ms(double ms) {
 }
 
 int main() {
+    // STRATA_SWAP_BUDGET_CLOCK: pause() makes the next round start a new interval, so a long gap (idle time and a prompt read) is not a sample;
+    // without it the same gap swamps the period's mean
+    {
+        set_env("STRATA_ADAPT_SWAPS_AUTO", "1");
+        using clk = std::chrono::steady_clock;
+        const auto t0 = clk::now();
+        SwapBudget a = SwapBudget::from_env(32, 192), b = SwapBudget::from_env(32, 192);
+        // period 32: a first period of 10 ms windows (the held budget's measurement, then the first trial 32 -> 48); a second period of 10 ms windows with one 30 s gap in it (an idle
+        // time and a prompt read between two requests).  Without pause() the gap is a sample, the mean is about 1 s a window, the trial "loses" and the budget goes back to 32;
+        // with pause() before the gap the trial holds (10 ms against 10 ms) and the climb goes on to 72.
+        auto feed = [&](SwapBudget& s2, bool pause_before_gap) {
+            auto t = t0;
+            for (int r = 0; r < 32; ++r) { s2.round_at(t, 1); t += std::chrono::milliseconds(10); }
+            for (int r = 0; r < 32; ++r) {
+                if (r == 16) {
+                    if (pause_before_gap) s2.pause();
+                    t += std::chrono::seconds(30);
+                }
+                s2.round_at(t, 1);
+                t += std::chrono::milliseconds(10);
+            }
+        };
+        feed(a, false);
+        feed(b, true);
+        CHECK(a.swaps() == 32 && b.swaps() == 72);
+        // the paused budget's first round after the pause only restarts the clock: no change and no sample
+        SwapBudget c = SwapBudget::from_env(32, 192);
+        c.pause();
+        c.round_at(t0, 1);
+        CHECK(c.swaps() == 32);
+        set_env("STRATA_ADAPT_SWAPS_AUTO", nullptr);
+    }
+    {
+        set_env("STRATA_SWAP_BUDGET_CLOCK", nullptr);
+        CHECK(!SwapBudget::clock_fix_from_env());
+        set_env("STRATA_SWAP_BUDGET_CLOCK", "0");
+        CHECK(!SwapBudget::clock_fix_from_env());
+        set_env("STRATA_SWAP_BUDGET_CLOCK", "1");
+        CHECK(SwapBudget::clock_fix_from_env());
+        set_env("STRATA_SWAP_BUDGET_CLOCK", nullptr);
+    }
+
     // ---- 1. the climb equals the frozen copy
     {
         set_env("STRATA_ADAPT_SWAPS_AUTO", "1");

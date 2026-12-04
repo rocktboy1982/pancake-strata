@@ -4381,7 +4381,7 @@ static bool fused_gr_read_multi_slice(const FusedGrArgs* a, int n_tok, float* xn
     for (int t = 0; t < n_tok; ++t) {
         m.a[t] = a[t];
         const FusedGrArgs& x = a[t];
-        if (!x.R || !x.w_norm || !((x.w_down && x.w_up) || (x.q8_down && x.q8_up)) || !x.lo || !x.rs || !x.mixed || (x.w_inject && !x.inject_out) ||
+        if (!x.R || !x.w_norm || !(((x.w_down || x.r8_down) && (x.w_up || x.r8_up)) || (x.q8_down && x.q8_up)) || !x.lo || !x.rs || !x.mixed || (x.w_inject && !x.inject_out) ||
             (x.apply && (!x.bo_prev || !x.inj_prev || !x.R_out)) || x.w_down != a[0].w_down || x.w_up != a[0].w_up ||
             x.w_inject != a[0].w_inject || x.w_norm != a[0].w_norm || x.q8_down != a[0].q8_down ||
             x.q8_up != a[0].q8_up || x.q8_inject != a[0].q8_inject) {
@@ -4403,6 +4403,16 @@ static bool fused_gr_read_multi_slice(const FusedGrArgs* a, int n_tok, float* xn
     m.xn = xn_scratch;
     m.T = n_tok;
     cudaStream_t st = (cudaStream_t) stream;
+    if (a[0].r8_down != nullptr && a[0].r8_up != nullptr && a[0].q8_down == nullptr && a[0].s_down == nullptr && rdna_gr_q8_enabled()) {
+        // STRATA_GR_RDNA_Q8=1 (rdna_gr_q8.cu): int8 + fp16-scale weights (hc_r8), pancake's gfx1100 read; default off
+        rdna_gr_q8_read_multi(m.a, n_tok, xn_scratch, stream, stamp_buf, stamp_i0);   // m.a: q8_mixed set only when all are
+        const cudaError_t er = cudaGetLastError();
+        if (er != cudaSuccess) {
+            std::fprintf(stderr, "rdna_gr_q8_read_multi: %s\n", cudaGetErrorString(er));
+            std::exit(1);
+        }
+        return q8;   // false: the caller quantizes
+    }
     if (a[0].q8_down != nullptr && a[0].q8_up != nullptr) {   // inject: Q8_0 copy, or the BF16 rows
         launch_q8(m, xn_scratch, st, stamp_buf, stamp_i0);   // S23 experiment: STRATA_HC_Q8=1
         const cudaError_t eq = cudaGetLastError();

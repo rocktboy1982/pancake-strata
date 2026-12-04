@@ -30,6 +30,8 @@
 #ifdef STRATA_WITH_LOOP
 #include "strata/kernels/loop_adapter.hpp"
 #endif
+#include "strata/core/verify_ecap.hpp"
+#include "strata/spec/window_policy.hpp"
 #include "strata/kernels/sampler.hpp"
 #include "strata/kernels/window_limits.hpp"
 #include "strata/kernels/verify_kernels.hpp"
@@ -80,6 +82,12 @@ struct AdaptGate {
         const int32_t b = *peer_hland;
         return a > b ? a : b;
     }
+    /// STRATA_ADAPT_IDLE_COPY (MOD_PLAN.md section 6 item 6): the tier's copies are queued on the host and issued from
+    /// the window's CPU-idle phases.  `pace(pace_user, layer, mode)`: mode 0 issues one slice (the pool has no work
+    /// now: the window's start, after a layer's CPU experts are served), 1 every queued copy of the layers <= `layer`
+    /// (before the gate waits for it), 2 all of them (the window's end).  false: a copy failed.  null: off.
+    bool (*pace)(void* user, int32_t layer, int mode) = nullptr;
+    void* pace_user = nullptr;
 };
 
 class NativeHead;
@@ -137,6 +145,10 @@ public:
     bool prepare(int T, bool& no_vram, std::string& err);
     /// Diagnostics: row `t` of the last window's head logits (n_vocab floats) to the host. Valid after run().
     bool copy_logits(int t, float* host) const;
+    /// A19 (STRATA_HIDDEN_DUMP / STRATA_THINK_PROBE): row `t` of the last window's head input - the final hyper-connection read
+    /// with output_hc_norm, the n_embd floats the LM head reads (head_mixed_) - to the host.  Valid after run(), before the
+    /// next window; on the stage with the head (a layer split asks the last stage).  false: no such row (Metal: not wired).
+    bool copy_head_row(int t, float* host) const;
     int64_t vocab() const { return next_ ? next_->vocab() : n_vocab_; }
     /// #879 GUARD: the first row of the last finished window (run, run_slot_rows, batch_poll, pl_finish) whose head
     /// logits held a NaN or an infinity, else -1; nonfinite_pos() is that row's position.  Every window graph
@@ -220,7 +232,7 @@ public:
     /// prompt read, a batch or pipelined window) is never capped.
     void set_ecap_window(bool drafts) { ecap_next_ = drafts; if (next_) next_->set_ecap_window(drafts); }
     /// STRATA_VERIFY_ECAP as init took it: the cap per draft row, -1 off.
-    int ecap() const { return ecap_; }
+    int ecap() const { return ecap_ >= 0 ? ecap_ : (ecap_rows_n_ > 0 || ecap_minp_ > 0.0f || wpol_.on() ? 0 : -1); }
     /// pancake STRATA_LOOKAHEAD_GPU=1 (opt-in; TEST_LEDGER.md T-189 / T-192), the router lookahead on the GPU: in every
     /// window that publishes a doorbell, layer l + 1's router runs on layer l's MoE input (own scratch) BEFORE layer l's
     /// routing and writes each token's top-10 to `out + l * stride` (device pointer of mapped pinned memory,
@@ -667,6 +679,19 @@ private:
     // captured graphs do not change, so it costs no new capture
     int ecap_ = -1;                        ///< init: the cap per draft row, -1 off
     bool ecap_next_ = false;               ///< set_ecap_window: the next run's draft rows may be capped
+    // ECAP v2 (verify_ecap.hpp): STRATA_VERIFY_ECAP_ROWS=c1,c2,... (the cap per window row, the last value repeating) and
+    // STRATA_VERIFY_ECAP_MINP=<p> (a draft row whose MTP probability is below p gets cap 0), STRATA_VERIFY_ECAP_MAX_ROWS=N
+    int8_t ecap_rows_[strata::core::kEcapRowsMax] = {};
+    int ecap_rows_n_ = 0;                  ///< init: values in ecap_rows_, 0 off
+    float ecap_minp_ = -1.0f;              ///< init: the confidence gate, <= 0 off
+    float ecap_conf_[8] = {};              ///< this run's draft probabilities (the board, taken in run)
+    int ecap_conf_n_ = 0;
+    // STRATA_WINDOW_POLICY=N[,margin[,cap]] (spec/window_policy.hpp, MOD_PLAN section 6 item 21): the causal last-N-windows
+    // controller picks the ECAP row list of each window; it replaces the list and the scalar cap while on
+    strata::spec::WindowPolicy wpol_;
+    int8_t wp_rows_[strata::core::kEcapRowsMax] = {};   ///< this run's list from wpol_
+    int wp_rows_n_ = 0;
+    int64_t wp_windows_ = 0, wp_capped_ = 0;            ///< windows decided / windows with a cap
     int32_t* la_out_ = nullptr;            ///< pancake set_lookahead_out (null: off, nothing below is allocated)
     int64_t la_stride_ = 0;
     float *la_logits_ = nullptr, *la_w_ = nullptr;   ///< the lookahead router's scratch (carved by init only with la_out_)
@@ -794,6 +819,12 @@ private:
     cudaStream_t cs_ = nullptr;
     cudaStream_t sh_cs_ = nullptr;
     cudaEvent_t ev_fork_ = nullptr, ev_join_ = nullptr;
+    // item 47 (STRATA_IC_WARM_MB): the next layer's pre-doorbell weights read on warm_ during the CPU wait
+    cudaStream_t warm_ = nullptr;
+    cudaEvent_t warm_fork_ = nullptr, warm_join_ = nullptr;
+    strata::kernels::WarmSeg* warm_segs_ = nullptr;   // device, all layers' spans
+    std::vector<int> warm_off_;                         // layer l's spans: [warm_off_[l], warm_off_[l + 1])
+    unsigned long long warm_cap_ = 0;
     // STRATA_DF_BRANCH: a layer's mixer work that reads only the layer's input, captured as parallel graph branches
     // on these side streams (record_window); the same kernels on the same inputs, only their order is freer
     bool df_branch_ = false;
@@ -915,13 +946,27 @@ private:
     float defer_heavy_ = 0.0f;             ///< the weight in use; 0: no split
     bool defer_below_given_ = false;       ///< STRATA_VERIFY_DEFER_CPU_BELOW was set (the start-up line says so)
     uint32_t* h_pflag_ = nullptr; uint32_t* m_pflag_ = nullptr;   ///< the pool has written the heavy CPU rows (partial flag)
+    // MOD_PLAN A44 (STRATA_BANDIT=top with STRATA_VERIFY_DEFER_CPU_TOP and the heavy split): the window's rank guard, staged by
+    // stage_inputs (defer_top_now()) and read by the graph's copy_rows_by_weight at run time; null otherwise
+    int32_t* h_top_ = nullptr; int32_t* m_top_ = nullptr;
     static void raise_partial(void* ctx);  ///< the pool's partial hook
     bool heavy_layer(int T, int64_t l) const;   ///< post(l) waits for the partial flag (the host's side of record_window's `heavy && deferred(l)`)
     bool defer_ok(int T, std::string* why) const;   ///< the T-token window may be captured with deferral
     void defer_report();                            ///< STRATA_VERIFY_DEFER_CHECK=1: say once where the first non-finite value was
+    // STRATA_CPU_REDUCE_MISS (LEADS.md Part X X16; off by default: nothing below is allocated or used without it): the host's weighted sum of a token's
+    // CPU rows (T * n_embd), the word the host raises when a group's sums are in it, and a counter the combine kernel raises when that word did not
+    // arrive in time (it then combined from the raw rows, same values).  xr_[T * 2 + group]: the window graph of T tokens takes the summed combine in that group.
+    float* h_ysum_ = nullptr;    float* m_ysum_ = nullptr;
+    uint32_t* h_xflag_ = nullptr; uint32_t* m_xflag_ = nullptr;
+    uint32_t* h_xfell_ = nullptr; uint32_t* m_xfell_ = nullptr;
+    uint8_t xr_[(strata::kernels::kVerifyLongT + 1) * 2] = {};
+    void xr_reduce(int T, int grp, int tb, int n, uint32_t want);   // the host side, after the pool's rows are in h_ymiss_
 
     // device
     void* arena_ = nullptr;
+    // STRATA_HEAD_WIDE=1 (kernels/head_wide.hpp; jstamagal/Strata-gfx1030 ef00764552): the head, the greedy pick and the
+    // non-finite flag in two launches
+    void* head_wide_scratch_ = nullptr;        ///< the workgroups' picks (its own allocation; null: off)
     int32_t *tok_ = nullptr, *step_ = nullptr, *pos_ = nullptr, *commit_ = nullptr;
     float *ple_ = nullptr, *emb_ = nullptr, *R_ = nullptr, *mixed_ = nullptr, *bo_ = nullptr;
 #ifdef STRATA_WITH_LOOP

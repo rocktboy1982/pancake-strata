@@ -36,7 +36,11 @@ public:
         const char* v = std::getenv("STRATA_SWAP_BUDGET_FIX");
         return v != nullptr && v[0] == '1' && v[1] == '\0';
     }
-    static bool clock_fix_from_env() { return fix_from_env(); }
+    /// STRATA_SWAP_BUDGET_CLOCK=1 (dev switch, default off; LEADS.md Part Z2): the clock fix alone, without the outlier guard; STRATA_SWAP_BUDGET_FIX=1 includes it.
+    static bool clock_fix_from_env() {
+        const char* v = std::getenv("STRATA_SWAP_BUDGET_CLOCK");
+        return fix_from_env() || (v != nullptr && v[0] == '1' && v[1] == '\0');
+    }
     bool fix() const { return fix_; }
     int clipped() const { return clipped_; }
     /// The next round starts a new interval instead of adding the time since the last one (a request boundary).

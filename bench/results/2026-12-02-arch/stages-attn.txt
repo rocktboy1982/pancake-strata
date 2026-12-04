@@ -1,0 +1,26 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-arch.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-attn, NOT RUN)
+#
+# PROMPT ATTENTION FRAGMENT VARIANTS (prefill study 2026-12-02).  Install: copy the stage lines into the box stages.txt.  The build must contain the dev-attn commit (the coordinator bundles
+# dev-attn into the next mrgmake; the engine change is engine/src/kernels/cuda/qsa_prompt_attn.cu only, so it recompiles that one object + relinks).  Files: spec bench/specs/1061-v0223-pa-vfrag-mrg.json.
+#
+# WHY: prompt_attn_wmma_kernel<false,true,true,2> is 9.5% of a cold 64K read (36 launches x ~62 ms, ~18 useful TFLOPS, a K/V gather at ~750 GB/s).  The code reads the P.V B fragment with 16 scalar
+# ds_read_i8 and converts int8 -> f16 element by element (v_cvt_f32_i32 + v_cvt_f16_f32).  gfx1100 compile of the production shape (ROCm 6.2 clang, kernel_resources.py): base 254 VGPR, 5 waves/SIMD,
+# 128 ds_load_i8, 415 v_cvt, 265 ds ops, 3220 instructions; VFRAG 222 VGPR, 6 waves, 0 ds_load_i8, 287 v_cvt, 129 ds ops, 2948; KCVT 253 VGPR, 5 waves, 159 v_cvt, 2936; both 222 VGPR, 6 waves, 31 v_cvt,
+# 129 ds ops, 2668 instructions (the box compiler is 10.0 / LLVM 23: the VGPR numbers there differ, a stage kres on build-mrg gives them).  LDS stays 17,984 B a block in all four.
+#
+# ORDER:
+#   1. attn-tests   ctest -V on hip_prompt_attn_wmma (SPLIT, ungated + gated) and hip_prompt_attn_wmma_fast (STRATA_PA_FAST=1, the production kernel): asserts VFRAG / KCVT / both are BIT-IDENTICAL
+#                   to the original kernel (memcmp of every output float; gated: every FP16 output) and prints 'fragment variants ms per chunk: base .. VFRAG .. KCVT .. VFRAG+KCVT ..' = the micro-benchmark
+#                   (2048 queries at 32K context, 3 reps, alternating rounds).  A FAIL line = stop, do not run attn1061.  Needs the box idle (about 2 min).
+#   2. attn1061     the screen: cold long64k prompt tok/s, arms base, plus-vfrag, plus-kcvt, plus-vfrag-kcvt, base-late (spec 1061).  Exact, so no gate; the answer text must equal base.
+#
+# WHAT EACH ANSWERS, EXPECTED GAIN / UNCERTAINTY (a guess from the instruction counts, never run on a GPU):
+#  attn-tests   Is the register transpose + magic-add convert exact (it must be: every value is the f16 of the same integer, same cells in the same k order per output element), and what is the
+#               kernel time ratio in isolation (ms per chunk of the 32K / 2048-query case)?  Expectation: VFRAG and KCVT each shave part of the p.v / q.k convert issue; both together -10..-25% of the kernel
+#               time.  Uncertainty: large; if the kernel is bound by the K/V gather (750 GB/s of scattered 64-byte rows) the issue-slot savings buy little and the ratio is near 1.00.
+#  attn1061     Does that carry to a cold 64K read?  The kernel is 9.5% of the read, so -10..-25% of it is 1..3% of the read: inside the noise of one run; only a consistent sign over the two-run rule counts.
+#               A 6-waves-a-SIMD occupancy gain (222 VGPR) would show first in plus-vfrag.  Honest expectation: +1..3% prompt tok/s on long64k, 0 plausible.
+#
+# Stage lines:
+attn-tests|2|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && mkdir -p /home/dan/clone-of-d/pancake-box/leads-test/results/attn-tests && cd /home/dan/clone-of-d/pancake-box/leads-test/build-mrg && /home/linuxbrew/.linuxbrew/bin/ctest -R '^(hip_prompt_attn_wmma|hip_prompt_attn_wmma_fast)$' -V --output-on-failure > /home/dan/clone-of-d/pancake-box/leads-test/results/attn-tests/attn-tests.stdout 2>&1
+attn1061|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 attn1061 1061-v0223-pa-vfrag-mrg long64k base,plus-vfrag,plus-kcvt,plus-vfrag-kcvt,base-late

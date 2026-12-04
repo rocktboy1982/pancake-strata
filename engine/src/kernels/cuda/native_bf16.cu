@@ -130,10 +130,17 @@ __global__ void bf16_f32_mmvf_kernel(const float* __restrict__ x, const uint16_t
 // pancake STRATA_COMBINE_CPU (AUX = true only): the blocks from n_main on compute the rows of w_aux into y_aux (ldy_aux) -
 // the shared expert's gate row in the router launch - each the same per-output arithmetic as a launch of its own.
 // AUX = false (every other instantiation): the aux arguments are ignored and the kernel is the one it always was.
+// STRATA_ROUTE_FAST (F9): the router launch copies the window's MoE input rows (this launch's x, n4 float4) to x_pub, mapped
+// host memory (bf16_router_xpub_arm); x_pub == nullptr: no copy, the kernel is the one it always was.
+struct XPubParam {
+    float* x_pub = nullptr;
+    int n4 = 0;
+};
 template <int BLOCK_SIZE, int NT, bool EXACT_T = true, bool AUX = false>
 __global__ void bf16_f32_mmvf_multi_kernel(const float* x_, int64_t ldx, const uint16_t* __restrict__ w,
                                           float* y_, int64_t ldy, int n_in, int n_tok, int fast,
-                                          const uint16_t* __restrict__ w_aux, float* y_aux, int64_t ldy_aux, int n_main) {
+                                          const uint16_t* __restrict__ w_aux, float* y_aux, int64_t ldy_aux, int n_main,
+                                          XPubParam xpub) {
     const bool aux = AUX && (int) blockIdx.x >= n_main;
     const int orow = aux ? (int) blockIdx.x - n_main : (int) blockIdx.x;
     const float* STRATA_PDL_RESTRICT x = x_;   // __restrict__ below sm_70 only (pdl.hpp, #1469)
@@ -160,6 +167,17 @@ __global__ void bf16_f32_mmvf_multi_kernel(const float* x_, int64_t ldx, const u
         wpre[q] = pair < n_in / 2 ? __ldg(weights2 + pair) : 0u;
     }
     pdl_wait();
+    // STRATA_ROUTE_FAST (xpub.x_pub, the router call only): the window's MoE input rows - this launch's x - go to mapped host
+    // memory for the CPU pool, 16 bytes a store, spread over the first blocks and issued before their own work (after
+    // pdl_wait: x is the kernel before's output).  The threads that stored fence before the grid ends (below), so the top-10
+    // launch after this one rings the doorbell without copying them.  The GEMV's arithmetic is untouched.
+    bool x_pub_wrote = false;
+    if (xpub.x_pub != nullptr) {
+        for (int i = (int) blockIdx.x * BLOCK_SIZE + t; i < xpub.n4; i += (int) gridDim.x * BLOCK_SIZE) {
+            reinterpret_cast<float4*>(xpub.x_pub)[i] = reinterpret_cast<const float4*>(x)[i];
+            x_pub_wrote = true;
+        }
+    }
 #ifdef STRATA_Q4_OPT   // qwen4-opt: the q4_lite width, as in bf16_f32_mmvf_kernel
     if (BLOCK_SIZE == 256 && fast != 0 && n_in == 2048) {
         float2 xin[NT][4];
@@ -257,6 +275,7 @@ __global__ void bf16_f32_mmvf_multi_kernel(const float* x_, int64_t ldx, const u
 #pragma unroll
         for (int k = 0; k < NT; ++k)
             if (EXACT_T || k < n_tok) y[(size_t) k * ldy + orow] = acc[k];
+    if (x_pub_wrote) __threadfence_system();   // STRATA_ROUTE_FAST: this thread's row stores reach host memory first
 }
 
 // S25 (STRATA_MMVF_ROWS=1): RPB output rows per block. Each block read its row's weights once but all T activation
@@ -443,6 +462,24 @@ bool mmvf_exact78() {
     return on;
 }
 
+// STRATA_ROUTE_FAST: the row copy armed for the next multi-kernel launch on this thread whose x is `x`
+struct XPubArm {
+    const float* x = nullptr;
+    float* x_pub = nullptr;
+    int n4 = 0;
+};
+thread_local XPubArm g_xpub_armed;
+thread_local bool g_xpub_used = false;
+XPubParam take_xpub(const float* x) {
+    const XPubArm a = g_xpub_armed;
+    g_xpub_armed = XPubArm{};
+    if (a.x_pub != nullptr && a.x == x) {
+        g_xpub_used = true;
+        return XPubParam{a.x_pub, a.n4};
+    }
+    return XPubParam{};
+}
+
 }  // namespace
 
 #ifdef STRATA_Q4_OPT
@@ -559,6 +596,27 @@ __global__ void bf16_f32_mmvf_multi_aux_cta_kernel(const float* __restrict__ x, 
     }
 }
 #endif   // STRATA_Q4_OPT
+bool bf16_router_xpub_arm(const float* x, int64_t ldx, int64_t n_in, int n_tok, float* x_pub) {
+    g_xpub_used = false;
+    g_xpub_armed = XPubArm{};
+    if (x == nullptr || x_pub == nullptr || n_tok < 2 || n_tok > 8 || n_in <= 0 || ldx != n_in || (n_in & 3) != 0 ||
+        ((reinterpret_cast<uintptr_t>(x) | reinterpret_cast<uintptr_t>(x_pub)) & 15u) != 0 ||
+        (int64_t) n_tok * n_in / 4 > (int64_t) std::numeric_limits<int>::max())
+        return false;
+    static bool said = false;
+    if (!said) {
+        said = true;
+        std::fprintf(stderr, "strata: STRATA_ROUTE_FAST: the router GEMV copies the MoE input rows to the host (F9)\n");
+    }
+    g_xpub_armed = XPubArm{x, x_pub, (int) ((int64_t) n_tok * n_in / 4)};
+    return true;
+}
+bool bf16_router_xpub_used() {
+    const bool u = g_xpub_used;
+    g_xpub_used = false;
+    g_xpub_armed = XPubArm{};
+    return u;
+}
 
 bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* w, float* y, int64_t ldy,
                                    int64_t n_in, int64_t n_out, int n_tok, const uint16_t* w_aux, float* y_aux,
@@ -591,7 +649,7 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* 
         // launches: each output keeps the per-output arithmetic of bf16_gemv_fp32_mmvf_multi's instantiation for n_tok)
         const cudaStream_t st = (cudaStream_t) stream;
         const int64_t n_aux = 1;
-#define STRATA_MMVF_A(N, T, EX) launch_pdl(bf16_f32_mmvf_multi_kernel<N, T, EX, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out)
+#define STRATA_MMVF_A(N, T, EX) launch_pdl(bf16_f32_mmvf_multi_kernel<N, T, EX, true>, dim3((unsigned) (n_out + n_aux)), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), w_aux, y_aux, ldy_aux, (int) n_out, take_xpub(x))
 #define STRATA_MMVF_M(N) case N: \
     switch (n_tok) { \
         case 2: STRATA_MMVF_A(N, 2, true); break; \
@@ -680,7 +738,7 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
     // 9..16 rows (wide builds only): one exact instantiation per row count, each row's dot independent of the others.  7 and 8
     // rows stay with the default case below, the instantiation they always had (pancake STRATA_MMVF_EXACT78=1: their own).
 #if STRATA_VERIFY_MAX_T > 8
-#define STRATA_MMVF_W(N, T) case T: launch_pdl(bf16_f32_mmvf_multi_kernel<N, T, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break;
+#define STRATA_MMVF_W(N, T) case T: launch_pdl(bf16_f32_mmvf_multi_kernel<N, T, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break;
 #if STRATA_VERIFY_MAX_T > 12
 #define STRATA_MMVF_W13(N) STRATA_MMVF_W(N, 13) STRATA_MMVF_W(N, 14) STRATA_MMVF_W(N, 15) STRATA_MMVF_W(N, 16)
 #else
@@ -695,15 +753,15 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
 #define STRATA_MMVF_M(N) case N: \
     switch (n_tok) { \
         STRATA_MMVF_WIDE(N) \
-        case 1: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 1, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 2: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 2, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 3: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 3, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 4: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 4, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 5: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 5, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 6: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 6, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 7: if (mmvf_exact78()) launch_pdl(bf16_f32_mmvf_multi_kernel<N, 7, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); else launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        case 8: if (mmvf_exact78()) launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); else launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
-        default: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out); break; \
+        case 1: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 1, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 2: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 2, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 3: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 3, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 4: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 4, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 5: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 5, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 6: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 6, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 7: if (mmvf_exact78()) launch_pdl(bf16_f32_mmvf_multi_kernel<N, 7, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); else launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        case 8: if (mmvf_exact78()) launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, true>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); else launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
+        default: launch_pdl(bf16_f32_mmvf_multi_kernel<N, 8, false>, dim3((unsigned) n_out), dim3(N), 0, st, x, ldx, w, y, ldy, (int) n_in, n_tok, mmvf_fast(), no_w_aux, no_y_aux, (int64_t) 0, (int) n_out, take_xpub(x)); break; \
     } break
     const uint16_t* const no_w_aux = nullptr;   // (the aux arguments of the AUX = false kernel: unused)
     float* const no_y_aux = nullptr;

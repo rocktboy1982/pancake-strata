@@ -11,6 +11,8 @@
 // rdna_gr.cu: the RDNA read does not exist here; every caller keeps its own path.
 namespace strata::kernels {
 bool rdna_gr_enabled() { return false; }
+bool rdna_gr_q8_enabled() { return false; }
+void rdna_gr_q8_read_multi(const FusedGrArgs*, int, float*, void*, unsigned long long*, int) {}
 bool rdna_r8_scratch_init(long long) { return false; }
 const uint16_t* rdna_r8_to_bf16(const int8_t*, long long, long long, int, void*) { return nullptr; }
 void rdna_gr_read_multi(const FusedGrArgs*, int, float*, void*, unsigned long long*, int) {}

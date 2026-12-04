@@ -1,0 +1,63 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Small exact decode switches that act on the daily IQ2_XS expert path (b2, e3, j; all UNTESTED on dev): plus-iq-sign-fast = STRATA_IQ_SIGN_FAST=1 (iq_signs.hpp: sign decode of the IQ2/IQ3 expert gate/up kernels without the table lookup, 28.5 M cases bit-exact in iq_sign_fast_test; spec f12 arms 1 and 22 (22 = IQ2_S only, not our type); the engine prints 'STRATA_IQ_SIGN_FAST has no effect here' where it does not act); plus-route-fast = STRATA_ROUTE_FAST=1 (the router GEMV copies the MoE input rows to the host; proof 'STRATA_ROUTE_FAST: the router GEMV copies'); plus-wait-copy256 = STRATA_WAIT_COPY256=1 (F21: 256-thread 16-byte plan copy after the host flag, old estimate <= 0.6%, T-048 OPEN); plus-pool-preread = STRATA_POOL_PREREAD=1 (j: CPU-pool workers pre-read the look-ahead's expert rows while idle). Cases short, edit. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-iq-sign-fast": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_IQ_SIGN_FAST": "1"
+   }
+  },
+  "plus-route-fast": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROUTE_FAST": "1"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-wait-copy256": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_WAIT_COPY256": "1"
+   }
+  },
+  "plus-pool-preread": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_POOL_PREREAD": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "proof": {
+  "plus-route-fast": [
+   "STRATA_ROUTE_FAST: the router GEMV copies"
+  ]
+ }
+}

@@ -1802,6 +1802,14 @@ class SamplingKeys(unittest.TestCase):
             self.assertFalse([x for x in self.keys(strata_tune={"aux_cpus": bad}) if x.startswith("aux_cpus=")], bad)
         self.assertFalse([x for x in self.keys(temperature=0) if x.startswith("aux_cpus=")])
 
+    def test_tune_draft(self):
+        """--draft auto (both drafters resident): a request names its drafter, mtp or dflash2; anything else is not sent."""
+        for val in ("mtp", "dflash2"):
+            self.assertIn(f"draft={val}", self.keys(strata_tune={"draft": val}), val)
+        for bad in ("auto", "df2", "MTP", 1, True, None, ""):
+            self.assertFalse([x for x in self.keys(strata_tune={"draft": bad}) if x.startswith("draft=")], bad)
+        self.assertFalse([x for x in self.keys(temperature=0) if x.startswith("draft=")])
+
     def test_checkpoint_key(self):
         self.assertIn("ckpt=0", self.keys(temperature=0, strata_checkpoint=False))
         for absent in ({}, {"strata_checkpoint": True}, {"strata_checkpoint": 0}, {"cache_prompt": False}):
@@ -3344,6 +3352,17 @@ class CancelledRead(unittest.TestCase):
         self.assertEqual((e.last["prompt_tokens"], e.last["prompt_read"], e.last["finish"]), (98179, 12288, "cancel"))
         StrataEngine._parse_done(e, "DONE 0 98179 17565.0 0.0 cancel 0 0 0 0 0 0 0 0.0")
         self.assertNotIn("prompt_read", e.last)
+
+    def test_parse_done_bandit_field(self):
+        """MOD_PLAN A44: with STRATA_BANDIT the engine appends bandit=<type>:<arm>*<windows>,... (a string); without it the
+        line has no such field and the record no such key."""
+        e = SimpleNamespace()
+        StrataEngine._parse_done(e, "DONE 5 12000 900.0 80.0 stop 3 4 0 7 9 0 0 0.0 12000 2 chunk=1536 "
+                                    "experts_streamed=0 bandit=chat:off*12,top*30/copy:top+kmiss*41")
+        self.assertEqual(e.last["bandit"], "chat:off*12,top*30/copy:top+kmiss*41")
+        self.assertEqual(e.last["chunk"], 1536)
+        StrataEngine._parse_done(e, "DONE 5 12000 900.0 80.0 stop 3 4 0 7 9 0 0 0.0 12000 2 chunk=1536 experts_streamed=0")
+        self.assertNotIn("bandit", e.last)
 
     def test_parse_done_chunk_fields(self):
         """The prompt's first chunk and its streamed expert blobs come as key=value fields after the positional ones,

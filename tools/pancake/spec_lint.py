@@ -62,7 +62,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Where a STRATA_* key or --flag is truly intended to be found.
 REGISTER = ROOT / "terminal" / "data" / "settings-register.json"   # every setting the engine reads (tools/settings_register.py)
-SOURCE_DIRS = ["engine/src", "engine/include", "terminal/serve", "terminal/strata_control"]
+SOURCE_DIRS = ["engine/src", "engine/include", "terminal/serve", "terminal/strata_control", "tools/pancake/abtest.py"]   # abtest.py: STRATA_ROCM_ROOT (arm env read by the harness)
 
 
 def git_ls() -> list[str]:

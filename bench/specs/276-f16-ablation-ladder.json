@@ -1,6 +1,6 @@
 {
  "drift_check": true,
- "base": "configs/pancake/flashnext-iq2_xs-fast-hip.json",
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-port-hip.json",
  "lossy": true,
  "prefill": true,
  "cases": [

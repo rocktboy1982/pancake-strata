@@ -1,0 +1,17 @@
+# name|quiet_min|command   (box stages format of leads-run.v2.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-ctxgate, NOT RUN)
+#
+# CONTEXT-LENGTH GATE (owner 2026-12-02: no stack member is dropped; the 64K long-decode loss is mitigated by switching a member off per request by context length).
+# Spec bench/specs/1031-v0223-ctx-gate.json, engine/include/strata/core/ctx_gate.hpp. Run on the MERGED dev build that carries branch dev-ctxgate (env-mrg.sh); stop pancake.service first as for every stage.
+# Arms (screen1 adds warmup, base, base-late as in tune1d; plus-all is the ungated stack): plus-all, plus-all-gate-all (STRATA_STACK_LONG_CTX=49152), plus-all-gate-ecap / -swaps / -kmiss (one own *_MAX_CTX=49152 each), plus-all-late.
+# Cases: longdec64k (starts above 49152: the gate acts), longdec32k and edit (below it: they must NOT change vs plus-all). LOSSY (ECAP): no text comparison, read tok/s per class.
+#
+# HOW TO READ IT:
+#   1. engine log, start of each gated arm: 'strata ctx-gate: ECAP off from ctx 49152, ...' (no such line in plus-all / base = no gate set). Per request: 'strata ctx-gate: <member> gated off <n> windows'
+#      (ECAP counts verify windows; SWAPS_AUTO / KMISS count adaptive-tier rounds; PROMPT_TAIL counts prompts). n > 0 on longdec64k only; longdec32k and edit must print none.
+#   2. longdec32k and edit tok/s of the four gate arms == plus-all within noise (0.2% cut) = the gate leaves short contexts alone. A drop there means the gate fired below its threshold: stop and look at the proof lines.
+#   3. longdec64k: compare each gate arm with plus-all (~75.9) and base (~83.1). The gate arm that moves toward base names the member that costs the long-context speed; gate-all is the combined answer.
+#      gate-all ~83 with edit/longdec32k kept = ship the hybrid (set STRATA_STACK_LONG_CTX=49152 in the stack launch); only one single-member arm helps = gate that member only.
+#   4. spec 1030 (attrib64, same cases) says which member costs the speed by removal; this stage tests the per-request switch itself. They are independent: run either first.
+#
+# Stage line:
+ctxgate|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 ctxgate 1031-v0223-ctx-gate longdec64k,longdec32k,edit plus-all,plus-all-gate-all,plus-all-gate-ecap,plus-all-gate-swaps,plus-all-gate-kmiss,plus-all-late

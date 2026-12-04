@@ -39,6 +39,16 @@ macro(strata_hip_pf_own)
       src/prefill/moe_p1a.cu
       src/prefill/moe_helpers.cu)
     set_source_files_properties(${_strata_pf_own_sources} PROPERTIES LANGUAGE HIP INCLUDE_DIRECTORIES "${STRATA_HIP_COMPAT_INCLUDE_DIR}")
+    # LEADS.md Part U U5 (BENCH ONLY, default empty = nothing changes): the stage-ablation macros of the F16 prompt-expert kernels
+    # (src/prefill/moe_f16_ablate.cuh) are defined for these two translation units alone, so a variant build recompiles two files and
+    # relinks.  Their results are wrong on purpose; the headers refuse a STRATA_ABL_* macro without STRATA_BENCH_ABLATION.
+    #   cmake ... -DSTRATA_BENCH_ABLATION_DEFS="STRATA_ABL_NO_WMMA;STRATA_ABL_NO_EPILOGUE"   (tools/pancake/box_chains/bench-ablate-f16.sh)
+    set(STRATA_BENCH_ABLATION_DEFS "" CACHE STRING "BENCH ONLY: STRATA_ABL_* ablation macros for moe_fused_iq.cu and moe_f16_kq.cu (wrong results by design)")
+    if(STRATA_BENCH_ABLATION_DEFS)
+      message(WARNING "STRATA_BENCH_ABLATION_DEFS=${STRATA_BENCH_ABLATION_DEFS}: the F16 prompt-expert kernels are ablated, this binary computes wrong results on purpose")
+      set_property(SOURCE src/prefill/moe_fused_iq.cu src/prefill/moe_f16_kq.cu APPEND PROPERTY COMPILE_DEFINITIONS
+                   STRATA_BENCH_ABLATION ${STRATA_BENCH_ABLATION_DEFS})
+    endif()
     add_library(strata_pf_own STATIC ${_strata_pf_own_sources} src/prefill/mmq_absent.cpp src/prefill/moe_fp4_tc_absent.cpp src/prefill/dense_fp4_tc_absent.cpp src/prefill/moe_fp8_mxf_tc_absent.cpp)
     target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
@@ -76,6 +86,14 @@ macro(strata_hip_prompt_tests)
     # the same binary on F16 weights (gfx11: the covered formats take moe_f16_kq.cu / native_f16_kernel; elsewhere it is the default run again)
     add_test(NAME hip_prefill_fused_iq_f16 COMMAND hip_prefill_fused_iq)
     set_tests_properties(hip_prefill_fused_iq_f16 PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_PF_F16=1;STRATA_PF_F16_KQ=1")
+    # the opt-in STRATA_NW_COLSKIP=1 (empty 16-token columns skip their WMMAs in native_w11_kernel; rdna3 1f4b77d72 idea):
+    # the same references (the skewed routing has many items of 16 rows or fewer)
+    add_test(NAME hip_prefill_fused_iq_colskip COMMAND hip_prefill_fused_iq)
+    set_tests_properties(hip_prefill_fused_iq_colskip PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_NW_COLSKIP=1")
+    # STRATA_PF_F16=2 (native_h11p_kernel, gfx11 WMMA; 77 elsewhere is not needed: other devices print "skipped" per pair): the FP64 reference check of the
+    # 128-token pair kernel, then the byte-for-byte parity of its variants (STRATA_NH_DYNQ with full and small grids) against the default launch
+    add_test(NAME hip_prefill_fused_iq_h11p_parity COMMAND hip_prefill_fused_iq --no-timing)
+    set_tests_properties(hip_prefill_fused_iq_h11p_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 ENVIRONMENT "STRATA_PF_F16=2;STRATA_TEST_NH_PARITY=1")
     list(APPEND _strata_hip_tests hip_prefill_fused_iq)
     # the same kernels at Qwen3.6's expert shape (n_embd 2048, n_ff 512: the copy moe_fused_iq_q36.cu compiles, gfx12): UD-Q4_K_XL's pairs (Q4_K / Q5_K and Q5_K gate/up
     # with Q5_K / Q6_K downs), UD-Q6_K_XL's Q6_K + Q8_0 and the Q8_0 file's Q8_0 / Q8_0 against the reference and the int8 model (77 off gfx12 and without a card)
