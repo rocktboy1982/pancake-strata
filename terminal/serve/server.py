@@ -369,6 +369,7 @@ from serve import launch_identity  # noqa: E402
 from serve import logit_bias as bias_api  # noqa: E402
 from serve import grammar as grammar_api  # noqa: E402  (pancake --grammar on, TEST_LEDGER.md T-315)
 from serve import request_mode  # noqa: E402  (pancake per-request mode, default off: serve/request_mode.py)
+from serve import request_policy  # noqa: E402  (pancake request-class policy, default off: serve/request_policy.py)
 from serve import agent_loop  # noqa: E402
 from serve import context_dedup  # noqa: E402  (group E3: ported from ContextPilot, Apache-2.0; lossy opt-in, default off)
 from serve import loop_guard  # noqa: E402  (ported from Project Maya, MIT)
@@ -4904,6 +4905,7 @@ INKLING_ANSWER_OPENER = "<|message_model|><|content_text|>"     # what opens the
 
 
 KNOB_TRIAL = knob_trial.from_env(os.environ)   # None unless STRATA_KNOB_TRIAL=1: then nothing below changes
+REQUEST_POLICY = request_policy.from_env(os.environ)   # None unless STRATA_REQUEST_POLICY / STRATA_POLICY_DRAFTER: then nothing below changes
 
 
 class Service(LoopGuardService):
@@ -5133,10 +5135,18 @@ class Service(LoopGuardService):
         """forced_call's opening of the call the reply must make, in this model's spelling."""
         return self._force_text(force) if self._force_text is not None else force
 
-    def mode_for(self, req: dict) -> dict:
+    def mode_for(self, req: dict, messages=None, tools=None) -> dict:
         """pancake per-request mode (serve/request_mode.py, default off): the request's `strata.mode` (exact | fast) under request_mode.REQUEST_KEY,
         for an engine started with STRATA_REQUEST_ECAP=1; for any other engine nothing is set (and a client's own value is dropped)."""
-        return request_mode.attach(req, self.engine)
+        req = request_mode.attach(req, self.engine)
+        if REQUEST_POLICY is not None:     # pancake request-class policy (default off): the cap regime and drafter by the request's class
+            if not getattr(self, "_policy_banner", False):
+                self._policy_banner = True
+                print(REQUEST_POLICY.banner(self.engine), flush=True)
+            REQUEST_POLICY.assign(req, messages, tools, req.get("response_format"), self.engine)
+        else:
+            req.pop(request_policy.POLICY_KEY, None)
+        return req
 
     def grammar_for(self, req: dict, tools, response_format, deferred: bool = False) -> dict:
         """pancake --grammar on (serve/grammar.py, TEST_LEDGER.md T-315): the request's tool-call or JSON grammar under
@@ -8215,6 +8225,9 @@ class Service(LoopGuardService):
                             rate = answer_speed(last, n, now - ft if ft else None)
                             if trial_arm is not None and finish in ("stop", "length", "tool_calls") and not cancel.is_set():
                                 KNOB_TRIAL.feed(trial_arm, n, rate, hit_rate)
+                            if REQUEST_POLICY is not None and finish in ("stop", "length", "tool_calls") and not cancel.is_set():
+                                REQUEST_POLICY.feed((sampling or {}).get(request_policy.POLICY_KEY), n, rate,
+                                                    last.get("drafts_offered"), last.get("drafts_accepted"), True)
                             hit_msg = f", expert cache {hit_rate*100:.1f}% hit" if hit_rate is not None else ""
                             if hit_msg and pcie_share:
                                 hit_msg += f" (+{pcie_share*100:.1f}% of the routed experts over PCIe)"
@@ -10154,7 +10167,7 @@ def make_handler(svc: Service):
             check_request_sampling(req)                       # ... and a sampling field of the wrong type
             svc.grammar_for(req, tools, req.get("response_format"))   # pancake --grammar on (the MCP tools too); else no key
             svc.validate_loop_request(req)                    # ... and an unsupported loop_passes value
-            svc.mode_for(req)   # pancake per-request mode (default off; serve/request_mode.py)
+            svc.mode_for(req, messages, tools)   # pancake per-request mode and request policy (default off; serve/request_mode.py, request_policy.py)
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
             if warm is not None:                             # STRATA_PREFILL_TYPING: a newer warm cancels the queued older ones
@@ -10449,7 +10462,7 @@ def make_handler(svc: Service):
                                           "reasoning.encrypted_content" in include, validator is not None)
             # pancake --grammar on (the tools found above too, text.format); else no key
             svc.grammar_for(req, tools, responses_api.text_format(req))
-            svc.mode_for(req)   # pancake per-request mode (default off; serve/request_mode.py)
+            svc.mode_for(req, messages, tools)   # pancake per-request mode and request policy (default off; serve/request_mode.py, request_policy.py)
             # the request is also the sampling dict, as on the chat path (temperature, top_p, top_k, seed, ...)
             return ids, thinking, tools, max_new, asm, validator, req, force
 
@@ -10478,7 +10491,7 @@ def make_handler(svc: Service):
             check_request_sampling(req)                       # ... and a sampling field of the wrong type
             svc.grammar_for(req, callable_tools, None, deferred)   # pancake --grammar on (callable tools, as the parser); else no key
             svc.validate_loop_request(req)                    # ... and an unsupported loop_passes value
-            svc.mode_for(req)   # pancake per-request mode (default off; serve/request_mode.py)
+            svc.mode_for(req, messages, tools)   # pancake per-request mode and request policy (default off; serve/request_mode.py, request_policy.py)
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
             try:
@@ -11548,6 +11561,13 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             os.environ[_k] = str(_v)
     global CLASS_POLICY
     CLASS_POLICY = max(0, min(2, int(os.environ.get("STRATA_CLASS_POLICY", "0") or 0)))
+    # pancake request policy (serve/request_policy.py, default off): the same mirroring, so a run config's env block (a bench arm) can switch it per start
+    for _k in ("STRATA_REQUEST_POLICY", "STRATA_POLICY_DRAFTER", "STRATA_REQUEST_FAST_CAP"):
+        _v = (cfg.get("env") or {}).get(_k)
+        if _v is not None:
+            os.environ[_k] = str(_v)
+    global REQUEST_POLICY
+    REQUEST_POLICY = request_policy.from_env(os.environ)
 
     svc = Service(engine, tok, ChatTemplate(tpl if tpl.exists() else ROOT / "serve/chat_template.jinja"),
                   model_name=default_model_name(cfg), vision=vision,
