@@ -75536,6 +75536,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_TELEMETRY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/telemetry.hpp",
+     "line": 74,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-04",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-04",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (MOD_PLAN B4, class E0: it only observes; no kernel, no sync, no launch). Per request the engine prints one line `strata telemetry: req=.. tokens=.. windows=.. hit=..% pcie=..% cpu=..% skip=..% union[M=1..12]=.. rows[M=1..12+]=.. union_mean=.. cpu_critical_windows=..% cpu_exposed=..% ..` (hit / pcie from the same counters as the `decode expert cache hit rate` line), appends union_mean= and cpu_critical_pct= to the DONE line (history rows, GET /v1/status `telemetry`, the status page), and registers `strata switch: STRATA_TELEMETRY acted`. A CPU-critical window is one whose per-layer host (pool) time is at least its GPU-reach wait. Serial decode windows only (pipelined rounds are not counted). Parser: tools/pancake/telemetry_parse.py; host test telemetry_test. Not run on the box.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_TEST_BELL_SLEEP_US",
    "backends": [
     "cuda-hip"
@@ -80190,6 +80223,39 @@
    "status": "opt-in",
    "owner": "",
    "note": "off unless 1, needs STRATA_WINDOW_TRACE (cbc2b91f6 corpus-recorder-engine.patch; UNTESTED, the patch was never applied or run): record 6 of the window trace, the L2 norm of each expert output the host computed (NaN elsewhere), read by wtrace.py and tools/pancake/record_session.py convert (act_norm.npy for reap --act-norm). window_trace_test covers the record bytes. Stage s_untested_g_window_trace_norms.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_WINDOW_TRACE_TIMING",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/window_trace.hpp",
+     "line": 51,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-04",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-04",
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1, needs STRATA_WINDOW_TRACE (MOD_PLAN B4, class E0): window records of the STWT trace carry flags bit0 and three more f32 (GPU-reach wait, per-layer host pool time, verify run, in ms), the input of wtrace.py --cpu-critical. A trace written without it is unchanged and wtrace.py reads both; a reader older than B4 must not be given a trace written with it. window_trace_test covers the record bytes. Not run on the box.",
    "retire_after": "",
    "retired_in": ""
   },

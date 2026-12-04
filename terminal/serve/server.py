@@ -340,6 +340,7 @@ from serve import commit_limit  # noqa: E402
 from serve import oomd_pacer  # noqa: E402
 from serve import lastrun  # noqa: E402
 from serve import status_page  # noqa: E402
+from serve import engine_telemetry  # noqa: E402  (MOD_PLAN B4: STRATA_TELEMETRY fields of the DONE line)
 from serve import hy4_kind  # noqa: E402
 from serve import hy4_dialect  # noqa: E402
 from serve import inkling_kind  # noqa: E402
@@ -1543,6 +1544,11 @@ class StrataEngine:
                     pass
             elif eq and key == "bandit":              # MOD_PLAN A44 (STRATA_BANDIT only): windows by type and arm
                 self.last[key] = value
+            elif eq and key in ("union_mean", "cpu_critical_pct"):   # MOD_PLAN B4 (STRATA_TELEMETRY only): the request's expert union, the CPU-critical windows
+                try:
+                    self.last[key] = float(value)
+                except ValueError:
+                    pass
 
     @contextlib.contextmanager
     def _exclusive_control(self):
@@ -6547,7 +6553,9 @@ class Service(LoopGuardService):
 
         busy, ctx = bool(s.get("busy")), self.reported_ctx()
         images = self.has_vision()
+        engine_tel = engine_telemetry.block(self.history, status_lock=self.status_lock)   # MOD_PLAN B4: None unless STRATA_TELEMETRY is on
         return {
+            **({"telemetry": engine_tel} if engine_tel is not None else {}),
             "service": "strata", "model": self.model,
             "loaded": self.loaded(), "auto_load": hasattr(self.engine, "restart"),
             "structured_output": {"formats": ["json_object", "json_schema"], "method": "prompt_and_validate",
@@ -8183,7 +8191,10 @@ class Service(LoopGuardService):
                                 "drafts_offered": last.get("drafts_offered"),
                                 "drafts_accepted": last.get("drafts_accepted"),
                                 # MOD_PLAN A44: the epoch bandit's windows by type and arm (only with STRATA_BANDIT)
-                                **({"bandit": last["bandit"]} if last.get("bandit") else {})})
+                                **({"bandit": last["bandit"]} if last.get("bandit") else {}),
+                                # MOD_PLAN B4 (STRATA_TELEMETRY only, additive keys): the engine's expert union per layer-window and the share of
+                                # CPU-critical windows of this request; absent without the switch, so a history row is unchanged
+                                **{k: last[k] for k in ("union_mean", "cpu_critical_pct") if last.get(k) is not None}})
                             if getattr(self.engine, "ling32_engine", False) is True:       # Ling-3.2-Air: the memory tier's numbers of this request (serve/ling32_kind.py stats_view)
                                 record["ling32"] = ling32_kind.stats_view(getattr(self.engine, "info", None), last, getattr(self.engine, "stat", None))["last_request"]
                             self.history.append(record)
