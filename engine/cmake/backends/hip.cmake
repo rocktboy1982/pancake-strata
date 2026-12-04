@@ -91,7 +91,7 @@ macro(strata_hip_prompt_tests)
     add_test(NAME hip_prefill_fused_iq_colskip COMMAND hip_prefill_fused_iq)
     set_tests_properties(hip_prefill_fused_iq_colskip PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "STRATA_NW_COLSKIP=1")
     # STRATA_PF_F16=2 (native_h11p_kernel, gfx11 WMMA; 77 elsewhere is not needed: other devices print "skipped" per pair): the FP64 reference check of the
-    # 128-token pair kernel, then the byte-for-byte parity of its variants (STRATA_NH_DYNQ with full and small grids) against the default launch
+    # 128-token pair kernel, then the byte-for-byte parity of its variants (STRATA_NH_DYNQ with full and small grids, STRATA_NH_TILE=192 / 256 tile groups) against the default launch
     add_test(NAME hip_prefill_fused_iq_h11p_parity COMMAND hip_prefill_fused_iq --no-timing)
     set_tests_properties(hip_prefill_fused_iq_h11p_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 ENVIRONMENT "STRATA_PF_F16=2;STRATA_TEST_NH_PARITY=1")
     list(APPEND _strata_hip_tests hip_prefill_fused_iq)

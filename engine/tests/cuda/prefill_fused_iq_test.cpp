@@ -527,8 +527,13 @@ std::vector<uint8_t> bytes_of(const Dev& d, size_t n) {
 void nh_parity(const Pair& p, const Geo& geo, FusedBufs& fb, const float* x_dev, int T, int E, const std::vector<const uint8_t*>& blob,
                int64_t rows, cudaStream_t s) {
     struct Run { const char* name; int mask, cap; };
+    // masks: 0 static stride, 1 STRATA_NH_DYNQ, 4 / 8 STRATA_NH_TILE=192 / 256 (items of 3 / 4 tiles of 64 tokens: the experts of the reference part have
+    // 1..many tiles, so whole groups, partial last groups and groups of one tile all run; a type whose tile group does not fit the LDS keeps the pair
+    // kernel and is then compared with itself: the printed tile tokens say which)
     const Run runs[] = {{"static, grid <= 5 blocks", 0, 5}, {"DYNQ, full grid", 1, 0}, {"DYNQ, grid <= 5", 1, 5}, {"DYNQ, grid <= 5 (again)", 1, 5},
-                        {"DYNQ, grid <= 17", 1, 17}, {"DYNQ, grid <= 2", 1, 2}};
+                        {"DYNQ, grid <= 17", 1, 17}, {"DYNQ, grid <= 2", 1, 2},
+                        {"TILE 192, full grid", 4, 0}, {"TILE 192, grid <= 5", 4, 5}, {"TILE 256, full grid", 8, 0}, {"TILE 256, grid <= 5", 8, 5},
+                        {"TILE 256, grid <= 17 (again)", 8, 17}};
     for (int d16 = 0; d16 < 2; ++d16) {
         std::vector<uint8_t> ref_dm, ref_h;
         uint64_t ref_dig = 0;
@@ -554,7 +559,8 @@ void nh_parity(const Pair& p, const Geo& geo, FusedBufs& fb, const float* x_dev,
                 continue;
             }
             const bool same = dm == ref_dm && h == ref_h;
-            std::printf("  parity %s: %-26s digest %016llx  %s\n", d16 ? "FP16 down" : "FP32 down", runs[i].name, (unsigned long long) dig, same ? "identical" : "DIFFERENT");
+            std::printf("  parity %s: %-26s digest %016llx  %s  (tile tokens: gate/up %d, down %d)\n", d16 ? "FP16 down" : "FP32 down", runs[i].name, (unsigned long long) dig,
+                        same ? "identical" : "DIFFERENT", fused::h11p_tile_tokens(mask, (int) p.gu, true), fused::h11p_tile_tokens(mask, (int) p.d, false));
             if (!same) {
                 size_t at = 0;
                 while (at < dm.size() && dm[at] == ref_dm[at]) ++at;

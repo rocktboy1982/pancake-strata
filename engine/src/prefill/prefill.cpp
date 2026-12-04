@@ -215,6 +215,7 @@ bool h11p_wanted() { return false; }
 bool h11p_takes_pair(int, int) { return false; }
 void h11p_test_override(int, int) {}
 bool h11p_variant_built(int m) { return m == 0; }
+int h11p_tile_tokens(int, int, bool) { return 128; }
 void hadamard128_rows(float*, int64_t, int64_t, const float*, void*) {}
 }  // namespace strata::prefill::fused
 namespace strata::prefill::fp4_tc {

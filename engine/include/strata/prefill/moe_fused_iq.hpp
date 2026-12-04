@@ -63,7 +63,11 @@ bool h11p_takes_pair(int gu_type, int d_type);
 /// persistent grid to that many blocks (so each block runs many work items); 0 leaves the grid as it is.  Both are no-ops without the kernels.
 void h11p_test_override(int variant_mask, int grid_cap);
 /// True when launching `variant_mask` runs that variant (bit 1, STRATA_NH_XLDS, is not built: it needs more LDS than a workgroup has).
+/// Built masks: 0 (static stride), 1 (STRATA_NH_DYNQ), 4 (STRATA_NH_TILE=192: items of 3 tiles of 64 tokens), 8 (STRATA_NH_TILE=256: 4 tiles).
 bool h11p_variant_built(int variant_mask);
+/// Tokens an item of `type` (the gate/up or the down type) holds when `variant_mask` is launched: 128 (the pair kernel), 192 or 256; a tile group that
+/// does not fit the 64 KB LDS of a workgroup for that type falls back to 128 (the test prints it).
+int h11p_tile_tokens(int variant_mask, int type, bool gate_up);
 /// (CUDA, STRATA_PF_FUSED_TQ=1) a Hadamard-folded down for the next experts_native calls of a trellis pair: the gate/up writes H as FP32
 /// into the first n_ff floats of each row's own down-output row in `dm` (no other buffer), which is rotated there (y = H_128 (signs * h) /
 /// sqrt(128) per 128 features; signs nullptr = identity, else n_ff values on the device) and quantized into `ha` before the down product
