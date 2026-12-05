@@ -1,17 +1,162 @@
-# pancake-strata: Strata v0.2.24 plus measured additions
+# pancake-strata: Strata tuned for one machine (RX 7900 XT + Ryzen 9 5950X)
 
-> **Branch `positives-v0227` (2026-12-04): upstream Strata v0.2.27 merged into the positives line (merge commit, 14 conflicts resolved by hand, ours default-off). Every number below was measured on the v0.2.24 base and is NOT re-measured on v0.2.27 (box verification pending); the text below still says v0.2.24 where it describes those measurements.**
+> **Branch `positives-v0227` (2026-12-05): upstream Strata v0.2.27 merged into the positives line (merge commit, ours default-off). Most numbers below were measured on the v0.2.24 base, and some on older development binaries. They are NOT yet re-measured on v0.2.27 (box re-measurement is queued). Every row names its base build.**
 
 <p align="center"><img src="docs/media/pancake-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup" width="900"></p>
 
 Fork of Niko1221/Strata (upstream front page: https://github.com/Niko1221/Strata#readme).
-The upstream README text is in git history before this commit.
+The upstream README text is in git history before this commit. Install and usage text of upstream is kept in section 7 below.
 
-Every number carries a test id (`T-nnn`, rows of [TEST_LEDGER.md](TEST_LEDGER.md), rows up to T-2023); a number without an id is not in this file.
-Hardware of all numbers unless stated: RX 7900 XT 20 GB (gfx1100) + Ryzen 5950X, Linux, ROCm 10.0, Qwen3.8-Flash-Next `GSQ-RCO-IQ2_XS`, "box". "Single run" = one engine start per arm.
-**Base change (owner decision 2026-12-02): this line moved from Strata v0.2.23 to v0.2.24.** Speed numbers measured on v0.2.24 are in section 4b (stock v0.2.24 against this build, T-2006, T-2007); the older v0.2.23 numbers (rows below T-2000, section 4c) are kept for reference, they were measured on the v0.2.23 base.
+## Tuned for ONE machine: read this first
 
-## 1. What this is
+pancake-strata is a fork of Strata **tuned for one machine**:
+
+| part | the tuning machine ("the box") |
+|---|---|
+| GPU | AMD Radeon RX 7900 XT, 20 GB, gfx1100 (RDNA3) |
+| CPU | AMD Ryzen 9 5950X, 16 cores, AVX2, no AVX-512 |
+| RAM | 64 GB DDR4 (63.6 GB usable) |
+| link | PCIe 4.0 x16 (Gen4 since 26 Nov 2026; every number below was measured at Gen4) |
+| software | Linux, ROCm. Two releases are installed on the box: 10.0 (the default) and 10.2. Each row below says which one it used; "10.0 (box default)" means the ledger row does not repeat the version and the box default was used |
+
+**Every number in this file comes from this one machine.** A different GPU, CPU, RAM size or PCIe generation changes the answer. What depends on what:
+
+- **VRAM size** decides how many experts stay resident on the card (Flash-Next IQ2_XS: about 44% of the experts on 20 GB, IQ3_S: 28%). A smaller card keeps fewer; a larger card keeps more and needs less of everything else.
+- **RAM size and bandwidth, and CPU cores** decide the CPU expert pool (the experts the GPU lacks are computed on the CPU) and whether the RAM arena fits at all. The box measures 48.0 GB/s DRAM read (T-1986) and the arena profile needs >= 62 GB RAM.
+- **PCIe generation** decides the cost of an expert swap (28.4 GB/s H2D measured at Gen4). At Gen3 the adaptive tier and the arena trade off differently.
+- **The card's hipBLASLt tuning table** decides prefill GEMM speed (table: section "What this fork does better", row 7).
+- **The model and the quant** decide everything above: the numbers for one pack do not transfer to another (IQ3_S behaved differently from IQ2_XS, Q2_0 differed again).
+
+**Defaults.** Nothing is switched on unless you pick it. With no `STRATA_*` switch set, the engine takes upstream's code path, except the small unconditional fixes listed in section 1 below. One thing is automatic: this fork's `./setup.sh` writes the **exact** `pancake-exact` profile by default, but only on one gfx1100 card, HIP, Flash-Next IQ2_XS; every other setup gets the config it always got. `--profile stock` opts out. **Lossy members are opt-in only** (ECAP: `--profile pancake`, `pancake-iq3-ecap`, or the env switch); the Inkling profile is near-equivalent, not bit-exact. The register (`terminal/data/settings-register.json`) lists every name as `opt-in`.
+
+**Labels used for numbers.** MEASURED = a box run with a row in [TEST_LEDGER.md](TEST_LEDGER.md) (id given). THIRD-PARTY = someone else's number, never ours. ESTIMATE = our model, not a run. This file states only MEASURED numbers; where a row does not exist yet it says "pending". "n" = engine starts per arm (a single run is one start). Stock = upstream Strata of the stated tag on the same box.
+
+To tune for your own hardware, read section "Tune it for YOUR hardware" below: the method, the tools of this repo and the AI-assisted skill `pancake-program`.
+
+## What this fork does better than upstream Strata
+
+Only members that are in this branch (`positives-v0227`). "On" says how to switch it on. Exactness: **exact** = same tokens by construction or parity test; **near-equivalent** = same math in another order, deterministic but not bit-identical; **lossy** = changes the output and needs gates.
+
+| # | member | what it does (one line) | class | evidence (MEASURED) | on |
+|---|---|---|---|---|---|
+| 1 | resident RAM arena + overlap (IQ3_S) | pins all 46.9 GiB of experts in page-locked RAM and overlaps the swap copies with the next window | exact placement (gates PASS) | edit decode 177.7 / 182.1 vs 83.5 / 83.1 tok/s of our resident stack, n=2 pairs (T-2035, T-2036); exact arena alone: edit 100-110, 32K 71, 64K 74-76 (T-2047, T-2054); gates: token forcing class A (T-2070), history task gate 204/300 vs 207/300, PASS (T-2072) | `--profile pancake-iq3` (58G memory scope, >= 62 GB RAM) |
+| 2 | ECAP lowered gate | caps the CPU experts a speculative draft row may add; rest skipped | **lossy** | IQ2_XS vs stock v0.2.24: edit +92% cold / +40% warm, long3k +28%, 32K +12% (T-2007); gates PASS on an earlier build (T-1889, T-1896), NOT rerun on v0.2.24; IQ3_S: token forcing class A (T-2070), history task gate -2.7 pts, 95% [-6.3, +1.0], inconclusive (T-2072). On the v0.2.27 positives build (ROCm 10.2) the history task gate gave IQ2_XS -3.0 pts [-7.0, +0.7], inconclusive (T-2157) and IQ3_S -4.7 pts [-8.7, -0.7], inconclusive with an all-negative interval: treat as a RISK (T-2158) | `--profile pancake` (IQ2_XS), `--profile pancake-iq3-ecap` (IQ3_S), or `STRATA_VERIFY_ECAP=0 STRATA_VERIFY_ECAP_MIN_ROWS=5` |
+| 3 | `STRATA_PROMPT_TAIL=1` (+`_W=64`) | the last prompt chunk's routing counts as usage for the expert tier | exact placement | edit +4.2 +-3.6% (T-1746); gate PASS (T-1748) | in `pancake-exact` and every pancake profile |
+| 4 | `STRATA_ADAPT_KMISS=2,4` | tier admits an expert after k misses in the last W rounds | exact placement | edit +4.1%, long decode 32K +2.3% (T-1951); first screen T-1950 | same profiles |
+| 5 | `STRATA_ADAPT_SWAPS_AUTO=1` | swaps per round chosen online by a hill climb | exact placement | screens +4..+7% (T-1666, T-1669); no difference above noise in the final comparison (T-1746) | same profiles |
+| 6 | adaptive cost guard `STRATA_ADAPT_COST_GUARD=1` | holds the tier's cost to its measured worth (IQ3_S resident RAM mode) | exact placement | short +19..35%, edit +50..72%, 32K +25..34% over six pairs, with the ECAP gate (T-2044, T-2045, T-2050, T-2054, T-2058); inert inside the arena (T-2121) | env only, no profile sets it |
+| 7 | 73-row hipBLASLt table for gfx1100 (`terminal/tools/hip/gfx1100-hipblaslt-100500.txt`) | prefill GEMM solutions tuned on this card for ROCm 10.2 (stock ships a 32-row table for 10.2; the 10.0 table `-100401` is unchanged) | near-equivalent (other GEMM solutions; no on/off quality row cited here) | ROCm 10.2, 64K prefill 2573 tok/s with our table vs 1950 with no table and 1968 with stock's 32-row table (T-2033); vs the library's own heuristic +17% at 64K, +21% at 100K, vs the `hipblasGemmEx` fallback +31% / +36% (T-2091, n=1 + late repeat); on Q2_0 +14% over the heuristic at 64K (T-2127, n=1); 10.2 with the table equals 10.0 within about 1% (T-2033, T-2091). On the v0.2.27 positives build (ROCm 10.2): 64K prefill 1897.5 tok/s with the table vs 1562.1 with the fallback, about +21% (computed +21.5%; n=1 plus a late repeat 1891.2; the stage's own verdict parser was empty, numbers are from the harness summary), T-2154 | automatic by file name when hipBLASLt reports version 100500 (ROCm 10.2) |
+| 8 | profiles | see the table below | per row | per row | `./setup.sh --profile NAME` |
+| 9 | Inkling 2 Mini decode members (`STRATA_INK_GQA_SHARED`, `STRATA_INK_DEC_SPLITS=16`, `STRATA_INK_DEC_FUSE=31`) | shared K/V attention, 16-split decode attention, fused launches | FUSE=31 exact (ctx-hash parity, T-2116); GQA text identical on 357 of 357 chars (T-2116), SPLITS exactness not tested (T-2118): profile class near-equivalent | section "Numbers per model", Inkling table. Measured on an older binary; 0.2.27 re-verification queued (T-2140) | `--profile pancake-inkling-longctx` |
+
+**Profiles** (`terminal/strata_control/pancake_profile.py`; the presets are `configs/pancake/*.json`; `./setup.sh --profile stock` undoes any of them):
+
+| profile | where it applies | class | what it sets |
+|---|---|---|---|
+| `pancake-exact` (setup default there) | one gfx1100 card, HIP, Flash-Next IQ2_XS | exact | members 3, 4, 5 + `--adapt-every 1 --adapt-swaps 32` |
+| `pancake` | same | **lossy** | `pancake-exact` + ECAP (member 2) |
+| `pancake-iq3` (experimental) | gfx1100, HIP, Linux, Flash-Next IQ3_S, >= 62 GB RAM | exact placement | `pancake-exact` + arena (member 1); never the default |
+| `pancake-iq3-ecap` (experimental) | same | **lossy-small**: about -3 pts on the history task gate, inconclusive (T-2072) | `pancake-iq3` + ECAP |
+| `pancake-inkling-longctx` (explicit opt-in) | HIP, one card, gfx1100..gfx1103, Inkling 2 Mini | near-equivalent, not bit-exact | member 9 |
+
+Everything else of ours is on the development line only (see the second table in the next section). A switch moves into this branch after a positive box verdict and, when lossy, both quality gates (AGENTS.md rules 10, 11, 14).
+
+## Numbers per model
+
+Harness for all rows: `tools/pancake/abtest.py` paired arms, fast-regime rows only (cold 32K prefill >= 1780 tok/s), decode tok/s unless a column says prefill; "ours" opt-ins are default off. Gain % is copied from the ledger row where it states one; "computed" is our division of two ledger cells.
+
+### Main line (what `positives-v0227` contains)
+
+Base build of every row below: **positives line on Strata v0.2.24 base** (not yet re-measured on v0.2.27). ROCm 10.0 (box default; the ledger rows say "box" and do not repeat the version) unless the row says 10.2. All MEASURED.
+
+| model / pack | case | stock tok/s | ours tok/s | gain | ours = | ledger | notes |
+|---|---|---|---|---|---|---|---|
+| Flash-Next IQ2_XS | short, cold / warm | 114.7 / 116.8 (mean of 2 stock starts) | 125.5 / 124.1 (mean of 2 ECAP starts) | +9.4% / +6.2% | tuned stack + lossy ECAP | T-2007 | stock = upstream tag v0.2.24 (8 starts); harness verdict MUDDY (drift above 5% on small TTFT/prefill items); T-2007 says its raw stdout is not archived here and numbers were copied from box notes |
+| Flash-Next IQ2_XS | edit, cold / warm | 87.95 / 141.4 | 168.95 / 197.45 | +92.1% / +39.6% | same | T-2007 | same; stack run T-2006: edit +124% / +41% against the port base mean (not the stock tree) |
+| Flash-Next IQ2_XS | long3k decode | 51.25 | 65.6 | +28.0% | same | T-2007 | same |
+| Flash-Next IQ2_XS | 32K decode | 70.5 | 79.0 (ECAP) / 89.4 (full stack, one start) | +12.1% / +27% | same | T-2007 | single starts |
+| Flash-Next IQ2_XS | prefill (edit cold, long3k, 32K) | 939, 1048, 2448 | 955, 1060, 2443 | flat (+1.7%, +1.1%, -0.2%, computed) | same | T-2007 | prefill is not changed by the stack |
+| Flash-Next IQ2_XS | nothing set | see T-2007 | within noise of stock | none | defaults | T-2007 | the default path is stock speed |
+| Flash-Next IQ2_XS | build v0.2.27, stock vs positives vs dev, ROCm 10.2 | pending | pending | pending | pending | T-2151 (VOID attempts, no result) | the 0.2.27 IQ2_XS trio has no result yet: every attempt so far was void (server died, stale files); no number is a claim |
+| Flash-Next IQ3_S (arena) | short, cold / warm | 78.3 / 78.6 | 92.3 / 118.0 | +18% / +50% (computed) | arena + overlap, 58G cap | T-2036 (pair 1: T-2035) | **comparator = our resident stack, not the stock tree** (stock tree never run on IQ3_S; the stack is within +3..6% of the nothing-set base, T-2028); n=2 independent pairs |
+| Flash-Next IQ3_S (arena) | edit, cold / warm | 83.5 / 83.1 | 177.7 / 182.1 | +113% / +119% | same | T-2036 | same |
+| Flash-Next IQ3_S (arena) | 32K / 64K decode | 52.7 / 67.3 | 74.2 / 73.1 | +41% / +9% | same | T-2036 | same |
+| Flash-Next IQ3_S (arena) | 64K / 32K prefill | 2380 / 2132 | 3128 / 1944 | +31% / -9% | same | T-2036 | 32K prefill is lower with the arena |
+| Flash-Next IQ3_S, build v0.2.27 trio of 2026-12-05 (stock v0.2.27 / positives-v0227 / dev-v0227, ROCm 10.2, stock table 32 rows vs ours 73) | short, edit, 32K decode | short 83.2, edit 78.5, 32K 39.9 (n=1, slow first arm) | positives short -6.2% (+-72 tok/s), edit +0.1%, 32K 45.9; dev short +3.8%, edit +1.3% | **no claim** | - | T-2150 | MUDDY (n=2, order effect: the stock arm at 32K was slow, base drift +23.3%; intervals wider than the differences): no regression found, no gain proven |
+| Flash-Next Q2_0 | edit, cold | 136.9 | 174.7 and 184.9 (two ECAP-stack starts) | +27.6% / +35.1% (computed) | tuned stack + ECAP | T-2121 | OPEN-NO-DECISION; stock = harness base on the positives build; edit warm was -5.5% / +24.7% (computed), 64K decode -13.5% / -17.2% (computed): no net claim |
+| Flash-Next Q2_0 | exact stack | edit 156.7 +-260.6 | n/a | edit +4.8..+11.5%, short -2.5..-5.3% | exact stack + arena | T-2125 | INCONCLUSIVE-NEUTRAL (n=2, intervals huge): no proven effect |
+
+**Inkling 2 Mini (opt-in profile `pancake-inkling-longctx`).** Numbers are from the older `ink-all` development binary (branch head a28e4c0e5), ROCm 10.0, 3 reps per cell (T-2117) or 2 (T-2118, T-2119). They are NOT yet re-measured on the 0.2.27 build (queued; T-2140 is the port, nothing measured). Stock = the same binary with the switch off. Decode tok/s at context 4K / 32K / 64K / 118K.
+
+| mode | member | stock | ours | gain | ledger |
+|---|---|---|---|---|---|
+| plain decode, no drafter | `STRATA_INK_GQA_SHARED` | 71.0 / 54.2 / 42.9 / 32.1 | 72.6 / 65.1 / 57.8 / 48.6 | +2.3% / +20.1% / +34.7% / +51.4% | T-2117 |
+| plain decode, no drafter | `STRATA_INK_DEC_SPLITS=16` | 70.9 / about 53 / 42.8 / 32.0 | 70.9 / 61.5 / 52.45 / 42.6 | 0% / +16% / +22.5% / +33% | T-2118 (n=2; overlaps GQA, GQA is better) |
+| with the daily DFlash 2 drafter (HTTP) | `STRATA_INK_GQA_SHARED` | 86.4 / 60.6 / 53.5 / 43.8 | 86.5 / 62.9 / 57.4 / 46.4 | +0.1% / +3.8% / +7.3% / +5.9% (edit +5.8%: 82.4 -> 87.2) | T-2119 (n=2) |
+| `STRATA_INK_DEC_FUSE` | 31 (bits 1-16) | - | - | exact; about +2..+4% at short context, about 0 at long (value 63 measured: +3.8 / -1.3 / +2.1 / +1.6%) | T-2116, T-2117 |
+| the profile as a whole (GQA + SPLITS 16 + FUSE 31), with the drafter | - | pending | pending | pending (no ledger row for the combined arm in the tree; re-verification on the 0.2.27 build is queued) | pending |
+
+Read it as: plain decode +20..+51% at 32K..118K, with the drafter only +4..+7% (the verify windows hide most of the attention cost, T-2119). Prefill is unchanged by these members. Not in the profile and not in this branch: `STRATA_INK_GFX11_FAST` (prefill +61..+87%, development line table), int8 KV, ECAP2 and `DF2_KV_COST` (no gain or a loss, T-2117, T-2119).
+
+### Development line (NOT in the main line; measured on dev builds; opt-in or lossy where stated)
+
+These items are on `dev` / `dev-v0227` or on a branch only. Nothing here ships in `positives-v0227`, and nothing here is verified for promotion. Build and ROCm per row.
+
+| model / pack | case | stock | ours | gain | status | ledger | build, ROCm |
+|---|---|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B UD-Q4_K_XL (q36 engine), KV width `--kv fp16` / `--kv fp8` | 32K decode (n=1), edit (n=2) | 47.7 (fp32 K/V default); edit 95.1 | fp16 65.1, fp8 84.1; edit 123.5 / 144.1 | +36.5% / +76.3% at 32K; edit +30% / +52% | CANDIDATE, lossy for fp8 (a real quantisation); text identical on short / edit cases only | T-2132 | build-p24, ROCm not stated in the row |
+| Qwen3.6-35B-A3B UD-Q4_K_XL (q36 engine), KV width fp16 / int8 (`--kv fp16` / `--kv fp8`), n=3 starts per arm | 32K / 64K decode | 32K 46.0 +-3.0; 64K 18.7 +-0.1 (fp32 K/V) | fp16 65.2 / 47.7; int8 85.0 / 62.8 | fp16 +41.6% / +155.5%; int8 +84.6% / +236.6% at 32K / 64K | LOSSY opt-in (see gate row); 64K prefill unchanged (about 758) | T-2143 | OLD p24 build (v0.2.24 line), ROCm not stated in the row |
+| Qwen3.6 UD-Q4_K_XL KV width quality gate (9 needle probes per arm; greedy 128 tokens against fp32) | needle at 10K / 32K / 64K; greedy equal prefix | fp32: needle 9/9 | fp16 needle 9/9, equal prefix 128 / 53 / 80 of 128 at 10K / 32K / 64K; int8 needle 9/9, 54 / 53 / 26 of 128 | text diverges from fp32 after 26-80 tokens at 32K / 64K; fp16 closer than int8 | no fail on retrieval, NOT bit-identical: lossy opt-in; the one allowed follow-up for this feature is used. Ornith and Q6 confirms did not run (void, T-2156) | T-2155 | positives-v0227, ROCm 10.2 |
+| Qwen3.6 Q4_K_XL first run | short / edit / 32K decode, 64K prefill | MTP off: 93.7 / 68.4 / 44.6, prefill 815 | MTP on: 129.6 / 92.0 / 46.3, prefill 761 | MTP +38% short, +34.5% edit (computed); prefill is the weak point | INFO (baseline); n=2 short / edit, n=1 long | T-2131 | build-p24, ROCm not stated in the row |
+| Ornith-1.5-35B Q4_K_M (q36 engine), 64K cold prefill | prefill | Qwen3.6 Q4: 761 tok/s (T-2131) | 72-74 tok/s on every start of an aborted screen (no arm finished; an earlier measurement gave 170 tok/s, row not in the tree) | Qwen3.6 Q4 about 10x faster at 64K | cause under analysis: the Q4_K down layers have no int8 prompt route on the q36 engine (source analysis and host tests, T-2141); `STRATA_Q36_PF_GROUPED` gives nothing on Qwen3.6 Q4 (T-2144) | T-2145 (speed, stopped by the coordinator); T-2141 (cause) | q36 engine, build-p24, ROCm not stated |
+| Qwen4-35B-A3B (generic engine) | decode, prefill, MTP acceptance | stock v0.2.27 baseline only (single noisy values, n=1 per arm and case): decode about 75-177 tok/s with MTP; prefill about 3.0-4.1K tok/s at 2K-31K (a first start 1307, three slower starts 2.6-3.1K); MTP drafts accepted 828 of 1073 = 77% in the proof run (T-2152) | **no pancake gain claimed** | none | a different model from Qwen3.6 (our q36 engine cannot run it); runs on upstream's generic engine; no spec-width verdict | T-2152, T-2153 | stock v0.2.27 q4_lite, ROCm 10.2 |
+| Flash-Next IQ2_XS / IQ3_S lossy caps `STRATA_VERIFY_ECAP_WBUDGET` (share 0.3) vs ECAP cap 1 | edit / 32K | ref | IQ2_XS wb30 +33.0% / +12.0%, ecap1 +13.6% / +14.1%; IQ3_S arena wb30 +21.0% / +14.5%, ecap1 +24.5% / +9.4% | speed only | CANDIDATE, lossy, NO quality gate has run for WBUDGET | T-2134, T-2135 | branch `q20-r2`, ROCm not stated in the row |
+| Flash-Next IQ2_XS / Q2_0 `STRATA_GDN_CHUNKED` prefill | 64K prefill, n=1 | default 3074 (IQ2_XS) | +5.8% (IQ2_XS), +9..+12% (Q2_0); earlier runs -3.2% (Q2_0), -12.7% (IQ3_S) | not a three-pack result | OPEN, needs one clean confirm | T-2133, T-2126 | dev, ROCm not stated in the row |
+| Inkling 2 Mini `STRATA_INK_GFX11_FAST` | prefill 4K / 32K / 64K / 118K | 1884 / 1521 / 1270 / 1007 | 3035 / 2628 / 2282 / 1884 | +61% / +73% / +80% / +87% | CANDIDATE; documented NOT bit-exact; parity and KL gate missing; branch `ink-all` only | T-2118 (n=2) | ink-all a28e4c0e5, ROCm 10.0 (T-2116) |
+
+Qwen3.6 and Ornith run on the separate q36 engine, not on the Flash-Next path: the arena, ECAP, overlap and hipBLASLt work of the main line do not apply there.
+
+### Not measured, unknown, failed
+
+- **Not re-measured on v0.2.27:** every main-line row above except the hipBLASLt table row (T-2154); the IQ2_XS 0.2.27 trio is pending (void attempts, T-2151) and the IQ3_S trio of 2026-12-05 is MUDDY and claims nothing (T-2150). The Q2_0 ECAP confirm on 0.2.27 was still running when this was written.
+- **Host tests on v0.2.27 (ROCm 10.0, T-2149):** 430 ctest tests; positives-v0227 failed 3 (`batch_rows_parity`, `native_grouped_parity`, `ple_parity`), all three also fail on stock v0.2.27; `cvec_parity` hit the time limit on both trees (unverified pair). No ROCm 10.2 ctest run exists.
+- **IQ3_S stock was never run on the stock tree:** the IQ3_S comparator is our own resident stack (T-2036); there is no stock-versus-ours IQ3_S number.
+- **Q2_0 ECAP is mixed:** the cold edit gain repeats (+27..+35%), warm edit and 64K decode do not (T-2121); no clean Q2_0 ECAP or WBUDGET result exists, and no gate has run for it.
+- **Host-flag build variants** (compile-time variants of the host side): expected flat. That is an expectation, not a result; no row is cited.
+- **hipBLASLt table:** no heuristic-only versus table versus our dense kernel comparison per shape (not measured); a fair autotune check needs the full shape list (autotune without a table was -25.9% vs the heuristic, T-2127).
+- **ECAP gates** were NOT rerun on v0.2.24 for IQ2_XS (they passed on an earlier build, T-1889 / T-1896); no KL or task-quality measurement of the IQ3_S or Q2_0 packs by us beyond the IQ3_S gates (T-2070..T-2072).
+- **Inkling:** the combined profile arm and its quality (KL) numbers have no ledger row yet; int8 KV, ECAP2 and `DF2_KV_COST` were dropped (no gain or a loss, T-2117, T-2119).
+- **Other GPUs, other CPUs, CUDA, RDNA2/RDNA4, Gen3 PCIe, less than 62 GB RAM:** no pancake measurement. Other models: only what the tables above show.
+- **The Windows box** is code and docs only; every GPU number comes from the Linux box.
+
+## Tune it for YOUR hardware
+
+Different hardware wants different settings. This repo has the tools to find them. The method, in order (each step names a file in this tree):
+
+1. **Write down the machine.** GPU arch and VRAM, CPU ISA and cores, RAM size and measured bandwidth, PCIe generation, ROCm version. `tools/pancake/pcie_link.py` (link), `tools/pancake/host_tune.sh --check` (read-only host report), `tools/pancake/flag_diag.sh` (per-flag diagnostics).
+2. **Build** for your arch: `cmake -S . -B build-hip -DSTRATA_ENABLE_HIP=ON -DCMAKE_HIP_ARCHITECTURES=<your gfx id>` (section 6). Run `ctest -L cpu` first.
+3. **Baseline stock against ours on your machine** with `tools/pancake/abtest.py SPEC.json --out ...`: paired arms, a late repeat of the base arm to measure drift. Start from `bench/specs/1122-v24-iq3s-arena-confirm.json` or any spec in `bench/specs/`; run `python tools/pancake/spec_lint.py` first (it flags arm switches the engine does not read).
+4. **Check the regime.** `abtest.py --regime-pause --regime-prefill-min N` discards starts whose cold prefill is below the fast-regime floor (the box uses 1780 tok/s at 32K); set your own floor from your slowest-normal start. Judge fast-regime rows only.
+5. **Re-tune the GEMM table for your card.** Build `tune_hipblaslt` (`terminal/tools/hip/tune_hipblaslt.cpp`, steps in `docs/AMD_HIP.md`, "Tuning table"), run it with the ROCm you will use, and save the file as `terminal/tools/hip/<arch>-hipblaslt-<version>.txt` (or point `STRATA_HIPBLASLT_TUNING` at it). Compare prefill with and without it. On this box a retune took 205 s (T-2032).
+6. **Screen, then confirm, then gate.** Screen each switch alone (one pair plus a late base), rescreen what looks good, then run the gates on lossy ones. The protocol is AGENTS.md "Flag testing protocol" (never batches, never one run). A single pair is a lead, not a result.
+7. **Quality gates for lossy switches.** `tools/pancake/quality_gate.py` (token forcing, margin 0.5 pt) and `tools/pancake/task_gate.py` (task success, margin 5 pts; a history set for close variants). A gate shows "no measurable loss", not proof.
+8. **Make a profile.** A profile is the delta between two preset files in `configs/pancake/` (`terminal/strata_control/pancake_profile.py`; `./setup.sh --profile NAME`). To support your card, add a preset and widen the `MEASURED` / `applies()` check; the default profile only acts where it was measured.
+9. **Register the switches.** New `STRATA_*` names go into `terminal/data/settings-register.json` in sorted position (by hand, not regenerated), `python tools/settings_register.py --check` must exit 0, and classify the name in `conversation_disk_env.def`.
+10. **Record every run** as a ledger row (`TEST_LEDGER.md`, next free `T-nnn`) in the same commit, with its raw output under `bench/results/<date>-<name>/`. `python tools/pancake/doc_check.py` must exit 0.
+
+### The skill: `pancake-program`
+
+The repo ships a Claude Code skill: [tools/skills/pancake-program/SKILL.md](tools/skills/pancake-program/SKILL.md). It is a template and checklist for an **AI-assisted** analysis-and-enhancement program on a new model, quant or GPU, or for analysing a third-party field report. It is **not a one-click tuner**: it does not run benchmarks or change your settings by itself. It tells an agent (or you) what to do in what order and what evidence to demand.
+
+- **Use it with Claude Code:** copy the folder to `~/.claude/skills/pancake-program` and run `/pancake-program` in the repo. Without Claude Code, read it as a checklist.
+- **What it covers:** the intake sheet (target, hardware, goal, constraints), a baseline against stock with drift control, a limitations table (bytes per token, residency, launches, prefill paths), research workstreams (own history, fork notes, upstream issues, vendor material, papers, open exploration), idea triage with kill criteria, coding rules (default-off switches, register, parity tests), box stages and void-run checks, quality gates, and promotion and documentation rules.
+- **Where it comes from:** it was distilled from this fork's IQ2_XS, IQ3_S, hipBLASLt, Inkling and Q2_0 programs.
+- **Limits:** it assumes a box you can run benchmarks on, the harness of this repo, and an agent that can read the repo. Its owner rules (three documents only, positives hold verified winners only) are this fork's; adapt them if you fork the fork.
+
+## 1. What this is (background)
+
+The rest of this file is the earlier README, kept for reference and restructured only where a section moved to the top: switch census, validation status, build and run, credits and the research table. Where it says v0.2.24, the measurement was made on that base.
+
 
 - A performance fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) **v0.2.24** (base: upstream tag `v0.2.24`, `70ac2f246`, engine 0.1.72; our additions are replayed on it, `git diff v0.2.24 HEAD`) for single-user agent serving on an RX 7900 XT 20 GB, Linux/ROCm. The previous base was v0.2.23 (snapshot `2ef633765`).
   CUDA stays buildable (compile-checked on the PC for sm_75; no CUDA speed work on this base). Upstream's front-page text (install, hardware, licence) is kept in section 7 below; the rest of the old upstream `README.md` is in git history.
@@ -61,6 +206,7 @@ Only these exist (`AGENTS.md`); the same files are on `main` and `positives` (ba
 | `MOD_PLAN.md` | status, owner decisions, GPU queue, do-not-repeat, architecture facts |
 | `TEST_LEDGER.md` | every test, `T-nnn` (rows to T-2023) |
 | `LEADS.md` | ideas not ported, with source and our status |
+| `tools/skills/pancake-program/SKILL.md` | the `pancake-program` skill (template for tuning on your hardware; an allowed exception to the three-document rule, owner decision 2026-12-05) |
 | `plan.html` | generated board (`tools/pancake/plan_page.py`) |
 | `docs/` | upstream guides: `HOW_IT_WORKS.md` (tour), `DETAILS.md` (engine, server), `AMD_HIP.md`, `AMD_HIP_PERFORMANCE.md` (HIP, gfx1100), `QUANTS.md` (Unsloth K-quants), `MODELS.md`, `INSTALL.md`, `SETTINGS.md` (switch list), `KVA.md`, `PROMPT_CACHE_TAIL.md`, `MESSAGE_BOUNDARY_CACHE.md`, `BATCHING.md`, `TROUBLESHOOTING.md`, `TERMINAL*.md`, platform pages, `release-notes-*.md`; folders `bench-results/` (community runs), `benchmarks/`, `data/`, `history/` (finished campaigns), `paper/`, `media/`, `lang/`, `monitoring/`, `work/` |
 | `terminal/data/settings-register.json` | switch registry; `docs/SETTINGS.md` is generated from it |
@@ -230,30 +376,8 @@ SQ-20 is made for a 24 GiB graphics card, SQ-15 for 16 GiB and SQ-10 for 12 GiB.
 
 ## Performance vs stock Strata (measured)
 
-**These numbers were measured on the v0.2.24 base, before the port to v0.2.27, and are NOT re-measured on v0.2.27 (re-measurement is queued on the box).** Box for every row: RX 7900 XT 20 GB, Ryzen 9 5950X, 64 GB DDR4 (63.6 GB usable), PCIe 4.0 x16 (the link has been Gen4 since 26 Nov 2026; every row below is dated 2-4 Dec 2026, so none was measured at Gen3), ROCm 10.0, Linux. Harness: `tools/pancake/abtest.py` screen/confirm, **fast-regime rows only** (cold 32K prefill >= 1780 tok/s), decode tok/s, single engine start per arm unless a row says otherwise. Gain % = ours against stock, copied from the ledger row where it states one; "computed" = our division of two ledger cells. Opt-ins are default off; with nothing set the port equals stock within noise (T-2007).
+Moved to the top of this file: section "Numbers per model" (main-line table, Inkling table, development-line table and the list of what is not measured). The v0.2.24 comparison with its raw cells is in section 4b below.
 
-| model / pack | case | stock tok/s | ours tok/s | gain | ours = | ledger | regime note |
-|---|---|---|---|---|---|---|---|
-| Flash-Next IQ2_XS | short, cold / warm | 114.7 / 116.8 (mean of 2 stock starts) | 125.5 / 124.1 (mean of 2 ECAP starts) | +9.4% / +6.2% | tuned stack with lossy ECAP (section 3) | T-2007 | stock = upstream tag v0.2.24, 8 starts, harness verdict MUDDY (drift above 5% on small TTFT/prefill items); gates NOT rerun on v0.2.24 |
-| Flash-Next IQ2_XS | edit, cold / warm | 87.95 / 141.4 | 168.95 / 197.45 | +92.1% / +39.6% | same | T-2007 | same; stack run T-2006: edit +124% / +41% against the port base mean (not stock tree) |
-| Flash-Next IQ2_XS | long3k decode | 51.25 | 65.6 | +28.0% | same | T-2007 | same |
-| Flash-Next IQ2_XS | 32K decode | 70.5 | 79.0 (ECAP) / 89.4 (full stack, one start) | +12.1% / +27% | same | T-2007 | single starts |
-| Flash-Next IQ2_XS | prefill (edit cold, long3k, 32K) | 939, 1048, 2448 | 955, 1060, 2443 | flat (+1.7%, +1.1%, -0.2%, computed) | same | T-2007 | prefill is not changed by the stack |
-| Flash-Next IQ2_XS | short / edit / 32K / long3k, nothing set | see T-2007 | within noise of stock | none | port defaults | T-2007 | the default path is stock speed |
-| Flash-Next IQ3_S (arena mode) | short, cold / warm | 78.3 / 78.6 | 92.3 / 118.0 | +18% / +50% (computed) | arena + overlap, 58G scope cap (section 4d; opt-in, lossy label) | T-2036 (pair 1: T-2035) | **comparator = our tuned stack in the default resident RAM mode, not the stock tree** (stock tree not run on IQ3_S; that stack is within +3..6% of the nothing-set base, T-2028); n=2 independent pairs; gates run later (section 4d) |
-| Flash-Next IQ3_S (arena mode) | edit, cold / warm | 83.5 / 83.1 | 177.7 / 182.1 | +113% / +119% (ledger +116.0% harness mean) | same | T-2036 | same |
-| Flash-Next IQ3_S (arena mode) | 32K decode / 64K decode | 52.7 / 67.3 | 74.2 / 73.1 | +41% / +9% | same | T-2036 | same |
-| Flash-Next IQ3_S (arena mode) | 64K prefill / 32K prefill | 2380 / 2132 | 3128 / 1944 | +31% / -9% | same | T-2036 | 32K prefill lower with the arena |
-| Flash-Next Q2_0 pack | edit, cold | 136.9 | 174.7 and 184.9 (two ECAP-stack starts) | +27.6% / +35.1% (computed) | tuned stack with ECAP | T-2121 | OPEN-NO-DECISION; stock = harness base (stock v0.2.24 on the positives build); harness drift small, order effect noted; edit warm was -5.5% / +24.7% (computed), 64K decode -13.5% / -17.2% (computed): no net claim |
-| Flash-Next Q2_0 pack | exact stack (no ECAP) | edit 156.7 +-260.6 | n/a | edit +4.8..+11.5%, short -2.5..-5.3% | exact stack, with arena | T-2125 | INCONCLUSIVE-NEUTRAL (n=2, intervals huge): no proven effect |
-
-Not claimed (no measured stock-versus-ours row, or the feature is not in this tree):
-- **hipBLASLt table prefill gain:** the only stock-style number is "ours +32%" of our retuned table against the `hipblasGemmEx` fallback on ROCm 10.2 (T-2033, T-2075); that is not stock Strata's default (upstream's own 10.0 table), the 10.2 table is a dev-line item, and the heuristic-only arm is unrun. Not listed as a gain. Prefill against stock is flat (row above).
-- **Inkling-2:** decode wins (+20% at 32K, +35% at 64K, +51% at 118K for `STRATA_INK_GQA_SHARED`, T-2117) exist only on the dev line, not in `positives-v0227`; not a positives claim.
-- **Qwen3.6 (q36 engine):** the KV width and prefill rows (T-2131, T-2132) are dev-line items; no stock-versus-ours row for a feature in this tree.
-- **Qwen4, other models and GPUs (CUDA, RDNA2/4):** no stock comparison measured by us.
-- **Quality:** the ECAP quality and task gates were NOT rerun on v0.2.24 (they passed on an earlier build, T-1889 / T-1896); no KL or task-quality measurement of the IQ3_S or Q2_0 packs by us.
-- **Not re-measured on v0.2.27:** every row above.
 
 ## 4b Compared with stock Strata v0.2.24
 
@@ -355,7 +479,7 @@ irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/
 ```
 
 - **Hardware:** NVIDIA GeForce RTX 20 / 30 / 40 / 50 ([setup](docs/INSTALL.md#what-you-need)); AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700 ([setup](docs/AMD_HIP.md)); RX 6800 / 6900 experimental ([setup](docs/AMD_HIP.md#rdna2-gfx1030)); Intel Arc on Linux ([setup](docs/INTEL_ARC.md)); Apple Silicon M1+ ([setup](docs/MAC.md)); AMD Strix Halo ([setup](docs/STRIX_HALO.md)); NVIDIA DGX Spark on Linux ([setup](docs/DGX_SPARK_LINUX.md)).
-- **Models in v0.2.24:** Qwen3.8-Flash-Next, Tencent Hy4-Flash, Qwen3.6-35B-A3B, Ornith-1.5-35B-A3B, Inkling 2 Mini; upstream recommends ISTA-DASLab packs first, then Unsloth ([model guide](docs/MODELS.md)). The pancake numbers here are for Qwen3.8-Flash-Next IQ2_XS only.
+- **Models in v0.2.24:** Qwen3.8-Flash-Next, Tencent Hy4-Flash, Qwen3.6-35B-A3B, Ornith-1.5-35B-A3B, Inkling 2 Mini; upstream recommends ISTA-DASLab packs first, then Unsloth ([model guide](docs/MODELS.md)). The pancake numbers are per model in section "Numbers per model" near the top (Flash-Next IQ2_XS, IQ3_S, Q2_0; Inkling 2 Mini; development-line models).
 - **Models and guides:** [choose a model for your computer](docs/MODELS.md#pick-by-memory) · [build from source](docs/SOURCE_INSTALL.md) · [Docker](docs/DOCKER.md) · [full install guide](docs/INSTALL.md) · [all guides](docs) · [troubleshooting](docs/TROUBLESHOOTING.md) · [benchmarks](docs/COMMUNITY_BENCHMARKS.md) · [how it works](docs/HOW_IT_WORKS.md) · [contribute](.github/CONTRIBUTING.md).
 - **Upstream support:** [Strata on GitHub Sponsors](https://github.com/sponsors/Niko1221), [Buy Me a Coffee](https://buymeacoffee.com/strataengine); supporters: [SUPPORTERS.md](SUPPORTERS.md). Sponsorships or collaborations with upstream: niko.veit@outlook.com. Translations of the upstream front page: `docs/lang/README.*.md`.
 - **Licence:** MIT, like upstream ([LICENSE](LICENSE)). [Credits and model licenses](docs/HOW_IT_WORKS.md#credits) · [Privacy](docs/SAFETY.md). For AI tools: [AGENTS.md](AGENTS.md) (technical reference), [docs/AI_SETUP.md](docs/AI_SETUP.md).

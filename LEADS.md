@@ -2830,3 +2830,10 @@ Class column: E0 = bit-exact by argument, E1 = may move the last bit, LOSSY = ch
 - AH19 Lowered ECAP gate (ECAP 0 + MIN_ROWS 5): task gate INCONCLUSIVE with a negative lean (IQ2_XS -3.0 pts [-7.0, +0.7]; IQ3_S -4.7 pts [-8.7, -0.7]); token-forcing gate PASS on IQ3_S (T-2147). Status: stays a lossy opt-in; the Q2_0 speed confirm is running (T-2159).
 - AH20 hipBLASLt packaged table vs fallback on positives: +21% prefill at 64K (T-2154, n=1 plus a late repeat): part of positives already; no new lead; stock's own 32-row table vs our 73 rows is covered by the trio (MUDDY on IQ3_S, T-2150).
 - AH21 Stage-script and harness leads (not performance): fix the tpscreen result mapping, give cvec_parity a per-test timeout, make the waiter treat orphaned engines under its work dir as its own, make stage wrappers move partial results aside (done for the trio).
+
+## Part AH (positives-v0227): status lines of 2026-12-05 for members of this line (ledger T-2143 .. T-2158)
+
+- AH-P1 Tail switches `STRATA_ROUTE_TAIL_SKIP` 4 / 7 (lossy, opt-in): history task gate tail4 PASS on IQ2_XS and IQ3_S, tail7 PASS on IQ2_XS only (T-2157, T-2158); token-forcing gate on IQ3_S: tail4 REJECT, tail7 INCONCLUSIVE (T-2147). No speed number yet; stays opt-in; the owner decides which gate counts.
+- AH-P2 Lowered ECAP gate (ECAP 0 + MIN_ROWS 5, lossy opt-in): task gate INCONCLUSIVE with a negative lean on both packs (T-2157, T-2158); not a default.
+- AH-P3 hipBLASLt packaged table (in this line): about +21% prefill at 64K vs the fallback (T-2154); no new lead.
+- AH-P4 Qwen3.6 `--kv fp16` / `--kv fp8`: lossy opt-in, gate T-2155; default not changed.
