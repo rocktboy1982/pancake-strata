@@ -63867,6 +63867,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_FA_FAST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2142,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-05",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-05",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (prefill-speed program 2026-12-05, LEADS.md prefill-speed row (proposed)): with STRATA_Q36_FA acting, the q36 WMMA flash prompt attention runs k_attn_fa2_wmma: V written to its transposed LDS tile two cells per 32-bit write, and the 128 multiplies o *= alpha skipped on tiles where every row's alpha is exactly 1.0f. Bit-identical to STRATA_Q36_FA (a multiply by exactly 1.0f is the identity; q36_fa_lazy_test replays the rule). Box parity + screen spec 1910. UNTESTED on a GPU.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: skip of a multiply by exactly 1.0f and a data-movement-only V packing; engine/src/kernels/cpu/q36_fa_lazy_test.cpp; box parity spec 1910 not run yet"
+  },
+  {
    "name": "STRATA_Q36_FA_HEAVY_FIRST",
    "backends": [
     "cuda-hip"
@@ -63893,6 +63928,41 @@
    "note": "off unless 1 (LEADS.md Part L L8, origin 3c72c6221; untested, ported into dev-port-b2): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, exact (causal_order_test). Needs STRATA_Q36_FA=1. Specs 205/206.",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_FA_LAZY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2144,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-05",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-05",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1..12 (log2 units; prefill-speed program 2026-12-05, LEADS.md prefill-speed row (proposed) / Part L L4): with STRATA_Q36_FA acting, the flash prompt attention keeps its running max until a tile exceeds it by more than the value (P stays <= 2^value, FP16-safe up to 12), so most tiles skip the rescale; implies the k_attn_fa2_wmma kernel and its FAST changes. E1 (algebra exact, FP16 rounding of P relative to a slightly older max): needs the quality gate (token forcing) before any default. Prints a LOSSY startup line. Spec 1910 (parity and screen). UNTESTED on a GPU.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: same math, rounding of P only; q36_fa_lazy_test (bound P <= 2^lazy, relative error < 5e-3 vs FP64 at lazy 8 over 300 rows); box parity spec 1910 not run yet"
   },
   {
    "name": "STRATA_Q36_FIXED_SLOTS",
@@ -64483,6 +64553,41 @@
    "note": "[auto] diagnostic / trace / measurement switch by name or by code, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_PREFILL_TIMING",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2151,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-05",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-05",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (prefill-speed program 2026-12-05, LEADS.md prefill-speed row (proposed)): the q36 engine prints, once per prompt read, the time of its prompt chunks split into gdn, attention, routing, expert-stream wait, experts, shared expert, cpu pool and rest (GPU events at layer phase boundaries plus the chunk's wall time). Diagnostic only: no computation changes (events only). Spec 1911 (and 1912 for Ornith).",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: GPU event records between kernels, no kernel or data change; box parity not needed beyond the timing spec 1911"
   },
   {
    "name": "STRATA_Q36_PROMPT_SWAPS",

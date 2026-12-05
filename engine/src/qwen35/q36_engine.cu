@@ -1201,6 +1201,123 @@ __global__ void __launch_bounds__(128) k_attn_fa_wmma(const __half* __restrict__
 #endif
 }
 
+// ---- STRATA_Q36_FA_FAST=1 / STRATA_Q36_FA_LAZY=<thr> (prefill-speed program 2026-12-05, default off, with STRATA_Q36_FA=1 acting):
+// k_attn_fa2_wmma is k_attn_fa_wmma with three changes in the per-tile work, the LDS layout, grid, tile and WMMA calls unchanged:
+//  (1) the V tile is written to its transposed LDS rows two cells at a time (one 32-bit write per pair, 8 writes per cell pair and
+//      thread where the single-cell version issues 16 16-bit writes): the same halves end up in the same places;
+//  (2) skip: when every lane of the wave has alpha == 1.0f exactly (the running max did not move on this tile, the usual case after
+//      the first tiles), the 128 multiplies o *= alpha are skipped (a multiply by exactly 1.0f is the identity for every float, so
+//      this is bit-identical to the unskipped rule);
+//  (3) lazy > 0 (E1, not bit-identical): the running max only moves when a tile's max exceeds it by more than `lazy` (log2 units),
+//      so P stays <= 2^lazy (FP16-safe for lazy <= 12) and most tiles skip the rescale; the algebra is the same, the FP16 rounding
+//      of P is taken relative to a slightly older max (LEADS.md Part L L4).  lazy = 0 keeps the exact max rule.
+// Without lazy (STRATA_Q36_FA_FAST alone) the output equals k_attn_fa_wmma's bit for bit (parity spec 1910).
+__global__ void __launch_bounds__(128) k_attn_fa2_wmma(const __half* __restrict__ q16, const __half* __restrict__ k16,
+                                                       const __half* __restrict__ v16, float* __restrict__ att2, int T, int G,
+                                                       int P, int p0, float scale_log2, int heavy_first, float lazy) {
+#if Q36_FA_WMMA
+    __shared__ __attribute__((aligned(16))) _Float16 qs[FA_ROWS][FA_LS];
+    __shared__ __attribute__((aligned(16))) _Float16 ks[FA_CELLS][FA_LS];
+    __shared__ __attribute__((aligned(16))) _Float16 vt[FA_HD][FA_VS];
+    __shared__ __attribute__((aligned(16))) _Float16 ps[4][16][FA_PS];
+    const int bx = heavy_first ? (int) gridDim.x - 1 - (int) blockIdx.x : (int) blockIdx.x;
+    const int kvh = blockIdx.y, R = T * G, r0 = bx * FA_ROWS;
+    const int tid = threadIdx.x, lane = tid & 31, w = tid >> 5, col = lane & 15, hi = lane >> 4;
+    const _Float16* qg = reinterpret_cast<const _Float16*>(q16) + ((size_t) kvh * R + r0) * FA_HD;
+    const _Float16* kg = reinterpret_cast<const _Float16*>(k16) + (size_t) kvh * P * FA_HD;
+    const _Float16* vg = reinterpret_cast<const _Float16*>(v16) + (size_t) kvh * P * FA_HD;
+    const uint4 zero4 = make_uint4(0, 0, 0, 0);
+    for (int i = tid; i < FA_ROWS * FA_HD / 8; i += 128) {
+        const int r = i / (FA_HD / 8), c8 = (i % (FA_HD / 8)) * 8;
+        *reinterpret_cast<uint4*>(&qs[r][c8]) =
+            r0 + r < R ? *reinterpret_cast<const uint4*>(qg + (size_t) r * FA_HD + c8) : zero4;
+    }
+    int lim[8];
+    float m[8], l[8];
+#pragma unroll
+    for (int i = 0; i < 8; ++i) {
+        const int r = r0 + 16 * w + 2 * i + hi;
+        lim[i] = r < R ? p0 + r / G : -1;
+        m[i] = -INFINITY;
+        l[i] = 0.f;
+    }
+    fa_f8 o[16];
+#pragma unroll
+    for (int j = 0; j < 16; ++j) o[j] = fa_f8{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+    const int r_last = min(R, r0 + FA_ROWS) - 1;
+    const int c_end = min(P, p0 + r_last / G + 1);
+    for (int c0 = 0; c0 < c_end; c0 += FA_CELLS) {
+        __syncthreads();
+        // a cell pair (c, c + 1) and 8 dims per item: K rows as before, V transposed with one 32-bit write per (dim, pair)
+        for (int i = tid; i < (FA_CELLS / 2) * (FA_HD / 8); i += 128) {
+            const int cp = i % (FA_CELLS / 2), d8 = (i / (FA_CELLS / 2)) * 8;
+            const int c = 2 * cp;
+            const bool in0 = c0 + c < P, in1 = c0 + c + 1 < P;
+            const size_t s0 = (size_t) (c0 + c) * FA_HD + d8, s1 = s0 + FA_HD;
+            *reinterpret_cast<uint4*>(&ks[c][d8]) = in0 ? *reinterpret_cast<const uint4*>(kg + s0) : zero4;
+            *reinterpret_cast<uint4*>(&ks[c + 1][d8]) = in1 ? *reinterpret_cast<const uint4*>(kg + s1) : zero4;
+            const uint4 v0 = in0 ? *reinterpret_cast<const uint4*>(vg + s0) : zero4;
+            const uint4 v1 = in1 ? *reinterpret_cast<const uint4*>(vg + s1) : zero4;
+            const unsigned a0[4] = {v0.x, v0.y, v0.z, v0.w}, a1[4] = {v1.x, v1.y, v1.z, v1.w};
+#pragma unroll
+            for (int q = 0; q < 4; ++q) {   // word q holds dims d8 + 2q (low half) and d8 + 2q + 1 (high half) of one cell
+                *reinterpret_cast<unsigned*>(&vt[d8 + 2 * q][c]) = (a0[q] & 0xffffu) | (a1[q] << 16);
+                *reinterpret_cast<unsigned*>(&vt[d8 + 2 * q + 1][c]) = (a0[q] >> 16) | (a1[q] & 0xffff0000u);
+            }
+        }
+        __syncthreads();
+        fa_f8 s = fa_f8{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+#pragma unroll
+        for (int kk = 0; kk < FA_HD / 16; ++kk)
+            s = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(fa_load16(&qs[16 * w + col][kk * 16]), fa_load16(&ks[col][kk * 16]), s);
+        const int cell = c0 + col;
+        float alpha[8];
+        bool unit = true;
+#pragma unroll
+        for (int i = 0; i < 8; ++i) {
+            const bool ok = cell <= lim[i] && cell < P;
+            const float sv = ok ? s[i] * scale_log2 : -INFINITY;
+            float mx = sv;
+#pragma unroll
+            for (int x = 1; x < 16; x <<= 1) mx = fmaxf(mx, __shfl_xor(mx, x, 32));
+            // lazy == 0: the exact running max; lazy > 0: keep the old max unless this tile's max is more than `lazy` above it
+            const float mn = (lazy > 0.f && m[i] != -INFINITY && mx <= m[i] + lazy) ? m[i] : fmaxf(m[i], mx);
+            const bool none = mn == -INFINITY;
+            const float p = ok && !none ? exp2f(sv - mn) : 0.f;
+            float sum = p;
+#pragma unroll
+            for (int x = 1; x < 16; x <<= 1) sum += __shfl_xor(sum, x, 32);
+            alpha[i] = none ? 1.f : exp2f(m[i] - mn);
+            unit = unit && alpha[i] == 1.f;
+            l[i] = l[i] * alpha[i] + sum;
+            m[i] = mn;
+            ps[w][2 * i + hi][col] = (_Float16) p;
+        }
+        if (!__all(unit)) {   // some row's max moved (a wave-uniform branch): rescale; otherwise every alpha is 1.0f and the multiply is the identity
+#pragma unroll
+            for (int j = 0; j < 16; ++j)
+#pragma unroll
+                for (int i = 0; i < 8; ++i) o[j][i] *= alpha[i];
+        }
+        __syncthreads();
+        const fa_h16 pa = fa_load16(&ps[w][col][0]);
+#pragma unroll
+        for (int j = 0; j < 16; ++j) o[j] = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32(pa, fa_load16(&vt[16 * j + col][0]), o[j]);
+    }
+#pragma unroll
+    for (int i = 0; i < 8; ++i) {
+        const int r = r0 + 16 * w + 2 * i + hi;
+        if (r >= R) continue;
+        const float inv = 1.f / l[i];
+        float* dst = att2 + ((size_t) kvh * R + r) * FA_HD;
+#pragma unroll
+        for (int j = 0; j < 16; ++j) dst[16 * j + col] = o[j][i] * inv;
+    }
+#else
+    (void) q16; (void) k16; (void) v16; (void) att2; (void) T; (void) G; (void) P; (void) p0; (void) scale_log2; (void) heavy_first; (void) lazy;
+#endif
+}
+
 /// Picture rows over the embeddings of a chunk: x[r] = img[map[r]] for the rows with map[r] >= 0 (the rows of a picture's
 /// <|image_pad|> cells).  grid (T), block 256.
 __global__ void k_put_rows(float* x, const float* img, const int32_t* map, int n) {
@@ -2020,6 +2137,67 @@ struct Engine {
     bool att_fa = false;
     // STRATA_Q36_FA_HEAVY_FIRST=1 (LEADS.md Part L L8, opt-in, with STRATA_Q36_FA, exact): the flash kernel's blocks start longest first
     const bool att_fa_heavy = [] { const char* v = std::getenv("STRATA_Q36_FA_HEAVY_FIRST"); return v != nullptr && v[0] == '1'; }();
+    // STRATA_Q36_FA_FAST=1 (prefill-speed program, opt-in, with STRATA_Q36_FA acting, E0: bit-identical to k_attn_fa_wmma) and
+    // STRATA_Q36_FA_LAZY=<1..12> (LEADS.md Part L L4, E1: lazy online-softmax rescale, implies the k_attn_fa2_wmma kernel)
+    const bool att_fa_fast = [] { const char* v = std::getenv("STRATA_Q36_FA_FAST"); return v != nullptr && v[0] == '1'; }();
+    const float att_fa_lazy = [] {
+        const char* v = std::getenv("STRATA_Q36_FA_LAZY");
+        const int n = v != nullptr ? std::atoi(v) : 0;
+        return n < 1 ? 0.f : (float) std::min(n, 12);
+    }();
+    // STRATA_Q36_PREFILL_TIMING=1 (prefill-speed program, opt-in, diagnostic, no change to any computation): the prompt chunks'
+    // time per phase (GDN, attention, routing, expert-stream wait, experts, shared expert, CPU pool, the rest), summed over the
+    // layers of a prompt read and printed once when the read ends
+    const bool ptim = [] { const char* v = std::getenv("STRATA_Q36_PREFILL_TIMING"); return v != nullptr && v[0] == '1'; }();
+    enum PtPhase { PT_GDN, PT_ATT, PT_ROUTE, PT_WAIT, PT_EXP, PT_SHARED, PT_CPU, PT_REST, PT_N };
+    std::vector<std::pair<int, cudaEvent_t>> pt_marks;   // (phase, event): the time since the previous mark belongs to the phase
+    std::vector<cudaEvent_t> pt_pool;
+    size_t pt_used = 0;
+    double pt_ms[PT_N] = {};
+    double pt_chunk_ms = 0;
+    long long pt_tokens = 0, pt_chunks = 0;
+    bool pt_on_chunk = false;
+    void pt_mark(int phase) {
+        if (!pt_on_chunk) return;
+        if (pt_used == pt_pool.size()) {
+            cudaEvent_t e = nullptr;
+            CK(cudaEventCreate(&e));
+            pt_pool.push_back(e);
+        }
+        cudaEvent_t e = pt_pool[pt_used++];
+        CK(cudaEventRecord(e, st));
+        pt_marks.emplace_back(phase, e);
+    }
+    /// After a chunk's stream sync: the marks' intervals into the phase sums; the chunk's host wall time into pt_chunk_ms.
+    void pt_flush(int T, double wall_ms) {
+        for (size_t i = 1; i < pt_marks.size(); ++i) {
+            float ms = 0.f;
+            CK(cudaEventElapsedTime(&ms, pt_marks[i - 1].second, pt_marks[i].second));
+            pt_ms[pt_marks[i].first] += ms;
+        }
+        pt_marks.clear();
+        pt_used = 0;
+        pt_chunk_ms += wall_ms;
+        pt_tokens += T;
+        ++pt_chunks;
+    }
+    void pt_report() {
+        if (pt_chunks == 0) return;
+        double marked = 0;
+        for (int i = 0; i < PT_N; ++i) marked += pt_ms[i];
+        const double rest = std::max(0.0, pt_chunk_ms - marked);
+        const char* nm[PT_N] = {"gdn", "attention", "routing", "expert-stream wait", "experts", "shared expert", "cpu pool", "rest"};
+        std::fprintf(stderr, "strata-q36: prefill timing (STRATA_Q36_PREFILL_TIMING=1): %lld tokens in %lld chunks, %.0f ms (%.1f tok/s):", pt_tokens, pt_chunks,
+                     pt_chunk_ms, pt_chunk_ms > 0 ? 1000.0 * (double) pt_tokens / pt_chunk_ms : 0.0);
+        for (int i = 0; i < PT_N; ++i) {
+            const double v = i == PT_REST ? pt_ms[i] + rest : pt_ms[i];
+            std::fprintf(stderr, " %s %.0f ms (%.1f%%)%s", nm[i], v, pt_chunk_ms > 0 ? 100.0 * v / pt_chunk_ms : 0.0, i + 1 < PT_N ? "," : "\n");
+        }
+        for (double& v : pt_ms) v = 0;
+        pt_chunk_ms = 0;
+        pt_tokens = 0;
+        pt_chunks = 0;
+    }
     // pancake, opt-in (strata/kernels/bfla.hpp): the prompt attention of long chunks as the fused gfx11 kernel, over every
     // block (STRATA_BFLA_DENSE=1, exact) or block-sparse (STRATA_BFLA_SPARSE=1, BFLA, lossy: T-299 failed its KL gate); the selection
     // scratch (sparse only), where the prompt being read ends (the tail rule: its last 1024 / G positions keep every block, in
@@ -2379,6 +2557,13 @@ struct Engine {
                 CK(cudaFree(d_ok));
                 att_fa = ok != 0;
             }
+            if (att_fa)   // (the proof line of the flash prompt attention itself: only HEAVY_FIRST printed one before)
+                std::fprintf(stderr, "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel%s (FP16-level lossy)\n",
+                             att_fa_fast || att_fa_lazy > 0.f ? " (k_attn_fa2_wmma: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY)" : "");
+            if (att_fa_lazy > 0.f && att_fa)
+                std::fprintf(stderr, "strata-q36: STRATA_Q36_FA_LAZY=%g: LOSSY (E1): the online softmax keeps its max until a tile exceeds it by %g (log2); not bit-identical to STRATA_Q36_FA\n", att_fa_lazy, att_fa_lazy);
+            if ((att_fa_fast || att_fa_lazy > 0.f) && !att_fa)
+                std::fprintf(stderr, "strata-q36: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY ignored (they need STRATA_Q36_FA=1 acting)\n");
             if (att_fa_heavy)
                 std::fprintf(stderr, att_fa ? "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first\n"
                                             : "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1 ignored (it needs STRATA_Q36_FA=1 acting)\n");
@@ -3170,6 +3355,7 @@ struct Engine {
                 }
             }
             mm(L.ssm_out, gdn_y, y, T);
+            pt_mark(PT_GDN);
         } else {
             prep_in(T);
             apply(L.wq, xq, qg, T);
@@ -3263,7 +3449,10 @@ struct Engine {
                 const bool grouped = att_grouped && att2 != nullptr && !bfla_done;   // not after BFLA took the chunk
                 if (grouped) {
                     k_q_f16_grouped<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, T, H, HKV, HD);
-                    if (att_fa)   // STRATA_Q36_FA=1: the flash kernel in place of the two GEMMs and the softmax
+                    if (att_fa && (att_fa_fast || att_fa_lazy > 0.f))   // STRATA_Q36_FA_FAST / _LAZY: the same kernel with the cheaper per-tile work
+                        k_attn_fa2_wmma<<<dim3((unsigned) ((T * G + FA_ROWS - 1) / FA_ROWS), (unsigned) HKV), 128, 0, st>>>(
+                            q16, k16, v16, att2, T, G, P, (int) p0, 1.4426950408889634f / sqrtf((float) HD), att_fa_heavy ? 1 : 0, att_fa_lazy);
+                    else if (att_fa)   // STRATA_Q36_FA=1: the flash kernel in place of the two GEMMs and the softmax
                         k_attn_fa_wmma<<<dim3((unsigned) ((T * G + FA_ROWS - 1) / FA_ROWS), (unsigned) HKV), 128, 0, st>>>(
                             q16, k16, v16, att2, T, G, P, (int) p0, 1.4426950408889634f / sqrtf((float) HD), att_fa_heavy ? 1 : 0);
                     for (int t0 = 0; t0 < T && !att_fa; t0 += tq) {
@@ -3373,6 +3562,7 @@ struct Engine {
                 }
             }
             mm(L.wo, att, y, T);
+            pt_mark(PT_ATT);
         }
         add_rms_post(L, T);
         // routed experts (one token: the router and the shared expert's gate in one product, the gate its last row)
@@ -3390,6 +3580,7 @@ struct Engine {
             K::native_router_topk(logits_r, ids, ewts, (int) g.n_expert, Kp, T, st);
         const int64_t n_ent = (int64_t) T * Kp;
         const int32_t* prow = nullptr;
+        pt_mark(PT_ROUTE);   // (the residual add, the norm and the router's products and top-k)
         if (hy_rows) {
             moe_hybrid_gpu(L, li, T);
         } else if (T > kGemmT && use_pf) {
@@ -3436,6 +3627,7 @@ struct Engine {
                 maxr = hpin[10];
             }
             const uint8_t* wbase = lhy(li) ? stream_take((int) li) : L.blobs;
+            pt_mark(PT_WAIT);
             if (fz) {
                 // the layer's input to int8 once per token, the rows of each expert grouped on the device (no host wait),
                 // then per batch of experts gate/up + SwiGLU + H to int8 + down into the entries' rows (f_slot)
@@ -3484,6 +3676,7 @@ struct Engine {
             K::native_expert_grouped(L.L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok,
                                      std::min<int64_t>(n_ent, g.n_expert), n_ent, xq, escr, eparts, st);
         }
+        pt_mark(PT_EXP);
         // the shared expert, scaled by sigmoid(w . h)
         if (T > kGemmT) k_to_f16<<<grid1((int64_t) N * T), kThreads, 0, st>>>(h, x16, (int64_t) N * T);
         if (T <= kGemmT) {
@@ -3500,9 +3693,12 @@ struct Engine {
             mm(L.sh_down, shh, sy, T);
         }
         if (!ext) f32mm(L.sh_gate_inp, h, sgate, N, 1, T);
+        pt_mark(PT_SHARED);
         if (hy_rows) moe_hybrid_cpu(li, T);   // the CPU pool's experts (while the GPU runs the rest), merged
+        pt_mark(PT_CPU);
         // the combine, the shared expert's gate, the residual add and the next norm in one launch
         moe_end(T, prow, sy, ext ? logits_r + g.n_expert : sgate, wn, hout, ext ? (int) g.n_expert + 1 : 1);
+        pt_mark(PT_REST);
     }
 
     /// The main model over T rows (device `tok`, positions p0 .. p0 + T - 1, also at *pos0): hmain gets every row's
@@ -3517,6 +3713,8 @@ struct Engine {
                 if (lhy(l)) seq.push_back((int) l);
             stream_begin(seq);
         }
+        pt_on_chunk = ptim && T > kGemmT && !verify && !rows_mode;   // STRATA_Q36_PREFILL_TIMING: a prompt chunk's phases
+        pt_mark(PT_REST);
         K::iq_embed_rows(m->embd_type, m->embd, m->embd_row, tok, T, N, x, st);
         if (map_on) k_put_rows<<<T, kThreads, 0, st>>>(x, d_img, d_map, N);   // a picture's cells take its rows
         k_rms<<<T, kThreads, 0, st>>>(x, m->layers[0].attn_norm, h, N, m->eps);   // later layers: from k_moe_out
@@ -3526,6 +3724,8 @@ struct Engine {
                   last ? hmain : h);
         }
         if (heads > 0) head_rows(hmain + (size_t) (T - heads) * N, heads, logits, pick);
+        pt_mark(PT_REST);
+        pt_on_chunk = false;
     }
     /// logits [n][V] = W_out hn rows, and each row's greedy pick.
     void head_rows(const float* hn, int n, float* lg, int32_t* pk) {
@@ -4205,6 +4405,7 @@ struct Engine {
         for (int64_t i = 0; i < n; i += tmax) {
             const int T = (int) std::min<int64_t>(tmax, n - i);
             CK(cudaStreamSynchronize(st));
+            const Clock::time_point pt_t0 = Clock::now();   // STRATA_Q36_PREFILL_TIMING: this chunk's wall time
             hpin[1] = (int32_t) pos;
             CK(cudaMemcpyAsync(tok, toks + i, (size_t) T * 4, cudaMemcpyHostToDevice, st));
             CK(cudaMemcpyAsync(pos0, hpin + 1, 4, cudaMemcpyHostToDevice, st));
@@ -4222,15 +4423,18 @@ struct Engine {
             CK(cudaMemcpyAsync(hlast, hmain + (size_t) (T - 1) * N, (size_t) N * 4, cudaMemcpyDeviceToDevice, st));
             pos += T;
             CK(cudaStreamSynchronize(st));
+            if (ptim) pt_flush(T, ms_since(pt_t0));
             ckpt_maybe();   // (a prompt chunk crossed a multiple of the checkpoint interval)
             mtab_now = nullptr;
             map_on = false;
             if (!on_chunk(i + T)) {
                 if (m->hybrid) rebalance(hybrid_swaps_after_prompt);
+                if (ptim) pt_report();
                 return i + T;
             }
         }
         if (m->hybrid) rebalance(hybrid_swaps_after_prompt);
+        if (ptim) pt_report();
         return n;
     }
 

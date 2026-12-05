@@ -1,0 +1,137 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "long32k",
+  "long64k"
+ ],
+ "note": "PF27 PHASE SPLIT + CHUNK (prep 2026-12-05, NOT RUN). Binary build-pf27-102. Arms: tim = STRATA_Q36_PREFILL_TIMING=1 alone (one 'prefill timing' line per prompt read: gdn / attention / routing / expert-stream wait / experts / shared expert / cpu pool / rest; the events only record, so its prompt rate must equal tim-late within noise, which also proves the timing costs nothing); tim-fa = timing + the FA stack with FAST (where the attention share goes); tim-c4096 = timing + --prefill 4096 (STRATA_Q36_CHUNK exists since v0.2.16 and was NEVER measured: a chunk streams every layer's non-resident experts over PCIe once, so a bigger chunk halves the streaming per token; the two-point fit of T-2131 (32K 1249, 64K 761 tok/s, build-p24) gives a fixed cost of about 0.46 s per 2048-token chunk, ESTIMATE, a flat term that 4096 would halve: about 7 s of a 55-85 s 64K read, 10-13%). Purpose: replace the fit by a measured split before more levers are chosen; the split goes into the ledger row. Exact arms (no lossy switch) except tim-fa (FA is FP16-level lossy). Kill for chunk 4096: < +3% at 64K or a VRAM failure line ('allocation failed') in the engine log.",
+ "proof": {
+  "tim": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks"
+  ],
+  "tim-fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "k_attn_fa2_wmma: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY"
+  ],
+  "tim-c4096": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",
+   "prompt chunk 4096"
+  ],
+  "tim-late": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict",
+  "the engine log must show the build-pf27-102 library version and the 73-row hipBLASLt table line ('prefill gemm: hipBLASLt tuning enabled'); a 'no hipBLASLt tuning table' or version mismatch line makes the arm VOID"
+ ],
+ "predict": [
+  {
+   "arm": "tim-c4096",
+   "case": "long64k",
+   "lo": -2.0,
+   "hi": 15.0,
+   "why": "ESTIMATE from the fixed-cost term of a two-point fit (T-2131), not measured; more VRAM for chunk buffers may cost resident experts"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "tim": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "tim-fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1",
+    "STRATA_Q36_FA_FAST": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "tim-c4096": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--prefill": "4096"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "tim-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}
