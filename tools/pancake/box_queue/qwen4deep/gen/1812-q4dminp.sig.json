@@ -1,0 +1,14 @@
+{
+ "base": {
+  "--mtp-max-t": "3"
+ },
+ "minp30": {
+  "--mtp-max-t": "3"
+ },
+ "minp70": {
+  "--mtp-max-t": "3"
+ },
+ "base-late": {
+  "--mtp-max-t": "3"
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DFP8 (PC-written 2026-12-05, NOT RUN): v0.2.27 compiles --kv fp8 into every non-default geometry (add_compile_definitions(STRATA_KV_FP8=1) in strata_geometry.cmake). Issue 8089 (RX 7900 XTX, built from source) measured 4K decode 154/141 -> 196 tok/s (one probe) when the one line is removed and --kv int8 is used (THIRD-PARTY, reported by a user, not reproduced). Same flags, same MTP K=3 / 4-row cap; the ONLY difference is the binary (stock build-q4l-102 vs build-q4l-nofp8-102 made by q4dmkfp8). Confirm tier --reps 6 --block 2. Exactness: --kv int8 never runs the fp8 branches (the issue's claim, UNVERIFIED): the first-prompt text hash must equal between the arms.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long3k"
+ ],
+ "arms": {
+  "stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "nofp8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-nofp8-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ },
+ "proof": {
+  "stock": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "nofp8": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ]
+}

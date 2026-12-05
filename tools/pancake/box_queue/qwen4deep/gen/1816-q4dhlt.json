@@ -1,0 +1,54 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DHLT (PC-written 2026-12-05, NOT RUN): table on / off. tab = STRATA_HIPBLASLT_TUNING=<the q4dtune table: the stock gfx1100 100500 rows + the 23 Qwen4 (n,k,ldy) rows of the gfx1151 q4_lite set at T 1024 / 2048 / 4096>, base = no table (a stock hand build has none). base = NO hipBLASLt state at all: the q4base engine log has no 'prefill gemm' line, i.e. the packaged-table lookup (<exe dir>/tuning/) found nothing on this hand build and the bf16 projections run on hipBLASEx (UNVERIFIED reading of gemm.cu create_hipblaslt_state). tab proves itself with 'prefill gemm: hipBLASLt tuning enabled (N rows, gfx1100, version 100500)'; STRATA_HIPBLASLT_VERBOSE=1 lists the shapes the table still misses ('Lt fallback; no calibration') once each. Only run when q4dprof wrote VERDICT=GO. Exactness E1 (another solution of the same GEMM: last-bit differences). Confirm tier --reps 6 --block 2.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "long3k",
+  "long10k"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_VERBOSE": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "tab": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "C:/Program Files/Git/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_HIPBLASLT_VERBOSE": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ },
+ "proof": {
+  "tab": [
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "base": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ]
+}

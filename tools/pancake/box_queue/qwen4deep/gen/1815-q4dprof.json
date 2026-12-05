@@ -1,0 +1,54 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DPROF (PC-written 2026-12-05, NOT RUN): where the time goes. pfprof (no MTP drafter: more VRAM, no 5-row window) prints 'strata prefill timing: N tokens, GPU timeline ... phases' per prompt (STRATA_PREFILL_TIMING) and (no hipBLASLt census here: the stock v0.2.27 engine has no STRATA_HIPBLASLT_REPORT; the census of table misses comes with the q4dhlt arm). dprof (MTP K=3, cap 4) prints 'strata decode GPU stages (ms/window)' (STRATA_DECODE_TIMING + STRATA_VERIFY_PROFILE). Kill rule (owner): dense-GEMM share of the prefill GPU timeline < 10% = hipBLASLt rows are dead; q4d_sum.py prof writes q4dprof.verdict with an UPPER BOUND (the phases whose GEMMs can route through hipBLASLt: hc read parts, qsa proj, qsa indexer gemms, gdn out proj, router+shared). The profile events add a little time: judge shares, not tok/s.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "long10k",
+  "long64k"
+ ],
+ "arms": {
+  "pfprof": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {
+    "STRATA_PREFILL_TIMING": "1"
+   },
+   "config": {
+    "qwen4_mtp": null,
+    "qwen4_mtp_mode": null
+   }
+  },
+  "dprof": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_PROFILE": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ },
+ "proof": {
+  "pfprof": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "dprof": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ]
+}

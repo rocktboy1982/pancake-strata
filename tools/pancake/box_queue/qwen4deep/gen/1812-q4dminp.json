@@ -1,0 +1,77 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DMINP (PC-written 2026-12-05, NOT RUN): --spec-min-p as a PER-REQUEST override (request_overrides.spec_min_p, abtest shared start): ONE engine start holds the base (0.5) and the overrides, so no engine restart per arm. The args route is INERT on this build: serve/qwen4_kind.py strips --spec-min-p from the args and re-adds 0.5 (so the queued nbft-q4-d1 minp35 / minp70 arms never change the engine). UNVERIFIED that the server forwards spec_min_p for a Qwen4 GGUF start (the key is in abtest SHARE_TUNE). Screen tier; the expert cache and AcceptCtl state carry over between arms (abtest doc): the base-late arm is the order check.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": false,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "minp30": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   },
+   "request_overrides": {
+    "spec_min_p": 0.3
+   }
+  },
+  "minp70": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   },
+   "request_overrides": {
+    "spec_min_p": 0.7
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ },
+ "proof": {
+  "base": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "minp30": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "minp70": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "base-late": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ],
+ "share_start": true
+}

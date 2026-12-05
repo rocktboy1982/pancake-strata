@@ -1,0 +1,78 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DNAN (PC-written 2026-12-05, NOT RUN): reproduce and localise the q4base failures (non-finite logits in 5-row windows, 'prefill copy_i32: unspecified launch failure' after a 31K prompt). s3stock = the shipped K=3 (suffix windows up to 5 rows) = positive control; s3res = the same with --vram-reserve-mib 1536 (headroom hypothesis: the driver paused the GPU while Linux moved memory it uses); s3w4 = K=3 with suffix windows capped at 4 rows (no 5-row window); s2stock / s2res = K=2 (windows up to 4 rows), the arm that died at 31K in q4base (fatal launch failure, no NaN). Cases short, edit (2.2K), longdec32k, long64k. Judge (q4d_sum.py nan): per start the non-finite count, fatal GPU errors, driver pauses and whether every case generated; an arm is CLEAN with 0 / 0. One start per arm = one sample.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "arms": {
+  "s3stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 3
+   }
+  },
+  "s3res": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--vram-reserve-mib": "1536"
+   },
+   "config": {
+    "qwen4_mtp_spec": 3
+   }
+  },
+  "s3w4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "s2stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 2
+   }
+  },
+  "s2res": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--vram-reserve-mib": "1536"
+   },
+   "config": {
+    "qwen4_mtp_spec": 2
+   }
+  }
+ },
+ "proof": {
+  "s3stock": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "s3res": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "s3w4": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "s2stock": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "s2res": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ]
+}

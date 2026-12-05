@@ -1,0 +1,11 @@
+{
+ "dflt": {
+  "--ple-io": null
+ },
+ "mmap": {
+  "--ple-io": "mmap"
+ },
+ "ram": {
+  "--ple-io": "ram"
+ }
+}
