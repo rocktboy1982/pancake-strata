@@ -44,14 +44,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
    does not use that path", "attention is < 1%", "pcie-frac is 0", "large port"): test, never judge by reading. Only
    hardware this box does not have (two GPUs, CUDA sm_86) is parked, and it stays in LEADS.md.
    **Amended by rules 9-13 (owner, 2026-12-01/02):** testing every lead still holds, but what stays in code is decided by the verdict.
-9. **Branch model (owner, 2026-12-02).** `dev` = everything coded: verified positives + untested + pending-retest switches, all
-   default off; it is the test tree and the work line. `positives` = Strata v0.2.24 + only verified positives (checked by
-   `tools/pancake/positives_check.py`); it becomes `main` after it builds and passes `ctest` on the box (normal merge commit, backup
-   tag first, never force). `main` is not touched until then. `port/v0223` is the port session's: never touch it. Everything else is
-   an annotated tag `archive/<name>-<date>`. **Nothing is deleted (branch, tag, worktree) until the owner has reviewed that everything
-   is ported to `dev`; then the owner decides what goes.** MOD_PLAN.md top ("WHERE IS WHAT", "PLAN: NEXT STEPS", Port tracker) is the
-   map: update it in the same commit as any branch change.
-   **Base since 2026-12-02 night (owner):** `main` and `positives` = Strata v0.2.24 (upstream tag `v0.2.24`) + our additions (the port `port/v0224`, merged into the old lines by merge commits, no force); `dev` is still the v0.2.23 lineage until the dev cutover (`dev24`, pending the box build and tests). Upstream tracking: `git fetch upstream --tags`, then a normal merge of the new upstream tag into the base line (never a rebase of published branches).
+9. **Branch model (owner, 2026-12-02; updated for the v0.2.27 promotion of 2026-12-05).** Lines after the promotion: `positives` = `main` = upstream Strata v0.2.27 (tag `v0.2.27`) + our verified additions only (promoted from `positives-v0227`; checked by `tools/pancake/positives_check.py`); the previous line (v0.2.24 + additions) is kept as the annotated archive tags `archive/positives-backup-2026-12-05b` and `archive/main-backup-2026-12-05b`. `dev` = `dev-v0227` = everything coded on the same v0.2.27 base, all default off or untested, and it contains `positives`; it is the test tree and the work line. `main` is advanced from `positives` by a same-tree commit and a normal fast-forward push (the coordinator's promotion script, kept outside the repo so that the promoted code stays byte-identical to the box-verified build; dry run by default; backup tags first, never force). `port/v0223` is the port session's: never touch it; `pr-pancake-v0224` and `upstream` are never touched. Everything else is an annotated tag `archive/<name>-<date>`. **Cleanup rule: archive tags first, then delete a branch, tag or worktree only with the owner's explicit yes and only after everything on it is ported to `dev` (nothing-left-behind check).** MOD_PLAN.md top (status, branch map, Port tracker) is the map: update it in the same commit as any branch change. Upstream tracking: `git fetch upstream --tags`, then a normal merge of the new upstream tag into the base line (never a rebase of published branches).
 10. **Positives only on main/positives; losers only as findings.** A tested BAD / MUDDY / flat / not-confirmed switch is NOT kept as
     code on `dev` or `positives` (unless the owner asks for a retest, as with the not-confirmed rescreens recovered 2026-12-02): it stays
     as its ledger row + LEADS/MOD_PLAN verdict + the archive tag. UNTESTED coded switches stay on `dev` (default off) until tested.
@@ -80,7 +73,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
     enters the performance branch and `main` only with a POSITIVE verdict from our own screen + rescreen (and both gates when lossy);
     untested, inconclusive, MUDDY, flat and BAD flags are never pushed, and `dev` is never merged wholesale into `positives` or `main`
     (cherry-pick the positive flag groups only). Tested non-positive flags are not promoted (rule 10). Each promotion is one commit per flag group, with the MOD_PLAN "WHERE IS WHAT" and Port tracker updated in the same
-    commit. (If "performance branch" should be a different branch than `positives`, the owner will say so; until then it is `positives`.)
+    commit. (If "performance branch" should be a different branch than `positives`, the owner will say so; until then it is `positives`.) **Done 2026-12-05 (owner final yes):** `positives-v0227` was promoted into `positives` by a fast-forward and into `main` by a same-tree commit, after proving that `engine/` and `terminal/` are identical to the box-verified build `be191c5ba`; later flag groups follow the same procedure.
 
 ## Where the truth lives
 
@@ -121,12 +114,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
 
 ## Branches
 
-- **Current model (2026-12-02): `dev` (everything coded, work line), `positives` (verified positives only, future `main`), `main`
-  (untouched until `positives` is validated on the box), `port/v0223` (port session, never touch), `port/v0223-leads` (box results
-  until the pending tests finish), `updated-strata` and the temporary `dev-port-*` / `dev-recover` / `dev-untested` branches (merged
-  into `dev`, then removed only with the owner's yes). All other former branches, including `NetworkPancake` (deleted 2026-12-02 by the
-  owner), exist as tags `archive/<name>-<date>`; restore with `git branch <name> <tag>`.** The bullets below describe the older line and
-  are kept for history.
+- **Current model (promoted 2026-12-05): `positives` = `main` (upstream Strata v0.2.27 + our verified additions; the previous v0.2.24 line is kept as archive tags), `dev-v0227` (everything coded on the same base, default off or untested, contains `positives`; the future `dev`; until the dev cutover the old v0.2.23-lineage `dev` still exists), `positives-v0227` (the line the promotion came from, kept until the owner removes it), `port/v0223` (port session, never touch), `pr-pancake-v0224` (never touch). Merged or superseded topic branches (`dev-port-*`, `dev-recover`, `dev-untested`, `updated-strata`, `port/v0223-leads`, and the carried `dev24*`, `hipb-*`, `ink-*`, `tx-*`, `q20-*` branches) are removed only with the owner's yes, after their archive tags. All other former branches, including `NetworkPancake` (deleted 2026-12-02 by the owner), exist as tags `archive/<name>-<date>`; restore with `git branch <name> <tag>`.** The bullets below describe the older line and are kept for history.
 - `port/rdna3-decode` - OUR WORK LINE (old line, now tag `archive/port/rdna3-decode-2026-12-01`) (the pancake tree: engine work, specs, raw results in `bench/results/`, the
   three docs, `plan.html`). New work starts here and merges back here. The name is historical; it is not the
   Strata-rdna3 repo.
@@ -286,6 +274,7 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
 
 - NOTE TO OTHER SESSIONS (2026-11-27, from the box session): PRIORITY 1 is the port of the KEPT changes to upstream v0.2.23 (MOD_PLAN.md PRIORITY 1 holds the plan and the owner decisions, T-1182). Coding agents are running on the box. Branch `port/v0223` and the `wp1/*`, `wp2/*` branches are LOCAL on the box, not pushed yet. Owner order: the port moved to the D drive: worktrees in `/home/dan/clone-of-d/src/port-v0223/wt/` (the ones still in use move when their agent finishes), builds under `/mnt/pancake`; check out one worktree at a time (`checkout.workers=1`). The box will be needed for the build, tests and a four-build comparison: please coordinate in MOD_PLAN.md before queueing box jobs.
 - HARDWARE since 2026-11-26: Ryzen 9 5950X (was 5700G), RX 7900 XT at PCIe 4.0 x16 (`0000:2f:00.0`). `/mnt/pancake` is a symlink to `/home/dan/clone-of-d/pancake-box` (NTFS), because `/` has only a few GB free; if the NTFS volume is dirty after a crash it does not mount (chkdsk from Windows, T-1030). The busy patterns must say `[c]lang\+\+`: `[c]lang` also matches a clangd language server.
+- **Tooling status 2026-12-05:** all tests of the v0.2.27 base run on ROCm 10.2 only (owner decision 2026-12-05; ROCm 10.0 results of the new base are historical; `abtest.py` hard-codes the 10.0 library path, so a 10.2 arm needs the harness redirect or the result is VOID); ctest on 10.2 has not run yet. The box waiter is `leads-run.v3.sh` in the documented rules; a v4 waiter and the preflight / lean screens are in use per the coordinator but are not yet written in MOD_PLAN.md (add their facts there when the box session records them).
 - **Rules from the 2026-12-01 leads test (box waiter `leads-run.v3.sh`, stages in `stages.txt`):** judge only FAST-REGIME rows (cold 32K prefill
   >= 1780-2000 tok/s); an arm with < 2 fast rows is MUDDY, the harness verdict line is not trusted when the base drifts; screens are trimmed
   (base + one plus arm, edit + longdec32k), regime canary retry cap 2. Stage rc is not trusted: read the verdict files. Guarded stages
