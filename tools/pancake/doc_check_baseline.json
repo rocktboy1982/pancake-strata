@@ -42,7 +42,8 @@
   "tools/research/tools/README.md",
   "tools/research/tools/ab-harnesses-2026-10/README.md",
   "tools/research/tools/dgx-spark-2026-10/README.md",
-  "tools/research/tools/live-probes-2026-10/README.md"
+  "tools/research/tools/live-probes-2026-10/README.md",
+  "tools/skills/pancake-program/SKILL.md"
  ],
  "parts": [
   "Part Y follows Part Z"
