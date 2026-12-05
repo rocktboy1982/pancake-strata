@@ -1,0 +1,79 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "hipBLASLt table-health QUALITY gate (T1 / T13 of PLAN-hipblaslt-program.md; PC session 2026-12-03, NOT RUN). First arm = reference = the daily stack with the preset's 100401 table on ROCm 10.0 (build-d24). Candidates: fallback (nonexistent table: hipblasGemmEx) and heuristic (STRATA_HIPBLASLT_HEURISTIC=1, library first answer). The table, the heuristic and hipBLASEx pick different GEMM algorithms, so the f32 sums round differently: the question is whether first-token KL / top-1 agreement move beyond the noise of the reference scored twice (community #6429 [claimed]: table vs off first-token KL mean 0.00036, top-1 37/37). The engine log of each arm is results/hl-gates/engine-<arm>.log. Model: IQ2_XS daily pack as in spec 1110.",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/hl-gates/engine-ref.log"
+   }
+  },
+  "fallback": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/hl-gates/engine-fallback.log"
+   }
+  },
+  "heuristic": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/hl-gates/engine-heuristic.log"
+   }
+  }
+ }
+}

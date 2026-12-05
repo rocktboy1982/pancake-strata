@@ -1,0 +1,231 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "note": "TAIL RENORM SCREEN (spec 1600, branch tx-tailrenorm, NOT RUN): STRATA_ROUTE_TAIL_RENORM=1 (LOSSY, default off; rescales each token row's surviving router weights after a tail skip so the row keeps the router's weight sum) next to the plain rank tail, on the IQ2_XS stack of dmscreen spec 1401, ONE binary build-trn for every arm. Arms: warmup (not scored), ref, tail7, tail7r, tail4, tail4r, ref-late (null test: ref vs ref-late). Question: does the renorm cost speed (one extra small launch per layer window; no estimate of its size) and does the tail gain stay. MEASURED earlier (dmscreen 1401, build-dm): tail7 edit +9% / 32K +13%, tail4 edit +29% / 32K +21%. The 32K case is left out of the default (budget 45 min); TRN_CASES=short,edit,longdec32k adds it. QUALITY of the renorm arms is the gate group (token forcing, task, history), not this screen.",
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-warmup.log"
+   }
+  },
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-ref.log"
+   }
+  },
+  "tail7": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "7"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-tail7.log"
+   }
+  },
+  "tail7r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "7",
+    "STRATA_ROUTE_TAIL_RENORM": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-tail7r.log"
+   }
+  },
+  "tail4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-tail4.log"
+   }
+  },
+  "tail4r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4",
+    "STRATA_ROUTE_TAIL_RENORM": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-tail4r.log"
+   }
+  },
+  "ref-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-logs/1600-ref-late.log"
+   }
+  }
+ },
+ "proof": {
+  "ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+  ],
+  "tail7": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_ROUTE_TAIL_SKIP=7 is ON"
+  ],
+  "tail7r": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_ROUTE_TAIL_SKIP=7 is ON",
+   "STRATA_ROUTE_TAIL_RENORM=1 is ON \\(LOSSY\\)"
+  ],
+  "tail4": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_ROUTE_TAIL_SKIP=4 is ON"
+  ],
+  "tail4r": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_ROUTE_TAIL_SKIP=4 is ON",
+   "STRATA_ROUTE_TAIL_RENORM=1 is ON \\(LOSSY\\)"
+  ],
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+  ],
+  "ref-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "tail7",
+   "case": "edit",
+   "lo": 3.0,
+   "hi": 15.0,
+   "why": "MEASURED dmscreen 1401 (edit +9%); same binary family"
+  },
+  {
+   "arm": "tail4",
+   "case": "edit",
+   "lo": 15.0,
+   "hi": 40.0,
+   "why": "MEASURED dmscreen 1401 (edit +29%)"
+  },
+  {
+   "arm": "tail7r",
+   "case": "edit",
+   "lo": 0.0,
+   "hi": 15.0,
+   "why": "ESTIMATE: tail7's gain minus one tiny launch per layer window; UNVERIFIED"
+  },
+  {
+   "arm": "tail4r",
+   "case": "edit",
+   "lo": 12.0,
+   "hi": 40.0,
+   "why": "ESTIMATE: tail4's gain minus one tiny launch per layer window; UNVERIFIED"
+  }
+ ],
+ "stop": [
+  "an arm whose proof count is 0 is INERT, not a result (a renorm arm needs the 'is ON (LOSSY)' line AND, at the end of the log, 'route tail renorm: N token rows' with N > 0)",
+  "ref vs ref-late differ by more than 5%: ORDER EFFECT, judge against the mean of both",
+  "free disk below 25 GiB at any time: stop the stage"
+ ]
+}

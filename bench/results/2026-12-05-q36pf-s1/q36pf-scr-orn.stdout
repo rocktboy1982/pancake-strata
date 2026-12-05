@@ -1,0 +1,43 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T23:04:10 prev_run_s=NA gap_s=NA rd_sect=89427945028 wr_sect=1197172632 io_ticks_ms=61017924 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=29661228 mlocked_kb=0 memavail_kb=61115964 nvme_temp_c=49 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.1 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-04T23:07:11 loaded NA GiB at NA GiB/s rate=NA
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 168.8 short 167.5 long64k 19.3/72p 65197t  foreign CPU 3% [('systemd', 6), ('dbus-daemon', 5), ('systemd-logind', 2)]  gpu 840/1249 MHz 61C 85W gtt 53M cpu 1727MHz 64C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE warmup: SLOW box state (cold 64K prefill 72, pack load None GiB/s; limits 100 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 1103 s run
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T23:23:08 prev_run_s=1103 gap_s=1138 rd_sect=89427947860 wr_sect=1197174448 io_ticks_ms=61018002 d_rd_sect=2832 d_wr_sect=1816 d_io_ticks_ms=78 cached_kb=38988992 mlocked_kb=0 memavail_kb=61186152 nvme_temp_c=44 compact_stall_d=64
+STARTLOAD 2026-12-04T23:24:01 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 11.3 s (0.35 GiB/s; stopped; waited 40.0 s for the arena)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 168.3 short 167.2 long64k 17.4/72p 65197t  foreign CPU 12% [('xdelta3', 151), ('kswapd0', 85), ('kworker/4:2-mm_percpu_wq', 13)]  gpu 851/1237 MHz 65C 95W gtt 53M cpu 1884MHz 71C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE warmup: SLOW box state (cold 64K prefill 72, pack load None GiB/s; limits 100 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 972 s run
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T23:39:55 prev_run_s=972 gap_s=1007 rd_sect=89427977260 wr_sect=1197175496 io_ticks_ms=61018113 d_rd_sect=29400 d_wr_sect=1048 d_io_ticks_ms=111 cached_kb=34198476 mlocked_kb=0 memavail_kb=61149008 nvme_temp_c=44 compact_stall_d=237
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-04T23:41:26 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 49.3 s (0.08 GiB/s; stopped; waited 40.0 s for the arena)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 167.9 short 167.5 long64k 17.8/73p 65197t  foreign CPU 2% [('udisksd', 12), ('systemd', 2), ('dbus-daemon', 1)]  gpu 831/1249 MHz 61C 90W gtt 53M cpu 1824MHz 62C igpu 0%/vcn 0% fclk 0
+REGIME-STILL-SLOW warmup: first start prefill 72 / load None GiB/s (paused 23:22:33), second start prefill 73 / load None GiB/s
+SETTLE 20 after a 998 s run
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T23:56:58 prev_run_s=998 gap_s=1023 rd_sect=89428004948 wr_sect=1197176536 io_ticks_ms=61018186 d_rd_sect=27688 d_wr_sect=1040 d_io_ticks_ms=73 cached_kb=34708508 mlocked_kb=0 memavail_kb=61149328 nvme_temp_c=43 compact_stall_d=0
+STARTLOAD 2026-12-04T23:57:42 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 2.5 s (1.60 GiB/s; stopped; waited 40.0 s for the arena)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 orn-def              short 168.9 short 167.0 long64k 18.6/74p 65197t  foreign CPU 4% [('du', 83), ('rcu_preempt', 0), ('systemd-oomd', 0)]  gpu 796/1249 MHz 62C 77W gtt 53M cpu 1528MHz 62C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE orn-def: SLOW box state (cold 64K prefill 74, pack load None GiB/s; limits 100 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 948 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T00:13:21 prev_run_s=948 gap_s=983 rd_sect=89428052092 wr_sect=1197177864 io_ticks_ms=61019362 d_rd_sect=47144 d_wr_sect=1328 d_io_ticks_ms=1176 cached_kb=34836188 mlocked_kb=0 memavail_kb=61139972 nvme_temp_c=43 compact_stall_d=0
+STARTLOAD 2026-12-05T00:14:07 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 4.5 s (0.89 GiB/s; stopped; waited 40.0 s for the arena)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+SCREEN_DONE rc=124 prefill-min=100

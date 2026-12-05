@@ -1,0 +1,175 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Q2_0 KERNEL / DENSE-PATH SCREEN (spec 1302, written by the audit branch q20-audit; the PC audit of the Q2_0 code paths against what was optimised for IQ2_XS / IQ3_S). Build: a build of branch q20-audit (dev + the STRATA_RDNA_Q3K switch; the other four switches are in dev already), every arm the same exe. REFERENCE = q20-ref = the EXACT stack of spec 1300 q20-exact (no ECAP), so every arm is judged on the exact path; the lossy ECAP is a separate question (spec 1300 q20-ecap, gates qgq20 / tgq20). WHAT EACH ARM IS: q20-q3k = STRATA_RDNA_Q3K=1: the wave32 K-quant GEMV (rdna_mmvq.cu rdna_kq_kernel<11>) for the Q3_K dense projections, which the Q2_0 pack has mostly (native_mmvq.cu comment at IlQ3K) and which on gfx1100 otherwise run the generic four-warp kernel (IQ4_XS, Q4_K, Q5_K, Q6_K and IQ3_S dense have RDNA kernels, Q3_K had none); new code, host-tested decode (rdna_q3k_decode_test) and a GPU parity row (rdna_mmvq_parity, Q3_K) that has NOT been run; not bitwise the generic kernel (summation order): expect a changed text hash on some cases, judge by the parity test first and the KL / task gate if it wins; proof: STRATA_DISPATCH_REPORT json key served 'rdna.mmvq.kq_q3k' hits > 0 (read by hand; no start-up line). q20-wave3 = STRATA_RDNA_MMVQ_WAVE=3 (existing, bitwise the generic kernel: rdna_wave_parity): one wave per row for the decode GEMVs the RDNA kernels leave, which includes Q3_K and Q2_0 dense on gfx1100; the daily IQ2_XS preset already sets it, the Q2_0 baseline (spec 1300) does not. q20-down10 = STRATA_EXP_MODE=9 STRATA_EXP9_DOWN=42:10: the Q2_0 down projection on 4 lanes (native_down_q2_sub4_kernel, bitwise mode 0 per the code comment in iq_kernels.cu; fork-adopted setting), gate/up keep mode 8 (the gfx1100 default). q20-q2fast = STRATA_Q2_FAST=1: the fast exact AVX2 Q2_0 CPU rows (bitwise the legacy rows: q2_fast_parity_test, q2_0_scalar_ref_test); the old line measured edit -24.9% and dropped it (T-612), rerun here because every coded lead gets one test on the v0.2.24 line. EXPECTATION, not measured: the CPU rows are bandwidth-bound at one token per expert and approach compute-bound only at 4+ tokens per expert; the dense Q3_K decode is the larger untested lever. COST (estimate, ~4.5 min per arm run as ordered): 6 starts + the harness base-late = 7 x 4.5 = ~32 min, upper bound ~60 min. Droppable if behind: q2fast, then down10. NOT RUN.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k",
+  "long100k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "q20-ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ]
+ },
+ "stop": [
+  "an arm whose switch left no trace: q20-q3k without 'rdna.mmvq.kq_q3k' hits in /tmp/q20-q3k-dispatch.json = INERT (check that STRATA_HIP_FAST_DEC is on: rdna_kq_mmvq2 needs the RDNA fast-decode gate), not a result",
+  "q20-ref differs from the q20-exact row of spec 1300 (same build) by more than 8% on short or edit: the box state changed, judge nothing against the 1300 numbers",
+  "'resident RAM mode' in any engine log: the arena did not engage, the arm is another regime",
+  "q20-wave3 / q20-down10 / q20-q2fast must give the same text hash as q20-ref on every case (they are bitwise by their own parity tests); a changed hash = a bug, stop that arm and record it",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-q3k": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RDNA_Q3K": "1",
+    "STRATA_DISPATCH_REPORT": "/tmp/q20-q3k-dispatch.json"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-wave3": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RDNA_MMVQ_WAVE": "3"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-down10": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_EXP_MODE": "9",
+    "STRATA_EXP9_DOWN": "42:10"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-q2fast": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q2_FAST": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

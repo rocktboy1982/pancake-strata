@@ -1,0 +1,252 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "AF4 STRATA_ADAPT_MID A/B (spec 1510, PC 2026-12-04, NOT RUN, screen tier, ONE binary build-dm = dm-policy 0b30ede83). SOURCE FACT (read on dm-policy, adapt_coverage_rules.hpp + generate.cpp serve path): since 0.2.21 the #4870 mid-coverage curve (every 4->2, swaps 96->192, decay 0.70->0.92 at 15-65% of the experts in VRAM) is OFF by default in the HIP build and ON in CUDA; STRATA_ADAPT_MID=0 is therefore a NO-OP on this box (issue #7323's 109.2 vs 62.2 was a 4090, CUDA default on), and --adapt-every / --adapt-swaps given on the command line win over it (the IQ2_XS stack gives 1 and 32: only the decay can change). Coverage of this stack = 10840 of 24576 slots = 44.1%, inside the band. ARMS: ref = stack (args 1 / 32, MID unset); mid0 = ADAPT_MID=0 (expected IDENTICAL to ref: log shows no mid-coverage line, speed within noise = the A/A null and the proof that the lead's =0 arm cannot help here); mid1 = ADAPT_MID=1 on the stack (args win: only decay 0.70 -> 0.92 changes); nd-ref / nd-mid1 = the same without --adapt-every / --adapt-swaps (engine defaults 4/96/0.70 versus the mid-coverage 2/192/0.92: the regime the issue and #6791 are about; compare nd-mid1 with nd-ref, NOT with ref). ref-late = drift / order null. The log check '#4870 mid-coverage' = the forbid / proof lines below (count per engine log). Exactness: placement only (E1), text may differ (rule 6). Screen (drift_check off: ref-late is the explicit null): n = 2 short, 2 edit, 1 longdec32k per arm; judge only fast-regime starts; a gain/loss below 5% on n=1-2 is noise.",
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots"
+  ],
+  "ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots"
+  ],
+  "mid0": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots"
+  ],
+  "mid1": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots",
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)",
+   "decay 0\\.70 -> 0\\.92"
+  ],
+  "nd-ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots"
+  ],
+  "nd-mid1": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots",
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)",
+   "swaps \\d+ -> 192"
+  ],
+  "ref-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots"
+  ]
+ },
+ "forbid": {
+  "warmup": [
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)"
+  ],
+  "ref": [
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)"
+  ],
+  "mid0": [
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)"
+  ],
+  "nd-ref": [
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)"
+  ],
+  "ref-late": [
+   "#4870 mid-coverage expert cache \\(\\d+ of \\d+ slots, [0-9.]+%\\)"
+  ]
+ },
+ "compare": [
+  {
+   "arm": "mid0",
+   "ref": [
+    "ref",
+    "ref-late"
+   ]
+  },
+  {
+   "arm": "mid1",
+   "ref": [
+    "ref",
+    "ref-late"
+   ]
+  },
+  {
+   "arm": "nd-ref",
+   "ref": [
+    "ref",
+    "ref-late"
+   ]
+  },
+  {
+   "arm": "nd-mid1",
+   "ref": [
+    "nd-ref"
+   ]
+  },
+  {
+   "arm": "ref-late",
+   "ref": [
+    "ref"
+   ]
+  }
+ ],
+ "stop": [
+  "an arm whose required proof line is absent (mid1 / nd-mid1 without the mid-coverage line) = INERT, not a result",
+  "a mid-coverage line in ref / mid0 / nd-ref / ref-late = the HIP default is NOT off in this binary: read the source again before any speed number",
+  "expert cache slot count differs between arms = void (a smaller cache is a false loss)",
+  "ref vs ref-late differ by more than 5%: ORDER EFFECT, judge against the mean of both",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "mid0": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ADAPT_MID": "0"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "mid1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ADAPT_MID": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "nd-ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   }
+  },
+  "nd-mid1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ADAPT_MID": "1"
+   }
+  },
+  "ref-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ },
+ "predict": [
+  {
+   "arm": "mid0",
+   "case": "edit",
+   "lo": -5.0,
+   "hi": 5.0,
+   "why": "DERIVED: identical config to ref (HIP default off)"
+  },
+  {
+   "arm": "mid1",
+   "case": "edit",
+   "lo": -5.0,
+   "hi": 3.0,
+   "why": "UNVERIFIED: decay only; #6791 measured -1.5..-7.8% for the full curve on an RX 7900 XT"
+  },
+  {
+   "arm": "nd-mid1",
+   "case": "edit",
+   "lo": -10.0,
+   "hi": 3.0,
+   "why": "UNVERIFIED: #6791 / rel0221 measured slower in 10 of 13 cells on gfx1100"
+  }
+ ]
+}

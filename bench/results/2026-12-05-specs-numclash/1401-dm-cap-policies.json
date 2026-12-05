@@ -1,0 +1,248 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "CAP POLICIES COMPARED (spec 1401, branch dm-policy, NOT RUN): the three ways to skip draft-window CPU experts that exist on dev, on the daily exact stack, screen cases. ecap0 = STRATA_VERIFY_ECAP=0 + MIN_ROWS 5 (count cap, T-2007: edit +92% / +40%); tail7 / tail4 = STRATA_ROUTE_TAIL_SKIP=7 / 4 (RANK tail: a missed expert that EVERY token of a verify window routes at rank >= R is neither copied nor computed; default 0; measured only on the old line: T-298 mismatch +0.836 pts CI90 [0.436, 1.24], never run on v0.2.24; the third-party Avalon README claims +5..14% with rank 7, author-reported, NOT verified); ecap0-tail7 = both; pol-default = the request policy (the screen cases are single-turn: short -> chat exact, edit -> edit fast, longdec32k -> long exact). The WBUDGET variant (STRATA_VERIFY_ECAP_WBUDGET) lives on branch q20-r2, not on dev: not in this build; add it only after that branch is merged. Read: speed per arm vs ref on fast-regime rows; the quality of tail7 / tail4 / ecap0 is stage dmqg. Predictions DERIVED. ESTIMATE (NOT measured) 8 starts x 5-9 min = 45-70 min.",
+ "proof": {
+  "ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+  ],
+  "ecap0": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "tail7": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_ROUTE_TAIL_SKIP=7 is ON"
+  ],
+  "tail4": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_ROUTE_TAIL_SKIP=4 is ON"
+  ],
+  "ecap0-tail7": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_ROUTE_TAIL_SKIP=7 is ON"
+  ],
+  "pol-default": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_REQUEST_ECAP=1 \\(LOSSY per request",
+   "strata serve: per-request ecap=0 \\(-1 off\\) -> windows capped at 0"
+  ],
+  "ref-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+  ]
+ },
+ "stop": [
+  "an arm whose proof count is 0 is INERT, not a result",
+  "ref vs ref-late differ by more than 5%: ORDER EFFECT, judge against the mean of both",
+  "tail7 equal to ref within noise on edit AND short: the rank tail finds nothing to skip on this pack (write it down, kill the arm)",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "predict": [
+  {
+   "arm": "ecap0",
+   "case": "edit",
+   "lo": 20.0,
+   "hi": 100.0,
+   "why": "DERIVED from T-2007"
+  },
+  {
+   "arm": "tail7",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 15.0,
+   "why": "UNVERIFIED: the Avalon README claims +5..14% on a different engine; old-line T-205/T-645 screens flat"
+  },
+  {
+   "arm": "pol-default",
+   "case": "edit",
+   "lo": 20.0,
+   "hi": 100.0,
+   "why": "DERIVED: same cap as ecap0 on the edit case"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-warmup.log"
+   }
+  },
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-ref.log"
+   }
+  },
+  "ecap0": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-ecap0.log"
+   }
+  },
+  "tail7": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "7"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-tail7.log"
+   }
+  },
+  "tail4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-tail4.log"
+   }
+  },
+  "ecap0-tail7": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ROUTE_TAIL_SKIP": "7"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-ecap0-tail7.log"
+   }
+  },
+  "pol-default": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_REQUEST_ECAP": "1",
+    "STRATA_REQUEST_POLICY": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-pol-default.log"
+   }
+  },
+  "ref-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1401-ref-late.log"
+   }
+  }
+ }
+}

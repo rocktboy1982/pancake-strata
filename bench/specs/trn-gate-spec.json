@@ -1,0 +1,103 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "note": "TAIL RENORM GATES (PC 2026-12-04, NOT RUN). IQ2_XS stack of dmqg / dmtg, exe build-trn for EVERY arm. Arms: ref (exact; scored twice by the token-forcing gate = the noise), tail7 / tail4 (STRATA_ROUTE_TAIL_SKIP, MEASURED dmqg mismatch +0.31 / +0.58 pt vs ref, margin 0.5 pt), tail7r / tail4r (same + STRATA_ROUTE_TAIL_RENORM=1). force_check strips STRATA_ variables of the parent environment: every variable is in the arm env.",
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-gates/engine-iq2xs-ref.log"
+   }
+  },
+  "tail7": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "7"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-gates/engine-iq2xs-tail7.log"
+   }
+  },
+  "tail7r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "7",
+    "STRATA_ROUTE_TAIL_RENORM": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-gates/engine-iq2xs-tail7r.log"
+   }
+  },
+  "tail4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-gates/engine-iq2xs-tail4.log"
+   }
+  },
+  "tail4r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-trn/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4",
+    "STRATA_ROUTE_TAIL_RENORM": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/trn-gates/engine-iq2xs-tail4r.log"
+   }
+  }
+ }
+}

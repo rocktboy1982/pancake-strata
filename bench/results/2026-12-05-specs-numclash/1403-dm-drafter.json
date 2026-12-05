@@ -1,0 +1,208 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "ADAPTIVE DRAFTER SELECTOR, KILL-FAST (spec 1403, branch dm-policy, NOT RUN). All arms EXACT (no ECAP anywhere; the policy table is all exact so only the drafter key is exercised; tokens are the greedy tokens of the drafter-independent verify, text identity is NOT promised because drafters change window shapes). Prior evidence on this stack is weak: the dual drafter with a real lookup-12 gave no gain (T-1990: edit within +-4%, 32K -3..+1%, 64K -1..-3%), STRATA_SPEC_ADAPT no gain (T-1932), oracle gain of the pair +2.6..2.9% (T-1964, n=1..2). So this test is built to die quickly: fix-df2 = DFlash2 only; fix-dual-route = the engine's own size-prior router (STRATA_DRAFT_DUAL=1 + --lookup-max-t 12; the engine rule from draft_route.hpp); sel-tps = the Python selector (serve/request_policy.py, reward tps, margin 3%, explore every 4) choosing draft=mtp|dflash2 per request by (size bucket x warm); sel-tps-len adds the draft-length arm (candidate spec_min_p 0.3 against the default). Replay plan dualwc (spec runner replay_turns, same as 1400) gives the per-class turns; the selector needs >= 2+2 samples per context before it can show anything (5 warm edit turns + 1 each elsewhere): THIS PLAN IS TOO SHORT TO LEARN, which is the point of the kill criterion: if sel-tps is not within +-3% of the better fixed arm per class after 2 attempts, KILL (code stays default off). A longer learning trace would be needed for a real verdict and is NOT proposed (no evidence that it would pay). ESTIMATE (NOT measured) 5 starts x 8-14 min = 40-70 min.",
+ "replay": {
+  "synthetic": "dualwc",
+  "reps": 1,
+  "arms": [
+   "warmup",
+   "fix-df2",
+   "fix-dual-route",
+   "sel-tps",
+   "sel-tps-len",
+   "fix-df2-late"
+  ],
+  "proof": {
+   "fix-df2": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+   ],
+   "fix-dual-route": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "strata serve: draft route: (dflash2|mtp)"
+   ],
+   "sel-tps": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "strata draft: request \\d+ drafter=(dflash2|mtp)"
+   ],
+   "sel-tps-len": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "strata draft: request \\d+ drafter=(dflash2|mtp)"
+   ],
+   "fix-df2-late": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+   ]
+  },
+  "stop": [
+   "sel-tps without any `strata draft: request N drafter=` line: INERT (engine not started with --draft auto: check `strata serve: draft route`)",
+   "fix-df2 vs fix-df2-late differ by more than 5% on a class: drift, no verdict for that class",
+   "KILL: sel-tps / sel-tps-len within +-3% of max(fix-df2, fix-dual-route) per class, or any class below it by more than 5%"
+  ]
+ },
+ "stop": [
+  "sel-tps without a drafter line: INERT",
+  "KILL: no per-class gain over the better fixed arm beyond 3%"
+ ],
+ "predict": [
+  {
+   "arm": "sel-tps",
+   "case": "edit",
+   "lo": -6.0,
+   "hi": 6.0,
+   "why": "DERIVED from T-1990/T-1964: gap between drafters on edit is within +-4%; a selector can at best match the better arm"
+  },
+  {
+   "arm": "sel-tps",
+   "case": "longdec32k",
+   "lo": -6.0,
+   "hi": 8.0,
+   "why": "DERIVED: MTP +7.7% / +4.3% on long decodes in T-1878 (thin), T-1990 no gain"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1403-warmup.log"
+   }
+  },
+  "fix-df2": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1403-fix-df2.log"
+   }
+  },
+  "fix-dual-route": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_DRAFT_DUAL": "1",
+    "STRATA_DRAFT_LOG": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1403-fix-dual-route.log"
+   }
+  },
+  "sel-tps": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_DRAFT_DUAL": "1",
+    "STRATA_REQUEST_POLICY": "chat=exact,edit=exact,long=exact,tool=exact",
+    "STRATA_POLICY_DRAFTER": "tps,0.03,4",
+    "STRATA_DRAFT_LOG": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1403-sel-tps.log"
+   }
+  },
+  "sel-tps-len": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_DRAFT_DUAL": "1",
+    "STRATA_REQUEST_POLICY": "chat=exact,edit=exact,long=exact,tool=exact",
+    "STRATA_POLICY_DRAFTER": "tps,0.03,4,0.3",
+    "STRATA_DRAFT_LOG": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1403-sel-tps-len.log"
+   }
+  },
+  "fix-df2-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1403-fix-df2-late.log"
+   }
+  }
+ }
+}

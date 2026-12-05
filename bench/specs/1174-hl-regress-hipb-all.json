@@ -1,0 +1,217 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "PERFORMANCE REGRESSION of branch hipb-all (T2+T3+T4 merged, build-hb-102) vs the same dev code without it (build-d24-102), both ROCm 10.2 libs, retuned 73-row table, tuned IQ2_XS stack, all bench cases. REPEAT of the ROCm 10.2 arms of spec 1170: the first run loaded the 10.0 libraries (runtime=100401): run with LD_LIBRARY_PATH=core-10.2 (env-hl102.sh). T1 of the hipBLASLt program (PLAN-hipblaslt-program.md, owner order 2026-12-03, priority 0 after iq3async2). QUESTION: what is the table worth against the library's OWN choice, end to end, with the production flags (STRATA_PF_GEMM=1: f16 projections on our dense kernel, only the bf16 shapes reach hipBLASLt, T-2010: 6.6% of the cold 64K read)? Three ways to serve a bf16 prompt GEMM: TABLE (tuned solution id), HEURISTIC (library first answer: on 10.2 solution 981, MT32x32x64, measured 1.7-9.1x slower than the best candidate in all 73 tuner cases, geomean 4.3x, T-2032 tune.log) and FALLBACK (hipblasGemmEx / rocBLAS Tensile, measured 5.1x geomean slower than the best candidate, T-2032). Arms: a100-* = ROCm 10.0 + hipBLASLt 1.4.1 (key 100401), a102-* = ROCm 10.2 + hipBLASLt 1.5.0 (key 100500, our retuned 73-row table from stage tune102p); -table = the table, -fallback = a nonexistent table path + STRATA_HIPBLASLT_WARN_MISSING=1 (engine says 'no tuning table in use', prompt GEMMs on hipBLASEx), -heur = nonexistent table + STRATA_HIPBLASLT_HEURISTIC=1 (dev switch T-1770: the library heuristic's first answer for every GEMM); -late = drift arms. EVERY arm sets STRATA_PF_GEMM=1 explicitly and STRATA_HIPBLASLT_VERBOSE=1 (engine prints 'Lt fallback; no calibration for ...' lines and, at clean exit, 'hipBLASLt summary launches= fallbacks= unique_fallback_shapes=': the FALLBACK CENSUS of the table arms: a table arm with fallbacks > 0 names the shape the table misses). BUILD: the policy switches (HEURISTIC, WARN_MISSING, TABLE_STRICT, WARMUP) exist on origin/dev only: origin/positives (83e33689e) and the box's p24wt / build-p24 do NOT have them (0 matches in gemm.cu; spec 1110 note). The arms therefore use build-d24 (v0.2.24 + dev flags, 10.0) and build-d24-102 (same tree on ROCm 10.2, stage hl102make); stage hlprobe refuses to start when a binary lacks the switch strings. ESTIMATE of cost (not measured): 9 starts x 3 cases, about 4-6 min per start (T-2033 a102p: 34 min for 6 starts x 5 cases; T-2034 a1111: 20 min for 5 starts x 2 cases) = 40-55 min. Judge cold prefill tok/s of long64k / long100k, fast-regime rows only (cold 64K >= 2000 except the fallback and heuristic arms which may truly be lower: screenp floor 1000). Read: table vs heuristic vs fallback on each toolchain; a102-table vs a100-table = toolchain; the *-late drift arms bracket the first table arms. LOSSY-POSSIBLE: a table / heuristic arm differs in the last bit from hipBLASEx (token-forcing gate = stage hlqg). NOT RUN (PC session 2026-12-03).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k",
+  "long100k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "ref-d24": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "hb": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "hb-report": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "hipBLASLt table: file=[^ ]+ version=[0-9]+ rows=[0-9]+ applied=[0-9]+ rejected=0 "
+  ],
+  "ref-d24-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "hb-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "hb",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "no-regression check: the merged hipBLASLt code changes nothing on a matching build (same table, index path): DERIVED, not measured"
+  },
+  {
+   "arm": "hb-report",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "REPORT/STRICT=2 only add startup work (resolve every row once): DERIVED, not measured"
+  }
+ ],
+ "stop": [
+  "hb vs ref-d24 outside +-5% on any fast-regime row of edit/long64k: record and investigate (the merged branch must not change speed on a matching build)",
+  "hb-report refusing to start (rejected rows): the table does not resolve on the hb build: stop and read the REPORT line",
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "ref-d24": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "hb": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "hb-report": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_HIPBLASLT_TABLE_STRICT": "2"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "ref-d24-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "hb-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

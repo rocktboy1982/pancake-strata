@@ -1,0 +1,144 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Q2_0 BASELINE vs STOCK (owner order 2026-12-03: the same research/dev/optimisation stack for the Qwen3.8-Flash-Next Q2_0 pack as for IQ3_S, after the IQ3_S / Inkling box work; phase P1 of q20-plan.md). Build: build-p24 (positives line = v0.2.24 + our switches), every arm the same exe, same preset file as spec 1092 / 1161 (the IQ2_XS stock preset: expert profile, MTP drafter mtp/rt, spec 4, KV int8, context 131072) with the Q2_0 pack args of the 2026-11-10 screens (packs/q2_0, Q2_0 shards 1 and 2) and the q2_0 pack's tokenizer. PRECONDITION: stage q20ret has copied the Q2_0 shard 1 back to the nvme (the box had it symlinked to /mnt/hdd1 since 2026-12-03 13:15: an arm run off the HDD symlink would be a read-speed measurement, not a result). ARMS: q20-stock = stock v0.2.24 behaviour (DECODE_TIMING only; the BASE arm of the harness and of base-late; the 'warmup' arm is an extra start of it, never judged: it also pulls the 35 GiB shard into the page cache); q20-exact = the exact stack (SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32: placement and timing only, expected = stock within noise as on IQ2_XS T-2007 / IQ3_S T-2028); q20-ecap = the tuned stack = exact + the LOSSY ECAP lowered gate (STRATA_VERIFY_ECAP=0, MIN_ROWS 5: changes the output; IQ2_XS cold edit +92..+95%, SOURCED from the project state log, not re-measured here; Q2_0 is the lowest-quality quant (author card KL 0.315 vs IQ2_XS 0.117 and IQ3_S 0.144, the AUTHOR's numbers, docs/QUANTS.md has 0.315 vs IQ3_S 0.144 on another harness), so the ECAP cost may be larger: the quality + task gates of phase P4 (qgq20 / tgq20) decide, this spec only measures speed); q20-guard = exact + STRATA_ADAPT_COST_GUARD=1: the cost guard lives in the RESIDENT RAM mode only; Q2_0 runs in the arena like IQ2_XS, so it is EXPECTED INERT (no 'adaptive tier: budget' line); it is here so the inertness is a row and not an argument (owner: every lead gets a test). MODE: no STRATA_RAM_KEEP_GIB and no CAP, exactly like 1161 / IQ2_XS: the engine default (keep 0) puts a pack that fits RAM in the pinned arena (~33-35 GiB, ~44% of the experts GPU-resident, owner fact, not measured here). Check the engine log: 'resident RAM mode' on a Q2_0 arm = the arena did not engage (stop rule). Every arm carries --conversation-spill-mib 2048 (disk floor, see gen_specs.py). EXPERT PROFILE: --expert-profile terminal/data/expert-profile.bin was built for IQ2_XS; the same file served the IQ3_S arms; it is a per-(layer, expert) usage ranking of the SAME model (read_expert_profile checks layers/experts, not the quant), so it should transfer (EXPECTATION, to be read from the first-token cache-hit lines; a Q2_0-built profile is a P3 candidate). CASES: short, edit, longdec32k, long64k, long100k (prompt tok/s of the long cases = the cold prefill; prefill:true). COST (estimate, ~4.5 min per arm run as ordered; 1161's own note says 8-9 min per start incl. long cases): 5 starts + base-late = 6 x 4.5 = ~27 min (upper ~55 min with a cold nvme read of the shard and slow-regime redos). NOT RUN (PC session 2026-12-03).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k",
+  "long100k"
+ ],
+ "reps": 1,
+ "proof": {
+  "q20-exact": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "q20-ecap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "q20-guard": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (q20-guard is EXPECTED to show no 'adaptive tier: budget' line: arena mode; a guard line there means the arm fell back to the resident mode: read why)",
+  "'resident RAM mode' in the engine log of any Q2_0 arm: the pinned arena did not engage (RAM / scope / disk-cache state): the arm is a different regime, record the line and stop that arm",
+  "the shard path is a symlink into /mnt/hdd1 (ls -l of models/Q2_0/...00001-of-00002.gguf): stage q20ret did not finish: stop, nothing here is a result",
+  "q20-stock differs from the IQ2_XS stock row of the same build (1092 iq2-base) by more than 20% on short decode: not a bug by itself (a different quant), but a factor 2 is: read the log for a CPU-kernel / type-42 fallback before anything else",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls; the Q2_0 floor is not known: first run, use the 1000 floor of screenp)",
+  "free disk below 25 GiB at any time: stop the stage (the spill is capped at 2048 MiB; a result log growing without bound is the cause to look for)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-guard": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_COST_GUARD": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

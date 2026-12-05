@@ -1,0 +1,77 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "long64k"
+ ],
+ "note": "SCREEN CONTROL (prep, NOT RUN): Qwen3.6-35B-A3B UD-Q4_K_XL on the new build $D/build-q36pf. qw-def must read ~761 tok/s at 64K prefill and ~130 tok/s short decode (MEASURED tfa-q36q4 on the old binary); qw-pfg = STRATA_Q36_PF_GROUPED=1 must be INERT here (every layer already has a route: n_grouped = 0, no proof line, same speed within noise). Estimate 12-18 min (ESTIMATE).",
+ "proof": {
+  "qw-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels"
+  ],
+  "qw-pfg": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box (the Ornith default arm prefills ~170 tok/s MEASURED, below the 200 floor of tfa-ornq4: this spec runs with a floor of 100, see the stage line)",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict, as T-1953",
+  "the model reads from the HDD (Ornith): the first start is a cold load of about 3 min (MEASURED 175-180 s on Q6_K_XL, tfa-q36q6); a later start is warm unless the page cache was dropped"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "qw-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "qw-pfg": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PF_GROUPED": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

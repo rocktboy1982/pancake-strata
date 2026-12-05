@@ -1,0 +1,177 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "edit",
+  "long64k",
+  "short"
+ ],
+ "reps": 1,
+ "note": "T11 of the hipBLASLt program: how much of the first-read penalty is the library's first-call cost (spec 616 / T-1006 note: the first long64k pass of every start ran about 15% below passes 2 and 3, with or without a warm pack; the share of hipBLASLt in it is UNKNOWN). Arms (build-d24, ROCm 10.0, 100401 table, production flags): base = nothing; plus-warmup = STRATA_HIPBLASLT_WARMUP=1 (run every table shape once before ready so the catalogs unpack: dev T4, T-1918 arm A, never run); plus-warm = STRATA_HIPBLASLT_WARM=1 (resolve every row at start, lighter); plus-both-startup = WARMUP=1 + STRATA_STARTUP_WARM=1 (the server's own throw-away prompts, terminal/serve/startup_warm.py); base-late = drift. Cases edit (the FIRST request), long64k (cold), short. Judge PASS 1 of each start only (the first-pass numbers are the thing measured). The warm arms add start time (read 'ready' time from the log, the stage report prints it). EXACT: warm-up only changes when kernels load, never which kernel runs. ESTIMATE of cost: 5 starts x 3 cases about 25-30 min (T-2034: 4-5 min per start; not measured for this spec). NOT RUN (PC session 2026-12-03). Single-run screen per owner policy; a first-request effect that one start can hide is repeated once (spec 616 used 4 starts per arm, block 3) only if plus-warmup moves pass 1 by >= 3%.",
+ "proof": {
+  "base": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)"
+  ],
+  "plus-warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)",
+   "STRATA_HIPBLASLT_WARMUP: \\d+ shapes ran"
+  ],
+  "plus-warm": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)",
+   "STRATA_HIPBLASLT_WARM: \\d+ of \\d+ table rows resolved"
+  ],
+  "plus-both-startup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)",
+   "STRATA_HIPBLASLT_WARMUP: \\d+ shapes ran"
+  ],
+  "base-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100401\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "plus-warmup",
+   "case": "edit",
+   "lo": -1.0,
+   "hi": 8.0,
+   "why": "first-call cost only; the 15% first-pass gap has other causes (expert cache, code objects); the library share is unknown"
+  }
+ ],
+ "stop": [
+  "a plus arm whose WARMUP / WARM proof line is absent is INERT (the switch is dev-only: stage hlprobe)",
+  "judge pass 1 of each start; passes 2-3 are the control; slow-regime starts (cold 64K < 1800) are redone by the harness, never compared"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1",
+    "STRATA_HIPBLASLT_WARMUP": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-warm": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1",
+    "STRATA_HIPBLASLT_WARM": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-both-startup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1",
+    "STRATA_HIPBLASLT_WARMUP": "1",
+    "STRATA_STARTUP_WARM": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.0",
+    "ROCM_PATH": "/opt/rocm/core-10.0",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

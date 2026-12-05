@@ -1,0 +1,14 @@
+RD_HEADER stage=nbtl-q20-speed target=build-pos27-102
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata
+binary_sha256=813e71d968b06f7757814ce6a80afb9616139df3d8006d528ac0b20ae2bafa67
+binary_size=42542136
+binary_mtime=2026-12-05 02:59:53
+worktree_head=be191c5ba6d doc_check: baseline the 3 upstream markdown files that arrived with v0.2.27
+ink_bin=none
+runtime=/opt/rocm/core-10.2  hipblaslt_lib=libhipblaslt.so.1  hipblaslt_key_expected=100500
+tuning_table=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt rows=73 sha256=375c98ec2fc46243cf16826af4b4de6fe4d0a2c4819f58c971bf07e2054934d0
+started=2026-12-05 09:22:51
+original_command=sh /home/dan/clone-of-d/pancake-box/leads-test/tailgate/tl_speed.sh
+patched_command=sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtl-q20-speed/tailgate/tl_speed.sh
+report=/home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbtl-q20-speed.rd-report.txt
+command sha256: orig d996ab6b317e436cc0cb89519c15dc78b0833ef584cc92a1334619c4f2f08026 patched 7efd3ab7efd05c72faba72e987b88ff13740c9f94d2e1a533a7e4678c97eb79b

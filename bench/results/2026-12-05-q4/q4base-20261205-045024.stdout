@@ -1,0 +1,121 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T04:50:30 prev_run_s=NA gap_s=NA rd_sect=90608672580 wr_sect=1306183784 io_ticks_ms=61998302 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=35402408 mlocked_kb=0 memavail_kb=59516224 nvme_temp_c=42 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-05T04:53:39 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 16 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 57 s
+rep 0 spec3: FAILED (start crashed (HTTPError: HTTP Error 503: Service Unavailable))
+START-FAILED spec3 start crashed (HTTPError: HTTP Error 503: Service Unavailable)
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 106% [('kworker/u128:1+amdgpu-reset-dev', 100), ('gst-plugin-scan', 3), ('systemd', 2)], reclaim 0.0%
+  quiet after 30 s
+STARTDIAG 2026-12-05T04:56:25 prev_run_s=325 gap_s=355 rd_sect=90608682540 wr_sect=1306184776 io_ticks_ms=61998363 d_rd_sect=9960 d_wr_sect=992 d_io_ticks_ms=61 cached_kb=25112704 mlocked_kb=0 memavail_kb=59070472 nvme_temp_c=43 compact_stall_d=5205
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+SLOWLOAD waiting for the engine: not ready, elapsed 240 s
+STARTLOAD 2026-12-05T05:00:31 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 spec2: FAILED (start crashed (HTTPError: HTTP Error 503: Service Unavailable))
+START-FAILED spec2 start crashed (HTTPError: HTTP Error 503: Service Unavailable)
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 51% [('kworker/u128:3-sdma0', 36), ('kworker/1:0-mm_percpu_wq', 13), ('kworker/1:2-events', 1)], reclaim 0.0%
+  quiet after 10 s
+STARTDIAG 2026-12-05T05:01:44 prev_run_s=309 gap_s=319 rd_sect=90608692804 wr_sect=1306185384 io_ticks_ms=61998431 d_rd_sect=10264 d_wr_sect=608 d_io_ticks_ms=68 cached_kb=30946404 mlocked_kb=0 memavail_kb=59450500 nvme_temp_c=42 compact_stall_d=1449
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T05:03:46 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 1 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 33 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 65 s
+rep 0 spec4: FAILED (start crashed (HTTPError: HTTP Error 400: Bad Request: prefill: the token id upload failed))
+START-FAILED spec4 start crashed (HTTPError: HTTP Error 400: Bad Request: prefill: the token id upload failed)
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 94% [('kworker/u128:3-dm_vblank_control_workqueue', 78), ('kworker/1:0+events_freezable', 8), ('systemd', 3)], reclaim 0.0%
+  quiet after 10 s
+STARTDIAG 2026-12-05T05:05:36 prev_run_s=222 gap_s=232 rd_sect=90608712324 wr_sect=1306186520 io_ticks_ms=61998516 d_rd_sect=19520 d_wr_sect=1136 d_io_ticks_ms=85 cached_kb=25761784 mlocked_kb=0 memavail_kb=58924236 nvme_temp_c=42 compact_stall_d=237
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T05:07:36 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 nomtp                short 77.3 short 77.4 edit 153.2 edit 156.9 longdec32k 73.3/2147p 31421t long3k 71.9/1673p 2902t long64k 76.5/2150p 65207t  foreign CPU 3% [('kcompactd0', 26), ('kworker/1:0-events_freezable', 0), ('kworker/17:1-events_freezable', 0)]  gpu 2825/1249 MHz 76C 246W gtt 63M cpu 2792MHz 59C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T05:09:02 prev_run_s=201 gap_s=206 rd_sect=90608724532 wr_sect=1306187112 io_ticks_ms=61998588 d_rd_sect=12208 d_wr_sect=592 d_io_ticks_ms=72 cached_kb=34622120 mlocked_kb=0 memavail_kb=59439632 nvme_temp_c=42 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T05:10:59 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 nomtp                short 78.9 short 77.1 edit 139.9 edit 141.5 longdec32k 76.1/2124p 31421t long3k 73.5/1663p 2902t long64k 76.5/2123p 65207t  foreign CPU 5% [('kcompactd0', 32), ('kworker/1:1-events', 2), ('kworker/17:1-mm_percpu_wq', 2)]  gpu 2846/1249 MHz 74C 247W gtt 63M cpu 2603MHz 60C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T05:12:27 prev_run_s=200 gap_s=205 rd_sect=90608733524 wr_sect=1306187656 io_ticks_ms=61998643 d_rd_sect=8992 d_wr_sect=544 d_io_ticks_ms=55 cached_kb=34720352 mlocked_kb=0 memavail_kb=59441416 nvme_temp_c=43 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T05:14:22 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 nomtp                short 78.9 short 77.2 edit 139.7 edit 141.3 longdec32k 73.5/2146p 31421t long3k 71.8/1636p 2903t long64k 76.2/2154p 65208t  foreign CPU 4% [('kcompactd0', 33), ('kswapd0', 1), ('kworker/0:0-events', 1)]  gpu 2743/1230 MHz 75C 238W gtt 63M cpu 2711MHz 62C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+rep 0 nomtp: every attempt noisy, keeping the quietest (3% foreign CPU)
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T05:15:51 prev_run_s=199 gap_s=204 rd_sect=90608744628 wr_sect=1306188168 io_ticks_ms=61998707 d_rd_sect=11104 d_wr_sect=512 d_io_ticks_ms=64 cached_kb=34722360 mlocked_kb=0 memavail_kb=59475484 nvme_temp_c=43 compact_stall_d=2
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T05:17:52 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 spec3-late           short 80.8 short 122.4 edit 176.6 edit 178.7 longdec32k 101.1/2130p 31422t long3k 110.5/1479p 2903t long64k 48.5/2139p 65208t  foreign CPU 10% [('apport', 97), ('gnome-shell', 3), ('kworker/u133:1-KFD IH', 0)]  gpu 2826/1249 MHz 75C 246W gtt 380M cpu 2527MHz 68C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T05:19:13 prev_run_s=197 gap_s=202 rd_sect=90608755252 wr_sect=1306188728 io_ticks_ms=61998759 d_rd_sect=10624 d_wr_sect=560 d_io_ticks_ms=52 cached_kb=33977240 mlocked_kb=0 memavail_kb=58975568 nvme_temp_c=43 compact_stall_d=159
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T05:21:14 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 38 s
+rep 0 spec3-late: FAILED (start crashed (HTTPError: HTTP Error 503: Service Unavailable))
+START-FAILED spec3-late start crashed (HTTPError: HTTP Error 503: Service Unavailable)
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 66% [('kworker/u128:4-sdma0', 49), ('kworker/1:3-events', 12), ('kworker/1:2-mm_percpu_wq', 2)], reclaim 0.0%
+  quiet after 10 s
+STARTDIAG 2026-12-05T05:23:23 prev_run_s=240 gap_s=250 rd_sect=90608767300 wr_sect=1306189448 io_ticks_ms=61998817 d_rd_sect=12048 d_wr_sect=720 d_io_ticks_ms=58 cached_kb=30983532 mlocked_kb=0 memavail_kb=59339524 nvme_temp_c=44 compact_stall_d=183
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T05:25:24 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  longdec32k: 31399 prompt tokens by count_tokens (target 32000)
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 25 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 66 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 113 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 154 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 196 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 236 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 278 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 318 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 360 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 400 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 440 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 481 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 523 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 563 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 604 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 644 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 684 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 726 s
+SLOWLOAD waiting for the engine: HTTP 503, elapsed 767 s

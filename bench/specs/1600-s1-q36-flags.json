@@ -1,0 +1,138 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "long64k",
+  "longdec32k"
+ ],
+ "note": "OWNER 2026-12-04 TRIM: 4 arms (base, fa, dense-mmq, base-late), 3 cases, ONE follow-up only (att-grouped alone if fa wins, or fa confirm n>=3 + text check). Arm fa = ATT_GROUPED + FA + FA_HEAVY_FIRST (HEAVY_FIRST is exact vs FA and its log line is the only proof that FA acts). STAGE-1 SCREEN (PC-written 2026-12-04, NOT RUN): the four coded-but-never-rescreened q36 prompt switches on the q36 engine, ONE binary build-d24 (dev24 = v0.2.24 + dev flags: build-p24 has NO STRATA_Q36_FA / ATT_GROUPED / PROMPT_SWAPS string, probed by grep -a on 2026-12-04, so spec 1460's binary cannot run them). Old-line T-906 (spec 107, 5 reps, 32K prompt): q36-fa +13.7% +-1.1, dense-mmq +5.7% +-1.1, att-grouped +4.8% +-0.4, decode +-3%: a gain on the OLD line only; quality gates and the stack NOT RUN (MOD_PLAN item 25). Arms: base, att-grouped (STRATA_Q36_ATT_GROUPED=1, FP16-GEMM-level differences), fa (ATT_GROUPED + STRATA_Q36_FA=1: the flash kernel needs ATT_GROUPED), fa-hf (fa + FA_HEAVY_FIRST=1: exact vs fa; its log line 'blocks start longest first' is the ONLY proof that FA acts, because FA itself prints nothing), dense-mmq (STRATA_DENSE_MMQ=1: dense prompt projections through int8 MMQ, greedy text can diverge), base-late. Metric: prompt tok/s of long32k / long64k (cold), decode tok/s of short / longdec32k. Baselines on build-p24 (T-2131): 32K prefill 1249, 64K prefill 761 tok/s, short decode 129.6, 32K decode 46.3: the base arm here is the same engine path on build-d24 and is the only valid comparator. ESTIMATE 20-25 min (5 starts x about 4-5 min). Lossy: no exactness claim; screen only.",
+ "proof": {
+  "base": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "base-late": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier",
+   "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
+  ],
+  "dense-mmq": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is absent is INERT for that arm (not a result)",
+  "fa-hf shows 'ignored (it needs STRATA_Q36_FA=1 acting)': FA did not act (kernel not in this build): the fa / fa-hf rows are INERT"
+ ],
+ "predict": [
+  {
+   "arm": "fa",
+   "case": "long64k",
+   "lo": 0.0,
+   "hi": 25.0,
+   "why": "T-906 old line +13.7% on 32K prompt tok/s (n=5-6); ESTIMATE that it carries over: the q36 attention path may have changed since"
+  },
+  {
+   "arm": "dense-mmq",
+   "case": "long64k",
+   "lo": -2.0,
+   "hi": 12.0,
+   "why": "T-906 old line +5.7%; the box log of T-2131 says '0 on MMQ (int8)' for the MoE prompt experts, dense MMQ is a separate path"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "dense-mmq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DENSE_MMQ": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

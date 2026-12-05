@@ -1,0 +1,164 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "UPSTREAM-FLAG SCREEN on our tuned stacks (owner order 2026-12-03: look at issue Niko1221/Strata#7729 / #5459 (harich-harich, RX 7900 XT, --adapt-async 1 + STRATA_GDN_CHUNKED=1 gave prompt +3% 4K / +5% 16K-128K, TTFT -5% at 128K, decode +3..7%), schedule priority 0). Build: build-p24 (positives line, v0.2.24 + our switches), every arm the same exe. Reference = the tuned stack (ECAP lowered gate STRATA_VERIFY_ECAP=0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING). WHAT EACH FLAG IS (engine source, pancake-final origin/positives): --adapt-async 1 = the adaptive tier's round runs on a job thread (generate.cpp a_pick/a_copy_in/adapt_tick, commit at the window boundary), default OFF on HIP (adapt_async_default.hpp: the engine's own choice is CUDA only); it makes STRATA_PROMPT_TAIL skip ('skipped (--adapt-async 1)', generate.cpp:22090), turns STRATA_ADAPT_OVERLAP off ('not with --adapt-async', :15405) and makes the cost guard / cleaner inert (they live in the serial loop): so the async arms run WITHOUT the prompt-tail round by design. STRATA_GDN_CHUNKED=1 = chunked WMMA gated-delta-net recurrence for prompt chunks >= 64 tokens on gfx11 (prefill/kernels.cu:1873-2222, FP16 operands, FP32 accumulate: NOT bit-exact; docs/AMD_HIP.md 'Opt-in chunked prompt GDN on gfx11'), no start-up log line on gfx11 (the only line is the gfx12 one), so its proof is by effect only: prompt tok/s of the long cases and a changed text/hash; decode is not touched except through the prompt. STRATA_TSUM=1 is ALREADY a gfx11 default in this build (gfx11_extra.hpp:64, printed in the 'gfx11 (RDNA3): N exact speed switches on by default' line), so there is no tsum-on arm; the notsum arm (STRATA_TSUM=0) is the control that measures what the default is worth. EXACTNESS: async = placement/timing only (tier is not run-to-run bit-exact, like the blocking tier); gdnchunk = lossy-class (first-token KL 0.004-0.007 on gfx1151 docs), quality gate before any adoption. ARMS (IQ2_XS, 1161): iq2-stack (reference: the tuned IQ2_XS stack, arena mode, pinned arena, no CAP needed), iq2-async, iq2-gdnchunk, iq2-custom, iq2-notsum (STRATA_TSUM=0 control). The IQ2_XS pack runs in the expert arena already, so --adapt-async 1 takes the arena path (pick inline on the decode thread, copy-in on the job thread, 'arena: copy-in only'); the IQ2 kernels (IQ2_S/IQ2_XXS/IQ1_M experts) are decode/verify side and do not read these flags; GDN layers are the same as in the IQ3_S pack, so the chunked scan acts on the prompt identically. Check the engine log for 'expert arena:' (not in the proof list because earlier IQ2 specs did not require it). COST: 5 starts + base-late, about 8-9 min each = about 55 min. NOT RUN (PC session 2026-12-03).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "iq2-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "iq2-async": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata serve: adaptive tier asynchronous \\(--adapt-async 1\\): up to \\d+ swaps per round",
+   "STRATA_PROMPT_TAIL=1: skipped \\(--adapt-async 1\\)"
+  ],
+  "iq2-gdnchunk": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "iq2-custom": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata serve: adaptive tier asynchronous \\(--adapt-async 1\\): up to \\d+ swaps per round",
+   "STRATA_PROMPT_TAIL=1: skipped \\(--adapt-async 1\\)"
+  ],
+  "iq2-notsum": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (async arms: the 'adaptive tier asynchronous' line absent and '--adapt-async 1 is off (' present = the tier fell back to blocking: record the reason; the PROMPT_TAIL 'skipped' line is EXPECTED on async arms)",
+  "gdnchunk / custom arms have no start-up proof on gfx11: judge them by the prompt tok/s of long64k / long100k (about +3..5% expected) and the text hash against the reference; no change in prompt tok/s AND an identical text on every case = inert or no-gain",
+  "stack differs from the earlier stack row on the same build (1122 iq3s-stack / 1100 stack) by more than 8% on short or edit: the box state changed, judge nothing against old numbers",
+  "an async arm below its reference by more than 3% on short or edit (the tail round is lost by design and the tier may fight the CPU pool): record the 'asynchronous adaptive tier: N rounds ... ms per round' line and stop that arm family",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "iq2-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "iq2-async": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--adapt-async": "1"
+   }
+  },
+  "iq2-gdnchunk": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "iq2-custom": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--adapt-async": "1"
+   }
+  },
+  "iq2-notsum": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_TSUM": "0"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

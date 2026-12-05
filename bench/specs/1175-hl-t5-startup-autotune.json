@@ -1,0 +1,325 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "T5 of the hipBLASLt program (branch hipb-autotune = origin/hipb-all 387d2c99b + the startup autotune, built by stage hlatmake as build-hb-at-102 on ROCm 10.2; STRATA_HIPBLASLT_AUTOTUNE default OFF, exactness class E1). QUESTION: when the table is missing or wrong, does the startup autotune (the heuristic's top-16 candidates, gated against hipblasGemmEx and timed at engine start, margin 2%, budget 60 s, never on a request) recover the speed the table gives, and is it never worse than the heuristic by more than noise? FLOOR TO BEAT = the heuristic (measured: -14.5% at 64K and -17.4% at 100K against the retuned table on 10.2, hlscreen102d; the heuristic picks solution 981 for every shape, the tuned 96x96x32 solution wins every shape). Arms (all ROCm 10.2, STRATA_PF_GEMM=1, STRATA_HIPBLASLT_REPORT=1, STRATA_HIPBLASLT_VERBOSE=1): table = the retuned 73-row table (ceiling); heur = no table + HEURISTIC=1 (floor); at-notab = no table + AUTOTUNE=1 with an EMPTY cache folder (first start pays the timing: read 'seconds=' of the autotune summary line and the ready time); at-notab-cached = the same arm again with the cache file the previous arm wrote (second start must cost about nothing: cache_read=1, tuned=0); at-on-table = the good table + AUTOTUNE=1 (nothing rejected: must equal table and plan 0 or few shapes); mut-heur = the table with EVERY bf16 solution id mutated to an id the library does not have (stage prep: at_tables.py; rows rejected, HEURISTIC=1) and at-mut = the same table + AUTOTUNE=1 (rows rejected, then covered by the autotune). ACCEPTANCE (gate G5): at-notab and at-mut within 3% of table on long64k; at-notab / at-mut >= heur / mut-heur; startup cost <= budget + 10 s (autotune summary seconds=); second start (at-notab-cached) about 0; at-on-table equals table. READ: the autotune summary line per arm (tuned / kept_heuristic / cached / no_result / budget_cut / skipped_memory) and the per-shape lines 'STRATA_HIPBLASLT_AUTOTUNE: <shape> -> solution N (<tag>) <ms> vs heuristic#0 <ms> vs blas <ms>': a shape whose tag is kept_heuristic means no candidate of the top-16 beat solution 981 by 2% (the tuned 96x96x32 solution may not be in the heuristic's top-16: UNVERIFIED, then raise STRATA_HIPBLASLT_AUTOTUNE_N up to 64). The built-in seed list has T=32768 shapes with large N that need more than the 768 MiB scratch cap: they are skipped and named ('skipped'), not an error. ESTIMATE of cost (not measured): 8 starts x 1 case, about 4-6 min per start (T-2033 a102p: 34 min for 6 starts x 5 cases) + two autotune passes of at most 60 s + the cache reads = about 35-50 min. LOSSY-POSSIBLE: an autotuned solution can differ from the table's and from hipBLASEx in the last bit (E1): the token-forcing gate (guarded quality-gate stage) decides before any default. NOT RUN (PC session 2026-12-03).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "table": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "hipBLASLt table: file=[^ ]+ version=[0-9]+ rows=[0-9]+ applied=[0-9]+ rejected=0 "
+  ],
+  "heur": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_HIPBLASLT_HEURISTIC: no tuning table \\(",
+   "STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=\\d+ N=\\d+ K=\\d+ ldy=\\d+ -> solution \\d+"
+  ],
+  "at-notab": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_HIPBLASLT_AUTOTUNE: no tuning table \\(",
+   "STRATA_HIPBLASLT_AUTOTUNE: bf16 N=\\d+ K=\\d+ ldy=\\d+ T=\\d+ -> solution \\d+ \\(",
+   "STRATA_HIPBLASLT_AUTOTUNE: shapes planned=\\d+ tuned=\\d+ kept_heuristic=\\d+ cached=\\d+ no_result=\\d+ budget_cut=\\d+ skipped_memory=\\d+ pinned_hcd_exact=\\d+ rejected_rows=0 covered_rows=0 cache_read=0 cache_written=1"
+  ],
+  "at-notab-cached": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_HIPBLASLT_AUTOTUNE: no tuning table \\(",
+   "STRATA_HIPBLASLT_AUTOTUNE: cache file [^ ]+: [1-9][0-9]* rows",
+   "STRATA_HIPBLASLT_AUTOTUNE: shapes planned=\\d+ tuned=\\d+ kept_heuristic=\\d+ cached=\\d+ no_result=\\d+ budget_cut=\\d+ skipped_memory=\\d+ pinned_hcd_exact=\\d+ rejected_rows=0 covered_rows=0 cache_read=1"
+  ],
+  "at-on-table": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "hipBLASLt table: file=[^ ]+ version=[0-9]+ rows=[0-9]+ applied=[0-9]+ rejected=0 ",
+   "STRATA_HIPBLASLT_AUTOTUNE: shapes planned=\\d+ tuned=\\d+ kept_heuristic=\\d+ cached=\\d+ "
+  ],
+  "mut-heur": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "hipBLASLt table: file=[^ ]+ version=[0-9]+ rows=[0-9]+ applied=[0-9]+ rejected=[1-9]",
+   "STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=\\d+ N=\\d+ K=\\d+ ldy=\\d+ -> solution \\d+"
+  ],
+  "at-mut": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "hipBLASLt table: file=[^ ]+ version=[0-9]+ rows=[0-9]+ applied=[0-9]+ rejected=[1-9]",
+   "STRATA_HIPBLASLT_AUTOTUNE: bf16 N=\\d+ K=\\d+ ldy=\\d+ T=\\d+ -> solution \\d+ \\(",
+   "STRATA_HIPBLASLT_AUTOTUNE: shapes planned=\\d+ tuned=\\d+ kept_heuristic=\\d+ cached=\\d+ no_result=\\d+ budget_cut=\\d+ skipped_memory=\\d+ pinned_hcd_exact=\\d+ rejected_rows=[1-9]\\d* covered_rows=[1-9]"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "heur",
+   "case": "long64k",
+   "lo": -22.0,
+   "hi": -8.0,
+   "why": "MEASURED on this card (hlscreen102d, 10.2): heuristic-only 2177 vs table 2547 prefill tok/s at 64K = -14.5%"
+  },
+  {
+   "arm": "at-notab",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "DERIVED not measured (gate G5): if the tuned 96x96x32 solution is among the heuristic's top-16 the timed pick equals the table's choice; if it is not, the arm stays at the heuristic (-14.5%) and the per-shape lines say kept_heuristic"
+  },
+  {
+   "arm": "at-notab-cached",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "same solutions as at-notab, read from the cache file; the start is the only difference"
+  },
+  {
+   "arm": "at-on-table",
+   "case": "long64k",
+   "lo": -2.0,
+   "hi": 2.0,
+   "why": "nothing rejected: the table rows win, the autotune plans no shape (or only seeds of families the table does not serve)"
+  },
+  {
+   "arm": "mut-heur",
+   "case": "long64k",
+   "lo": -22.0,
+   "hi": -8.0,
+   "why": "every bf16 row rejected, the heuristic serves the bf16 shapes as in heur (the f16 shapes stay on the table or on our dense kernel with STRATA_PF_GEMM=1)"
+  },
+  {
+   "arm": "at-mut",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "DERIVED not measured (gate G5): the rejected rows are covered by the autotune"
+  }
+ ],
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (at-notab without the 'STRATA_HIPBLASLT_AUTOTUNE: no tuning table' line = the switch was not read or the engine is not the hipb-autotune build)",
+  "at-notab or at-mut slower than heur / mut-heur by more than the drift (3%): the hard guard failed: stop, keep the per-shape lines, do not promote",
+  "the autotune summary seconds= above budget_s + 10: the budget is not respected: stop and read the per-shape lines",
+  "at-notab-cached shows tuned > 0 or cache_read=0: the cache key / file was not reused: stop",
+  "more than two slow-regime redos in a row (cold 32K prefill under 1780 on the stack controls): stop and read the box"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "table": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "heur": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/none/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "at-notab": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/none/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_AUTOTUNE": "1",
+    "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S": "60",
+    "STRATA_HIPBLASLT_AUTOTUNE_CACHE": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/cache-notab"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "at-notab-cached": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/none/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_AUTOTUNE": "1",
+    "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S": "60",
+    "STRATA_HIPBLASLT_AUTOTUNE_CACHE": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/cache-notab"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "at-on-table": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_AUTOTUNE": "1",
+    "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S": "60",
+    "STRATA_HIPBLASLT_AUTOTUNE_CACHE": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/cache-ontab"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "mut-heur": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/mut/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "at-mut": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/mut/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_AUTOTUNE": "1",
+    "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S": "60",
+    "STRATA_HIPBLASLT_AUTOTUNE_CACHE": "/home/dan/clone-of-d/pancake-box/leads-test/tune-at/cache-mut"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

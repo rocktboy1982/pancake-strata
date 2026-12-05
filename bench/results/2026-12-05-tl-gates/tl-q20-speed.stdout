@@ -1,0 +1,32 @@
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:22:57 prev_run_s=NA gap_s=NA rd_sect=92859713124 wr_sect=2018293480 io_ticks_ms=64625217 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=163680 mlocked_kb=0 memavail_kb=61440180 nvme_temp_c=62 compact_stall_d=NA
+STARTLOAD 2026-12-05T09:23:40 loaded 31.64 GiB at 1.14 GiB/s rate=1.14
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 31.3 s (1.12 GiB/s; stopped; waited 9.6 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 126.8 edit 151.7 longdec64k 91.8/2064p 65197t  foreign CPU 3% [('kcompactd0', 2), ('kworker/0:0-events', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 1)]  gpu 2444/1124 MHz 70C 238W gtt 41M cpu 2612MHz 58C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:24:36 prev_run_s=94 gap_s=99 rd_sect=92941916132 wr_sect=2018296640 io_ticks_ms=64656828 d_rd_sect=82203008 d_wr_sect=3160 d_io_ticks_ms=31611 cached_kb=20026964 mlocked_kb=0 memavail_kb=61312684 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T09:25:21 loaded 31.64 GiB at 1.09 GiB/s rate=1.09
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.83 32.2 s (1.08 GiB/s; stopped; waited 8.8 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ref                  short 127.1 edit 154.3 longdec64k 93.6/2067p 65197t  foreign CPU 3% [('sh', 3), ('dbus-daemon', 1), ('kworker/u133:12-KFD IH', 1)]  gpu 2444/1160 MHz 72C 234W gtt 41M cpu 2628MHz 60C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:26:17 prev_run_s=96 gap_s=101 rd_sect=93023928644 wr_sect=2018297368 io_ticks_ms=64689358 d_rd_sect=82012512 d_wr_sect=728 d_io_ticks_ms=32530 cached_kb=21807412 mlocked_kb=0 memavail_kb=61391688 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-05T09:27:02 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.88 31.9 s (1.09 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ecap                 short 127.5 edit 194.4 longdec64k 95.0/2070p 65197t  foreign CPU 2% [('sh', 4), ('kworker/u128:0-dm_vblank_control_workqueue', 1), ('ksoftirqd/18', 0)]  gpu 2388/1072 MHz 72C 235W gtt 41M cpu 2654MHz 61C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:27:58 prev_run_s=96 gap_s=101 rd_sect=93105913204 wr_sect=2018298240 io_ticks_ms=64722067 d_rd_sect=81984560 d_wr_sect=872 d_io_ticks_ms=32709 cached_kb=21826748 mlocked_kb=0 memavail_kb=61390052 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-05T09:28:43 loaded 31.64 GiB at 1.10 GiB/s rate=1.10
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 31.9 s (1.09 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ecap1                short 126.4 edit 170.5 longdec64k 96.6/2067p 65197t  foreign CPU 3% [('snapd', 4), ('sh', 4), ('ksoftirqd/23', 0)]  gpu 2415/1160 MHz 72C 238W gtt 41M cpu 2744MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:29:39 prev_run_s=96 gap_s=101 rd_sect=93187811980 wr_sect=2018299576 io_ticks_ms=64754619 d_rd_sect=81898776 d_wr_sect=1336 d_io_ticks_ms=32552 cached_kb=21818280 mlocked_kb=0 memavail_kb=61390028 nvme_temp_c=58 compact_stall_d=0

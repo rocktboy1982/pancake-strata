@@ -1,0 +1,199 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "REPEAT of the ROCm 10.2 arms of spec 1170: the first run loaded the 10.0 libraries (runtime=100401): run with LD_LIBRARY_PATH=core-10.2 (env-hl102.sh). T1 of the hipBLASLt program (PLAN-hipblaslt-program.md, owner order 2026-12-03, priority 0 after iq3async2). QUESTION: what is the table worth against the library's OWN choice, end to end, with the production flags (STRATA_PF_GEMM=1: f16 projections on our dense kernel, only the bf16 shapes reach hipBLASLt, T-2010: 6.6% of the cold 64K read)? Three ways to serve a bf16 prompt GEMM: TABLE (tuned solution id), HEURISTIC (library first answer: on 10.2 solution 981, MT32x32x64, measured 1.7-9.1x slower than the best candidate in all 73 tuner cases, geomean 4.3x, T-2032 tune.log) and FALLBACK (hipblasGemmEx / rocBLAS Tensile, measured 5.1x geomean slower than the best candidate, T-2032). Arms: a100-* = ROCm 10.0 + hipBLASLt 1.4.1 (key 100401), a102-* = ROCm 10.2 + hipBLASLt 1.5.0 (key 100500, our retuned 73-row table from stage tune102p); -table = the table, -fallback = a nonexistent table path + STRATA_HIPBLASLT_WARN_MISSING=1 (engine says 'no tuning table in use', prompt GEMMs on hipBLASEx), -heur = nonexistent table + STRATA_HIPBLASLT_HEURISTIC=1 (dev switch T-1770: the library heuristic's first answer for every GEMM); -late = drift arms. EVERY arm sets STRATA_PF_GEMM=1 explicitly and STRATA_HIPBLASLT_VERBOSE=1 (engine prints 'Lt fallback; no calibration for ...' lines and, at clean exit, 'hipBLASLt summary launches= fallbacks= unique_fallback_shapes=': the FALLBACK CENSUS of the table arms: a table arm with fallbacks > 0 names the shape the table misses). BUILD: the policy switches (HEURISTIC, WARN_MISSING, TABLE_STRICT, WARMUP) exist on origin/dev only: origin/positives (83e33689e) and the box's p24wt / build-p24 do NOT have them (0 matches in gemm.cu; spec 1110 note). The arms therefore use build-d24 (v0.2.24 + dev flags, 10.0) and build-d24-102 (same tree on ROCm 10.2, stage hl102make); stage hlprobe refuses to start when a binary lacks the switch strings. ESTIMATE of cost (not measured): 9 starts x 3 cases, about 4-6 min per start (T-2033 a102p: 34 min for 6 starts x 5 cases; T-2034 a1111: 20 min for 5 starts x 2 cases) = 40-55 min. Judge cold prefill tok/s of long64k / long100k, fast-regime rows only (cold 64K >= 2000 except the fallback and heuristic arms which may truly be lower: screenp floor 1000). Read: table vs heuristic vs fallback on each toolchain; a102-table vs a100-table = toolchain; the *-late drift arms bracket the first table arms. LOSSY-POSSIBLE: a table / heuristic arm differs in the last bit from hipBLASEx (token-forcing gate = stage hlqg). NOT RUN (PC session 2026-12-03).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "long64k",
+  "long100k",
+  "short"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "a102-table": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "a102-fallback": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use"
+  ],
+  "a102-heur": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_HIPBLASLT_HEURISTIC: no tuning table \\(",
+   "STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=\\d+ N=\\d+ K=\\d+ ldy=\\d+ -> solution \\d+"
+  ],
+  "a102-table-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "a102-fallback",
+   "case": "long64k",
+   "lo": -30.0,
+   "hi": -18.0,
+   "why": "T-2033: no table 1950 vs retuned 2573 (-24%); fallback is 5.1x slower than best on a 6.6% share"
+  },
+  {
+   "arm": "a102-heur",
+   "case": "long64k",
+   "lo": -24.0,
+   "hi": -8.0,
+   "why": "DERIVED not measured: 6.6% share x (4.3 - 1) = +22% time = -18% tok/s if the first heuristic answer (solution 981) serves the bf16 shapes; T-2002 (unverified, raw not archived) says 10.0 heuristic 2173 vs tuned 2548-2650 = -15..-18%"
+  },
+  {
+   "arm": "a102-table",
+   "case": "long64k",
+   "lo": -2.0,
+   "hi": 3.0,
+   "why": "same table as T-2033 rocm102-tuned (2573 vs rocm100 2544)"
+  },
+  {
+   "arm": "a100-fallback",
+   "case": "long64k",
+   "lo": -30.0,
+   "hi": -18.0,
+   "why": "T-2002: 10.0 hipBLASEx 1950 vs tuned 2548-2650"
+  }
+ ],
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (a -heur arm without the 'HEURISTIC: dtype=bf16 ... -> solution N' line = the table loaded after all or the binary lacks the switch: stage hlprobe)",
+  "a -table arm that prints 'Lt fallback' lines or 'fallbacks=' > 0 in the summary: record the shapes (census) and do not rank that arm as a pure table arm",
+  "a102-table below a100-table by more than 5% on long64k AND a102-table-late below by the same: the 10.2 build is slower here (read the profile, not the table)",
+  "more than two slow-regime redos in a row (cold 32K prefill under 1780 on the stack controls): stop and read the box"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "a102-table": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "a102-fallback": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "a102-heur": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "<REPO>/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "a102-table-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24-102/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_WARN_MISSING": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

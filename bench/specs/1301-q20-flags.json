@@ -1,0 +1,247 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "UPSTREAM-FLAG SCREEN on the Q2_0 pack (phase P2 of q20-plan.md; the Q2_0 twin of spec 1161 (IQ2_XS, same arena regime) and 1160 (IQ3_S); origin: Niko1221/Strata #7729 / #5459 (harich-harich, RX 7900 XT, --adapt-async 1 + STRATA_GDN_CHUNKED=1: prompt +3% 4K / +5% 16K-128K, decode +3..7%)). Build: build-p24, every arm the same exe. REFERENCE = q20-stack = the tuned stack WITH the lossy ECAP gate (as 1161's iq2-stack): the flags are judged against it; if the P4 gates reject ECAP on Q2_0, the exact stack (spec 1300 q20-exact) is the production reference and a flag that wins here needs one re-check on it. WHAT EACH FLAG IS (engine source, as written in 1161): --adapt-async 1 = the adaptive tier's round on a job thread (default off on HIP); it makes STRATA_PROMPT_TAIL skip and turns STRATA_ADAPT_OVERLAP off, so async arms run WITHOUT the prompt-tail round by design; STRATA_GDN_CHUNKED=1 = chunked WMMA gated-delta-net recurrence for prompt chunks >= 64 tokens on gfx11 (FP16 operands, FP32 accumulate: NOT bit-exact, quality gate before any adoption); no start-up line on gfx11: proof by effect only (prompt tok/s of long64k / long100k and a changed text hash); the GDN layers are the same model so the Q2_0 pack should see the same prompt effect as IQ2_XS / IQ3_S (EXPECTATION: the dense projections of the Q2_0 pack are mostly Q3_K, the GDN scan does not depend on the expert quant); STRATA_TSUM=1 is already a gfx11 default in this build, so the notsum arm (STRATA_TSUM=0) is the control; q20-overlap = stack + STRATA_ADAPT_OVERLAP=1 (valid in arena mode only: the IQ3_S winner recipe; on IQ2_XS T-1875 measured only +3.1% cold edit, +1.1% warm edit, +0.5% 32K decode with exactness unproven: the Q2_0 row decides whether it is worth the opt-in; judge vs q20-stack; async and overlap exclude each other). ARMS: q20-stack, q20-async, q20-gdnchunk, q20-custom (async + gdnchunk), q20-overlap, q20-notsum (+ the harness base-late = a second q20-stack). EXACTNESS: async = placement/timing only; gdnchunk = lossy class; overlap = placement/timing, exactness not proven (T-1875). Same pack args / spill cap / profile as spec 1300; same preconditions (the Q2_0 shard must be a real file on the nvme, stage q20ret). COST (estimate, ~4.5 min per arm run as ordered): 7 starts + base-late = 8 x 4.5 = ~36 min (1161's note: 6 starts + base-late about 55 min at 8-9 min per start, so ~60-70 min is the upper bound here). Droppable if the box is behind: notsum, then overlap. NOT RUN (PC session 2026-12-03).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k",
+  "long100k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "q20-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "q20-async": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata serve: adaptive tier asynchronous \\(--adapt-async 1\\): up to \\d+ swaps per round",
+   "STRATA_PROMPT_TAIL=1: skipped \\(--adapt-async 1\\)"
+  ],
+  "q20-gdnchunk": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "q20-custom": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata serve: adaptive tier asynchronous \\(--adapt-async 1\\): up to \\d+ swaps per round",
+   "STRATA_PROMPT_TAIL=1: skipped \\(--adapt-async 1\\)"
+  ],
+  "q20-overlap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "adaptive overlap \\(STRATA_ADAPT_OVERLAP=0 turns it off\\)"
+  ],
+  "q20-notsum": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (async arms: the 'adaptive tier asynchronous' line absent and '--adapt-async 1 is off (' present = the tier fell back to blocking: record the reason; the PROMPT_TAIL 'skipped' line is EXPECTED on async arms)",
+  "gdnchunk / custom arms have no start-up proof on gfx11: judge them by the prompt tok/s of long64k / long100k (about +3..5% expected on IQ2_XS / IQ3_S by the issue) and the text hash against the reference; no change in prompt tok/s AND an identical text on every case = inert or no-gain",
+  "q20-stack differs from the q20-ecap row of spec 1300 (same build) by more than 8% on short or edit: the box state changed, judge nothing against the 1300 numbers",
+  "an async arm below its reference by more than 3% on short or edit (the tail round is lost by design and the tier may fight the CPU pool): record the 'asynchronous adaptive tier: N rounds ... ms per round' line and stop that arm family",
+  "'resident RAM mode' in any engine log: the arena did not engage, the arm is another regime",
+  "more than two slow-regime redos in a row: stop the stage and read the box (use the cold-32K floor of the Q2_0 controls of spec 1300 once known)",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-async": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--adapt-async": "1"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-gdnchunk": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-custom": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--adapt-async": "1"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-overlap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-notsum": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_TSUM": "0"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

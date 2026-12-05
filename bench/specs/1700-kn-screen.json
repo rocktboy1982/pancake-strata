@@ -1,0 +1,180 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long64k"
+ ],
+ "note": "KERNELS SCREEN (spec 1700, branch tx-k-box = tx-k-r15 + tx-k-r12, NOT RUN): two EXACT kernel switches on the IQ2_XS stack of spec 1600, ONE binary build-kn for every arm. t192 / t256 = STRATA_NH_TILE (R15: native_h11p prompt expert kernel takes 3 / 4 tiles of 64 tokens an item; STRATA_PF_F16=2 is the gfx1100 default; IQ2_XS and IQ2_S gate/up do not fit 256 and keep 192, so t256 differs from t192 only in the other formats of the pack: the engine log line says which) read on long64k prompt tok/s: ESTIMATE +0.7..1.6% end to end (kernel 23.4% of a cold 64K read x 3-7%), i.e. BELOW the noise of one run: only two clean runs in one direction count. rq = STRATA_RDNA_Q6K=1 alone (the RDNA dense GEMVs: UNVERIFIED whether the box default already has them on: the arm is the control for rq-unr8 / rq-unr4), rq-unr8 / rq-unr4 = STRATA_RDNA_UNR=8 / 4 on top (R12: unroll of the K loop, bit-exact by construction) read on short / edit decode tok/s: ESTIMATE +0..1.5% (dense MMVQ 17.4% of kernel time, T-2061, x 5-8%), also below the noise of one run. Arms: warmup (not scored), ref, t192, t256, rq, rq-unr8, rq-unr4, ref-late (null test ref vs ref-late: > 5% = order effect). The microbench of the stage (rdna_unr_parity --time, no engine) decides first whether the unr arms are worth running: kn_run.sh drops them when no count is 3% faster on any dense shape.",
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-warmup.log"
+   }
+  },
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-ref.log"
+   }
+  },
+  "t192": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_NH_TILE": "192"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-t192.log"
+   }
+  },
+  "t256": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_NH_TILE": "256"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-t256.log"
+   }
+  },
+  "rq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-rq.log"
+   }
+  },
+  "rq-unr8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1",
+    "STRATA_RDNA_UNR": "8"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-rq-unr8.log"
+   }
+  },
+  "rq-unr4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1",
+    "STRATA_RDNA_UNR": "4"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-rq-unr4.log"
+   }
+  },
+  "ref-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn-logs/1700-ref-late.log"
+   }
+  }
+ },
+ "proof": {
+  "t192": [
+   "native_h11p tile group of 192 tokens on \\(STRATA_NH_TILE=192\\)"
+  ],
+  "t256": [
+   "native_h11p tile group of 256 tokens on \\(STRATA_NH_TILE=256\\)"
+  ],
+  "rq-unr8": [
+   "RDNA dense GEMV unroll 8 on \\(STRATA_RDNA_UNR=8, up to 8 columns\\)"
+  ],
+  "rq-unr4": [
+   "RDNA dense GEMV unroll 4 on \\(STRATA_RDNA_UNR=4, up to 8 columns\\)"
+  ]
+ }
+}
