@@ -33,6 +33,18 @@ inline Rsrc make_rsrc(uint64_t base, uint32_t bytes, uint32_t word3 = kGfx11Word
 /// the cache-policy operand (aux): glc = 1, slc = 2, dlc = 4 on gfx10 / gfx11; slc marks a streamed (read once) line
 constexpr int kAuxNone = 0, kAuxGlc = 1, kAuxSlc = 2, kAuxDlc = 4;
 
+/// Sub-dword reads for STRATA_HIP_RAW_BUFFER_WEIGHTS (rdna_mmvq.cu `WRd`): a byte or an even 16-bit field at byte offset `off` of a block is read as the dword
+/// at `off & ~3` and shifted (little endian): the dword starts at or before the field and ends at most 3 bytes after it, and the field lies inside it.
+/// Host testable (raw_buffer_test); the device code calls the same two functions.
+#if defined(__HIPCC__)
+#define STRATA_RB_HD __host__ __device__
+#else
+#define STRATA_RB_HD
+#endif
+STRATA_RB_HD constexpr int rb_dword_off(int off) { return off & ~3; }
+STRATA_RB_HD constexpr uint32_t rb_byte_of(uint32_t dw, int off) { return (dw >> (8 * (off & 3))) & 0xffu; }
+STRATA_RB_HD constexpr uint32_t rb_u16_of(uint32_t dw, int off) { return (dw >> (8 * (off & 2))) & 0xffffu; }
+
 #if defined(__HIPCC__)
 typedef int rb_v2i __attribute__((ext_vector_type(2)));
 typedef int rb_v4i __attribute__((ext_vector_type(4)));

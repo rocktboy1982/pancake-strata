@@ -10,6 +10,7 @@
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/rdna_q3k_decode.hpp"
 #include "strata/kernels/rdna_unr.hpp"
+#include "strata/kernels/raw_buffer.hpp"
 #define GGML_COMMON_DECL_CUDA
 #define GGML_COMMON_IMPL_CUDA
 #include "strata/quant/strata-quant-common.h"
@@ -32,6 +33,7 @@
 namespace strata::kernels {
 
 bool rdna_q6k_enabled();
+void rdna_rawbuf_test_override(int mode);
 bool rdna_q3k_enabled();
 bool rdna_q3k_fuse_enabled();
 void rdna_q3k_set_config(int mode, int repack, int hoist, int fuse);
@@ -95,7 +97,56 @@ __device__ __forceinline__ int dot2(int w0, int w1, const int* q, int acc) {
     return dot4_s8(w1, q[1], acc);
 }
 
-template <int NC, int UNR = rdna_unr_default(14, NC)>   // (14 = Q6_K; the table is rdna_unr.hpp, STRATA_RDNA_UNR)
+// STRATA_HIP_RAW_BUFFER_WEIGHTS (LEADS.md Part L L11, default off, exact): the weight reads of the Q6_K / K-quant kernels through a buffer resource
+// descriptor (buffer_load_b32: a 32-bit byte offset from the row's base, no 64-bit address per load, the hardware bounds check) instead of a
+// global pointer.  RB = 0: the pointer path, the expressions of the kernels before this change (the instance's code is unchanged); RB = 1: raw
+// buffer loads, cache policy none; RB = 2: the same with slc (streaming: the line is not kept for reuse).  The descriptor is the ROW's: base = the row's
+// first byte, size = the row's bytes + 4, so an offset is always below 2^32 whatever the matrix size, and the bytes read are exactly the bytes the
+// pointer path reads (a sub-dword read takes the dword that holds it and shifts; the +4 keeps that dword inside the descriptor).  A block's start rides
+// in the instruction's scalar soffset (a loop-uniform value), the lane's place in the block in voffset, so the per-load 64-bit address adds of the
+// pointer path are gone.  The
+// descriptor words are wave-uniform (a wave is one row): readfirstlane makes them scalar so the load needs no waterfall loop.  Word 3 is the gfx11
+// value (rawbuf::kGfx11Word3, unverified until the box parity run): a wrong word shows as zeros in rdna_rawbuf_parity.
+template <int RB>
+struct WRd {
+    rawbuf::rb_rsrc_t r;
+    __device__ __forceinline__ WRd(const uint8_t* row, int row_bytes) {
+        if constexpr (RB != 0) {
+            const uint64_t a = (uint64_t) row;
+            const int lo = __builtin_amdgcn_readfirstlane((int) (uint32_t) (a & 0xffffffffu));
+            const int hi = __builtin_amdgcn_readfirstlane((int) (uint32_t) ((a >> 32) & 0xffffu));
+            r = rawbuf::rb_rsrc_t{lo, hi, __builtin_amdgcn_readfirstlane(row_bytes), (int) rawbuf::kGfx11Word3};
+        }
+    }
+    // the dword at byte (soff + voff) of the row: soff = the block's start (wave-uniform loop value, the instruction's SGPR offset), voff = the lane's
+    // offset inside the block (a constant or a loop-invariant VGPR); any alignment the unaligned-access mode allows (the pointer path's ld32u has the same)
+    __device__ __forceinline__ uint32_t dw(int soff, int voff) const {
+        return (uint32_t) rawbuf::strata_rb_load_i32(r, voff, __builtin_amdgcn_readfirstlane(soff), RB == 2 ? rawbuf::kAuxSlc : rawbuf::kAuxNone);
+    }
+    __device__ __forceinline__ uint32_t u32(const uint8_t* b, int sbo, int off) const {
+        if constexpr (RB == 0) return ld32u(b + off);
+        else return dw(sbo, off);
+    }
+    // u8 returns int and u16 uint16_t: the types the pointer path's expressions had (b[i] promotes to int), so the RB = 0 instance compiles to the same code
+    __device__ __forceinline__ int u8(const uint8_t* b, int sbo, int off) const {
+        if constexpr (RB == 0) return b[off];
+        else return (int) rawbuf::rb_byte_of(dw(sbo, rawbuf::rb_dword_off(off)), off);
+    }
+    __device__ __forceinline__ uint16_t u16(const uint8_t* b, int sbo, int off) const {   // off even
+        if constexpr (RB == 0) return *reinterpret_cast<const uint16_t*>(b + off);
+        else return (uint16_t) rawbuf::rb_u16_of(dw(sbo, rawbuf::rb_dword_off(off)), off);
+    }
+    __device__ __forceinline__ __half h16(const uint8_t* b, int sbo, int off) const {
+        if constexpr (RB == 0) return *reinterpret_cast<const __half*>(b + off);
+        else { const unsigned short v = (unsigned short) u16(b, sbo, off); return *reinterpret_cast<const __half*>(&v); }
+    }
+    __device__ __forceinline__ half2 h2(const uint8_t* b, int sbo, int off) const {   // off a multiple of 2; a dword read
+        if constexpr (RB == 0) return *reinterpret_cast<const half2*>(b + off);
+        else { const uint32_t v = dw(sbo, off); return *reinterpret_cast<const half2*>(&v); }
+    }
+};
+
+template <int NC, int UNR = rdna_unr_default(14, NC), int RB = 0>   // (14 = Q6_K; the table is rdna_unr.hpp, STRATA_RDNA_UNR; RB = STRATA_HIP_RAW_BUFFER_WEIGHTS)
 __global__ void __launch_bounds__(256) rdna_q6k_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                        float* __restrict__ y, int n_in, int n_out,
                                                        const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -119,13 +170,15 @@ __global__ void __launch_bounds__(256) rdna_q6k_kernel(const uint8_t* __restrict
 #pragma unroll
     for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
     const uint8_t* wr = w + (size_t) row * nsb * BB_Q6K;
+    const WRd<RB> wd(wr, nsb * BB_Q6K + 4);
 #pragma unroll UNR
     for (int sb = 0; sb < nsb; ++sb) {
         const uint8_t* b = wr + (size_t) sb * BB_Q6K;
-        const uint32_t l0 = ld32u(b + ql_off), l1 = ld32u(b + ql_off + 4);
-        const uint32_t h0 = ld32u(b + qh_off), h1 = ld32u(b + qh_off + 4);
-        const int sc = (int) (int8_t) b[sc_off];
-        const float d = __half2float(*reinterpret_cast<const __half*>(b + 208));
+        const int sbo = sb * BB_Q6K;
+        const uint32_t l0 = wd.u32(b, sbo, ql_off), l1 = wd.u32(b, sbo, ql_off + 4);
+        const uint32_t h0 = wd.u32(b, sbo, qh_off), h1 = wd.u32(b, sbo, qh_off + 4);
+        const int sc = (int) (int8_t) wd.u8(b, sbo, sc_off);
+        const float d = __half2float(wd.h16(b, sbo, 208));
         const uint32_t lo0 = (l0 >> ns) & 0x0f0f0f0fu, lo1 = (l1 >> ns) & 0x0f0f0f0fu;
         const uint32_t hi0 = ((h0 >> hs) & 0x03030303u) << 4, hi1 = ((h1 >> hs) & 0x03030303u) << 4;
         const int w0 = (int) ((((lo0 | hi0) | 0x80808080u) - 0x20202020u) ^ 0x80808080u);
@@ -175,7 +228,7 @@ template <> struct KFmt<23> { static constexpr int B = 136; };
 template <> struct KFmt<21> { static constexpr int B = 110; };
 template <> struct KFmt<11> { static constexpr int B = 110; };
 
-template <int FMT, int NC, int UNR = rdna_unr_default(FMT, NC)>
+template <int FMT, int NC, int UNR = rdna_unr_default(FMT, NC), int RB = 0>   // RB = STRATA_HIP_RAW_BUFFER_WEIGHTS (never with FMT 11)
 __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                       float* __restrict__ y, int n_in, int n_out,
                                                       const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -200,22 +253,36 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
 #pragma unroll
     for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
     const uint8_t* wr = w + (size_t) row * nsb * BB_;
+    const WRd<RB> wd(wr, nsb * BB_ + 4);
 #pragma unroll UNR
     for (int sb = 0; sb < nsb; ++sb) {
         const uint8_t* b = wr + (size_t) sb * BB_;
+        const int sbo = sb * BB_;
         int w0, w1;
         float f1, f2 = 0.0f;
         if constexpr (FMT == 21) {
             const int l = lane & 3;
-            const uint8_t* qs = b + 2 + 8 * j + 2 * l;
-            const int qh = b[66 + j];
-            const uint32_t sg = b[74 + 4 * j + l];
-            const uint32_t g1 = s_grid[qs[0] | ((qh << (8 - 2 * l)) & 0x100)];
-            const uint32_t g2 = s_grid[qs[1] | ((qh << (7 - 2 * l)) & 0x100)];
-            w0 = neg_by_signbits4(g1, sg & 0x0Fu);
-            w1 = neg_by_signbits4(g2, (sg >> 4) & 0x0Fu);
-            const int sc = (b[106 + j / 2] >> (4 * (j & 1))) & 0x0f;
-            f1 = __half2float(*reinterpret_cast<const __half*>(b)) * (float) (1 + 2 * sc);
+            if constexpr (RB == 0) {   // the pointer path, verbatim (the instance's code is unchanged)
+                const uint8_t* qs = b + 2 + 8 * j + 2 * l;
+                const int qh = b[66 + j];
+                const uint32_t sg = b[74 + 4 * j + l];
+                const uint32_t g1 = s_grid[qs[0] | ((qh << (8 - 2 * l)) & 0x100)];
+                const uint32_t g2 = s_grid[qs[1] | ((qh << (7 - 2 * l)) & 0x100)];
+                w0 = neg_by_signbits4(g1, sg & 0x0Fu);
+                w1 = neg_by_signbits4(g2, (sg >> 4) & 0x0Fu);
+                const int sc = (b[106 + j / 2] >> (4 * (j & 1))) & 0x0f;
+                f1 = __half2float(*reinterpret_cast<const __half*>(b)) * (float) (1 + 2 * sc);
+            } else {
+                const int qo = 2 + 8 * j + 2 * l;
+                const int qh = wd.u8(b, sbo, 66 + j);
+                const uint32_t sg = wd.u8(b, sbo, 74 + 4 * j + l);
+                const uint32_t g1 = s_grid[wd.u8(b, sbo, qo) | ((qh << (8 - 2 * l)) & 0x100)];
+                const uint32_t g2 = s_grid[wd.u8(b, sbo, qo + 1) | ((qh << (7 - 2 * l)) & 0x100)];
+                w0 = neg_by_signbits4(g1, sg & 0x0Fu);
+                w1 = neg_by_signbits4(g2, (sg >> 4) & 0x0Fu);
+                const int sc = (wd.u8(b, sbo, 106 + j / 2) >> (4 * (j & 1))) & 0x0f;
+                f1 = __half2float(wd.h16(b, sbo, 0)) * (float) (1 + 2 * sc);
+            }
         } else if constexpr (FMT == 11) {
             // Q3_K (STRATA_RDNA_Q3K=1): group j of the super-block, lane's eight values l0..l0+7; byte loads in 16-bit pieces (110-byte stride)
             const uint8_t* qp = b + 32 + 32 * (j >> 2) + l0;
@@ -225,22 +292,31 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
             f1 = __half2float(*reinterpret_cast<const __half*>(b + 108)) * (float) strata::kernels::rq3k_scale(b + 96, 2 * j + (l0 >> 4));
         } else if constexpr (FMT == 23) {
             const int hl = l0 >= 16 ? 4 : 0;
-            const uint32_t q0 = ld32u(b + 8 + 16 * j + (l0 & 15)), q1 = ld32u(b + 8 + 16 * j + (l0 & 15) + 4);
-            w0 = (int) iq4_lut4((q0 >> hl) & 0x0f0f0f0fu);
-            w1 = (int) iq4_lut4((q1 >> hl) & 0x0f0f0f0fu);
-            const uint16_t sh = *reinterpret_cast<const uint16_t*>(b + 2);
-            const int ls = ((b[4 + j / 2] >> (4 * (j & 1))) & 0xf) | (((sh >> (2 * j)) & 3) << 4);
-            f1 = __half2float(*reinterpret_cast<const __half*>(b)) * (float) (ls - 32);
+            if constexpr (RB == 0) {   // the pointer path, verbatim (the instance's code is unchanged)
+                const uint32_t q0 = ld32u(b + 8 + 16 * j + (l0 & 15)), q1 = ld32u(b + 8 + 16 * j + (l0 & 15) + 4);
+                w0 = (int) iq4_lut4((q0 >> hl) & 0x0f0f0f0fu);
+                w1 = (int) iq4_lut4((q1 >> hl) & 0x0f0f0f0fu);
+                const uint16_t sh = *reinterpret_cast<const uint16_t*>(b + 2);
+                const int ls = ((b[4 + j / 2] >> (4 * (j & 1))) & 0xf) | (((sh >> (2 * j)) & 3) << 4);
+                f1 = __half2float(*reinterpret_cast<const __half*>(b)) * (float) (ls - 32);
+            } else {
+                const uint32_t q0 = wd.u32(b, sbo, 8 + 16 * j + (l0 & 15)), q1 = wd.u32(b, sbo, 8 + 16 * j + (l0 & 15) + 4);
+                w0 = (int) iq4_lut4((q0 >> hl) & 0x0f0f0f0fu);
+                w1 = (int) iq4_lut4((q1 >> hl) & 0x0f0f0f0fu);
+                const uint16_t sh = wd.u16(b, sbo, 2);
+                const int ls = ((wd.u8(b, sbo, 4 + j / 2) >> (4 * (j & 1))) & 0xf) | (((sh >> (2 * j)) & 3) << 4);
+                f1 = __half2float(wd.h16(b, sbo, 0)) * (float) (ls - 32);
+            }
         } else {
             const int qo = (FMT == 12 ? 16 : 48) + (j >> 1) * 32 + l0, ns = 4 * (j & 1);
-            uint32_t v0 = (ld32u(b + qo) >> ns) & 0x0f0f0f0fu, v1 = (ld32u(b + qo + 4) >> ns) & 0x0f0f0f0fu;
+            uint32_t v0 = (wd.u32(b, sbo, qo) >> ns) & 0x0f0f0f0fu, v1 = (wd.u32(b, sbo, qo + 4) >> ns) & 0x0f0f0f0fu;
             if constexpr (FMT == 13) {
-                v0 |= ((ld32u(b + 16 + l0) >> j) & 0x01010101u) << 4;
-                v1 |= ((ld32u(b + 16 + l0 + 4) >> j) & 0x01010101u) << 4;
+                v0 |= ((wd.u32(b, sbo, 16 + l0) >> j) & 0x01010101u) << 4;
+                v1 |= ((wd.u32(b, sbo, 16 + l0 + 4) >> j) & 0x01010101u) << 4;
             }
             w0 = (int) v0;
             w1 = (int) v1;
-            const uint32_t s0 = ld32u(b + 4), s1 = ld32u(b + 8), s2 = ld32u(b + 12);
+            const uint32_t s0 = wd.u32(b, sbo, 4), s1 = wd.u32(b, sbo, 8), s2 = wd.u32(b, sbo, 12);
             auto sb8 = [&](int k) -> int {
                 const uint32_t wd = k < 4 ? s0 : (k < 8 ? s1 : s2);
                 return (int) ((wd >> (8 * (k & 3))) & 0xffu);
@@ -248,7 +324,7 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
             int sc, m;
             if (j < 4) { sc = sb8(j) & 63; m = sb8(j + 4) & 63; }
             else { sc = (sb8(j + 4) & 0xF) | ((sb8(j - 4) >> 6) << 4); m = (sb8(j + 4) >> 4) | ((sb8(j) >> 6) << 4); }
-            const float2 dm = __half22float2(*reinterpret_cast<const half2*>(b));
+            const float2 dm = __half22float2(wd.h2(b, sbo, 0));
             f1 = dm.x * (float) sc;
             f2 = dm.y * (float) m;
         }
@@ -301,9 +377,43 @@ inline int rdna_unr_override() {
     return v;
 }
 
+// STRATA_HIP_RAW_BUFFER_WEIGHTS (rdna_rawbuf_mode(): 0 off, 1 buffer loads, 2 buffer loads + slc): up to 8 columns, the tree's unroll counts only
+// (an STRATA_RDNA_UNR override or a wider slice runs the pointer kernels), never Q3_K (type 11 has its own kernels).
+std::atomic<int> g_rb_test{-1};
+inline int rdna_rawbuf_mode() {
+    const int t = g_rb_test.load(std::memory_order_relaxed);
+    if (t >= 0) return t <= 2 ? t : 0;
+    static const int v = [] {
+        const char* e = std::getenv("STRATA_HIP_RAW_BUFFER_WEIGHTS");
+        int n = e != nullptr ? std::atoi(e) : 0;
+        if (n < 0 || n > 2) n = 0;
+        if (n != 0) {
+            int dev = 0;
+            cudaDeviceProp prop{};
+            const bool g11 = cudaGetDevice(&dev) == cudaSuccess && cudaGetDeviceProperties(&prop, dev) == cudaSuccess && gfx_arch_is_gfx11_wmma(prop.gcnArchName);
+            if (!g11) {
+                std::fprintf(stderr, "strata: STRATA_HIP_RAW_BUFFER_WEIGHTS=%d ignored: the buffer descriptor word is the gfx11 one\n", n);
+                n = 0;
+            } else {
+                std::fprintf(stderr, "strata: STRATA_HIP_RAW_BUFFER_WEIGHTS=%d: the RDNA dense GEMVs (Q6_K, Q4_K, Q5_K, IQ4_XS, IQ3_S; up to 8 columns) read their weights with buffer loads%s (bitwise the pointer kernels' result)\n",
+                             n, n == 2 ? " + slc" : "");
+            }
+        }
+        return n;
+    }();
+    return v;
+}
+
 template <int FMT, int NC>
 void kq_launch_nc(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, cudaStream_t s, const uint8_t* w2, float* y2,
                   int n_out2, int unr) {
+    if constexpr (FMT != 11) {
+        if (unr == 0) {
+            const int rb = rdna_rawbuf_mode();
+            if (rb == 1) { rdna_kq_kernel<FMT, NC, rdna_unr_default(FMT, NC), 1><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); return; }
+            if (rb == 2) { rdna_kq_kernel<FMT, NC, rdna_unr_default(FMT, NC), 2><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); return; }
+        }
+    }
     switch (unr) {
         case 1: rdna_kq_kernel<FMT, NC, rdna_unr_pick(FMT, NC, 1)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
         case 2: rdna_kq_kernel<FMT, NC, rdna_unr_pick(FMT, NC, 2)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
@@ -315,6 +425,11 @@ void kq_launch_nc(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, in
 template <int NC>
 void q6k_launch_nc(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, cudaStream_t s, const uint8_t* w2, float* y2,
                    int n_out2, int unr) {
+    if (unr == 0) {   // STRATA_HIP_RAW_BUFFER_WEIGHTS
+        const int rb = rdna_rawbuf_mode();
+        if (rb == 1) { rdna_q6k_kernel<NC, rdna_unr_default(14, NC), 1><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); return; }
+        if (rb == 2) { rdna_q6k_kernel<NC, rdna_unr_default(14, NC), 2><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); return; }
+    }
     switch (unr) {
         case 1: rdna_q6k_kernel<NC, rdna_unr_pick(14, NC, 1)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
         case 2: rdna_q6k_kernel<NC, rdna_unr_pick(14, NC, 2)><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2); break;
@@ -624,6 +739,7 @@ bool arch_is_gfx11_wmma() {
 }  // namespace
 
 void rdna_unr_test_override(int ovr) { g_unr_test.store(ovr, std::memory_order_relaxed); }
+void rdna_rawbuf_test_override(int mode) { g_rb_test.store(mode, std::memory_order_relaxed); }   // tests: -1 = the environment, 0 / 1 / 2 = the mode
 
 bool rdna_q6k_enabled() {
     static const int env = [] {
@@ -835,6 +951,7 @@ bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n
 #else
 
 void rdna_unr_test_override(int) {}
+void rdna_rawbuf_test_override(int) {}
 bool rdna_q6k_enabled() { return false; }
 bool rdna_q3k_enabled() { return false; }
 bool rdna_q3k_fuse_enabled() { return false; }
