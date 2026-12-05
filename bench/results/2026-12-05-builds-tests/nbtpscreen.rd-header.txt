@@ -1,0 +1,20 @@
+RD_HEADER stage=nbtpscreen target=build-pos27-102
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata
+binary_sha256=813e71d968b06f7757814ce6a80afb9616139df3d8006d528ac0b20ae2bafa67
+binary_size=42542136
+binary_mtime=2026-12-05 02:59:53
+worktree_head=be191c5ba6d doc_check: baseline the 3 upstream markdown files that arrived with v0.2.27
+ink_bin=none
+runtime=/opt/rocm/core-10.2  hipblaslt_lib=libhipblaslt.so.1  hipblaslt_key_expected=100500
+tuning_table=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt rows=73 sha256=375c98ec2fc46243cf16826af4b4de6fe4d0a2c4819f58c971bf07e2054934d0
+started=2026-12-05 05:39:16
+original_command=sh /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpscreen.sh
+patched_command=sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tpscreen.sh
+report=/home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbtpscreen.rd-report.txt
+command sha256: orig 557e89a5a343bcdad7da2ea389c9e74c158ff98b082d1c869a0d414d5e361fbe patched 3b00072d1f4ca28299323f17599f97c841b97c779ed28ce14fdd4b0925430133
+run_rc=1
+originals unchanged (64 files, sha256 before = after)
+RT_PROOF ok libs=6 (libamdhip64.so.7.17.26434-0000000, libhipblaslt.so.1.5)
+  hipBLASLt table lines: 73 rows, runtime version 100500 x12 OK
+  'using hipBLASEx' lines: 0
+RD_PROOF ok n=9 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata

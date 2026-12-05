@@ -1,0 +1,79 @@
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ref: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T06:36:48 prev_run_s=NA gap_s=NA rd_sect=91448187884 wr_sect=1306219008 io_ticks_ms=62706051 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=34211856 mlocked_kb=0 memavail_kb=59714308 nvme_temp_c=54 compact_stall_d=NA
+STARTLOAD 2026-12-05T06:37:43 loaded 33.02 GiB at 0.99 GiB/s rate=0.99
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.7 s (0.96 GiB/s; stopped; waited 15.2 s for the arena)
+  ref rep 1/3: 62/100 ok, 359 s
+  ref rep 2/3: 64/100 ok, 315 s
+  ref rep 3/3: 65/100 ok, 303 s
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ecap: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T06:54:26 prev_run_s=1053 gap_s=1058 rd_sect=91585463100 wr_sect=1388890384 io_ticks_ms=63022681 d_rd_sect=137275216 d_wr_sect=82671376 d_io_ticks_ms=316630 cached_kb=15669684 mlocked_kb=0 memavail_kb=59863408 nvme_temp_c=64 compact_stall_d=0
+STARTLOAD 2026-12-05T06:55:22 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 38.1 s (0.95 GiB/s; stopped; waited 14.1 s for the arena)
+  ecap rep 1/3: 59/100 ok, 322 s
+  ecap rep 2/3: 62/100 ok, 229 s
+  ecap rep 3/3: 61/100 ok, 225 s
+  WARNING: only 8 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 91% [('kcompactd0', 90), ('kworker/u128:1-dm_vblank_control_workqueue', 1), ('kworker/21:0-mm_percpu_wq', 0)], reclaim 90.0%
+  quiet after 20 s
+tail7: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T07:08:57 prev_run_s=851 gap_s=871 rd_sect=91704482452 wr_sect=1441240272 io_ticks_ms=63225507 d_rd_sect=119019352 d_wr_sect=52349888 d_io_ticks_ms=202826 cached_kb=15620372 mlocked_kb=0 memavail_kb=60067464 nvme_temp_c=56 compact_stall_d=1
+STARTLOAD 2026-12-05T07:09:53 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 38.4 s (0.95 GiB/s; stopped; waited 13.8 s for the arena)
+  tail7 rep 1/3: 64/100 ok, 344 s
+  tail7 rep 2/3: 68/100 ok, 253 s
+  tail7 rep 3/3: 62/100 ok, 222 s
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+tail4: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T07:23:53 prev_run_s=891 gap_s=896 rd_sect=91819884348 wr_sect=1487214632 io_ticks_ms=63408838 d_rd_sect=115401896 d_wr_sect=45974360 d_io_ticks_ms=183331 cached_kb=15810608 mlocked_kb=0 memavail_kb=59854952 nvme_temp_c=59 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T07:25:00 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 38.4 s (0.94 GiB/s; stopped; waited 24.7 s for the arena)
+  tail4 rep 1/3: 63/100 ok, 249 s
+  tail4 rep 2/3: 67/100 ok, 254 s
+  tail4 rep 3/3: 61/100 ok, 218 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      300  63.7% [58.1,  68.9]       n/a           2.4s      5.1s
+                       time-AUC 0.533 (horizon 18 s; success within 25% / 50% / 75% / 100% of it: 54.7% / 62.0% / 63.7% / 63.7%)
+                       by kind: code_edit 64% (n=300)
+ecap                     300  60.7% [55.0,  66.0]       n/a           1.9s      4.3s  success  -3.0 pts [ -7.0,  +0.7] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.527 (horizon 18 s; success within 25% / 50% / 75% / 100% of it: 56.7% / 58.7% / 60.3% / 60.7%)  vs base -0.006 [-0.039, +0.025]
+                       by kind: code_edit 61% (n=300)
+                         hist-strata-control-discovery-in-trash arm   0%  base 100%
+                         impl-strata-control-models-plain-issue arm  33%  base 100%
+                         bug-strata-control-tune-session-failure-kind-2 arm  33%  base 100%
+                         bug-strata-control-dsv41-context-problem-2 arm   0%  base  67%
+                         impl-strata-cli-consoleinfo-decide-style arm  67%  base   0%
+tail7                    300  64.7% [59.1,  69.9]       n/a           2.1s      4.2s  success  +1.0 pts [ -1.7,  +3.7] PASS  => PASS
+                       time-AUC 0.555 (horizon 18 s; success within 25% / 50% / 75% / 100% of it: 58.0% / 63.0% / 64.7% / 64.7%)  vs base +0.022 [-0.002, +0.046]
+                       by kind: code_edit 65% (n=300)
+                         hist-strata-control-discovery-in-trash arm  33%  base 100%
+                         impl-image-qimage-cmake-defs arm 100%  base  33%
+tail4                    300  63.7% [58.1,  68.9]       n/a           1.9s      3.8s  success  +0.0 pts [ -2.7,  +2.7] PASS  => PASS
+                       time-AUC 0.560 (horizon 18 s; success within 25% / 50% / 75% / 100% of it: 60.0% / 63.3% / 63.7% / 63.7%)  vs base +0.027 [+0.002, +0.051]
+                       by kind: code_edit 64% (n=300)
+                         bug-strata-control-tune-session-failure-kind-2 arm  33%  base 100%
+                         impl-launch-params-check-name arm 100%  base  33%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
+tl-iq2-tgh ref: 191/300 = 63.7% (Wilson 95% [58.1, 68.9])
+tl-iq2-tgh ecap: INCONCLUSIVE success 182/300 = 60.7%, diff -3.0 pts, 95% interval [-7.0, +0.7] (INCONCLUSIVE, margin 5 pts), s/success 4.3, task flips (>= 40 pts) 5
+tl-iq2-tgh tail7: PASS success 194/300 = 64.7%, diff +1.0 pts, 95% interval [-1.7, +3.7] (PASS, margin 5 pts), s/success 4.2, task flips (>= 40 pts) 2
+tl-iq2-tgh tail4: PASS success 191/300 = 63.7%, diff +0.0 pts, 95% interval [-2.7, +2.7] (PASS, margin 5 pts), s/success 3.8, task flips (>= 40 pts) 2
+tl-iq2-tgh GATE ecap: INCONCLUSIVE
+tl-iq2-tgh GATE tail7: PASS
+tl-iq2-tgh GATE tail4: PASS
+ref [engine-tl-iq2-tgh-ref.log]: PROOF OK
+ecap [engine-tl-iq2-tgh-ecap.log]: PROOF OK
+tail7 [engine-tl-iq2-tgh-tail7.log]: PROOF OK
+tail4 [engine-tl-iq2-tgh-tail4.log]: PROOF OK
+TLTG_DONE rc=0 proof=ok pack=iq2xs set=history arms=ref,ecap,tail7,tail4

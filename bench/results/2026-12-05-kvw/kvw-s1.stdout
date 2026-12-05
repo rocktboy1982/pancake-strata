@@ -1,0 +1,86 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-04T22:33:25 prev_run_s=NA gap_s=NA rd_sect=89382431892 wr_sect=1196282616 io_ticks_ms=60969204 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=6436004 mlocked_kb=0 memavail_kb=61152884 nvme_temp_c=62 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-04T22:34:29 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 4.02 22.3 s (0.18 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 kvdef                longdec32k 44.7/1246p 31412t longdec64k 18.6/761p 65200t  foreign CPU 0% [('systemd-journal', 1), ('systemd', 0), ('dbus-daemon', 0)]  gpu 2529/1238 MHz 81C 252W gtt 53M cpu 2272MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 206 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:37:16 prev_run_s=206 gap_s=231 rd_sect=89427098372 wr_sect=1196284280 io_ticks_ms=61012000 d_rd_sect=44666480 d_wr_sect=1664 d_io_ticks_ms=42796 cached_kb=28796264 mlocked_kb=0 memavail_kb=61150524 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-04T22:37:32 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 kv16                 longdec32k 64.0/1242p 31412t longdec64k 48.3/759p 65200t  foreign CPU 0% [('systemd', 1), ('kcompactd0', 0), ('dbus-daemon', 0)]  gpu 2525/1249 MHz 82C 256W gtt 53M cpu 2065MHz 71C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 145 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:40:06 prev_run_s=145 gap_s=170 rd_sect=89427274412 wr_sect=1196285368 io_ticks_ms=61014083 d_rd_sect=176040 d_wr_sect=1088 d_io_ticks_ms=2083 cached_kb=28891396 mlocked_kb=0 memavail_kb=61150012 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:40:22 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 kv8                  longdec32k 82.4/1230p 31412t longdec64k 64.3/754p 65200t  foreign CPU 1% [('systemd', 1), ('gnome-shell', 1), ('systemd-journal', 0)]  gpu 2517/1249 MHz 83C 256W gtt 53M cpu 2107MHz 69C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 145 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:42:56 prev_run_s=145 gap_s=170 rd_sect=89427336548 wr_sect=1196285808 io_ticks_ms=61014131 d_rd_sect=62136 d_wr_sect=440 d_io_ticks_ms=48 cached_kb=28943244 mlocked_kb=0 memavail_kb=61147104 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:43:12 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 1 kv8                  longdec32k 86.5/1230p 31412t longdec64k 62.3/754p 65200t  foreign CPU 0% [('systemd', 1), ('systemd-logind', 0), ('sshd', 0)]  gpu 2519/1249 MHz 83C 256W gtt 53M cpu 2054MHz 69C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 145 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:45:46 prev_run_s=145 gap_s=170 rd_sect=89427519476 wr_sect=1196286368 io_ticks_ms=61014208 d_rd_sect=182928 d_wr_sect=560 d_io_ticks_ms=77 cached_kb=29035048 mlocked_kb=0 memavail_kb=61159564 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:46:02 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 1 kv16                 longdec32k 63.2/1240p 31412t longdec64k 47.8/758p 65201t  foreign CPU 0% [('systemd', 1), ('dbus-daemon', 1), ('wireplumber', 0)]  gpu 2521/1249 MHz 83C 256W gtt 53M cpu 2107MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 148 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:48:39 prev_run_s=148 gap_s=173 rd_sect=89427519564 wr_sect=1196286824 io_ticks_ms=61014212 d_rd_sect=88 d_wr_sect=456 d_io_ticks_ms=4 cached_kb=29035616 mlocked_kb=0 memavail_kb=61150688 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:48:55 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 1 kvdef                longdec32k 46.4/1240p 31413t longdec64k 18.7/758p 65201t  foreign CPU 1% [('snapd', 8), ('udisksd', 2), ('gnome-shell', 0)]  gpu 2520/1238 MHz 83C 253W gtt 53M cpu 2202MHz 75C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 158 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:51:42 prev_run_s=158 gap_s=183 rd_sect=89427519668 wr_sect=1196287272 io_ticks_ms=61014215 d_rd_sect=104 d_wr_sect=448 d_io_ticks_ms=3 cached_kb=29041556 mlocked_kb=0 memavail_kb=61168360 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:51:58 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 2 kvdef                longdec32k 47.0/1241p 31413t longdec64k 18.7/759p 65201t  foreign CPU 0% [('systemd-journal', 0), ('dbus-daemon', 0), ('fwupd', 0)]  gpu 2519/1238 MHz 83C 252W gtt 53M cpu 2188MHz 75C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 158 s run
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:54:46 prev_run_s=158 gap_s=183 rd_sect=89427519756 wr_sect=1196287712 io_ticks_ms=61014218 d_rd_sect=88 d_wr_sect=440 d_io_ticks_ms=3 cached_kb=29041704 mlocked_kb=0 memavail_kb=61170160 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:55:02 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 2 kv16                 longdec32k 68.3/1241p 31413t longdec64k 47.0/758p 65201t  foreign CPU 0% [('systemd', 0), ('rcu_preempt', 0), ('systemd-journal', 0)]  gpu 2523/1249 MHz 84C 256W gtt 53M cpu 2066MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 145 s run
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-04T22:57:36 prev_run_s=145 gap_s=170 rd_sect=89427519868 wr_sect=1196288176 io_ticks_ms=61014219 d_rd_sect=112 d_wr_sect=464 d_io_ticks_ms=1 cached_kb=29041876 mlocked_kb=0 memavail_kb=61157436 nvme_temp_c=50 compact_stall_d=0
+STARTLOAD 2026-12-04T22:57:52 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 2 kv8                  longdec32k 86.1/1229p 31413t longdec64k 61.9/753p 65201t  foreign CPU 0% [('systemd', 0), ('ksoftirqd/12', 0), ('migration/30', 0)]  gpu 2517/1249 MHz 84C 256W gtt 53M cpu 2046MHz 70C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  longdec32k kvdef                    46.0 +-   3.0  (n=3)
+  longdec32k kv16                     65.2 +-   6.8  (n=3)   vs kvdef: +41.6% +- 12.2%  -> better
+  longdec32k kv8                      85.0 +-   5.6  (n=3)   vs kvdef: +84.6% +-  6.5%  -> better
+  longdec64k kvdef                    18.7 +-   0.1  (n=3)
+  longdec64k kv16                     47.7 +-   1.6  (n=3)   vs kvdef: +155.5% +-  9.3%  -> better
+  longdec64k kv8                      62.8 +-   3.2  (n=3)   vs kvdef: +236.6% +- 17.9%  -> better
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  kv16                 identical on every case -> exact
+  kv8                  identical on every case -> exact
+SPEED_DONE rc=0 prefill-min=200 soft-stop=2400

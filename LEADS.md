@@ -2770,3 +2770,10 @@ Branch names and heads are in MOD_PLAN.md ('BRANCH STATUS'). 'dev only' / 'branc
 - AF23 Inkling `STRATA_INK_DEC_FUSE` bit 32: NOT bit-exact (T-2116); the exact set is bits 1-16 (value 31); the launch probe says megakernel / grid barrier is below the 2 us line (T-2113). Status: bit 32 closed as an exact member; bits 1-16 low value (+2..+4% short).
 - AF24 Avalon items judged NOT worth testing: compute-buffer lending (exists as pf_borrow / plan_lend; model about 0.7% decode), FR65k (same draft_vocab), QSA, KV quant, PREGATE (the author's own comment: +3-5% became -1.7..-5%), 2 MiB huge pages, ring prefill small blocks. Full Avalon reproduction (about 89 GiB + a ROCm build): deferred by the owner.
 - AF25 The `STRATA_SWITCH_CLASS_LINE` classification (`tx-b3-switchclass`): the E0 class of `STRATA_RDNA_MMVQ_WAVE=3`, `STRATA_Q2_FAST` and `STRATA_EXP9_DOWN` is contradicted by the Q2_0 text hashes (T-2123); reclassify or investigate. Status: finding.
+
+## Part AH (positives-v0227): status lines of 2026-12-05 for members of this line (ledger T-2143 .. T-2158)
+
+- AH-P1 Tail switches `STRATA_ROUTE_TAIL_SKIP` 4 / 7 (lossy, opt-in): history task gate tail4 PASS on IQ2_XS and IQ3_S, tail7 PASS on IQ2_XS only (T-2157, T-2158); token-forcing gate on IQ3_S: tail4 REJECT, tail7 INCONCLUSIVE (T-2147). No speed number yet; stays opt-in; the owner decides which gate counts.
+- AH-P2 Lowered ECAP gate (ECAP 0 + MIN_ROWS 5, lossy opt-in): task gate INCONCLUSIVE with a negative lean on both packs (T-2157, T-2158); not a default.
+- AH-P3 hipBLASLt packaged table (in this line): about +21% prefill at 64K vs the fallback (T-2154); no new lead.
+- AH-P4 Qwen3.6 `--kv fp16` / `--kv fp8`: lossy opt-in, gate T-2155; default not changed.
