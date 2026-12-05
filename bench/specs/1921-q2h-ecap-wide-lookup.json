@@ -1,0 +1,254 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "Q2_0 ECAP x WIDE LOOKUP WINDOW (spec 1921, PC 2026-12-06, NOT RUN; hybrid: ECAP makes a draft row cheap, so a longer lookup window may now pay). Why: the Q2_0 engine log of the routing trace run (TEST_LEDGER.md T-2124 trace, decode timing lines) gives GPU-reach wait 13.55 / 14.91 / 16.72 ms at 2.60 / 3.71 / 5.20 rows (fit 13.55 + 1.2 ms per extra row, MEASURED points, the line is DERIVED) and a CPU drain of 37-39 us per CPU expert per layer (11.39 ms / 48 / 6.07 = 39 us at 5.2 rows; 3.63 / 48 / 2.02 = 37 us at 2.6 rows; MEASURED, so each CPU expert is paid in full), while ECAP cap 0 holds the CPU experts of a window at the committed row's share whatever the row count. On the HIP build the default lookup window is capped at 6 rows (MTP spec 4 + 2: 'window up to 6 tokens'; engine default --lookup-max-t is 0 on the wide build, generate.cpp default_lookup_max_t) and the spec-12 / 16 results on older lines were measured without the lowered gate (T-126/T-127 +8.8% edit at 12 rows exact; T-561 lookup16 on ECAP=1 -6.1% nd). Arms (ONE binary build-pos27-102, ROCm 10.2): ecap = the lowered gate at the default 6-row cap (the reference); ecap-l8 / ecap-l12 = + --lookup-max-t 8 / 12 (ECAP MIN_ROWS 5 stays: every lookup window past 5 rows is capped); ref-l12 = exact + --lookup-max-t 12 (the comparator that separates the window from the cap); ecap-late = the reference again. Read: edit decode and 'drafts accepted' (a long lookup proposal that is rejected late costs a full window), and the window-size lines of the log. UNVERIFIED: the grouped-kernel path above 6 rows may add a per-expert slope (EcoSpec reports a 3.2x jump past 4 rows on other hardware, T-2137); the graph for every window size is captured at start (about 8 ms each). ESTIMATE 6 arms x 2 starts x ~3 min = 40-45 min.",
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "ecap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "ecap-l8": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "--lookup-max-t 8: MTP windows up to \\d+ tokens"
+  ],
+  "ecap-l12": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "--lookup-max-t 12: MTP windows up to \\d+ tokens"
+  ],
+  "ref-l12": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "--lookup-max-t 12: MTP windows up to \\d+ tokens"
+  ],
+  "ecap-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "ecap-l8",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 18.0,
+   "why": "ESTIMATE: tokens per window rise with the lookup length, window cost +1.2 ms per row (derived line); acceptance of long lookups unknown"
+  },
+  {
+   "arm": "ecap-l12",
+   "case": "edit",
+   "lo": -8.0,
+   "hi": 40.0,
+   "why": "ESTIMATE, wide on purpose: upper end = all 11 draft rows accepted at 13.55 + 1.2 x 9.4 = 24.8 ms GPU-reach + 4 ms CPU + 2.9 ms draft + 1 ms other = 32.7 ms for 12 tokens (367 tok/s vs 193 measured); lower end = the T-561 sign (long windows closed on the old line)"
+  },
+  {
+   "arm": "ecap-l12",
+   "case": "short",
+   "lo": -4.0,
+   "hi": 3.0,
+   "why": "short chat has no long lookup match: the draft policy should keep the MTP window; T-127 short -3.5% nd at 12 rows"
+  },
+  {
+   "arm": "ref-l12",
+   "case": "edit",
+   "lo": -2.0,
+   "hi": 12.0,
+   "why": "T-127 exact 12-row window +8.8% edit on the old line (n=4)"
+  }
+ ],
+ "stop": [
+  "an arm whose proof line is absent = INERT, not a result (the --lookup-max-t line proves the wide window, the ECAP line the cap)",
+  "'resident RAM mode' in any engine log: the arena did not engage",
+  "ecap vs ecap-late differ by more than 5% on a case: ORDER EFFECT, judge against the mean of both",
+  "KILL the wide window on top of ECAP when ecap-l12 and ecap-l8 are both below +3% on edit, or short falls more than 3%",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ecap-l8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "8"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ecap-l12": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ref-l12": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--lookup-max-t": "12"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ecap-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

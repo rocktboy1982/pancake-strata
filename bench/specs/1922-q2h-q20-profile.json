@@ -1,0 +1,160 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": false,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "note": "Q2_0-BUILT EXPERT PROFILE (spec 1922, PC 2026-12-06, NOT RUN; LEADS.md AE51). The shipped terminal/data/expert-profile.bin was ranked on IQ2_XS routing. OFFLINE (MEASURED on the Q2_0 routing trace q20.trace, 3,425 positions, 9 requests, tools/pancake/q20_locality.py): at 10,909 slots the shipped profile serves 64.1% of the routed entries, a profile ranked on the other 8 requests 77.6% (leave-one-request-out; the same conversation recurs, so this is optimistic), ranked on the first half and scored on the second 75.7%, in-sample 86.3%; the engine's adaptive tier reaches 85.1-92.0% in decode (engine log of the same run), so the profile can only matter before the tier has adapted: the first request after a start. Arms (ONE binary build-pos27-102, ROCm 10.2): ref = shipped profile; q20prof = --expert-profile of a profile that stage q2hprof builds from q20.trace with terminal/tools/make_profile.py --reorder --no-base (E0: placement only; text may differ through GPU-vs-CPU rounding of the experts that move); ref-late. The FIRST case of every start (short) is the first request after the start: read it separately from edit. ESTIMATE 4 arms x 3 starts x ~2.5 min = 30 min. Held-out caveat: the trace requests (conv A-D) are not the bench prompts, but a code-edit conversation recurs in both; the gain, if any, is optimistic.",
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: "
+  ],
+  "ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: "
+  ],
+  "q20prof": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "profile .*profile-q20.bin: 24576 ranked pairs"
+  ],
+  "ref-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: "
+  ]
+ },
+ "predict": [
+  {
+   "arm": "q20prof",
+   "case": "short",
+   "lo": -2.0,
+   "hi": 5.0,
+   "why": "ESTIMATE: static hit +13.5 pt at the start (MEASURED offline) but the tier adapts within the first windows (85% hit by the end of request 1, engine log); expect most of it gone after about 50 tokens"
+  },
+  {
+   "arm": "q20prof",
+   "case": "edit",
+   "lo": -2.0,
+   "hi": 2.0,
+   "why": "ESTIMATE: the tier has adapted by the second case of the start"
+  }
+ ],
+ "stop": [
+  "an arm whose proof line is absent = INERT, not a result (q20prof must log the profile path)",
+  "'resident RAM mode' in any engine log: the arena did not engage",
+  "ref vs ref-late differ by more than 5% on a case: ORDER EFFECT, judge against the mean of both",
+  "KILL the lead when q20prof is within +-3% of ref on the first case",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20prof": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--expert-profile": "/home/dan/clone-of-d/pancake-box/leads-test/q2h/profile-q20.bin"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ref-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

@@ -1,0 +1,251 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "Q2_0 GPU POWER PROFILE x ECAP, 2x2 CONFIRM (spec 1920, PC 2026-12-06, NOT RUN). Branch port/v0227-q20. The 2026-12-05 power ABBA (nbs1-pwr, IQ2_XS stack, dev-v0227, ROCm 10.2, n=2 per arm) measured COMPUTE vs the box as found: decode short +13.3%, edit +7.6%, longdec32k +12.9%, spread of the B pair 0.1-2.3% against 12-17% for A; it was never run on Q2_0 and never crossed with ECAP. Arms (ONE binary build-pos27-102, ROCm 10.2, 73-row table): ref = exact Q2_0 stack of spec 1500; pwr = ref + STRATA_GPU_POWER_PROFILE=compute,helper=/usr/local/sbin/s1-pwr-root (the new launcher step of terminal/serve/gpu_power.py: sets level manual + COMPUTE when the server starts, restores when it exits; the root helper of the s1-pwr stage is already installed on the box); ecap = the lowered ECAP gate (ECAP 0 + MIN_ROWS 5, the arm both Q2_0 task gates scored); ecap-pwr = both; ref-late = base again. Which arm runs under which power state is audited by the sampler of stage q2hpwr (results/q2h/pwr-state.log, every 5 s, read-only sysfs) against the arm start times; an arm whose engine log lacks the 'STRATA_GPU_POWER_PROFILE: COMPUTE active' line is INERT (not a result), a non-pwr arm that ran while the sampler shows level manual is VOID. Read: pwr vs ref (exact, no quality question), ecap-pwr vs ecap (does the clock lever survive when ECAP removes the CPU wait?), the spread of every arm pair (is the variance removal real). ESTIMATE 6 arms x 3 starts x ~2.5 min = about 45-55 min.",
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: "
+  ],
+  "ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: "
+  ],
+  "pwr": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_GPU_POWER_PROFILE: COMPUTE active"
+  ],
+  "ecap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "ecap-pwr": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: ",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "STRATA_GPU_POWER_PROFILE: COMPUTE active"
+  ],
+  "ref-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)",
+   "expert arena: "
+  ]
+ },
+ "predict": [
+  {
+   "arm": "pwr",
+   "case": "short",
+   "lo": 3.0,
+   "hi": 14.0,
+   "why": "DERIVED from the IQ2_XS screen (+13.3%, n=2): shrunk toward 0 (the screen had an ORDER EFFECT flag); Q2_0 short windows are 2-3 rows, GPU-reach bound like IQ2_XS"
+  },
+  {
+   "arm": "pwr",
+   "case": "edit",
+   "lo": 2.0,
+   "hi": 12.0,
+   "why": "DERIVED from +7.6% (n=2) on IQ2_XS"
+  },
+  {
+   "arm": "pwr",
+   "case": "longdec32k",
+   "lo": 0.0,
+   "hi": 13.0,
+   "why": "DERIVED from +12.9% (n=2) whose B pair spread 27%: weakest row"
+  },
+  {
+   "arm": "ecap-pwr",
+   "case": "edit",
+   "lo": 0.0,
+   "hi": 10.0,
+   "why": "ESTIMATE: ECAP shrinks the CPU wait that the memory clock helps, so the gain over ecap may be smaller than over ref; UNVERIFIED"
+  },
+  {
+   "arm": "ecap",
+   "case": "edit",
+   "lo": 20.0,
+   "hi": 33.0,
+   "why": "MEASURED: Q2_0 ECAP lowered gate +27.6% +-1.4 vs mean(ref, ref-late) (n=4, ROCm 10.2, 73-row table)"
+  }
+ ],
+ "stop": [
+  "an arm whose proof line is absent = INERT, not a result (pwr arms: the STRATA_GPU_POWER_PROFILE line; every arm: the 100500 table line and the arena line)",
+  "'resident RAM mode' in any engine log: the arena did not engage",
+  "a non-pwr arm that started while pwr-state.log shows level manual or profile COMPUTE = VOID (a pwr server that did not restore): restore by hand with the helper, rerun the arm",
+  "ref vs ref-late differ by more than 5% on a case: ORDER EFFECT, judge against the mean of both",
+  "KILL the power lever for Q2_0 when pwr is below +3% on short AND edit AND longdec32k, or when any prefill rate falls more than 3%",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "pwr": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_GPU_POWER_PROFILE": "compute,helper=/usr/local/sbin/s1-pwr-root"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ecap-pwr": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_GPU_POWER_PROFILE": "compute,helper=/usr/local/sbin/s1-pwr-root"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "ref-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}
