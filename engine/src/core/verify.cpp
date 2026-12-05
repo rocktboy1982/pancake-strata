@@ -23,6 +23,7 @@
 #include "strata/core/pending_cuda_error.hpp"
 #include "strata/program/fork_bugfix_rules.hpp"   // STRATA_CAPTURE_BEAT, STRATA_WINDOW_EVICT_LONG
 #include "strata/kernels/head_shortlist.hpp"   // STRATA_HEAD_SHORTLIST
+#include "strata/core/hot_overlay.hpp"            // STRATA_HOT_OVERLAY (LEADS.md S15; plan check only)
 #include "strata/program/head_shortlist.hpp"
 #include "strata/core/verify_ecap.hpp"   // pancake STRATA_VERIFY_ECAP
 #include "strata/core/defer_rank.hpp"    // pancake STRATA_VERIFY_DEFER_CPU_BELOW / _TOP / _FOLD
@@ -1313,6 +1314,20 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
                                  "(full head GEMV, then the logits outside the kept clusters set to -inf: no speed gain)\n",
                          head_shortlist_path(), g_shl.k, g_shl.n_keep);
         }
+    }
+
+    // STRATA_HOT_OVERLAY=<file.hov> (LEADS.md S15, opt-in, default off, LOSSY lane): validates the file against this model's shape and prints the plan, once.
+    // RESERVED: no decode path reads an overlay blob yet (core/hot_overlay.hpp has the serving design); it changes nothing else.
+    if (le_ == g.n_layers) {
+        static const bool hot_overlay_logged = [&] {
+            const char* hp = std::getenv("STRATA_HOT_OVERLAY");
+            if (hp == nullptr || hp[0] == '\0') return false;
+            std::string hl;
+            (void) strata::core::hot_overlay_startup(hp, (int64_t) g.n_layers, (int64_t) g.n_expert, (int64_t) g.n_embd, (int64_t) g.n_ff, hl);
+            std::fprintf(stderr, "strata verify: %s\n", hl.c_str());
+            return true;
+        }();
+        (void) hot_overlay_logged;
     }
 
     // ---- mapped staging

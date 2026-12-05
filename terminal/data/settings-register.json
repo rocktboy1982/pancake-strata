@@ -20486,6 +20486,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HOT_OVERLAY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/verify.cpp",
+     "line": 1323,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": "2026-12-05",
+   "since": null,
+   "last_commit": null,
+   "last_date": "2026-12-05",
+   "status": "opt-in",
+   "owner": "core/hot_overlay",
+   "exactness": "LOSSY",
+   "exactness_evidence": "changes which weights serve the hottest experts once serving is wired (higher precision copy): output differs from the pack by design; not wired yet, no run; LEADS.md S15",
+   "note": "file.hov (HOV1): LEADS.md S15 hot-expert overlay. The file is validated against the model's shape and its plan is logged at start (LOSSY lane, quality-raising, gates required); RESERVED: serving a higher-precision copy of the hottest experts is NOT wired, nothing else changes. Built by tools/pancake/hot_overlay.py; hot_overlay_test passes on the PC (host only); untested on the box.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HY4_FLASH_ASYNC_COMPACT_MISS",
    "backends": [
     "cuda-hip"
