@@ -1,0 +1,58 @@
+{
+ "base": "configs/pancake/qwen4-ud-iq4_xs-q4l-box.json",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long32k"
+ ],
+ "note": "Q4H NAN CONTEXT + RESTART (PC-written 2026-12-06, NOT RUN, NOT queued). T-2153: q4base had non-finite logits (#879) in 4 of 9 starts and fatal GPU errors in 4, only with the drafter, the events kept coming after the first one (74 of 79, 27 of 29, 10 of 14 requests) and 710 MiB of VRAM were free. Arms: ctx = the shipped K=3 config (the 5-row-window regime) + STRATA_NAN_CTX=1 (one context line per event: flagged rows, widest window, free VRAM); rst = the same + STRATA_NAN_RESTART=2 (the engine ends after 2 failed requests in a row and the server starts a clean process; judge: requests lost per start, restarts, whether the new process is clean); w4 = --spec 4 --mtp-max-t 3 + STRATA_NAN_CTX=1 (the 4-row cap, expected clean). Cases short, edit, long32k (the 31K read was the failing case). Screen, one start per arm, --retries 0 (an event is data). DEDUPE: stage q4dnan (queued) compares reserve / width arms WITHOUT per-event telemetry and without the restart rule; read q4dnan first: if it shows every MTP arm clean, the ctx arms are not needed and only rst remains useful as a robustness check (use STRATA_NAN_INJECT=<n> to force events: that arm is the sanity test of the restart, no GPU fault needed). Existing tools not duplicated: STRATA_DBG_NAN (first event only, copies the logits to the host every window: use only if ctx says all rows are flagged), STRATA_NAN_GUARD (on by default). EXACTNESS: E0, log line and process restart only. Kill: no event in any arm = the instability did not reproduce (record it); rst arm never restarts despite 2 failed requests in a row = the switch is broken.",
+ "proof": {
+  "ctx": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "rst": [
+   "strata serve: prompt [0-9]+ tokens",
+   "STRATA_NAN_RESTART=2: the engine ends"
+  ],
+  "w4": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement (the arm is UNSTABLE); report the counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "the engine log must show the build-q4x-102 binary of branch port/v0227-qwen4 (stage q4xmk USABLE line) and ROCm 10.2 libraries; a stock v0.2.27 binary makes every arm VOID (the new switches are not in it)",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "arms": {
+  "ctx": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "env": {
+    "STRATA_NAN_CTX": "1"
+   }
+  },
+  "rst": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "env": {
+    "STRATA_NAN_CTX": "1",
+    "STRATA_NAN_RESTART": "2"
+   }
+  },
+  "w4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "env": {
+    "STRATA_NAN_CTX": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ }
+}

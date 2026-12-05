@@ -49124,6 +49124,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_NAN_CTX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15572,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-06",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-06",
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1 (Qwen4 program 2026-12-06, LEADS.md Qwen4 row (proposed)): next to the existing 'non-finite logits (#879)' line the serve loop prints one STRATA_NAN_CTX line per event: which rows of the window were flagged (the existing line names only the first), the widest window size, the free and total VRAM, the number of requests in a row and in the process that met non-finite logits. A log line only; reads the device memory size once per event. Purpose: TEST_LEDGER.md T-2153 (114 events, 4 fatal GPU errors, 710 MiB free) cannot say per event whether a wide window, the VRAM headroom or a poisoned state is the cause. UNTESTED on a GPU.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: log line only, no computation changes (generate.cpp nonfinite_hit); host test not applicable; box proof line in spec 1931"
+  },
+  {
    "name": "STRATA_NAN_GUARD",
    "backends": [
     "cuda-hip"
@@ -49192,6 +49227,41 @@
    "note": "[reviewed] Test injection for the NaN guard. [phaseA-tests/sweep-1011.md:56]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_NAN_RESTART",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 15573,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-06",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-06",
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless a positive integer n (Qwen4 program 2026-12-06, LEADS.md Qwen4 row (proposed)): after n requests in a row that met non-finite logits (#879) the engine ends like after a fatal GPU error (ERR fatal GPU error on stdout, exit 3) and the server starts a clean process on the next request. TEST_LEDGER.md T-2153: in 3 of the 4 starts with non-finite events the events kept coming (74 of 79, 27 of 29, 10 of 14 requests) although each one drops the live session and every checkpoint, so the poisoned state is not in a conversation. n=2 is the suggested value. A request that finishes finite is not changed; the request in flight at the restart fails (503) as it failed anyway. Prints a startup line. Host test nan_streak_test; box spec 1931. UNTESTED on a GPU.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E0",
+   "exactness_evidence": "register note: no request that finishes finite changes; only the process after a streak of failed requests is replaced; engine/src/core/nan_streak_test.cpp; box proof spec 1931 not run yet"
   },
   {
    "name": "STRATA_NH_DYNQ",
@@ -72081,6 +72151,41 @@
    "note": "[auto] on by default for some GPU architectures only (sm_86 src/core/nv_defaults.cpp:156=2); opt-in elsewhere; the variable overrides it",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_SPEC_ADAPT_MTP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/program/generate.cpp",
+     "line": 16564,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-06",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-06",
+   "status": "opt-in",
+   "owner": "program",
+   "note": "off unless 1, and only with STRATA_SPEC_ADAPT=1 (Qwen4 program 2026-12-06, LEADS.md Part Z2 S6 follow-up): the online hill climb of the draft cutoff (accept_ctl.hpp, grid 0.20..0.80 on the measured tokens per ms) also governs requests that draft with the MTP chain; STRATA_SPEC_ADAPT alone only governs DFlash2 requests and does nothing on Qwen4 (no DFlash2). A second controller, so DFlash2 and MTP never mix measurements; a request with its own spec_min_p or --draft-conf keeps its value. Only the window length changes. UNTESTED on a GPU; kill if spec 1930 screen is inside the base-late drift.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "register note: window length only, the target verifies every token (accept_ctl.hpp); the last bits of a row in windows of different size are not proven equal (T-specific graphs), so E1 until the parity arm of spec 1930 has compared the text hash"
   },
   {
    "name": "STRATA_SPEC_ADAPT_PERIOD",
