@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (786)
+## Switches you can turn on (790)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -481,6 +481,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_MTP_KEEP` | on / off | NVIDIA and AMD | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_MTP_Q8_SM60` | on / off | NVIDIA and AMD | [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_MTP_ROOM_MIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `STRATA_NAN_CTX` | on / off | NVIDIA and AMD | - |
+| `STRATA_NAN_RESTART` | number | NVIDIA and AMD | - |
 | `STRATA_NH_DYNQ` | on / off | AMD | - |
 | `STRATA_NH_TILE` | number | AMD | - |
 | `STRATA_NH_XLDS` | on / off | AMD | - |
@@ -716,6 +718,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SNAPSHOT_PIN` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_SNAP_STATE_F16_DISK` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_SPEC_ADAPT` | on / off | NVIDIA and AMD | - |
+| `STRATA_SPEC_ADAPT_MTP` | on / off | NVIDIA and AMD | - |
 | `STRATA_SPEC_ADAPT_PERIOD` | number | NVIDIA and AMD | - |
 | `STRATA_SPEC_ADAPT_TOL` | number | NVIDIA and AMD | - |
 | `STRATA_SPEC_COUPLED` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |

@@ -154,6 +154,7 @@
 #include "strata/program/kmiss_tier.hpp"   // STRATA_ADAPT_KMISS (LEADS.md Z14, MOD_PLAN item 14)
 #include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/spec/accept_ctl.hpp"   // STRATA_SPEC_ADAPT (LEADS.md Part Z2 S6 rank 3)
+#include "strata/core/nan_streak.hpp"   // STRATA_NAN_RESTART (Qwen4 program 2026-12-06)
 #include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/adapt_cost_guard.hpp"   // STRATA_ADAPT_COST_GUARD (default off)
 #include "strata/program/place_score.hpp"   // STRATA_ADAPT_PLACE (code lead C, default off)
@@ -15564,13 +15565,37 @@ int main(int argc, char** argv) {
         // #879: this request met a window whose head logits were not all finite (nonfinite_hit): it ends with
         // DONE ... nonfinite, emitting none of that window's tokens
         bool nf_hit = false;
+        // STRATA_NAN_CTX=1 (default off, a log line only): what the non-finite event looked like - the flagged rows of the window, its widest
+        // size, the free VRAM - so that the cause (a wide-window kernel, VRAM headroom, a poisoned state) can be read per event (TEST_LEDGER.md T-2153).
+        // STRATA_NAN_RESTART=n (default off): after n requests in a row that met non-finite logits the engine ends like after a fatal GPU error and
+        // the server starts a clean process (include/strata/core/nan_streak.hpp).  Neither changes a request that finishes finite.
+        static const bool nan_ctx = [] { const char* e = std::getenv("STRATA_NAN_CTX"); return e != nullptr && e[0] == '1' && e[1] == '\0'; }();
+        strata::core::NanStreak nan_streak(strata::core::NanStreak::limit_from_text(std::getenv("STRATA_NAN_RESTART")));
+        if (nan_streak.on())
+            std::fprintf(stderr, "strata serve: STRATA_NAN_RESTART=%d: the engine ends (like after a fatal GPU error, the server starts it again) once %d request%s in a row "
+                                 "meet non-finite logits\n", nan_streak.limit(), nan_streak.limit(), nan_streak.limit() == 1 ? "" : "s");
         auto nonfinite_hit = [&](const strata::core::Verifier& v, const char* what) -> bool {
             const int row = v.nonfinite_row();
             if (row < 0) return false;
             std::fprintf(stderr, "strata serve: non-finite logits (#879) in a %s window at position %lld (row %d): its "
                                  "tokens are not emitted, the request ends (DONE nonfinite) and the next request reads "
                                  "its prompt from token 0\n", what, (long long) v.nonfinite_pos(), row);
+            if (!nf_hit) nan_streak.hit();   // once per request (a request ends at its first event)
+            if (nan_ctx) {
+                unsigned flagged = 0;
+                for (int t = 0; t < 32; ++t) if (v.nonfinite_in(t)) flagged |= 1u << t;
+                size_t fb = 0, tb = 0;
+                const bool vram = cudaMemGetInfo(&fb, &tb) == cudaSuccess;
+                if (!vram) (void) cudaGetLastError();
+                std::fprintf(stderr, "strata serve: STRATA_NAN_CTX: %s window, rows flagged 0x%x (row 0 is the first flagged, not necessarily the only one), widest window %d rows, "
+                                     "free VRAM %lld MiB of %lld MiB, %d request%s in a row (%ld in this process)\n", what, flagged, v.max_t(),
+                             vram ? (long long) (fb >> 20) : -1LL, vram ? (long long) (tb >> 20) : -1LL, nan_streak.streak(),
+                             nan_streak.streak() == 1 ? "" : "s", nan_streak.total());
+            }
             std::fflush(stderr);
+            if (nan_streak.escalate())
+                exit_gpu_fatal("non-finite logits (#879) in " + std::to_string(nan_streak.streak()) + " requests in a row (STRATA_NAN_RESTART=" +
+                               std::to_string(nan_streak.limit()) + "): the engine ends and the server starts a clean process");
             nf_hit = true;
             nan_flush = true;
             if (std::strcmp(what, "prompt") == 0) nf_prompt_windows = true;
@@ -16529,6 +16554,23 @@ int main(int argc, char** argv) {
             else
                 std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT=1: the DFlash2 draft cutoff (--spec-min-p) is chosen online in [0.20, 0.80] from %.2f, one step a period of windows\n",
                              spec_adapt.cutoff());
+        }
+        // STRATA_SPEC_ADAPT_MTP=1 (default off, needs STRATA_SPEC_ADAPT=1; Qwen4 program 2026-12-06): the same hill climb for the requests that draft with the MTP chain
+        // (STRATA_SPEC_ADAPT alone only governs DFlash2 requests, so on a model without DFlash2 it does nothing).  A second controller, so that DFlash2 and MTP
+        // requests of one server never mix their measurements; the MTP window ends at the first draft whose probability is below the cutoff.  Only the window length
+        // changes (the target verifies every token): same class as STRATA_SPEC_ADAPT.
+        strata::spec::AcceptCtl spec_adapt_m([] {
+            strata::spec::AcceptCtl::Config c = strata::spec::AcceptCtl::from_env();
+            const char* v = std::getenv("STRATA_SPEC_ADAPT_MTP");
+            c.on = c.on && v != nullptr && v[0] == '1' && v[1] == '\0';
+            return c;
+        }(), o.draft_mtp_min_p >= 0.0 ? o.draft_mtp_min_p : (o.spec_min_p > 0.0 ? o.spec_min_p : 0.5));
+        if (spec_adapt_m.on()) {
+            if (o.draft_conf > 0.0)
+                std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT_MTP=1 has no effect with --draft-conf %.2f (the product cutoff governs the window)\n", o.draft_conf);
+            else
+                std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT_MTP=1: the MTP draft cutoff is chosen online in [0.20, 0.80] from %.2f, one step a period of windows\n",
+                             spec_adapt_m.cutoff());
         }
         int tail_cap = 0;   // LEADS.md Part Q2: the swap cap of the one STRATA_PROMPT_TAIL round (0 = none)
         // MOD_PLAN.md section 6 item 8, LEADS.md B118 (STRATA_TIER_REWARM=1, opt-in): the one re-warm round after a long prompt; rewarm_now is
@@ -20916,6 +20958,7 @@ int main(int argc, char** argv) {
             // the missed experts and the draft-probability floor, for this request only
             double req_pcie_frac = o.pcie_frac, req_spec_min_p = o.spec_min_p;
             bool spec_adapt_req = false;   // STRATA_SPEC_ADAPT: this request's cutoff is the controller's
+            bool spec_adapt_mtp_req = false;   // STRATA_SPEC_ADAPT_MTP: the same for a request that drafts with the MTP chain
             std::string req_domain;   // domain=<name> (group E3): the request's kind from terminal/serve classify_domain; read only with STRATA_DOMAIN_PROFILES
             std::string req_draft;   // draft=mtp|dflash2 (--draft auto): which drafter this request uses
             bool req_min_p_set = false;
@@ -21140,6 +21183,8 @@ int main(int argc, char** argv) {
                 // STRATA_SPEC_ADAPT: a DFlash2 request without its own spec_min_p takes the controller's cutoff (the partial period of the last request is dropped)
                 spec_adapt_req = spec_adapt.on() && req_df2 && !req_min_p_set && o.draft_conf <= 0.0;
                 if (spec_adapt_req) { spec_adapt.begin_request(); req_spec_min_p = spec_adapt.cutoff(); }
+                spec_adapt_mtp_req = spec_adapt_m.on() && use_mtp && !req_df2 && !req_min_p_set && o.draft_conf <= 0.0;
+                if (spec_adapt_mtp_req) { spec_adapt_m.begin_request(); req_spec_min_p = spec_adapt_m.cutoff(); }
                 if (req_df2 != policy_is_df2) { std::swap(policy, policy_idle); policy_is_df2 = req_df2; }
                 S_mtp = req_df2 ? S_mtp_wide : S_mtp_narrow;
                 S_look = strata::core::auto_request_lookup_window(req_df2, S, S_mtp_narrow, o.lookup_max_t > 0, strata::core::Dflash2Drafter::kRows);
@@ -21420,6 +21465,7 @@ int main(int argc, char** argv) {
                     return 1;
                 }
             }
+            if (!nf_hit) nan_streak.clean();   // STRATA_NAN_RESTART: the request before this one was clean (or there was none)
             nf_hit = false;
             // #879: an earlier window met non-finite logits.  The poison sits in a conversation's K/V and recurrent
             // state, so nothing that may hold it is continued: the live session, every checkpoint, every parked
@@ -25930,9 +25976,10 @@ int main(int argc, char** argv) {
                     auto msd = [](Clock::time_point a0, Clock::time_point b0) { return std::chrono::duration<double, std::milli>(b0 - a0).count(); };
                     dt_run += msd(tw0, tw1); dt_commit += msd(tw1, tw2); dt_draft += msd(tw2, tw3);
                     ++dec_windows; dec_T += merged ? 1 : T;   // a merged window's prompt rows are not decode rows
-                    if (spec_adapt_req && !merged && !from_sfx) {   // STRATA_SPEC_ADAPT: this window's own milliseconds (never the prompt) and the tokens it committed
-                        const strata::spec::AcceptCtl::Report sr = spec_adapt.window(a + 1, msd(tw0, tw3));
-                        req_spec_min_p = spec_adapt.cutoff();
+                    if (strata::spec::AcceptCtl* const adapt_c = spec_adapt_req ? &spec_adapt : (spec_adapt_mtp_req ? &spec_adapt_m : nullptr);
+                        adapt_c != nullptr && !merged && !from_sfx) {   // STRATA_SPEC_ADAPT(_MTP): this window's own milliseconds (never the prompt) and the tokens it committed
+                        const strata::spec::AcceptCtl::Report sr = adapt_c->window(a + 1, msd(tw0, tw3));
+                        req_spec_min_p = adapt_c->cutoff();
                         static int said = 0;
                         if (sr.ev != strata::spec::AcceptCtl::Event::None && said++ < 80)
                             std::fprintf(stderr, "strata serve: STRATA_SPEC_ADAPT: draft cutoff %.2f -> %.2f (%s; %.3f tokens/ms over %d windows, held %.3f)\n", sr.from, sr.to,

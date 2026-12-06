@@ -1,0 +1,79 @@
+{
+ "base": "configs/pancake/qwen4-ud-iq4_xs-q4l-box.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": false,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "note": "Q4H SPEC_ADAPT_MTP (PC-written 2026-12-06, NOT RUN, NOT queued). STRATA_SPEC_ADAPT_MTP=1 with STRATA_SPEC_ADAPT=1: the online hill climb of the draft cutoff (accept_ctl.hpp, grid 0.20..0.80, measured tokens per ms) governs requests that draft with the MTP chain; STRATA_SPEC_ADAPT alone only governs DFlash2 requests and does nothing on Qwen4. Base = the NaN-safe window (--spec 4 --mtp-max-t 3: MTP window 3 rows, suffix windows at most 4 rows, the q4dspec k3 arm) so the arms stay clear of the 5-6-row window regime of T-2153. Cases short + edit. Screen with base-late drift control. EXACTNESS: class E1 until proven: only the window length changes, but a row computed in a window of another size may differ in its last bits; the harness text hash of each case against base is the check (identical on every case = exact on this prompt set; a difference is a finding, not a failure of the speed screen). DEDUPE: q4dminp (queued, TEST_LEDGER T-2170 family) screens STATIC --spec-min-p 0.3/0.5/0.7; this is the ADAPTIVE controller, never run on any model with an MTP chain (STRATA_SPEC_ADAPT: LEADS.md Part Z2 S6, DFlash2 only). Window-sizing controllers were flat or noisy on Flash-Next (LEADS.md lines 'Window-sizing controllers', SPEC_COST T-120, T-155): expect 0..+3% (ESTIMATE); RUN ONLY AFTER q4dminp: if the three static cutoffs are inside the base-late drift, drop this spec. Kill: adapt within base-late drift on short AND edit, or a text hash difference with no gain.",
+ "proof": {
+  "base": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "adapt": [
+   "strata serve: prompt [0-9]+ tokens",
+   "STRATA_SPEC_ADAPT_MTP=1: the MTP draft cutoff is chosen online"
+  ],
+  "base-late": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement (the arm is UNSTABLE); report the counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "the engine log must show the build-q4x-102 binary of branch port/v0227-qwen4 (stage q4xmk USABLE line) and ROCm 10.2 libraries; a stock v0.2.27 binary makes every arm VOID (the new switches are not in it)",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "predict": [
+  {
+   "arm": "adapt",
+   "case": "short",
+   "lo": -2.0,
+   "hi": 4.0,
+   "why": "ESTIMATE: static min-p plateau is flat on the DFlash2 programs (T-118, T-149, T-160); MTP acceptance 77% (T-2152) leaves little to climb"
+  },
+  {
+   "arm": "adapt",
+   "case": "edit",
+   "lo": -2.0,
+   "hi": 4.0,
+   "why": "ESTIMATE: edit turns accept nearly everything, the controller should sit at the low cutoff"
+  }
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "adapt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "env": {
+    "STRATA_SPEC_ADAPT": "1",
+    "STRATA_SPEC_ADAPT_MTP": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ }
+}
