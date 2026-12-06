@@ -1,0 +1,2 @@
+# OPTIONAL: llama.cpp Vulkan on our Qwen3.8-Flash-Next IQ3_S shards (arch qwen4exp is in the pinned llama.cpp). Appended only by: python3 ink_queue.py --with-qwenvk
+qwenvkbench|5|INK_VK_TARGET=qwen sh $D/inkling/ink_vk_bench.sh

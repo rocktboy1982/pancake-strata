@@ -1,0 +1,52 @@
+{
+ "label": "s1q36res",
+ "ref": "base",
+ "late": "base-late",
+ "mid": null,
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "ctx82k",
+  "kv16-ctx82k",
+  "base-late"
+ ],
+ "cases": [
+  "short",
+  "long64k",
+  "longdec32k"
+ ],
+ "no_proof_note": {},
+ "extract": [
+  {
+   "name": "experts_resident",
+   "regex": "hybrid experts: (\\d+) of 256 per layer"
+  },
+  {
+   "name": "gib_free_before_placement",
+   "regex": "([0-9.]+) GiB of VRAM free"
+  },
+  {
+   "name": "ctx",
+   "regex": "strata-q36: context (\\d+) cells"
+  }
+ ],
+ "differ": [
+  [
+   "ctx82k",
+   "base",
+   "experts_resident"
+  ],
+  [
+   "kv16-ctx82k",
+   "ctx82k",
+   "experts_resident"
+  ]
+ ],
+ "same_extract": [
+  [
+   "experts_resident",
+   "base"
+  ]
+ ],
+ "texts": "same_expected"
+}

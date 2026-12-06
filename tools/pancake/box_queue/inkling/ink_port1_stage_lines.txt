@@ -1,0 +1,7 @@
+# Inkling ink-port1 stages (code lead 1, PC session 2026-12-03). name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_queue.py).
+# Copy first (scp of explicit paths, no wildcards; the folder $D/inkling already exists from the baseline package):
+#   scp ink_port1_make.sh ink_port1_bench.sh ink-port1.bundle ink-port1-box.bundle dan@192.168.100.82:/home/dan/clone-of-d/pancake-box/leads-test/inkling/
+# The baseline package (ink_common.sh, bench_ink.py, the SQ-10 / vision files, tokenizer dir: stages inkbuild .. inkcheck) must have run: these two stages come AFTER inkbasehttp.
+# The spec bench/specs/1201-ink2-mini-port1.json is in the bundle (the arms and the proof lines in one place).
+inkport1make|1|sh $D/inkling/ink_port1_make.sh
+inkport1bench|5|sh $D/inkling/ink_port1_bench.sh

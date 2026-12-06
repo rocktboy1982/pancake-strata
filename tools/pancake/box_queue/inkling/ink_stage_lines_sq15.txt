@@ -1,0 +1,4 @@
+# OPTIONAL second pack (owner's decision; 14.35 GB more, free disk stays above 30 GB: 62 GB now - 12.3 GB SQ-10 set - 14.35 = ~35 GB). Appended only by: python3 ink_queue.py --with-sq15
+inkdl15|1|INK_DL_SQ15=1 sh $D/inkling/ink_dl.sh
+inkcheck15|1|INK_MODEL=SQ-15 sh $D/inkling/ink_selfcheck.sh
+inkbase15|5|INK_MODEL=SQ-15 INK_ARMS=off sh $D/inkling/ink_bench_native.sh

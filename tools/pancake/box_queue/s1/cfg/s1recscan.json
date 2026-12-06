@@ -1,0 +1,28 @@
+{
+ "label": "s1recscan",
+ "ref": "base",
+ "late": "base-late",
+ "mid": "base-m1",
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-verify-shared-scan",
+  "base-m1",
+  "plus-verify-shared-scan-r",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {
+  "plus-verify-shared-scan": "no engine proof line exists for this switch; guard = the env name is in the binary and in the arm; the control spread (base vs base-m1 vs base-late) is the null",
+  "plus-verify-shared-scan-r": "same"
+ },
+ "extract": [],
+ "texts": "same_expected",
+ "pair": [
+  "plus-verify-shared-scan",
+  "plus-verify-shared-scan-r"
+ ]
+}

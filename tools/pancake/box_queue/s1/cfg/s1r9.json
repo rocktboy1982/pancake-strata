@@ -1,0 +1,28 @@
+{
+ "label": "s1r9",
+ "ref": "base",
+ "late": "base-late",
+ "mid": null,
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-suffix-draft-6",
+  "plus-lookup-8-suffix-6",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "short"
+ ],
+ "no_proof_note": {
+  "plus-suffix-draft-6": "no engine line exists for --suffix-draft; binary-symbol + arm-args guard only",
+  "plus-lookup-8-suffix-6": "same (lookup is clamped to 8 under DFlash2 anyway)"
+ },
+ "extract": [
+  {
+   "name": "windows",
+   "regex": "strata decode timing: (\\d+) windows"
+  }
+ ],
+ "texts": "same_expected"
+}

@@ -1,0 +1,10 @@
+# name|quiet_min|command   (q36 prefill program: Ornith Q4_K_M prompt path, NOT QUEUED).  $D is replaced by queue_q36pf.py.  Copy the pkg folder to $D/q36pf/ first.
+# BUILD (needed by both groups): q36pfmake = builds branch tx-q36prefill (27e4cd056..., thin bundle) into its OWN build dir $D/build-q36pf; ESTIMATE 20-45 min.
+# SCREEN group (each stage <= 45 min ESTIMATE): q36pf-scr-orn (spec 1470: Ornith def / pfg / rq, cases short + long64k, floor 100 tok/s), q36pf-scr-qw (spec 1471: Qwen3.6 Q4_K_XL control, def / pfg inert check).
+# CONFIRM group: q36pf-cfm-orn (spec 1472: the same 3 arms, 2 reps, short + edit + long64k, texts), q36pf-cfm-logits (standalone engine, logits + gen ids per arm, 5 arms, KL / argmax / bit-identity report).
+# The floor argument of screenp is 100 for Ornith (its default prefill is ~170 MEASURED, under the 200 floor tfa-ornq4 used, which made every arm start 3 times); 200 for the Qwen control.
+q36pfmake|30|sh $D/q36pf/q36pf_make.sh
+q36pf-scr-orn|5|sh $D/q36pf/q36pf_pre.sh q36pf-scr-orn nvme25 built hddlink:ornith-Q4_K_M && cp $D/q36pf/1470-q36pf-screen-ornith.json $D/p24wt/bench/specs/ && sh $D/tfa/tfa_q36prep.sh && . $D/env-p24.sh && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q36pf-scr-orn 1470-q36pf-screen-ornith 100
+q36pf-scr-qw|5|sh $D/q36pf/q36pf_pre.sh q36pf-scr-qw nvme25 built nvmemodel && cp $D/q36pf/1471-q36pf-screen-qwen.json $D/p24wt/bench/specs/ && sh $D/tfa/tfa_q36prep.sh && . $D/env-p24.sh && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q36pf-scr-qw 1471-q36pf-screen-qwen 200
+q36pf-cfm-orn|5|sh $D/q36pf/q36pf_pre.sh q36pf-cfm-orn nvme25 built hddlink:ornith-Q4_K_M && cp $D/q36pf/1472-q36pf-confirm-ornith.json $D/p24wt/bench/specs/ && sh $D/tfa/tfa_q36prep.sh && . $D/env-p24.sh && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q36pf-cfm-orn 1472-q36pf-confirm-ornith 100
+q36pf-cfm-logits|5|sh $D/q36pf/q36pf_pre.sh q36pf-cfm-logits nvme25 built hddlink:ornith-Q4_K_M nvmemodel && . $D/env-p24.sh && sh $D/q36pf/q36pf_logits.sh

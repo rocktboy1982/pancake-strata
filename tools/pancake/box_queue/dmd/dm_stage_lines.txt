@@ -1,0 +1,12 @@
+# name|quiet_min|command  GROUP 5 = per-shape dual dispatch (hybrid program item 8, branch dm-disp, PC session 2026-12-03, NOT RUN).  D=/home/dan/clone-of-d/pancake-box/leads-test.
+# Copy FIRST: dm-disp.bundle -> $D/dm-disp.bundle (the thin bundle: its prerequisite b9cd0f074 is in $D/wt since hlatmake) ; into $D/dmd/ : dmdmake.sh dm_unit.sh dm_h2h.sh dm_prep.sh 1176-dm-pf-dispatch.json dm_stage_lines.txt dm_insert.sh gen_spec_dm.py
+# Queue by: sh $D/dmd/dm_insert.sh --dry-run ; sh $D/dmd/dm_insert.sh   (idempotent, backup stages.txt.bak-dm-ins, --undo restores it).  AUDIT3 default position: the END of stages.txt (POS=end); POS=NAME puts the block after NAME.
+# Estimates (NOT measured): dmdmake 8-20 min; dmdunit 1-4 min; dmdh2h102 12-24 min (A + B repeat); dmdscreen 40-60 min (9 starts x 1 case, 4-6 min a start + the 120 s auto pass in 3 of them); dmdh2h100 12-24 min (optional, last).
+# TOTAL about 75-125 min of box time.  Disk: build-dm-disp ESTIMATE 2-3 GB + worktree 0.3-0.5 GB (build-102 is 1.9 GB in the ledger); dmdmake refuses below 30 GB free.
+# dmdunit and dmdh2h102 refuse (rc 2) when dmdmake's rc files say the build is not usable; dmdscreen refuses when dmdh2h102 produced no table or the table header is not gfx1100 / 100500.
+# The guarded quality gate for the dispatch arms (E1) is NOT written here: propose it after dmdscreen shows a speed result (needs the owner go file like hlqg).
+dmdmake|30|sh /home/dan/clone-of-d/pancake-box/leads-test/dmd/dmdmake.sh
+dmdunit|5|sh /home/dan/clone-of-d/pancake-box/leads-test/dmd/dm_unit.sh
+dmdh2h102|10|sh /home/dan/clone-of-d/pancake-box/leads-test/dmd/dm_h2h.sh
+dmdscreen|1|sh /home/dan/clone-of-d/pancake-box/leads-test/dmd/dm_prep.sh && cp /home/dan/clone-of-d/pancake-box/leads-test/dmd/1176-dm-pf-dispatch.json /home/dan/clone-of-d/pancake-box/leads-test/d24wt/bench/specs/ && . /home/dan/clone-of-d/pancake-box/leads-test/env-hl102d.sh && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp dmdscreen 1176-dm-pf-dispatch 1000
+dmdh2h100|10|DM_ROCM=/opt/rocm/core-10.0 sh /home/dan/clone-of-d/pancake-box/leads-test/dmd/dm_h2h.sh

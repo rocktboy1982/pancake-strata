@@ -1,0 +1,28 @@
+{
+ "label": "s1recqsa",
+ "ref": "base",
+ "late": "base-late",
+ "mid": "base-m1",
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-qsa-split-grid-168",
+  "base-m1",
+  "plus-qsa-split-grid-168-r",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {
+  "plus-qsa-split-grid-168": "no engine proof line exists for this switch; guard = the env name is in the binary and in the arm; the control spread (base vs base-m1 vs base-late) is the null",
+  "plus-qsa-split-grid-168-r": "same"
+ },
+ "extract": [],
+ "texts": "same_expected",
+ "pair": [
+  "plus-qsa-split-grid-168",
+  "plus-qsa-split-grid-168-r"
+ ]
+}

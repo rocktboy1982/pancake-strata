@@ -1,0 +1,11 @@
+# Inkling-2-Mini STOCK baseline stages (box-prep agent, PC session 2026-12-03). name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_queue.py).
+# Scripts are copied to $D/inkling/ first (README-ink.txt). Order: build check (no-op if the binary is there), download, smoke test, native bench, HTTP bench.
+inkbuild|1|sh $D/inkling/ink_build.sh
+inkdl|1|sh $D/inkling/ink_dl.sh
+inkcheck|1|sh $D/inkling/ink_selfcheck.sh
+inkbase|5|sh $D/inkling/ink_bench_native.sh
+inkbasehttp|5|sh $D/inkling/ink_bench_http.sh
+# ---- llama.cpp Vulkan reference (owner addition 2026-12-03), AFTER the baseline stages. Extra disk: llama-vk ~1.3 GB + the 11.43 GB IQ3_S GGUF (free 66 GB now: ~54.6 after the SQ-10 set, ~42 after these; floor 30).
+inkvk|1|sh $D/inkling/ink_vk.sh
+inkdlgguf|1|INK_DL_ONLY=gguf sh $D/inkling/ink_dl.sh
+inkvkbench|5|sh $D/inkling/ink_vk_bench.sh

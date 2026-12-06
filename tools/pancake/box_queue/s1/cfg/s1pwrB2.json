@@ -1,0 +1,18 @@
+{
+ "label": "s1pwrB2",
+ "ref": "stack",
+ "late": null,
+ "mid": null,
+ "extra_refs": [],
+ "arms": [
+  "stack"
+ ],
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {},
+ "extract": [],
+ "texts": "info"
+}

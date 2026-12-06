@@ -1,0 +1,36 @@
+{
+ "label": "s1combine",
+ "ref": "base",
+ "late": "base-late",
+ "mid": "base-m1",
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-combine-cpu",
+  "base-m1",
+  "plus-combine-cpu-r",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {
+  "plus-combine-cpu": "no 'on' line exists",
+  "plus-combine-cpu-r": "same"
+ },
+ "forbid": {
+  "plus-combine-cpu": [
+   "STRATA_COMBINE_CPU is not taken with"
+  ],
+  "plus-combine-cpu-r": [
+   "STRATA_COMBINE_CPU is not taken with"
+  ]
+ },
+ "extract": [],
+ "texts": "info",
+ "pair": [
+  "plus-combine-cpu",
+  "plus-combine-cpu-r"
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": false,
+ "reps": 3,
+ "cases": [
+  "short",
+  "longdec10k",
+  "longdec100k"
+ ],
+ "note": "KV WIDTH SPEED (CONFIRM, Qwen3.6 UD-Q4_K_XL, short control + 10K + 100K). q36 engine K/V width: default fp32 vs --kv fp16 vs --kv fp8 (fp8 = int8 with one float scale per (KV head, cell); attention accumulates in fp32). 3 reps per arm in A B B A order (confirm tier, no early stop), cases decode tok/s after a cold long read. ESTIMATE ~50 min (9 starts x ~5.5 min). Quality is NOT judged here (q36kv gate stages). WRITTEN ONLY, NOT RUN.",
+ "stop": [
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "no strata-q36 line in the engine log = the file was not read by the q36 path: VOID",
+  "more than two slow-regime redos in a row: stop and read the box",
+  "a long case that fails on one arm only (OOM / refusal): read the engine log, do not average over it"
+ ],
+ "proof": {
+  "kvdef": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "kv16": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "kv8": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ]
+ },
+ "arms": {
+  "kvdef": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "kv16": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--kv": "fp16"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "kv8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--kv": "fp8"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

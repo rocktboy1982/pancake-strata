@@ -1,0 +1,5 @@
+# name|quiet_min|command  (box stages, PC session 2026-12-03, NOT RUN).  D=/home/dan/clone-of-d/pancake-box/leads-test.
+# Copy 1160-pos-iq3s-upstream-flags.json and 1161-pos-iq2xs-upstream-flags.json to $D/flagsin/ first (queue.py reads them there).
+# order: IQ3_S first, then IQ2_XS; priority 0 = the first two stages after the running gate tgiq3sh.
+iq3flags|1|. $D/env-p24.sh && cp $D/flagsin/1160-pos-iq3s-upstream-flags.json $D/p24wt/bench/specs/ && export CAP=58G && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp iq3flags 1160-pos-iq3s-upstream-flags 1000
+iq2flags|1|. $D/env-p24.sh && cp $D/flagsin/1161-pos-iq2xs-upstream-flags.json $D/p24wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp iq2flags 1161-pos-iq2xs-upstream-flags 1000

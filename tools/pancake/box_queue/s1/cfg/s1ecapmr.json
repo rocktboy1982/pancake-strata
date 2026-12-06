@@ -1,0 +1,38 @@
+{
+ "label": "s1ecapmr",
+ "ref": "base",
+ "late": "base-late",
+ "mid": null,
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-minrows4",
+  "plus-minrows3",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {},
+ "extract": [
+  {
+   "name": "ecap_skipped",
+   "regex": "STRATA_VERIFY_ECAP: (\\d+) draft-only CPU experts skipped",
+   "agg": "max"
+  }
+ ],
+ "exceed": [
+  [
+   "plus-minrows3",
+   "plus-minrows4",
+   "ecap_skipped"
+  ],
+  [
+   "plus-minrows4",
+   "base",
+   "ecap_skipped"
+  ]
+ ],
+ "texts": "info"
+}
