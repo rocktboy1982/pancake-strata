@@ -1,0 +1,74 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "MQ27 W11 SCREEN (PC-written 2026-12-06, branch port/v0227-mmq, NOT RUN). Arms on ONE build (build-mq27w-102 = dev-v0227 + STRATA_Q36_FUSED_W11): q36-def (default: the int8 dp4a kernels on gfx1100) and q36-w11 (STRATA_Q36_FUSED_W11=1: UD-Q4_K_XL's Q4_K / Q5_K gate/up and Q5_K / Q6_K downs on native_w11_kernel, v_wmma_i32_16x16x16_iu8). Class LOSSY against the FP16 path (int8 activation / H rounding), needs the parity stage mqpar first and the quality gate after. Screen tier, A B B A late-base per the runner. Same-build A/B: the only difference is the env.",
+ "proof": {
+  "q36-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "q36-w11": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FUSED_W11=1: [0-9]+ of [0-9]+ layers on the fused int8 WMMA kernels",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict",
+  "an arm whose engine log shows a proof line of ANOTHER arm is contaminated: VOID",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "cold 64K prefill below 400 tok/s for the default arm (runner regime floor 400) = slow box state: the regime canary redoes the start",
+  "KILL: q36-w11 long32k prompt tok/s below +10% over q36-def (n >= 2) = stop; any answer-text difference beyond the quality gate's floor = no promotion"
+ ],
+ "predict": [
+  {
+   "arm": "q36-w11",
+   "case": "long32k",
+   "lo": 900.0,
+   "hi": 1700.0,
+   "why": "ESTIMATE only: default 1036 tok/s (MEASURED 2026-12-06 state log); W11 range = -13%..+64% (LEADS 1671 third-party int8 WMMA lost 25-32% to dp4a in a trellis GEMM; roofline model in the mq27 report)"
+  }
+ ],
+ "arms": {
+  "q36-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27w-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q36-w11": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27w-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_FUSED_W11": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

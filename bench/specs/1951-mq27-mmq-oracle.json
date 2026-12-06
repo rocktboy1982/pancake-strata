@@ -1,0 +1,88 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "MQ27 MMQ ORACLE (PC-written 2026-12-06, NOT RUN). build-mq27-102 = the upstream tag v0.2.15 (the last tree with llama.cpp's MMQ; removed in 0.2.16, commit 3e26b4e15) built for gfx1100 with -DSTRATA_PREFILL_MMQ=ON on ROCm 10.2 by stage mqmk. SAME-BINARY A/B: mmq15 (default: MMQ on the layers) against nommq15 (STRATA_Q36_NO_MMQ=1: the same binary without MMQ) and mmq15-dense (+STRATA_DENSE_MMQ=1). Cross-version numbers (v0.2.15 against the v0.2.27 specs 1950 / 1915) are NOT a same-build comparison: say so in any verdict. Purpose: the kill criterion of the MMQ restore (< +10% e2e prefill at 32K on Qwen3.6 UD-Q4_K_XL = do not restore MMQ into dev).",
+ "proof": {
+  "mmq15": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts on MMQ \\(int8\\)",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "nommq15": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts on (the native grouped kernels|.*our int8 kernels)",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "mmq15-dense": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts on MMQ \\(int8\\)",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict",
+  "an arm whose engine log shows a proof line of ANOTHER arm is contaminated: VOID",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "cold 64K prefill below 400 tok/s for the default arm (runner regime floor 400) = slow box state: the regime canary redoes the start",
+  "the engine log of the mmq15 arm says 'prompt experts: 0 of N layers on MMQ' or has no 'on MMQ (int8)' line = the build has no MMQ kernels: stage mqmk's census was wrong, VOID"
+ ],
+ "arms": {
+  "mmq15": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "nommq15": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_NO_MMQ": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "mmq15-dense": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DENSE_MMQ": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}
