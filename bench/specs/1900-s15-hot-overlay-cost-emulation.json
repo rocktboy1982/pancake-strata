@@ -1,0 +1,186 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "S15 HOT-EXPERT OVERLAY, COST EMULATION (LEADS.md S15; written 2026-12-05 on branch port/v0227-quality; NOT RUN). The overlay's price is VRAM: a hot expert served from a higher-precision copy needs (overlay blob - base blob) more bytes, which come out of the expert cache. This spec measures that price on TODAY's build with NO overlay code: the same bytes are taken from the cache by a larger --vram-reserve-mib (exact, no output change). H = 480 hot experts (10 per layer): extra bytes = 480 x 665,600 = 319,488,000 B = 304.7 MiB (down Q5_0), 480 x 1,587,200 = 761,856,000 B = 726.6 MiB (gate/up Q4_K + down Q5_0), 480 x 3,840,000 = 1,843,200,000 B = 1757.8 MiB (Q8_0 all); slots lost = extra / 1,382,400 B = 231 / 551 / 1333 (ESTIMATE of the arena slot stride; the arena aligns slots to 256 B). Q2_0 pack (1,382,400 B per expert, 24,576 experts, about 44% GPU-resident per the owner), arena mode. Every arm passes --vram-reserve-mib explicitly (base 700 = the engine default) so the arms differ by exactly the delta; READ the engine log's effective reserve and slot count per arm (a larger automatic reserve, issue #496, would make the delta smaller than intended). Judge: decode tok/s on fast-regime rows; the verdict says how many arena slots (of about 10,800) the overlay may take before decode falls out of the noise. Build: port/v0227-quality as build-ql27 (also used by spec 1901). Quality is NOT judged here (spec 1901).",
+ "proof": {
+  "warmup": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "base": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "emul-d5": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "emul-q4kd5": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "emul-q8": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "base-late": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ]
+ },
+ "stop": [
+  "an arm whose engine log shows 'resident RAM mode' instead of the expert arena: VOID (the Q2_0 pack must run in arena mode)",
+  "base and base-late differ by more than 5% on short or edit: ORDER EFFECT, judge against the mean of both and mark every PROMOTE unconfirmed",
+  "an arm whose effective reserve in the engine log is not the one passed: VOID for that arm",
+  "more than two slow-regime redos in a row: stop the stage",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--vram-reserve-mib": "700"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--vram-reserve-mib": "700"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "emul-d5": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--vram-reserve-mib": "1005"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "emul-q4kd5": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--vram-reserve-mib": "1427"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "emul-q8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--vram-reserve-mib": "2458"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--vram-reserve-mib": "700"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

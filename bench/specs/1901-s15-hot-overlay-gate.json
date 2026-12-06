@@ -1,0 +1,95 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "note": "S15 HOT-EXPERT OVERLAY, QUALITY + TASK GATE arms (LEADS.md S15; written 2026-12-05 on branch port/v0227-quality; NOT RUN, BLOCKED: STRATA_HOT_OVERLAY only validates the file and logs the plan today, no decode path reads an overlay blob, so every overlay arm would equal ref apart from the log line. Use after the serving half exists.) First arm = reference = the Q2_0 EXACT stack (arena mode, as q20-gate-spec.json). Candidates: hot-d5 = STRATA_HOT_OVERLAY=<q2_0-hot480-down-q5_0.hov> (480 hot experts, down projections Q5_0, +665,600 B each), hot-q8 = the Q8_0 overlay (the upper bound of what an overlay can give: +3,840,000 B each). Overlays are built by tools/pancake/hot_overlay.py select/build from a routing trace and a higher-precision GGUF of the same model that already holds the overlay types (the tool never converts). Gates per the owner rule for lossy members: (1) PERPLEXITY / KL: tools/pancake/ppl_gate.py (direction-aware: a quality raiser must lower PPL against ref beyond the two-ref noise floor); (2) TOKEN FORCING: tools/pancake/quality_gate.py (judges DIVERGENCE from ref: an overlay moves the output on purpose, so a REJECT here is read together with (1) and the task gate, not alone; --near-tie column on); (3) TASK GATE: tools/pancake/task_gate.py default 90-run set, then the 300-run history set (TG_SET=history) for any arm that survives; margin 5 pt. Both ref scorings are the noise floor. Same build for every arm: build-ql27.",
+ "proof": {
+  "ref": [
+   "strata: .*expert arena",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "hot-d5": [
+   "STRATA_HOT_OVERLAY=.* \\(LOSSY"
+  ],
+  "hot-q8": [
+   "STRATA_HOT_OVERLAY=.* \\(LOSSY"
+  ]
+ },
+ "stop": [
+  "an overlay arm whose startup line is absent or says '(switch off)' = INERT, not a result",
+  "an overlay arm with no serving line once the serving half exists (the plan line alone proves nothing about quality) = INERT",
+  "'resident RAM mode' in any engine log: the arena did not engage",
+  "kill: hot-q8 (the upper bound) does not lower PPL below the noise floor of the two ref scorings, or does not raise the task gate, then no cheaper recipe can: S15 is closed for this pack"
+ ],
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "hot-d5": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_HOT_OVERLAY": "<STRATA_DATA>/overlays/q2_0-hot480-down-q5_0.hov"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "hot-q8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ql27/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_HOT_OVERLAY": "<STRATA_DATA>/overlays/q2_0-hot480-q8_0.hov"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}
