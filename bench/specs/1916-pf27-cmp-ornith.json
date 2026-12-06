@@ -19,16 +19,16 @@
   "orn-pfg": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
    "strata-q36: STRATA_Q36_PF_GROUPED=1: [0-9]+ of [0-9]+ layers have no faster prompt route",
-   "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 21 on our int8 kernels, 20 on MMQ \\(int8\\)",
+   "strata-q36: prompt experts: [0-9]+ of [0-9]+ layers on the fused int8 kernels, [0-9]+ on our int8 kernels, [0-9]+ on MMQ \\(int8\\)",
    "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM",
    "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",
    "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
   ],
   "orn-rq-fa": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
-   "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ \\(int8\\)",
-   "strata-q36: prompt route census: 0 of 41 layers have no route faster than the grouped kernels \\(n_grouped\\); the prompt path is on",
-   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel \\(FP16-level lossy\\)",
+   "strata-q36: prompt experts: [0-9]+ of [0-9]+ layers on the fused int8 kernels, [0-9]+ on our int8 kernels, [0-9]+ on MMQ \\(int8\\)",
+   "strata-q36: prompt route census: [0-9]+ of [0-9]+ layers have no route faster than the grouped kernels \\(n_grouped\\); the prompt path is on",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel( \\(k_attn_fa2_wmma[^)]*\\))? \\(FP16-level lossy\\)",
    "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first",
    "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM",
    "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",

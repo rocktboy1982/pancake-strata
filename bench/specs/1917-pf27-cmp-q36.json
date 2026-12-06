@@ -16,7 +16,7 @@
   ],
   "q36-fa": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
-   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel \\(FP16-level lossy\\)",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel( \\(k_attn_fa2_wmma[^)]*\\))? \\(FP16-level lossy\\)",
    "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first",
    "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
   ]
