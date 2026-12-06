@@ -230,6 +230,34 @@ def load_refcache(ft_dir):
     return refcache
 
 
+# ------------------------------------------------------------------ the baseline store (best effort, owner 2026-12-06)
+def store_baseline(out, ft_dir, refcache_root, spec, rec, key, fp):
+    """After a CLEAN default arm: write its long16k (and long32k when read) prefill to the baseline store (ft_dir/bs_store.py put).  Never raises, never changes the stage rc:
+    any failure prints one note.  Store key = pack (model file stem), build dir name, exe sha1, arm sha1 (preset sha1 + env/args: the same ingredients as the reference-cache key
+    `key`, recorded in the entry as refcache_key), case 'pfcmp-<id>@<request-set sha1[:12]>', metric prefill_tps.  The runtime (ROCm 10.2) is read from results/<RD_LABEL>.rd-binary.txt."""
+    try:
+        sys.path.insert(0, str(ft_dir))
+        import bs_store                                     # noqa: PLC0415
+        c = spec["cmp"]
+        arm = spec["arms"][c["ref_arm"]]
+        native = (arm.get("args") or {}).get("--native") or ""
+        pack = Path(native).stem if native else str(spec.get("model") or c["ref_arm"])
+        arm_sha1 = hashlib.sha1(json.dumps({"preset": fp["preset"], "env": fp["env"]}, sort_keys=True).encode()).hexdigest()
+        stage = Path(out).name[:-2] if Path(out).name.endswith(".d") else Path(out).name
+        rdb = Path(out).parent / f"{os.environ.get('RD_LABEL', stage)}.rd-binary.txt"
+        root = Path(refcache_root).parent / "baselines"
+        n = 0
+        for r in rec.get("recs") or []:
+            if r.get("id") not in ("long16k", "long32k") or r.get("error") or not isinstance(r.get("pps"), (int, float)):
+                continue
+            rc = bs_store.main(["put", "--root", str(root), "--pack", pack, "--exe", arm["exe"], "--arm-sha1", arm_sha1, "--case", f"pfcmp-{r['id']}@{fp['set'][:12]}",
+                                "--metric", "prefill_tps", "--values", str(r["pps"]), "--stage", stage, "--clean", "yes", "--rd-binary", str(rdb), "--refcache-key", key])
+            n += rc == 0
+        say(f"baseline store: {n} value(s) written to {root}")
+    except (Exception, SystemExit) as e:                     # noqa: BLE001  the store must never fail the stage
+        say(f"baseline store: skipped ({type(e).__name__}: {e})")
+
+
 # ------------------------------------------------------------------ the three subcommands that touch the box
 def prepare(a):
     spec = json.load(open(a.spec, encoding="utf-8"))
@@ -325,6 +353,7 @@ def cmd_serve(a):
                 refc.main(["put", key, str(src), "--root", a.refcache_root, "--note", f"pf_cmp default arm {arm} stage {out.name}"])
             except SystemExit:
                 pass
+            store_baseline(out, a.ft_dir, a.refcache_root, spec, rec, key, fp)
         elif arm == c["ref_arm"] and refc is not None:
             say(f"{arm}: NOT stored in the reference cache (slow regime / errors / proof problem)")
     (out / "serve.rc").write_text(f"{worst}\n")

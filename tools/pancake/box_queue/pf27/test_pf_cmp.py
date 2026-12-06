@@ -208,5 +208,52 @@ def test_inert_arm_is_reported(tmp_path):
     assert inert and not foreign
 
 
+STUB_STORE = r"""
+import json, sys
+CALLS = []
+def main(argv):
+    CALLS.append(argv)
+    open(sys.modules[__name__].__file__ + ".calls", "a").write(json.dumps(argv) + "\n")
+    return 0
+"""
+
+
+def _store_case(tmp_path, stub):
+    ft = tmp_path / "ft"
+    ft.mkdir()
+    (ft / "bs_store.py").write_text(stub)
+    sys.modules.pop("bs_store", None)
+    sp = spec()
+    rec = {"recs": [{"id": "long16k", "pps": 81.7}, {"id": "p01", "pps": 99.0}, {"id": "long32k", "pps": 82.5}, {"id": "bad", "pps": None}]}
+    fp = {"exe": "e", "preset": "pp", "set": "0123456789abcdef", "env": ["A=1"], "kind": "cmp"}
+    res = tmp_path / "results"
+    (res / "pf27cmpo.d").mkdir(parents=True)
+    return ft, sp, rec, fp, res
+
+
+def test_store_baseline_puts_long_reads_only(tmp_path, monkeypatch):
+    ft, sp, rec, fp, res = _store_case(tmp_path, STUB_STORE)
+    monkeypatch.setenv("RD_LABEL", "pf27cmpo")
+    pf_cmp.store_baseline(res / "pf27cmpo.d", ft, res / "refcache", sp, rec, "KEY123", fp)
+    calls = [json.loads(x) for x in (ft / "bs_store.py.calls").read_text().splitlines() if x]
+    assert [c[c.index("--case") + 1] for c in calls] == ["pfcmp-long16k@0123456789ab", "pfcmp-long32k@0123456789ab"]
+    c = calls[0]
+    assert c[c.index("--pack") + 1] == "Ornith-1.5-35B-Q4_K_M" and c[c.index("--metric") + 1] == "prefill_tps" and c[c.index("--values") + 1] == "81.7"
+    assert c[c.index("--stage") + 1] == "pf27cmpo" and c[c.index("--clean") + 1] == "yes" and c[c.index("--refcache-key") + 1] == "KEY123"
+    assert c[c.index("--root") + 1] == str(res / "baselines") and c[c.index("--rd-binary") + 1] == str(res / "pf27cmpo.rd-binary.txt")
+
+
+def test_store_baseline_never_fails_the_stage(tmp_path, capsys):
+    ft, sp, rec, fp, res = _store_case(tmp_path, "def main(argv):" + chr(10) + "    raise RuntimeError('boom')" + chr(10))
+    pf_cmp.store_baseline(res / "pf27cmpo.d", ft, res / "refcache", sp, rec, "K", fp)       # must not raise
+    assert "baseline store: skipped (RuntimeError: boom)" in capsys.readouterr().out
+    (tmp_path / "x").mkdir()
+    ft2, sp, rec, fp, res = _store_case(tmp_path / "x", "raise SystemExit(5)" + chr(10))
+    pf_cmp.store_baseline(res / "pf27cmpo.d", ft2, res / "refcache", sp, rec, "K", fp)      # SystemExit inside the store is caught too
+    assert "skipped" in capsys.readouterr().out
+    pf_cmp.store_baseline(res / "pf27cmpo.d", tmp_path / "nowhere", res / "refcache", sp, rec, "K", fp)   # no bs_store.py at all
+    assert "skipped" in capsys.readouterr().out
+
+
 def test_selftest():
     assert pf_cmp.selftest() == 0
