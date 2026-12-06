@@ -1,0 +1,1 @@
+nbft-q4-d1r|5|PREREAD=1 sh /home/dan/clone-of-d/pancake-box/leads-test/ft/ft_run_d1r.sh q4-d1r
