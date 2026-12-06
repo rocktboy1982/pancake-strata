@@ -66,7 +66,7 @@ IQ3_PLAIN_LINE = ("profile pancake-iq3 (experimental; exact; plain stack, no are
                   "--profile stock to undo)")
 #: every "env" name a profile can write: setup's own (a re-run without the profile takes them out again)
 ENV_NAMES = frozenset({"STRATA_VERIFY_ECAP", "STRATA_VERIFY_ECAP_MIN_ROWS", "STRATA_ADAPT_SWAPS_AUTO", "STRATA_PROMPT_TAIL",
-                       "STRATA_PROMPT_TAIL_W", "STRATA_ADAPT_KMISS"})
+                       "STRATA_PROMPT_TAIL_W", "STRATA_ADAPT_KMISS", "STRATA_HIP_RAW_BUFFER_WEIGHTS"})   # the last: L11 raw-buffer weight loads, exact, mode 2 (release 0.2.27)
 LOSSY_NOTE = ("lossy: STRATA_VERIFY_ECAP caps the experts of speculative-window draft rows (measured on v0.2.24: edit +92% cold / "
               "+40% warm; quality gates passed on an earlier build, not rerun on v0.2.24)")
 

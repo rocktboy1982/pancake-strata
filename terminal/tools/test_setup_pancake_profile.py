@@ -28,7 +28,8 @@ from test_setup_unsloth import Base  # noqa: E402
 
 PRESETS = REPO / "configs" / "pancake"
 STOCK = json.loads((PRESETS / PP.STOCK_PRESET).read_text(encoding="utf-8"))
-EXACT_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_PROMPT_TAIL_W": "64", "STRATA_ADAPT_KMISS": "2,4"}
+EXACT_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_PROMPT_TAIL_W": "64", "STRATA_ADAPT_KMISS": "2,4",
+             "STRATA_HIP_RAW_BUFFER_WEIGHTS": "2"}
 LOSSY_ENV = {"STRATA_VERIFY_ECAP": "0", "STRATA_VERIFY_ECAP_MIN_ROWS": "5"}
 ADAPT = ["--adapt-every", "1", "--adapt-swaps", "32"]
 CARD = [{"index": 0, "name": "AMD Radeon RX 7900 XT", "vram_gb": 20.0, "arch": "gfx1100", "driver": "amdgpu"}]
@@ -291,7 +292,8 @@ class Setup(Base):
 # pancake-iq3 = the EXACT arena arm (arena-overlap-exact of bench/specs/1123-v24-iq3s-arena-exact.json).
 # env without STRATA_DECODE_TIMING (the harness's timing diagnostic: not part of the profile),
 # args as the spec's "args" object
-IQ3_STACK_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_PROMPT_TAIL_W": "64", "STRATA_ADAPT_KMISS": "2,4"}
+IQ3_STACK_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_PROMPT_TAIL_W": "64", "STRATA_ADAPT_KMISS": "2,4",
+                 "STRATA_HIP_RAW_BUFFER_WEIGHTS": "2"}
 IQ3_ARENA_ENV = {**IQ3_STACK_ENV, "STRATA_RAM_KEEP_GIB": "2", "STRATA_ADAPT_OVERLAP": "1"}
 SPECS = REPO / "bench" / "specs"
 IQ3_ARM_ARGS = {"--pack": "<STRATA_DATA>/packs/iq3_s",
@@ -335,7 +337,9 @@ class Iq3Preset(unittest.TestCase):
         """1123 arena-overlap-exact is the arm that passed the gates; the profile has no lossy switch."""
         arm = self.spec_arm("1123-v24-iq3s-arena-exact.json", "arena-overlap-exact")
         p = preset("pancake-iq3")
-        env = {k: v for k, v in p["env"].items() if k != "STRATA_HIPBLASLT_TUNING"}
+        # STRATA_HIP_RAW_BUFFER_WEIGHTS=2 (L11, exact, release 0.2.27) is the one entry the 1123 arm predates; everything else equals the arm
+        env = {k: v for k, v in p["env"].items() if k not in ("STRATA_HIPBLASLT_TUNING", "STRATA_HIP_RAW_BUFFER_WEIGHTS")}
+        self.assertEqual(p["env"]["STRATA_HIP_RAW_BUFFER_WEIGHTS"], "2")
         self.assertEqual(env, {k: v for k, v in arm["env"].items() if k != "STRATA_DECODE_TIMING"})
         self.assertEqual(opts(p["args"]) | {}, {**opts(p["args"]), **arm["args"]})
         for k, v in arm["config"].items():

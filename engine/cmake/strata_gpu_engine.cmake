@@ -782,6 +782,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(rdna_mmvq_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1")
     set_tests_properties(rdna_mmvq_parity_native PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=0")
     set_tests_properties(rdna_mmvq_parity rdna_mmvq_parity_native PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # STRATA_HIP_RAW_BUFFER_WEIGHTS (LEADS.md Part L L11): the same RDNA decode GEMVs with raw buffer loads (modes 1 / 2) against the pointer kernels, bit for bit (GPU, synthetic; box only)
+    add_executable(rdna_rawbuf_parity src/kernels/rdna_rawbuf_parity.cpp)
+    target_include_directories(rdna_rawbuf_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(rdna_rawbuf_parity PRIVATE strata_kernels strata_quant ${_strata_gpu_runtime_target})
+    add_test(NAME rdna_rawbuf_parity COMMAND rdna_rawbuf_parity)
+    set_tests_properties(rdna_rawbuf_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1" SKIP_RETURN_CODE 77 TIMEOUT 600)
     # upstream's RDNA hyper-connection read (rdna_gr.cu) against the default multi read (bounded): BF16 rows, the int8 rows with
     # fp32 scales (STRATA_HC_REQ8 layout; the RDNA read's int8 activations make it lossy: 3e-2), and that with STRATA_GR_FUSED=1
     add_executable(rdna_gr_parity src/kernels/rdna_gr_parity.cpp)
