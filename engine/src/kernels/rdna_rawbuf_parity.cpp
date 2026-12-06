@@ -101,7 +101,8 @@ int time_main(cudaStream_t st) {
     for (const Fmt& f : kFmts) {
         const size_t wbytes = (size_t) kRows * (kN / 256) * f.bytes;
         const auto w = random_weights(rng, f, kN, kRows);
-        char* dw = nullptr;
+        char* dw = nullptr;   // EXACT size on purpose (210 MiB for Q6_K = a 2 MiB multiple): the last row of the last copy ends where the allocation ends, so a
+                              // load past the last row is a fault here (the first raw-buffer kernels read 2 bytes past it: the 2026-12-06 crash)
         ck(cudaMalloc((void**) &dw, wbytes * kCopies), "malloc w");
         for (int c = 0; c < kCopies; ++c) ck(cudaMemcpy(dw + (size_t) c * wbytes, w.data(), wbytes, cudaMemcpyHostToDevice), "h2d w");
         const auto q = random_q81(rng, kN, 4);
@@ -123,12 +124,17 @@ int time_main(cudaStream_t st) {
                     return f.type == 14 ? k::rdna_q6k_mmvq2(wp, dq, dy, kN, kRows, nc, st, nullptr, nullptr, 0)
                                         : k::rdna_kq_mmvq2(f.type, wp, dq, dy, kN, kRows, nc, st, nullptr, nullptr, 0);
                 };
+                char what[96];   // a fault names the launch that raised it: type, columns, mode, phase
+                std::snprintf(what, sizeof what, "sync %s nc=%d mode=%d warm-up", f.name, nc, mode);
                 for (int c = 0; c < 16; ++c) ok = launch(c) && ok;   // warm up
-                ck(cudaStreamSynchronize(st), "sync");
+                ck(cudaGetLastError(), what);
+                ck(cudaStreamSynchronize(st), what);
                 ck(cudaEventRecord(e0, st), "rec");
                 for (int c = 0; c < kIters; ++c) launch(c);
                 ck(cudaEventRecord(e1, st), "rec");
-                ck(cudaEventSynchronize(e1), "sync");
+                std::snprintf(what, sizeof what, "sync %s nc=%d mode=%d timed", f.name, nc, mode);
+                ck(cudaGetLastError(), what);
+                ck(cudaEventSynchronize(e1), what);
                 float ms = 0;
                 ck(cudaEventElapsedTime(&ms, e0, e1), "elapsed");
                 us[mode] = ms * 1000.0f / kIters;

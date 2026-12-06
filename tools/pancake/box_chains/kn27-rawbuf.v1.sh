@@ -7,7 +7,7 @@
 # Parts, in this order (a failed part is logged and the later parts that depend on it are skipped, nothing is silently dropped):
 #   A  build rdna_rawbuf_parity (cmake target) and run it: bitwise equal to the pointer kernels in mode 1 and mode 2, every type / shape / column count.  FAIL = do not run spec 1902.
 #   B  rdna_rawbuf_parity --time: us per launch, mode 0 / 1 / 2, weights far outside the Infinity Cache.  VERDICT line: KEEP when some far row is >= 3% faster in mode 1 or 2
-#      (the lead's own closing bar), else KILL (spec 1902 is not run).  The ctest host test raw_buffer_test (sub-dword extraction) is run too when its binary exists.
+#      (the lead's own closing bar), else KILL (spec 1902 is not run); VOID when the timing run fails or prints too few rows (a crash is never a KILL).  The ctest host test raw_buffer_test (sub-dword extraction) is run too when its binary exists.
 #   C  L3 iu4 probes with hipcc (one translation unit each, no cmake): raw_buffer probe (load flavours, parity and GB/s), int4_wmma --parity-only and a bench shape,
 #      int4_moe --parity-only, wmma_rate (iu8 / iu4 / f16 peak).  They decide L3: PARITY lines = the operand layout, the unsigned-B flag of the l pass and the D lane map are
 #      what no one has run on a GPU yet (T-854, T-891).
@@ -48,10 +48,17 @@ TB=$(find "$BLD" -name raw_buffer_test -type f 2>/dev/null | head -1)
 # ---- B: microbench, only when A passed
 VERDICT="B skipped (parity $PARITY)"
 if [ "$PARITY" = pass ] && ! busy; then
-  STRATA_RDNA_Q6K=1 "$BIN" --time > "$OUT/time.out" 2>&1; say "B time exit=$?"
+  STRATA_RDNA_Q6K=1 "$BIN" --time > "$OUT/time.out" 2>&1; trc=$?
+  say "B time exit=$trc"
+  # the table goes into the log row by row (a crash leaves the rows printed so far, the header alone means none)
+  while IFS= read -r l; do say "  B| $l"; done < "$OUT/time.out"
   # a row line: type nc m0 m1 m2 m1speed% m2speed% ... ; KEEP when any speed column is >= 3.0 (percent, mode 0 time / mode time - 1)
-  BEST=$(awk '/%/ && NF>=7 { a=$6; b=$7; gsub("%","",a); gsub("%","",b); if (a+0>m) m=a+0; if (b+0>m) m=b+0 } END { printf "%.1f", m+0 }' "$OUT/time.out")
-  if awk -v b="$BEST" 'BEGIN{exit !(b>=3.0)}'; then VERDICT="KEEP: best far-row gain $BEST% >= 3% (run spec 1902)"; else VERDICT="KILL: best far-row gain $BEST% < 3% (do not run spec 1902)"; fi
+  NROWS=$(awk '/%/ && NF>=7 { n++ } END { print n+0 }' "$OUT/time.out")
+  BEST=$(awk 'BEGIN{m=-1000} /%/ && NF>=7 { a=$6; b=$7; gsub("%","",a); gsub("%","",b); if (a+0>m) m=a+0; if (b+0>m) m=b+0 } END { printf "%.1f", m }' "$OUT/time.out")
+  if [ "$trc" -ne 0 ]; then VERDICT="VOID: timing run failed rc $trc after $NROWS table rows (no KEEP / KILL; see time.out)"
+  elif [ "$NROWS" -lt 8 ]; then VERDICT="VOID: timing run printed only $NROWS table rows (8 expected: 5 types x nc 4 plus Q6_K, IQ4_XS, IQ3_S at nc 1; no KEEP / KILL)"
+  elif awk -v b="$BEST" 'BEGIN{exit !(b>=3.0)}'; then VERDICT="KEEP: best far-row gain $BEST% >= 3% (run spec 1902)"
+  else VERDICT="KILL: best far-row gain $BEST% < 3% over $NROWS rows (do not run spec 1902)"; fi
 fi
 echo "$VERDICT" > "$OUT/verdict.txt"; say "VERDICT $VERDICT"
 # ---- C: L3 iu4 probes (independent of A / B; each is one hipcc translation unit)

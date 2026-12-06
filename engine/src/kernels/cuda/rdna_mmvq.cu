@@ -101,13 +101,15 @@ __device__ __forceinline__ int dot2(int w0, int w1, const int* q, int acc) {
 // descriptor (buffer_load_b32: a 32-bit byte offset from the row's base, no 64-bit address per load, the hardware bounds check) instead of a
 // global pointer.  RB = 0: the pointer path, the expressions of the kernels before this change (the instance's code is unchanged); RB = 1: raw
 // buffer loads, cache policy none; RB = 2: the same with slc (streaming: the line is not kept for reuse).  The descriptor is the ROW's: base = the row's
-// first byte, size = the row's bytes + 4, so an offset is always below 2^32 whatever the matrix size, and the bytes read are exactly the bytes the
-// pointer path reads (a sub-dword read takes the dword that holds it and shifts; the +4 keeps that dword inside the descriptor).  A block's start rides
+// first byte, size = EXACTLY the row's bytes (an offset is always below 2^32 whatever the matrix size; the hardware bound check is real), and every load
+// lies inside the block: a sub-dword read takes the dword that holds it and shifts, pulled back to the block's last dword when the block size is not a multiple
+// of 4 (Q6_K 210, IQ3_S 110; rawbuf::rb_dword_start).  The first version sized the descriptor row + 4 and read the dword at 208 / 108: 2 bytes past the last
+// row of an allocation, a page fault when the allocation ends on a page boundary (kn27rb --time, 2026-12-06).  A block's start rides
 // in the instruction's scalar soffset (a loop-uniform value), the lane's place in the block in voffset, so the per-load 64-bit address adds of the
 // pointer path are gone.  The
 // descriptor words are wave-uniform (a wave is one row): readfirstlane makes them scalar so the load needs no waterfall loop.  Word 3 is the gfx11
 // value (rawbuf::kGfx11Word3, unverified until the box parity run): a wrong word shows as zeros in rdna_rawbuf_parity.
-template <int RB>
+template <int RB, int BB>   // BB = the format's block bytes (210, 144, 176, 136, 110): a sub-dword read never leaves the block (rawbuf::rb_dword_start)
 struct WRd {
     rawbuf::rb_rsrc_t r;
     __device__ __forceinline__ WRd(const uint8_t* row, int row_bytes) {
@@ -130,11 +132,11 @@ struct WRd {
     // u8 returns int and u16 uint16_t: the types the pointer path's expressions had (b[i] promotes to int), so the RB = 0 instance compiles to the same code
     __device__ __forceinline__ int u8(const uint8_t* b, int sbo, int off) const {
         if constexpr (RB == 0) return b[off];
-        else return (int) rawbuf::rb_byte_of(dw(sbo, rawbuf::rb_dword_off(off)), off);
+        else { const int st = rawbuf::rb_dword_start(off, BB); return (int) rawbuf::rb_byte_of(dw(sbo, st), off, st); }
     }
     __device__ __forceinline__ uint16_t u16(const uint8_t* b, int sbo, int off) const {   // off even
         if constexpr (RB == 0) return *reinterpret_cast<const uint16_t*>(b + off);
-        else return (uint16_t) rawbuf::rb_u16_of(dw(sbo, rawbuf::rb_dword_off(off)), off);
+        else { const int st = rawbuf::rb_dword_start(off, BB); return (uint16_t) rawbuf::rb_u16_of(dw(sbo, st), off, st); }
     }
     __device__ __forceinline__ __half h16(const uint8_t* b, int sbo, int off) const {
         if constexpr (RB == 0) return *reinterpret_cast<const __half*>(b + off);
@@ -170,7 +172,7 @@ __global__ void __launch_bounds__(256) rdna_q6k_kernel(const uint8_t* __restrict
 #pragma unroll
     for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
     const uint8_t* wr = w + (size_t) row * nsb * BB_Q6K;
-    const WRd<RB> wd(wr, nsb * BB_Q6K + 4);
+    const WRd<RB, BB_Q6K> wd(wr, nsb * BB_Q6K);
 #pragma unroll UNR
     for (int sb = 0; sb < nsb; ++sb) {
         const uint8_t* b = wr + (size_t) sb * BB_Q6K;
@@ -253,7 +255,7 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
 #pragma unroll
     for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
     const uint8_t* wr = w + (size_t) row * nsb * BB_;
-    const WRd<RB> wd(wr, nsb * BB_ + 4);
+    const WRd<RB, BB_> wd(wr, nsb * BB_);
 #pragma unroll UNR
     for (int sb = 0; sb < nsb; ++sb) {
         const uint8_t* b = wr + (size_t) sb * BB_;

@@ -33,17 +33,20 @@ inline Rsrc make_rsrc(uint64_t base, uint32_t bytes, uint32_t word3 = kGfx11Word
 /// the cache-policy operand (aux): glc = 1, slc = 2, dlc = 4 on gfx10 / gfx11; slc marks a streamed (read once) line
 constexpr int kAuxNone = 0, kAuxGlc = 1, kAuxSlc = 2, kAuxDlc = 4;
 
-/// Sub-dword reads for STRATA_HIP_RAW_BUFFER_WEIGHTS (rdna_mmvq.cu `WRd`): a byte or an even 16-bit field at byte offset `off` of a block is read as the dword
-/// at `off & ~3` and shifted (little endian): the dword starts at or before the field and ends at most 3 bytes after it, and the field lies inside it.
-/// Host testable (raw_buffer_test); the device code calls the same two functions.
+/// Sub-dword reads for STRATA_HIP_RAW_BUFFER_WEIGHTS (rdna_mmvq.cu `WRd`): a byte or an even 16-bit field at byte offset `off` of a block of `blk` bytes is read as
+/// one dword that holds it and shifted (little endian).  The dword starts at off & ~3, except that it is pulled back to blk - 4 when it would end after the block
+/// (blk % 4 == 2: Q6_K 210 reads its fp16 at 208, IQ3_S 110 its scale byte at 109): the loads NEVER touch a byte outside the block, so the last row of a weight
+/// allocation is read inside the allocation (a descriptor "+4 pad" is not memory: the first version of this header read 2 bytes past the end of the allocation
+/// and faulted when the allocation ended on a page boundary, box run kn27rb 2026-12-06).  The pulled-back dword starts at a 2-byte boundary, as every block of
+/// those strides does (blocks 2-byte aligned, the parity run reads such dwords already).  Host testable (raw_buffer_test); the device code calls the same functions.
 #if defined(__HIPCC__)
 #define STRATA_RB_HD __host__ __device__
 #else
 #define STRATA_RB_HD
 #endif
-STRATA_RB_HD constexpr int rb_dword_off(int off) { return off & ~3; }
-STRATA_RB_HD constexpr uint32_t rb_byte_of(uint32_t dw, int off) { return (dw >> (8 * (off & 3))) & 0xffu; }
-STRATA_RB_HD constexpr uint32_t rb_u16_of(uint32_t dw, int off) { return (dw >> (8 * (off & 2))) & 0xffffu; }
+STRATA_RB_HD constexpr int rb_dword_start(int off, int blk) { return (off & ~3) < blk - 4 ? (off & ~3) : blk - 4; }
+STRATA_RB_HD constexpr uint32_t rb_byte_of(uint32_t dw, int off, int start) { return (dw >> (8 * (off - start))) & 0xffu; }
+STRATA_RB_HD constexpr uint32_t rb_u16_of(uint32_t dw, int off, int start) { return (dw >> (8 * (off - start))) & 0xffffu; }
 
 #if defined(__HIPCC__)
 typedef int rb_v2i __attribute__((ext_vector_type(2)));
