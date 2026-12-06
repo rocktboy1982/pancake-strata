@@ -22,9 +22,6 @@ preset is a change of the profile and nothing is written twice.
   tools/pancake/capped.sh): setup writes the run script with the scope.  Below 62 GB RAM it falls back to the plain exact stack (no arena,
   no cap).  Gates passed (bench spec 1123 arm `arena-overlap-exact`): token forcing class A, history task gate PASS (204/300 against the
   reference 207/300, -1.0 pts, 95% [-3.0, +0.7]); experimental until a second pair.  `--profile stock` undoes it.
-* `pancake-iq3-ecap` - the same plus the LOSSY speculative-window cap (`STRATA_VERIFY_ECAP=0`, `STRATA_VERIFY_ECAP_MIN_ROWS=5`), explicit
-  opt-in: `flashnext-iq3_s-v0224-pancake-iq3-ecap-hip.json` (the arena arm of bench spec 1122).  Lossy-small: about -3 points on the
-  history task gate (197/300 against 207/300, 95% [-6.7, -0.0], inconclusive); edit decode 178-182 tok/s.
 
 * `pancake-inkling-longctx` - Inkling-2-Mini, explicit opt-in only (never the default): STRATA_INK_GQA_SHARED=1, STRATA_INK_DEC_SPLITS=16,
   STRATA_INK_DEC_FUSE=31 and nothing else; HIP, one card, gfx1100..gfx1103.  Near-equivalent, NOT bit-exact (see INK_DESCRIPTION).
@@ -43,10 +40,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 INK = "pancake-inkling-longctx"   # explicit opt-in only, Inkling-2-Mini (HIP, gfx1100..gfx1103): never the default (see apply_inkling())
-PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap", INK)
+PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", INK)
 IQ3 = "pancake-iq3"            # explicit opt-in only: never the default (see apply()); since 2026-12-03 the EXACT arena recipe
-IQ3_ECAP = "pancake-iq3-ecap"  # explicit opt-in only: the same plus the LOSSY speculative-window cap
-IQ3_PROFILES = (IQ3, IQ3_ECAP)
+IQ3_PROFILES = (IQ3,)
 DEFAULT = "pancake-exact"    # the fork default; only where it applies (see applies())
 STOCK = "stock"
 #: the one context the presets were measured in (Qwen3.8-Flash-Next IQ2_XS, one RX 7900 XT / gfx1100, HIP)
@@ -54,9 +50,8 @@ MEASURED = {"arch": "gfx1100", "family": "qwen", "model": "IQ2_XS"}
 STOCK_PRESET = "flashnext-iq2_xs-v0223-stock-hip.json"
 PRESETS = {"pancake-exact": "flashnext-iq2_xs-v0224-pancake-exact-hip.json",
            "pancake": "flashnext-iq2_xs-v0224-pancake-hip.json",
-           "pancake-iq3": "flashnext-iq3_s-v0224-pancake-iq3-hip.json",
-           "pancake-iq3-ecap": "flashnext-iq3_s-v0224-pancake-iq3-ecap-hip.json"}
-#: pancake-iq3 / pancake-iq3-ecap: the one context they were measured in (specs 1121-1123, Qwen3.8-Flash-Next IQ3_S, RX 7900 XT / gfx1100, HIP, Linux)
+           "pancake-iq3": "flashnext-iq3_s-v0224-pancake-iq3-hip.json"}
+#: pancake-iq3: the one context it was measured in (specs 1121-1123, Qwen3.8-Flash-Next IQ3_S, RX 7900 XT / gfx1100, HIP, Linux)
 IQ3_MEASURED = {"arch": "gfx1100", "family": "qwen", "model": "IQ3_S"}
 IQ3_CAP = "58G"                # the scope memory cap of the arena arm (tools/pancake/capped.sh: CAP=58G; its default is 54G)
 IQ3_MIN_RAM_GIB = 62.0         # the box has 63.6 GB; the cap leaves 5.6 GB for the OS
@@ -69,13 +64,6 @@ IQ3_LINE = ("profile pancake-iq3 (experimental, 58 GB memory cap, needs >= 62 GB
             "forcing class A, history task gate PASS; --profile stock to undo)")
 IQ3_PLAIN_LINE = ("profile pancake-iq3 (experimental; exact; plain stack, no arena: this PC cannot give the 58 GB scope; "
                   "--profile stock to undo)")
-IQ3_ECAP_LINE = ("profile pancake-iq3-ecap (experimental, lossy, 58 GB memory cap, needs >= 62 GB RAM; --profile stock to undo)")
-IQ3_ECAP_PLAIN_LINE = ("profile pancake-iq3-ecap (experimental, lossy; plain stack, no arena: this PC cannot give the 58 GB scope; "
-                       "--profile stock to undo)")
-IQ3_LOSSY_NOTE = ("pancake-iq3-ecap includes the LOSSY speculative-window cap (STRATA_VERIFY_ECAP=0, MIN_ROWS 5): lossy-small, about -3 points "
-                  "on the history task gate on IQ3_S (300 runs per arm: 197/300 against the reference 207/300, -3.3 pts, 95% [-6.7, -0.0], "
-                  "inconclusive; standard task gate 88/90 against 90/90; token forcing class A); edit decode 178-182 tok/s.  "
-                  "--profile pancake-iq3 is the exact recipe without it (history task gate 204/300, PASS)")
 #: every "env" name a profile can write: setup's own (a re-run without the profile takes them out again)
 ENV_NAMES = frozenset({"STRATA_VERIFY_ECAP", "STRATA_VERIFY_ECAP_MIN_ROWS", "STRATA_ADAPT_SWAPS_AUTO", "STRATA_PROMPT_TAIL",
                        "STRATA_PROMPT_TAIL_W", "STRATA_ADAPT_KMISS"})
@@ -176,9 +164,8 @@ def scope_prefix(cap: str = IQ3_CAP) -> list[str]:
 
 def _apply_iq3(cfg: dict[str, Any], root: Path, *, hip: bool, say: Callable[[str], None], warn: Callable[[str], None], arch: Any,
                family: Any, model: Any, multi: Any, ram: Any, linux: bool, profile: str = IQ3) -> dict[str, Any]:
-    """`--profile pancake-iq3` (exact arena recipe) or `--profile pancake-iq3-ecap` (plus the lossy cap), explicit only.  Not applicable
+    """`--profile pancake-iq3` (exact arena recipe), explicit only.  Not applicable
     here: one warning and the stock config, untouched."""
-    ecap = profile == IQ3_ECAP
     if not applies_iq3(hip=hip, arch=arch, family=family, model=model, multi=multi, linux=linux):
         warn(f"--profile {profile}: measured only on HIP / Linux, one gfx1100 card, Qwen3.8-Flash-Next IQ3_S; this install is another, "
              "the stock config is kept")
@@ -202,7 +189,7 @@ def _apply_iq3(cfg: dict[str, Any], root: Path, *, hip: bool, say: Callable[[str
         warn(f"--profile {profile}: {why}; falling back to the plain IQ3_S stack (no arena, no STRATA_RAM_KEEP_GIB / STRATA_ADAPT_OVERLAP, "
              "no memory cap)")
     _merge(cfg, env, groups)
-    say((IQ3_ECAP_LINE if ecap else IQ3_LINE) if arena else (IQ3_ECAP_PLAIN_LINE if ecap else IQ3_PLAIN_LINE))
+    say(IQ3_LINE if arena else IQ3_PLAIN_LINE)
     say("  " + ", ".join([f"{k}={v}" for k, v in env.items()] + [" ".join(g) for g in groups]))
     if arena:
         say(f"  run it in a {IQ3_CAP} memory scope: {' '.join(scope_prefix())} <server command> (the run script setup writes does this; "
@@ -211,8 +198,6 @@ def _apply_iq3(cfg: dict[str, Any], root: Path, *, hip: bool, say: Callable[[str
             warn("systemd-run was not found: no scope can be made here.  Start the server with exactly: "
                  f"{' '.join(scope_prefix())} python terminal/serve/server.py --engine strata --config <this config>; the run script refuses to start "
                  "the arena without the cap (PANCAKE_IQ3_NOCAP=1 overrides)")
-    if ecap:
-        warn(IQ3_LOSSY_NOTE)
     return cfg
 
 
@@ -258,7 +243,7 @@ def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, sa
             return cfg
         profile = DEFAULT
     if profile not in PRESETS:
-        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-iq3-ecap, pancake-inkling-longctx): the stock config is kept")
+        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-inkling-longctx): the stock config is kept")
         return cfg
     if profile in IQ3_PROFILES:                        # explicit only: the implicit default above is always pancake-exact
         if not hip:

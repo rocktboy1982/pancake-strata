@@ -170,7 +170,7 @@ class Apply(unittest.TestCase):
     def test_the_default_is_pancake_exact_and_the_flag_choices(self):
         self.assertEqual(PP.DEFAULT, "pancake-exact")
         self.assertEqual(PP.STOCK, "stock")
-        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-iq3-ecap", "pancake-inkling-longctx"))   # the iq3 ones and the Inkling profile: explicit opt-in, never the default
+        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-inkling-longctx"))   # the iq3 one and the Inkling profile: explicit opt-in, never the default
 
 
 class Setup(Base):
@@ -279,9 +279,8 @@ class Setup(Base):
         with mock.patch.object(sys, "argv", ["setup.py", "--help"]), redirect_stdout(buf), self.assertRaises(SystemExit):
             setup.main()
         text = re.sub(r"\s+", " ", buf.getvalue())
-        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-iq3-ecap,pancake-inkling-longctx}", text)
+        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-inkling-longctx}", text)
         self.assertIn("pancake-iq3 is EXPERIMENTAL", text)
-        self.assertIn("pancake-iq3-ecap", text)
         self.assertIn("pancake-inkling-longctx is opt-in only (never the default)", text)
         self.assertIn("NOT bit-exact", text)
         self.assertIn("LOSSY", text)
@@ -289,13 +288,11 @@ class Setup(Base):
         self.assertIn("stock (plain upstream setup)", text)
 
 
-# pancake-iq3 = the EXACT arena arm (arena-overlap-exact of bench/specs/1123-v24-iq3s-arena-exact.json), pancake-iq3-ecap = the lossy arena arm
-# (arena-keep2-overlap of specs 1121 / 1122): env without STRATA_DECODE_TIMING (the harness's timing diagnostic: not part of the profile),
+# pancake-iq3 = the EXACT arena arm (arena-overlap-exact of bench/specs/1123-v24-iq3s-arena-exact.json).
+# env without STRATA_DECODE_TIMING (the harness's timing diagnostic: not part of the profile),
 # args as the spec's "args" object
 IQ3_STACK_ENV = {"STRATA_ADAPT_SWAPS_AUTO": "1", "STRATA_PROMPT_TAIL": "1", "STRATA_PROMPT_TAIL_W": "64", "STRATA_ADAPT_KMISS": "2,4"}
 IQ3_ARENA_ENV = {**IQ3_STACK_ENV, "STRATA_RAM_KEEP_GIB": "2", "STRATA_ADAPT_OVERLAP": "1"}
-IQ3_ECAP_STACK_ENV = {**LOSSY_ENV, **IQ3_STACK_ENV}
-IQ3_ECAP_ARENA_ENV = {**LOSSY_ENV, **IQ3_ARENA_ENV}
 SPECS = REPO / "bench" / "specs"
 IQ3_ARM_ARGS = {"--pack": "<STRATA_DATA>/packs/iq3_s",
                 "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
@@ -305,7 +302,6 @@ IQ3_ARM_CONFIG = {"tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer", "model_nam
 IQ3_HERE = dict(arch="gfx1100", family="qwen", model="IQ3_S", ram=63.7)
 IQ3_LINE = ("profile pancake-iq3 (experimental, 58 GB memory cap, needs >= 62 GB RAM; exact: output equals the exact stack, gates: token "
             "forcing class A, history task gate PASS; --profile stock to undo)")
-IQ3_ECAP_LINE = "profile pancake-iq3-ecap (experimental, lossy, 58 GB memory cap, needs >= 62 GB RAM; --profile stock to undo)"
 
 
 def opts(args):
@@ -347,27 +343,6 @@ class Iq3Preset(unittest.TestCase):
         self.assertFalse({"STRATA_VERIFY_ECAP", "STRATA_VERIFY_ECAP_MIN_ROWS"} & set(p["env"]))
         self.assertIn("EXACT", p["note"])
 
-    def test_ecap_preset_equals_the_lossy_arena_arm_of_specs_1121_1122(self):
-        p = preset("pancake-iq3-ecap")
-        self.assertEqual({k: v for k, v in p["env"].items() if k != "STRATA_HIPBLASLT_TUNING"}, IQ3_ECAP_ARENA_ENV)
-        for spec in ("1121-v24-iq3s-arena.json", "1122-v24-iq3s-arena-confirm.json"):
-            arm = self.spec_arm(spec, "arena-keep2-overlap")
-            self.assertEqual({k: v for k, v in p["env"].items() if k != "STRATA_HIPBLASLT_TUNING"},
-                             {k: v for k, v in arm["env"].items() if k != "STRATA_DECODE_TIMING"}, spec)
-            for k, v in arm["args"].items():
-                self.assertEqual(opts(p["args"])[k], v, (spec, k))
-            for k, v in arm["config"].items():
-                self.assertEqual(p[k], v, (spec, k))
-        self.assertIn("LOSSY", p["note"])
-
-    def test_ecap_preset_is_the_exact_preset_plus_the_lossy_pair(self):
-        e, x = preset("pancake-iq3-ecap"), preset("pancake-iq3")
-        self.assertEqual(e["env"], {**x["env"], **LOSSY_ENV})
-        self.assertEqual({k: v for k, v in e.items() if k not in ("env", "note")}, {k: v for k, v in x.items() if k not in ("env", "note")})
-        env, groups = PP.delta("pancake-iq3-ecap", ROOT)
-        self.assertEqual(env, IQ3_ECAP_ARENA_ENV)
-        self.assertEqual(groups, [["--adapt-every", "1"], ["--adapt-swaps", "32"]])
-
     def test_preset_is_the_stock_preset_with_the_iq3_pack(self):
         p = preset("pancake-iq3")
         for k in STOCK:
@@ -392,8 +367,6 @@ class Iq3Preset(unittest.TestCase):
         self.assertEqual(PP.scope_cap({"env": EXACT_ENV, "model_name": "qwen3.8-flash-next-iq3_s"}), None)
         self.assertEqual(PP.scope_cap({"env": IQ3_ARENA_ENV, "model_name": "qwen3.8-flash-next-iq3_s"}), "58G")
         self.assertEqual(PP.scope_cap({"env": IQ3_ARENA_ENV, "model_name": "qwen3.8-flash-next-iq2_xs"}), None)
-        self.assertEqual(PP.scope_cap({"env": IQ3_ECAP_ARENA_ENV, "model_name": "qwen3.8-flash-next-iq3_s"}), "58G")
-        self.assertNotIn("pancake-iq3-ecap", (PP.DEFAULT, PP.STOCK))
 
 
 class Iq3Apply(unittest.TestCase):
@@ -419,31 +392,15 @@ class Iq3Apply(unittest.TestCase):
         self.assertFalse({"STRATA_VERIFY_ECAP", "STRATA_VERIFY_ECAP_MIN_ROWS"} & set(c["env"]))
         self.assertEqual(PP.scope_cap({**c, "model_name": "qwen3.8-flash-next-iq3_s"}), "58G")
 
-    def test_ecap_variant_applies_with_the_lossy_pair_and_the_warning(self):
-        with mock.patch.object(PP.shutil, "which", lambda n: "/usr/bin/systemd-run"):
-            c, said, warned = self.run_apply("pancake-iq3-ecap", **IQ3_HERE)
-        self.assertEqual(c["env"], {"STRATA_HIPBLASLT_TUNING": "t", **IQ3_ECAP_ARENA_ENV})
-        self.assertEqual(c["args"], ["--spec", "4", "--kv", "int8", *ADAPT])
-        self.assertEqual(said[0], IQ3_ECAP_LINE)
-        self.assertEqual(len(said), 3, said)
-        self.assertIn("MemoryMax=58G", said[2])
-        self.assertEqual(len(warned), 1)
-        self.assertIn("LOSSY", warned[0])
-        self.assertIn("197/300", warned[0])
-        self.assertEqual(PP.scope_cap({**c, "model_name": "qwen3.8-flash-next-iq3_s"}), "58G")
-
     def test_no_systemd_run_prints_the_command_and_warns(self):
         with mock.patch.object(PP.shutil, "which", lambda n: None):
             c, said, warned = self.run_apply(**IQ3_HERE)
         self.assertEqual(len(warned), 1)
         self.assertIn("systemd-run was not found", warned[0])
         self.assertIn("systemd-run --user --scope -q -p MemoryMax=58G -p MemorySwapMax=0 --", warned[0])
-        with mock.patch.object(PP.shutil, "which", lambda n: None):
-            c, said, warned = self.run_apply("pancake-iq3-ecap", **IQ3_HERE)
-        self.assertEqual(len(warned), 2)                # the missing scope and the lossy cap
 
     def test_inert_elsewhere_keeps_stock(self):
-        for profile in ("pancake-iq3", "pancake-iq3-ecap"):
+        for profile in ("pancake-iq3",):
             for kw in (dict(IQ3_HERE, arch="gfx1101"), dict(IQ3_HERE, arch=None), dict(IQ3_HERE, model="IQ2_XS"), dict(IQ3_HERE, model="IQ3_XXS"),
                        dict(IQ3_HERE, family="swift"), dict(IQ3_HERE, multi=[0, 1]), dict(IQ3_HERE, linux=False)):
                 c, said, warned = self.run_apply(profile, **kw)
@@ -472,16 +429,6 @@ class Iq3Apply(unittest.TestCase):
             self.assertTrue(any("falling back to the plain IQ3_S stack" in w for w in warned), warned)
         c, _, _ = self.run_apply(**dict(IQ3_HERE, ram=62.0))             # the boundary: 62 GB is enough
         self.assertIn("STRATA_RAM_KEEP_GIB", c["env"])
-
-    def test_ecap_low_ram_falls_back_to_the_plain_stack_with_the_lossy_pair(self):
-        for ram in (31.0, 61.9, None, 0):
-            c, said, warned = self.run_apply("pancake-iq3-ecap", **dict(IQ3_HERE, ram=ram))
-            self.assertEqual(c["env"], {"STRATA_HIPBLASLT_TUNING": "t", **IQ3_ECAP_STACK_ENV}, ram)
-            self.assertNotIn("STRATA_RAM_KEEP_GIB", c["env"])
-            self.assertIsNone(PP.scope_cap({**c, "model_name": "qwen3.8-flash-next-iq3_s"}), ram)
-            self.assertIn("plain stack", said[0])
-            self.assertTrue(any("falling back to the plain IQ3_S stack" in w for w in warned), warned)
-            self.assertTrue(any("LOSSY" in w for w in warned), warned)
 
     def test_a_low_ram_mode_in_the_config_falls_back(self):
         c, said, warned = self.run_apply(cfg=self.cfg(["--resident-experts"]), **IQ3_HERE)
@@ -533,19 +480,6 @@ class Iq3Setup(Setup):
         self.assertEqual(self.caps[-1], "58G")
         self.assertFalse({"STRATA_VERIFY_ECAP", "STRATA_VERIFY_ECAP_MIN_ROWS"} & set(cfg["env"]))
 
-    def test_the_ecap_variant_written_config_is_the_exact_one_plus_the_lossy_pair(self):
-        code, out, exact, _ = self.iq3(["--profile", "pancake-iq3"])
-        self.assertEqual(code, 0, out)
-        code, out, cfg, sh = self.iq3(["--profile", "pancake-iq3-ecap"])
-        self.assertEqual(code, 0, out)
-        self.assertIn(IQ3_ECAP_LINE, out)
-        self.assertEqual({k: v for k, v in cfg["env"].items() if k in PP.ENV_NAMES | PP.IQ3_ENV_NAMES}, IQ3_ECAP_ARENA_ENV)
-        self.assertEqual({k: v for k, v in cfg.items() if k != "env"}, {k: v for k, v in exact.items() if k != "env"})
-        self.assertEqual(sh, "58G")
-        code, out, cfg, sh = self.iq3(["--profile", "pancake-iq3-ecap"], ram=48.0)
-        self.assertEqual({k: v for k, v in cfg["env"].items() if k in PP.ENV_NAMES | PP.IQ3_ENV_NAMES}, IQ3_ECAP_STACK_ENV)
-        self.assertIsNone(sh)
-
     def test_low_ram_setup_has_no_arena_and_no_cap(self):
         code, out, cfg, sh = self.iq3(["--profile", "pancake-iq3"], ram=48.0)
         self.assertEqual(code, 0, out)
@@ -556,7 +490,7 @@ class Iq3Setup(Setup):
 
     def test_inert_elsewhere_the_config_is_stock(self):
         _, _, stock_xs, sh_xs = self.iq3(["--profile", "stock"], model="IQ2_XS")
-        for profile, line in (("pancake-iq3", IQ3_LINE), ("pancake-iq3-ecap", IQ3_ECAP_LINE)):
+        for profile, line in (("pancake-iq3", IQ3_LINE),):
             for kw in (dict(model="IQ2_XS"), dict(amd=OTHER_CARD), dict(model="IQ3_XXS")):
                 code, out, cfg, sh = self.iq3(["--profile", profile], **kw)
                 self.assertEqual(code, 0, out)
@@ -574,13 +508,13 @@ class Iq3Setup(Setup):
         self.assertNotIn("profile ", out2)
 
     def test_a_rerun_without_the_profile_takes_the_arena_entries_out(self):
-        for profile in ("pancake-iq3", "pancake-iq3-ecap"):
+        for profile in ("pancake-iq3",):
             self.rerun_with_stock(profile)
 
     def rerun_with_stock(self, profile):
         code, out, cfg, _ = self.iq3(["--profile", profile])
         self.assertIn("STRATA_RAM_KEEP_GIB", cfg["env"])
-        self.assertEqual("STRATA_VERIFY_ECAP" in cfg["env"], profile.endswith("ecap"))
+        self.assertNotIn("STRATA_VERIFY_ECAP", cfg["env"])
         with mock.patch.object(setup, "get_prebuilt_hip", lambda *a, **k: self.t / "engine"), mock.patch.object(setup, "WIN", False), \
                 mock.patch.object(setup, "build_engine_hip", lambda *a, **k: self.t / "engine"), mock.patch.object(PP, "preset_dir", lambda root: PRESETS):
             code, out, _ = self.main(["--context", "8192", "--backend", "hip", "--profile", "stock"], amd=CARD, ram=63.7, family=False, m="IQ3_S")
