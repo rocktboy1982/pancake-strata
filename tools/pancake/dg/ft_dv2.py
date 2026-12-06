@@ -6,15 +6,17 @@
 STEM = path without suffix (STEM.sum.json, STEM.stdout, STEM.jsonl).  --old is the stored finished run (results/ft-iq2-l1), --new the fixed driver on the same cases, --ctl an optional
 SAME-SESSION run of the stock driver (information: it tells box drift from a driver fault, because the old data was taken at another box state).
 
-ACCEPTANCE (owner order 2026-12-07; all five must hold):
+ACCEPTANCE (owner order 2026-12-07 'redo slow anchor starts'; all five must hold, and no anchor/base record may be a slow-kept start):
   1 anchor     the anchor arm (ecap-ref) is PROMOTE in the new run and its edit gain is > +20% (old run: PROMOTE+HIGH, edit +47.1%)
-  2 no flip    every compared arm has the same verdict word and +HIGH flag as in the old run
-  3 no failed  start-failed == 0 and not-measured == 0 (an aborted start counts as not measured, never as a result)
-  4 minutes    new driver minutes <= the old minutes of the SAME starts (stored old run: the sum of those starts' wall clock) + 10% (the 10% is this script's own tolerance, not an owner number)
+  2 no flip    every compared arm has the same verdict word and +HIGH flag as in the stored old run
+  3 no failed  start-failed == 0 (an aborted start is NOT-MEASURED: it is redone by the policy and is never a result nor a failure; a NOT-MEASURED start whose arm has no record fails check 5)
+  4 minutes    new driver minutes <= the minutes of the same-session STOCK-driver control + 10% (the control re-runs slow starts too, so the box state cancels; the old-run minutes are only the
+               fallback when there is no control: another box state, not comparable); the 10% is this script's own tolerance, not an owner number
   5 complete   every compared arm has at least one record
 VERDICT  ACCEPT | REJECT | INCONCLUSIVE-BOX (a check failed and the same-session stock run fails the same anchor check: box state, not the driver) |
-         INCONCLUSIVE-REGIME (a check failed and an anchor/base record was kept with slow_load: the slow-load state hit it).  Only ACCEPT lets the driver become a default.
-Last line  DRIVER_VALIDATION2 verdict=... checks=... minutes new/old ... ; exit 0 always (rc 3 when a file is missing).
+         INCONCLUSIVE-REGIME (a slow-load start was KEPT on an anchor/base arm - all tries slow or the abort budget gone - or the gate timed out: such an anchor can never give PROMOTE / MUDDY
+         by itself, whatever the other checks say).  Only ACCEPT lets the driver become a default.
+Last line  DRIVER_VALIDATION2 verdict=... checks=... minutes new/old ... slow_kept_records=... gate_timeout=N ; exit 0 always (rc 3 when a file is missing).
 """
 import argparse
 import datetime as dt
@@ -49,6 +51,7 @@ def counts(txt):
             "early_abort": len(re.findall(r"^EARLY-ABORT ", t, re.M)),
             "not_measured": len(re.findall(r"^NOT-MEASURED ", t, re.M)) + legacy,
             "start_failed": len(sf) - legacy,
+            "gate_timeout": len(re.findall(r"^GATE-TIMEOUT", t, re.M)),
             "slow_kept": len(re.findall(r"^SLOW-KEPT ", t, re.M)),
             "regime": len(re.findall(r"REGIME-PAUSE", t)),
             "early_fail": len(re.findall(r"^EARLY-FAIL", t, re.M))}
@@ -123,12 +126,13 @@ def judge(old, new, ctl=None, anchor="ecap-ref", arms=("base", "ecap-ref", "base
             flips.append("%s old %s%s new %s%s" % (a, word(oa[a]), "+HIGH" if high(oa[a]) else "", word(na.get(a)), "+HIGH" if high(na.get(a)) else ""))
     chk["no_flip"] = not flips
     L.append("FV_FLIP %s" % ("none" if not flips else "; ".join(flips)))
-    chk["no_failed"] = cn["start_failed"] == 0 and cn["not_measured"] == 0
+    chk["no_failed"] = cn["start_failed"] == 0
     L.append("FV_STARTS engine starts %d, kept records %d, not-measured %d, start-failed %d, slow-kept %d, early-abort %d" % (cn["starts"], len(new["jsonl"]), cn["not_measured"], cn["start_failed"], cn["slow_kept"], cn["early_abort"]))
     old_same = minutes_of(old, set(arms))
     nm = new_min if new_min is not None else span_minutes(new)
-    chk["minutes"] = nm is not None and nm <= old_same * TOL
-    L.append("FV_MINUTES new driver %s min vs old %.1f min for the same starts (+10%% tolerance = %.1f) -> %s" % ("%.1f" % nm if nm is not None else "?", old_same, old_same * TOL, "ok" if chk["minutes"] else "FAIL"))
+    ref, ref_what = (ctl_min, "same-session stock-driver control") if ctl_min else (old_same, "old run, same starts (another box state)")
+    chk["minutes"] = nm is not None and nm <= ref * TOL
+    L.append("FV_MINUTES new driver %s min vs %s %.1f min (+10%% tolerance = %.1f; old run %.1f) -> %s" % ("%.1f" % nm if nm is not None else "?", ref_what, ref, ref * TOL, old_same, "ok" if chk["minutes"] else "FAIL"))
     have = {r["arm"] for r in new["jsonl"]}
     miss = [a for a in arms if a not in have]
     chk["complete"] = not miss and cn["early_fail"] == 0
@@ -139,16 +143,17 @@ def judge(old, new, ctl=None, anchor="ecap-ref", arms=("base", "ecap-ref", "base
         cok, ce = anchor_ok(ctl["sum"]["arms"], anchor)
         ctl_fail = not cok
         L.append("FV_CONTROL same-session stock driver: anchor %s edit %s -> %s%s" % (word(ctl["sum"]["arms"].get(anchor)), ce, "ok" if cok else "FAIL", ", minutes %s" % ("%.1f" % ctl_min if ctl_min else "?")))
-    if all(chk.values()):
+    regime = bool(slow_anchor) or cn["gate_timeout"] > 0
+    if all(chk.values()) and not regime:
         verdict = "ACCEPT"
     elif ctl_fail and not chk["anchor"]:
         verdict = "INCONCLUSIVE-BOX"
-    elif slow_anchor:
+    elif regime:
         verdict = "INCONCLUSIVE-REGIME"
     else:
         verdict = "REJECT"
-    L.append("DRIVER_VALIDATION2 verdict=%s checks=%s minutes new/old %s/%.1f slow_kept_records=%s" % (
-        verdict, ",".join("%s=%s" % (k, "ok" if v else "FAIL") for k, v in chk.items()), "%.1f" % nm if nm is not None else "?", old_same, ",".join(slow_anchor) or "none"))
+    L.append("DRIVER_VALIDATION2 verdict=%s checks=%s minutes new/old %s/%.1f slow_kept_records=%s gate_timeout=%d" % (
+        verdict, ",".join("%s=%s" % (k, "ok" if v else "FAIL") for k, v in chk.items()), "%.1f" % nm if nm is not None else "?", old_same, ",".join(slow_anchor) or "none", cn["gate_timeout"]))
     return {"verdict": verdict, "checks": chk, "lines": L}
 
 
@@ -169,7 +174,7 @@ def mkspec(old_spec, arms, logdir):
         s["compare"] = [c for c in s["compare"] if c["arm"] in s["arms"] and all(r in s["arms"] for r in c["ref"])]
     if isinstance(s.get("predict"), list):
         s["predict"] = [p for p in s["predict"] if p["arm"] in s["arms"]]
-    s["note"] = "FTVAL3 (driver re-validation): " + str(s.get("note", ""))[:200]
+    s["note"] = "FTVAL (driver re-validation): " + str(s.get("note", ""))[:200]
     return s
 
 
@@ -194,7 +199,7 @@ def main(argv=None):
     if a.cmd == "mkspec":
         s = mkspec(json.load(open(a.old_spec)), a.arms.split(","), a.logdir)
         json.dump(s, open(a.out_spec, "w"), indent=1)
-        print("ftval3 spec: %d arms (%s)" % (len(s["arms"]), ",".join(s["arms"])))
+        print("ftval spec: %d arms (%s)" % (len(s["arms"]), ",".join(s["arms"])))
         return 0
     old, new = load(a.old), load(a.new)
     ctl = load(a.ctl) if a.ctl else None

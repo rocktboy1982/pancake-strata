@@ -570,10 +570,10 @@ TUNE = {}   # the strata_tune object every request of the arm being run carries 
 # --interleave         : shared start only: the arms alternate PASS BY PASS (A B | B A | A B ...) inside the one engine, instead of one block of passes per arm.
 # "request_overrides": {"mode": "fast"|"exact"} : the per-request ECAP (engine started with STRATA_REQUEST_ECAP=1; server field strata.mode), a shared-start knob.
 EARLY = {"rate": 0.0, "retries": 1, "pause": 5.0, "interleave": False, "aborts": 0}
-POLICY = None   # the AbortPolicy of this run (ft_abort_rule.py), made in main() when --early-abort-load > 0
+POLICY = None   # the AbortPolicy of this run (ft_abort_rule3.py), made in main() when --early-abort-load > 0
 try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import ft_abort_rule as FTR
+    import ft_abort_rule3 as FTR
 except Exception:   # noqa: BLE001  (the argument checker reads this file without a __file__: the rule is only needed when --early-abort-load > 0)
     FTR = None
 
@@ -605,7 +605,7 @@ def early_abort(log, s0, name, say=print):
     except (OSError, ValueError, TypeError, AttributeError):
         gib = None
     action, reason = POLICY.decide(EARLY.get("slot", name), name, rate, gib)
-    if action == FTR.KEEP_SLOW:   # slow load, but the policy keeps the start (anchor floor / redo cap / stage budget): measured, flagged, never discarded
+    if action == FTR.KEEP_SLOW:   # slow load, but the policy keeps the start (redo cap / run budget): measured, flagged, never discarded
         EARLY["slow_rate"] = rate
         say(f"SLOW-KEPT {name}: pack load {rate:g} GiB/s < {EARLY['rate']:g}, the start is kept and flagged slow_load ({reason})")
         return False
@@ -615,6 +615,31 @@ def early_abort(log, s0, name, say=print):
         stop_servers()
         return True
     return False
+
+
+def box_gate(a, spec, base, work, first_arm, say=print, clock=time.time, nap=time.sleep):
+    """--gate-fast-loads N: before the first measured start, load-only probes (engine start, read the load rate, stop) until N engine loads in a row were fast, at most
+    --gate-max-wait-min minutes; then the run goes on (flagged GATE-TIMEOUT when the gate gave up).  Each probe costs one load (65-110 s)."""
+    gate = FTR.FastLoadGate(a.gate_fast_loads, EARLY["rate"] or 0.8, a.gate_max_wait_min * 60.0)
+    t0 = clock()
+    while True:
+        cfg_path = str(work / "gate.json")
+        cfg = make_config(base, spec["arms"][first_arm], cfg_path)
+        s0 = len(log_lines(cfg.get("log")))
+        try:
+            srv, err = start_server(cfg_path, str(work / f"gate-p{gate.probes}.out"), a.port)
+            rate = None if err else load_rate_since(cfg.get("log"), s0)
+        except Exception as e:   # noqa: BLE001  a probe that cannot start counts as a slow load
+            rate = None
+        stop_servers()
+        d = gate.feed(rate, clock() - t0)
+        say(f"GATE-PROBE {gate.probes}: load {'none' if rate is None else '%g GiB/s' % rate}: {d.reason}")
+        if d.action != FTR.WAIT:
+            break
+        nap(max(EARLY["pause"], 5.0))
+    EARLY["gate_timeout"] = d.action == FTR.GIVE_UP
+    say(("GATE-TIMEOUT " if EARLY["gate_timeout"] else "GATE-OPEN ") + f"after {clock() - t0:.0f} s and {gate.probes} probe(s): {d.reason}")
+    return d
 
 
 def validate_overrides(ov):
@@ -1979,8 +2004,6 @@ def run_shared(a, spec, arms, cases, reps, per_run, base, work, P, opts, out, so
                 for rr in recs:
                     if EARLY.get("slow_rate") is not None:
                         rr["slow_load"] = EARLY["slow_rate"]
-                    if POLICY is not None:
-                        POLICY.note_kept(rr["arm"])
                     records.append(rr)
                     out.write(json.dumps(rr) + "\n")
                     out.flush()
@@ -2343,11 +2366,14 @@ def main():
     ap.add_argument("--no-early-stop", action="store_true")
     ap.add_argument("--early-abort-load", type=float, default=float(os.environ.get("ABTEST_EARLY_ABORT_LOAD", "0") or 0), metavar="GIBPS",
                     help="stop the engine at once when its pack load ran below GIBPS GiB/s (0.8 = the regime canary's own limit) and redo the start (see EARLY); default off")
-    ap.add_argument("--early-retries", type=int, default=1, help="with --early-abort-load: aborts (then redos) per start slot before the slow start is KEPT and flagged (measured slow runs last 5-7 min: more redos only burn loads)")
-    ap.add_argument("--early-max-stage", type=int, default=2, help="with --early-abort-load: aborts per run; past it slow starts are kept and flagged")
-    ap.add_argument("--early-waste-s", type=float, default=300.0, help="with --early-abort-load: seconds of discarded loads per run; past it slow starts are kept and flagged")
+    ap.add_argument("--early-retries", type=int, default=1, help="with --early-abort-load: aborts (then redos) per start slot of a NON-anchor arm before the slow start is KEPT and flagged (measured slow runs last 5-7 min: more redos only burn loads)")
+    ap.add_argument("--early-anchor-redos", type=int, default=2, help="with --early-abort-load: redos of a slow ANCHOR start (base*, warmup, base-late, --early-anchor arms) per slot; all tries slow = the last is kept, flagged SLOW-KEPT (the verdict is INCONCLUSIVE-REGIME)")
+    ap.add_argument("--early-max-stage", type=int, default=8, help="with --early-abort-load: aborts per run; past it slow starts are kept and flagged")
+    ap.add_argument("--early-waste-s", type=float, default=900.0, help="with --early-abort-load: seconds of discarded loads per run (8 aborts x ~110 s); past it slow starts are kept and flagged")
     ap.add_argument("--early-min-window", type=float, default=20.0, help="with --early-abort-load: a load shorter than this many seconds (GiB / rate) is never judged slow")
-    ap.add_argument("--early-anchor", nargs="*", default=[], metavar="ARM", help="with --early-abort-load: arms that are never aborted while they hold no kept start (base*, warmup and the closing base always are)")
+    ap.add_argument("--early-anchor", nargs="*", default=[], metavar="ARM", help="with --early-abort-load: arms treated like the base (redone up to --early-anchor-redos times; base*, warmup and the closing base always are)")
+    ap.add_argument("--gate-fast-loads", type=int, default=0, metavar="N", help="box-state gate: before the first measured start wait until N engine loads in a row were fast (load-only probes); 0 = off")
+    ap.add_argument("--gate-max-wait-min", type=float, default=15.0, help="with --gate-fast-loads: give up after this many minutes and go on, flagged GATE-TIMEOUT")
     ap.add_argument("--early-pause", type=float, default=5.0, help="with --early-abort-load: idle seconds before the redo")
     ap.add_argument("--no-warmup-arm", action="store_true", help="drop the spec's dedicated 'warmup' arm (an extra engine start whose rows nobody reads; MEASURED equal to the base start)")
     ap.add_argument("--interleave", action="store_true", help="shared start: arms alternate pass by pass inside the one engine (A B | B A ...) instead of one block per arm")
@@ -2411,11 +2437,13 @@ def main():
         print(f"abtest: --force-busy: running beside {len(busy)} other test / engine process(es)", flush=True)
     RECLAIM_MAX = a.reclaim_max
     EARLY.update(rate=max(0.0, a.early_abort_load), retries=max(0, a.early_retries), pause=max(0.0, a.early_pause), interleave=bool(a.interleave))
-    if EARLY["rate"] > 0:
+    if EARLY["rate"] > 0 or a.gate_fast_loads > 0:
         if FTR is None:
-            raise SystemExit("abtest: --early-abort-load needs ft_abort_rule.py next to this file")
-        set_policy(rate=EARLY["rate"], max_slot=EARLY["retries"], max_stage=a.early_max_stage, max_waste_s=a.early_waste_s,
+            raise SystemExit("abtest: --early-abort-load / --gate-fast-loads need ft_abort_rule3.py next to this file")
+    if EARLY["rate"] > 0:
+        set_policy(rate=EARLY["rate"], max_slot=EARLY["retries"], anchor_redos=max(0, a.early_anchor_redos), max_stage=a.early_max_stage, max_waste_s=a.early_waste_s,
                    min_window_s=a.early_min_window, anchors=tuple(a.early_anchor or ()))
+        EARLY["retries"] = POLICY.max_redos   # the redo loops below allow what the policy allows; the policy decides who is redone
     spec = json.load(open(a.spec))
     if a.no_warmup_arm and WARM_ARM in spec["arms"]:
         del spec["arms"][WARM_ARM]   # fasttest: the dedicated warm-up start is not run (MEASURED equal to the base start)
@@ -2490,6 +2518,8 @@ def main():
             lim = 0.0
         return lim > 0 and time.time() - t_begin > lim
 
+    if a.gate_fast_loads > 0:
+        box_gate(a, spec, base, work, ref_arm)
     if shared:   # "share_start": arms that differ only in request_overrides run as blocks inside one engine start
         kept, rc = run_shared(a, spec, arms, cases, reps, per_run, base, work, P, opts, out, soft_over, deff, bar_stop, robust)
         records.extend(kept)
@@ -2580,8 +2610,6 @@ def main():
                    "opts": opts}
             if EARLY.get("slow_rate") is not None:
                 rec["slow_load"] = EARLY["slow_rate"]   # kept although the pack load was slow (see SLOW-KEPT): the reader decides what to do with it
-            if POLICY is not None:
-                POLICY.note_kept(arm)
             if regime_arm:   # T-1006 / T-1020: the box state of THIS start goes into its record (sweep.py start_regime reads it)
                 slow, pf, lr = regime_of(res, str(work / f"{arm}-r{r}-a{attempt}.out"), a.regime_prefill_min, 0.0 if EARLY["rate"] > 0 else a.regime_load_min)
                 rec["regime"] = {"slow": bool(slow), "prefill": pf, "load": lr, "discarded": bool(slow and regime_n < regime_max)}

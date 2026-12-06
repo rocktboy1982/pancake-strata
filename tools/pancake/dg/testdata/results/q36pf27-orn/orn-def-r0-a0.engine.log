@@ -1,0 +1,14 @@
+[strata] 2026-12-06 10:35:28 engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata --serve --native /home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf --max-context 131072 --mtp 2 --conversation-cache-mib 11008
+strata-q36: ignoring --conversation-cache-mib 11008 (not an option of this engine)
+strata-q36: /home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf: 753 tensors (layout checked), 1.65 GiB on the GPU in 0.3 s (the routed experts are placed after the engine's buffers)
+strata-q36: prompt experts on the native grouped kernels
+prefill gemm: hipBLASLt table status=exact key=gfx1100-hipblaslt-100500
+prefill gemm: hipBLASLt tuning enabled (73 rows, gfx1100, version 100500)
+strata-q36: GDN checkpoints: 4 per session x 62.82 MiB pinned host (251.28 MiB in all for 1) every 4096 tokens; 30 GDN layers, conv 98304 B + S 2097152 B + hlast 8192 B each
+strata-q36: context 131072 cells, prompt chunk 2048, MTP block loaded, K / V cache --kv fp32 (4.00 KiB per token, per attention layer), 10.23 GiB of VRAM free
+strata-q36: hybrid experts: 130 of 256 per layer in VRAM (9.47 GiB), all 18.66 GiB in pinned host memory, the rest of a batch of <= 2048 rows on 16 CPU threads, bigger prompt chunks streamed (0.00 GiB staging); 11.0 s
+strata-q36: warmed up in 29.1 s (one prompt chunk, a decode step, a speculative step)
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 305 ms (95.2 tok/s), 512 generated in 5160 ms (99.2 tok/s), drafts accepted 298 of 428 (length), 1 ckpt
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 273 ms (106.0 tok/s), 512 generated in 3598 ms (142.3 tok/s), drafts accepted 292 of 442 (length), 1 ckpt
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 172 ms (168.9 tok/s), 512 generated in 3419 ms (149.7 tok/s), drafts accepted 305 of 414 (length), 1 ckpt
+strata serve: session 0: prompt 65198 tokens = 0 reused + 65198 read in 853340 ms (76.4 tok/s), 32 generated in 1858 ms (17.2 tok/s), drafts accepted 18 of 30 (length), 4 ckpt

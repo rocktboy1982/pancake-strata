@@ -43,6 +43,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import card as C   # noqa: E402
+import rdwalk as RW   # noqa: E402
 
 BOX_D = "/home/dan/clone-of-d/pancake-box/leads-test"
 GATE_WORDS = ["abtest", "strata", "ctest", "ninja", "cmake", "clang", "bench-", "quality_gate", "server.py", "force_check", "replay_turns", "build.sh", "smoke.py", "task_gate"]
@@ -620,51 +621,26 @@ def chk_post_check(card, env, F):
                 F.append(Finding("post_check", "FAIL", "post-check expects a log line /%s/ that no known-good engine log of this build carries: it would fail a healthy stage" % pc["regex"][:70]))
 
 
-def dir_stats(path, env=None):
-    ov = ((env.facts or {}).get("dir_stats") or {}) if env else {}
-    if path in ov:
-        return ov[path][0], ov[path][1]
-    n = b = 0
-    for dp, dn, fn in os.walk(path):
-        dn[:] = [x for x in dn if x != ".git"]
-        for f in fn:
-            n += 1
-            try:
-                b += os.path.getsize(os.path.join(dp, f))
-            except OSError:
-                pass
-    return n, b
-
-
 def chk_dirsize(card, env, F):
-    if (card["preflight"].get("stage") or {}).get("shim", "none") == "none":
+    """rd_run copies the directories a stage names, TRANSITIVELY (rdwalk.py replays rd_patch_x.py): FAIL when a copied directory is over the limits."""
+    st = card["preflight"].get("stage") or {}
+    if st.get("shim", "none") == "none":
         F.append(Finding("dirsize", "SKIP", "stage does not go through the rd_run shim"))
         return
-    dirs = {}
-    for path, info in reach(card, env).items():
-        if path.endswith((".sh", ".py")) and not info["via"].startswith("harness tree") and "/" in path:
-            d = os.path.dirname(path)
-            d = d[len(BOX_D) + 1:] if d.startswith(BOX_D + "/") else d
-            dirs.setdefault(d, path)
-        for m in re.finditer(r"\$\{?D\}?/([A-Za-z0-9_.-]+)", info["text"]):
-            if m.group(1) not in env.rd_skip_top and not re.match(r"build-|.*wt$|env-|stages", m.group(1)):
-                dirs.setdefault(BOX_D + "/" + m.group(1), "referenced by " + path)
-    if not dirs:
+    runner = st.get("runner", "nb102/rd_run.sh")
+    seed = [RW.seed_command(st.get("line") or C.stage_line(card))]   # stage.line = a real queue line to replay (tests, hand-made stages)
+    seed += ["%s/%s" % (BOX_D, r) for r in card["preflight"].get("reach", []) if r != runner and r.endswith((".sh", ".py")) and "/" in r]
+    over = {(k[len(BOX_D) + 1:] if k.startswith(BOX_D + "/") else k): v for k, v in ((env.facts or {}).get("dir_stats") or {}).items()}
+    fs = RW.JsonFs(env.facts["rdwalk_fixture"]) if (env.facts or {}).get("rdwalk_fixture") else RW.DiskFs(env.p(BOX_D), over)
+    res = RW.walk(chr(10).join(seed), fs, BOX_D, RD_MAXFILES, RD_MAXBYTES, skip=env.rd_skip_top)
+    if res["refused"]:
+        r = res["refused"][0]
+        F.append(Finding("dirsize", "FAIL", "%s holds %d files / %.1f MB (rd_patch refuses a copied directory above %d files / %d MB: REFUSED rc 2): reached as %s: give the script its own small directory" % (
+            BOX_D + "/" + r["dir"], r["n"], r["bytes"] / 1e6, RD_MAXFILES, RD_MAXBYTES >> 20, r["via"])))
+    elif res["copied"]:
+        F.append(Finding("dirsize", "PASS", "rd_patch would copy %d directories (%s), all within %d files / %d MB" % (len(res["copied"]), ", ".join(sorted(res["copied"])), RD_MAXFILES, RD_MAXBYTES >> 20)))
+    else:
         F.append(Finding("dirsize", "PASS", "no script directory to copy"))
-    for d, why in dirs.items():
-        lp = env.p(d)
-        ov = (env.facts or {}).get("dir_stats") or {}
-        if not os.path.isdir(lp) and d not in ov:
-            continue
-        rel = d[len(BOX_D) + 1:] if d.startswith(BOX_D + "/") else d
-        top = rel.split("/")[0]
-        n, b = dir_stats(d if d in ov else lp, env)
-        if top in env.rd_skip_top:
-            F.append(Finding("dirsize", "PASS", "%s is on the shim's skip list" % d))
-        elif n > RD_MAXFILES or b > RD_MAXBYTES:
-            F.append(Finding("dirsize", "FAIL", "%s holds %d files / %.1f MB (rd_patch refuses above %d files / %d MB: REFUSED rc 2): give the script its own small directory (%s)" % (d, n, b / 1e6, RD_MAXFILES, RD_MAXBYTES >> 20, why)))
-        else:
-            F.append(Finding("dirsize", "PASS", "%s: %d files / %.1f MB within the rd_patch limits" % (d, n, b / 1e6)))
 
 
 def chk_shim(card, env, F):

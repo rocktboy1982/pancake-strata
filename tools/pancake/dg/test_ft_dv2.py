@@ -77,7 +77,7 @@ class Judge(unittest.TestCase):
         self.assertEqual(r["verdict"], "REJECT")
         self.assertFalse(r["checks"]["anchor"])        # ecap-ref MIXED
         self.assertFalse(r["checks"]["no_flip"])       # PROMOTE+HIGH -> MIXED
-        self.assertFalse(r["checks"]["no_failed"])     # 7 aborts, counted as not measured (legacy START-FAILED lines reclassified), no start-failed
+        self.assertTrue(r["checks"]["no_failed"])      # 7 aborts = NOT-MEASURED (legacy START-FAILED lines reclassified): no start-failed; the lost slot shows as an incomplete arm / minutes
         self.assertFalse(r["checks"]["minutes"])
         self.assertTrue(any("not-measured 7, start-failed 0" in l for l in r["lines"]))
 
@@ -114,6 +114,54 @@ class Judge(unittest.TestCase):
         n["jsonl"] = [x for x in n["jsonl"] if x["arm"] != "base-late"]
         r = V.judge(self.old, n)
         self.assertFalse(r["checks"]["complete"])
+
+
+FX3 = os.path.join(HERE, "testdata", "ftval3")
+NEW3, CTL3 = os.path.join(FX3, "ftval3"), os.path.join(FX3, "ftval3c")
+
+
+class Ftval3(unittest.TestCase):
+    """The REAL ftval3 data (2026-12-07 14:08-14:32): slow-kept anchors made ecap-ref MUDDY (+13.6) while the same-session stock driver got PROMOTE (+36.4)."""
+
+    def setUp(self):
+        self.old, self.new, self.ctl = V.load(OLD), V.load(NEW3), V.load(CTL3)
+
+    def test_real_data_is_regime_inconclusive_with_the_control_minutes_rule(self):
+        r = V.judge(self.old, self.new, self.ctl, new_min=11.0, ctl_min=13.1)
+        self.assertEqual(r["verdict"], "INCONCLUSIVE-REGIME")
+        self.assertEqual(r["checks"], {"anchor": False, "no_flip": False, "no_failed": True, "minutes": True, "complete": True})
+        txt = chr(10).join(r["lines"])
+        self.assertIn("new MUDDY edit 13.5", txt)
+        self.assertIn("FV_CONTROL same-session stock driver: anchor PROMOTE edit 36.3", txt)
+        self.assertIn("same-session stock-driver control 13.1 min", txt)
+        self.assertTrue(r["lines"][-1].endswith("slow_kept_records=ecap-ref,base-late gate_timeout=0"))
+        # against the OLD run's minutes (the retired rule) the same run failed: 11.0 > 7.9
+        r_old = V.judge(self.old, self.new, self.ctl, new_min=11.0)
+        self.assertFalse(r_old["checks"]["minutes"])
+
+    def test_a_slow_kept_anchor_blocks_accept_even_when_every_check_passes(self):
+        n = copy.deepcopy(self.old)
+        n["stdout"] = ""
+        r = V.judge(self.old, n, new_min=7.0)
+        self.assertEqual(r["verdict"], "ACCEPT")
+        n["jsonl"][1]["slow_load"] = 0.44          # one record of an anchor/base arm was kept slow
+        r = V.judge(self.old, n, new_min=7.0)
+        self.assertEqual(r["verdict"], "INCONCLUSIVE-REGIME")
+
+    def test_gate_timeout_is_regime(self):
+        n = copy.deepcopy(self.old)
+        n["stdout"] = "GATE-TIMEOUT after 900 s and 9 probe(s): waited" + chr(10)
+        self.assertEqual(V.judge(self.old, n, new_min=7.0)["verdict"], "INCONCLUSIVE-REGIME")
+        self.assertEqual(V.counts(n["stdout"])["gate_timeout"], 1)
+
+    def test_redone_anchor_is_not_a_failure(self):
+        n = copy.deepcopy(self.old)
+        n["stdout"] = "EARLY-ABORT ecap-ref: pack load 0.48" + chr(10) + "NOT-MEASURED ecap-ref slow load: early abort" + chr(10)
+        r = V.judge(self.old, n, new_min=7.0)
+        self.assertEqual(r["verdict"], "ACCEPT")                 # redone (the arm has its record): the abort is the policy working
+        self.assertIn("not-measured 1, start-failed 0", chr(10).join(r["lines"]))
+        n["stdout"] += "START-FAILED ecap-ref start crashed" + chr(10)
+        self.assertFalse(V.judge(self.old, n, new_min=7.0)["checks"]["no_failed"])
 
 
 class Spec(unittest.TestCase):

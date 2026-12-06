@@ -1,25 +1,31 @@
-#!/usr/bin/env python3
-"""ft_abort_rule.py - the early-abort rule of the fast-start driver (abtest_ft2.py), as a pure, testable policy.  Stdlib only, no GPU.
+"""ft_abort_rule.py - the early-abort rule of the fast-start driver (abtest_ft2/3.py), as a pure, testable policy.  Stdlib only, no GPU.
 
-WHY (MEASURED 2026-12-06, stage ftval2 = results/ftval1.*): abtest_ft.py aborted EVERY start whose pack load ran below 0.8 GiB/s and redid it after 5 s, up to 3 times,
-for every arm.  The box was in a slow-load state (7 of the 12 starts of that stage loaded at 0.39-0.67 GiB/s; the slow state came in runs of 3 and 4 starts, i.e.
-5-7 minutes); the abort fires only AFTER the whole load ("loaded X GiB at Y GiB/s" is printed when the load ends, ~65-110 s), so each abort threw away a full load (777 s
-in total = 12.9 min = the whole excess of the stage) and the 5 s redo landed in the same slow run.  After the 3rd redo the 4th slow start was aborted as well and its slot was
-LOST (no record, although the doc said 'then the start is kept').  Aborts were printed as START-FAILED, which the comparator counted as failures.
+WHY (MEASURED 2026-12-06, stage ftval2 = results/ftval1.*): abtest_ft.py aborted EVERY start whose pack load ran below 0.8 GiB/s and redid it after 5 s, up to 3 times, for every arm.  The
+box was in a slow-load state (7 of 12 starts loaded at 0.39-0.67 GiB/s; slow states come in RUNS of 3-4 starts = 5-7 minutes); the abort fires only AFTER the whole load ("loaded X GiB
+at Y GiB/s" is printed when the load ends, 65-110 s), so each abort threw away a full load (777 s = the whole excess of that stage) and the 5 s redo landed in the same slow run; the
+4th slow start of a slot was aborted too and its slot was LOST.  ftval3 (2026-12-07) then showed the opposite cost: ftval2's fix KEPT the first slow start of an anchor arm, and that slow
+anchor made ecap-ref MUDDY (edit +13.6) while the same-session stock driver, which re-runs slow starts, got a clean PROMOTE (+36.4).  OWNER ORDER 2026-12-07: redo slow anchor starts.
 
-THE RULE (all numbers are arguments; defaults below):
-  * never judge a load shorter than min_window_s (a small pack cannot be 'confirmed slow': gib / rate must be >= min_window_s);
-  * anchor / base arms (names base*, warmup, the arms passed with --early-anchor) are never aborted while they hold fewer than anchor_floor kept starts: the first start
-    of such an arm is KEPT and flagged slow_load (the comparison needs it; a missing base is worse than a slow one);
-  * at most max_slot aborts per slot (default 1): the start after the cap is KEPT and flagged (never discarded, the slot cannot be lost);
-  * at most max_stage aborts and max_waste_s seconds of discarded loads per run (defaults 2 and 300 s): past it every slow start is KEPT and flagged;
-  * an aborted start is 'NOT-MEASURED' (never a result, never START-FAILED); every kept slow start is printed SLOW-KEPT and carries slow_load=<rate> in its record;
-  * the end of the run prints EARLY-REPORT and, when a planned arm has no record, EARLY-FAIL with the reason (rc 2).
+THE RULE (one function, decision(); every number is an argument):
+  1 a load at or above `rate` GiB/s (or with no rate, or the rule off) is KEPT;
+  2 a load shorter than min_window_s (gib / rate) is never judged slow: KEPT;
+  3 an ANCHOR arm (base*, warmup, base-late, the --early-anchor arms) is REDONE up to anchor_redos (2) times per slot: ABORT = the load is NOT-MEASURED (never START-FAILED, never a
+    result); every other arm is aborted at most max_slot (1) time per slot; past the cap the start is KEPT and flagged slow_load (a slot is never lost);
+  4 at most max_stage aborts and max_waste_s seconds of discarded loads per run; past either every slow start is KEPT and flagged;
+  5 a slow start KEPT on an ANCHOR arm (all tries slow, or the budget gone) is flagged SLOW-KEPT and the verdict layer (ft_dv2.py) calls the run INCONCLUSIVE-REGIME: such an anchor can
+    never produce PROMOTE / MUDDY by itself.
+NUMBERS (anchor_redos 2, max_slot 1, max_stage 8, max_waste_s 900): loads are 65-110 s; one anchor slot costs at most 2 discarded loads (~220 s), a non-anchor slot at most 1 (~110 s);
+the ftval run has 3 anchor slots (ecap-ref, base, base-late) = 6 aborts = ~660 s, plus 2 other aborts = ~220 s: 8 aborts, ~880 s = 14.7 min is the WORST CASE of wasted time and 900 s
+covers it.  A slow run lasts 3-7 min, so 2 redos (~4 min apart from the start) often leave the run; when they do not, the third load is kept and flagged.
+The end of the run prints EARLY-REPORT and, when a planned arm has no record, EARLY-FAIL (rc 2).
+BOX-STATE GATE (FastLoadGate, driver flag --gate-fast-loads N, default off): before the first measured start, wait for N consecutive FAST engine loads (load-only probes), at most W minutes.
 """
 import re
+from typing import NamedTuple
 
 LOADED = re.compile(r"loaded ([0-9.]+) GiB at ([0-9.]+) GiB/s")
 KEEP, KEEP_SLOW, ABORT = "keep", "keep-slow", "abort"
+GO, WAIT, GIVE_UP = "go", "wait", "give-up"
 
 
 def parse_load(text):
@@ -36,51 +42,85 @@ def is_anchor(name, anchors=(), warm="warmup", drift="base-late"):
     return n == warm or n == drift or n.startswith("base") or n in set(anchors) or n == "shared start"
 
 
+class Decision(NamedTuple):
+    action: str
+    reason: str
+
+
+def decision(rate, gib, limit, min_window_s, anchor, slot_aborts, cap, aborts, max_stage, waste_s, max_waste_s):
+    """THE decision function (pure): the action for a start that loaded at `rate` GiB/s (gib = pack GiB or None) against the slow limit `limit`.
+    anchor = the arm is an anchor, slot_aborts = discarded loads of this slot so far, cap = aborts allowed for this slot (anchor_redos or max_slot),
+    aborts / waste_s = the run's totals so far."""
+    if limit <= 0 or rate is None or rate >= limit:
+        return Decision(KEEP, "healthy or no load rate")
+    load_s = (gib / rate) if (gib and rate > 0) else None
+    if load_s is not None and load_s < min_window_s:
+        return Decision(KEEP, "load of %.0f s is shorter than the %g s observation window" % (load_s, min_window_s))
+    who = "anchor/base" if anchor else "arm"
+    if slot_aborts >= cap:
+        return Decision(KEEP_SLOW, "%s redo cap %d reached (%d discarded): the start is kept and flagged, never discarded" % (who, cap, slot_aborts))
+    if aborts >= max_stage:
+        return Decision(KEEP_SLOW, "run abort budget %d used" % max_stage)
+    if load_s is not None and waste_s + load_s > max_waste_s:
+        return Decision(KEEP_SLOW, "run time budget %g s of discarded loads would be exceeded" % max_waste_s)
+    return Decision(ABORT, ("confirmed slow load %g < %g GiB/s after %.0f s" % (rate, limit, load_s)) if load_s else "slow load %g < %g GiB/s" % (rate, limit))
+
+
 class AbortPolicy:
-    def __init__(self, rate=0.8, max_slot=1, max_stage=2, max_waste_s=300.0, min_window_s=20.0, anchor_floor=1, anchors=()):
-        self.rate, self.max_slot, self.max_stage = float(rate), int(max_slot), int(max_stage)
-        self.max_waste_s, self.min_window_s, self.anchor_floor = float(max_waste_s), float(min_window_s), int(anchor_floor)
-        self.anchors = tuple(anchors)
+    """Counters around decision().  decide(slot, arm, rate, gib) -> Decision (a 2-tuple: action, reason)."""
+
+    def __init__(self, rate=0.8, max_slot=1, anchor_redos=2, max_stage=8, max_waste_s=900.0, min_window_s=20.0, anchors=()):
+        self.rate, self.max_slot, self.anchor_redos, self.max_stage = float(rate), int(max_slot), int(anchor_redos), int(max_stage)
+        self.max_waste_s, self.min_window_s, self.anchors = float(max_waste_s), float(min_window_s), tuple(anchors)
         self.slot_aborts = {}
-        self.kept = {}
-        self.aborts = 0
-        self.waste_s = 0.0
-        self.slow_kept = 0
-        self.log = []   # (slot, arm, action, reason, rate)
+        self.aborts, self.waste_s, self.slow_kept = 0, 0.0, 0
+        self.slow_anchor = []   # anchor arms whose slow start was KEPT: the verdict layer must call them INCONCLUSIVE-REGIME
+        self.log = []           # (slot, arm, action, reason, rate)
+
+    @property
+    def max_redos(self):
+        """the largest per-slot redo count the driver's loop must allow."""
+        return max(self.max_slot, self.anchor_redos)
 
     def decide(self, slot, arm, rate, gib=None):
-        """(action, reason) for the start of `slot` (any hashable) of arm `arm` that just finished loading at `rate` GiB/s (gib = pack GiB, None = unknown)."""
-        if self.rate <= 0 or rate is None or rate >= self.rate:
-            return self._rec(slot, arm, KEEP, "healthy or no load rate", rate)
-        load_s = (gib / rate) if (gib and rate > 0) else None
-        if load_s is not None and load_s < self.min_window_s:
-            return self._rec(slot, arm, KEEP, f"load of {load_s:.0f} s is shorter than the {self.min_window_s:g} s observation window", rate)
-        if is_anchor(arm, self.anchors) and self.kept.get(arm, 0) < self.anchor_floor:
-            return self._rec(slot, arm, KEEP_SLOW, f"anchor/base arm {arm} holds {self.kept.get(arm, 0)} of {self.anchor_floor} kept start(s): never aborted below the floor", rate)
-        if self.slot_aborts.get(slot, 0) >= self.max_slot:
-            return self._rec(slot, arm, KEEP_SLOW, f"slot redo cap {self.max_slot} reached: the start is kept, never discarded", rate)
-        if self.aborts >= self.max_stage:
-            return self._rec(slot, arm, KEEP_SLOW, f"stage abort budget {self.max_stage} used", rate)
-        if load_s is not None and self.waste_s + load_s > self.max_waste_s:
-            return self._rec(slot, arm, KEEP_SLOW, f"stage time budget {self.max_waste_s:g} s of discarded loads would be exceeded", rate)
-        self.slot_aborts[slot] = self.slot_aborts.get(slot, 0) + 1
-        self.aborts += 1
-        self.waste_s += load_s or 0.0
-        return self._rec(slot, arm, ABORT, f"confirmed slow load {rate:g} < {self.rate:g} GiB/s after {load_s:.0f} s" if load_s else f"slow load {rate:g} < {self.rate:g} GiB/s", rate)
-
-    def note_kept(self, arm, n=1):
-        """A record of `arm` was written (the anchor floor counts these)."""
-        self.kept[arm] = self.kept.get(arm, 0) + n
-
-    def _rec(self, slot, arm, action, reason, rate):
-        if action == KEEP_SLOW:
+        anchor = is_anchor(arm, self.anchors)
+        d = decision(rate, gib, self.rate, self.min_window_s, anchor, self.slot_aborts.get(slot, 0), self.anchor_redos if anchor else self.max_slot,
+                     self.aborts, self.max_stage, self.waste_s, self.max_waste_s)
+        if d.action == ABORT:
+            self.slot_aborts[slot] = self.slot_aborts.get(slot, 0) + 1
+            self.aborts += 1
+            self.waste_s += (gib / rate) if (gib and rate) else 0.0
+        elif d.action == KEEP_SLOW:
             self.slow_kept += 1
-        self.log.append((slot, arm, action, reason, rate))
-        return action, reason
+            if anchor:
+                self.slow_anchor.append(arm)
+        self.log.append((slot, arm, d.action, d.reason, rate))
+        return d
 
     def report(self):
-        return (f"EARLY-REPORT aborts={self.aborts} not_measured_s={self.waste_s:.0f} slow_kept={self.slow_kept} "
-                f"(rate {self.rate:g}, per-slot cap {self.max_slot}, stage cap {self.max_stage}, budget {self.max_waste_s:g} s, window {self.min_window_s:g} s, anchor floor {self.anchor_floor})")
+        return ("EARLY-REPORT aborts=%d not_measured_s=%.0f slow_kept=%d slow_anchor=%s (rate %g, anchor redos %d, other-arm cap %d, run cap %d aborts / %g s, window %g s)" % (
+            self.aborts, self.waste_s, self.slow_kept, ",".join(self.slow_anchor) or "none", self.rate, self.anchor_redos, self.max_slot, self.max_stage, self.max_waste_s, self.min_window_s))
+
+
+class FastLoadGate:
+    """Box-state gate: feed(rate, elapsed_s) after each load-only probe.  GO after n consecutive loads at or above `rate`; GIVE_UP (proceed, flagged) once elapsed_s >= max_wait_s;
+    otherwise WAIT.  A probe that failed (rate None) counts as slow."""
+
+    def __init__(self, n, rate=0.8, max_wait_s=900.0):
+        self.n, self.rate, self.max_wait_s = int(n), float(rate), float(max_wait_s)
+        self.run, self.probes, self.log = 0, 0, []
+
+    def feed(self, rate, elapsed_s):
+        self.probes += 1
+        self.run = self.run + 1 if (rate is not None and rate >= self.rate) else 0
+        if self.run >= self.n:
+            d = Decision(GO, "%d consecutive fast loads (last %g GiB/s)" % (self.run, rate))
+        elif elapsed_s >= self.max_wait_s:
+            d = Decision(GIVE_UP, "waited %.0f s of %g s, %d of %d fast loads in a row: the run goes on FLAGGED (gate timeout)" % (elapsed_s, self.max_wait_s, self.run, self.n))
+        else:
+            d = Decision(WAIT, "%d of %d fast loads in a row (rate %s)" % (self.run, self.n, "none" if rate is None else "%g" % rate))
+        self.log.append((self.probes, rate, d))
+        return d
 
 
 # ---- replay of a saved driver stdout (tests, and reading a finished stage) -------------------------------------------------------------------------------------------

@@ -205,7 +205,7 @@ def test_script_directory_too_large_for_rd_patch():                   # ftval1: 
     try:
         for i in range(620):
             w(os.path.join(b.d, "hl/ftval/f%d.txt" % i), "x")
-        w(os.path.join(b.d, "hl/ftval/ftval_run.sh"), "#!/bin/sh\necho hi\n")
+        w(os.path.join(b.d, "hl/ftval/ftval_run.sh"), "#!/bin/sh\necho hi build-p24\n")   # a token (build-<fam>): rd_patch copies the directory
         c = card("ornith-pf-route")
         c["preflight"]["reach"] = ["hl/ftval/ftval_run.sh"]
         F = P.run(c, b.env())
@@ -213,7 +213,8 @@ def test_script_directory_too_large_for_rd_patch():                   # ftval1: 
         # a script that references $D/llama-vk is fine (skip list); one that references an oversized other dir is not
         for i in range(620):
             w(os.path.join(b.d, "bigtree/g%d.txt" % i), "x")
-        w(os.path.join(b.d, "hl/ftval/ftval_run.sh"), "#!/bin/sh\nls $D/bigtree $D/llama-vk\n")
+        w(os.path.join(b.d, "hl/ftval/ftval_run.sh"), "#!/bin/sh\nls $D/bigtree $D/llama-vk build-p24\n")
+        w(os.path.join(b.d, "bigtree/g0.txt"), "p24wt")
         for i in range(10):
             os.remove(os.path.join(b.d, "hl/ftval/f%d.txt" % i))
         for i in range(10, 620):
@@ -352,7 +353,7 @@ def test_results_globs_engine_log_dirstats_no_effect_and_stage_env():
         c["preflight"]["post_check"] = [{"kind": "engine_log", "path": D + "/dev27wt/terminal/strata-q2_0.log"}]
         assert levels(P.run(c, b.env()), "post_check") == ["PASS"]
         # dir_stats facts (a directory too large to ship in a temp box): llama-vk 8867 files
-        w(os.path.join(b.d, "nb102/oth.sh"), "#!/bin/sh\nls $D/llama-vk\n")
+        w(os.path.join(b.d, "nb102/oth.sh"), "#!/bin/sh\nls $D/llama-vk build-p24\n")
         c = card("ornith-pf-route")
         c["preflight"]["reach"] = ["nb102/oth.sh"]
         env = b.env(facts=dict(b.facts, dir_stats={D + "/llama-vk": [8867, 111488954]}))

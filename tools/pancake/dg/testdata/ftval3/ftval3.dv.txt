@@ -1,0 +1,7 @@
+FV_ANCHOR ecap-ref old PROMOTE edit 47.11093990755009 | new MUDDY edit 13.56205387980658 -> FAIL
+FV_FLIP ecap-ref old PROMOTE+HIGH new MUDDY
+FV_STARTS engine starts 5, kept records 3, not-measured 1, start-failed 0, slow-kept 2, early-abort 1
+FV_MINUTES new driver 11.0 min vs old 7.2 min for the same starts (+10% tolerance = 7.9) -> FAIL
+FV_COMPLETE missing records: none
+FV_CONTROL same-session stock driver: anchor PROMOTE edit 36.36363636363635 -> ok, minutes 13.1
+DRIVER_VALIDATION2 verdict=INCONCLUSIVE-REGIME checks=anchor=FAIL,no_flip=FAIL,no_failed=FAIL,minutes=FAIL,complete=ok minutes new/old 11.0/7.2 slow_kept_records=ecap-ref,base-late

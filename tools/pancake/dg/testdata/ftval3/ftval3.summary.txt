@@ -1,0 +1,12 @@
+== FT SUMMARY ftval3.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, longdec32k=decode_tps
+
+arm            short                   edit                    longdec32k               verdict
+base           97.0 (n=2)              114.7 (n=2)             67.0 (n=1)            
+ecap-ref       +1.7% (99.1)            +13.6% (123.3)          -24.4% (49.8)            MUDDY (order effect on edit: base-late vs base > 5%) | text differs from base on: short,edit (class LOSSY: reported only)
+base-late      97.8 (n=2)              102.5 (n=2)             64.7 (n=1)            
+
+base vs base-late per case: short +0.8%, edit -10.6%, longdec32k -3.4%
+order effect on: edit
+regime-discarded starts: none
+FT_PROMOTE: none
+FT_SUM slice=ftval3.json promote=0 arms=1
