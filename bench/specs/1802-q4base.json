@@ -1,0 +1,71 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/q4/gen/q4-preset-base-bf16.json",
+ "note": "Q4BASE (PC-written 2026-12-05, NOT RUN): stock upstream v0.2.27 Qwen4-35B-A3B UD-IQ4_XS, q4_lite geometry, HIP gfx1100, ROCm 10.2, uniform expert profile, int8 KV, prompt chunk 4096, thinking off; NO pancake member. ONE screen (abtest --tier screen: one A B pass, 2 requests per decode case, 1 per long case). Arms: spec3 = upstream default K=3 with the MTP drafter (--spec 3 --spec-min-p 0.5), spec2, spec4, nomtp (no --mtp: plain --spec 2 = lookup drafting only, the control for the MTP gain), spec3-late (drift of the first arm). Cases: short, edit (decode), longdec32k (decode after a 32K cold read), long3k (prefill ~3K tokens; stands in for '4K'), long64k (cold 64K prefill); the harness has no 4K / 16K / 3K-decode case (UNVERIFIED mapping; 16K dropped to fit 45 min). Corpus length is calibrated for the Qwen3.x tokenizer: the engine's reported prompt tokens are the truth (abtest warns when > 8% off). Every arm that has the drafter must show 'drafts accepted' > 0 in its engine log or its decode is VOID (q4_sum.py checks). Judge: decode tok/s and prompt tok/s of the engine's own log line; one start per arm = ONE sample, NOT a result; the order-effect/drift row decides what is believable.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long3k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "spec3": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "spec2": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "spec4": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "nomtp": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "spec3-late": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "an arm with a drafter whose log shows drafts accepted 0 of N is VOID (the #7852 class)",
+  "a start that dies before ready twice: stop the stage and read the engine log (do not retry more than once)",
+  "free disk below 25 GiB on the nvme or below 30 GiB on the HDD: stop the stage",
+  "total wall above 45 min: the stage timeout ends it; re-run with Q4_ARMS cut to the missing arms"
+ ],
+ "arms": {
+  "spec3": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 3
+   }
+  },
+  "spec2": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 2
+   }
+  },
+  "spec4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "nomtp": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp": null,
+    "qwen4_mtp_mode": null
+   }
+  },
+  "spec3-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 3
+   }
+  }
+ }
+}

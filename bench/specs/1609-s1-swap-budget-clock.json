@@ -1,0 +1,95 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "edit",
+  "longdec64k"
+ ],
+ "note": "STAGE-1 SCREEN SWAP_BUDGET_CLOCK confirm (PC-written 2026-12-04, NOT RUN): the exact tail-auto form (STRATA_ADAPT_SWAPS_AUTO + STRATA_PROMPT_TAIL W64, spec 512 env) with and without STRATA_SWAP_BUDGET_CLOCK=1. T-1933 (screen): tail-auto edit +8.6% +-3.2, long64k -0.8%; T-1934 (confirm attempt): 'no clean confirm', the tail-auto arm never got a fast start, tail-auto-clock fast rows edit +7.0%, long64k -1.9%, longdec32k -2.0%. The control here is the tail-auto arm itself (base, base-m1, base-late), the plus arms run twice (plus-clock, plus-clock-r). Placement only, no output change. The arena / current stack may make it moot (T-1934 note): the screen shows that; the daily stack (ECAP, KMISS) is NOT in this spec on purpose (spec 512 env, one lead at a time). Proof: the engine line 'STRATA_SWAP_BUDGET_CLOCK=1: the swap budget's window clock restarts at every request' (generate.cpp:15951) on both plus arms, and 'STRATA_PROMPT_TAIL' on all. Cases edit + longdec64k (the s600 all-on loss was long64k decode). ESTIMATE 25-28 min (6 arms at 4-5 min; a 64K read is about 30 s).",
+ "proof": {
+  "base": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "base-m1": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "base-late": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "plus-clock": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_SWAP_BUDGET_CLOCK=1: the swap budget's window clock restarts"
+  ],
+  "plus-clock-r": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_SWAP_BUDGET_CLOCK=1: the swap budget's window clock restarts"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that arm (not a result)",
+  "base-late differs from base by more than 5% on a case: ORDER EFFECT, judge against the mean of the base arms only",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64"
+   }
+  },
+  "plus-clock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_SWAP_BUDGET_CLOCK": "1"
+   }
+  },
+  "base-m1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64"
+   }
+  },
+  "plus-clock-r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_SWAP_BUDGET_CLOCK": "1"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64"
+   }
+  }
+ }
+}
