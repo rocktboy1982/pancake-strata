@@ -82315,6 +82315,18 @@
    "where": {
     "terminal/setup.py": "ap.add_argument(\"--ple\""
    }
+  },
+  {
+   "name": "STRATA_GPU_POWER_PROFILE",
+   "kind": "env",
+   "family": "all models (Linux amdgpu)",
+   "status": "opt-in",
+   "default": "",
+   "note": "serve session only, default off, E0 (clocks, not numbers): `compute` (a profile NAME of pp_power_profile_mode, case-insensitive; `,sudo` writes through `sudo -n tee`; `,helper=/path` runs `sudo -n /path set NAME` / `restore`) sets the level manual + that profile and puts the saved state back at exit; no right to write = one line and nothing changed. MEASURED screen (n=2 per arm, Qwen Flash-Next IQ2_XS stack, 7900 XT, 2026-12-05): decode +7.6..+13.3 % and start-to-start spread 0.1-2.3 % against 12-17 %; the confirm is bench spec 1920",
+   "where": {
+    "terminal/serve/gpu_power.py": "STRATA_GPU_POWER_PROFILE",
+    "terminal/serve/server.py": "STRATA_GPU_POWER_PROFILE"
+   }
   }
  ]
 }
