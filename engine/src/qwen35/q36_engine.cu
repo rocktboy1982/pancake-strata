@@ -2494,6 +2494,11 @@ struct Engine {
                          n_fused, n_state);
         else
             std::fprintf(stderr, "strata-q36: prompt experts on %s\n", use_mmq ? "MMQ (int8)" : "the native grouped kernels");
+        {   // STRATA_Q36_FUSED_W11=1 (gfx11; the proof line of the stage specs): the fused kernels' gfx11 form, int8 activation rounding like the other int8 kernels
+            const char* w11 = std::getenv("STRATA_Q36_FUSED_W11");
+            if (w11 != nullptr && w11[0] == '1')
+                std::fprintf(stderr, "strata-q36: STRATA_Q36_FUSED_W11=1: %zu of %zu layers on the fused int8 WMMA kernels (gfx11 form; int8 activation rounding, LOSSY against the FP16 path)\n", n_fused, n_state);
+        }
         if (K::q36_requant_parse(std::getenv("STRATA_Q36_REQUANT_DOWN")))   // the X23 check: a layer on the grouped kernels sends every chunk there
             std::fprintf(stderr, "strata-q36: prompt route census: %zu of %zu layers have no route faster than the grouped kernels (n_grouped); the prompt path is %s\n",
                          n_grouped, n_state, K::q36_prompt_path_ok((int) n_state, (int) n_grouped) ? "on" : "OFF");

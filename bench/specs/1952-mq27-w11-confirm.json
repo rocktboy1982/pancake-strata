@@ -1,0 +1,65 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 5,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "MQ27 W11 CONFIRM (HELD until spec 1950 screens positive: one follow-up test per feature, owner 2026-12-04). Confirm tier, A B B A, --no-early-stop, 3 starts per arm; same arms as 1950.",
+ "proof": {
+  "q36-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "q36-w11": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FUSED_W11=1: [0-9]+ of [0-9]+ layers on the fused int8 WMMA kernels",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict",
+  "an arm whose engine log shows a proof line of ANOTHER arm is contaminated: VOID",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "cold 64K prefill below 400 tok/s for the default arm (runner regime floor 400) = slow box state: the regime canary redoes the start",
+  "KILL: q36-w11 long32k prompt tok/s below +10% over q36-def (n >= 2) = stop; any answer-text difference beyond the quality gate's floor = no promotion"
+ ],
+ "arms": {
+  "q36-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27w-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q36-w11": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-mq27w-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_FUSED_W11": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}
