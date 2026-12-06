@@ -1,0 +1,75 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "note": "STAGE-1 SCREEN recovered S11: STRATA_DECODE_ORDER_SMALL=1 (indexer key projection launched late, independent ops; real spec 981 arm A on build-d24). Design (T-1910 / T-1911 / T-1912 / T-1913): base, plus, base-m1, plus again (-r), base-late; cases edit + longdec32k; fast-regime rows only (the harness regime canary with the cold-64K/32K prefill floor is on); the claim stands only if BOTH plus rows beat the adjacent clean base rows by more than the base drift. ONE binary per stage; the first screens were positive (+3.1% edit / +7.2% / +4.5% longdec64k / +11.5% short) and every rescreen equalled the control (T-1909..T-1913), so the screen is a CONFIRMATION of a null: expect FLAT. Exact (bitwise). Written 2026-12-04, NOT RUN. OWNER TRIM: suffix-draft 0 arm dropped; ONE follow-up only: n>=3 confirm of the winner on edit. ESTIMATE 15-20 min (4 arms + warmup at 3-4 min).",
+ "proof": {
+  "base": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "base-m1": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "base-late": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "plus-decode-order-small": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "plus-decode-order-small-r": [
+   "strata decode timing: \\d+ windows"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that arm (not a result)",
+  "base-late differs from base by more than 5% on a case: ORDER EFFECT, judge against the mean of the base arms only",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-decode-order-small": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DECODE_ORDER_SMALL": "1"
+   }
+  },
+  "base-m1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-decode-order-small-r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_DECODE_ORDER_SMALL": "1"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

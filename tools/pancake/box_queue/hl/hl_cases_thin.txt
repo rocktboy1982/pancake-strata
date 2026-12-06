@@ -1,0 +1,8 @@
+# thin-N / split-K candidates (T8): the largest per-shape headroom in tune102p (bf16 N=320 K=10240 ~33 TFLOPS at T=8192 in T-2032 notes), plus two f16 tall-K shapes
+bf16 4096 320 10240 320
+bf16 8192 320 10240 320
+bf16 32768 320 10240 320
+bf16 8192 2560 2560 2560
+bf16 8192 512 2560 512
+f16 8192 2560 6144 2560
+f16 8192 2560 640 2560

@@ -1,0 +1,7 @@
+# name|quiet_min|command  GROUP 4 = T5 startup autotune (hipBLASLt program, branch hipb-autotune, PC session 2026-12-03, NOT RUN).  D=/home/dan/clone-of-d/pancake-box/leads-test.
+# Copy FIRST to $D (bundle) and $D/hl/ (the rest): hipb-autotune.bundle -> $D/hipb-autotune.bundle ; hlatmake.sh hl_at_prep.sh at_tables.py 1175-hl-t5-startup-autotune.json hl_at_stage_lines.txt -> $D/hl/
+# Queue AFTER hlnk-run / hlreg (the hipb-all verification) and after tune102p exists (the retuned table is the ceiling arm).  hlauto refuses (rc 2 in its prep) unless results/hlatmake-strata.rc is 0 (engine target only; the tuner target may fail).
+# Estimates (NOT measured): hlatmake 25-55 min (a full engine build as hlallmake, plus tuner and unit tests); hlauto 35-50 min (8 starts x 1 case, 4-6 min per start, two autotune passes of at most 60 s).
+# The guarded quality gate for the autotune arms (hlautoqg) is NOT written here: the gate stage needs the owner go file like hlqg; propose it after hlauto shows a speed result.
+hlatmake|30|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hlatmake.sh
+hlauto|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl_at_prep.sh && cp /home/dan/clone-of-d/pancake-box/leads-test/hl/1175-hl-t5-startup-autotune.json /home/dan/clone-of-d/pancake-box/leads-test/d24wt/bench/specs/ && . /home/dan/clone-of-d/pancake-box/leads-test/env-hl102d.sh && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp hlauto 1175-hl-t5-startup-autotune 1000

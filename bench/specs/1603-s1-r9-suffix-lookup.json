@@ -1,0 +1,71 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "edit",
+  "short"
+ ],
+ "note": "STAGE-1 SCREEN R9 (PC-written 2026-12-04, NOT RUN): suffix-draft / prompt-lookup beside the DFlash2 drafter on the edit workload; the exact stack = the preset's default path (spec 521 trim base). Specs 520 / 521 never produced a row (T-1758: interrupted at the warmup start, 0 complete starts); this is the 521t arm set without lookup-max-t-8 alone and without base-m1: base, suffix-draft 0, suffix-draft 6, lookup 8 + suffix 6, base-late (cases edit + short, screen n = 2). The engine clamps --lookup-max-t 12 to 8 under DFlash2 (T-1965) and the daily preset already carries it, so the lookup-8 arm is only the suffix-6 combination. Exact (drafts only): text of every arm must equal base (informational; greedy under DFlash2 verifies). Proof: only the harness's decode-timing line exists for these switches (521 trim proof), so INERT cannot be told from the log: the guard is (a) the option string is in the binary, (b) the arm's args are in the arm, (c) the decode-timing windows count differs from base when the drafter's behaviour changes (reported, not required). KB item 13 'edit +5..15%' (ESTIMATE midpoint 3). Kill: edit below +2% or acceptance down. OWNER TRIM: suffix-draft 0 arm dropped; ONE follow-up only: n>=3 confirm of the winner on edit. ESTIMATE 15-20 min (4 arms + warmup x 3-4 min; the 521 note gave 35 min for 7 arms with 4 cases).",
+ "proof": {
+  "base": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "plus-suffix-draft-6": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "plus-lookup-8-suffix-6": [
+   "strata decode timing: \\d+ windows"
+  ],
+  "base-late": [
+   "strata decode timing: \\d+ windows"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that arm (not a result)",
+  "base-late differs from base by more than 5% on a case: ORDER EFFECT, judge against the mean of the base arms only",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-suffix-draft-6": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--suffix-draft": "6"
+   }
+  },
+  "plus-lookup-8-suffix-6": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--lookup-max-t": "8",
+    "--suffix-draft": "6"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

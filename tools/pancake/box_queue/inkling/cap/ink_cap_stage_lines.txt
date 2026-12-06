@@ -1,0 +1,7 @@
+# Inkling ink-cap stages (code lead 2, PC session 2026-12-03). name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_cap_queue.py).
+# Copy first (scp of explicit paths, no wildcards; $D/inkling exists from the baseline package; the cap folder is new):  see README-cap.txt.
+# The baseline package must have run (ink_common.sh, bench_ink.py, ink_native_summary.py, the SQ-10 / vision / DFlash2 files, tokenizer dir) and the ink-port1 stages are NOT required.
+inkcapmake|1|sh $D/inkling/cap/ink_cap_make.sh
+inkcapbench|5|sh $D/inkling/cap/ink_cap_bench.sh
+inkcaphttp|5|sh $D/inkling/cap/ink_cap_http.sh
+inkcapgate|5|sh $D/inkling/cap/ink_cap_gate.sh

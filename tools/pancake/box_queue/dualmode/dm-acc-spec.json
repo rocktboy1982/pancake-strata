@@ -1,0 +1,78 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "dual-mode OFFLINE ACCEPTANCE spec (branch dm-quant, 2026-12-03, prepared on the PC, NOT RUN). First arm = TARGET = IQ3_S pack (arena = engine default, no resident keep, exact stack: SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4): it writes the greedy continuations (--fill) and is scored twice (noise). q20 = the Q2_0 pack as DRAFTER candidate, iq2xs = the IQ2_XS pack. Teacher forcing of the target's greedy text through the draft pack gives the exact greedy speculative acceptance process (tools/pancake/accept_model.py). Verdict columns of the gate are informational (a lower-bit pack is expected to be REJECTED as a quality substitute).",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--pack": "/home/dan/clone-of-d/Strata-data/packs/iq3_s",
+    "--native": "/home/dan/clone-of-d/Strata-data/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "/home/dan/clone-of-d/Strata-data/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dmacc-engine/engine-ref.log"
+   }
+  },
+  "q20": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--pack": "/home/dan/clone-of-d/Strata-data/packs/q2_0",
+    "--native": "/home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "/home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dmacc-engine/engine-q20.log"
+   }
+  },
+  "iq2xs": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--pack": "/home/dan/clone-of-d/Strata-data/packs/iq2_xs",
+    "--native": "/home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "/home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dmacc-engine/engine-iq2xs.log"
+   }
+  }
+ }
+}

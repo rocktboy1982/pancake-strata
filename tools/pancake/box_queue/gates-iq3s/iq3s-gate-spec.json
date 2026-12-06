@@ -1,0 +1,110 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "IQ3_S QUALITY + TASK gate spec (PC session 2026-12-03, prepared, NOT RUN). One spec for quality_gate.py (token forcing) and task_gate.py, positives build-p24 (cost-guard binary), pack args of spec 1150. First arm = reference = the IQ3_S stack WITHOUT ECAP, resident RAM mode (exact members only: SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32). STRATA_RAM_KEEP_GIB=12 is set EXPLICITLY on the resident arms: the harness path of force_check.py strips every STRATA_ variable of the parent environment (capped.sh's keep=12 is lost) and the engine default keep is 0, which would put the reference in ARENA mode; abtest/server runs inherit 12 from capped.sh. Candidates: ecap-res = reference + the ECAP lowered gate (lossy, resident); arena-exact = reference + STRATA_RAM_KEEP_GIB=2 + STRATA_ADAPT_OVERLAP=1 (placement and timing only; no ECAP); arena-ecap = arena-exact + ECAP = the pancake-iq3 profile as rendered by setup (preset equality checked in T-2068; the profile's extra keys expert-profile / cache auto / prefill auto / spec 4 / mtp / kv are the base preset's). CAP=58G exported by the stage for every arm. Every arm's engine log goes to results/iq3s-gates/engine-<arm>.log (task gate; the quality gate keeps <out>/<arm>*.tsv.engine.log). [2026-12-03 11:20: all arms get --conversation-spill-mib 2048: the default spill cap (min(32 GiB, a quarter of the free disk) = ~6.5 GiB at 26 GB free) took the box disk below the 25 GB floor during the history set; the spill only affects the conversation cache restore path, not the answers; tgiq3sh restarted from scratch with this]",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_RAM_KEEP_GIB": "12"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-ref.log"
+   }
+  },
+  "ecap-res": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_RAM_KEEP_GIB": "12",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-ecap-res.log"
+   }
+  },
+  "arena-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-arena-exact.log"
+   }
+  },
+  "arena-ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-arena-ecap.log"
+   }
+  }
+ }
+}

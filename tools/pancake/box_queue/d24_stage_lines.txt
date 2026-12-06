@@ -1,0 +1,2 @@
+d24make|1|sh /home/dan/clone-of-d/pancake-box/leads-test/d24_make.sh
+d24tests|2|sh /home/dan/clone-of-d/pancake-box/leads-test/d24_tests.sh

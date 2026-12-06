@@ -1,0 +1,2 @@
+setupiq3make|1|sh /home/dan/clone-of-d/pancake-box/leads-test/setupiq3_make2.sh
+setupiq3|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-d24.sh && export CAP=58G && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp setupiq3 1140-v24-iq3s-setup-profile 1000

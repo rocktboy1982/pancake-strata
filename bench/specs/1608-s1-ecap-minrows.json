@@ -1,0 +1,127 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "note": "STAGE-1 SCREEN AC44 (PC-written 2026-12-04, NOT RUN): ECAP MIN_ROWS 4 / 3 against MIN_ROWS 5 (the daily stack of spec 1081 / T-2006, env copied from the real spec, build-d24). T-2006 on build-p24 (n=1): 32K +6% (minrows4) / +3% (minrows3) over the stack mean, edit and 64K flat, 'within 1-2x noise'. Here the control is the stack with MIN_ROWS 5 named 'base' (arms base, base-m1, base-late = three repeats of the control, so the noise is measured, not assumed). LOSSY (ECAP changes the output): a lower value needs the token-forcing / task gates; this screen is speed only. Proof: the ECAP startup line on every arm AND the ECAP counter 'draft-only CPU experts skipped' must be LARGER for minrows3 than minrows4 than base (more windows capped); equal counters = MIN_ROWS had no effect = INERT (the audit found the box runs DFlash2 alone, windows <= 6 rows, so MIN_ROWS 4 / 3 cap 4-6 row windows). ESTIMATE 18-22 min (5 starts). OWNER TRIM: ONE follow-up only: the token-forcing gate of the winning MIN_ROWS.",
+ "proof": {
+  "base": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-minrows4": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "plus-minrows3": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "base-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that arm (not a result)",
+  "base-late differs from base by more than 5% on a case: ORDER EFFECT, judge against the mean of the base arms only",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "counters equal across base / minrows4 / minrows3: INERT"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-minrows4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-minrows3": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "3"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

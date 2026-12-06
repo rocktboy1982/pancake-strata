@@ -1,0 +1,17 @@
+# Inkling chain v2 REPAIRED (chain2, 2026-12-03 evening).  name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_chain2_queue.py).  Inserted AFTER stage q20r2trace.
+# Scripts live in $D/inkling/chain2/ ; the bundle in $D/inkling/all/ink-all-full.bundle (already there).  Sets (ink_chain2_queue.py --sets): park (only with --with-q20park), unpark, core, bench, http.
+# ESTIMATES (NOT measured): unpark 5 min; core ~65 min (build 5-12 + tests, parity 35-45, trace 10, mall 2); bench ~3 h; http ~1.5 h.
+# --- park (OPTIONAL, owner decision, inserted only with --with-q20park): the Q2_0 chain is finished, the Q2_0 shard goes back to the HDD (the copy there is identical, hddpark.sh with HDDPARK_REUSE=1 verifies both hashes first): frees 35 GiB
+q20park2|1|HDDPARK_REUSE=1 sh $D/q20/hddpark.sh /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf
+# --- unpark: pack + vision + drafter back to the nvme (refuses rc 3 when it would leave under 25 GiB free; the speed stages then refuse to run from the HDD unless INK_ALLOW_HDD=1)
+inkunpark|1|sh $D/inkling/chain2/ink_unpark.sh
+# --- core
+inkbuildall2|10|sh $D/inkling/chain2/ink_buildall.sh
+inkparityall2|5|sh $D/inkling/chain2/ink_chain_parity.sh
+inktraceall2|5|sh $D/inkling/chain2/ink_chain_trace.sh
+inkmallall2|3|sh $D/inkling/chain2/ink_chain_mall.sh
+# --- bench: native, one fresh process per run, drafting off
+inkbenchall2|5|sh $D/inkling/chain2/ink_chain_bench.sh
+inkp1triage2|5|INK_TAG=inkp1 INK_REPS=2 INK_ALL_ARMS="stockbin stock sync-h2d dec8 dec16 dec16-allctx gfx11fast p1all stocklate" sh $D/inkling/chain2/ink_chain_bench.sh
+# --- http: real prompts, DFlash 2 on, fresh server per arm
+inkhttpall2|5|sh $D/inkling/chain2/ink_chain_http.sh

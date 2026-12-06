@@ -1,0 +1,25 @@
+{
+ "label": "s1swapclk",
+ "ref": "base",
+ "late": "base-late",
+ "mid": "base-m1",
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-clock",
+  "base-m1",
+  "plus-clock-r",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec64k"
+ ],
+ "no_proof_note": {},
+ "extract": [],
+ "texts": "same_expected",
+ "pair": [
+  "plus-clock",
+  "plus-clock-r"
+ ]
+}

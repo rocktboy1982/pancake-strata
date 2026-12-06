@@ -1,0 +1,7 @@
+# Inkling hipBLASLt calibration + A/B stages (PC session 2026-12-03). name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_tune_queue.py).
+# Copy first (scp of explicit paths, no wildcards; $D/inkling exists from the baseline package):
+#   scp ink_cases.txt ink_cases_experts.txt ink_tune_hipblaslt.sh ink_tune_bench.sh ink_tune_stage_lines.txt ink_tune_queue.py dan@192.168.100.82:/home/dan/clone-of-d/pancake-box/leads-test/inkling/
+# Order: inktune (tuner on the Inkling cases, ROCm 10.0 -> NEW folder tuneink100, ~3-6 min, no model) ; inktunebench (A/B prefill base | lt | lttab, needs the pack: after inkdl/inkcheck/inkbase).
+# Optional (--with-102): the same for ROCm 10.2 (table key 100500, folder tuneink102, csv suffix -r102).
+inktune|10|sh $D/inkling/ink_tune_hipblaslt.sh
+inktunebench|5|sh $D/inkling/ink_tune_bench.sh

@@ -1,0 +1,75 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "STAGE-1 SCREEN R14 (PC-written 2026-12-04, NOT RUN): park / restore exchanged in blocks, the upstream option --conversation-cache-swap-block-mib 64 (LEADS AA.2 item 1, never tested on this fork; spec 750 arm plus-swap-block-64). Run with replay_turns.py, the synthetic 'multiturn' plan (29 requests, 27 of 29 switch the conversation; about 3 min per arm), arms base / plus-swap-block-64 / base-m1 / plus-swap-block-64-r, 1 rep, arm order base / plus / base-m1 / plus-r = 4 server starts. STRATA_CACHE_STATS=1 is on EVERY arm (log only, spec 502 showed it costs nothing by design) so the park / restore lines carry 'N MB in X ms (Y GB/s)': the claim is a LOWER park + restore time per switching request (AA.2: 78 ms per request, hoped 1-2% of TTFT = 36 ms of the restore). Metric: ttft_s of the reusing agent turns and total prompt seconds (replay.jsonl / runs.jsonl), plus the summed park + restore ms from the engine log. Exact (same K/V bytes). Proof: 'by host K/V exchange' on the plus arms (spec 750), the park / restore GB/s lines on all arms. Kill: below 1% of TTFT. ESTIMATE 14-18 min (4 starts at about 3.5 min).",
+ "lossy": false,
+ "cases": [
+  "short"
+ ],
+ "reps": 1,
+ "replay": {
+  "synthetic": "multiturn",
+  "reps": 1,
+  "arms": [
+   "base",
+   "plus-swap-block-64",
+   "base-m1",
+   "plus-swap-block-64-r"
+  ],
+  "proof": {
+   "base": [
+    "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)",
+    "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)"
+   ],
+   "base-m1": [
+    "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)",
+    "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)"
+   ],
+   "plus-swap-block-64": [
+    "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)",
+    "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)",
+    "by host K/V exchange"
+   ],
+   "plus-swap-block-64-r": [
+    "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)",
+    "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)",
+    "by host K/V exchange"
+   ]
+  }
+ },
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CACHE_STATS": "1"
+   }
+  },
+  "plus-swap-block-64": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CACHE_STATS": "1"
+   },
+   "args": {
+    "--conversation-cache-swap-block-mib": "64"
+   }
+  },
+  "base-m1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CACHE_STATS": "1"
+   }
+  },
+  "plus-swap-block-64-r": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CACHE_STATS": "1"
+   },
+   "args": {
+    "--conversation-cache-swap-block-mib": "64"
+   }
+  }
+ }
+}

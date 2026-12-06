@@ -1,0 +1,3 @@
+# name|quiet_min|command  (OPTIONAL, owner decision: park the big Inkling files on the HDD to make room for the Q2_0 return; only AFTER the last Inkling stage that needs them to be on the nvme; files stay readable through the symlinks)
+# Do NOT re-run stage inkdl after parking (its completeness check uses stat without -L and would see a symlink size and start a new download).
+inkpark|1|sh $D/q20/hddpark.sh /home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata /home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata /home/dan/clone-of-d/Strata-data/inkling2-mini/dflash2.safetensors

@@ -1,0 +1,8 @@
+# Inkling COMBINATION program (written 2026-12-04, NOT queued).  name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_cmb_queue.py).  Appended at the END of stages.txt.
+# Scripts live in $D/inkling/cmb/ .  ESTIMATES (not measured): unpark 3 min, ids 3 min, parity 15-25 min, http ~70 min, gate ~60 min, park 3 min => ~2.9 h.
+inkcmbunpark|1|sh $D/inkling/cmb/ink_cmb_unpark.sh
+inkcmbids|3|sh $D/inkling/cmb/ink_cmb_ids.sh
+inkcmbparity|5|sh $D/inkling/cmb/ink_cmb_parity.sh
+inkcmbhttp|5|sh $D/inkling/cmb/ink_cmb_http.sh
+inkcmbgate|5|sh $D/inkling/cmb/ink_cmb_gate.sh
+inkcmbpark|1|HDDPARK_REUSE=1 sh $D/dualmode/dm_ikpark.sh

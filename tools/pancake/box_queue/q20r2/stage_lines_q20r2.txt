@@ -1,0 +1,6 @@
+# name|quiet_min|command  (Q2_0 round 2; NOT QUEUED).  D=/home/dan/clone-of-d/pancake-box/leads-test.  Copy all files of this folder to $D/q20r2/ first.
+# q20r2trace: Q2_0 routing + weights trace (~10 min est.), feeds the offline simulators.  q20r2compat: read-only basis check of the IQ2_XS pack vs the Q2_0 pack (~2 min est.).
+# q20r2ecap: spec 1303 (needs a build of branch q20-r2 as build-p24), ~35 min est. (up to 60); lossy arms: quality gates decide afterwards (stage lines gates of the q20 plan).
+q20r2compat|1|python3 $D/q20r2/q20r2_compat.py /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf > $D/q20r2/compat.out 2>&1
+q20r2trace|5|sh $D/q20r2/q20r2_trace.sh
+q20r2ecap|5|. $D/env-p24.sh && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp $D/q20r2/1303-q20r2-ecap.json $D/p24wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20r2ecap 1303-q20r2-ecap 1000

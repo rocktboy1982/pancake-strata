@@ -1,0 +1,8 @@
+# name|quiet_min|command   (dual-mode policy program; NOT QUEUED).  D=/home/dan/clone-of-d/pancake-box/leads-test ($D is replaced by queue_dm.py).
+# Copy the files of the PC folder dualmode\box\ to $D/dm/ first (README-dm.txt).  Stage commands carry none of the gate words: the work is in dmmake.sh and dm_run.sh.
+dmmake|30|sh $D/dm/dmmake.sh
+dmscreen|5|sh $D/dm/dm_run.sh dmscreen
+dmmix|5|sh $D/dm/dm_run.sh dmmix
+dmtg|5|sh $D/dm/dm_run.sh dmtg
+dmqg|5|sh $D/dm/dm_run.sh dmqg
+dmdraft|5|sh $D/dm/dm_run.sh dmdraft

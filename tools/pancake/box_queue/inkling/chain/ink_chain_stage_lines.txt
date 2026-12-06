@@ -1,0 +1,16 @@
+# Inkling chain v2 (repair of 2026-12-03 21:00).  name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_chain_queue.py).
+# Files are copied to $D/inkling/chain/ and the bundle to $D/inkling/all/ first (README-chain.txt).  Sets (ink_chain_queue.py --sets): core, bench, http, gate.
+# ESTIMATES (NOT measured; derived from the inkbase run: 30 native runs in 27 min): core ~65 min, bench ~3 h, http ~1.5 h, gate several hours (unknown).
+# --- core
+p24restore|1|sh $D/inkling/chain/ink_p24_restore.sh
+inkbuildall|10|sh $D/inkling/chain/ink_buildall.sh
+inkparityall|5|sh $D/inkling/chain/ink_chain_parity.sh
+inktraceall|5|sh $D/inkling/chain/ink_chain_trace.sh
+inkmallall|3|sh $D/inkling/chain/ink_chain_mall.sh
+# --- bench: native, one fresh process per run, drafting off.  Arms: stockbin = the shipped binary, stock = ink-all binary with every switch off, ... stocklate / stockbinlate = drift checks.
+inkbenchall|5|sh $D/inkling/chain/ink_chain_bench.sh
+inkp1triage|5|INK_TAG=inkp1 INK_REPS=2 INK_ALL_ARMS="stockbin stock sync-h2d dec8 dec16 dec16-allctx gfx11fast p1all stocklate" sh $D/inkling/chain/ink_chain_bench.sh
+# --- http: real prompts, DFlash 2 on, fresh server per arm (front end = $D/inkwt, identical to the one the baseline used)
+inkhttpall|5|sh $D/inkling/chain/ink_chain_http.sh
+# --- gate (quality of the not bit-exact arms; long): only with --sets gate
+inkgateall|10|INK_DEV=$D/devwt sh $D/inkling/chain/ink_chain_gate.sh

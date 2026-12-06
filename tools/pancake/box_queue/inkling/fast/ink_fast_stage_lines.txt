@@ -1,0 +1,8 @@
+# Inkling GFX11_FAST decomposition package (written 2026-12-04 on the PC, NOT queued, NOT run on the box).  name|quiet_min|command ; $D = /home/dan/clone-of-d/pancake-box/leads-test (replaced by ink_fast_queue.py).
+# Scripts live in $D/inkling/fast/ ; the thin bundle is $D/inkling/fast/ink-fast.bundle (a28e4c0e5..tx-inkfast).  Appended after the REAL last stage of stages.txt.
+# ESTIMATES (not measured): build 3-8 min, unpark 3 min, screen 20-30 min, kl 12-20 min, park 3 min => 41-64 min total, of which the box GPU time is screen + kl = 32-50 min.
+inkfastbuild|10|sh $D/inkling/fast/ink_fast_mk.sh
+inkfastunpark|1|sh $D/inkling/cmb/ink_cmb_unpark.sh
+inkfastscreen|5|sh $D/inkling/fast/ink_fast_screen.sh
+inkfastkl|5|sh $D/inkling/fast/ink_fast_kl.sh
+inkfastpark|1|HDDPARK_REUSE=1 sh $D/dualmode/dm_ikpark.sh

@@ -13,20 +13,20 @@
  "proof": {
   "base": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
-   "strata-q36: tier"
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM"
   ],
   "base-late": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
-   "strata-q36: tier"
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM"
   ],
   "fa": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
-   "strata-q36: tier",
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM",
    "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
   ],
   "dense-mmq": [
    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
-   "strata-q36: tier",
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM",
    "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
   ]
  },

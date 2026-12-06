@@ -1,0 +1,28 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/q4/gen/q4-preset-proof-bf16.json",
+ "note": "Q4PROOF (PC-written 2026-12-05, NOT RUN): ONE engine start of Qwen4-35B-A3B UD-IQ4_XS on the q4_lite build (v0.2.27, ROCm 10.2) with the bf16 drafter runtime, spec 3 (upstream default K), thinking off; a short generation (case short, 2 requests). The stage script judges the engine log: 'drafts accepted A of O' with O > 0 and A > 0 (the #7852 class: MTP drafts were never accepted on gfx1100/gfx1101 before da92a291e, which IS in v0.2.27), the engine-started line naming the q4l binary and the PLE mode line. A > 0 can also come from lookup drafts: the script reports the suffix/lookup counters and labels the proof strong (A minus lookup > 0) or weak.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": false,
+ "cases": [
+  "short"
+ ],
+ "reps": 1,
+ "proof": {
+  "mtp3": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "A or O is 0 in the engine log: the drafter is void (rc 6 of q4proof): do not run q4base",
+  "the engine never became ready: read the engine log (PLE on the HDD, pack load)"
+ ],
+ "arms": {
+  "mtp3": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "config": {
+    "qwen4_mtp_spec": 3
+   }
+  }
+ }
+}
