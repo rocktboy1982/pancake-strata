@@ -1,0 +1,56 @@
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ref: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T18:28:50 prev_run_s=NA gap_s=NA rd_sect=108437561172 wr_sect=2223318280 io_ticks_ms=74405589 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=21059928 mlocked_kb=0 memavail_kb=61307704 nvme_temp_c=57 compact_stall_d=NA
+STARTLOAD 2026-12-05T18:29:42 loaded 31.64 GiB at 1.02 GiB/s rate=1.02
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.88 34.4 s (1.01 GiB/s; stopped; waited 13.2 s for the arena)
+  ref rep 1/3: 63/100 ok, 256 s
+  ref rep 2/3: 66/100 ok, 249 s
+  ref rep 3/3: 62/100 ok, 257 s
+  WARNING: only 6 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ecap: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T18:42:41 prev_run_s=826 gap_s=831 rd_sect=108522008204 wr_sect=2266636808 io_ticks_ms=74483679 d_rd_sect=84447032 d_wr_sect=43318528 d_io_ticks_ms=78090 cached_kb=19561060 mlocked_kb=0 memavail_kb=61047832 nvme_temp_c=60 compact_stall_d=0
+STARTLOAD 2026-12-05T18:43:35 loaded 31.64 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.94 36.6 s (0.95 GiB/s; stopped; waited 13.2 s for the arena)
+  ecap rep 1/3: 64/100 ok, 257 s
+  ecap rep 2/3: 63/100 ok, 260 s
+  ecap rep 3/3: 63/100 ok, 225 s
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ecap1: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T18:56:14 prev_run_s=807 gap_s=812 rd_sect=108604644612 wr_sect=2319769440 io_ticks_ms=74557706 d_rd_sect=82636408 d_wr_sect=53132632 d_io_ticks_ms=74027 cached_kb=20464832 mlocked_kb=0 memavail_kb=61268416 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-05T18:57:08 loaded 31.64 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 36.5 s (0.96 GiB/s; stopped; waited 13.3 s for the arena)
+  ecap1 rep 1/3: 65/100 ok, 258 s
+  ecap1 rep 2/3: 63/100 ok, 255 s
+  ecap1 rep 3/3: 60/100 ok, 224 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      300  63.7% [58.1,  68.9]       n/a           1.9s      4.0s
+                       time-AUC 0.531 (horizon 14 s; success within 25% / 50% / 75% / 100% of it: 55.7% / 62.3% / 63.3% / 63.7%)
+                       by kind: code_edit 64% (n=300)
+ecap                     300  63.3% [57.7,  68.6]       n/a           1.9s      3.9s  success  -0.3 pts [ -3.7,  +3.0] PASS  => PASS
+                       time-AUC 0.533 (horizon 14 s; success within 25% / 50% / 75% / 100% of it: 55.0% / 63.0% / 63.3% / 63.3%)  vs base +0.002 [-0.026, +0.028]
+                       by kind: code_edit 63% (n=300)
+                         bug-tools-iq-pack-needs-bf16-2 arm   0%  base 100%
+                         impl-strata-control-drafting-card-vram-mib arm  33%  base 100%
+                         hist-strata-control-discovery-in-trash arm  67%  base   0%
+ecap1                    300  62.7% [57.1,  67.9]       n/a           1.9s      3.9s  success  -1.0 pts [ -4.0,  +1.7] PASS  => PASS
+                       time-AUC 0.518 (horizon 14 s; success within 25% / 50% / 75% / 100% of it: 54.0% / 60.3% / 62.0% / 62.7%)  vs base -0.014 [-0.042, +0.013]
+                       by kind: code_edit 63% (n=300)
+                         bug-tools-iq-pack-needs-bf16-2 arm   0%  base 100%
+                         impl-tools-iq-pack-needs-bf16 arm  67%  base   0%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
+gp-q20-tgh ref: 191/300 = 63.7% (Wilson 95% [58.1, 68.9])
+gp-q20-tgh ecap: PASS success 190/300 = 63.3%, diff -0.3 pts, 95% interval [-3.7, +3.0] (PASS, margin 5 pts), s/success 3.9, task flips (>= 40 pts) 3
+gp-q20-tgh ecap1: PASS success 188/300 = 62.7%, diff -1.0 pts, 95% interval [-4.0, +1.7] (PASS, margin 5 pts), s/success 3.9, task flips (>= 40 pts) 2
+gp-q20-tgh GATE ecap: PASS
+gp-q20-tgh GATE ecap1: PASS
+ref [engine-q20-ref.log]: PROOF OK
+ecap [engine-q20-ecap.log]: PROOF OK
+ecap1 [engine-q20-ecap1.log]: PROOF OK
+WBGTG_DONE rc=0 proof=ok pack=q20 set=history arms=ref,ecap,ecap1

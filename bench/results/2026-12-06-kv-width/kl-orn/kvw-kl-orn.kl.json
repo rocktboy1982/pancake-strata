@@ -1,0 +1,93 @@
+{
+ "kl": {
+  "4096": {
+   "prompt_tokens": 4134,
+   "steps": 65,
+   "fp32b": {
+    "mean_kl": 0.0,
+    "median_kl": 0.0,
+    "p99_kl": 0.0,
+    "top1": 1.0,
+    "answer_steps": 65,
+    "answer_mean_kl": 0.0,
+    "answer_top1": 1.0,
+    "verdict": "REF"
+   },
+   "fp16": {
+    "mean_kl": 0.0023222852785801567,
+    "median_kl": 0.0008656620802980439,
+    "p99_kl": 0.01863004397582068,
+    "top1": 0.9846153846153847,
+    "answer_steps": 65,
+    "answer_mean_kl": 0.0023222852785801567,
+    "answer_top1": 0.9846153846153847,
+    "verdict": "PASS"
+   },
+   "fp8": {
+    "mean_kl": 0.007812402742593736,
+    "median_kl": 0.0024777387813277067,
+    "p99_kl": 0.05802260941901591,
+    "top1": 0.9692307692307692,
+    "answer_steps": 65,
+    "answer_mean_kl": 0.007812402742593736,
+    "answer_top1": 0.9692307692307692,
+    "verdict": "FAIL"
+   }
+  },
+  "16000": {
+   "prompt_tokens": 16039,
+   "steps": 65,
+   "fp32b": {
+    "mean_kl": 0.0,
+    "median_kl": 0.0,
+    "p99_kl": 0.0,
+    "top1": 1.0,
+    "answer_steps": 65,
+    "answer_mean_kl": 0.0,
+    "answer_top1": 1.0,
+    "verdict": "REF"
+   },
+   "fp16": {
+    "mean_kl": 0.002669815172008207,
+    "median_kl": 0.00031170209602706035,
+    "p99_kl": 0.02225348191223226,
+    "top1": 0.9692307692307692,
+    "answer_steps": 65,
+    "answer_mean_kl": 0.002669815172008207,
+    "answer_top1": 0.9692307692307692,
+    "verdict": "FAIL"
+   },
+   "fp8": {
+    "mean_kl": 0.009629404081884034,
+    "median_kl": 0.0013809283431825553,
+    "p99_kl": 0.07767649465592473,
+    "top1": 0.9692307692307692,
+    "answer_steps": 65,
+    "answer_mean_kl": 0.009629404081884034,
+    "answer_top1": 0.9692307692307692,
+    "verdict": "FAIL"
+   }
+  }
+ },
+ "wall_s": 2197.7,
+ "args": {
+  "mode": "kl",
+  "gguf": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+  "corpus": "/home/dan/clone-of-d/pancake-box/leads-test/pos27wt/bench/corpus/src",
+  "tools_dir": "/home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools",
+  "out": "/home/dan/clone-of-d/pancake-box/leads-test/results/kvw-kl-orn.d",
+  "name": "kvw-kl-orn",
+  "ctx": 131072,
+  "expert_vram": 4.0,
+  "engine_arg": [],
+  "agree_lens": "10000,32768,65536",
+  "agree_n": 128,
+  "needle_lens": "32768,65536",
+  "needle_depths": "0.1,0.5,0.9",
+  "needle_seeds": "2:1",
+  "needle_n": 24,
+  "control_repeat": false,
+  "kl_lens": "4096,16000",
+  "kl_steps": 64
+ }
+}

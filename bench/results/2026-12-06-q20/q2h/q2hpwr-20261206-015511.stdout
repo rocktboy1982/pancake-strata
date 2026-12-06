@@ -1,0 +1,176 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T01:57:09 prev_run_s=NA gap_s=NA rd_sect=110133937132 wr_sect=2623286832 io_ticks_ms=76606687 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=24918908 mlocked_kb=0 memavail_kb=61286204 nvme_temp_c=62 compact_stall_d=NA
+STARTLOAD 2026-12-06T01:57:59 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 106.0 edit 134.4 longdec32k 77.5/1536p 31409t  foreign CPU 3% [('sh', 4), ('systemd', 0), ('dbus-daemon', 0)]  gpu 1811/1249 MHz 63C 164W gtt 41M cpu 2700MHz 66C igpu 0%/vcn 0% fclk 0
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 12% [('kcompactd0', 11), ('kworker/u128:0-dm_vblank_control_workqueue', 0), ('sh', 0)], reclaim 11.2%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T01:58:54 prev_run_s=95 gap_s=105 rd_sect=110210342140 wr_sect=2623288240 io_ticks_ms=76635807 d_rd_sect=76405008 d_wr_sect=1408 d_io_ticks_ms=29120 cached_kb=17938424 mlocked_kb=0 memavail_kb=61260744 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T01:59:43 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ref                  short 106.3 edit 135.2 longdec32k 75.9/1536p 31409t  foreign CPU 3% [('sh', 6), ('polkitd', 0), ('NetworkManager', 0)]  gpu 1666/1249 MHz 63C 156W gtt 41M cpu 2767MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 23% [('kcompactd0', 18), ('sh', 2), ('udisksd', 1)], reclaim 18.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:00:38 prev_run_s=94 gap_s=104 rd_sect=110286739420 wr_sect=2623289248 io_ticks_ms=76664317 d_rd_sect=76397280 d_wr_sect=1008 d_io_ticks_ms=28510 cached_kb=17953088 mlocked_kb=0 memavail_kb=61241048 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-06T02:01:28 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 pwr                  short 106.2 edit 137.6 longdec32k 74.6/1536p 31409t  foreign CPU 2% [('sh', 4), ('kworker/u133:8-KFD IH', 1), ('ksoftirqd/25', 0)]  gpu 1756/1249 MHz 62C 161W gtt 41M cpu 2766MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 37% [('kcompactd0', 28), ('kworker/1:0-events', 7), ('kworker/u128:0-dm_vblank_control_workqueue', 0)], reclaim 28.2%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:02:22 prev_run_s=95 gap_s=105 rd_sect=110363139292 wr_sect=2623290160 io_ticks_ms=76692951 d_rd_sect=76399872 d_wr_sect=912 d_io_ticks_ms=28634 cached_kb=17940092 mlocked_kb=0 memavail_kb=61258248 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-06T02:03:12 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap                 short 114.7 edit 163.5 longdec32k 68.9/1461p 31409t  foreign CPU 3% [('sh', 4), ('kworker/23:1H-kblockd', 0), ('kworker/24:3-events', 0)]  gpu 1846/1249 MHz 62C 166W gtt 41M cpu 2977MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:04:04 prev_run_s=94 gap_s=102 rd_sect=110439520060 wr_sect=2623290984 io_ticks_ms=76726373 d_rd_sect=76380768 d_wr_sect=824 d_io_ticks_ms=33422 cached_kb=17944988 mlocked_kb=0 memavail_kb=61251160 nvme_temp_c=60 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T02:05:36 loaded 31.64 GiB at 0.49 GiB/s rate=0.49
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap-pwr             short 76.5 edit 151.9 longdec32k 62.0/1050p 31409t  foreign CPU 2% [('sh', 4), ('python3', 2), ('kworker/u133:1-KFD IH', 1)]  gpu 1862/1249 MHz 61C 164W gtt 41M cpu 2917MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 19% [('kcompactd0', 16), ('sh', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 0)], reclaim 16.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:06:43 prev_run_s=149 gap_s=159 rd_sect=110515905180 wr_sect=2623292160 io_ticks_ms=76809143 d_rd_sect=76385120 d_wr_sect=1176 d_io_ticks_ms=82770 cached_kb=17953968 mlocked_kb=0 memavail_kb=61265908 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T02:07:35 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ref-late             short 106.3 edit 138.4 longdec32k 74.3/1536p 31409t  foreign CPU 3% [('sh', 3), ('python3', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 1749/1249 MHz 61C 159W gtt 41M cpu 2850MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 21% [('kcompactd0', 21), ('kworker/u128:0-dm_vblank_control_workqueue', 0), ('kworker/29:1-events', 0)], reclaim 20.6%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:08:30 prev_run_s=96 gap_s=106 rd_sect=110592304756 wr_sect=2623293000 io_ticks_ms=76838839 d_rd_sect=76399576 d_wr_sect=840 d_io_ticks_ms=29696 cached_kb=17945356 mlocked_kb=0 memavail_kb=61215272 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-06T02:09:19 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 1 ref-late             short 107.0 edit 137.3 longdec32k 75.2/1535p 31409t  foreign CPU 3% [('sh', 3), ('python3', 2), ('kworker/u133:8-KFD IH', 1)]  gpu 1729/1249 MHz 61C 159W gtt 41M cpu 2812MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 20% [('kcompactd0', 17), ('sh', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 0)], reclaim 16.8%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:10:13 prev_run_s=94 gap_s=104 rd_sect=110668707908 wr_sect=2623293824 io_ticks_ms=76867715 d_rd_sect=76403152 d_wr_sect=824 d_io_ticks_ms=28876 cached_kb=17954364 mlocked_kb=0 memavail_kb=61242184 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T02:11:39 loaded 31.64 GiB at 0.49 GiB/s rate=0.49
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 1 ecap-pwr             short 76.6 edit 107.0 longdec32k 74.0/1015p 31409t  foreign CPU 2% [('sh', 2), ('python3', 1), ('systemd-journal', 0)]  gpu 1826/1249 MHz 59C 152W gtt 41M cpu 2675MHz 60C igpu 0%/vcn 0% fclk 0
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 13% [('kcompactd0', 12), ('kworker/u128:0-dm_vblank_control_workqueue', 0), ('kworker/u129:3-flush-252:0', 0)], reclaim 12.0%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:12:53 prev_run_s=149 gap_s=160 rd_sect=110745087852 wr_sect=2623294984 io_ticks_ms=76946969 d_rd_sect=76379944 d_wr_sect=1160 d_io_ticks_ms=79254 cached_kb=17945600 mlocked_kb=0 memavail_kb=61217972 nvme_temp_c=60 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T02:14:05 loaded 31.64 GiB at 0.70 GiB/s rate=0.70
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 1 ecap                 short 114.6 edit 160.9 longdec32k 76.4/1536p 31409t  foreign CPU 3% [('python3', 2), ('sh', 1), ('rcu_preempt', 0)]  gpu 1798/1249 MHz 60C 161W gtt 41M cpu 2954MHz 61C igpu 0%/vcn 0% fclk 0
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 18% [('kcompactd0', 15), ('sh', 1), ('python3', 1)], reclaim 15.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:15:00 prev_run_s=117 gap_s=127 rd_sect=110821439340 wr_sect=2623296000 io_ticks_ms=76995721 d_rd_sect=76351488 d_wr_sect=1016 d_io_ticks_ms=48752 cached_kb=17958768 mlocked_kb=0 memavail_kb=61249136 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:15:50 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 1 pwr                  short 105.8 edit 135.3 longdec32k 76.3/1535p 31410t  foreign CPU 2% [('sh', 2), ('kworker/u128:2-dm_vblank_control_workqueue', 0), ('kworker/29:1-events', 0)]  gpu 1885/1249 MHz 61C 167W gtt 41M cpu 2756MHz 61C igpu 0%/vcn 0% fclk 0
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 39% [('kcompactd0', 33), ('kworker/3:2-mm_percpu_wq', 5), ('kworker/u128:2-dm_vblank_control_workqueue', 0)], reclaim 33.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:16:45 prev_run_s=94 gap_s=105 rd_sect=110897841948 wr_sect=2623296856 io_ticks_ms=77024607 d_rd_sect=76402608 d_wr_sect=856 d_io_ticks_ms=28886 cached_kb=17950096 mlocked_kb=0 memavail_kb=61200320 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:17:35 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 1 ref                  short 106.5 edit 138.2 longdec32k 78.0/1536p 31410t  foreign CPU 2% [('sh', 1), ('kworker/u133:2-KFD IH', 1), ('rcu_preempt', 0)]  gpu 1747/1249 MHz 61C 160W gtt 41M cpu 2883MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 19% [('kcompactd0', 17), ('sh', 2), ('kworker/u128:2-dm_vblank_control_workqueue', 0)], reclaim 16.8%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:18:30 prev_run_s=95 gap_s=105 rd_sect=110974239156 wr_sect=2623297720 io_ticks_ms=77053216 d_rd_sect=76397208 d_wr_sect=864 d_io_ticks_ms=28609 cached_kb=18308108 mlocked_kb=0 memavail_kb=61218380 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:19:20 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 1 warmup               short 106.4 edit 133.3 longdec32k 80.0/1538p 31410t  foreign CPU 3% [('sh', 3), ('rcu_preempt', 0), ('migration/7', 0)]  gpu 1877/1249 MHz 61C 167W gtt 41M cpu 2706MHz 65C igpu 0%/vcn 0% fclk 0
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 21% [('kcompactd0', 20), ('kworker/u128:2-dm_vblank_control_workqueue', 0), ('sh', 0)], reclaim 19.8%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:20:15 prev_run_s=95 gap_s=105 rd_sect=111050636052 wr_sect=2623298584 io_ticks_ms=77081981 d_rd_sect=76396896 d_wr_sect=864 d_io_ticks_ms=28765 cached_kb=18312264 mlocked_kb=0 memavail_kb=61208844 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:21:04 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 2 warmup               short 106.2 edit 138.2 longdec32k 79.4/1536p 31410t  foreign CPU 2% [('sh', 3), ('kworker/u133:5-KFD IH', 1), ('migration/14', 0)]  gpu 1674/1249 MHz 61C 155W gtt 41M cpu 2841MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 28% [('kcompactd0', 21), ('kworker/2:1-events', 4), ('sh', 1)], reclaim 21.2%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:21:58 prev_run_s=93 gap_s=104 rd_sect=111127031932 wr_sect=2623299472 io_ticks_ms=77110613 d_rd_sect=76395880 d_wr_sect=888 d_io_ticks_ms=28632 cached_kb=18308192 mlocked_kb=0 memavail_kb=61232556 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:22:48 loaded 31.64 GiB at 1.06 GiB/s rate=1.06
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 2 ref                  short 105.8 edit 134.2 longdec32k 79.6/1537p 31410t  foreign CPU 3% [('sh', 2), ('python3', 2), ('rcu_preempt', 0)]  gpu 1887/1249 MHz 61C 168W gtt 41M cpu 2857MHz 64C igpu 0%/vcn 0% fclk 0
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 20% [('kcompactd0', 18), ('python3', 1), ('kworker/u128:1-dm_vblank_control_workqueue', 0)], reclaim 18.2%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:23:43 prev_run_s=95 gap_s=105 rd_sect=111203431012 wr_sect=2623300360 io_ticks_ms=77139912 d_rd_sect=76399080 d_wr_sect=888 d_io_ticks_ms=29299 cached_kb=18312780 mlocked_kb=0 memavail_kb=61195372 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:24:33 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 2 pwr                  short 106.3 edit 135.9 longdec32k 79.1/1536p 31410t  foreign CPU 3% [('sh', 3), ('ksoftirqd/25', 0), ('systemd-journal', 0)]  gpu 1875/1249 MHz 61C 166W gtt 41M cpu 2887MHz 64C igpu 0%/vcn 0% fclk 0
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 19% [('kcompactd0', 17), ('sh', 1), ('ksoftirqd/1', 0)], reclaim 16.6%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:25:29 prev_run_s=95 gap_s=105 rd_sect=111279825868 wr_sect=2623301200 io_ticks_ms=77168831 d_rd_sect=76394856 d_wr_sect=840 d_io_ticks_ms=28919 cached_kb=18317232 mlocked_kb=0 memavail_kb=61215752 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:26:19 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 2 ecap                 short 114.4 edit 160.7 longdec32k 74.7/1535p 31410t  foreign CPU 3% [('sh', 2), ('kworker/u133:2-KFD IH', 1), ('rcu_preempt', 0)]  gpu 1818/1249 MHz 60C 162W gtt 41M cpu 2743MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 22% [('kcompactd0', 21), ('sh', 1), ('kworker/u128:1-dm_vblank_control_workqueue', 0)], reclaim 20.6%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:27:13 prev_run_s=95 gap_s=105 rd_sect=111356209364 wr_sect=2623302064 io_ticks_ms=77197540 d_rd_sect=76383496 d_wr_sect=864 d_io_ticks_ms=28709 cached_kb=18313084 mlocked_kb=0 memavail_kb=61200100 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-06T02:28:03 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 2 ecap-pwr             short 114.4 edit 164.2 longdec32k 72.8/993p 31410t  foreign CPU 2% [('sh', 2), ('kworker/u133:2-KFD IH', 1), ('systemd', 0)]  gpu 1894/1249 MHz 61C 169W gtt 41M cpu 2901MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 29% [('kcompactd0', 22), ('kworker/10:2-events', 5), ('sh', 1)], reclaim 22.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:29:07 prev_run_s=103 gap_s=113 rd_sect=111432591788 wr_sect=2623302904 io_ticks_ms=77239601 d_rd_sect=76382424 d_wr_sect=840 d_io_ticks_ms=42061 cached_kb=18313400 mlocked_kb=0 memavail_kb=61203748 nvme_temp_c=55 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T02:30:37 loaded 31.64 GiB at 0.49 GiB/s rate=0.49
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 2 ref-late             short 73.6 edit 114.2 longdec32k 59.4/1085p 31410t  foreign CPU 3% [('sh', 3), ('python3', 2), ('rcu_preempt', 0)]  gpu 1921/1249 MHz 60C 157W gtt 41M cpu 2871MHz 62C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  ref                     106.2 +-   0.9  (n=3)
+                              drafts accepted 0.84
+  short  pwr                     106.1 +-   0.7  (n=3)   vs ref:  -0.1% +-  1.4%  -> no difference
+                              drafts accepted 0.84
+  short  ecap                    114.6 +-   0.4  (n=3)   vs ref:  +7.9% +-  0.6%  -> better
+                              drafts accepted 0.83
+  short  ecap-pwr                 89.2 +-  54.3  (n=3)   vs ref: -16.0% +- 51.9%  -> no difference
+                              drafts accepted 0.83
+  short  ref-late                 95.6 +-  47.4  (n=3)   vs ref:  -9.9% +- 43.8%  -> no difference
+                              drafts accepted 0.83
+  edit   ref                     135.9 +-   5.2  (n=3)
+                              drafts accepted 0.93
+  edit   pwr                     136.3 +-   3.0  (n=3)   vs ref:  +0.3% +-  5.3%  -> no difference
+                              drafts accepted 0.93
+  edit   ecap                    161.7 +-   3.9  (n=3)   vs ref: +19.0% +-  5.2%  -> better
+                              drafts accepted 0.93
+  edit   ecap-pwr                141.0 +-  74.7  (n=3)   vs ref:  +3.8% +- 58.8%  -> no difference
+                              drafts accepted 0.93
+  edit   ref-late                130.0 +-  33.9  (n=3)   vs ref:  -4.3% +- 22.6%  -> no difference
+                              drafts accepted 0.93
+  longdec32k ref                      77.8 +-   4.6  (n=3)
+  longdec32k pwr                      76.7 +-   5.6  (n=3)   vs ref:  -1.5% +-  1.9%  -> no difference
+  longdec32k ecap                     73.3 +-   9.8  (n=3)   vs ref:  -5.8% +-  8.7%  -> no difference
+  longdec32k ecap-pwr                 69.6 +-  16.4  (n=3)   vs ref: -10.6% +- 16.3%  -> no difference
+  longdec32k ref-late                 69.6 +-  22.0  (n=3)   vs ref: -10.5% +- 33.2%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  pwr                  identical on every case -> exact
+  ecap                 DIFFERENT text -> lossy or placement-dependent: quality gate
+  ecap-pwr             DIFFERENT text -> lossy or placement-dependent: quality gate
+  ref-late             DIFFERENT text -> lossy or placement-dependent: quality gate

@@ -1,0 +1,12 @@
+gen: 13962 60552 7419 314 279 5927 271 760 3766 1970 41643 16661 314 2250 12103 351 992 2450 3425 421 8418 430 3108 8187 3622 318 61801 8 4202 3387 364 264 6522 6725 1510 485 450 27653 1061 6522 7701 310 381 5995 364 11256 11 39664 11 321 32328 19670 11106 4744 318 3950 44 8 13914 9476 303 279 54802 19913 3443
+
+--- stderr ---
+strata-q36: /home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf: 753 tensors (layout checked), 4.40 GiB on the GPU in 0.9 s (the routed experts are placed after the engine's buffers)
+strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ (int8)
+prefill gemm: hipBLASLt tuning enabled (73 rows, gfx1100, version 100500)
+strata-q36: GDN checkpoints: 4 per session x 62.82 MiB pinned host (251.28 MiB in all for 1) every 4096 tokens; 30 GDN layers, conv 98304 B + S 2097152 B + hlast 8192 B each
+strata-q36: context 4454 cells, prompt chunk 2048, MTP block loaded, K / V cache --kv fp32 (4.00 KiB per token, per attention layer), 13.25 GiB of VRAM free
+strata-q36: hybrid experts: 39 of 256 per layer in VRAM (2.86 GiB), all 18.75 GiB in pinned host memory, the rest of a batch of <= 128 rows on 16 CPU threads, bigger prompt chunks streamed (1.10 GiB staging); 10.8 s
+strata-q36: warmed up in 1.6 s (one prompt chunk, a decode step)
+strata-q36: prompt 4134 tokens in 2860.3 ms (1445.3 tok/s), 65 generated in 1228.9 ms (52.9 tok/s)
+strata-q36: hybrid experts: 9154 of 32640 batch entries on the GPU (28.0%), 23486 on the CPU pool in 762 ms, 1333 slot replacements

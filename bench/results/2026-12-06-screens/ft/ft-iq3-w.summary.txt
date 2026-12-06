@@ -1,0 +1,13 @@
+== FT SUMMARY ft-iq3-w.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, longdec32k=decode_tps
+
+arm            short                   edit                    longdec32k               verdict
+base           80.7 (n=8)              95.2 (n=8)              61.8 (n=8)            
+kmiss8k        +0.6% (83.5)            -1.8% (93.3)            -4.3% (59.2)             INERT/PROOF (missing: strata ctx-gate: KMISS gated off \d+ windows) | text differs from base on: short (class E1: reported only)
+vexp           +6.0% (88.0)            +2.5% (97.4)            +0.3% (62.1)             INERT/PROOF (missing: strata cpu: gate/up rows: vectorised silu exp on) | text differs from base on: short (class LOSSY: reported only)
+base-late      85.5 (n=8)              94.8 (n=8)              62.0 (n=8)            
+
+base vs base-late per case: short +6.0%, edit -0.4%, longdec32k +0.3%
+order effect on: short
+regime-discarded starts: none
+FT_PROMOTE: none
+FT_SUM slice=ft-iq3-w.json promote=0 arms=2

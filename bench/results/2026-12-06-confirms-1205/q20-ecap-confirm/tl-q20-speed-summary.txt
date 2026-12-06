@@ -1,0 +1,102 @@
+== decode tok/s per arm (kept starts; n = starts x passes; regime-discarded starts dropped)
+  short       ref        n=4 mean   127.2 sd   0.3  values 127.1, 126.8, 127.4, 127.3
+  short       ecap       n=4 mean   127.0 sd   0.8  values 127.5, 125.9, 127.3, 127.4
+  short       ecap1      n=4 mean   127.8 sd   2.1  values 126.4, 129.8, 129.5, 125.6
+  short       ref-late   n=4 mean   127.9 sd   0.6  values 128.5, 128.0, 128.2, 127.1
+  short       ecap-late  n=4 mean   132.5 sd   5.8  values 137.5, 127.3, 137.6, 127.6
+  edit        ref        n=4 mean   150.6 sd   4.8  values 154.3, 143.6, 152.2, 152.2
+  edit        ecap       n=4 mean   195.4 sd   2.5  values 194.4, 193.2, 195.3, 198.9
+  edit        ecap1      n=4 mean   174.1 sd   3.9  values 170.5, 171.1, 176.5, 178.4
+  edit        ref-late   n=4 mean   155.8 sd   3.7  values 154.9, 152.1, 161.0, 155.0
+  edit        ecap-late  n=4 mean   195.4 sd   1.5  values 195.8, 197.0, 195.5, 193.3
+  longdec64k  ref        n=4 mean    90.5 sd   3.9  values 93.6, 92.6, 84.9, 90.8
+  longdec64k  ecap       n=4 mean    91.9 sd   2.4  values 95.0, 91.6, 89.1, 91.8
+  longdec64k  ecap1      n=4 mean    94.8 sd   1.4  values 96.6, 93.1, 95.0, 94.6
+  longdec64k  ref-late   n=4 mean    92.2 sd   2.5  values 92.1, 93.7, 94.3, 88.8
+  longdec64k  ecap-late  n=4 mean    91.5 sd   1.0  values 92.7, 91.8, 90.3, 91.0
+
+== vs ref, vs mean(ref, ref-late), null tests (percent)
+  short       NULL ref-late vs ref +0.6%  (within 5%)
+  short       ecap       vs ref -0.1%, vs mean(ref,ref-late) -0.4% (+-0.3 1se)  -> no difference
+  short       ecap1      vs ref +0.5%, vs mean(ref,ref-late) +0.2% (+-0.9 1se)  -> no difference
+  short       ecap-late  vs ref +4.2%, vs mean(ref,ref-late) +3.9% (+-2.3 1se)  -> no difference
+  short       NULL ecap-late vs ecap +4.3%  (within 5%)
+  edit        NULL ref-late vs ref +3.4%  (within 5%)
+  edit        ecap       vs ref +29.8%, vs mean(ref,ref-late) +27.6% (+-1.4 1se)  -> GAIN
+  edit        ecap1      vs ref +15.6%, vs mean(ref,ref-late) +13.7% (+-1.7 1se)  -> GAIN
+  edit        ecap-late  vs ref +29.8%, vs mean(ref,ref-late) +27.6% (+-1.2 1se)  -> GAIN
+  edit        NULL ecap-late vs ecap -0.0%  (within 5%)
+  longdec64k  NULL ref-late vs ref +1.9%  (within 5%)
+  longdec64k  ecap       vs ref +1.5%, vs mean(ref,ref-late) +0.6% (+-1.8 1se)  -> no difference
+  longdec64k  ecap1      vs ref +4.8%, vs mean(ref,ref-late) +3.8% (+-1.5 1se)  -> GAIN
+  longdec64k  ecap-late  vs ref +1.1%, vs mean(ref,ref-late) +0.1% (+-1.3 1se)  -> no difference
+  longdec64k  NULL ecap-late vs ecap -0.5%  (within 5%)
+
+== regime canary (every attempt)
+  warmup     rep 0 attempt 0: prefill 2064 load 1.14 slow=False discarded=False
+  ref        rep 0 attempt 0: prefill 2067 load 1.09 slow=False discarded=False
+  ecap       rep 0 attempt 0: prefill 2070 load 1.08 slow=False discarded=False
+  ecap1      rep 0 attempt 0: prefill 2067 load 1.1 slow=False discarded=False
+  ref-late   rep 0 attempt 0: prefill 2068 load 1.03 slow=False discarded=False
+  ecap-late  rep 0 attempt 0: prefill 2069 load 1.08 slow=False discarded=False
+  ecap-late  rep 1 attempt 0: prefill 2066 load 1.08 slow=False discarded=False
+  ref-late   rep 1 attempt 0: prefill 2068 load 1.09 slow=False discarded=False
+  ecap1      rep 1 attempt 0: prefill 2069 load 1.07 slow=False discarded=False
+  ecap       rep 1 attempt 0: prefill 2065 load 1.09 slow=False discarded=False
+  ref        rep 1 attempt 0: prefill 2071 load 1.05 slow=False discarded=False
+  warmup     rep 1 attempt 0: prefill 2066 load 1.07 slow=False discarded=False
+  warmup     rep 2 attempt 0: prefill 1598 load 0.47 slow=True discarded=True
+  warmup     rep 2 attempt 1: prefill 2065 load 1.06 slow=False discarded=False
+  ref        rep 2 attempt 0: prefill 1777 load 1.07 slow=False discarded=False
+  ecap       rep 2 attempt 0: prefill 1511 load 0.46 slow=True discarded=True
+  ecap       rep 2 attempt 1: prefill 1778 load 1.07 slow=False discarded=False
+  ecap       rep 2 attempt 2: prefill 1473 load 0.47 slow=True discarded=True
+  ecap       rep 2 attempt 3: prefill 1630 load 0.45 slow=True discarded=True
+  ecap       rep 2 attempt 4: prefill 2070 load 1.06 slow=False discarded=False
+  ecap1      rep 2 attempt 0: prefill 1467 load 0.47 slow=True discarded=True
+  ecap1      rep 2 attempt 1: prefill 2066 load 1.06 slow=False discarded=False
+  ref-late   rep 2 attempt 0: prefill 1683 load 1.07 slow=False discarded=False
+  ref-late   rep 2 attempt 1: prefill 1393 load 0.47 slow=True discarded=True
+  ref-late   rep 2 attempt 2: prefill 2068 load 1.05 slow=False discarded=False
+  ecap-late  rep 2 attempt 0: prefill 2071 load 1.05 slow=False discarded=False
+  ecap-late  rep 3 attempt 0: prefill 1564 load 1.06 slow=False discarded=False
+  ecap-late  rep 3 attempt 1: prefill 1517 load 0.44 slow=True discarded=True
+  ecap-late  rep 3 attempt 2: prefill 2068 load 1.05 slow=False discarded=False
+  ref-late   rep 3 attempt 0: prefill 2067 load 1.06 slow=False discarded=False
+  ecap1      rep 3 attempt 0: prefill 2067 load 1.05 slow=False discarded=False
+  ecap       rep 3 attempt 0: prefill 2068 load 1.05 slow=False discarded=False
+  ref        rep 3 attempt 0: prefill 2065 load 1.05 slow=False discarded=False
+  warmup     rep 3 attempt 0: prefill 2069 load 1.05 slow=False discarded=False
+
+== proof (engine logs)
+  ecap-late-r0-a0.engine.log: PROOF OK (counter 41434)
+  ecap-late-r1-a0.engine.log: PROOF OK (counter 39890)
+  ecap-late-r2-a0.engine.log: PROOF OK (counter 40964)
+  ecap-late-r3-a0.engine.log: PROOF OK (counter 38588)
+  ecap-late-r3-a1.engine.log: PROOF OK (counter 42358)
+  ecap-late-r3-a2.engine.log: PROOF OK (counter 41784)
+  ecap-r0-a0.engine.log: PROOF OK (counter 41838)
+  ecap-r1-a0.engine.log: PROOF OK (counter 38673)
+  ecap-r2-a0.engine.log: PROOF OK (counter 41041)
+  ecap-r2-a1.engine.log: PROOF OK (counter 41637)
+  ecap-r2-a2.engine.log: PROOF OK (counter 41234)
+  ecap-r2-a3.engine.log: PROOF OK (counter 41091)
+  ecap-r2-a4.engine.log: PROOF OK (counter 41006)
+  ecap-r3-a0.engine.log: PROOF OK (counter 41579)
+  ecap1-r0-a0.engine.log: PROOF OK (counter 20446)
+  ecap1-r1-a0.engine.log: PROOF OK (counter 20270)
+  ecap1-r2-a0.engine.log: PROOF OK (counter 21380)
+  ecap1-r2-a1.engine.log: PROOF OK (counter 20463)
+  ecap1-r3-a0.engine.log: PROOF OK (counter 21030)
+  ref-late-r0-a0.engine.log: PROOF OK
+  ref-late-r1-a0.engine.log: PROOF OK
+  ref-late-r2-a0.engine.log: PROOF OK
+  ref-late-r2-a1.engine.log: PROOF OK
+  ref-late-r2-a2.engine.log: PROOF OK
+  ref-late-r3-a0.engine.log: PROOF OK
+  ref-r0-a0.engine.log: PROOF OK
+  ref-r1-a0.engine.log: PROOF OK
+  ref-r2-a0.engine.log: PROOF OK
+  ref-r3-a0.engine.log: PROOF OK
+
+TL_SPEED proof=ok order=ok

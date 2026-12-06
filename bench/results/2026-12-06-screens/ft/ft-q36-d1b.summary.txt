@@ -1,0 +1,17 @@
+== FT SUMMARY ft-q36-d1b.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, longdec32k=decode_tps
+
+arm            short                   edit                    longdec32k               verdict
+base           114.1 (n=2)             88.6 (n=2)              45.9 (n=1)            
+mtp1           -3.0% (110.7)           -9.8% (79.9)            +4.4% (47.9)             MIXED (best +4.4%, worst -9.8% below the -3% floor) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+mtp3           +8.1% (123.4)           +10.2% (97.6)           -5.4% (43.4)             MIXED (best +10.2%, worst -5.4% below the -3% floor) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+mtp4           +0.2% (114.3)           +14.7% (101.7)          -12.9% (40.0)            MIXED (best +14.7%, worst -12.9% below the -3% floor) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+cpu8           -1.0% (113.0)           -0.4% (88.2)            +0.7% (46.2)             PROMOTE
+cpu24          -1.9% (111.9)           -2.1% (86.7)            +2.6% (47.1)             PROMOTE +HIGH
+hrows64        -0.0% (114.0)           +0.3% (88.9)            +3.9% (47.7)             PROMOTE +HIGH
+hrows256       +0.5% (114.7)           -0.8% (87.9)            +7.2% (49.2)             PROMOTE +HIGH | text differs from base on: edit (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+
+base vs base-late per case: short -, edit -, longdec32k -
+order effect on: none
+regime-discarded starts: none
+FT_PROMOTE: cpu8,cpu24,hrows64,hrows256
+FT_SUM slice=ft-q36-d1b.json promote=4 arms=7

@@ -1,0 +1,8 @@
+PREDICT      1173-hl-t1-r102-libs.json: predict[3] arm 'a100-fallback' is not an arm of the spec
+PREDICT      nbtrio-iq2xs.json: "proof" must be a non-empty object {arm: [regex, ...]}
+PREDICT      nbtrio-iq3s.json: "proof" must be a non-empty object {arm: [regex, ...]}
+INERT-GATE   31-env-both-gpu.json arm(kv-grow): --kv-grow is off under --kv-resident 32768 (the elastic K/V needs the whole K/V in VRAM): the arm is the base
+INERT-GATE   31c-confirm-aux-kvgrow.json arm(kv-grow): --kv-grow is off under --kv-resident 32768 (the elastic K/V needs the whole K/V in VRAM): the arm is the base
+PHANTOM-ENV  a38-agent-loop.json arm(finish-nudge) STRATA_TEST_BEFORE_DONE: not in the settings register, engine/ or terminal/serve
+PHANTOM-ENV  a38-agent-loop.json arm(oldstring-note) STRATA_EDIT_OLDSTRING_CHECK: not in the settings register, engine/ or terminal/serve
+PHANTOM-ENV  a38-agent-loop.json arm(externalize8k) STRATA_EXTERNALIZE_TOKENS: not in the settings register, engine/ or terminal/serve

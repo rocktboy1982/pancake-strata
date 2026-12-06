@@ -1,0 +1,50 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 1 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T16:40:05 prev_run_s=NA gap_s=NA rd_sect=106795680100 wr_sect=2076699984 io_ticks_ms=72623352 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=20231884 mlocked_kb=0 memavail_kb=61244612 nvme_temp_c=60 compact_stall_d=NA
+STARTLOAD 2026-12-05T16:40:59 loaded 33.02 GiB at 1.02 GiB/s rate=1.02
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.20 36.5 s (0.99 GiB/s; stopped; waited 13.7 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 121.5 short 118.4 edit 177.5 edit 189.8 longdec32k 79.9/2354p 31408t  foreign CPU 4% [('kcompactd0', 8), ('kworker/u133:3-KFD IH', 2), ('systemd-oomd', 1)]  gpu 2581/1249 MHz 70C 226W gtt 45M cpu 3303MHz 65C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+  WARNING: only 3 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T16:41:48 prev_run_s=99 gap_s=104 rd_sect=106879872764 wr_sect=2076704176 io_ticks_ms=72653915 d_rd_sect=84192664 d_wr_sect=4192 d_io_ticks_ms=30563 cached_kb=20189680 mlocked_kb=0 memavail_kb=61252188 nvme_temp_c=60 compact_stall_d=0
+STARTLOAD 2026-12-05T16:42:43 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.5 s (0.97 GiB/s; stopped; waited 13.5 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 stack                short 129.9 short 127.4 edit 177.3 edit 194.4 longdec32k 59.4/2198p 31408t  foreign CPU 4% [('kworker/0:0-events', 6), ('kcompactd0', 5), ('kworker/0:1-events_freezable', 2)]  gpu 2618/1249 MHz 70C 244W gtt 45M cpu 3158MHz 66C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  stack                   128.7 +-  15.9  (n=2)
+                              drafts accepted 0.85
+  edit   stack                   185.9 +- 108.7  (n=2)
+                              drafts accepted 0.94
+  longdec32k stack                    59.4 +-   nan  (n=1)
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+SCREEN_DONE rc=0 prefill-min=1900
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       stack                    decode n=2 mean    128.7 sd    1.8  values 129.9, 127.4
+  edit        stack                    decode n=2 mean    185.9 sd   12.1  values 177.3, 194.4
+  longdec32k  stack                    decode n=1 mean     59.4 sd    nan  values 59.4
+
+== arm vs MEAN of the control arms ['stack'] (percent); control spread = max-min of the control means
+  short       controls stack 128.7  -> base 128.7, control spread 0.0%
+  edit        controls stack 185.9  -> base 185.9, control spread 0.0%
+  longdec32k  controls stack 59.4  -> base 59.4, control spread 0.0%
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2354 load 1.02 slow=False discarded=False
+  stack                    rep 0 attempt 0: prefill 2198 load 0.96 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  stack-r0-a0.engine.log: PROOF OK
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+
+S1 proof=ok order=ok
+S1_DONE label=s1pwrB2 rc=0 proof=ok exe=same

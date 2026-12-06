@@ -1,0 +1,271 @@
+{
+ "label": "synthetic multiturn (S: 10 turns 9K -> 20K with transient last messages, side requests that park it, dead-family one-shots, twin T)",
+ "arms": [
+  "base",
+  "plus-swap-block-64",
+  "base-m1",
+  "plus-swap-block-64-r"
+ ],
+ "reps": 1,
+ "runs": {
+  "base": [
+   {
+    "totals": {
+     "requests": 29,
+     "errors": 0,
+     "prompt_s": 70.05,
+     "prompt_s_agent": 36.62,
+     "prompt_s_side": 33.43,
+     "turn_s": 75.0,
+     "cold_rereads": 2,
+     "cold_reread_s": 8.14,
+     "first_cold": 2,
+     "first_cold_s": 8.54,
+     "parked": 27,
+     "restored": 1,
+     "skip_park": {},
+     "evictions": 22,
+     "run_s": 108.9,
+     "peak_rss_gib": 40.18,
+     "min_avail_gib": 18.48
+    },
+    "proof": {
+     "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 27,
+     "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 1
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 4.314285714285714,
+    "noise_top": [
+     [
+      "kcompactd0",
+      10
+     ],
+     [
+      "kworker/1:0-mm_percpu_wq",
+      6
+     ],
+     [
+      "kworker/0:3-events",
+      2
+     ]
+    ],
+    "reclaim": 0.65,
+    "gpu": {
+     "sclk": 1643,
+     "mclk": 669,
+     "t_junc_max": 67,
+     "t_mem_max": 69,
+     "watt": 143,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 32,
+     "vram_mib_max": 19869,
+     "gtt_mib_max": 45,
+     "cpu_mhz": 2715,
+     "tctl_max": 63
+    },
+    "big_free_gib": 11.2,
+    "clean": true,
+    "rep": 0,
+    "arm": "base",
+    "attempt": 0
+   }
+  ],
+  "plus-swap-block-64": [
+   {
+    "totals": {
+     "requests": 29,
+     "errors": 0,
+     "prompt_s": 105.58,
+     "prompt_s_agent": 56.64,
+     "prompt_s_side": 48.94,
+     "turn_s": 110.2,
+     "cold_rereads": 2,
+     "cold_reread_s": 9.59,
+     "first_cold": 2,
+     "first_cold_s": 8.55,
+     "parked": 27,
+     "restored": 1,
+     "skip_park": {},
+     "evictions": 22,
+     "run_s": 145.2,
+     "peak_rss_gib": 40.18,
+     "min_avail_gib": 18.39
+    },
+    "proof": {
+     "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 27,
+     "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 1,
+     "by host K/V exchange": 0
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 5.113475177304965,
+    "noise_top": [
+     [
+      "kworker/0:3-events",
+      17
+     ],
+     [
+      "kcompactd0",
+      14
+     ],
+     [
+      "kworker/17:2-events_freezable",
+      7
+     ]
+    ],
+    "reclaim": 0.87,
+    "gpu": {
+     "sclk": 1676,
+     "mclk": 807,
+     "t_junc_max": 67,
+     "t_mem_max": 69,
+     "watt": 151,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 33,
+     "vram_mib_max": 19870,
+     "gtt_mib_max": 45,
+     "cpu_mhz": 2661,
+     "tctl_max": 63
+    },
+    "big_free_gib": 11.1,
+    "clean": true,
+    "rep": 0,
+    "arm": "plus-swap-block-64",
+    "attempt": 0
+   }
+  ],
+  "base-m1": [
+   {
+    "totals": {
+     "requests": 29,
+     "errors": 0,
+     "prompt_s": 102.34,
+     "prompt_s_agent": 55.23,
+     "prompt_s_side": 47.1,
+     "turn_s": 107.5,
+     "cold_rereads": 2,
+     "cold_reread_s": 8.14,
+     "first_cold": 2,
+     "first_cold_s": 8.54,
+     "parked": 27,
+     "restored": 1,
+     "skip_park": {},
+     "evictions": 22,
+     "run_s": 141.9,
+     "peak_rss_gib": 40.18,
+     "min_avail_gib": 18.39
+    },
+    "proof": {
+     "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 27,
+     "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 1
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 3.9275362318840585,
+    "noise_top": [
+     [
+      "kworker/0:3-events",
+      8
+     ],
+     [
+      "kcompactd0",
+      5
+     ],
+     [
+      "kworker/17:2-mm_percpu_wq",
+      5
+     ]
+    ],
+    "reclaim": 0.57,
+    "gpu": {
+     "sclk": 1466,
+     "mclk": 682,
+     "t_junc_max": 68,
+     "t_mem_max": 70,
+     "watt": 132,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 31,
+     "vram_mib_max": 19870,
+     "gtt_mib_max": 45,
+     "cpu_mhz": 2725,
+     "tctl_max": 63
+    },
+    "big_free_gib": 8.7,
+    "clean": true,
+    "rep": 0,
+    "arm": "base-m1",
+    "attempt": 0
+   }
+  ],
+  "plus-swap-block-64-r": [
+   {
+    "totals": {
+     "requests": 29,
+     "errors": 0,
+     "prompt_s": 89.0,
+     "prompt_s_agent": 46.0,
+     "prompt_s_side": 43.0,
+     "turn_s": 93.7,
+     "cold_rereads": 2,
+     "cold_reread_s": 8.12,
+     "first_cold": 2,
+     "first_cold_s": 9.34,
+     "parked": 27,
+     "restored": 1,
+     "skip_park": {},
+     "evictions": 22,
+     "run_s": 127.2,
+     "peak_rss_gib": 40.18,
+     "min_avail_gib": 18.45
+    },
+    "proof": {
+     "conversation cache: parked \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 27,
+     "conversation cache: restored \\d+ tokens.*\\(\\d+\\.\\d\\d GB/s\\)": 1,
+     "by host K/V exchange": 0
+    },
+    "budget": "5888 MiB / 4 slots (auto)",
+    "noise": 4.682926829268292,
+    "noise_top": [
+     [
+      "kworker/0:3-events",
+      9
+     ],
+     [
+      "kcompactd0",
+      6
+     ],
+     [
+      "kworker/0:0-events",
+      4
+     ]
+    ],
+    "reclaim": 0.73,
+    "gpu": {
+     "sclk": 1534,
+     "mclk": 588,
+     "t_junc_max": 66,
+     "t_mem_max": 68,
+     "watt": 143,
+     "link": [
+      "16.0 GT/s PCIe"
+     ],
+     "n": 30,
+     "vram_mib_max": 19870,
+     "gtt_mib_max": 45,
+     "cpu_mhz": 2506,
+     "tctl_max": 64
+    },
+    "big_free_gib": 6.4,
+    "clean": true,
+    "rep": 0,
+    "arm": "plus-swap-block-64-r",
+    "attempt": 0
+   }
+  ]
+ },
+ "recorded": null
+}

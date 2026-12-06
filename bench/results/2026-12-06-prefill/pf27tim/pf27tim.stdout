@@ -1,0 +1,79 @@
+case long32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:30:00 prev_run_s=NA gap_s=NA rd_sect=114018280028 wr_sect=2628871824 io_ticks_ms=78595897 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=36674616 mlocked_kb=0 memavail_kb=61194108 nvme_temp_c=47 compact_stall_d=NA
+STARTLOAD 2026-12-06T04:30:16 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               long32k 50.2/1035p 31410t long64k 19.0/641p 65198t  foreign CPU 2% [('sh', 4), ('rcu_preempt', 0), ('kworker/15:2-events', 0)]  gpu 2008/1249 MHz 72C 186W gtt 40M cpu 2183MHz 65C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 162 s run
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:33:07 prev_run_s=162 gap_s=187 rd_sect=114018280196 wr_sect=2628873000 io_ticks_ms=78595923 d_rd_sect=168 d_wr_sect=1176 d_io_ticks_ms=26 cached_kb=36750804 mlocked_kb=0 memavail_kb=61195200 nvme_temp_c=48 compact_stall_d=0
+STARTLOAD 2026-12-06T04:33:23 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 tim                  long32k 54.5/1036p 31410t long64k 20.4/641p 65198t  foreign CPU 2% [('sh', 4), ('rcu_preempt', 0), ('kworker/0:2-events', 0)]  gpu 2006/1249 MHz 73C 186W gtt 40M cpu 2197MHz 64C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 162 s run
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:36:14 prev_run_s=162 gap_s=187 rd_sect=114018280332 wr_sect=2628873768 io_ticks_ms=78595943 d_rd_sect=136 d_wr_sect=768 d_io_ticks_ms=20 cached_kb=36752500 mlocked_kb=0 memavail_kb=61217032 nvme_temp_c=48 compact_stall_d=0
+STARTLOAD 2026-12-06T04:36:30 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 tim-fa               long32k 54.4/1312p 31410t long64k 20.5/1050p 65198t  foreign CPU 2% [('sh', 4), ('migration/12', 0), ('kworker/29:2-events', 0)]  gpu 2034/1249 MHz 70C 165W gtt 40M cpu 2230MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:38:16 prev_run_s=117 gap_s=122 rd_sect=114018280468 wr_sect=2628874296 io_ticks_ms=78595946 d_rd_sect=136 d_wr_sect=528 d_io_ticks_ms=3 cached_kb=36752608 mlocked_kb=0 memavail_kb=61207392 nvme_temp_c=48 compact_stall_d=0
+STARTLOAD 2026-12-06T04:38:33 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 tim-c4096            long32k 48.0/1046p 31410t long64k 18.8/649p 65198t  foreign CPU 2% [('snapd', 12), ('udisksd', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2026/1249 MHz 74C 186W gtt 40M cpu 2250MHz 66C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 163 s run
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:41:24 prev_run_s=163 gap_s=188 rd_sect=114018280620 wr_sect=2628875032 io_ticks_ms=78595955 d_rd_sect=152 d_wr_sect=736 d_io_ticks_ms=9 cached_kb=36765636 mlocked_kb=0 memavail_kb=61223460 nvme_temp_c=48 compact_stall_d=0
+STARTLOAD 2026-12-06T04:41:40 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 tim-late             long32k 54.4/1037p 31410t long64k 19.3/641p 65199t  foreign CPU 2% [('sh', 4), ('systemd', 0), ('rcu_preempt', 0)]  gpu 2006/1249 MHz 73C 186W gtt 40M cpu 2156MHz 67C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 162 s run
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:44:31 prev_run_s=162 gap_s=187 rd_sect=114018280764 wr_sect=2628875792 io_ticks_ms=78595979 d_rd_sect=144 d_wr_sect=760 d_io_ticks_ms=24 cached_kb=36774436 mlocked_kb=0 memavail_kb=61215008 nvme_temp_c=49 compact_stall_d=0
+STARTLOAD 2026-12-06T04:44:47 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            long32k 51.4/1037p 31411t long64k 20.8/641p 65199t  foreign CPU 2% [('sh', 4), ('python3', 1), ('migration/9', 0)]  gpu 2005/1249 MHz 73C 186W gtt 40M cpu 2175MHz 64C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  long32k tim                    1035.9 +-   nan  (n=1)
+  long32k tim-fa                 1312.1 +-   nan  (n=1)   vs tim: +26.7% +-  nan%  -> no difference
+  long32k tim-c4096              1046.1 +-   nan  (n=1)   vs tim:  +1.0% +-  nan%  -> no difference
+  long32k tim-late               1036.7 +-   nan  (n=1)   vs tim:  +0.1% +-  nan%  -> no difference
+  long32k base-late              1036.8 +-   nan  (n=1)   vs tim:  +0.1% +-  nan%  -> no difference
+  long64k tim                     641.3 +-   nan  (n=1)
+  long64k tim-fa                 1049.7 +-   nan  (n=1)   vs tim: +63.7% +-  nan%  -> no difference
+  long64k tim-c4096               648.7 +-   nan  (n=1)   vs tim:  +1.2% +-  nan%  -> no difference
+  long64k tim-late                641.4 +-   nan  (n=1)   vs tim:  +0.0% +-  nan%  -> no difference
+  long64k base-late               641.4 +-   nan  (n=1)   vs tim:  +0.0% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  tim-fa               identical on every case -> exact
+  tim-c4096            identical on every case -> exact
+  tim-late             identical on every case -> exact
+  base-late            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): long32k +0.1%  long64k +0.0%
+  tim-fa               long32k +26.6%  long64k +63.7%  -> PROMOTE to confirm
+  tim-c4096            long32k +0.9%  long64k +1.1%  -> PROMOTE to confirm
+  tim-late             long32k +0.0%  long64k +0.0%  -> PROMOTE to confirm
+SCREEN_DONE rc=0 prefill-min=200

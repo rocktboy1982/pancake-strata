@@ -1,0 +1,17 @@
+== FT SUMMARY ft-q36-d1.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, longdec32k=decode_tps
+
+arm            short                   edit                    longdec32k               verdict
+base           114.0 (n=2)             88.5 (n=2)              45.1 (n=1)            
+mtp1           -2.2% (111.4)           -9.9% (79.7)            +8.2% (48.8)             INERT/PROOF (missing: strata-q36: tier) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+mtp3           +8.1% (123.2)           +10.4% (97.7)           -7.1% (41.9)             INERT/PROOF (missing: strata-q36: tier) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+mtp4           +0.1% (114.1)           +14.8% (101.6)          -12.4% (39.5)            INERT/PROOF (missing: strata-q36: tier) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+cpu8           -0.4% (113.5)           -0.1% (88.3)            -1.8% (44.3)             INERT/PROOF (missing: strata-q36: tier)
+cpu24          -1.3% (112.5)           -0.8% (87.8)            +2.2% (46.1)             INERT/PROOF (missing: strata-q36: tier)
+hrows64        -0.1% (113.8)           +0.3% (88.8)            +1.6% (45.8)             INERT/PROOF (missing: strata-q36: tier)
+hrows256       +0.5% (114.6)           -0.5% (88.0)            +8.4% (48.9)             INERT/PROOF (missing: strata-q36: tier) | text differs from base on: edit (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+
+base vs base-late per case: short -, edit -, longdec32k -
+order effect on: none
+regime-discarded starts: none
+FT_PROMOTE: none
+FT_SUM slice=ft-q36-d1.json promote=0 arms=7

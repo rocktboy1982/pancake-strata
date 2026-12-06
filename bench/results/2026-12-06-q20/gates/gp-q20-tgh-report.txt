@@ -1,0 +1,16 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      300  63.7% [58.1,  68.9]       n/a           1.9s      4.0s
+                       time-AUC 0.531 (horizon 14 s; success within 25% / 50% / 75% / 100% of it: 55.7% / 62.3% / 63.3% / 63.7%)
+                       by kind: code_edit 64% (n=300)
+ecap                     300  63.3% [57.7,  68.6]       n/a           1.9s      3.9s  success  -0.3 pts [ -3.7,  +3.0] PASS  => PASS
+                       time-AUC 0.533 (horizon 14 s; success within 25% / 50% / 75% / 100% of it: 55.0% / 63.0% / 63.3% / 63.3%)  vs base +0.002 [-0.026, +0.028]
+                       by kind: code_edit 63% (n=300)
+                         bug-tools-iq-pack-needs-bf16-2 arm   0%  base 100%
+                         impl-strata-control-drafting-card-vram-mib arm  33%  base 100%
+                         hist-strata-control-discovery-in-trash arm  67%  base   0%
+ecap1                    300  62.7% [57.1,  67.9]       n/a           1.9s      3.9s  success  -1.0 pts [ -4.0,  +1.7] PASS  => PASS
+                       time-AUC 0.518 (horizon 14 s; success within 25% / 50% / 75% / 100% of it: 54.0% / 60.3% / 62.0% / 62.7%)  vs base -0.014 [-0.042, +0.013]
+                       by kind: code_edit 63% (n=300)
+                         bug-tools-iq-pack-needs-bf16-2 arm   0%  base 100%
+                         impl-tools-iq-pack-needs-bf16 arm  67%  base   0%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

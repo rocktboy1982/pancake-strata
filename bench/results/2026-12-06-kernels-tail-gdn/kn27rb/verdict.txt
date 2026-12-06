@@ -1,0 +1,1 @@
+KILL: best far-row gain 0.0% < 3% (do not run spec 1902)

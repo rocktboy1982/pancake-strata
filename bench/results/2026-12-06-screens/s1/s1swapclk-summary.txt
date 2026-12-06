@@ -1,0 +1,54 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    121.0 sd   37.3  values 94.6, 147.4
+  edit        plus-clock               decode n=2 mean    120.6 sd   37.5  values 94.1, 147.1
+  edit        base-m1                  decode n=2 mean    124.2 sd   34.9  values 99.6, 148.9
+  edit        plus-clock-r             decode n=2 mean    121.9 sd   36.8  values 95.9, 147.9
+  edit        base-late                decode n=2 mean    121.1 sd   37.1  values 94.8, 147.3
+  longdec64k  base                     decode n=1 mean     64.1 sd    nan  values 64.1
+  longdec64k  plus-clock               decode n=1 mean     64.9 sd    nan  values 64.9
+  longdec64k  base-m1                  decode n=1 mean     64.0 sd    nan  values 64.0
+  longdec64k  plus-clock-r             decode n=1 mean     61.8 sd    nan  values 61.8
+  longdec64k  base-late                decode n=1 mean     65.4 sd    nan  values 65.4
+
+== arm vs MEAN of the control arms ['base', 'base-m1', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 121.0, base-m1 124.2, base-late 121.1  -> base 122.1, control spread 2.7%
+  edit        plus-clock               vs controls   -1.2%  (vs base alone -0.3%, n=2)  -> FLAT
+  edit        plus-clock-r             vs controls   -0.2%  (vs base alone +0.7%, n=2)  -> FLAT
+  edit        PAIR plus-clock-r vs plus-clock +1.1%  (consistent)
+  longdec64k  controls base 64.1, base-m1 64.0, base-late 65.4  -> base 64.5, control spread 2.2%
+  longdec64k  plus-clock               vs controls   +0.6%  (vs base alone +1.2%, n=1)  -> FLAT
+  longdec64k  plus-clock-r             vs controls   -4.2%  (vs base alone -3.6%, n=1)  -> NEGATIVE
+  longdec64k  PAIR plus-clock-r vs plus-clock -4.8%  (consistent)
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2591 load 1.02 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 1775 load 0.45 slow=True discarded=True
+  base                     rep 0 attempt 1: prefill 2576 load 0.98 slow=False discarded=False
+  plus-clock               rep 0 attempt 0: prefill 2576 load 0.97 slow=False discarded=False
+  base-m1                  rep 0 attempt 0: prefill 2547 load 0.97 slow=False discarded=False
+  plus-clock-r             rep 0 attempt 0: prefill 2353 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 1871 load 0.42 slow=True discarded=True
+  base-late                rep 0 attempt 1: prefill 2446 load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 2: prefill 1918 load 0.43 slow=True discarded=True
+  base-late                rep 0 attempt 3: prefill 1907 load 0.43 slow=True discarded=True
+  base-late                rep 0 attempt 4: prefill 2506 load 0.98 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-late-r0-a2.engine.log: PROOF OK
+  base-late-r0-a3.engine.log: PROOF OK
+  base-late-r0-a4.engine.log: PROOF OK
+  base-m1-r0-a0.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  base-r0-a1.engine.log: PROOF OK
+  plus-clock-r-r0-a0.engine.log: PROOF OK
+  plus-clock-r0-a0.engine.log: PROOF OK
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-clock               text IDENTICAL to base
+  edit        base-m1                  text IDENTICAL to base
+  edit        plus-clock-r             text IDENTICAL to base
+  edit        base-late                text IDENTICAL to base
+
+S1 proof=ok order=ok

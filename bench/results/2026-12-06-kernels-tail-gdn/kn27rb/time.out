@@ -1,0 +1,3 @@
+sync: an illegal memory access was encountered
+raw buffer weight loads against the pointer kernels, bitwise (device gfx1100)
+type     nc    mode0    mode1    mode2  m1 speed  m2 speed   (us per launch, weights 8 copies rotating)

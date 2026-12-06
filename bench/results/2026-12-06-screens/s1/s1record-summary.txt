@@ -1,0 +1,53 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    116.2 sd   39.2  values 88.5, 144.0
+  edit        plus-decode-order-small  decode n=2 mean    109.6 sd   36.8  values 83.6, 135.6
+  edit        base-m1                  decode n=2 mean    110.5 sd   40.2  values 82.0, 138.9
+  edit        plus-decode-order-small-r decode n=2 mean    111.2 sd   39.8  values 83.1, 139.4
+  edit        base-late                decode n=2 mean    111.8 sd   35.5  values 86.7, 136.9
+  longdec32k  base                     decode n=1 mean     68.7 sd    nan  values 68.7
+  longdec32k  plus-decode-order-small  decode n=1 mean     66.8 sd    nan  values 66.8
+  longdec32k  base-m1                  decode n=1 mean     65.8 sd    nan  values 65.8
+  longdec32k  plus-decode-order-small-r decode n=1 mean     62.6 sd    nan  values 62.6
+  longdec32k  base-late                decode n=1 mean     65.3 sd    nan  values 65.3
+
+== arm vs MEAN of the control arms ['base', 'base-m1', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 116.2, base-m1 110.5, base-late 111.8  -> base 112.8, control spread 5.1%  ORDER EFFECT (> 5%)
+  edit        plus-decode-order-small  vs controls   -2.9%  (vs base alone -5.7%, n=2)  -> NEGATIVE
+  edit        plus-decode-order-small-r vs controls   -1.4%  (vs base alone -4.3%, n=2)  -> FLAT
+  edit        PAIR plus-decode-order-small-r vs plus-decode-order-small +1.5%  (consistent)
+  longdec32k  controls base 68.7, base-m1 65.8, base-late 65.3  -> base 66.6, control spread 5.1%  ORDER EFFECT (> 5%)
+  longdec32k  plus-decode-order-small  vs controls   +0.3%  (vs base alone -2.8%, n=1)  -> FLAT
+  longdec32k  plus-decode-order-small-r vs controls   -6.0%  (vs base alone -8.9%, n=1)  -> NEGATIVE
+  longdec32k  PAIR plus-decode-order-small-r vs plus-decode-order-small -6.3%  -> the two plus rows disagree by > 5%: NOT a stable result
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2390 load 1.02 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 2396 load 0.97 slow=False discarded=False
+  plus-decode-order-small  rep 0 attempt 0: prefill 1603 load 0.59 slow=True discarded=True
+  plus-decode-order-small  rep 0 attempt 1: prefill 1537 load 0.43 slow=True discarded=True
+  plus-decode-order-small  rep 0 attempt 2: prefill 2364 load 0.97 slow=False discarded=False
+  base-m1                  rep 0 attempt 0: prefill 2363 load 0.96 slow=False discarded=False
+  plus-decode-order-small-r rep 0 attempt 0: prefill 2395 load 0.95 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 2388 load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 2388 load 0.96 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-m1-r0-a0.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  plus-decode-order-small-r-r0-a0.engine.log: PROOF OK
+  plus-decode-order-small-r0-a0.engine.log: PROOF OK
+  plus-decode-order-small-r0-a1.engine.log: PROOF OK
+  plus-decode-order-small-r0-a2.engine.log: PROOF OK
+  NOTE plus-decode-order-small: no engine proof line exists for this switch; guard = the env name is in the binary and in the arm; the control spread (base vs base-m1 vs base-late) is the null
+  NOTE plus-decode-order-small-r: same
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-decode-order-small  text IDENTICAL to base
+  edit        base-m1                  text IDENTICAL to base
+  edit        plus-decode-order-small-r text IDENTICAL to base
+  edit        base-late                text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+
+S1 ORDER EFFECT: the control arms differ by more than 5% on a case: judge nothing from that case without the control spread
+S1 proof=ok order=AFFECTED

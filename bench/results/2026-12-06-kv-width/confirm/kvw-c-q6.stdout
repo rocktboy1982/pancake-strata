@@ -1,0 +1,114 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case longdec100k: 320073 chars, sha1 de7aa27b48cb, target 100000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T10:58:07 prev_run_s=NA gap_s=NA rd_sect=96477081868 wr_sect=2018352752 io_ticks_ms=66782192 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=40321564 mlocked_kb=0 memavail_kb=61311628 nvme_temp_c=49 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-05T11:02:04 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 0 kvdef                short 76.6 longdec32k 31.2/1225p 31410t longdec100k 11.5/510p 100986t  foreign CPU 2% [('sh', 7), ('rcu_preempt', 0), ('ksoftirqd/26', 0)]  gpu 2505/1236 MHz 81C 246W gtt 40M cpu 2292MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 514 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:07:06 prev_run_s=514 gap_s=539 rd_sect=96477147308 wr_sect=2018357720 io_ticks_ms=66782406 d_rd_sect=65440 d_wr_sect=4968 d_io_ticks_ms=214 cached_kb=30840428 mlocked_kb=0 memavail_kb=61340444 nvme_temp_c=47 compact_stall_d=9
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-05T11:10:22 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 0 kv16                 short 103.9 longdec32k 39.9/1229p 31410t longdec100k 19.2/509p 100986t  foreign CPU 2% [('kcompactd0', 6), ('sh', 0), ('kworker/u128:1-dm_vblank_control_workqueue', 0)]  gpu 2519/1235 MHz 83C 250W gtt 40M cpu 2194MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 460 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:15:11 prev_run_s=460 gap_s=485 rd_sect=96477188892 wr_sect=2018360936 io_ticks_ms=66782666 d_rd_sect=41584 d_wr_sect=3216 d_io_ticks_ms=260 cached_kb=29881232 mlocked_kb=0 memavail_kb=61326016 nvme_temp_c=47 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+STARTLOAD 2026-12-05T11:18:10 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 0 kv8                  short 105.0 longdec32k 46.3/1229p 31410t longdec100k 37.3/509p 100986t  foreign CPU 2% [('snapd', 5), ('udisksd', 2), ('kworker/u128:1-dm_vblank_control_workqueue', 0)]  gpu 2506/1249 MHz 83C 251W gtt 40M cpu 2186MHz 68C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 437 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:22:53 prev_run_s=437 gap_s=462 rd_sect=96477256676 wr_sect=2018362424 io_ticks_ms=66782816 d_rd_sect=67784 d_wr_sect=1488 d_io_ticks_ms=150 cached_kb=30872884 mlocked_kb=0 memavail_kb=61387520 nvme_temp_c=48 compact_stall_d=51
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T11:24:39 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 64.0 s (0.06 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 1 kv8                  short 103.8 longdec32k 48.3/1231p 31410t longdec100k 36.4/509p 100986t  foreign CPU 2% [('sh', 6), ('ksoftirqd/27', 0), ('kworker/u128:1-dm_vblank_control_workqueue', 0)]  gpu 2505/1249 MHz 83C 250W gtt 40M cpu 2198MHz 69C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 372 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:29:30 prev_run_s=372 gap_s=397 rd_sect=96477324468 wr_sect=2018363760 io_ticks_ms=66783003 d_rd_sect=67792 d_wr_sect=1336 d_io_ticks_ms=187 cached_kb=24881972 mlocked_kb=0 memavail_kb=61406940 nvme_temp_c=49 compact_stall_d=81
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T11:32:01 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 108.1 s (0.04 GiB/s; stopped; waited 40.0 s for the arena)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 1 kv16                 short 103.9 longdec32k 39.4/1229p 31410t longdec100k 21.0/508p 100987t  foreign CPU 2% [('sh', 4), ('kcompactd0', 2), ('migration/9', 0)]  gpu 2505/1235 MHz 83C 249W gtt 40M cpu 2208MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 414 s run
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:36:49 prev_run_s=414 gap_s=439 rd_sect=96477386740 wr_sect=2018365200 io_ticks_ms=66783095 d_rd_sect=62272 d_wr_sect=1440 d_io_ticks_ms=92 cached_kb=30244036 mlocked_kb=0 memavail_kb=61388140 nvme_temp_c=49 compact_stall_d=27
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T11:38:38 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 66.3 s (0.06 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 1 kvdef                short 77.8 longdec32k 31.2/1233p 31411t longdec100k 11.6/508p 100987t  foreign CPU 2% [('sh', 4), ('kswapd0', 2), ('ksoftirqd/0', 0)]  gpu 2499/1236 MHz 83C 246W gtt 40M cpu 2269MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 386 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:43:40 prev_run_s=386 gap_s=411 rd_sect=96477451804 wr_sect=2018366576 io_ticks_ms=66783196 d_rd_sect=65064 d_wr_sect=1376 d_io_ticks_ms=101 cached_kb=30745156 mlocked_kb=0 memavail_kb=61411056 nvme_temp_c=49 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T11:46:09 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 107.1 s (0.04 GiB/s; stopped; waited 40.0 s for the arena)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 2 kvdef                short 77.8 longdec32k 33.5/1234p 31411t longdec100k 11.9/508p 100987t  foreign CPU 2% [('snapd', 6), ('kworker/u128:1-dm_vblank_control_workqueue', 1), ('migration/23', 0)]  gpu 2489/1236 MHz 83C 246W gtt 40M cpu 2307MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 426 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:51:12 prev_run_s=426 gap_s=451 rd_sect=96477515076 wr_sect=2018368000 io_ticks_ms=66783291 d_rd_sect=63272 d_wr_sect=1424 d_io_ticks_ms=95 cached_kb=30723492 mlocked_kb=0 memavail_kb=61401740 nvme_temp_c=49 compact_stall_d=47
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-05T11:53:42 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 108.1 s (0.04 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 2 kv16                 short 104.7 longdec32k 44.6/1233p 31411t longdec100k 20.3/509p 100987t  foreign CPU 2% [('sh', 4), ('systemd', 0), ('migration/11', 0)]  gpu 2530/1249 MHz 83C 251W gtt 40M cpu 2249MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 414 s run
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T11:58:31 prev_run_s=414 gap_s=439 rd_sect=96477577404 wr_sect=2018369512 io_ticks_ms=66783384 d_rd_sect=62328 d_wr_sect=1512 d_io_ticks_ms=93 cached_kb=30792868 mlocked_kb=0 memavail_kb=61401300 nvme_temp_c=49 compact_stall_d=72
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+STARTLOAD 2026-12-05T12:01:04 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+  longdec100k: 100960 prompt tokens by count_tokens (target 100000)
+rep 2 kv8                  short 105.6 longdec32k 46.9/1230p 31411t longdec100k 36.9/509p 100987t  foreign CPU 2% [('sh', 5), ('systemd-oomd', 0), ('kworker/u128:1-dm_vblank_control_workqueue', 0)]  gpu 2499/1239 MHz 83C 250W gtt 40M cpu 2217MHz 69C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  kvdef                    77.4 +-   1.7  (n=3)
+                              drafts accepted 0.79
+  short  kv16                    104.2 +-   1.1  (n=3)   vs kvdef: +34.6% +-  2.0%  -> better
+                              drafts accepted 0.78
+  short  kv8                     104.8 +-   2.3  (n=3)   vs kvdef: +35.4% +-  4.0%  -> better
+                              drafts accepted 0.76
+  longdec32k kvdef                    32.0 +-   3.3  (n=3)
+  longdec32k kv16                     41.3 +-   7.1  (n=3)   vs kvdef: +29.2% +- 12.0%  -> better
+  longdec32k kv8                      47.2 +-   2.5  (n=3)   vs kvdef: +47.5% +- 14.4%  -> better
+  longdec100k kvdef                    11.7 +-   0.5  (n=3)
+  longdec100k kv16                     20.2 +-   2.3  (n=3)   vs kvdef: +72.9% +- 18.2%  -> better
+  longdec100k kv8                      36.9 +-   1.1  (n=3)   vs kvdef: +216.0% +- 11.3%  -> better
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  kv16                 DIFFERENT text -> lossy or placement-dependent: quality gate
+  kv8                  DIFFERENT text -> lossy or placement-dependent: quality gate
+SPEED_DONE rc=0 prefill-min=200 soft-stop=5400

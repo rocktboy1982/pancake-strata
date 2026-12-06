@@ -1,0 +1,45 @@
+strata: STRATA_RDNA_Q3K=1 repack=0 hoist=0 fuse=0: Q3_K wave32 decode GEMV, exactness class E1 (same math as the generic kernel, other summation order; text may differ)
+RDNA kernels: rdna_mmvq.cu against the float64 reference (device gfx1100)
+Q4_K   2560x1000 cols  1: max relative difference native_mmvq 8.18e-08  ok
+Q4_K   2560x1000 cols 16: max relative difference native_mmvq 1.42e-07, rdna 1.42e-07  ok
+Q5_K   2560x1000 cols  1: max relative difference native_mmvq 9.51e-08  ok
+Q5_K   2560x1000 cols 16: max relative difference native_mmvq 2.13e-07, rdna 2.13e-07  ok
+Q6_K   2560x1000 cols  1: max relative difference native_mmvq 9.74e-08, rdna 9.74e-08  ok
+Q6_K   2560x1000 cols 16: max relative difference native_mmvq 1.32e-07, rdna 1.32e-07  ok
+IQ4_XS 2560x1000 cols  1: max relative difference native_mmvq 7.92e-08, rdna 7.92e-08  ok
+IQ4_XS 2560x1000 cols 16: max relative difference native_mmvq 1.3e-07, rdna 1.3e-07  ok
+IQ3_S  2560x1000 cols  1: max relative difference native_mmvq 9.54e-08, rdna 9.54e-08  ok
+IQ3_S  2560x1000 cols 16: max relative difference native_mmvq 1.18e-07, rdna 1.18e-07  ok
+Q3_K   2560x1000 cols  1: max relative difference native_mmvq 1e-07, rdna 1e-07  ok
+Q3_K   2560x1000 cols 16: max relative difference native_mmvq 1.63e-07, rdna 1.63e-07  ok
+Q8_0   2560x1000 cols  8: max relative difference native_mmvq 3.13e-07, rdna 3.13e-07  ok
+Q8_0   2560x1000 cols 16: max relative difference native_mmvq 3.13e-07, rdna 3.13e-07  ok
+Q4_K   4096x257  cols  1: max relative difference native_mmvq 9.4e-08  ok
+Q4_K   4096x257  cols 16: max relative difference native_mmvq 1.69e-07, rdna 1.69e-07  ok
+Q5_K   4096x257  cols  1: max relative difference native_mmvq 1.28e-07  ok
+Q5_K   4096x257  cols 16: max relative difference native_mmvq 1.62e-07, rdna 1.62e-07  ok
+Q6_K   4096x257  cols  1: max relative difference native_mmvq 1.1e-07, rdna 1.1e-07  ok
+Q6_K   4096x257  cols 16: max relative difference native_mmvq 1.63e-07, rdna 1.63e-07  ok
+IQ4_XS 4096x257  cols  1: max relative difference native_mmvq 8.04e-08, rdna 8.04e-08  ok
+IQ4_XS 4096x257  cols 16: max relative difference native_mmvq 1.81e-07, rdna 1.81e-07  ok
+IQ3_S  4096x257  cols  1: max relative difference native_mmvq 7.77e-08, rdna 7.77e-08  ok
+IQ3_S  4096x257  cols 16: max relative difference native_mmvq 1.66e-07, rdna 1.66e-07  ok
+Q3_K   4096x257  cols  1: max relative difference native_mmvq 1.08e-07, rdna 1.08e-07  ok
+Q3_K   4096x257  cols 16: max relative difference native_mmvq 1.33e-07, rdna 1.33e-07  ok
+Q8_0   4096x257  cols  8: max relative difference native_mmvq 4.89e-07, rdna 4.89e-07  ok
+Q8_0   4096x257  cols 16: max relative difference native_mmvq 4.89e-07, rdna 4.89e-07  ok
+Q4_K    256x8    cols  1: max relative difference native_mmvq 1.85e-07  ok
+Q4_K    256x8    cols 16: max relative difference native_mmvq 3.33e-07, rdna 3.33e-07  ok
+Q5_K    256x8    cols  1: max relative difference native_mmvq 5.74e-08  ok
+Q5_K    256x8    cols 16: max relative difference native_mmvq 1.14e-07, rdna 1.14e-07  ok
+Q6_K    256x8    cols  1: max relative difference native_mmvq 9.19e-08, rdna 9.19e-08  ok
+Q6_K    256x8    cols 16: max relative difference native_mmvq 1.74e-07, rdna 1.74e-07  ok
+IQ4_XS  256x8    cols  1: max relative difference native_mmvq 6.61e-08, rdna 6.61e-08  ok
+IQ4_XS  256x8    cols 16: max relative difference native_mmvq 3.91e-07, rdna 3.91e-07  ok
+IQ3_S   256x8    cols  1: max relative difference native_mmvq 6.06e-08, rdna 6.06e-08  ok
+IQ3_S   256x8    cols 16: max relative difference native_mmvq 2.16e-07, rdna 2.16e-07  ok
+Q3_K    256x8    cols  1: max relative difference native_mmvq 3.99e-08, rdna 3.99e-08  ok
+Q3_K    256x8    cols 16: max relative difference native_mmvq 1.52e-07, rdna 1.52e-07  ok
+Q8_0    256x8    cols  8: max relative difference native_mmvq 2.12e-07  ok
+Q8_0    256x8    cols 16: max relative difference native_mmvq 2.12e-07  ok
+PASS: 315 of 315 cases within 1e-04 of the float64 reference (rdna_mmvq.cu)

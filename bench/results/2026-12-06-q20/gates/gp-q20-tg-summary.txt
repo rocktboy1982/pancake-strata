@@ -1,0 +1,5 @@
+gp-q20-tg ref: 87/90 = 96.7% (Wilson 95% [90.7, 98.9])
+gp-q20-tg ecap: PASS success 88/90 = 97.8%, diff +1.1 pts, 95% interval [-2.2, +6.7] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 0.8, task flips (>= 40 pts) 0
+gp-q20-tg ecap1: PASS success 87/90 = 96.7%, diff +0.0 pts, 95% interval [-3.3, +3.3] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 0.9, task flips (>= 40 pts) 0
+gp-q20-tg GATE ecap: PASS
+gp-q20-tg GATE ecap1: PASS

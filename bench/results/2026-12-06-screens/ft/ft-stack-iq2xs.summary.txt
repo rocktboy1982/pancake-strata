@@ -1,0 +1,14 @@
+== FT SUMMARY ft-stack-iq2xs.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, longdec32k=decode_tps
+
+arm            short                   edit                    longdec32k               verdict
+base           72.3 (n=4)              96.7 (n=4)              63.6 (n=4)            
+stack-all      +1.8% (88.1)            +7.1% (101.2)           -2.7% (64.9)             MUDDY (order effect on short,longdec32k: base-late vs base > 5%) | text differs from base on: short (class E1: reported only)
+minus-kmiss8k  +4.9% (92.4)            +0.4% (101.6)           +4.3% (67.7)             MUDDY (order effect on short,longdec32k: base-late vs base > 5%) | text differs from base on: short (class E1: reported only)
+minus-vexp     +6.3% (93.7)            +4.2% (105.4)           +0.6% (65.3)             MUDDY (order effect on short,longdec32k: base-late vs base > 5%) | text differs from base on: short (class E1: reported only)
+base-late      90.1 (n=16)             93.9 (n=16)             67.5 (n=16)           
+
+base vs base-late per case: short +24.7%, edit -2.9%, longdec32k +6.2%
+order effect on: longdec32k,short
+regime-discarded starts: {"minus-kmiss8k": 1, "base": 1}
+FT_PROMOTE: none
+FT_SUM slice=ft-stack-iq2xs.json promote=0 arms=3

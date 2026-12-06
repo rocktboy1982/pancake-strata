@@ -1,0 +1,60 @@
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ref: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T18:20:44 prev_run_s=NA gap_s=NA rd_sect=108201410572 wr_sect=2223302176 io_ticks_ms=74283793 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=24461816 mlocked_kb=0 memavail_kb=61323228 nvme_temp_c=62 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 69.0 s (0.51 GiB/s; eof; waited 17.4 s for the arena)
+STARTLOAD 2026-12-05T18:22:19 loaded 31.64 GiB at 0.46 GiB/s rate=0.46
+  ref rep 1/5: 17/18 ok, 19 s
+  ref rep 2/5: 18/18 ok, 18 s
+  ref rep 3/5: 17/18 ok, 15 s
+  ref rep 4/5: 18/18 ok, 17 s
+  ref rep 5/5: 17/18 ok, 15 s
+  WARNING: only 4 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 40% [('kcompactd0', 40), ('kworker/u128:2-dm_vblank_control_workqueue', 0), ('sh', 0)], reclaim 39.6%
+  quiet after 15 s
+ecap: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T18:24:05 prev_run_s=186 gap_s=201 rd_sect=108280186916 wr_sect=2223315144 io_ticks_ms=74354078 d_rd_sect=78776344 d_wr_sect=12968 d_io_ticks_ms=70285 cached_kb=20015260 mlocked_kb=0 memavail_kb=61338880 nvme_temp_c=55 compact_stall_d=0
+STARTLOAD 2026-12-05T18:24:58 loaded 31.64 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.89 35.7 s (0.98 GiB/s; stopped; waited 13.3 s for the arena)
+  ecap rep 1/5: 18/18 ok, 15 s
+  ecap rep 2/5: 17/18 ok, 14 s
+  ecap rep 3/5: 17/18 ok, 14 s
+  ecap rep 4/5: 18/18 ok, 15 s
+  ecap rep 5/5: 18/18 ok, 15 s
+  WARNING: only 9 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ecap1: starting server (attempt 1)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T18:26:22 prev_run_s=132 gap_s=137 rd_sect=108358843236 wr_sect=2223316408 io_ticks_ms=74379836 d_rd_sect=78656320 d_wr_sect=1264 d_io_ticks_ms=25758 cached_kb=21212216 mlocked_kb=0 memavail_kb=61351128 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-05T18:27:15 loaded 31.64 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 35.6 s (0.98 GiB/s; stopped; waited 13.0 s for the arena)
+  ecap1 rep 1/5: 17/18 ok, 15 s
+  ecap1 rep 2/5: 17/18 ok, 15 s
+  ecap1 rep 3/5: 18/18 ok, 15 s
+  ecap1 rep 4/5: 18/18 ok, 15 s
+  ecap1 rep 5/5: 17/18 ok, 15 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       90  96.7% [90.7,  98.9]     100.0%          0.9s      1.0s
+                       time-AUC 0.613 (horizon 3 s; success within 25% / 50% / 75% / 100% of it: 24.4% / 77.8% / 95.6% / 96.7%)
+                       by kind: code_edit 100% (n=40)  tool_call 91% (n=35)  qa 100% (n=15)
+ecap                      90  97.8% [92.3,  99.4]     100.0%          0.9s      0.8s  success  +1.1 pts [ -2.2,  +6.7] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.665 (horizon 3 s; success within 25% / 50% / 75% / 100% of it: 27.8% / 90.0% / 97.8% / 97.8%)  vs base +0.052 [+0.022, +0.094]
+                       by kind: code_edit 100% (n=40)  tool_call 94% (n=35)  qa 100% (n=15)
+ecap1                     90  96.7% [90.7,  98.9]     100.0%          0.8s      0.9s  success  +0.0 pts [ -3.3,  +3.3] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.651 (horizon 3 s; success within 25% / 50% / 75% / 100% of it: 26.7% / 88.9% / 96.7% / 96.7%)  vs base +0.038 [+0.010, +0.072]
+                       by kind: code_edit 100% (n=40)  tool_call 91% (n=35)  qa 100% (n=15)
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks and repetitions
+gp-q20-tg ref: 87/90 = 96.7% (Wilson 95% [90.7, 98.9])
+gp-q20-tg ecap: PASS success 88/90 = 97.8%, diff +1.1 pts, 95% interval [-2.2, +6.7] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 0.8, task flips (>= 40 pts) 0
+gp-q20-tg ecap1: PASS success 87/90 = 96.7%, diff +0.0 pts, 95% interval [-3.3, +3.3] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 0.9, task flips (>= 40 pts) 0
+gp-q20-tg GATE ecap: PASS
+gp-q20-tg GATE ecap1: PASS
+ref [engine-q20-ref.log]: PROOF OK
+ecap [engine-q20-ecap.log]: PROOF OK
+ecap1 [engine-q20-ecap1.log]: PROOF OK
+WBGTG_DONE rc=0 proof=ok pack=q20 set=default arms=ref,ecap,ecap1

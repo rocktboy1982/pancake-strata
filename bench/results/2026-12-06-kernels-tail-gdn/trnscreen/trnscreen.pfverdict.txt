@@ -1,0 +1,5 @@
+pf_verdict: pack trn-iq2xs mode block base ref cut 0.20% mult 2; floors: edit 1.21%  short 1.01%
+VERDICT tail4 PROMOTE best edit +28.55% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +12.36%  | edit+28.6% short+12.4%
+VERDICT tail4r PROMOTE best edit +28.00% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +13.53%  | edit+28.0% short+13.5%
+VERDICT tail7 PROMOTE best edit +11.46% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +3.86%  | edit+11.5% short+3.9%
+VERDICT tail7r PROMOTE best edit +9.51% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +2.93%  | edit+9.5% short+2.9%

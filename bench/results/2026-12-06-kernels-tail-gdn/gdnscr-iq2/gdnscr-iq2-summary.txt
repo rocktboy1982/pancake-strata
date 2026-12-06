@@ -1,0 +1,89 @@
+== per arm and case (kept starts; prefill = prompt tok/s of the row, decode = decode tok/s of the row; regime-discarded starts dropped)
+  long64k     prefill  base       n=3 mean   2296.8 sd    3.5  values 2300, 2293, 2298
+  long64k     prefill  gdn        n=3 mean   2411.8 sd    9.3  values 2406, 2407, 2422
+  long64k     prefill  base-late  n=3 mean   2281.9 sd   34.2  values 2304, 2242, 2300
+  long64k     prefill  gdn-late   n=3 mean   2407.2 sd   11.9  values 2406, 2396, 2420
+  edit        prefill  base       n=3 mean    951.6 sd   13.5  values 959, 960, 936
+  edit        prefill  gdn        n=3 mean    958.5 sd   17.0  values 972, 940, 964
+  edit        prefill  base-late  n=3 mean    927.7 sd   43.6  values 953, 877, 952
+  edit        prefill  gdn-late   n=3 mean    973.3 sd   24.8  values 970, 999, 950
+  short       decode   base       n=3 mean     95.1 sd    3.5  values 91, 97, 97
+  short       decode   gdn        n=3 mean     94.7 sd    3.0  values 92, 95, 98
+  short       decode   base-late  n=3 mean     98.6 sd    1.1  values 100, 98, 98
+  short       decode   gdn-late   n=3 mean     92.9 sd    4.1  values 93, 89, 97
+  edit        decode   base       n=3 mean    105.5 sd    4.0  values 105, 110, 102
+  edit        decode   gdn        n=3 mean    102.8 sd    1.8  values 104, 101, 104
+  edit        decode   base-late  n=3 mean    101.8 sd    3.0  values 99, 105, 102
+  edit        decode   gdn-late   n=3 mean    102.8 sd    4.5  values 102, 108, 99
+  longdec32k  decode   base       n=3 mean     71.4 sd    0.6  values 71, 71, 72
+  longdec32k  decode   gdn        n=3 mean     73.0 sd    1.0  values 74, 72, 73
+  longdec32k  decode   base-late  n=3 mean     69.0 sd    1.8  values 69, 67, 71
+  longdec32k  decode   gdn-late   n=3 mean     71.6 sd    2.7  values 71, 69, 74
+
+== gdn vs base, vs mean(base, base-late), null tests (percent)
+  long64k     prefill  NULL base-late vs base -0.6%  (within 5%)
+  long64k     prefill  gdn       vs base +5.0%, vs mean(base, base-late) +5.3% (+-0.5 1se, bar 3.0)  -> GAIN
+  long64k     prefill  gdn-late  vs base +4.8%, vs mean(base, base-late) +5.1% (+-0.5 1se, bar 3.0)  -> GAIN
+  long64k     prefill  NULL gdn-late vs gdn -0.2%  (within 5%)
+  edit        prefill  NULL base-late vs base -2.5%  (within 5%)
+  edit        prefill  gdn       vs base +0.7%, vs mean(base, base-late) +2.0% (+-1.7 1se, bar 3.5)  -> no difference
+  edit        prefill  gdn-late  vs base +2.3%, vs mean(base, base-late) +3.6% (+-2.1 1se, bar 4.1)  -> no difference
+  edit        prefill  NULL gdn-late vs gdn +1.5%  (within 5%)
+  short       decode   NULL base-late vs base +3.6%  (within 5%)
+  short       decode   gdn       vs base -0.5%, vs mean(base, base-late) -2.2% (+-2.2 1se, bar 4.3)  -> no difference
+  short       decode   gdn-late  vs base -2.3%, vs mean(base, base-late) -4.0% (+-2.8 1se, bar 5.5)  -> no difference
+  short       decode   NULL gdn-late vs gdn -1.8%  (within 5%)
+  edit        decode   NULL base-late vs base -3.4%  (within 5%)
+  edit        decode   gdn       vs base -2.5%, vs mean(base, base-late) -0.8% (+-1.8 1se, bar 3.6)  -> no difference
+  edit        decode   gdn-late  vs base -2.5%, vs mean(base, base-late) -0.8% (+-2.9 1se, bar 5.8)  -> no difference
+  edit        decode   NULL gdn-late vs gdn -0.0%  (within 5%)
+  longdec32k  decode   NULL base-late vs base -3.4%  (within 5%)
+  longdec32k  decode   gdn       vs base +2.2%, vs mean(base, base-late) +4.0% (+-1.3 1se, bar 3.0)  -> GAIN
+  longdec32k  decode   gdn-late  vs base +0.3%, vs mean(base, base-late) +2.0% (+-2.5 1se, bar 4.9)  -> no difference
+  longdec32k  decode   NULL gdn-late vs gdn -1.9%  (within 5%)
+
+== regime canary (every attempt)
+  warmup     rep 0 attempt 0: prefill 1919 load 0.52 slow=True discarded=True
+  warmup     rep 0 attempt 1: prefill 1719 load 0.42 slow=True discarded=True
+  warmup     rep 0 attempt 2: prefill 2266 load 0.96 slow=False discarded=False
+  base       rep 0 attempt 0: prefill 2300 load 0.96 slow=False discarded=False
+  gdn        rep 0 attempt 0: prefill 1927 load 0.95 slow=True discarded=True
+  gdn        rep 0 attempt 1: prefill 1765 load 0.43 slow=True discarded=True
+  gdn        rep 0 attempt 2: prefill 2406 load 0.96 slow=False discarded=False
+  base-late  rep 0 attempt 0: prefill 2304 load 0.97 slow=False discarded=False
+  gdn-late   rep 0 attempt 0: prefill 1900 load 0.86 slow=True discarded=True
+  gdn-late   rep 0 attempt 1: prefill 2406 load 0.82 slow=False discarded=False
+  gdn-late   rep 1 attempt 0: prefill 2396 load 0.97 slow=False discarded=False
+  base-late  rep 1 attempt 0: prefill 2242 load 0.96 slow=False discarded=False
+  gdn        rep 1 attempt 0: prefill 1921 load 0.43 slow=True discarded=True
+  gdn        rep 1 attempt 1: prefill 2407 load 0.96 slow=False discarded=False
+  base       rep 1 attempt 0: prefill 2293 load 0.97 slow=False discarded=False
+  base       rep 0 attempt 1: prefill 2300 load 0.97 slow=False discarded=False
+  warmup     rep 1 attempt 0: prefill 2299 load 0.95 slow=False discarded=False
+  warmup     rep 2 attempt 0: prefill 2297 load 0.96 slow=False discarded=False
+  base       rep 2 attempt 0: prefill 1768 load 0.47 slow=True discarded=True
+  base       rep 2 attempt 1: prefill 2298 load 0.96 slow=False discarded=False
+  gdn        rep 2 attempt 0: prefill 2422 load 0.95 slow=False discarded=False
+  base-late  rep 2 attempt 0: prefill 2300 load 0.97 slow=False discarded=False
+  gdn-late   rep 2 attempt 0: prefill 2420 load 0.96 slow=False discarded=False
+
+== texts (short / edit reply hashes per kept start; same-arm starts differ on their own on this model)
+  short: base starts 6 distinct 4; gdn starts 6 distinct 4; gdn hashes inside the base set: NO; gdn-only hashes 2
+  edit: base starts 6 distinct 1; gdn starts 6 distinct 1; gdn hashes inside the base set: yes (identical-class evidence)
+
+== proof (served-path census + engine logs)
+  base-r0-a1: pf.gdn.rec.wmma_chunked=0 PROOF OK
+  base-r1-a0: pf.gdn.rec.wmma_chunked=0 PROOF OK
+  base-r2-a1: pf.gdn.rec.wmma_chunked=0 PROOF OK
+  base-late-r0-a0: pf.gdn.rec.wmma_chunked=0 PROOF OK
+  base-late-r1-a0: pf.gdn.rec.wmma_chunked=0 PROOF OK
+  base-late-r2-a0: pf.gdn.rec.wmma_chunked=0 PROOF OK
+  gdn-r0-a2: pf.gdn.rec.wmma_chunked=216 PROOF OK
+  gdn-r1-a1: pf.gdn.rec.wmma_chunked=216 PROOF OK
+  gdn-r2-a0: pf.gdn.rec.wmma_chunked=216 PROOF OK
+  gdn-late-r0-a1: pf.gdn.rec.wmma_chunked=216 PROOF OK
+  gdn-late-r1-a0: pf.gdn.rec.wmma_chunked=216 PROOF OK
+  gdn-late-r2-a0: pf.gdn.rec.wmma_chunked=216 PROOF OK
+
+GDN kept starts per arm: base=3, gdn=3, base-late=3, gdn-late=3
+GDN proof=ok order=ok long64k-prefill=GAIN

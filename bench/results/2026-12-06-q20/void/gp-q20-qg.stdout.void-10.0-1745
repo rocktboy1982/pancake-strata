@@ -1,0 +1,32 @@
+generating 48 continuations with ref ...
+complete set: /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg/set.filled.json (48 requests (0 without continuation), prompts 321 / 1474 / 64155 tokens (min / median / max), 9454 scored tokens; kinds agent 4, code 4, deep32k 4, deep64k 2, docs 4, edit-ctx 6, edit-short 6, english 4, first 4, multilingual 4, toolres 6); commit it as the set
+scoring ref (a) ...
+scoring ref (b) ...
+scoring ecap ...
+scoring ecap1 ...
+ecap                     PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.963%, 98 differences, 88 near-ties (margin <= 0.75): FAIL
+ecap1                    PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.889%, 105 differences, 96 near-ties (margin <= 0.75): FAIL
+gp-q20-qg ecap: PASS (rate PASS, events PASS) diff -0.026 pt, 90% interval [-0.208, +0.152], mismatch 1.037% vs ref [1.089, 1.037]%, large-margin events 0 vs [0, 0] (p 1.0), 9454 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg ecap1: PASS (rate PASS, events PASS) diff +0.048 pt, 90% interval [-0.088, +0.179], mismatch 1.111% vs ref [1.089, 1.037]%, large-margin events 0 vs [0, 0] (p 1.0), 9454 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg noise: the two ref scorings differ by 0.052 pt (1.089% / 1.037%)
+gp-q20-qg GATE ecap: PASS
+gp-q20-qg GATE ecap1: PASS
+ref [ref-a.tsv.engine.log]: PROOF OK
+ref [ref-b.tsv.engine.log]: PROOF OK
+ecap [ecap.tsv.engine.log]: PROOF OK
+ecap1 [ecap1.tsv.engine.log]: PROOF OK
+WBGQG_DONE rc=0 proof=ok pack=q20 mode=fill arms=ref,ecap,ecap1

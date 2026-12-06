@@ -1,0 +1,4 @@
+[q2h q2hlook 02:33:39] spec_lint rc=1 (PHANTOM-ENV  a38-agent-loop.json arm(externalize8k) STRATA_EXTERNALIZE_TOKENS: not in the settings r)
+[q2h q2hlook 02:33:39] abtest start 02:33:39 (timeout 3300 s)
+[q2h q2hlook 02:46:46] abtest rc=0 (124 = the cap ended it)
+[q2h q2hlook 02:46:46] ERROR no engine log lines (see /home/dan/clone-of-d/pancake-box/leads-test/results/q2h/q2hlook-20261206-023147.stdout)

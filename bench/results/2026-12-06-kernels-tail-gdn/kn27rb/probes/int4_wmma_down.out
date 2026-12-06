@@ -1,0 +1,5 @@
+device 0 gfx1100, M=2560 K=640 N=512 block=128 A8
+PARITY activations: 0 of 327680 codes differ (0.0000%), all by 1
+PARITY gemm: relative error vs the host integer pipeline on the same codes 8.345e-08
+int4_wmma: PARITY PASS
+BENCH gemm: median 0.0889 ms, best 0.0877 ms, 37.7 TOPS counting 2 int4 pass(es) (2 M N K ops each); authors' tuned GEMM 134 TOPS

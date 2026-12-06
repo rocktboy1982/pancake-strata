@@ -1,0 +1,7 @@
+raw buffer weight loads against the pointer kernels, bitwise (device gfx1100)
+  Q6_K done
+  Q4_K done
+  Q5_K done
+  IQ4_XS done
+  IQ3_S done
+340 comparisons, 0 failures: PASS (bitwise equal)

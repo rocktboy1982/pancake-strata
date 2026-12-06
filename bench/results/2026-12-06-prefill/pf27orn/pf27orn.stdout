@@ -1,0 +1,77 @@
+case long32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T03:14:39 prev_run_s=NA gap_s=NA rd_sect=112937787004 wr_sect=2628688720 io_ticks_ms=77928155 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=40037676 mlocked_kb=0 memavail_kb=60858168 nvme_temp_c=42 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+STARTLOAD 2026-12-06T03:17:27 loaded NA GiB at NA GiB/s rate=NA
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 142.9 short 150.1 long32k 51.9/83p 31407t  foreign CPU 10% [('python3', 18), ('sh', 10), ('systemd', 2)]  gpu 1675/1249 MHz 53C 136W gtt 31M cpu 2867MHz 62C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 564 s run
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T03:24:28 prev_run_s=564 gap_s=589 rd_sect=112937815484 wr_sect=2628839088 io_ticks_ms=77928284 d_rd_sect=28480 d_wr_sect=150368 d_io_ticks_ms=129 cached_kb=40558816 mlocked_kb=0 memavail_kb=61238492 nvme_temp_c=42 compact_stall_d=0
+STARTLOAD 2026-12-06T03:25:11 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 1.3 s (3.09 GiB/s; stopped; waited 40.1 s for the arena)
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 orn-def              short 142.8 short 149.7 long32k 50.7/82p 31407t  foreign CPU 10% [('python3', 16), ('sh', 11), ('rcu_preempt', 2)]  gpu 1211/1249 MHz 54C 102W gtt 31M cpu 2639MHz 62C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 446 s run
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T03:32:19 prev_run_s=446 gap_s=471 rd_sect=112937839804 wr_sect=2628840376 io_ticks_ms=77928340 d_rd_sect=24320 d_wr_sect=1288 d_io_ticks_ms=56 cached_kb=40382568 mlocked_kb=0 memavail_kb=61196196 nvme_temp_c=43 compact_stall_d=0
+STARTLOAD 2026-12-06T03:32:46 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 orn-rq               short 139.9 short 138.2 long32k 47.6/705p 31407t  foreign CPU 41% [('kswapd0', 100), ('kworker/0:1-events', 5), ('sh', 4)]  gpu 1642/1249 MHz 57C 154W gtt 40M cpu 2468MHz 61C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T03:33:55 prev_run_s=92 gap_s=97 rd_sect=112937840196 wr_sect=2628840912 io_ticks_ms=77928354 d_rd_sect=392 d_wr_sect=536 d_io_ticks_ms=14 cached_kb=28730532 mlocked_kb=0 memavail_kb=61189140 nvme_temp_c=43 compact_stall_d=109
+STARTLOAD 2026-12-06T03:34:11 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 orn-pfg              short 142.3 short 142.5 long32k 48.3/901p 31407t  foreign CPU 2% [('sh', 5), ('kworker/u128:2-dm_vblank_control_workqueue', 1), ('kworker/30:1-mm_percpu_wq', 0)]  gpu 1942/1249 MHz 61C 179W gtt 40M cpu 2271MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T03:35:11 prev_run_s=71 gap_s=76 rd_sect=112937865284 wr_sect=2628841336 io_ticks_ms=77928403 d_rd_sect=25088 d_wr_sect=424 d_io_ticks_ms=49 cached_kb=28768412 mlocked_kb=0 memavail_kb=61193956 nvme_temp_c=43 compact_stall_d=0
+STARTLOAD 2026-12-06T03:35:28 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 orn-rq-fa            short 119.9 short 141.3 long32k 50.9/1295p 31407t  foreign CPU 2% [('sh', 4), ('kworker/u128:2-dm_vblank_control_workqueue', 0), ('kworker/u129:3-events_unbound', 0)]  gpu 2028/1249 MHz 60C 163W gtt 40M cpu 2485MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T03:36:20 prev_run_s=64 gap_s=69 rd_sect=112937865388 wr_sect=2628841816 io_ticks_ms=77928416 d_rd_sect=104 d_wr_sect=480 d_io_ticks_ms=13 cached_kb=28768592 mlocked_kb=0 memavail_kb=61145032 nvme_temp_c=43 compact_stall_d=0
+STARTLOAD 2026-12-06T03:37:04 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Ornith-1.5-35B-Q4_K_M.gguf 4.02 2.3 s (1.75 GiB/s; stopped; waited 40.1 s for the arena)
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 base-late            short 142.0 short 149.3 long32k 56.7/82p 31407t  foreign CPU 9% [('udisksd', 24), ('python3', 5), ('sh', 1)]  gpu 1387/1249 MHz 58C 122W gtt 31M cpu 2918MHz 63C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  orn-def                 146.2 +-  43.8  (n=2)
+                              drafts accepted 0.70
+  short  orn-rq                  139.1 +-  10.8  (n=2)   vs orn-def:  -4.9% +- 37.4%  -> no difference
+                              drafts accepted 0.72
+  short  orn-pfg                 142.4 +-   1.3  (n=2)   vs orn-def:  -2.6% +- 29.1%  -> no difference
+                              drafts accepted 0.71
+  short  orn-rq-fa               130.6 +- 136.0  (n=2)   vs orn-def: -10.7% +- 63.0%  -> no difference
+                              drafts accepted 0.77
+  short  base-late               145.7 +-  46.4  (n=2)   vs orn-def:  -0.4% +-  1.7%  -> no difference
+                              drafts accepted 0.70
+  long32k orn-def                  81.7 +-   nan  (n=1)
+  long32k orn-rq                  704.6 +-   nan  (n=1)   vs orn-def: +762.4% +-  nan%  -> no difference
+  long32k orn-pfg                 901.0 +-   nan  (n=1)   vs orn-def: +1002.8% +-  nan%  -> no difference
+  long32k orn-rq-fa              1295.4 +-   nan  (n=1)   vs orn-def: +1485.6% +-  nan%  -> no difference
+  long32k base-late                82.5 +-   nan  (n=1)   vs orn-def:  +1.0% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  orn-rq               DIFFERENT text -> lossy or placement-dependent: quality gate
+  orn-pfg              DIFFERENT text -> lossy or placement-dependent: quality gate
+  orn-rq-fa            DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short -0.4%  long32k +1.0%
+  orn-rq               short -4.7%  long32k +758.2%  -> drop
+  orn-pfg              short -2.4%  long32k +997.4%  -> PROMOTE to confirm
+  orn-rq-fa            short -10.5%  long32k +1477.8%  -> drop
+SCREEN_DONE rc=0 prefill-min=40

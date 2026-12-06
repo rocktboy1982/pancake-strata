@@ -1,0 +1,17 @@
+[q2h q2hprof 02:46:57] profile /home/dan/clone-of-d/pancake-box/leads-test/q2h/profile-q20.bin 196632 bytes sha256 449221882c537dd9
+trace: 3425 positions x 48 layers x k=10, 941 windows
+window rows histogram (rows: windows): {1: 143, 2: 80, 3: 96, 4: 438, 5: 22, 6: 162}
+requests: 9, positions per request: [412, 584, 489, 51, 432, 504, 340, 71, 542]
+
+HIT RATE (share of routed entries served by a resident expert), 10909 slots of 24576 (44.4%):
+  profile(given)                           0.8633
+  own, global rank, IN-SAMPLE              0.8633
+  own, per-layer uniform, IN-SAMPLE        0.8571
+  own, leave-one-request-out               0.7756
+  own, first half -> second half           0.7572
+  per request, given profile: ['code 0.779', 'prose 0.880', 'code 0.889', 'tool 0.767', 'prose 0.834', 'code 0.904', 'code 0.849', 'tool 0.799', 'code 0.899']
+
+[q2h q2hprof 02:49:04] spec_lint rc=1 (PHANTOM-ENV  a38-agent-loop.json arm(externalize8k) STRATA_EXTERNALIZE_TOKENS: not in the settings r)
+[q2h q2hprof 02:49:04] abtest start 02:49:04 (timeout 2700 s)
+[q2h q2hprof 03:05:06] abtest rc=0 (124 = the cap ended it)
+[q2h q2hprof 03:05:06] ERROR no engine log lines (see /home/dan/clone-of-d/pancake-box/leads-test/results/q2h/q2hprof-20261206-024712.stdout)

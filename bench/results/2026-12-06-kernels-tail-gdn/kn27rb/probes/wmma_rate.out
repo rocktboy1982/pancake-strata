@@ -1,0 +1,8 @@
+device 0: AMD Radeon RX 7900 XT (gfx1100), 42 CUs, clock 2025 MHz
+mode      best TOPS   median TOPS   (blocks 168 x 128 threads, 20000 iterations x 8 chains, 7 reps)
+f16/f32        82.4          81.8
+iu8/i32        81.9          81.4
+iu4/i32       162.9         162.5
+ratio iu8/f16 = 1.00   iu4/iu8 = 2.00   iu4/f16 = 1.99   (median)
+author's card (RX 7900 XT): peak 103 / 103 / 206, pure-WMMA loop 182 TOPS iu4, MMQ iu8 36-40 TOPS
+verdict rule: iu4/iu8 >= 1.8 -> the 2x is real here (LEADS.md Part L L1/L3 keep a compute ceiling)

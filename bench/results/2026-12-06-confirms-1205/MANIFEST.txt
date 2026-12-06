@@ -1,0 +1,7 @@
+# archived 2026-12-06 by read-only scp; columns: path in this folder <TAB> path on the box (dan@192.168.100.82)
+q20-ecap-confirm/tl-q20-speed-summary.txt	/home/dan/clone-of-d/pancake-box/leads-test/results/tl-q20-speed-summary.txt
+q20-ecap-confirm/tl-q20-speed.jsonl	/home/dan/clone-of-d/pancake-box/leads-test/results/tl-q20-speed.jsonl
+q20-ecap-confirm/tl-q20-speed.stdout	/home/dan/clone-of-d/pancake-box/leads-test/results/tl-q20-speed.stdout
+trio-iq2xs/nbtrio-iq2xs.jsonl	/home/dan/clone-of-d/pancake-box/leads-test/results/nbtrio-iq2xs.jsonl
+trio-iq2xs/nbtrio-iq2xs.stdout	/home/dan/clone-of-d/pancake-box/leads-test/results/nbtrio-iq2xs.stdout
+trio-iq2xs/nbtrio-iq2xs.summary.txt	/home/dan/clone-of-d/pancake-box/leads-test/results/nbtrio-iq2xs.summary.txt

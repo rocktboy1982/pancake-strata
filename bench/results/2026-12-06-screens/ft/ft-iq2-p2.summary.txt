@@ -1,0 +1,16 @@
+== FT SUMMARY ft-iq2-p2.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, long64k=prompt_tps
+
+arm            short                   edit                    long64k                  verdict
+base           113.3 (n=2)             131.4 (n=2)             2583.3 (n=1)          
+pa-ref         +8.6% (113.4)           +7.9% (129.5)           +7.9% (2579.5)           MUDDY (order effect on short,edit,long64k: base-late vs base > 5%) | text differs from base on: short (class UNKNOWN: reported only)
+pa-vfrag       +2.2% (115.8)           -1.8% (127.2)           -1.3% (2547.0)           MUDDY (order effect on short,edit,long64k: base-late vs base > 5%) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+pa-kcvt        +0.9% (114.5)           +0.4% (130.0)           +0.5% (2591.8)           MUDDY (order effect on short,edit,long64k: base-late vs base > 5%) | text differs from base on: short (class E0 CLAIM NOT CONFIRMED by text: run the parity ctest; text identity is not an exactness proof, protocol 5)
+lend70         +8.9% (113.7)           +6.5% (127.9)           +6.1% (2536.4)           MUDDY (order effect on short,edit,long64k: base-late vs base > 5%) | text differs from base on: short (class E1: reported only)
+lend100        +10.7% (115.5)          +7.9% (129.4)           -3.4% (2307.8)           MUDDY (order effect on short,edit,long64k: base-late vs base > 5%) | text differs from base on: short (class E1: reported only)
+base-late      99.9 (n=4)              114.3 (n=4)             2292.9 (n=2)          
+
+base vs base-late per case: short -11.9%, edit -13.0%, long64k -11.2%
+order effect on: edit,long64k,short
+regime-discarded starts: {"pa-vfrag": 1, "base-late": 2}
+FT_PROMOTE: none
+FT_SUM slice=ft-iq2-p2.json promote=0 arms=5

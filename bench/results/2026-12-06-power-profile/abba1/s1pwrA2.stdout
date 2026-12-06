@@ -1,0 +1,62 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 3 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T16:43:39 prev_run_s=NA gap_s=NA rd_sect=106964080036 wr_sect=2076705056 io_ticks_ms=72693686 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=20212116 mlocked_kb=0 memavail_kb=61217892 nvme_temp_c=61 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 71.6 s (0.51 GiB/s; eof; waited 17.6 s for the arena)
+STARTLOAD 2026-12-05T16:45:16 loaded 33.02 GiB at 0.46 GiB/s rate=0.46
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 71.4 short 72.3 edit 144.0 edit 128.3 longdec32k 51.4/1546p 31409t  foreign CPU 5% [('snapd', 19), ('sh', 2), ('systemd-resolve', 0)]  gpu 1976/1249 MHz 62C 150W gtt 45M cpu 2934MHz 64C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE warmup: SLOW box state (cold 64K prefill 1546, pack load 0.46 GiB/s; limits 1900 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 159 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T16:46:53 prev_run_s=159 gap_s=194 rd_sect=107048301916 wr_sect=2076706704 io_ticks_ms=72779000 d_rd_sect=84221880 d_wr_sect=1648 d_io_ticks_ms=85314 cached_kb=20272440 mlocked_kb=0 memavail_kb=61279272 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-05T16:47:49 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.25 38.3 s (0.95 GiB/s; stopped; waited 13.7 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 102.9 short 105.2 edit 157.0 edit 165.1 longdec32k 70.4/2114p 31409t  foreign CPU 3% [('kcompactd0', 3), ('kworker/u133:4-KFD IH', 1), ('kworker/21:1-mm_percpu_wq', 1)]  gpu 2022/1249 MHz 62C 175W gtt 45M cpu 3278MHz 66C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED warmup: first start prefill 1546 / load 0.46 GiB/s (paused 16:46:18), second start prefill 2114 / load 0.95 GiB/s
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T16:48:43 prev_run_s=105 gap_s=110 rd_sect=107132465836 wr_sect=2076707440 io_ticks_ms=72811757 d_rd_sect=84163920 d_wr_sect=736 d_io_ticks_ms=32757 cached_kb=20404508 mlocked_kb=0 memavail_kb=61276008 nvme_temp_c=60 compact_stall_d=0
+STARTLOAD 2026-12-05T16:49:38 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.25 37.3 s (0.97 GiB/s; stopped; waited 13.7 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 stack                short 104.3 short 99.0 edit 157.6 edit 164.5 longdec32k 65.9/2137p 31409t  foreign CPU 4% [('kworker/21:2-events', 4), ('kcompactd0', 4), ('sh', 3)]  gpu 2042/1249 MHz 62C 179W gtt 45M cpu 3191MHz 65C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  stack                   101.7 +-  33.7  (n=2)
+                              drafts accepted 0.84
+  edit   stack                   161.1 +-  43.8  (n=2)
+                              drafts accepted 0.94
+  longdec32k stack                    65.9 +-   nan  (n=1)
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+SCREEN_DONE rc=0 prefill-min=1900
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       stack                    decode n=2 mean    101.7 sd    3.7  values 104.3, 99.0
+  edit        stack                    decode n=2 mean    161.1 sd    4.9  values 157.6, 164.5
+  longdec32k  stack                    decode n=1 mean     65.9 sd    nan  values 65.9
+
+== arm vs MEAN of the control arms ['stack'] (percent); control spread = max-min of the control means
+  short       controls stack 101.7  -> base 101.7, control spread 0.0%
+  edit        controls stack 161.1  -> base 161.1, control spread 0.0%
+  longdec32k  controls stack 65.9  -> base 65.9, control spread 0.0%
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 1546 load 0.46 slow=True discarded=True
+  warmup                   rep 0 attempt 1: prefill 2114 load 0.95 slow=False discarded=False
+  stack                    rep 0 attempt 0: prefill 2137 load 0.96 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  stack-r0-a0.engine.log: PROOF OK
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+
+S1 proof=ok order=ok
+S1_DONE label=s1pwrA2 rc=0 proof=ok exe=same

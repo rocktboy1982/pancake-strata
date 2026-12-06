@@ -1,0 +1,25 @@
+[fp32] agree 10000: 128 tokens in 202 s
+[fp32] agree 32768: 128 tokens in 465 s
+[fp32] needle 32768@0.1#0: HIT (424 s)
+[fp32] needle 32768@0.5#0: HIT (419 s)
+[fp32] needle 32768@0.9#0: miss (420 s)
+[fp16] agree 10000: 128 tokens in 203 s
+[fp16] agree 32768: 128 tokens in 464 s
+[fp16] needle 32768@0.1#0: HIT (425 s)
+[fp16] needle 32768@0.5#0: HIT (423 s)
+[fp16] needle 32768@0.9#0: miss (423 s)
+[fp8] agree 10000: 128 tokens in 203 s
+[fp8] agree 32768: 128 tokens in 464 s
+[fp8] needle 32768@0.1#0: HIT (425 s)
+[fp8] needle 32768@0.5#0: miss (424 s)
+[fp8] needle 32768@0.9#0: HIT (422 s)
+[fp32b] agree 10000: 128 tokens in 204 s
+[fp32b] agree 32768: 128 tokens in 463 s
+== summary ==
+agreement 10000: fp16 equal-prefix 1/128 (diverges at 1); fp8 equal-prefix 15/128 (diverges at 15); fp32b equal-prefix 128/128
+agreement 32768: fp16 equal-prefix 47/128 (diverges at 47); fp8 equal-prefix 22/128 (diverges at 22); fp32b equal-prefix 128/128
+needle fp32: 2/3 VOID (fp32 itself misses: the haystack or the question is too hard)
+needle fp16: 2/3 VOID
+needle fp8: 2/3 VOID
+VERDICT no FAIL (read the rows: PASS/VOID/REF)
+GATE_DONE rc=0

@@ -1,0 +1,59 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    182.9 sd   30.7  values 161.2, 204.6
+  edit        plus-combine-cpu         decode n=2 mean    190.3 sd   14.4  values 180.1, 200.5
+  edit        base-m1                  decode n=2 mean    189.8 sd   10.9  values 182.1, 197.5
+  edit        plus-combine-cpu-r       decode n=2 mean    198.8 sd    7.4  values 193.5, 204.0
+  edit        base-late                decode n=2 mean    178.2 sd   10.3  values 171.0, 185.5
+  longdec32k  base                     decode n=1 mean     79.1 sd    nan  values 79.1
+  longdec32k  plus-combine-cpu         decode n=1 mean     81.7 sd    nan  values 81.7
+  longdec32k  base-m1                  decode n=1 mean     80.3 sd    nan  values 80.3
+  longdec32k  plus-combine-cpu-r       decode n=1 mean     80.4 sd    nan  values 80.4
+  longdec32k  base-late                decode n=1 mean     80.6 sd    nan  values 80.6
+
+== arm vs MEAN of the control arms ['base', 'base-m1', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 182.9, base-m1 189.8, base-late 178.2  -> base 183.7, control spread 6.3%  ORDER EFFECT (> 5%)
+  edit        plus-combine-cpu         vs controls   +3.6%  (vs base alone +4.0%, n=2)  -> FLAT
+  edit        plus-combine-cpu-r       vs controls   +8.2%  (vs base alone +8.7%, n=2)  -> POSITIVE
+  edit        PAIR plus-combine-cpu-r vs plus-combine-cpu +4.4%  (consistent)
+  longdec32k  controls base 79.1, base-m1 80.3, base-late 80.6  -> base 80.0, control spread 1.9%
+  longdec32k  plus-combine-cpu         vs controls   +2.1%  (vs base alone +3.3%, n=1)  -> POSITIVE
+  longdec32k  plus-combine-cpu-r       vs controls   +0.5%  (vs base alone +1.6%, n=1)  -> FLAT
+  longdec32k  PAIR plus-combine-cpu-r vs plus-combine-cpu -1.6%  (consistent)
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2371 load 1.02 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 2382 load 0.97 slow=False discarded=False
+  plus-combine-cpu         rep 0 attempt 0: prefill 1683 load 0.52 slow=True discarded=True
+  plus-combine-cpu         rep 0 attempt 1: prefill 1597 load 0.44 slow=True discarded=True
+  plus-combine-cpu         rep 0 attempt 2: prefill 1505 load 0.74 slow=True discarded=False
+  base-m1                  rep 0 attempt 0: prefill 1775 load 0.44 slow=True discarded=True
+  base-m1                  rep 0 attempt 1: prefill 2307 load 0.97 slow=False discarded=False
+  plus-combine-cpu-r       rep 0 attempt 0: prefill 2284 load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 2375 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 1446 load 0.61 slow=True discarded=True
+  base-late                rep 0 attempt 2: prefill 1785 load 0.42 slow=True discarded=True
+  base-late                rep 0 attempt 3: prefill 2367 load 0.97 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-late-r0-a2.engine.log: PROOF OK
+  base-late-r0-a3.engine.log: PROOF OK
+  base-m1-r0-a0.engine.log: PROOF OK
+  base-m1-r0-a1.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  plus-combine-cpu-r-r0-a0.engine.log: PROOF OK
+  plus-combine-cpu-r0-a0.engine.log: PROOF OK
+  plus-combine-cpu-r0-a1.engine.log: PROOF OK
+  plus-combine-cpu-r0-a2.engine.log: PROOF OK
+  NOTE plus-combine-cpu: no 'on' line exists
+  NOTE plus-combine-cpu-r: same
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-combine-cpu         text IDENTICAL to base
+  edit        base-m1                  text DIFFERENT to base
+  edit        plus-combine-cpu-r       text DIFFERENT to base
+  edit        base-late                text DIFFERENT to base
+
+S1 ORDER EFFECT: the control arms differ by more than 5% on a case: judge nothing from that case without the control spread
+S1 proof=ok order=AFFECTED

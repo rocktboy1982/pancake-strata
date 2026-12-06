@@ -1,0 +1,3 @@
+device gfx1100, M=512 K=2560 tokens=2048 experts=64 (64 with tokens) tiles=161 block=256 A8
+PARITY gemm: relative error vs the host integer pipeline on the same codes 1.181e-07
+int4_moe: PARITY PASS

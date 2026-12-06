@@ -1,0 +1,14 @@
+== FT SUMMARY ft-iq2-l1.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, longdec32k=decode_tps
+
+arm            short                   edit                    longdec32k               verdict
+base           114.9 (n=2)             132.4 (n=2)             77.2 (n=1)            
+ecap-ref       +10.1% (125.3)          +47.1% (190.9)          +5.4% (79.7)             PROMOTE +HIGH | text differs from base on: short,edit (class LOSSY: reported only)
+ecap-ctx8k     -0.2% (125.1)           -5.2% (181.1)           -3.8% (76.7)             BAD (best -0.2% < +0.2%): screen run 1 no gain, not retested | text differs from base on: short,edit (class LOSSY: reported only)
+vexp           +2.9% (117.2)           +0.0% (129.8)           -0.4% (75.3)             PROMOTE +HIGH | text differs from base on: short (class LOSSY: reported only)
+base-late      113.3 (n=4)             128.5 (n=4)             74.8 (n=2)            
+
+base vs base-late per case: short -1.4%, edit -2.9%, longdec32k -3.1%
+order effect on: none
+regime-discarded starts: none
+FT_PROMOTE: ecap-ref,vexp
+FT_SUM slice=ft-iq2-l1.json promote=2 arms=3

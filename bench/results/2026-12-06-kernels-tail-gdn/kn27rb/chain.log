@@ -1,0 +1,20 @@
+04:51:46 START kn27-rawbuf.v1 src=/home/dan/clone-of-d/pancake-box/leads-test/kn27wt build=/home/dan/clone-of-d/pancake-box/leads-test/build-kn27-102 out=/home/dan/auto-runs/kn27rb-20261206_045146
+04:51:46 A: build rdna_rawbuf_parity (and raw_buffer_test) in /home/dan/clone-of-d/pancake-box/leads-test/build-kn27-102
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+04:51:46 A build exit=0
+04:51:47 A parity exit=0 (0 pass, 1 mismatch, 77 skip: no gfx11 device)
+04:51:47   IQ4_XS done
+04:51:47   IQ3_S done
+04:51:47   340 comparisons, 0 failures: PASS (bitwise equal)
+04:51:47 raw_buffer_test exit=0
+04:51:57 B time exit=2
+04:51:57 VERDICT KILL: best far-row gain 0.0% < 3% (do not run spec 1902)
+04:52:05 C raw_buffer exit=0
+04:52:05 C wmma_rate exit=0
+04:52:06 C int4_wmma --parity-only exit=0
+04:52:07 C int4_wmma gate/up exit=0
+04:52:08 C int4_wmma down exit=0
+04:52:09 C int4_wmma A4 exit=0
+04:52:12 C int4_moe --parity-only exit=0
+04:52:12 END kn27-rawbuf.v1 (KN27RB_DONE)

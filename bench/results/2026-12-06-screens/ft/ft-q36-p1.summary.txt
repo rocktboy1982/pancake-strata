@@ -1,0 +1,16 @@
+== FT SUMMARY ft-q36-p1.json (cut +0.2%, floor -3%, high +2%, order 5%); metric per case: short=decode_tps, edit=decode_tps, long64k=prompt_tps
+
+arm            short                   edit                    long64k                  verdict
+base           113.8 (n=2)             88.7 (n=2)              641.0 (n=1)           
+chunk1024      +10.0% (125.1)          +1.6% (90.1)            -2.7% (623.5)            INERT/PROOF (missing: strata-q36: tier) | text differs from base on: short (class E1: reported only)
+chunk4096      -0.1% (113.7)           -12.2% (77.9)           +1.2% (648.8)            INERT/PROOF (missing: strata-q36: tier) | text differs from base on: short (class E1: reported only)
+pswaps0        +0.2% (114.0)           +0.2% (88.9)            +0.0% (641.3)            INERT/PROOF (missing: strata-q36: tier)
+pswaps512      -32.0% (77.3)           -17.0% (73.7)           +0.1% (641.6)            INERT/PROOF (missing: strata-q36: tier) | text differs from base on: short (class E1: reported only)
+ckpt2k         -0.0% (113.7)           +0.3% (88.9)            -0.0% (640.9)            INERT/PROOF (missing: strata-q36: tier)
+ckpt8k         +0.1% (113.8)           -0.2% (88.5)            +0.1% (641.7)            INERT/PROOF (missing: strata-q36: tier)
+
+base vs base-late per case: short -, edit -, long64k -
+order effect on: none
+regime-discarded starts: none
+FT_PROMOTE: none
+FT_SUM slice=ft-q36-p1.json promote=0 arms=6

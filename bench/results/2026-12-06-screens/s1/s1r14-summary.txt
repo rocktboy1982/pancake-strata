@@ -1,0 +1,19 @@
+== per arm (all reps)
+  base                     runs 1  prompt_s 70.0 (agent 36.6)  reusing-turn ttft_s mean 2.833 (n=10 rows)  parked 27 restored 1
+  plus-swap-block-64       runs 1  prompt_s 105.6 (agent 56.6)  reusing-turn ttft_s mean 4.834 (n=10 rows)  parked 27 restored 1
+    PROOF FAIL rep 0: 0 lines of /by host K/V exchange/ (INERT)
+  base-m1                  runs 1  prompt_s 102.3 (agent 55.2)  reusing-turn ttft_s mean 4.703 (n=10 rows)  parked 27 restored 1
+  plus-swap-block-64-r     runs 1  prompt_s 89.0 (agent 46.0)  reusing-turn ttft_s mean 3.690 (n=10 rows)  parked 27 restored 1
+    PROOF FAIL rep 0: 0 lines of /by host K/V exchange/ (INERT)
+
+== park / restore cost from the logs under /home/dan/clone-of-d/pancake-box/leads-test/results/s1r14 (sum ms, mean GB/s)
+  base                     park n=27 sum 1331 ms mean 8.43 GB/s | restore n=1 sum 39 ms mean 9.32 GB/s
+  plus-swap-block-64       park n=27 sum 2299 ms mean 8.52 GB/s | restore n=1 sum 39 ms mean 9.33 GB/s
+  base-m1                  park n=27 sum 1131 ms mean 9.00 GB/s | restore n=1 sum 39 ms mean 9.30 GB/s
+  plus-swap-block-64-r     park n=27 sum 1159 ms mean 8.77 GB/s | restore n=1 sum 38 ms mean 9.41 GB/s
+
+== reusing-turn ttft: controls base 2.833 / base-m1 4.703 (spread 49.6%, ORDER EFFECT); plus mean 4.262 (+13.1% vs the control mean) -> NEGATIVE
+   total prompt_s: base 70.0, base-m1 102.3, plus 105.6 / 89.0
+
+S1 PROOF PROBLEM in 2 item(s): ['plus-swap-block-64', 'plus-swap-block-64-r']
+S1 proof=PROBLEM

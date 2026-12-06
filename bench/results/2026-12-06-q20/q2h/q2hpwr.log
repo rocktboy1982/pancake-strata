@@ -1,0 +1,6 @@
+[q2h q2hpwr 01:57:04] spec_lint rc=1 (PHANTOM-ENV  a38-agent-loop.json arm(externalize8k) STRATA_EXTERNALIZE_TOKENS: not in the settings r)
+[q2h q2hpwr 01:57:04] abtest start 01:57:04 (timeout 4200 s)
+[q2h q2hpwr 02:31:34] abtest rc=0 (124 = the cap ended it)
+restore: nothing saved (state untouched by this tool): level=high profile=0
+[q2h q2hpwr 02:31:34] power level after the run: high (found: high)
+[q2h q2hpwr 02:31:34] ERROR no engine log lines (see /home/dan/clone-of-d/pancake-box/leads-test/results/q2h/q2hpwr-20261206-015511.stdout)

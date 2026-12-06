@@ -1,0 +1,5 @@
+gp-q20-qg ecap: PASS (rate PASS, events PASS) diff -0.038 pt, 90% interval [-0.194, +0.111], mismatch 1.146% vs ref [1.222, 1.146]%, large-margin events 0 vs [1, 0] (p 1.0), 9250 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg ecap1: PASS (rate PASS, events PASS) diff +0.049 pt, 90% interval [-0.125, +0.226], mismatch 1.232% vs ref [1.222, 1.146]%, large-margin events 0 vs [1, 0] (p 1.0), 9250 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg noise: the two ref scorings differ by 0.076 pt (1.222% / 1.146%)
+gp-q20-qg GATE ecap: PASS
+gp-q20-qg GATE ecap1: PASS

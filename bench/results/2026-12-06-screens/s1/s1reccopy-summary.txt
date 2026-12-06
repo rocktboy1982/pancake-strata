@@ -1,0 +1,55 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    111.6 sd   36.6  values 85.7, 137.5
+  edit        plus-decode-copy-batch   decode n=2 mean    113.2 sd   40.9  values 84.3, 142.1
+  edit        base-m1                  decode n=2 mean    110.4 sd   36.7  values 84.4, 136.3
+  edit        plus-decode-copy-batch-r decode n=2 mean    113.0 sd   38.3  values 85.9, 140.1
+  edit        base-late                decode n=2 mean    111.9 sd   38.5  values 84.7, 139.2
+  longdec32k  base                     decode n=1 mean     47.8 sd    nan  values 47.8
+  longdec32k  plus-decode-copy-batch   decode n=1 mean     67.1 sd    nan  values 67.1
+  longdec32k  base-m1                  decode n=1 mean     65.8 sd    nan  values 65.8
+  longdec32k  plus-decode-copy-batch-r decode n=1 mean     66.4 sd    nan  values 66.4
+  longdec32k  base-late                decode n=1 mean     59.2 sd    nan  values 59.2
+
+== arm vs MEAN of the control arms ['base', 'base-m1', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 111.6, base-m1 110.4, base-late 111.9  -> base 111.3, control spread 1.4%
+  edit        plus-decode-copy-batch   vs controls   +1.7%  (vs base alone +1.4%, n=2)  -> FLAT
+  edit        plus-decode-copy-batch-r vs controls   +1.5%  (vs base alone +1.3%, n=2)  -> FLAT
+  edit        PAIR plus-decode-copy-batch-r vs plus-decode-copy-batch -0.2%  (consistent)
+  longdec32k  controls base 47.8, base-m1 65.8, base-late 59.2  -> base 57.6, control spread 31.2%  ORDER EFFECT (> 5%)
+  longdec32k  plus-decode-copy-batch   vs controls  +16.5%  (vs base alone +40.4%, n=1)  -> FLAT
+  longdec32k  plus-decode-copy-batch-r vs controls  +15.3%  (vs base alone +38.9%, n=1)  -> FLAT
+  longdec32k  PAIR plus-decode-copy-batch-r vs plus-decode-copy-batch -1.0%  (consistent)
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2391 load 1.02 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 1449 load 0.58 slow=True discarded=True
+  base                     rep 0 attempt 1: prefill 1704 load 0.44 slow=True discarded=True
+  base                     rep 0 attempt 2: prefill 2053 load 0.96 slow=False discarded=False
+  plus-decode-copy-batch   rep 0 attempt 0: prefill 1521 load 0.45 slow=True discarded=True
+  plus-decode-copy-batch   rep 0 attempt 1: prefill 1781 load 0.41 slow=True discarded=True
+  plus-decode-copy-batch   rep 0 attempt 2: prefill 2387 load 0.96 slow=False discarded=False
+  base-m1                  rep 0 attempt 0: prefill 2323 load 0.96 slow=False discarded=False
+  plus-decode-copy-batch-r rep 0 attempt 0: prefill 2310 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 2389 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 2389 load 0.97 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-m1-r0-a0.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  base-r0-a1.engine.log: PROOF OK
+  base-r0-a2.engine.log: PROOF OK
+  plus-decode-copy-batch-r-r0-a0.engine.log: PROOF OK
+  plus-decode-copy-batch-r0-a0.engine.log: PROOF OK
+  plus-decode-copy-batch-r0-a1.engine.log: PROOF OK
+  plus-decode-copy-batch-r0-a2.engine.log: PROOF OK
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-decode-copy-batch   text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+  edit        base-m1                  text IDENTICAL to base
+  edit        plus-decode-copy-batch-r text IDENTICAL to base
+  edit        base-late                text IDENTICAL to base
+
+S1 ORDER EFFECT: the control arms differ by more than 5% on a case: judge nothing from that case without the control spread
+S1 proof=ok order=AFFECTED

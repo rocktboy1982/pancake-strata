@@ -1,0 +1,12 @@
+gen: 2 3437 279 5927 12193 271 1919 369 264 351 992 1970 3051 364 264 9966 1954 63670 2512 328 485 450 1288 8222 2250 3108 8187 7141 421 6558 728 1387 1441 1754 3566 13 271 550 220 16 13 1510 442 29456 6982 63 1892 279 1510 485 450 6596 29456 63 37978 271 1919 5224 401 29456 4603 54802 19913 37107 74451
+
+--- stderr ---
+strata-q36: /home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf: 753 tensors (layout checked), 1.65 GiB on the GPU in 0.3 s (the routed experts are placed after the engine's buffers)
+strata-q36: prompt experts on the native grouped kernels
+prefill gemm: hipBLASLt tuning enabled (73 rows, gfx1100, version 100500)
+strata-q36: GDN checkpoints: 4 per session x 62.82 MiB pinned host (251.28 MiB in all for 1) every 4096 tokens; 30 GDN layers, conv 98304 B + S 2097152 B + hlast 8192 B each
+strata-q36: context 4454 cells, prompt chunk 2048, MTP block loaded, K / V cache --kv fp16 (2.00 KiB per token, per attention layer), 16.33 GiB of VRAM free
+strata-q36: hybrid experts: 54 of 256 per layer in VRAM (3.94 GiB), all 18.66 GiB in pinned host memory, the rest of a batch of <= 2048 rows on 16 CPU threads, bigger prompt chunks streamed (0.00 GiB staging); 10.5 s
+strata-q36: warmed up in 46.3 s (one prompt chunk, a decode step)
+strata-q36: prompt 4134 tokens in 79703.2 ms (51.9 tok/s), 65 generated in 1313.2 ms (49.5 tok/s)
+strata-q36: hybrid experts: 279786 of 1343360 batch entries on the GPU (20.8%), 1063574 on the CPU pool in 77967 ms, 1726 slot replacements

@@ -1,0 +1,45 @@
+py102: tools/pancake/quality_gate.py: 2 x core-10.0 -> core-10.2 in memory; lib_dirs fix injected
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+generating 48 continuations with ref ...
+py102: lib_dirs fixed /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg2/ref.json
+complete set: /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg2/set.filled.json (48 requests (0 without continuation), prompts 321 / 1474 / 64155 tokens (min / median / max), 9070 scored tokens; kinds agent 4, code 4, deep32k 4, deep64k 2, docs 4, edit-ctx 6, edit-short 6, english 4, first 4, multilingual 4, toolres 6); commit it as the set
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 10% [('kcompactd0', 10), ('kworker/u128:1-dm_vblank_control_workqueue', 0)], reclaim 10.0%
+  quiet after 10 s
+scoring ref (a) ...
+py102: lib_dirs fixed /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg2/ref.json
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ref (b) ...
+py102: lib_dirs fixed /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg2/ref.json
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ecap ...
+py102: lib_dirs fixed /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg2/ecap.json
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ecap1 ...
+py102: lib_dirs fixed /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg2/ecap1.json
+ecap                     PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.842%, 105 differences, 100 near-ties (margin <= 0.75): FAIL
+ecap1                    PASS
+      0
+     ],
+     "events_p": 0.11111,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.809%, 108 differences, 102 near-ties (margin <= 0.75): FAIL
+gp-q20-qg2 ecap: PASS (rate PASS, events PASS) diff +0.138 pt, 90% interval [-0.020, +0.297], mismatch 1.158% vs ref [0.981, 1.058]%, large-margin events 0 vs [0, 0] (p 1.0), 9070 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg2 ecap1: PASS (rate PASS, events PASS) diff +0.171 pt, 90% interval [+0.018, +0.323], mismatch 1.191% vs ref [0.981, 1.058]%, large-margin events 2 vs [0, 0] (p 0.11111), 9070 tokens, class B SMALL, INSIDE MARGIN (PASS)
+gp-q20-qg2 noise: the two ref scorings differ by 0.077 pt (0.981% / 1.058%)
+gp-q20-qg2 GATE ecap: PASS
+gp-q20-qg2 GATE ecap1: PASS
+ref [ref-a.tsv.engine.log]: PROOF OK
+ref [ref-b.tsv.engine.log]: PROOF OK
+ecap [ecap.tsv.engine.log]: PROOF OK
+ecap1 [ecap1.tsv.engine.log]: PROOF OK
+WBGQG_DONE rc=0 proof=ok pack=q20 mode=fill arms=ref,ecap,ecap1

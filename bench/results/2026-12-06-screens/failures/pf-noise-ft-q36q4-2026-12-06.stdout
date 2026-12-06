@@ -1,0 +1,13 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T08:55:51 prev_run_s=NA gap_s=NA rd_sect=123095782116 wr_sect=2747309360 io_ticks_ms=83110443 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=28747072 mlocked_kb=0 memavail_kb=61159544 nvme_temp_c=57 compact_stall_d=NA
+rep 0 base: FAILED (server died before ready)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T08:55:57 prev_run_s=NA gap_s=6 rd_sect=123095782148 wr_sect=2747309392 io_ticks_ms=83110445 d_rd_sect=32 d_wr_sect=32 d_io_ticks_ms=2 cached_kb=28747456 mlocked_kb=0 memavail_kb=61141432 nvme_temp_c=55 compact_stall_d=0
+rep 0 base: FAILED (server died before ready)
+ABORT: the server died twice before ready (free RAM in 2 MiB blocks: 26 GiB; fix the machine first: 'sudo tools/pancake/os_tune.sh compact'). Partial results below.
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                 no clean runs
+  edit   base                 no clean runs
+  longdec32k base                 no clean runs
