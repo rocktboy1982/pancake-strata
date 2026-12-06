@@ -39,7 +39,8 @@ BIN=$(find "$BLD" -name rdna_rawbuf_parity -type f 2>/dev/null | head -1)
 PARITY=skip
 if [ "$rc" -eq 0 ] && [ -x "$BIN" ] && ! busy; then
   STRATA_RDNA_Q6K=1 "$BIN" > "$OUT/parity.out" 2>&1; prc=$?
-  say "A parity exit=$prc (0 pass, 1 mismatch, 77 skip: no gfx11 device)"
+  case $prc in 0) pw=PASS;; 1) pw="FAIL (mismatch)";; 77) pw="SKIP (no gfx11 device)";; *) pw="ERROR";; esac
+  say "A parity exit=$prc -> $pw"   # (exit codes: 0 pass, 1 mismatch, 77 skip; the old line printed this legend verbatim after every exit code and read like a mismatch)
   tail -3 "$OUT/parity.out" | while read -r l; do say "  $l"; done
   [ "$prc" -eq 0 ] && PARITY=pass || PARITY=fail
 else say "A skipped (build failed, no binary, or the box became busy)"; fi
