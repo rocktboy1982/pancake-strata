@@ -1,0 +1,127 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "long32k"
+ ],
+ "note": "PF27 ORNITH CONFIRM, part A (prep 2026-12-06, owner click 'Confirm (n=3) + KL/task quality gate' after the pf27orn screen, spec 1912, T-row pending). Confirm tier, 3 starts per arm, arms A B B A, --no-early-stop, cases short + long32k. Arms: orn-def (default: the non-resident experts of every 2048-row chunk run on the 16-thread CPU pool), orn-pfg (STRATA_Q36_PF_GROUPED=1), orn-rq-fa (STRATA_Q36_REQUANT_DOWN=1 + the FA stack ATT_GROUPED + FA + FA_HEAVY_FIRST, WITHOUT FA_FAST: pf27fa measured FA_FAST +1.0% / +1.9% = below the 3% kill line, dropped). SCREEN (spec 1912, n=1 start per arm) 32K cold prefill tok/s: def 81.7, rq 704.6, pfg 901.0, rq-fa(with FAST) 1295.4, base-late 82.5; decode inside noise; text of pfg / rq / rq-fa DIFFERENT from default (the weights of REQUANT are exact, Q4_K -> Q5_K qh=0; the changed arithmetic is the GPU int8 / grouped kernels versus the CPU pool, and FP16 flash attention) = quality gates needed (stages pf27klo, pf27tgo). No late-base arm: the confirm tier alternates the arm order, a second default arm would cost ~9 min per start. NO orn-rq arm here (screen: rq 704.6 < pfg 901.0, rq alone is attributed in the KL probe only). 64K is spec 1914 (default arm dropped there: 15 min per 64K read x 3 starts = 45 min). ESTIMATE of the stage (from MEASURED pf27orn rows: def start = load ~2-3 min + short + 32K read 380 s = ~9-10 min; pfg start ~3.5 min; rq-fa ~3.5 min): 3x(9.5 + 3.5 + 3.5) = ~50 min, cap 90 min. Kill / read rules: pfg and rq-fa < 3x default at 32K in any rep = the screen did not hold; short decode of an arm below -5% (95% interval wholly below) = the larger resident set cost (resident N of 256 is read per start: def 130, pfg 116, rq-fa 112 in the screen); a text difference vs default on short is EXPECTED (lossy), the quality gates decide, not this spec.",
+ "proof": {
+  "orn-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts on the native grouped kernels",
+   "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "orn-pfg": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_PF_GROUPED=1: [0-9]+ of [0-9]+ layers have no faster prompt route",
+   "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 21 on our int8 kernels, 20 on MMQ \\(int8\\)",
+   "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "orn-rq-fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ \\(int8\\)",
+   "strata-q36: prompt route census: 0 of 41 layers have no route faster than the grouped kernels \\(n_grouped\\); the prompt path is on",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel \\(FP16-level lossy\\)",
+   "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first",
+   "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict (the runner's proof check prints the counts per arm)",
+  "an arm whose engine log shows a proof line of ANOTHER arm (e.g. REQUANT or PF_GROUPED in the default arm) is contaminated: VOID",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "the engine log must show the build-pf27-102 library version and the 73-row hipBLASLt table line ('prefill gemm: hipBLASLt tuning enabled'); a 'no hipBLASLt tuning table' or version mismatch line makes the arm VOID",
+  "the harness verdict lines are read next to the per-rep rows: judge fast-regime rows only; the confirm tier runs the arms A B B A, so there is no late base arm (drift shows as the order effect between reps)",
+  "the default arm below 40 tok/s at 32K = the box is in a different state than the screen (81.7): read free RAM, kswapd and load before judging (regime floor 40 is passed by the runner)",
+  "each start's engine log line 'hybrid experts: N of 256 per layer in VRAM': write N next to every row"
+ ],
+ "predict": [
+  {
+   "arm": "orn-pfg",
+   "case": "long32k",
+   "lo": 600.0,
+   "hi": 1200.0,
+   "why": "SCREEN 901.0 (n=1, spec 1912); the confirm n=3 mean should sit near it"
+  },
+  {
+   "arm": "orn-rq-fa",
+   "case": "long32k",
+   "lo": 900.0,
+   "hi": 1500.0,
+   "why": "SCREEN 1295.4 WITH FA_FAST (+1-2% only); here without FAST"
+  },
+  {
+   "arm": "orn-def",
+   "case": "long32k",
+   "lo": 65.0,
+   "hi": 100.0,
+   "why": "SCREEN 81.7 / 82.5; older runs 71-74 and 123-168 (box state): 'UNVERIFIED which mix explains 170 vs 73'"
+  }
+ ],
+ "arms": {
+  "orn-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-pfg": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1",
+    "STRATA_Q36_PF_GROUPED": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-rq-fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1",
+    "STRATA_Q36_REQUANT_DOWN": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  }
+ }
+}
