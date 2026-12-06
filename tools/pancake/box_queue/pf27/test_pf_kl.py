@@ -112,3 +112,19 @@ def test_armsets_match_the_specs():
             if name in mapping:
                 sp_env = {k: v for k, v in spec["arms"][mapping[name]]["env"].items() if k.startswith("STRATA_Q36_") and k != "STRATA_Q36_PREFILL_TIMING"}
                 assert sp_env == env, (name, sp_env, env)
+
+
+def test_arms_subset_runs_only_the_named_arms():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = good_log([LINES[k] for k in ("layout", "native", "res", "prompt", "table")])
+        logs = {"def": d, "pfg": good_log([LINES[k] for k in ("layout", "pfg", "int8pfg", "res", "prompt", "table")]), "rq": d}
+        corpus = Path(tmp) / "src"
+        corpus.mkdir()
+        (corpus / "a.py").write_text("x = 1\n" * 4000)
+        a = type("A", (), dict(model="orn", out=str(Path(tmp) / "out"), exe="fake", gguf="g", lens="64", steps=STEPS, expert_vram=0.0, arms="def,pfg"))()
+        pf_kl.run_engine = make_fake(tmp, {"pfg": 0.05}, logs)
+        res = pf_kl.run_probe(a, FakeTok(), [corpus / "a.py"], G, {"PATH": "x"}, say=lambda s: None)
+        assert list(res["lens"]["64"]["arms"]) == ["def", "pfg"] and res["problems"] == []
+        a.arms = "pfg"
+        with pytest.raises(SystemExit):
+            pf_kl.run_probe(a, FakeTok(), [corpus / "a.py"], G, {"PATH": "x"}, say=lambda s: None)

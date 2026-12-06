@@ -18,7 +18,7 @@ RAW NUMBERS ONLY (owner decision 2026-12-05: thresholds unvalidated, no PASS / F
 KL and top-1, the arm's prompt tok/s, the resident expert count N, the proof counts.  An arm whose proof regex counts 0 is INERT (it did not act: its row is NOT a result), an arm
 that shows a proof line of another arm is CONTAMINATED: both exit 7 AFTER every row was written (the data stays).
 
-    python pf_kl.py --model orn|q36 --gguf FILE --corpus DIR --tools-dir DIR --q36kv-dir DIR --out DIR --name NAME [--exe EXE] [--lens 4096,16000] [--steps 64]
+    python pf_kl.py --model orn|q36 --gguf FILE --corpus DIR --tools-dir DIR --q36kv-dir DIR --out DIR --name NAME [--exe EXE] [--lens 4096,16000] [--steps 64] [--arms def,pfg]
                     [--expert-vram GIB]   (default: not passed: the engine sizes the resident set itself, as the harness runs did; N is printed per arm)
 Engine binary: --exe or env Q36KV_EXE.  Env of the run is the caller's with every STRATA_Q36_* removed, then the arm's.
 """
@@ -127,6 +127,12 @@ def run_engine(exe, gguf, ids, force, n, dump, ctx, extra_args, env, log):
 def run_probe(a, tok, files, G, env0, say=print):
     import numpy as np
     arms = ARMSETS[a.model]
+    if getattr(a, "arms", ""):          # --arms def,pfg,...: a subset (the reference 'def' stays first); the one-run comparison stage runs def + the candidates only
+        want = [x for x in a.arms.split(",") if x]
+        unknown = [x for x in want if x not in [y[0] for y in arms]]
+        if unknown or "def" not in want:
+            raise SystemExit(f"--arms {a.arms}: unknown arm(s) {unknown} or no 'def' (the reference); arms of {a.model}: {[y[0] for y in arms]}")
+        arms = [x for x in arms if x[0] in want]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     extra_args = ["--expert-vram", str(a.expert_vram)] if a.expert_vram else []
@@ -214,6 +220,7 @@ def main(argv=None) -> int:
     ap.add_argument("--name", default="pfkl")
     ap.add_argument("--exe", default=os.environ.get("Q36KV_EXE", ""))
     ap.add_argument("--lens", default="4096,16000")
+    ap.add_argument("--arms", default="", help="comma list of arms to run (must include def); default: all arms of the model")
     ap.add_argument("--steps", type=int, default=64)
     ap.add_argument("--expert-vram", type=float, default=0.0, help="GiB; 0 = not passed (engine auto-size)")
     a = ap.parse_args(argv)
