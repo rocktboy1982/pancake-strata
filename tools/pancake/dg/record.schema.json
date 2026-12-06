@@ -1,0 +1,25 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "pancake test record v1: ONE JSON per result, results/dg/<id>.json; the ledger rows and the docs are generated from it (render_ledger.py)",
+ "type": "object",
+ "required": ["schema", "id", "card_id", "started", "finished", "verdict", "why", "rule_text", "provenance", "arms", "cases", "decisions", "baseline", "preflight", "steps", "sources", "minutes"],
+ "properties": {
+  "schema": {"const": "record/1"},
+  "id": {"type": "string"}, "card_id": {"type": "string"}, "started": {"type": "string"}, "finished": {"type": "string"},
+  "verdict": {"enum": ["KEEP", "DROP", "NEEDS-MORE", "PREFLIGHT-FAIL", "CANARY-OK", "CANARY-FAIL", "VOID"]},
+  "why": {"type": "string"}, "rule_text": {"type": "string", "minLength": 20},
+  "provenance": {"type": "object", "required": ["exe_path", "exe_sha1", "preset_path", "preset_sha1", "rocm_root", "hipblaslt_key", "engine_ref", "box", "card_sha1"],
+                 "properties": {"exe_sha1": {"type": ["string", "null"]}, "preset_sha1": {"type": ["string", "null"]}, "rocm_root": {"const": "/opt/rocm/core-10.2"}, "box": {"type": "object"}}},
+  "arms": {"type": "array", "items": {"type": "object", "required": ["name", "role", "env", "args", "request"]}},
+  "cases": {"type": "array", "items": {"type": "object", "required": ["arm", "case", "metric", "n", "pct_vs_base", "lo", "hi", "unit"],
+                                      "properties": {"n": {"type": "integer", "minimum": 1}, "pct_vs_base": {"type": ["number", "null"]}, "lo": {"type": ["number", "null"]}, "hi": {"type": ["number", "null"]}, "value": {"type": ["number", "null"]}}}},
+  "decisions": {"type": "object"},
+  "baseline": {"type": "object", "required": ["mode", "key", "trusted", "reason"], "properties": {"mode": {"enum": ["measured", "stored", "none"]}}},
+  "canary": {"type": ["object", "null"]},
+  "preflight": {"type": "object", "required": ["verdict", "counts", "findings"]},
+  "kill_hits": {"type": "array"},
+  "steps": {"type": "array", "items": {"type": "object", "required": ["step", "rc", "tool"]}},
+  "sources": {"type": "array", "items": {"type": "string"}},
+  "minutes": {"type": "object", "required": ["estimated", "actual"]}
+ }
+}

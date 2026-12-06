@@ -1,0 +1,227 @@
+{
+ "schema": "card/1",
+ "id": "ornith-pf-route",
+ "title": "Ornith Q4_K_M prompt route: STRATA_Q36_PF_GROUPED / STRATA_Q36_REQUANT_DOWN (20 of 41 down tensors have no prompt kernel)",
+ "class": "E0",
+ "model": {
+  "name": "ornith-1.5-35b-a3b",
+  "kind": "q36",
+  "pack": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+  "quant": "Q4_K_M",
+  "on_hdd_ok": true
+ },
+ "engine": {
+  "build": "build-dev27-102",
+  "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+  "ref": "dev-v0227 (box build build-dev27-102; the repo head the card was written against: 9200a5315)",
+  "rocm_root": "/opt/rocm/core-10.2",
+  "hipblaslt_key": "100500",
+  "src_dirs": [
+   "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/engine"
+  ]
+ },
+ "arms": [
+  {
+   "name": "def",
+   "role": "base",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "strata-q36: prompt experts on the native grouped kernels"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long32k": 82.1
+    },
+    "decode_tps": 146.0,
+    "source": "MEASURED: baselines README (c) Ornith default 32K prefill 82.1 (pf27orn 81.7/82.5/83.1); decode short 146.0 (nbq36pf27-orn2 summary, state log 2026-12-06 11:00)"
+   }
+  },
+  {
+   "name": "pfg",
+   "role": "candidate",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PF_GROUPED": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "STRATA_Q36_PF_GROUPED=1: [0-9]+ of [0-9]+ layers have no faster prompt route"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long32k": 585.6
+    },
+    "decode_tps": 141.6,
+    "source": "MEASURED: at 64K (nbq36pf27-orn2: 585.6 tok/s, short decode 141.6); the 32K rate is UNVERIFIED and assumed equal"
+   }
+  },
+  {
+   "name": "rq",
+   "role": "candidate",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_REQUANT_DOWN": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "prompt route census: 0 of 41 layers have no route faster than the grouped kernels"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long32k": 571.0
+    },
+    "decode_tps": 139.1,
+    "source": "MEASURED: at 64K (nbq36pf27-orn2: 571 tok/s, short decode 139.1); the 32K rate is UNVERIFIED and assumed equal"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "short",
+   "metric": "decode_tps",
+   "prompt_tokens": 29,
+   "gen_tokens": 512,
+   "passes": 3
+  },
+  {
+   "name": "long32k",
+   "metric": "prompt_tps",
+   "prompt_tokens": 31407,
+   "gen_tokens": 32,
+   "passes": 1,
+   "regime_floor_tps": 40.0
+  }
+ ],
+ "decision": {
+  "rule": "owner-2026-12-06",
+  "base": "def",
+  "keep_pct": 5,
+  "keep_pct_prefill": 10,
+  "floor_pct": -3,
+  "interval": "lower>0",
+  "starts": 1,
+  "late_base": true,
+  "floor_pct_store": 1.7
+ },
+ "kill": [
+  {
+   "text": "pfg and rq both below 2x def at long32k in two clean pairs: the CPU pool is not the cause (spec 1912 kill)",
+   "case": "long32k"
+  },
+  {
+   "text": "rq short decode below -5% vs def: the bigger down tensors cost more than the prefill gain for decode-heavy use, rq stays optional (spec 1912 kill)",
+   "arm": "rq",
+   "case": "short",
+   "ratio_lt": 0.95,
+   "effect": "optional"
+  },
+  {
+   "text": "def below the regime floor (40 tok/s at 32K, 49% of the measured 82.1): the box is in another state, redo the start once then flag NEEDS-MORE"
+  }
+ ],
+ "quality": {
+  "kind": "one-run-cmp",
+  "tool": "pf_cmp",
+  "spec": "1916-pf27-cmp-ornith",
+  "cached_reference": true,
+  "minutes": 20.0,
+  "minutes_source": "ESTIMATE: one start per arm + 24 repo-history prompts (spec 1916); the Ornith default reference comes from the refcache when exe + preset + set sha match"
+ },
+ "baseline": {
+  "use_store": true,
+  "key_fields": {
+   "exe_sha1": "<from the exe at run time>",
+   "pack": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+   "runtime": "/opt/rocm/core-10.2",
+   "case": "long32k",
+   "arm": "def"
+  },
+  "canary": "canary-v1"
+ },
+ "estimate": {
+  "minutes": 40.0,
+  "basis": "computed by card.py estimate from the arms' expect.* rates + 20 min quality (ESTIMATE); the first start reads the Ornith pack from the HDD (175 s MEASURED on Q6_K_XL)"
+ },
+ "preflight": {
+  "harness_tree": "dev27wt",
+  "env_file": "env-dev27-102.sh",
+  "preset": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+  "reach": [
+   "nb102/rd_run.sh"
+  ],
+  "log_samples": {
+   "def": "q36pf27-orn/orn-def-r0-a0.engine.log",
+   "pfg": "q36pf27-orn/orn-pfg-r0-a0.engine.log",
+   "rq": "q36pf27-orn/orn-rq-r0-a0.engine.log"
+  },
+  "post_check": [
+   {
+    "kind": "file",
+    "path": "results/dg/ornith-pf-route.json",
+    "written_by": "dg/dg2.py"
+   },
+   {
+    "kind": "log_line",
+    "arm": "rq",
+    "regex": "prompt route census: 0 of 41 layers"
+   }
+  ],
+  "storage": {
+   "files": [
+    {
+     "path": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+     "hdd_ok": true
+    },
+    {
+     "path": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+     "hdd_ok": false
+    }
+   ],
+   "nvme_floor_gib": 25
+  },
+  "results": {
+   "labels": [
+    "dg-ornith-pf-route"
+   ],
+   "dir": "results",
+   "move_aside": true
+  },
+  "stage": {
+   "shim": "rd102-failfast",
+   "runner": "nb102/rd_run.sh"
+  },
+  "regime": {
+   "measured_default": {
+    "long32k": 82.1
+   }
+  }
+ },
+ "sources": [
+  "spec 1912-pf27-ornith-route",
+  "spec 1916-pf27-cmp-ornith",
+  "stage nbq36pf27-orn2 (T-2230 era)",
+  "baselines README (c)"
+ ],
+ "notes": "Proof for rq is the route census line (the spec's 'rewritten at load, type 12 -> 13' line never appears in the engine log: preflight_v2 finds it MISSING against the known-good log; MEASURED 2026-12-06 in this package)."
+}

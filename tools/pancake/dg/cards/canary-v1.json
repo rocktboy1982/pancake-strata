@@ -1,0 +1,187 @@
+{
+ "schema": "card/1",
+ "id": "canary-v1",
+ "title": "Daily canary: known-answer prefill on Qwen3.6 default 64K and Ornith default 32K (box drift / harness regression detector)",
+ "class": "E0",
+ "model": {
+  "name": "canary: qwen3.6-35b-a3b + ornith-1.5-35b-a3b (pack per arm in start_args)",
+  "kind": "other",
+  "pack": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+  "on_hdd_ok": true
+ },
+ "engine": {
+  "build": "build-dev27-102",
+  "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+  "ref": "dev-v0227 (box build build-dev27-102)",
+  "rocm_root": "/opt/rocm/core-10.2",
+  "hipblaslt_key": "100500",
+  "src_dirs": [
+   "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/engine"
+  ]
+ },
+ "arms": [
+  {
+   "name": "q36-default-64k",
+   "role": "canary",
+   "cases": [
+    "long64k"
+   ],
+   "tolerance_pct": 1.0,
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "prefill gemm: hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long64k": 641.0
+    },
+    "source": "MEASURED: Qwen3.6 default 64K cold prefill 641.0 (dev27, ft-q36-p1 09:11 / s1q36res 11:10), 640.8 (ft-q36-p1b), 641.4 (pf27); baselines README"
+   }
+  },
+  {
+   "name": "orn-default-32k",
+   "role": "canary",
+   "cases": [
+    "long32k"
+   ],
+   "tolerance_pct": 3.0,
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "strata-q36: prompt experts on the native grouped kernels",
+    "prefill gemm: hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long32k": 82.1
+    },
+    "source": "MEASURED: Ornith default 32K cold prefill 81.7 / 82.5 / 83.1 (pf27orn, 3 starts, spread 1.7%), 82.1 stored entry (baselines README)"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "long64k",
+   "metric": "prompt_tps",
+   "prompt_tokens": 65197,
+   "gen_tokens": 32,
+   "passes": 1,
+   "regime_floor_tps": 400.0
+  },
+  {
+   "name": "long32k",
+   "metric": "prompt_tps",
+   "prompt_tokens": 31407,
+   "gen_tokens": 32,
+   "passes": 1,
+   "regime_floor_tps": 40.0
+  }
+ ],
+ "decision": {
+  "rule": "owner-2026-12-06",
+  "base": "q36-default-64k",
+  "keep_pct": 5,
+  "keep_pct_prefill": 10,
+  "floor_pct": -3,
+  "interval": "lower>0",
+  "starts": 1
+ },
+ "kill": [
+  {
+   "text": "a canary FAIL stops the queue for feature verdicts: fix the box or the harness first, a feature is never blamed on a failed canary day"
+  }
+ ],
+ "quality": {
+  "kind": "none"
+ },
+ "baseline": {
+  "use_store": false,
+  "key_fields": {
+   "runtime": "/opt/rocm/core-10.2",
+   "case": "canary"
+  }
+ },
+ "estimate": {
+  "minutes": 12.0,
+  "basis": "computed: Qwen3.6 64K start ~2.7 min + Ornith 32K start ~7.5 min (MEASURED rates); the Ornith arm reads the pack from the HDD on its first start (ESTIMATE +2.4 min)"
+ },
+ "canary": {
+  "fail_means": "The default arm measured outside its tolerance (Qwen3.6 64K prefill 641.0 +- 1.0%, Ornith 32K prefill 82.1 +- 3.0%) on the same exe + preset. Cause is BOX DRIFT (memory state, clocks, foreign process, ROCm/library change, disk) or a HARNESS REGRESSION (driver patch, shim, patched stage scripts). It is never a feature effect: no feature was loaded.",
+  "action": "STOP feature verdicts. 1) read the engine log of the canary start (hipBLASLt line, load rate, hybrid experts N), free RAM / kswapd / load average; 2) rerun once after memfix; 3) two FAILs in a row: bisect harness (stub tests, driver sha vs the recorded one) vs box (health gate fingerprint); 4) stored baselines stay untrusted until the canary passes again.",
+  "schedule": "daily before the first feature stage of the day, and before any stage that reuses a stored baseline; one canary start per pack serves every card of that pack in the same window"
+ },
+ "preflight": {
+  "harness_tree": "dev27wt",
+  "env_file": "env-dev27-102.sh",
+  "preset": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+  "reach": [
+   "nb102/rd_run.sh"
+  ],
+  "log_samples": {
+   "q36-default-64k": "s1q36res/base-r0-a0.engine.log",
+   "orn-default-32k": "q36pf27-orn/orn-def-r0-a0.engine.log"
+  },
+  "post_check": [
+   {
+    "kind": "file",
+    "path": "results/dg/canary-v1.json",
+    "written_by": "dg/dg2.py"
+   }
+  ],
+  "storage": {
+   "files": [
+    {
+     "path": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+     "hdd_ok": false
+    },
+    {
+     "path": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+     "hdd_ok": true
+    },
+    {
+     "path": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+     "hdd_ok": false
+    }
+   ],
+   "nvme_floor_gib": 25
+  },
+  "results": {
+   "labels": [
+    "dg-canary-v1"
+   ],
+   "dir": "results",
+   "move_aside": true
+  },
+  "stage": {
+   "shim": "rd102-failfast",
+   "runner": "nb102/rd_run.sh"
+  },
+  "regime": {
+   "measured_default": {
+    "long64k": 641.0,
+    "long32k": 82.1
+   }
+  }
+ },
+ "sources": [
+  "baselines README-baselines.txt (stored entries)",
+  "ft-q36-p1 / s1q36res / ft-q36-p1b / pf27orn raw results"
+ ]
+}
