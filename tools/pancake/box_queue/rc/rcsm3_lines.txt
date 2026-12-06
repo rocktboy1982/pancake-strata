@@ -1,0 +1,1 @@
+rcreceipt3|1|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_receipt3.sh
