@@ -56658,6 +56658,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_ATT_GROUPED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 1984,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-07",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1 (storm-ace f74984a171, LEADS.md FK-55): q36 engine prompt attention with the G query heads of a KV head as one GEMM of nt*G columns (k_q_f16_grouped, k_attn_softmax16g, k_att_ungroup_gate in q36_engine.cu). FP16-GEMM-level differences from the per-head path (lossy at FP16 level, not byte-identical); decode unchanged. Old line: long32k prompt +4.8% +-0.4 (T-906). Hunk-ported into the release candidate 2026-12-07 as part of the Qwen3.6 FA stack (with STRATA_Q36_FA); needs the rc box parity and no-regression run.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_Q36_BLAS_F32",
    "backends": [
     "cuda-hip"
@@ -56827,6 +56860,105 @@
    "status": "research",
    "owner": "qwen35",
    "note": "[auto] not documented for users; code default not readable from the call",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_FA",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2333,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-02",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-07",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1, needs STRATA_Q36_ATT_GROUPED=1 (storm-ace e4fc07ee57 / 161309c707, LEADS.md FK-55): q36 engine WMMA flash prompt attention (k_attn_fa_wmma; gfx1100-1103 / 1150 / 1151 device code only, k_fa_supported probes the card, other builds keep the GEMM path); prints a proof line. FP16-level LOSSY (needs the quality gate). Old line: long32k prompt +13.7% +-1.1 (T-906); on the new line with ATT_GROUPED + HEAVY_FIRST: +27% at 32K, +64..75% at 64K (n=1 screens, three binaries agree). Hunk-ported into the release candidate 2026-12-07.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_FA_FAST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 1992,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-05",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-07",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1, with STRATA_Q36_FA acting (prefill-speed program 2026-12-05, LEADS.md AI3), EXACT (E0): the flash prompt attention runs k_attn_fa2_wmma, V written to its transposed LDS tile two cells per 32-bit write and the 128 multiplies o *= alpha skipped on tiles where every row's alpha is exactly 1.0f (a multiply by exactly 1.0f is the identity), so the output equals STRATA_Q36_FA's bit for bit. Measured on top of the FA stack: +1.0% (32K) / +1.9% (64K), text identical (T-2202). The lossy lazy-max variant (STRATA_Q36_FA_LAZY) is NOT in this tree. Hunk-ported into the release candidate 2026-12-07 (kernel without the lazy parameter).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_FA_HEAVY_FIRST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 1990,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-05",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-07",
+   "status": "opt-in",
+   "owner": "qwen35/q36_engine",
+   "note": "off unless 1, needs STRATA_Q36_FA=1 acting (LEADS.md Part L L8): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, EXACT (a bijection of the blocks, causal_order_test). Measured with the FA stack: +27% at 32K, +64..75% at 64K (n=1 screens). Hunk-ported into the release candidate 2026-12-07.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -57351,6 +57483,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_PF_GROUPED",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2378,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "README.md:110"
+   ],
+   "first_commit": "",
+   "first_date": "2026-12-04",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-07",
+   "status": "opt-in",
+   "owner": "qwen35",
+   "note": "off unless 1 (LEADS.md Part AF AF26): strata-q36 keeps the prompt path (the streamed hybrid prompt chunks, the CPU-batch limit of --hybrid-rows) when some layers have no faster prompt route (a Q4_K down tensor, as in 20 of 41 layers of Ornith-1.5-35B Q4_K_M): those layers' prompt chunks run on the native grouped kernels, the rest on their int8 kernels, instead of every layer's chunks going to the grouped kernels with every batch on the CPU pool. Exact (same kernels as the old path per layer). Ornith 32K prefill 81.7 -> 901.0 tok/s (n=1 screen); Qwen3.6 engine only. Hunk-ported into the release candidate 2026-12-07. [engine/include/strata/kernels/q36_prompt_route.hpp, engine/src/qwen35/q36_engine.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_Q36_PLACE_DEBUG",
    "backends": [
     "cuda-hip"
@@ -57416,6 +57583,47 @@
    "status": "opt-in",
    "owner": "qwen35",
    "note": "[reviewed] Documented tunable of read-time windows for Qwen3.6. [phaseA-tests/split145/v1/docs/QWEN36.md:61]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q36_REQUANT_DOWN",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 1812,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/qwen35/q36_engine.cu",
+     "line": 2451,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "README.md:287"
+   ],
+   "first_commit": "",
+   "first_date": "2026-12-01",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-07",
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "off unless 1 (LEADS.md Part X X23, ILG2021 3f2818332f): strata-q36 rewrites the routed down experts at load, IQ4_XS -> IQ4_NL (the block scale rounded to fp16: LOSSY, tiny) and Q4_K -> Q5_K (exact), when the native kernels take the new pair, so a layer gets a fast prompt route; prints a startup line and a route census. With the FA stack Ornith prefill reached 1295 tok/s (n=1 screen). Qwen3.6 engine only. Hunk-ported into the release candidate 2026-12-07. [engine/include/strata/kernels/q36_requant.hpp, engine/src/qwen35/q36_engine.cu]",
    "retire_after": "",
    "retired_in": ""
   },
