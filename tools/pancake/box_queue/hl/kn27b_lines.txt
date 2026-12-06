@@ -1,0 +1,2 @@
+nbmake-kn27-102b|10|sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/nb_make_x.sh kn27 && sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/bq27_prep.sh kn27
+kn27rb2|10|sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/kn27_rawbuf_102b.sh

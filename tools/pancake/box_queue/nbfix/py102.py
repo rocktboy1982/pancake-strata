@@ -19,6 +19,14 @@ if os.path.basename(sc) == "quality_gate.py":
         "        c['lib_dirs'] = [d.replace('/opt/rocm/core-10.0', '/opt/rocm/core-10.2') for d in c['lib_dirs']]",
         "        _j.dump(c, open(p, 'w'), indent=1)",
         "        sys.stderr.write('py102: lib_dirs fixed ' + p + chr(10))",
+        "    if isinstance(c, dict):",
+        "        e = c.get('env') or {}",
+        "        t = e.get('STRATA_HIPBLASLT_TUNING')",
+        "        if t and '100401' in t:",
+        "            e['STRATA_HIPBLASLT_TUNING'] = '/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt'",
+        "            c['env'] = e",
+        "            _j.dump(c, open(p, 'w'), indent=1)",
+        "            sys.stderr.write('py102: tuning table of ' + p + ' -> 100500 (10.2)' + chr(10))",
         "",
     ])
     src = src.replace("/opt/rocm/core-10.0/lib", "/opt/rocm/core-10.2/lib")

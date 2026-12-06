@@ -1,0 +1,7 @@
+# rocBLAS solution sweep subset (T=8192 only; each rocBLAS solution is timed, there can be hundreds)
+bf16 8192 10240 2560 10240
+bf16 8192 320 10240 320
+bf16 8192 10240 320 10240
+bf16 8192 2560 2560 2560
+f16 8192 10240 2560 10240
+f16 8192 2560 6144 2560

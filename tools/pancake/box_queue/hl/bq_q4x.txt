@@ -1,0 +1,4 @@
+q4xmk|10|sh /home/dan/clone-of-d/pancake-box/leads-test/q4h27/q4h_run.sh q4xmk
+nbmake-q4x-102|1|sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/bq27_q4x_gate.sh && sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/bq27_prep.sh q4x
+q4xnan|10|RD_WATCH_DRY=1 RD_STAGE=q4xnan RD_LABEL=q4xnan sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-q4x-102 sh /home/dan/clone-of-d/pancake-box/leads-test/q4h27/q4h_run.sh q4xnan
+q4xple|10|RD_WATCH_DRY=1 RD_STAGE=q4xple RD_LABEL=q4xple sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-q4x-102 sh /home/dan/clone-of-d/pancake-box/leads-test/q4h27/q4h_run.sh q4xple

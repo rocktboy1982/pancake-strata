@@ -1,0 +1,9 @@
+# name|quiet_min|command  GROUP 1 = T1 core (hipBLASLt program, PC session 2026-12-03, NOT RUN).  D=/home/dan/clone-of-d/pancake-box/leads-test.
+# Copy FIRST to $D/hl/: 1170-hl-t1-table-vs-heuristic-vs-fallback.json 1171-hl-t11-first-call-warm.json hl-gate-spec.json hl_h2h.cpp hl_cases_thin.txt hl_cases_rb.txt hl_probe.sh hl102_make.sh hl_report.sh hl_h2h.sh qg_hl.sh hl_stage_lines.txt hl_stage_lines_g2.txt hl_queue.py
+# Owner order 2026-12-03: priority 0 right after iq3async2 and before inkbuild.  Estimates (NOT measured): hlprobe 1 min; hlnames100/102 about 2 min each (compile + dump); hl102make 20-45 min (skipped when build-d24-102 exists); hlscreen 40-55 min; hlreport < 1 min.  Group 1 total 65-110 min.
+hlprobe|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl_probe.sh
+hlnames100|1|H2H_ROCM=/opt/rocm/core-10.0 H2H_MODE=names H2H_PFG=0 sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl_h2h.sh
+hlnames102|1|H2H_ROCM=/opt/rocm/core-10.2 H2H_MODE=names H2H_PFG=0 sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl_h2h.sh
+hl102make|30|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl102_make.sh
+hlscreen|1|[ "$(cat /home/dan/clone-of-d/pancake-box/leads-test/results/hlprobe.rc 2>/dev/null)" = 0 ] && cp /home/dan/clone-of-d/pancake-box/leads-test/hl/1170-hl-t1-table-vs-heuristic-vs-fallback.json /home/dan/clone-of-d/pancake-box/leads-test/p24wt/bench/specs/ && . /home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp hlscreen 1170-hl-t1-table-vs-heuristic-vs-fallback 1000; rc=$?; echo "ROCM_ROOT 10.2 proof lines (expect >= 6): $(grep -c 'ROCM_ROOT /opt/rocm/core-10.2' /home/dan/clone-of-d/pancake-box/leads-test/results/hlscreen.stdout)" >> /home/dan/clone-of-d/pancake-box/leads-test/results/hlscreen.stdout; [ $rc -eq 0 ]
+hlreport|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl_report.sh
