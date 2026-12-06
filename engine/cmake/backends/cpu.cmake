@@ -252,6 +252,10 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
   add_executable(causal_order_test src/kernels/cpu/causal_order_test.cpp)
   target_include_directories(causal_order_test PRIVATE include)
   add_test(NAME causal_order_test COMMAND causal_order_test)
+  # prefill-speed program 2026-12-05: the online-softmax rules of k_attn_fa2_wmma (STRATA_Q36_FA_FAST skip-rescale bit-identity, STRATA_Q36_FA_LAZY
+  # bound and error, the two-cell V packing), a CPU replay, no GPU
+  add_executable(q36_fa_lazy_test src/kernels/cpu/q36_fa_lazy_test.cpp)
+  add_test(NAME q36_fa_lazy_test COMMAND q36_fa_lazy_test)
   # LEADS.md Part S S5: routing rule, shared index math and the CPU reference of the chunk-32 gfx11 GDN scan (STRATA_GDN_WMMA_PREFILL; no GPU)
   add_executable(gdn_wmma_ck_test src/prefill/gdn_wmma_ck_test.cpp)
   target_include_directories(gdn_wmma_ck_test PRIVATE include)

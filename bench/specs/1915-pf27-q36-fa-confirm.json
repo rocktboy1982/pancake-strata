@@ -1,0 +1,85 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "PF27 QWEN3.6 FA-STACK CONFIRM (prep 2026-12-06, coordinator order after pf27tim / pf27fa). Confirm tier, 3 starts per arm, A B B A, --no-early-stop, cases short + long32k + long64k. Arms: q36-def (default) and q36-fa (STRATA_Q36_ATT_GROUPED + STRATA_Q36_FA + STRATA_Q36_FA_HEAVY_FIRST; NO FA_FAST / FA_LAZY: pf27fa measured FA_FAST +1.0% / +1.9%, FA_LAZY8 +0.5 / +0.9% = below the 3% kill line). SCREEN (pf27tim, spec 1911, n=1): cold prefill tok/s default(tim) 32K 1035.9, 64K 641.3; tim-fa 1312.1 (+26.7%), 1049.7 (+63.7%); late base repeats +0.1 / +0.0%. Earlier: T-2146 fa +56.2% at 64K (build-d24, n=1, no proof line). PREFILL_TIMING is OFF here on purpose (the shipping configuration: the gain is a few tens of percent, so any event overhead must not sit in either arm; the screen had it ON in both). FA is FP16-level lossy: the quality set is pf27klq (teacher-forced KL / top-1 at 4096 and 16000 tokens, raw numbers) + pf27tgq (task gate, history set). ESTIMATE: per start load ~1-2 min + short + 32K (~30 s) + 64K (~65-100 s) = ~5 min; 6 starts = ~30 min, cap 60 min.",
+ "proof": {
+  "q36-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "q36-fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel \\(FP16-level lossy\\)",
+   "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict (the runner's proof check prints the counts per arm)",
+  "an arm whose engine log shows a proof line of ANOTHER arm (e.g. REQUANT or PF_GROUPED in the default arm) is contaminated: VOID",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "the engine log must show the build-pf27-102 library version and the 73-row hipBLASLt table line ('prefill gemm: hipBLASLt tuning enabled'); a 'no hipBLASLt tuning table' or version mismatch line makes the arm VOID",
+  "the harness verdict lines are read next to the per-rep rows: judge fast-regime rows only; the confirm tier runs the arms A B B A, so there is no late base arm (drift shows as the order effect between reps)",
+  "cold 64K prefill below 400 tok/s for the default arm (runner regime floor 400; screen 641) = slow box state: the regime canary redoes the start"
+ ],
+ "predict": [
+  {
+   "arm": "q36-fa",
+   "case": "long64k",
+   "lo": 900.0,
+   "hi": 1200.0,
+   "why": "SCREEN 1049.7 (n=1, pf27tim); T-2146 1186 on another build"
+  },
+  {
+   "arm": "q36-fa",
+   "case": "long32k",
+   "lo": 1200.0,
+   "hi": 1450.0,
+   "why": "SCREEN 1312.1 (n=1)"
+  }
+ ],
+ "arms": {
+  "q36-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q36-fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (793)
+## Switches you can turn on (796)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -638,7 +638,9 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_Q36_CKPT_N` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_EXPERTS_USED` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_FA` | on / off | NVIDIA and AMD | - |
+| `STRATA_Q36_FA_FAST` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_FA_HEAVY_FIRST` | on / off | NVIDIA and AMD | - |
+| `STRATA_Q36_FA_LAZY` | number | NVIDIA and AMD | - |
 | `STRATA_Q36_FIXED_SLOTS` | on / off | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
 | `STRATA_Q36_FUSED_W11` | on / off | AMD | - |
 | `STRATA_Q36_MTP_SAMPLED` | on / off | NVIDIA and AMD | - |
@@ -647,6 +649,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_Q36_PEER_SWAP_MIB` | number | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAP_QUIET` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PF_GROUPED` | on / off | NVIDIA and AMD | [LEADS.md](../LEADS.md) |
+| `STRATA_Q36_PREFILL_TIMING` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PROMPT_SWAPS` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_READ_WINDOWS` | number | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
 | `STRATA_Q36_REQUANT_DOWN` | on / off | NVIDIA and AMD | [README.md](../README.md) |

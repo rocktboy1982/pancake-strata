@@ -1,0 +1,152 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "long32k"
+ ],
+ "note": "PF27 ORNITH PROMPT ROUTE (prep 2026-12-05, NOT RUN; replaces the stopped 1470 screen, T-2145). Ornith-1.5-35B Q4_K_M, q36 engine, build-pf27-102. MEASURED facts: down tensor Q4_K (type 12) in 20 of 41 layers has no prompt kernel, so the engine logs 'prompt experts on the native grouped kernels', the streamed prompt path is OFF and every 2048-row chunk runs the non-resident experts on the 16-thread CPU pool: 64K prefill 167.8 tok/s with 130 of 256 experts resident (tfa-ornq4 engine log, 12-04 17:20), 72-74 tok/s with 130 resident on build-q36pf (T-2145) and 71.2 tok/s at 32K with only 54 of 256 resident (kvw-g-orn-l engine log, dev27 line): the rate follows the CPU share of the expert rows, not a kernel. Arms: orn-def = default (timing on: proves where the time goes; must read about the same as the 12-05 runs), orn-rq = STRATA_Q36_REQUANT_DOWN=1 (X23: Q4_K down -> Q5_K at load, EXACT, +22% bytes of those 20 down tensors, turns the whole model onto int8 prompt kernels so the streamed GPU path is on), orn-pfg = STRATA_Q36_PF_GROUPED=1 (those 20 layers on the grouped kernels inside the streamed path, E0), orn-rq-fa = orn-rq + the FA stack with FAST (the attention lever on top, lossy FP16 level). Cases: short (decode with MTP: REQUANT_DOWN makes the down tensors bigger so fewer experts stay resident, decode can slow) and long32k (prefill; 32K, not 64K, so the default arm costs about 7-8 min and not 15). RUN WITH THE REGIME FLOOR LOWERED (the stage must pass a floor of 40 tok/s for the default arm; the harness default 100 stopped T-2145). ESTIMATE of the prompt rate if the route is fixed: the streamed path of Qwen3.6 UD-Q4_K_XL read 1249 tok/s at 32K (build-p24, T-2131) and 1.8-2.2K tok/s at 32K on the 10.2 builds (owner figure, UNVERIFIED here), so 600-2000 tok/s for orn-rq / orn-pfg (a 10x-25x gain over about 70-170) - a model, not a measurement; the number the streaming PCIe cost alone allows is about 0.5 s per chunk (ESTIMATE: 71% of 18.66 GiB / 40 layers at about 25 GB/s) = about 4000 tok/s ceiling. Kill: orn-rq and orn-pfg both < 2x orn-def at 32K in two clean pairs = the CPU pool is not the cause (read the timing line); orn-rq short decode < -5% vs orn-def = the bigger down tensors cost more than the prefill gain for decode-heavy use (OPTIONAL then, not default).",
+ "proof": {
+  "orn-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts on the native grouped kernels",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks"
+  ],
+  "orn-rq": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_REQUANT_DOWN=1: the routed down experts are rewritten at load, type 12 -> 13",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks"
+  ],
+  "orn-pfg": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_PF_GROUPED=1: [0-9]+ of [0-9]+ layers have no faster prompt route",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks"
+  ],
+  "orn-rq-fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_REQUANT_DOWN=1: the routed down experts are rewritten at load, type 12 -> 13",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "k_attn_fa2_wmma: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY",
+   "strata-q36: prefill timing \\(STRATA_Q36_PREFILL_TIMING=1\\): [0-9]+ tokens in [0-9]+ chunks"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict",
+  "the engine log must show the build-pf27-102 library version and the 73-row hipBLASLt table line ('prefill gemm: hipBLASLt tuning enabled'); a 'no hipBLASLt tuning table' or version mismatch line makes the arm VOID",
+  "the default arm below 40 tok/s at 32K = the box is in a different state than T-2145 / kvw-g-orn-l: read free RAM, kswapd and the load average before judging",
+  "the model reads from the HDD (Ornith): the first start is a cold load of about 3 min (MEASURED 175-180 s on Q6_K_XL, tfa-q36q6); a later start is warm unless the page cache was dropped",
+  "each arm reads the engine log line 'hybrid experts: N of 256 per layer in VRAM': write N next to every row (the CPU share of the default arm follows it)"
+ ],
+ "predict": [
+  {
+   "arm": "orn-rq",
+   "case": "long32k",
+   "lo": 100.0,
+   "hi": 2500.0,
+   "why": "ESTIMATE (model above), wide on purpose: unmeasured, no Ornith run ever used the streamed path"
+  },
+  {
+   "arm": "orn-pfg",
+   "case": "long32k",
+   "lo": 100.0,
+   "hi": 2500.0,
+   "why": "ESTIMATE as orn-rq; the grouped kernels are slower than the int8 ones on the 20 layers, so the lower half of the range is likelier"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-rq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1",
+    "STRATA_Q36_REQUANT_DOWN": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-pfg": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1",
+    "STRATA_Q36_PF_GROUPED": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-rq-fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1",
+    "STRATA_Q36_FA_FAST": "1",
+    "STRATA_Q36_REQUANT_DOWN": "1",
+    "STRATA_Q36_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  }
+ }
+}

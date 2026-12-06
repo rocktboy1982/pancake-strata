@@ -1,0 +1,158 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long32k",
+  "long64k"
+ ],
+ "note": "PF27 SCREEN + PARITY (prep 2026-12-05, NOT RUN; MOD_PLAN prefill-speed program, LEADS.md AF27). Binary: build-pf27-102 = branch port/v0227-prefill (dev-v0227 + STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY / STRATA_Q36_PREFILL_TIMING), ROCm 10.2, 73-row hipBLASLt table. Arms: fa = ATT_GROUPED + FA + FA_HEAVY_FIRST (the T-2146 arm, now with its own proof line); fa-fast = fa + STRATA_Q36_FA_FAST=1 (k_attn_fa2_wmma: V packed two cells per LDS write, rescale skipped when every alpha is exactly 1.0f; claimed E0: its short and edit text must be IDENTICAL to fa, and q36_fa_lazy_test replays the rule); fa-lazy8 = fa + STRATA_Q36_FA_LAZY=8 (E1: lazy online-softmax rescale, LEADS.md Part L L4; text may differ, needs the token-forcing gate before any default); fa-late repeats fa for drift. ORDER: parity first (short, edit identical fa vs fa-fast; any difference = BUG in the kernel, stop and do not screen speed), then speed from long32k / long64k prompt tok/s. T-2146 MEASURED fa +56.2% at 64K on build-d24 (n=1, arm unproven: no proof line existed); ESTIMATE of the extra gain of FAST / LAZY over fa: 0-15% of the attention time (attention is about 70-80% of a 64K prefill by a two-point fit of T-2131, ESTIMATE), so 0-12% of the 64K prompt rate; a single pair is a lead, not a result. Kill: fa-fast text differs from fa (bug); fa-fast long64k <= +1% over fa in two clean pairs (nothing to gain); fa-lazy8 not >= +3% over fa-fast (not worth an E1 switch).",
+ "proof": {
+  "fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
+  ],
+  "fa-fast": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "k_attn_fa2_wmma: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY",
+   "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
+  ],
+  "fa-lazy8": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "k_attn_fa2_wmma: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY",
+   "strata-q36: STRATA_Q36_FA_LAZY=8: LOSSY \\(E1\\)",
+   "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
+  ],
+  "fa-late": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict",
+  "the engine log must show the build-pf27-102 library version and the 73-row hipBLASLt table line ('prefill gemm: hipBLASLt tuning enabled'); a 'no hipBLASLt tuning table' or version mismatch line makes the arm VOID",
+  "fa-fast shows a different short or edit text than fa: stop the spec, the E0 claim failed (report the first differing token)"
+ ],
+ "predict": [
+  {
+   "arm": "fa-fast",
+   "case": "long64k",
+   "lo": -1.0,
+   "hi": 12.0,
+   "why": "ESTIMATE (ledger T-2146 fa +56% n=1 UNPROVEN; FAST removes 128 FMULs and half the V LDS writes per 16-cell tile): 0-12% over fa, not measured"
+  },
+  {
+   "arm": "fa-lazy8",
+   "case": "long64k",
+   "lo": -1.0,
+   "hi": 15.0,
+   "why": "ESTIMATE: FAST plus most max moves gone (host model: 882 vs 1773 moves in 300 random rows); the gain is bounded by the rescale share of a tile"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "fa-fast": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1",
+    "STRATA_Q36_FA_FAST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "fa-lazy8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1",
+    "STRATA_Q36_FA_LAZY": "8"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "fa-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}
