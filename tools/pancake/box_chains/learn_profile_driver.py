@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent.parent
 sys.path.insert(0, str(HERE.parent))
+import rocm_root  # noqa: E402   (the one ROCm-root rule, tools/pancake/rocm_root.py)
 sys.path.insert(0, str(REPO / "terminal" / "tools"))
 
 INSTRUCTIONS = [
@@ -121,7 +122,7 @@ def main():
     ap.add_argument("--preset", default=str(REPO / "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json"))
     ap.add_argument("--exe", required=True, help="the engine binary (the build of branch port/v0223-prefill)")
     ap.add_argument("--out", required=True, help="where the learned profile is written (spec 617: .../leads-test/profiles/learned-edit.bin)")
-    ap.add_argument("--rocm", default=os.environ.get("ROCM", "/opt/rocm/core-10.0"))
+    ap.add_argument("--rocm", default=os.environ.get("ROCM") or rocm_root.resolve())
     ap.add_argument("--edit-turns", type=int, default=24)
     ap.add_argument("--edit-tokens", type=int, default=2000)
     ap.add_argument("--dry-run", action="store_true", help="print the command line and the prompt sizes, start nothing (needs the model files only for the tokenizer)")

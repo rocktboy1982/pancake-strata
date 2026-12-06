@@ -1,5 +1,5 @@
 #!/bin/sh
-# pancake-strata on upstream v0.2.24: serve Qwen3.8-Flash-Next IQ2_XS on the HIP build (RX 7900 XT, gfx1100, ROCm core-10.0).
+# pancake-strata on upstream v0.2.24: serve Qwen3.8-Flash-Next IQ2_XS on the HIP build (RX 7900 XT, gfx1100, ROCm (resolved root)).
 #   ./run-pancake-v0224.sh [stock|pancake-exact|pancake|iq3|iq3-ecap] [-n]
 #   pancake-exact (default)  configs/pancake/flashnext-iq2_xs-v0224-pancake-exact-hip.json: stock plus the exact tier settings (SWAPS_AUTO,
 #                   PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32); output equals stock.
@@ -49,7 +49,8 @@ fi
 PY=${PY:-python3}
 CFG="$REPO/pancake-v0224-$VARIANT.json"
 sed -e "s#<STRATA_DATA>#$DATA#g" -e "s#<REPO>#$REPO#g" "$PRESET" > "$CFG" || exit 1
-export LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+. ./tools/pancake/rocm_root.sh   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+export LD_LIBRARY_PATH=$STRATA_ROCM_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export STRATA_TUNED_FLAGS=0   # the preset is the whole measured configuration: the server adds no per-hardware tuned flags
 case "$VARIANT" in iq3|iq3-ecap)
   export CAP=${CAP:-58G}                      # the scope memory cap of the arena arm (capped.sh's default is 54G)

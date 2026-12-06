@@ -134,6 +134,7 @@ try:   # MOD_PLAN B4: the engine's per-request telemetry line (STRATA_TELEMETRY=
     import telemetry_parse
 except ImportError:   # pragma: no cover - abtest copied alone to a box
     telemetry_parse = None
+import rocm_root as _rocm_root   # the one ROCm-root rule (STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y); a hard import: a runner without it must not guess a root
 
 ROOT = Path(__file__).resolve().parents[2]
 # The frozen prompt sources (bench/corpus/): a byte copy, from port/rdna3-decode (7ad031c57, 2026-11-27), of the files the
@@ -1246,15 +1247,13 @@ def diag_load(log_out, cfg_path, log_size, say=print, now=time.time):
             pass
 
 
-ROCM_ROOT_DEFAULT = "/opt/rocm/core-10.0"
+ROCM_ROOT_DEFAULT = "/opt/rocm"   # the base only: the root is STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y (rocm_root.py)
 
 
 def rocm_root_dir(environ=None):
-    """The ROCm tree the engine runs against: STRATA_ROCM_ROOT (for the ROCm 10.2 build-vs-build screens, LEADS.md Part T T1; the
-    box keeps /opt/rocm/core-10.0 and /opt/rocm/core-10.2 side by side), else core-10.0.  A trailing slash is dropped; empty = unset."""
-    e = os.environ if environ is None else environ
-    v = (e.get("STRATA_ROCM_ROOT") or "").strip().rstrip("/")
-    return v or ROCM_ROOT_DEFAULT
+    """The ROCm tree the engine runs against: STRATA_ROCM_ROOT, else the highest installed /opt/rocm/core-X.Y, else /opt/rocm (one rule for every
+    runner: tools/pancake/rocm_root.py; ROCm 10.0 is gone from the box and no path is hard-coded any more).  A trailing slash is dropped; empty = unset."""
+    return _rocm_root.resolve(environ)
 
 
 def rocm_lib_dirs_for(lib_dirs, root):
@@ -1267,7 +1266,7 @@ def rocm_lib_dirs_for(lib_dirs, root):
 
 def rocm_root_for_config(cfg_path, environ=None):
     """The ROCm root of one arm: the arm's own env key (a spec arm {"env": {"STRATA_ROCM_ROOT": "/opt/rocm/core-10.2"}} makes a 10.2 arm
-    beside 10.0 arms in one run), else the process environment, else core-10.0."""
+    beside 10.0 arms in one run), else the process environment, else the highest installed core-X.Y."""
     try:
         v = ((json.loads(Path(cfg_path).read_text()).get("env") or {}).get("STRATA_ROCM_ROOT") or "").strip().rstrip("/")
         if v:
@@ -1279,9 +1278,8 @@ def rocm_root_for_config(cfg_path, environ=None):
 
 def apply_rocm_root_to_config(cfg_path, root):
     """The server puts the preset's lib_dirs first on the library path (terminal/serve/server.py), so with STRATA_ROCM_ROOT set the
-    arm's work-dir config gets the same root.  Nothing is written when the root is the default or the lib_dirs already say it."""
-    if root == ROCM_ROOT_DEFAULT:
-        return False
+    arm's work-dir config gets the same root.  Nothing is written when the lib_dirs already say it (a preset with no lib_dirs stays without: the harness
+    sets LD_LIBRARY_PATH itself)."""
     try:
         cfg = json.loads(Path(cfg_path).read_text())
         new = rocm_lib_dirs_for(cfg.get("lib_dirs"), root)
@@ -1432,9 +1430,14 @@ def start_server(cfg_path, log_out, port, ready_wait=None):
     defaults to ABTEST_READY_MAX_S (900 s); past it the start is abandoned (it used to carry on into a first request that crashed on HTTP 503)."""
     if ready_wait is None:
         ready_wait = ready_max_s()
-    rocm_root = rocm_root_for_config(cfg_path)   # STRATA_ROCM_ROOT of the arm's env, else of this process (unset: /opt/rocm/core-10.0, as before)
+    rocm_root = rocm_root_for_config(cfg_path)   # STRATA_ROCM_ROOT of the arm's env, else of this process (unset: the highest installed core-X.Y)
+    bad = _rocm_root.check(rocm_root)
+    if bad:   # fail loudly, before any engine start: no arm may run on a library path that does not exist
+        print(bad, flush=True)
+        return None, bad
     env = dict(os.environ, LD_LIBRARY_PATH=rocm_root + "/lib", HIP_VISIBLE_DEVICES="0")
-    apply_rocm_root_to_config(cfg_path, rocm_root)
+    if not apply_rocm_root_to_config(cfg_path, rocm_root):   # one proof line per engine start (apply prints its own when it rewrote lib_dirs): the root the engine really runs on
+        print(f"ROCM_ROOT {rocm_root} (LD_LIBRARY_PATH {rocm_root}/lib; no lib_dirs to rewrite in the arm config)", flush=True)
     env.setdefault("STRATA_TUNED_FLAGS", "0")   # an arm is exactly its config: the server adds no per-hardware tuned flags (strata_control/tuned_flags.py)
     preread_for_config(cfg_path, once=True)   # T-1006: a no-op when the caller did it already, or ABTEST_PREREAD is off
     try:

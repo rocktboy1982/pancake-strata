@@ -3,7 +3,8 @@
 # flag, no engine, no GPU use; every candidate name is UNVERIFIED for LLVM 24 and this script is how they get verified.)  Compiles an empty device kernel for
 # gfx1100 once per candidate and prints ACCEPT / REJECT / WARN (accepted with a diagnostic such as "unused argument" or "unknown"), plus the compiler version.
 # Writes only into $HF_OUT (default a mktemp dir under /mnt/pancake/hipflags).  More candidates: HF_CANDIDATES="flag1|tok flag2" (one group per word, | joins tokens).
-ROCM=${ROCM:-/opt/rocm/core-10.0}; CXX=${CXX:-$ROCM/lib/llvm/bin/clang++}; HF_ROOT=${HF_ROOT:-/mnt/pancake/hipflags}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}; CXX=${CXX:-$ROCM/lib/llvm/bin/clang++}; HF_ROOT=${HF_ROOT:-/mnt/pancake/hipflags}
 [ -x "$CXX" ] || { echo "ERROR no compiler at $CXX"; exit 2; }
 mkdir -p "$HF_ROOT" 2>/dev/null
 OUT=${HF_OUT:-$(mktemp -d "$HF_ROOT/probe.XXXXXX")} || { echo "ERROR no scratch dir"; exit 2; }

@@ -37,10 +37,11 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+import rocm_root  # noqa: E402   (the one ROCm-root rule, tools/pancake/rocm_root.py)
 
 GEN = {2.5: 1, 5.0: 2, 8.0: 3, 16.0: 4, 32.0: 5, 64.0: 6}
 LANE_GBS = {1: 0.25, 2: 0.5, 3: 0.985, 4: 1.969, 5: 3.938, 6: 7.563}   # GB/s per lane after encoding, one direction
-ROCM_BIN = os.environ.get("ROCM", "/opt/rocm/core-10.0") + "/bin"
+ROCM_BIN = (os.environ.get("ROCM") or rocm_root.resolve()) + "/bin"
 SMI_KEYS = re.compile(r"pcie|link|speed|width|power|cap|clock|clk|sclk|mclk|gfx|energy|perf|profile", re.I)
 
 

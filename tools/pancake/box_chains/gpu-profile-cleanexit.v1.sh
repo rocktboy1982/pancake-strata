@@ -4,7 +4,7 @@
 # protocol of terminal/tools/force_check.py) under rocprofv3, gets one cold ~64K prompt and one cold ~32K prompt + 128 decode tokens, then QUIT: it exits by
 # itself and rocprofv3 writes its files.  analyze_kernel_trace.py then prints, per phase (prefill64k, prefill32k, decode32k), the top 20 kernels by total time
 # (share, launches, mean us), the GPU busy time and the gaps.
-# Parameters (environment): LT (default /home/dan/clone-of-d/pancake-box/leads-test), EXE (default $LT/build-prefill/strata), ROCM (default /opt/rocm/core-10.0),
+# Parameters (environment): LT (default /home/dan/clone-of-d/pancake-box/leads-test), EXE (default $LT/build-prefill/strata), ROCM (default the resolved ROCm root),
 #   OUT (default $LT/profile/<date-time>), PY (the harness python, else python3), PMC (default empty; "1" = a second pass with counters, below), PMC_LIST
 #   (default "SQ_WAVES SQ_BUSY_CYCLES GRBM_GUI_ACTIVE"), BOX_PRESET (default the stock v0.2.23 preset of the worktree).
 # Pass 1 (always): `rocprofv3 --kernel-trace --stats --output-format csv -d $OUT/p1 -o prof -- $PY profile_driver.py ...`.  Kernel trace adds a little per dispatch: the
@@ -16,7 +16,8 @@
 # Ends with GPU_PROFILE_DONE (or ERROR ...).   Run:   sh ./gpu-profile-cleanexit.v1.sh
 LT=${LT:-/home/dan/clone-of-d/pancake-box/leads-test}
 EXE=${EXE:-$LT/build-prefill/strata}
-ROCM=${ROCM:-/opt/rocm/core-10.0}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}
 OUT=${OUT:-$LT/profile/$(date +%Y%m%d-%H%M%S)}
 PY=${PY:-/home/dan/clone-of-d/Strata-win/.venv/bin/python}
 [ -x "$PY" ] || PY=python3

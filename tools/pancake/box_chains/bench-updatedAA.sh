@@ -38,7 +38,8 @@
 # before it is then WINBENCHUS_ABORTED).  Results: /home/dan/auto-runs/winbenchus/ (abtest jsonl + stdout per spec, diag verdicts).
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/bench-updatedAA.log; O=/home/dan/auto-runs/winbenchus; PM=/mnt/pancake/benchus
 AA_LOG=$S/redo-chainAA.log; DEC=$S/chainT-decide.py; T=$O/work; T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-7200}
-CM=/home/linuxbrew/.linuxbrew/bin/cmake; ROCM=/opt/rocm/core-10.0; NINJA=$S/Strata/.venv/bin/ninja
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+CM=/home/linuxbrew/.linuxbrew/bin/cmake; ROCM=$STRATA_ROCM_ROOT; NINJA=$S/Strata/.venv/bin/ninja
 UPSTREAM_TAG=${UPSTREAM_TAG:-v0.2.16}
 UP_URL=https://codeload.github.com/Niko1221/Strata/tar.gz/refs/tags/$UPSTREAM_TAG
 US_URL=https://codeload.github.com/rocktboy1982/pancake-strata/tar.gz/refs/heads/updated-strata

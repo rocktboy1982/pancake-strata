@@ -6,7 +6,7 @@
 //            kernel in a HIP graph on gfx1100 (42 WGPs)?  Is it a multiple of 42 (a "whole card" fill stall) like on
 //            the XTX?  And do the block counts our decode graph launches (launch_shapes.py) land on a slow value?
 // BUILD      hipcc -O2 --offload-arch=gfx1100 tools/pancake/probes/empty_grid.hip.cpp -o /tmp/empty_grid
-//            (hipcc: /opt/rocm/core-10.0/bin/hipcc; or cmake -DSTRATA_BUILD_PROBES=ON ... and
+//            (hipcc: $(python3 tools/pancake/rocm_root.py)/bin/hipcc; or cmake -DSTRATA_BUILD_PROBES=ON ... and
 //             cmake --build build-hip --target empty_grid_probe)
 // RUN        HIP_VISIBLE_DEVICES=0 /tmp/empty_grid [--csv sweep.csv] [--max-blocks 512] [--step 1] [--threads 256]
 //                                                   [--n 200] [--reps 5] [--list 384,96,48] [--device 0]

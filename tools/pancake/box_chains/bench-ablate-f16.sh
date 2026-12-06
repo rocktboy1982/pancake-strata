@@ -6,7 +6,7 @@
 # BENCH_EXTRA), and its steps are seen as busy by the other chains through abtest.py / ninja / cmake like any benchmark step.
 #
 # What it does (ABL_PHASE=build|run|report|all, default all):
-#   build : ONE new build directory $PM/build (configure like the chain-X variant builds, gfx1100, HIP, ROCm core-10.0), one variant after the other:
+#   build : ONE new build directory $PM/build (configure like the chain-X variant builds, gfx1100, HIP, ROCm (resolved root)), one variant after the other:
 #           cmake -DSTRATA_BENCH_ABLATION_DEFS="<macros>" and `cmake --build --target strata`; only moe_fused_iq.cu and moe_f16_kq.cu recompile (the macros are
 #           defined for those two translation units alone, CMakeLists.txt), then the binary is COPIED to $PM/bin/<arm>/strata (+ symlinks to the build directory's
 #           shared libraries, the macros in MACROS, a sha256).  Arm `base` = empty DEFS = the engine unchanged.  14 arms (python3 tools/pancake/f16_ablate.py
@@ -22,7 +22,8 @@
 # and started again only if this script stopped it; the AA shell is never signalled.
 S=${ABL_S:-/home/dan/clone-of-d/src}; L=${ABL_LOG:-$S/bench-ablate-f16.log}; PM=${ABL_PM:-/mnt/pancake/ablate-f16}; OUTROOT=${ABL_OUTROOT:-/home/dan/auto-runs/ablate-f16}
 BRANCH=${ABL_BRANCH:-lead/U5-U2}; REPO_URL=${ABL_REPO_URL:-https://github.com/rocktboy1982/pancake-strata.git}
-ROCM=${ABL_ROCM:-/opt/rocm/core-10.0}; CM=${ABL_CMAKE:-/home/linuxbrew/.linuxbrew/bin/cmake}; NINJA=${ABL_NINJA:-$S/Strata/.venv/bin/ninja}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ABL_ROCM:-$STRATA_ROCM_ROOT}; CM=${ABL_CMAKE:-/home/linuxbrew/.linuxbrew/bin/cmake}; NINJA=${ABL_NINJA:-$S/Strata/.venv/bin/ninja}
 GGML=${ABL_GGML:-/home/dan/clone-of-d/build-int/_deps/strata_llamacpp-src}; HPY=${ABL_PY:-$S/Strata-win/.venv/bin/python}
 PY3=${ABL_PY3:-python3}; PHASE=${ABL_PHASE:-all}; SET=${ABL_SET:-full}; RUNS=${ABL_RUNS:-2}; DRY=${ABL_DRY:-0}; TAG=${ABL_TAG:-$(date +%F)}
 OUT=$OUTROOT/$TAG; SRC=$PM/src; BLD=$PM/build; BIN=$PM/bin; SPEC=$SRC/bench/specs/276-f16-ablation-ladder.json

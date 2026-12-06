@@ -37,7 +37,8 @@ REPO=$(pwd)
 OUT=${BUILD_MATRIX_DIR:-$REPO/build-matrix}
 JOBS=${JOBS:-12}
 CTEST_JOBS=${CTEST_JOBS:-1}
-ROCM=${ROCM_PATH:-/opt/rocm/core-10.0}
+. "$REPO/tools/pancake/rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM_PATH:-$STRATA_ROCM_ROOT}
 NINJA=${NINJA:-$REPO/.venv/bin/ninja}
 CONFIGURE_ONLY=0
 HEAD_ONLY=0

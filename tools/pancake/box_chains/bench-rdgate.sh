@@ -54,7 +54,8 @@
 # (BENCH_SCHED=1, BENCH_PREIDLED=1, BENCH_KEEP_SERVICE_DOWN=1 come from the scheduler).
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/bench-rdgate.log; O=/home/dan/auto-runs/benchrdgate; T=$O/work; PM=/mnt/pancake/benchrdgate; HN=$PM/harness
 RDB=/mnt/pancake/benchRD; RDP=/home/dan/auto-runs/benchRD/config-plain.json; RDU=/home/dan/auto-runs/benchRD/config-updated.json
-DATA=/home/dan/clone-of-d/Strata-data; ROCM=/opt/rocm/core-10.0; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+DATA=/home/dan/clone-of-d/Strata-data; ROCM=$STRATA_ROCM_ROOT; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 UPD_SRC=$RDB/src-updated; FD=$UPD_SRC/tools/pancake/flag_diag.py; BREW=/home/linuxbrew/.linuxbrew/bin; CT=$BREW/ctest
 DIAG_FLAGS=POOL_FUSE_PHASES,VERIFY_ECAP,PF_F16,RDNA_MMVQ_WAVE,KV_HOST_DMA; CT_RX="verify_ecap_test|sampler_parity|elementwise_parity"
 # the harness python: the box venv (the downloaded harness has no .venv; TEST_LEDGER.md T-981 / T-982); ABTEST_PYTHON hands it to the servers abtest starts

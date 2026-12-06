@@ -26,7 +26,8 @@ case $PA_STAGE in A) SPECF=360-prefill-ablate-loo.json; KIND=loo; BASEARM=full;;
   C) SPECF=362-prefill-ablate-split.json; KIND=loo; BASEARM=full;; *) echo "PA_STAGE must be A, B or C"; exit 2;; esac
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=${BL_LOG:-$S/$(basename "$0" .sh).log}; O=/home/dan/auto-runs/benchprefill/$PA_TAG-$PA_STAGE; T=$O/work
 PM=/mnt/pancake/benchpf; USB=/mnt/pancake/benchus; HN=$PM/harness; NEWEXE=$USB/build-us/strata; UPEXE=$USB/build-up/strata; USSRC=$USB/src-us
-ROCM=/opt/rocm/core-10.0; DATA=/home/dan/clone-of-d/Strata-data; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=$STRATA_ROCM_ROOT; DATA=/home/dan/clone-of-d/Strata-data; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-21600}; POLL=5
 export PATH=$ROCM/bin:$R/.venv/bin:$PATH LD_LIBRARY_PATH=$ROCM/lib HIP_VISIBLE_DEVICES=0
 HPY=${BENCH_HARNESS_PY:-$R/.venv/bin/python}; export HPY ABTEST_PYTHON=$HPY ABTEST_SETTLE_AFTER_LONG_S=120 ABTEST_SETTLE_MIN_S=120 ABTEST_PREREAD=${ABTEST_PREREAD:-2}

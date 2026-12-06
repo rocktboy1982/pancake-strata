@@ -35,9 +35,7 @@
  "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
  "model_name": "qwen3.8-flash-next-q2_0",
  "log": "<REPO>/terminal/strata-q2_0.log",
- "lib_dirs": [
-  "/opt/rocm/core-10.0/lib"
- ],
+ "lib_dirs": [],
  "port": 8080,
  "backend": "hip",
  "env": {

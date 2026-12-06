@@ -19,7 +19,8 @@
 # Log: /home/dan/clone-of-d/src/bench-diagUS.log; the last line is WINDIAGUS_DONE (also after an abort: the line before it is then WINDIAGUS_ABORTED).
 # Start (box):  cd /home/dan/clone-of-d/src && setsid nohup sh ./bench-diagUS.sh > /dev/null 2>&1 &
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/bench-diagUS.log; O=/home/dan/auto-runs/winbenchus/diag-rerun; PM=/mnt/pancake/benchus
-ROCM=/opt/rocm/core-10.0
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=$STRATA_ROCM_ROOT
 BUP=$PM/build-up; BUS=$PM/build-us; USD=$PM/src-us-diag
 US_URL=https://codeload.github.com/rocktboy1982/pancake-strata/tar.gz/refs/heads/updated-strata
 FLAG_TIMEOUT=${FLAG_TIMEOUT:-240}

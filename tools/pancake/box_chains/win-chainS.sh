@@ -5,7 +5,8 @@
 # (base, no-state) and of the single arms only when no-state resolves (the replay run-to-run spread is ~10%, TEST_LEDGER.md: 3 reps of six arms cannot resolve 2% anyway); quick idle between steps.
 # Same rules: 3 idle minutes before the first step; pancake.service stopped only after 3 minutes without a client; restarted.
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/win-chainS.log; O=/home/dan/auto-runs
-export PATH=$R/.venv/bin:$PATH LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+export PATH=$R/.venv/bin:$PATH LD_LIBRARY_PATH=$STRATA_ROCM_ROOT/lib
 echo "START $(date +%F_%T)" >> $L
 busy() { pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[c]onv_trace.py|[a]uto-chain|[a]uto-post|[i]q_avx2_parity|[t]tft_bench.py|[w]in-chainH2.sh" >/dev/null; }
 wait_idle() { if [ "${QI:-0}" = 1 ]; then q=0; while [ $q -lt 2 ]; do if busy; then q=0; sleep 15; else q=$((q+1)); sleep 15; fi; done; else q=0; while [ $q -lt 3 ]; do if busy; then q=0; sleep 60; else q=$((q+1)); sleep 60; fi; done; QI=1; fi; }   # quick idle (owner order 2026-11-18, box hours): the full 3 minutes only the first time, 30 s between this chain's own later steps; busy() still sees every other job

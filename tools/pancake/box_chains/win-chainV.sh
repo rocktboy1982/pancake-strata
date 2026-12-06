@@ -24,7 +24,8 @@ O=/home/dan/auto-runs; T=$O/chainV; PM=/mnt/pancake/chainV; C=$O/winV-conv
 CM=/home/linuxbrew/.linuxbrew/bin/cmake; B=$S/build-win
 REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 PROF=data/expert-profile-pancake.bin
-export PATH=$R/.venv/bin:$PATH LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib HIP_VISIBLE_DEVICES=0
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+export PATH=$R/.venv/bin:$PATH LD_LIBRARY_PATH=$STRATA_ROCM_ROOT/lib HIP_VISIBLE_DEVICES=0
 mkdir -p $T $PM $C
 echo "START $(date +%F_%T)" >> $L
 busy() { pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[c]onv_trace.py|[a]uto-chain|[a]uto-post|[i]q_avx2_parity|[t]tft_bench.py|[w]in-chain[A-UW-Za-z0-9]*\.sh" >/dev/null 2>&1; }

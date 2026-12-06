@@ -256,6 +256,9 @@ class Box:
         h = self.h
         t = t.replace("/home/linuxbrew/.linuxbrew/bin", h + "/stub").replace("/opt/rocm/core-10.0/bin", h + "/stub")
         t = t.replace("/opt/rocm/core-10.0", h + "/rocm").replace("/mnt/pancake", h + "/mnt").replace("/home/dan", h)
+        # the chains source tools/pancake/rocm_root.sh (the one ROCm-root rule, tested in test_rocm_root.py): here the fake tree is the root, its bin is the stub dir
+        t = re.sub(r'^\. "[^\n]*rocm_root\.sh"[^\n]*$', "STRATA_ROCM_ROOT=" + h + "/rocm; export STRATA_ROCM_ROOT", t, flags=re.M)
+        t = t.replace("$STRATA_ROCM_ROOT/bin", h + "/stub").replace("${STRATA_ROCM_ROOT}/bin", h + "/stub")
         if transform:
             t = transform(t)
         return t

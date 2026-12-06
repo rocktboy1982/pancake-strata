@@ -24,7 +24,8 @@
 FP=${FINAL_PREFIX:-final}; FR=${FINAL_REPS:-5}   # FINAL_PREFIX=prelim FINAL_REPS=3 FINAL_NO_TRIAGE=1: the PRELIMINARY comparison (arms of specs 220 / 222 as shipped now, no triage); FINAL_GATE=0 skips the gate
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=${FINAL_LOG:-$S/$(basename "$0" .sh).log}; O=/home/dan/auto-runs/benchsweep; T=$O/work; PM=/mnt/pancake/benchsweep; HN=$PM/harness
 USB=/mnt/pancake/benchus; 
-DATA=/home/dan/clone-of-d/Strata-data; ROCM=/opt/rocm/core-10.0; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+DATA=/home/dan/clone-of-d/Strata-data; ROCM=$STRATA_ROCM_ROOT; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 T0=$(date +%s); POLL=5; MAXS=${FINAL_MAX_S:-172800}; BUDGET=${BENCH_BUDGET_S:-$MAXS}
 DMAX=${SWEEP_DRIFT_MAX:-5}
 export PATH=$ROCM/bin:$R/.venv/bin:$PATH LD_LIBRARY_PATH=$ROCM/lib HIP_VISIBLE_DEVICES=0

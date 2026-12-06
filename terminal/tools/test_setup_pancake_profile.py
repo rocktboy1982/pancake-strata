@@ -61,7 +61,7 @@ class Presets(unittest.TestCase):
                 if k not in ("args", "env"):
                     self.assertEqual(p[k], STOCK[k], (name, k))
             self.assertEqual(set(p) - set(STOCK), {"note"})
-            self.assertEqual(p["lib_dirs"], ["/opt/rocm/core-10.0/lib"])        # ROCm core-10.0, as the stock preset
+            self.assertEqual(p["lib_dirs"], [])        # no hard-coded ROCm root: the runner resolves it (tools/pancake/rocm_root.py), as the stock preset
             for flag, val in (("--spec", "4"), ("--spec-min-p", "0.5"), ("--kv", "int8"), ("--kv-resident", "32768")):
                 self.assertEqual(p["args"][p["args"].index(flag) + 1], val)
 

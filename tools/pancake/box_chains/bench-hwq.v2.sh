@@ -16,7 +16,8 @@
 # Needs: $R/build-hip/strata (the preset exe; the chain stops with ERROR naming it when missing) and the model files of the preset.
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/bench-hwq.v2.log; O=/home/dan/auto-runs/benchhwq; T=$O/work; PM=/mnt/pancake/benchhwq
 DEC=$S/chainT-decide.py; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git; HWQ_REF=${HWQ_REF:-port/rdna3-decode}
-DATA=/home/dan/clone-of-d/Strata-data; ROCM=/opt/rocm/core-10.0; T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-9000}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+DATA=/home/dan/clone-of-d/Strata-data; ROCM=$STRATA_ROCM_ROOT; T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-9000}
 LIM_SCREEN=${HWQ_LIM_SCREEN:-3600}; LIM_CONFIRM=${HWQ_LIM_CONFIRM:-3600}
 HPY=${BENCH_HARNESS_PY:-$R/.venv/bin/python}
 export PATH=$ROCM/bin:$R/.venv/bin:$PATH LD_LIBRARY_PATH=$ROCM/lib HIP_VISIBLE_DEVICES=0 ABTEST_PYTHON=$HPY

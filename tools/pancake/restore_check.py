@@ -184,6 +184,7 @@ def engine_log(name):
 
 def run_arm(name, env_extra, a, args_extra=None, side=False, restart_before=None):
     sys.path.insert(0, str(ROOT / "tools/pancake"))
+    import rocm_root
     import abtest                                        # make_config: the same arm overrides abtest uses
     base = ROOT / f"restore-check-base.json"
     expand_preset(a.preset, base)
@@ -192,7 +193,7 @@ def run_arm(name, env_extra, a, args_extra=None, side=False, restart_before=None
                                          "args": {"--adapt-swaps": "0", **(args_extra or {})}}, str(cfg_path))
     cfg_path.write_text(json.dumps({**cfg, "turn_log": None, "log": str(engine_log(name))}, indent=1))   # keep the daily turn log clean
     log_out = ROOT / f"restore-check-{name}.log"
-    env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+    env = dict(os.environ, LD_LIBRARY_PATH=rocm_root.resolve_checked() + "/lib", HIP_VISIBLE_DEVICES="0")
     # (STRATA_CACHE_TOOL_BOUNDARY is read by the server too: a config's env reaches only the engine)
     env.update({k: v for k, v in env_extra.items() if k.startswith("STRATA_CACHE_TOOL_BOUNDARY")})
     lf = open(log_out, "w")

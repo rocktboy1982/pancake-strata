@@ -9,7 +9,8 @@
 # It refuses to run beside any measured job (exit 3): stop pancake.service and wait for the queue yourself; it never touches the queue.
 # Read the result with the lines "chain check ... FAILED" first: a failed check means the chain did not run in order, the timings are void.
 set -u
-HIPCC=${HIPCC:-/opt/rocm/core-10.0/bin/hipcc}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+HIPCC=${HIPCC:-$STRATA_ROCM_ROOT/bin/hipcc}
 SRC=${SRC:-tools/pancake/probes/retained_replay.hip.cpp}
 OUT=${OUT:-/home/dan/auto-runs/probe-chained}
 TMP=${TMP:-/mnt/pancake/probe-chained}

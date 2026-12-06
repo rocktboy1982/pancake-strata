@@ -8,7 +8,8 @@
 #   HF_BUILD=<configured build dir> (default $HF_ROOT/build-default), HF_MATCH=<regex of unit files, default rdna_kq|moe_mmq|gr_fused|head_fmt>,
 #   HF_LIMIT=6, HF_OUT=$HF_ROOT/repeat-<time>
 # Refuses to start while the box is busy.  Deletes nothing.  Exit 0 repeatable, 1 differs, 2 error.  Lines: REPEAT ..., REPEATDONE units=N differ=M, ERROR ...
-ROCM=${ROCM:-/opt/rocm/core-10.0}; HF_ROOT=${HF_ROOT:-/mnt/pancake/hipflags}; HERE=$(cd "$(dirname "$0")" && pwd)
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}; HF_ROOT=${HF_ROOT:-/mnt/pancake/hipflags}; HERE=$(cd "$(dirname "$0")" && pwd)
 HF_BUILD=${HF_BUILD:-$HF_ROOT/build-default}; HF_MATCH=${HF_MATCH:-rdna_kq|moe_mmq|gr_fused|head_fmt}; HF_LIMIT=${HF_LIMIT:-6}
 HF_OUT=${HF_OUT:-$HF_ROOT/repeat-$(date +%m%d-%H%M%S)}; HF_VARIANT=${HF_VARIANT:--mllvm -amdgpu-enable-vopd=false}
 fail() { echo "ERROR $*"; exit 2; }
