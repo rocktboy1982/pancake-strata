@@ -1,0 +1,143 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": false,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "RAW-BUFFER WEIGHT LOADS SCREEN (spec 1902, branch port/v0227-kernels, NOT RUN; LEADS.md Part L L11): STRATA_HIP_RAW_BUFFER_WEIGHTS=1 / 2 on the IQ2_XS stack of spec 1700, ONE binary build-kn27 for every arm, STRATA_RDNA_Q6K=1 in EVERY arm (the switch lives in the RDNA dense decode GEMVs: Q6_K, Q4_K, Q5_K, IQ4_XS, IQ3_S; it does nothing unless that path serves the pack's dense matrices, so the control arm rq is the base and an rb arm whose engine log has no 'STRATA_HIP_RAW_BUFFER_WEIGHTS=' line is INERT, not a result). EXACT: the same bytes, the same arithmetic order, so the text of every arm must be identical to rq (a difference is a BUG). rb1 = buffer loads, rb2 = buffer loads + slc. ORDER OF WORK on the box (stage kn27rb): (A) ctest rdna_rawbuf_parity must PASS (bitwise, the gfx11 descriptor word is unverified until it runs), (B) rdna_rawbuf_parity --time must show >= 3% on some far row (the lead's own closing bar), else this spec is NOT run. ESTIMATE (labelled, UNVERIFIED): dense MMVQ is 17.4% of kernel time (T-2061, MEASURED on the IQ2_XS stack), the share of it served by these kernels is not measured; a 3% kernel gain x 0.174 = 0.5% of kernel time, x about 0.4 of the window that is GPU-critical = about 0.2% of decode, far below the noise of one run: the nearest measured neighbours were flat (T-2052 global weights, T-2049 non-temporal loads, bit-exact T-2053). The spec exists because the owner's rule is to test every lead, not because a gain is expected. KILL: microbench under 3% on every far row, or any arm text differing from rq, or rb1 / rb2 within +-1.5% of rq on short and edit decode in one pair (a single pair is never a result: only two clean runs in one direction count). Arms: warmup (not scored), rq, rb1, rb2, rq-late (null test rq vs rq-late: > 5% = order effect).",
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn27/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn27-logs/1902-warmup.log"
+   }
+  },
+  "rq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn27/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn27-logs/1902-rq.log"
+   }
+  },
+  "rb1": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn27/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1",
+    "STRATA_HIP_RAW_BUFFER_WEIGHTS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn27-logs/1902-rb1.log"
+   }
+  },
+  "rb2": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn27/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1",
+    "STRATA_HIP_RAW_BUFFER_WEIGHTS": "2"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn27-logs/1902-rb2.log"
+   }
+  },
+  "rq-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kn27/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_RDNA_Q6K": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/kn27-logs/1902-rq-late.log"
+   }
+  }
+ },
+ "proof": {
+  "rb1": [
+   "STRATA_HIP_RAW_BUFFER_WEIGHTS=1: the RDNA dense GEMVs"
+  ],
+  "rb2": [
+   "STRATA_HIP_RAW_BUFFER_WEIGHTS=2: the RDNA dense GEMVs"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "an rb arm without its startup line in the engine log is INERT: the RDNA dense GEMVs did not serve the pack (read the dispatch census, STRATA_DISPATCH_REPORT) and the result is void",
+  "the parity or microbench part failed: do not run this spec"
+ ],
+ "predict": [
+  {
+   "arm": "rb1",
+   "case": "short",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "ESTIMATE: 0.2% of decode expected (dense MMVQ 17.4% of kernel time, T-2061, x a 3% kernel gain x GPU-critical share); the band is the single-pair noise of this stack"
+  },
+  {
+   "arm": "rb2",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "ESTIMATE: as rb1; slc (streaming) could also evict useful lines from the Infinity Cache, so a loss is possible"
+  }
+ ]
+}
