@@ -1,0 +1,232 @@
+{
+ "schema": "card/1",
+ "id": "iq2xs-tail4",
+ "title": "IQ2_XS routed-expert tail skip: STRATA_ROUTE_TAIL_SKIP=4 and with STRATA_ROUTE_TAIL_RENORM=1 (lossy by construction)",
+ "class": "lossy",
+ "model": {
+  "name": "qwen3.8-flash-next-iq2_xs",
+  "kind": "flash-next",
+  "pack": "/home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+  "quant": "IQ2_XS",
+  "on_hdd_ok": false
+ },
+ "engine": {
+  "build": "build-dev27-102",
+  "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+  "ref": "dev-v0227 (box build build-dev27-102)",
+  "rocm_root": "/opt/rocm/core-10.2",
+  "hipblaslt_key": "100500",
+  "src_dirs": [
+   "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/engine"
+  ]
+ },
+ "arms": [
+  {
+   "name": "ref",
+   "role": "base",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "start_args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "request": {},
+   "proof": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+   ],
+   "expect": {
+    "decode_tps": 95.1,
+    "source": "MEASURED: nbgdn-iq2 base short decode 95.1 tok/s (state log 2026-12-06 11:00)"
+   }
+  },
+  {
+   "name": "tail4",
+   "role": "candidate",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4"
+   },
+   "start_args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "request": {},
+   "proof": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_ROUTE_TAIL_SKIP=4 is ON"
+   ],
+   "expect": {
+    "decode_tps": 106.9,
+    "source": "ESTIMATE: ref 95.1 x (1 + 12.36%) = measured short gain of nbtrnscreen (pf_verdict, floors 1.0%/1.2%)"
+   }
+  },
+  {
+   "name": "tail4r",
+   "role": "candidate",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4",
+    "STRATA_ROUTE_TAIL_RENORM": "1"
+   },
+   "start_args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "request": {},
+   "proof": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_ROUTE_TAIL_SKIP=4 is ON",
+    "STRATA_ROUTE_TAIL_RENORM=1 is ON \\(LOSSY\\)"
+   ],
+   "expect": {
+    "decode_tps": 108.0,
+    "source": "ESTIMATE: ref 95.1 x (1 + 13.53%) = measured short gain of nbtrnscreen"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "short",
+   "metric": "decode_tps",
+   "prompt_tokens": 29,
+   "gen_tokens": 512,
+   "passes": 4
+  },
+  {
+   "name": "edit",
+   "metric": "decode_tps",
+   "prompt_tokens": 2215,
+   "gen_tokens": 512,
+   "passes": 4
+  }
+ ],
+ "decision": {
+  "rule": "owner-2026-12-06",
+  "base": "ref",
+  "keep_pct": 5,
+  "keep_pct_prefill": 10,
+  "floor_pct": -3,
+  "interval": "lower>0",
+  "starts": 2,
+  "late_base": true
+ },
+ "kill": [
+  {
+   "text": "tail4 edit below +3% of ref in two clean pairs (spec 1600 predict lo 3.0; MEASURED +28.55% in nbtrnscreen)",
+   "arm": "tail4",
+   "case": "edit",
+   "ratio_lt": 1.03
+  },
+  {
+   "text": "a renorm arm without the 'is ON (LOSSY)' line AND the end-of-log 'route tail renorm: N token rows' with N > 0 is INERT (spec 1600 stop)",
+   "arm": "tail4r"
+  },
+  {
+   "text": "ref vs ref-late differ by more than 5%: ORDER EFFECT, judge against the mean of both (spec 1600 stop)",
+   "arm": "ref"
+  }
+ ],
+ "quality": {
+  "kind": "task-gate",
+  "tool": "gate_seq",
+  "spec": "trn-gate-spec",
+  "cached_reference": true,
+  "minutes": 35.0,
+  "minutes_source": "ESTIMATE: history gate 300 runs = 60.6 min MEASURED (nbtl-iq2-tgh) x (1 - 42.9% sequential stopping, gate_seq replay MEASURED)",
+  "note": "token-forcing and task gate share ONE reference run (refcache); the flash-next engine has no pf_cmp path"
+ },
+ "baseline": {
+  "use_store": true,
+  "key_fields": {
+   "exe_sha1": "<from the exe at run time>",
+   "pack": "/home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+   "runtime": "/opt/rocm/core-10.2",
+   "case": "edit",
+   "arm": "ref"
+  }
+ },
+ "estimate": {
+  "minutes": 51.0,
+  "basis": "computed (3 starts groups x 2 starts + late base) with the IQ2_XS start cost calibrated to nbtrnscreen 43 min / 14 engine logs = 184 s per start (MEASURED) + 35 min gate (ESTIMATE)",
+  "rates": {
+   "load_s": 86.0,
+   "source": "ESTIMATE: load_s calibrated so the model reproduces 184 s per IQ2_XS block-mode start (nbtrnscreen 43 min, 14 logs; MEASURED inputs)"
+  }
+ },
+ "preflight": {
+  "harness_tree": "dev27wt",
+  "env_file": "env-dev27-102.sh",
+  "preset": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+  "reach": [
+   "nb102/rd_run.sh"
+  ],
+  "log_samples": {
+   "ref": "trnscreen/ref-r0-a0.engine.log",
+   "tail4": "trnscreen/tail4-r0-a0.engine.log",
+   "tail4r": "trnscreen/tail4r-r0-a0.engine.log"
+  },
+  "post_check": [
+   {
+    "kind": "file",
+    "path": "results/dg/iq2xs-tail4.json",
+    "written_by": "dg/dg2.py"
+   }
+  ],
+  "storage": {
+   "files": [
+    {
+     "path": "/home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+     "hdd_ok": false
+    },
+    {
+     "path": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+     "hdd_ok": false
+    }
+   ],
+   "nvme_floor_gib": 25
+  },
+  "results": {
+   "labels": [
+    "dg-iq2xs-tail4"
+   ],
+   "dir": "results",
+   "move_aside": true
+  },
+  "stage": {
+   "shim": "rd102-failfast",
+   "runner": "nb102/rd_run.sh"
+  },
+  "regime": {}
+ },
+ "sources": [
+  "spec 1600-trn-screen",
+  "nbtrnscreen (state log 2026-12-06 11:00)",
+  "nbtl-iq2-tgh (state log 2026-12-05 09:05)"
+ ],
+ "notes": "The base preset names core-10.0 lib_dirs and the 100401 table: the rd102 shim rewrites both at run time (preflight reports WARN covered-by-shim, not PASS)."
+}
