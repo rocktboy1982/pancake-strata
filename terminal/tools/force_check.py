@@ -68,6 +68,23 @@ def mem_available_gb():
     return float("inf")
 
 
+def rocm_lib_dirs(lib_dirs, env=None):
+    """lib_dirs of the config with every /opt/rocm/<tree>/lib entry pointed at the one ROCm root (tools/pancake/rocm_root.py: STRATA_ROCM_ROOT, else the
+    highest installed /opt/rocm/core-X.Y); a bad root stops with one line.  Entries of any other kind, and a checkout without that helper, stay as they are."""
+    if not any(isinstance(d, str) and d.startswith("/opt/rocm/") for d in lib_dirs):
+        return list(lib_dirs)
+    here = str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "pancake")
+    sys.path.insert(0, here)
+    try:
+        import rocm_root
+    except ImportError:
+        return list(lib_dirs)
+    finally:
+        sys.path.remove(here)
+    root = rocm_root.resolve_checked(env)
+    return [root + "/lib" if isinstance(d, str) and d.startswith("/opt/rocm/") and d.rstrip("/").endswith("/lib") else d for d in lib_dirs]
+
+
 # ------------------------------------------------------------------------------------------------ engine
 class Engine:
     def __init__(self, cfg, args, env_extra, log):
@@ -78,7 +95,7 @@ class Engine:
         env.update(cfg.get("env", {}))
         env.update(env_extra)
         if cfg.get("lib_dirs"):
-            env["LD_LIBRARY_PATH"] = ":".join(cfg["lib_dirs"] + [env.get("LD_LIBRARY_PATH", "")])
+            env["LD_LIBRARY_PATH"] = ":".join(rocm_lib_dirs(cfg["lib_dirs"], env) + [env.get("LD_LIBRARY_PATH", "")])
         self.errf = open(log, "wb")
         self.p = subprocess.Popen([cfg["exe"], "--serve"] + args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errf, text=True,
                                   cwd=cfg.get("cwd"), env=env, bufsize=1, start_new_session=True)

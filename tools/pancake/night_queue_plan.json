@@ -33,7 +33,7 @@
    "cwd": "{repo}",
    "env": {
     "HIP_VISIBLE_DEVICES": "0",
-    "LD_LIBRARY_PATH": "/opt/rocm/core-10.0/lib"
+    "LD_LIBRARY_PATH": "{rocm}/lib"
    },
    "port": 8080,
    "start_est_min": 4
@@ -54,7 +54,7 @@
    "cwd": "{repo}",
    "env": {
     "HIP_VISIBLE_DEVICES": "0",
-    "LD_LIBRARY_PATH": "/opt/rocm/core-10.0/lib"
+    "LD_LIBRARY_PATH": "{rocm}/lib"
    },
    "port": 8080,
    "start_est_min": 4
@@ -84,7 +84,7 @@
    "cwd": "{rdna3}",
    "env": {
     "HIP_VISIBLE_DEVICES": "0",
-    "LD_LIBRARY_PATH": "/opt/rocm/core-10.0/lib",
+    "LD_LIBRARY_PATH": "{rocm}/lib",
     "STRATA_RAM_KEEP_GIB": "12"
    },
    "port": 8082,
@@ -132,7 +132,7 @@
    "cwd": "{avalon}",
    "env": {
     "HIP_VISIBLE_DEVICES": "0",
-    "LD_LIBRARY_PATH": "/opt/rocm/core-10.0/lib"
+    "LD_LIBRARY_PATH": "{rocm}/lib"
    },
    "port": 8081,
    "start_est_min": 3

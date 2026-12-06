@@ -3,7 +3,8 @@
 # Provides: ROCM, ROCPROF, newout TAG (a NEW numbered directory under /home/dan/auto-runs/prof, never reuses or deletes one), log, refuse_if_busy,
 # need_run NAME (default OFF gate: the script only prints its plan unless STRATA_<NAME>_RUN=1), have_flag FLAG (is FLAG in `rocprofv3 --help`).
 # RUN ONLY WHEN THE BOX IS IDLE: refuse_if_busy exits when a measured job, build or server runs (it never kills anything).  No sudo.
-ROCM=${ROCM:-/opt/rocm/core-10.0}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}
 ROCPROF=${ROCPROF:-$ROCM/bin/rocprofv3}
 PROF_ROOT=${PROF_ROOT:-/home/dan/auto-runs/prof}
 BUSY_RX='abtest|bench-|strata --serve|serve/server.py|quality_gate|task_gate|ninja|clang|ctest|replay_turns'

@@ -6,7 +6,7 @@ QUESTION   Which grid shapes (blocks x threads) does one decoded token launch, h
 BUILD      nothing (Python 3 only).  Input is a rocprofv3 kernel trace of a decode run:
              python tools/pancake/gpu_profile.py configs/pancake/flashnext-iq2_xs-fast-hip.json /tmp/prof1 --case short
            writes /tmp/prof1/run_kernel_trace.csv (the profiler runs decode ~1.6x slower; shares and counts are what
-           counts here).  Or by hand: /opt/rocm/core-10.0/bin/rocprofv3 --kernel-trace --output-format csv -d DIR -o run --
+           counts here).  Or by hand: $(python3 tools/pancake/rocm_root.py)/bin/rocprofv3 --kernel-trace --output-format csv -d DIR -o run --
            <engine command>.  Grid_Size is in work-items, blocks = Grid_Size / Workgroup_Size.
 RUN        python tools/pancake/probes/launch_shapes.py /tmp/prof1/run_kernel_trace.csv [--tokens N] [--sweep sweep.csv]
                                                         [--top 30] [--whole]

@@ -32,7 +32,8 @@ fi
 PY=${PY:-python3}
 CFG="$REPO/pancake-v0223-$VARIANT.json"
 sed -e "s#<STRATA_DATA>#$DATA#g" -e "s#<REPO>#$REPO#g" "$PRESET" > "$CFG" || exit 1
-export LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+. ./tools/pancake/rocm_root.sh   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+export LD_LIBRARY_PATH=$STRATA_ROCM_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 [ "$VARIANT" = stock ] && export STRATA_TUNED_FLAGS=0   # plain: the server adds no per-hardware tuned flags
 if [ "$DRY" = 1 ]; then
   echo "config: $CFG"

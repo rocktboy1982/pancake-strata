@@ -32,7 +32,8 @@
 # (BENCH_SCHED=1, BENCH_PREIDLED=1, BENCH_KEEP_SERVICE_DOWN=1 come from the scheduler).  Standalone it first waits for WINBENCHUS_DONE and WINBENCHRD_DONE.
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/bench-exact.log; O=/home/dan/auto-runs/benchexact; T=$O/work; PM=/mnt/pancake/benchexact; HN=$PM/harness
 USB=/mnt/pancake/benchus; RDB=/mnt/pancake/benchRD; RDC=/home/dan/auto-runs/benchRD/config-plain.json; DEC=$S/chainT-decide.py
-DATA=/home/dan/clone-of-d/Strata-data; ROCM=/opt/rocm/core-10.0; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+DATA=/home/dan/clone-of-d/Strata-data; ROCM=$STRATA_ROCM_ROOT; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-4500}; PARTS=${EXACT_PARTS:-US RD}; POLL=5
 LIM_SCREEN=${EXACT_LIM_SCREEN:-1500}; LIM_GATE=${EXACT_LIM_GATE:-2700}; LIM_LONG=${EXACT_LIM_LONG:-2100}; LIM_CONFIRM=${EXACT_LIM_CONFIRM:-1200}
 # minimum budget left (s) for an optional step to start = its estimate above

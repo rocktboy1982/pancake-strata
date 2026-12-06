@@ -4,9 +4,10 @@
 # T-929..T-931 predicts no gain).  Uses the build-win and the tree chain T left; builds only the variants.  The file name has no "win-chain" so that after7.sh busy test never sees this waiter.
 # Completion marker: the last line of /home/dan/clone-of-d/src/xtail-chainX.log is WINCHAINX_DONE.
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/xtail-chainX.log; O=/home/dan/auto-runs; T=$O/chainX; PM=/mnt/pancake/chainX
-CM=/home/linuxbrew/.linuxbrew/bin/cmake; CT=/home/linuxbrew/.linuxbrew/bin/ctest; HIPCC=/opt/rocm/core-10.0/bin/hipcc
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+CM=/home/linuxbrew/.linuxbrew/bin/cmake; CT=/home/linuxbrew/.linuxbrew/bin/ctest; HIPCC=$STRATA_ROCM_ROOT/bin/hipcc
 DEC=$S/chainT-decide.py; B=$S/build-win
-export PATH=$R/.venv/bin:$PATH LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib HIP_VISIBLE_DEVICES=0
+export PATH=$R/.venv/bin:$PATH LD_LIBRARY_PATH=$STRATA_ROCM_ROOT/lib HIP_VISIBLE_DEVICES=0
 mkdir -p $T $PM
 echo "START $(date +%F_%T)" >> $L
 busy() { pgrep -f "[c]make --build|[n]inja|[c]lang|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[c]onv_trace.py|[a]uto-chain|[a]uto-post|[i]q_avx2_parity|[t]tft_bench.py|[w]in-chain[A-Za-z0-9]*\.sh" >/dev/null; }
@@ -126,8 +127,8 @@ if [ $ENGINE -eq 1 ]; then
     if [ "$(freekb /mnt/pancake)" -lt 8000000 ]; then say "VARIANT $vd skipped: /mnt/pancake has < 8 GB free"; return 1; fi
     wait_idle; say "CONFIGURE+BUILD $vd $(date +%T)"
     $CM -S $R -B $vd -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF \
-      -DCMAKE_HIP_ARCHITECTURES=gfx1100 -DCMAKE_HIP_COMPILER=/opt/rocm/core-10.0/lib/llvm/bin/clang++ \
-      -DCMAKE_MAKE_PROGRAM=$S/Strata/.venv/bin/ninja -DCMAKE_PREFIX_PATH=/opt/rocm/core-10.0 \
+      -DCMAKE_HIP_ARCHITECTURES=gfx1100 -DCMAKE_HIP_COMPILER=$STRATA_ROCM_ROOT/lib/llvm/bin/clang++ \
+      -DCMAKE_MAKE_PROGRAM=$S/Strata/.venv/bin/ninja -DCMAKE_PREFIX_PATH=$STRATA_ROCM_ROOT \
       -DSTRATA_GGML_DIR=/home/dan/clone-of-d/build-int/_deps/strata_llamacpp-src -DSTRATA_AMD_COMMUNITY_TUNING=ON \
       -DSTRATA_MMQ_KQUANTS=ON -DSTRATA_MMQ_TQ_OVERLAY=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_PREFILL_MMQ=ON \
       -DSTRATA_WINDOW_MAX_T=auto -DSTRATA_PLE_FIXTURE_DIR=$R/bench/micro "$@" > $vd.log 2>&1 && \

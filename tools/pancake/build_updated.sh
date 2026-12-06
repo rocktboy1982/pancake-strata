@@ -2,12 +2,12 @@
 # build_updated.sh - the optimised HIP (or CUDA) build of the updated-strata branch for one machine class.
 #
 #   tools/pancake/build_updated.sh [SRC_DIR] [BUILD_DIR]       SRC_DIR defaults to this checkout, BUILD_DIR to SRC_DIR/build-updated
-#   environment: BACKEND=hip (default) | cuda      ROCM=/opt/rocm/core-10.0      GFX=gfx1100      NINJA=ninja      JOBS=8
+#   environment: BACKEND=hip (default) | cuda      ROCM=the resolved ROCm root      GFX=gfx1100      NINJA=ninja      JOBS=8
 #                LTO=1 (off by default)            TESTS=1 (build the tests, off by default)     CUDA_ARCH=75
 # The box chain (tools/pancake/box_chains/bench-updatedAA.sh) calls it with BUILD_DIR outside / (disk / is nearly full).
 # Exit 0 only when ninja built the `strata` target and the binary exists; every failure prints ERROR and exits non-zero.
 #
-# Baseline: what box chain AA configures (redo-chainAA.sh vbuild: Release, gfx1100, clang++ of ROCm core-10.0, Ninja,
+# Baseline: what box chain AA configures (redo-chainAA.sh vbuild: Release, gfx1100, clang++ of ROCm (resolved root), Ninja,
 # STRATA_AMD_COMMUNITY_TUNING=ON, STRATA_WINDOW_MAX_T=auto); cmake's cache of that box shows CMAKE_HIP_FLAGS_RELEASE and
 # CMAKE_CXX_FLAGS_RELEASE = "-O3 -DNDEBUG".  Each flag and why (the code reference is in engine/):
 #   -DCMAKE_BUILD_TYPE=Release, -O3 -DNDEBUG (HIP and C++)     engine/CMakeLists.txt defaults to Release; stated so a stale cache cannot
@@ -36,7 +36,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${1:-$(cd "$HERE/../.." && pwd)}
 BUILD=${2:-$SRC/build-updated}
 BACKEND=${BACKEND:-hip}
-ROCM=${ROCM:-/opt/rocm/core-10.0}
+[ "$BACKEND" = hip ] && [ -z "${ROCM:-}" ] && . "$HERE/rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable (a cuda build needs no ROCm)
+ROCM=${ROCM:-${STRATA_ROCM_ROOT:-}}
 GFX=${GFX:-gfx1100}
 JOBS=${JOBS:-8}
 NINJA=${NINJA:-$(command -v ninja || true)}

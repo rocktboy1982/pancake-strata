@@ -18,9 +18,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import rocm_root  # noqa: E402   (the one ROCm-root rule, tools/pancake/rocm_root.py)
 
 DEFAULT_FILES = ["src/kernels/cuda/elementwise.cu", "src/kernels/cuda/gdn.cu", "src/kernels/cuda/ple.cu", "src/kernels/cuda/qsa.cu"]
-CLANG_CANDIDATES = ["C:/Program Files/AMD/ROCm/6.2/bin/clang++.exe", "/opt/rocm/llvm/bin/clang++", "/opt/rocm/core-10.0/lib/llvm/bin/clang++"]
+CLANG_CANDIDATES = ["C:/Program Files/AMD/ROCm/6.2/bin/clang++.exe", "/opt/rocm/llvm/bin/clang++", rocm_root.resolve() + "/lib/llvm/bin/clang++"]
 SDK_INCLUDES = ["C:/Program Files/AMD/ROCm/6.2/include", "/opt/rocm/include"]
 
 

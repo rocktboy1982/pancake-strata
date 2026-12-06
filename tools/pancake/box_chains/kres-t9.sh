@@ -3,12 +3,13 @@
 # its notes and disassembly, and run kernel_resources_obj.py + isa_audit.py on them.  Default OFF: without STRATA_T9_RUN=1 it only prints the plan.
 # RUN ONLY WHEN THE BOX IS IDLE (a build uses all cores): the script refuses when a busy-pattern process runs (it never kills anything).
 #   cd /home/dan/clone-of-d/src && STRATA_T9_RUN=1 sh tools/pancake/box_chains/kres-t9.sh
-# Environment: SRC (default $PWD), ROCM (default /opt/rocm/core-10.0), OUT (default /home/dan/auto-runs/kres/<date>; never deleted or overwritten: a numbered
+# Environment: SRC (default $PWD), ROCM (default the resolved ROCm root), OUT (default /home/dan/auto-runs/kres/<date>; never deleted or overwritten: a numbered
 #   suffix is used), BUILD (default $OUT/build: a NEW build directory, existing builds are not touched), JOBS (default 8).
 # Writes only under $OUT.  Failure-safe: every step logs and the next runs; the last line of $OUT/kres.log is KRES_T9_DONE.  No sudo.
 # OWNER ACTIONS (root): none.
 S=${SRC:-$PWD}
-ROCM=${ROCM:-/opt/rocm/core-10.0}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}
 D=$(date +%Y-%m-%d)
 OUT=${OUT:-/home/dan/auto-runs/kres/$D}
 JOBS=${JOBS:-8}

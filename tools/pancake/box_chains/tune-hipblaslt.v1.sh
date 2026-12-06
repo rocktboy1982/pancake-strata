@@ -1,7 +1,7 @@
 #!/bin/sh
 # tune-hipblaslt.v1.sh - re-tune the hipBLASLt table of the prompt GEMMs past T 8192 (specs 615 and 614; LEADS.md Part T T2 / T28).  Box job, idle box only,
 # NOT RUN yet.  Parameters (environment):
-#   ROCM        ROCm tree the table is made FOR (its libhipblaslt decides the solution ids):  /opt/rocm/core-10.0 (default, spec 615) or /opt/rocm/core-10.2 (spec 614)
+#   ROCM        ROCm tree the table is made FOR (its libhipblaslt decides the solution ids):  the resolved ROCm root (default, spec 615) or /opt/rocm/core-10.2 (spec 614)
 #   BUILD       build dir that holds tune_hipblaslt, built with the SAME ROCM (default $LT/build-prefill; for 10.2: $LT/build-prefill-r102).  Missing: built here
 #               with `cmake --build $BUILD --target tune_hipblaslt` (the target is in engine/cmake/strata_gpu_engine.cmake, links hip::host roc::hipblas roc::hipblaslt)
 #   OUT         output dir (default $LT/tune100; for 10.2: $LT/tune102).  The file written is $OUT/<arch>-hipblaslt-<version>.txt (the name the engine's own lookup uses)
@@ -21,7 +21,8 @@
 # Use:   the arm env STRATA_HIPBLASLT_TUNING=$OUT/gfx1100-hipblaslt-<version>.txt (specs 614 / 615 point at tune102/ and tune100/ under $LT).
 # Writes only into $OUT.  Ends with the line TUNE_HIPBLASLT_DONE (or ERROR ...).
 LT=${LT:-/home/dan/clone-of-d/pancake-box/leads-test}
-ROCM=${ROCM:-/opt/rocm/core-10.0}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}
 BUILD=${BUILD:-$LT/build-prefill}
 OUT=${OUT:-$LT/tune100}
 EXPECT_VER=${EXPECT_VER:-100401}

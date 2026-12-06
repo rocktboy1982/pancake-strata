@@ -52,6 +52,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rocm_root  # noqa: E402   (the one ROCm-root rule: STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; {rocm} in a plan)
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DEFAULT_PLAN = HERE / "night_queue_plan.json"
@@ -345,7 +348,7 @@ def render_job(job: dict, plan: dict, q: "Queue") -> Rendered:
     eng = plan["engines"][job["engine"]]
     run_dir, raw = q.run_dir, q.run_dir / "raw"
     port = int(eng.get("port", 8080))
-    m = {"repo": str(q.repo), "run_dir": str(run_dir), "py": sys.executable, "venv_py": q.venv_py, "port": port, "job": job["name"],
+    m = {"rocm": rocm_root.resolve(), "repo": str(q.repo), "run_dir": str(run_dir), "py": sys.executable, "venv_py": q.venv_py, "port": port, "job": job["name"],
          **q.paths, **{k: str(v) for k, v in (job.get("vars") or {}).items()}}
     r = Rendered()
     r.port = port

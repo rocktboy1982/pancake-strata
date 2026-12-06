@@ -51,6 +51,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT))
+import rocm_root  # noqa: E402   (the one ROCm-root rule, tools/pancake/rocm_root.py)
 
 LOAD_RE = re.compile(r"expert arena load: mode (\S+), (\d+) threads, ([\d.]+) GiB in ([\d.]+) s \(([\d.]+) GiB/s\); "
                      r"arena reserved/registered/pinned in ([\d.]+) s before the read")
@@ -209,7 +210,7 @@ def one_run(base: str, mode: str, cache: str, verify: bool, work: Path, port: in
     psi0 = read_psi()
     sampler = MemSampler()
     sampler.start()
-    env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0", WAIT_GIB="0")   # waited above
+    env = dict(os.environ, LD_LIBRARY_PATH=rocm_root.resolve_checked() + "/lib", HIP_VISIBLE_DEVICES="0", WAIT_GIB="0")   # waited above
     t0 = time.time()
     with open(log_out, "w") as lf:
         srv = subprocess.Popen([str(ROOT / "tools/pancake/capped.sh"), abtest.PY, "serve/server.py", "--engine", "strata", "--config",

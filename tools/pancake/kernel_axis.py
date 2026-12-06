@@ -34,8 +34,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from sweep import p_faster  # noqa: E402  (one-sided Mann-Whitney: p that `new` is higher than `old`)
+import rocm_root  # noqa: E402   (the one ROCm-root rule, tools/pancake/rocm_root.py)
 
-ROCPROF = "/opt/rocm/core-10.0/bin/rocprofv3"
+ROCPROF = rocm_root.resolve() + "/bin/rocprofv3"
 WIN, DEAD, INCONCLUSIVE = "WIN", "DEAD", "INCONCLUSIVE"
 MIN_N = 3          # fewer starts on either side: nothing is judged
 MIN_SHARE = 3.0    # % of the decode wall a kernel needs to be a candidate

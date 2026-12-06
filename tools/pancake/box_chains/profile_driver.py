@@ -49,7 +49,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--preset", default=str(REPO / "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json"))
     ap.add_argument("--exe", required=True)
-    ap.add_argument("--rocm", default=os.environ.get("ROCM", "/opt/rocm/core-10.0"))
+    ap.add_argument("--rocm", default=os.environ.get("ROCM") or L.rocm_root.resolve())
     ap.add_argument("--phases-out", required=True)
     ap.add_argument("--long", type=int, default=65000)
     ap.add_argument("--mid", type=int, default=32000)

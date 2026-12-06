@@ -53,7 +53,8 @@
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=$S/bench-updatedRD.log; O=/home/dan/auto-runs; T=$O/benchRD; PM=/mnt/pancake/benchRD
 CM=/home/linuxbrew/.linuxbrew/bin/cmake; CT=/home/linuxbrew/.linuxbrew/bin/ctest   # ctest is not on PATH on the box (T-983: "ctest: not found", exit 127)
 PLAIN_SRC=$PM/src-plain; UPD_SRC=$PM/src-updated; TOOLS=$PM/src-pancake
-BP=$PM/build-plain; BU=$PM/build-updated; ROCM=/opt/rocm/core-10.0
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+BP=$PM/build-plain; BU=$PM/build-updated; ROCM=$STRATA_ROCM_ROOT
 DEC=$S/chainT-decide.py; T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-7200}
 RD_SHA=${RD_SHA:-8b01b0c8512d388552e8601b3aff6753d05286e0}
 NINJA=$S/Strata/.venv/bin/ninja; DATA=/home/dan/clone-of-d/Strata-data; GGML_DIR=/home/dan/clone-of-d/build-int/_deps/strata_llamacpp-src; RCCL_INC=

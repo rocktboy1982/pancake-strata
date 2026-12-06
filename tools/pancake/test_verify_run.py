@@ -219,10 +219,11 @@ def test_harness_that_rederives_the_root_is_fine():
     assert v.harness_libpath_problems({"abtest.py": ab}, ARMS_102) == []
 
 
-def test_quality_gate_in_this_repo_hardcodes_core_10_0():
-    """The repo's own quality_gate.score() sets LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib itself: a 10.2 arm through it would be void (found by this tool)."""
-    probs = v.harness_libpath_problems({"quality_gate.py": text(HERE / "quality_gate.py")}, ARMS_102)
-    assert probs and all("core-10.0" in p for p in probs)
+def test_quality_gate_in_this_repo_hardcodes_no_rocm_root():
+    """quality_gate.score() / fill() take LD_LIBRARY_PATH from rocm_root.resolve_checked() (STRATA_ROCM_ROOT, else the highest core-X.Y): no fixed root, so a 10.2 arm is not void (it was, with the old hard-coded core-10.0)."""
+    qg = text(HERE / "quality_gate.py")
+    assert "core-10.0" not in qg and "rocm_root.resolve_checked()" in qg
+    assert v.harness_libpath_problems({"quality_gate.py": qg}, ARMS_102) == []
 
 
 def test_environ_problems_proc_environ_of_the_engine():
@@ -462,12 +463,12 @@ def test_preflight_disk_floor_and_missing_exe(tmp_path):
     assert {r["check"] for r in res if not r["ok"]} == {"exe:base", "disk_floor"}
 
 
-def test_preflight_quality_gate_kind_flags_a_10_2_arm_in_this_repo(tmp_path):
+def test_preflight_quality_gate_kind_accepts_a_10_2_arm_in_this_repo(tmp_path):   # quality_gate.py now takes the root from rocm_root.py
     exe = tmp_path / "strata"
     exe.write_text("x")
     spec = {"exe": str(exe), "arms": {"ref": {}, "c": {"env": {"ROCM_PATH": "/opt/rocm/core-10.2"}}}}
     res = v.preflight(spec, root=tmp_path, base_cfg={"args": []}, free_gib=99, kinds=("qg",))
-    assert any(r["check"] == "library_path" and not r["ok"] and "quality_gate.py" in r["detail"] for r in res)
+    assert all(r["ok"] for r in res if r["check"] == "library_path")      # no fixed LD_LIBRARY_PATH left in quality_gate.py (it was core-10.0)
     res = v.preflight(spec, root=tmp_path, base_cfg={"args": []}, free_gib=99, kinds=("run",))
     assert all(r["ok"] for r in res if r["check"] == "library_path")      # abtest.py honours STRATA_ROCM_ROOT / ROCM_PATH
 

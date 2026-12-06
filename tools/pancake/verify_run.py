@@ -661,7 +661,7 @@ def preflight(spec, root=ROOT, harness_texts=None, kinds=("run",), base_cfg=None
         add("box_idle", not fe, "; ".join(f"pid {p}: {c[:100]}" for p, c in list(fe.items())[:3]) or "no foreign engine or test")
     arms_env = {a: (spec.get("arms") or {}).get(a, {}).get("env") or {} for a in arms}
     texts = dict(harness_texts or {})
-    for k in kinds:   # the in-repo runners: abtest.py (also under task_gate.py) re-derives LD_LIBRARY_PATH from STRATA_ROCM_ROOT; quality_gate.py hardcodes core-10.0
+    for k in kinds:   # the in-repo runners: abtest.py (also under task_gate.py) re-derives LD_LIBRARY_PATH from STRATA_ROCM_ROOT; quality_gate.py takes it from rocm_root.py (same rule)
         fname = RUNNER_FILES.get(k)
         if fname and (HERE / fname).exists():
             texts.setdefault(f"tools/pancake/{fname}", (HERE / fname).read_text(encoding="utf-8", errors="replace"))

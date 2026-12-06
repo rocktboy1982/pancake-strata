@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import abtest  # noqa: E402
+import rocm_root  # noqa: E402   (one ROCm-root rule: STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; SystemExit(3) + one line when unusable)
 
 ROOT = abtest.ROOT
 PY = abtest.PY
@@ -142,7 +143,7 @@ def score(cfg_path, set_path, tsv):
     envs = []
     for k, v in (cfg.get("env") or {}).items():
         envs += ["--env", f"{k}={v}"]
-    env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+    env = dict(os.environ, LD_LIBRARY_PATH=rocm_root.resolve_checked() + "/lib", HIP_VISIBLE_DEVICES="0")
     cmd = [str(ROOT / "tools/pancake/capped.sh"), PY, FORCE_CHECK, "score", cfg_path, set_path, tsv] + envs
     r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
@@ -158,7 +159,7 @@ def fill(st, cfg_path, out):
     rows.write_text("".join(json.dumps({"id": it["id"], "kind": it["kind"], "ids": it["prompt"]}) + "\n" for it in todo))
     gen = str(out / "gen.json")
     cmd = [str(ROOT / "tools/pancake/capped.sh"), PY, FORCE_CHECK, "gen", cfg_path, gen, "--corpus", str(rows), "--per-kind", str(len(todo)), "--offset", "0"]
-    env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+    env = dict(os.environ, LD_LIBRARY_PATH=rocm_root.resolve_checked() + "/lib", HIP_VISIBLE_DEVICES="0")
     r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
         sys.stderr.write(r.stdout[-2000:] + r.stderr[-2000:])

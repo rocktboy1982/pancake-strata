@@ -17,9 +17,10 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
+import rocm_root  # noqa: E402   (the one ROCm-root rule, tools/pancake/rocm_root.py)
 
 ROOT = Path(__file__).resolve().parents[2]
-ROCPROF = "/opt/rocm/core-10.0/bin/rocprofv3"
+ROCPROF = rocm_root.resolve() + "/bin/rocprofv3"
 
 
 def _read(path):
@@ -69,7 +70,7 @@ def run(cfg_path, out, case, envs, extra_args):
     rendered = open(cfg_path, encoding="utf-8").read().replace("<REPO>", str(ROOT)) \
         .replace("<STRATA_DATA>", "/home/dan/clone-of-d/Strata-data").replace("<MODELS>", "/home/dan/clone-of-d/models")
     c = json.loads(rendered)
-    env = dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0")
+    env = dict(os.environ, LD_LIBRARY_PATH=rocm_root.resolve_checked() + "/lib", HIP_VISIBLE_DEVICES="0")
     env.update(c.get("env") or {})
     for kv in envs:
         k, v = kv.split("=", 1)

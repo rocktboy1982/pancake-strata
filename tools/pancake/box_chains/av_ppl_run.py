@@ -88,8 +88,10 @@ def main(argv=None):
             for k, v in (cfg.get("env") or {}).items():
                 env_args += ["--env", "%s=%s" % (k, v)]
         # the same wrapper the quality gate uses (memory scope cap, env stripped by force_check itself)
+        sys.path.insert(0, str(TOOLS))
+        import rocm_root
         rc = sh([str(TOOLS / "capped.sh"), a.python, str(ROOT / "terminal" / "tools" / "force_check.py"), "score", cfgp, setp, tsvp, "--path", "prompt"] + env_args,
-                env=dict(os.environ, LD_LIBRARY_PATH="/opt/rocm/core-10.0/lib", HIP_VISIBLE_DEVICES="0"), dry=a.dry_run)
+                env=dict(os.environ, LD_LIBRARY_PATH=(rocm_root.resolve() if a.dry_run else rocm_root.resolve_checked()) + "/lib", HIP_VISIBLE_DEVICES="0"), dry=a.dry_run)
         if rc != 0:
             print("%s: scoring FAILED rc=%d" % (n, rc), flush=True)
             continue

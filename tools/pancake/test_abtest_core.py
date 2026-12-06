@@ -626,6 +626,9 @@ def test_start_server_registers_the_popen_it_started(monkeypatch, tmp_path):
     started = []
     monkeypatch.setattr(A, "OWN", [])
     monkeypatch.setattr(A.subprocess, "Popen", lambda *a, **k: started.append((a, k)) or type("P", (), {"pid": 1, "poll": lambda s: 0})())
+    (tmp_path / "rocm" / "lib").mkdir(parents=True)
+    (tmp_path / "rocm" / "lib" / "libamdhip64.so").write_text("x")
+    monkeypatch.setenv("STRATA_ROCM_ROOT", str(tmp_path / "rocm"))   # the harness stops at a ROCm root that does not exist (rocm_root.py)
     log = tmp_path / "s.out"
     srv, err = A.start_server("cfg.json", str(log), 1234, ready_wait=0)
     assert err is None and A.OWN == [srv] and started[0][0][0][-4:] == ["--config", "cfg.json", "--port", "1234"]

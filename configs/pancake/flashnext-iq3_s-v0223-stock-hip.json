@@ -30,9 +30,7 @@
  "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
  "model_name": "qwen3.8-flash-next-iq3_s",
  "log": "<REPO>/terminal/strata-iq3_s.log",
- "lib_dirs": [
-  "/opt/rocm/core-10.0/lib"
- ],
+ "lib_dirs": [],
  "port": 8080,
  "backend": "hip",
  "env": {

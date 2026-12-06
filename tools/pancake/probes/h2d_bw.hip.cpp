@@ -3,7 +3,7 @@
 //
 // RUN ONLY WHEN THE BOX IS IDLE (a compile uses the clang busy pattern, a run uses the GPU's link; do neither during a screen):
 //   cd /home/dan/clone-of-d/src
-//   /opt/rocm/core-10.0/bin/hipcc -O2 --offload-arch=gfx1100 tools/pancake/probes/h2d_bw.hip.cpp -o /home/dan/auto-runs/snap/h2d_bw
+//   $(python3 tools/pancake/rocm_root.py)/bin/hipcc -O2 --offload-arch=gfx1100 tools/pancake/probes/h2d_bw.hip.cpp -o /home/dan/auto-runs/snap/h2d_bw
 //   /home/dan/auto-runs/snap/h2d_bw 256 20 > /home/dan/auto-runs/snap/h2d-$(date +%F-%H%M).json       (MiB per copy, repetitions)
 //   python3 tools/pancake/gpu_snapshot.py --phase idle --out /home/dan/auto-runs/snap --h2d-json /home/dan/auto-runs/snap/h2d-<stamp>.json
 // Last stdout line is one JSON object: {"h2d_gbs":..,"d2h_gbs":..,"mib":..,"reps":..}.  Allocates MiB of pinned host memory and MiB of device memory only.

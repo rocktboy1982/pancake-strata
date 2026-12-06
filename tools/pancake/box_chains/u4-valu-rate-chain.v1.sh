@@ -11,8 +11,9 @@
 SRC=${1:-/home/dan/clone-of-d/src/Strata-win}
 TS=$(date +%Y%m%d_%H%M%S)
 OUT=/home/dan/auto-runs/u4-valu-rate-$TS
-HIPCC=${HIPCC:-/opt/rocm/core-10.0/bin/hipcc}
-export LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+HIPCC=${HIPCC:-$STRATA_ROCM_ROOT/bin/hipcc}
+export LD_LIBRARY_PATH=$STRATA_ROCM_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
 busy() { pgrep -f "[c]make --build|[n]inja|[c]lang++|[c]c1plus|[c]test|[a]btest.py|[t]ask_gate.py|[r]eplay_turns.py|[q]uality_gate.py|[n]ight_queue.py|[s]erve/server.py|[s]trata --serve|[b]ench-sweep|[b]ench-sched|[r]un-queue-us|[w]in-chain[A-Za-z0-9]*\.sh|[v]alu_rate|[w]mma_rate" >/dev/null; }
 if busy; then
   echo "REFUSED $(date +%F_%T): a busy-pattern process is running (flag screen / queue / build / test); the probe needs an idle GPU. Nothing was done." >&2

@@ -18,14 +18,15 @@
 # Usage on the box:
 #   cd <pancake checkout of lead/T2-T4>
 #   BU=/mnt/pancake/benchRD/build-updated CONFIG_PLAIN=/home/dan/auto-runs/benchRD/config-plain.json \
-#     ROCM=/opt/rocm/core-10.0 sh tools/pancake/box_chains/hipblaslt-arms-run.sh
-# Variables: BU (dir holding the built `strata`, required), CONFIG_PLAIN (required for T3, the plain run config of spec 251), ROCM (default /opt/rocm/core-10.0),
+#     ROCM=the resolved ROCm root sh tools/pancake/box_chains/hipblaslt-arms-run.sh
+# Variables: BU (dir holding the built `strata`, required), CONFIG_PLAIN (required for T3, the plain run config of spec 251), ROCM (default the resolved ROCm root),
 #   OUT (default $HOME/auto-runs/hipblaslt-arms), TABLE_FILE (default tools/hip/gfx1100-hipblaslt-100401.txt of this checkout), PART, HIP_VISIBLE_DEVICES (default 0),
 #   ENGINE_CMD (T4: the command that starts the engine with the daily config and answers one request; default `python3 serve/server.py --config $CONFIG_PLAIN`
 #   plus the request by curl - read the T4 block below and adjust it to the box's way of starting a server before the first run).
 set -u
 SRC=${SRC:-$(cd "$(dirname "$0")/../../.." && pwd)}
-ROCM=${ROCM:-/opt/rocm/core-10.0}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}
 OUT=${OUT:-$HOME/auto-runs/hipblaslt-arms}
 BU=${BU:-}
 CONFIG_PLAIN=${CONFIG_PLAIN:-}

@@ -12,7 +12,8 @@
 # Rules: never deletes anything; an existing $BUILD/strata is copied to $BUILD/strata.prev.<time> before the build; any failed step prints ERROR and
 # exits 1; stops when /mnt/pancake has < 2 GB free.  Log: $HF_ROOT/build-<tag>.log; last line HIPFLAGS_BUILD_DONE rc=<n>.  Start (later, box idle):
 #   HF_TAG=default sh hipflags-build.v1.sh ; HF_TAG=default-b sh hipflags-build.v1.sh ; HF_TAG=vopd-off HF_VOPD=off sh hipflags-build.v1.sh
-ROCM=${ROCM:-/opt/rocm/core-10.0}; CM=${CM:-/home/linuxbrew/.linuxbrew/bin/cmake}; NINJA=${NINJA:-/home/dan/clone-of-d/src/Strata/.venv/bin/ninja}
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+ROCM=${ROCM:-$STRATA_ROCM_ROOT}; CM=${CM:-/home/linuxbrew/.linuxbrew/bin/cmake}; NINJA=${NINJA:-/home/dan/clone-of-d/src/Strata/.venv/bin/ninja}
 HF_ROOT=${HF_ROOT:-/mnt/pancake/hipflags}; HF_SRC=${HF_SRC:-$HF_ROOT/src}; JOBS=${JOBS:-8}
 HF_VOPD=${HF_VOPD:-default}; HF_EXTRA=${HF_EXTRA:-}; HF_EXTRA_SCOPE=${HF_EXTRA_SCOPE:-mmq}; HF_CMAKE_EXTRA=${HF_CMAKE_EXTRA:--DSTRATA_PREFILL_MMQ=ON}
 fail() { echo "ERROR $*"; [ -n "${LOG:-}" ] && echo "HIPFLAGS_BUILD_DONE rc=1" >> "$LOG"; exit 1; }

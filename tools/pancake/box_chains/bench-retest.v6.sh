@@ -30,7 +30,8 @@
 #   (BENCH_ONLY=EXTRA BENCH_EXTRA=./bench-retest.v1.sh BENCH_NO_RESUME=1).
 S=/home/dan/clone-of-d/src; R=$S/Strata-win; L=${RETEST_LOG:-$S/$(basename "$0" .sh).log}; O=/home/dan/auto-runs/benchsweep; T=$O/work; PM=/mnt/pancake/benchsweep; HN=$PM/harness
 USB=/mnt/pancake/benchus; RDB=/mnt/pancake/benchRD; RDC=/home/dan/auto-runs/benchRD/config-plain.json; RDU=/home/dan/auto-runs/benchRD/config-updated.json
-DATA=/home/dan/clone-of-d/Strata-data; ROCM=/opt/rocm/core-10.0; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+DATA=/home/dan/clone-of-d/Strata-data; ROCM=$STRATA_ROCM_ROOT; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 T0=$(date +%s); POLL=5; MAXS=${RETEST_MAX_S:-9000}; BUDGET=${BENCH_BUDGET_S:-$MAXS}
 DMAX=${SWEEP_DRIFT_MAX:-5}
 LAYOUT=${RETEST_LAYOUT:-interleaved}; WARMM=${RETEST_WARM:-each}   # compact: base, flag x 3, base-late (5 starts); RETEST_WARM=first: one warm-up start per slice

@@ -52,7 +52,8 @@ PM=/mnt/pancake/benchpf; USB=/mnt/pancake/benchus; HN=$PM/harness; OLD=$PM/src-o
 OLDSHA=eec0c08962f761a74e0b9758a2f42e0bcca668b0   # origin/main-backup-2026-11-20 (the old pancake main, engine 0.1.58 per its CMakeLists.txt)
 NEWEXE=$USB/build-us/strata; UPEXE=$USB/build-up/strata; USSRC=$USB/src-us
 [ "${OLD_MMQ:-1}" = 0 ] && MMQARG= || MMQARG=-DSTRATA_PREFILL_MMQ=ON
-CM=/home/linuxbrew/.linuxbrew/bin/cmake; ROCM=/opt/rocm/core-10.0; NINJA=$S/Strata/.venv/bin/ninja
+. "$(dirname "$0")/../rocm_root.sh"   # STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y; one line + exit 3 when unusable
+CM=/home/linuxbrew/.linuxbrew/bin/cmake; ROCM=$STRATA_ROCM_ROOT; NINJA=$S/Strata/.venv/bin/ninja
 DATA=/home/dan/clone-of-d/Strata-data; REPO_URL=https://github.com/rocktboy1982/pancake-strata.git
 T0=$(date +%s); BUDGET=${BENCH_BUDGET_S:-16000}; POLL=5
 export PATH=$ROCM/bin:$R/.venv/bin:$PATH LD_LIBRARY_PATH=$ROCM/lib HIP_VISIBLE_DEVICES=0

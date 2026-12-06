@@ -11,8 +11,8 @@ RUN        1) the trace, either with the repo's driver (one request through benc
                 python tools/pancake/gpu_profile.py configs/pancake/flashnext-iq2_xs-fast-hip.json /tmp/prof2 --case short
               (writes /tmp/prof2/run_kernel_trace.csv, bench.jsonl, summary.txt; the preset has STRATA_ROUTE_PUBLISH=1,
                so route_publish_res appears; add --env STRATA_ROUTE_PUBLISH=0 for the comparison arm), or by hand:
-                /opt/rocm/core-10.0/bin/rocprofv3 --kernel-trace --stats --output-format csv -d /tmp/prof2 -o run -- ENGINE ARGS
-              (HIP_VISIBLE_DEVICES=0 LD_LIBRARY_PATH=/opt/rocm/core-10.0/lib; the profiler slows decode ~1.6x: read shares)
+                $(python3 tools/pancake/rocm_root.py)/bin/rocprofv3 --kernel-trace --stats --output-format csv -d /tmp/prof2 -o run -- ENGINE ARGS
+              (HIP_VISIBLE_DEVICES=0 LD_LIBRARY_PATH=$(python3 tools/pancake/rocm_root.py)/lib; the profiler slows decode ~1.6x: read shares)
            2) python tools/pancake/probes/kernel_share.py /tmp/prof2/run_kernel_trace.csv [--tokens N] [--match REGEX]
                                                          [--top 10] [--whole]
               --match: kernel-name regex of the kernel under test (default "route_publish"; with STRATA_ROUTER_FUSE=1 the
