@@ -10,7 +10,7 @@ debugging and are kept in `terminal/data/settings-register.json`.
 A number or a word is set like any environment variable, for example `STRATA_KVA=1`. In the Terminal, `strata launch --set NAME=value`
 puts it in the model's run configuration.
 
-## Switches you can turn on (534)
+## Switches you can turn on (531)
 
 Off unless you set them. The last column says where each one is described.
 
@@ -166,7 +166,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_FAST_FLUSH` | text | AMD | - |
 | `STRATA_INK_FAST_KERNELS` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_INK_FAST_LOOPCTRL` | on / off | AMD | - |
-| `STRATA_INK_GFX11_CHUNK` | on / off | AMD | - |
+| `STRATA_INK_GFX11_CHUNK` | text | AMD | - |
 | `STRATA_INK_GFX11_FAST` | text | AMD | [README.md](../README.md) |
 | `STRATA_INK_GGUF_DP4A` | on / off | Intel Arc | - |
 | `STRATA_INK_GQA_CHUNK` | text | AMD | - |
@@ -192,9 +192,6 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_MAX_PREFILL_CHUNK` | number | AMD | - |
 | `STRATA_INK_NUMA` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_PREFILL_CAP` | number | NVIDIA and AMD | - |
-| `STRATA_INK_Q8_TRUNK` | text | AMD | [README.md](../README.md) |
-| `STRATA_INK_Q8_TRUNK_WO` | on / off | AMD | - |
-| `STRATA_INK_Q8_UNEMBED` | on / off | AMD | - |
 | `STRATA_INK_R9700` | text | AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_INK_R9700_ASYNC_CKPT` | text | AMD | - |
 | `STRATA_INK_R9700_BSPEC_K` | text | AMD | - |
@@ -224,7 +221,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_R9700_TGRAPH_WARM` | on / off | AMD | - |
 | `STRATA_INK_R9700_TREE_FP8_MOE` | text | AMD | - |
 | `STRATA_INK_RAM_CAP_MB` | number | NVIDIA and AMD | - |
-| `STRATA_INK_ROUTE_TRACE` | text | AMD | [README.md](../README.md) |
+| `STRATA_INK_ROUTE_TRACE` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_INK_SLOT_CACHE_MIB` | number | NVIDIA and AMD | - |
 | `STRATA_INK_SM120_BEAM` | number | NVIDIA | - |
 | `STRATA_INK_SM120_BSPEC_KD` | number | NVIDIA and AMD | - |
