@@ -21,11 +21,6 @@
   },
   {
    "a": "STRATA_INK_GFX11_FAST",
-   "b": "STRATA_INK_KV_INT8",
-   "why": "engine combination rule: the GFX11_FAST bundle refuses KV_INT8"
-  },
-  {
-   "a": "STRATA_INK_GFX11_FAST",
    "b": "STRATA_INK_VERIFY_ECAP",
    "why": "engine combination rule: the GFX11_FAST bundle refuses VERIFY_ECAP"
   },
