@@ -297,12 +297,12 @@
     "T-2166"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304); kept because the FAST sub-switch code is built on top of it (not separable)",
    "source": "a194cf331",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise q8]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inkkvint8",
@@ -316,12 +316,12 @@
     "T-2119"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE",
    "source": "05d86247a (entangled: not an independent commit)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inkkvint8]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inkecap",
@@ -335,12 +335,12 @@
     "T-2119"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inkecap]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inkkvcost",
@@ -354,12 +354,12 @@
     "T-2119"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inkkvcost]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inksync",
