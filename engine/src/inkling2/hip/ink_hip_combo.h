@@ -1,5 +1,5 @@
 // engine/src/inkling2/hip/ink_hip_combo.h
-// ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, KV_INT8, VERIFY_ECAP, DF2_KV_COST),
+// ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, KV_INT8, DF2_KV_COST),
 // ink-port1 (DEC_SPLITS) and ink-r2 (ROUTE_TRACE).  Pure host logic, no HIP calls: host test tests/core/ink_hip_combo_test.cpp.
 //
 // The backend uses the predicates below for its branch conditions, so the test checks the code that runs, not a copy of it.
@@ -12,9 +12,8 @@
 //   => DEC_FUSE bit 4 and GQA_SHARED never run on the same visit: bit 4 keeps the sliding-window visits (40 of 48) and the global visits of B = 2..4.
 //   attention of a verify window (forward_tree_verify): GQA_SHARED for 2..16 rows on global visits, else the shipped kernels (DEC_FUSE never touches it).
 //   DEC_FUSE bit 2 needs the FP16 KV layout (the fused kernel has no FP8 store): KV_INT8 forces the FP8 layout, so bit 2 is cleared at start.
-//   VERIFY_ECAP acts in forward_tree_verify only; DEC_FUSE and ROUTE_TRACE act in forward_batch_chunk only: no overlap.
 //   ink-fast: STRATA_INK_GFX11_FAST=1 is the five bits of STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (port1::kFastAll); the bundle takes the
-//   Strix Halo state of the engine, which refuses GQA_SHARED / KV_INT8 / VERIFY_ECAP (their proof lines vanish).  The sub-switches alone leave those three allowed.
+//   Strix Halo state of the engine, which refuses GQA_SHARED / KV_INT8 (their proof lines vanish).  The sub-switches alone leave those allowed.
 //   Every active fast bit prints its exactness class on the 'combination:' lines; the result is bit-exact only with FLUSH alone.
 //   ROUTE_TRACE reads tk_i after the router (fused or not), before the MoE: the final top-8 for every DEC_FUSE router bit; not the tree verify.
 // MIT License - Copyright (c) 2026 Strata contributors
@@ -68,7 +67,6 @@ struct Switches {
     bool gqa = false;        // GQA_SHARED accepted
     bool kv_int8 = false;    // KV_INT8 accepted
     int dec_splits = 4;
-    int ecap = -1;           // VERIFY_ECAP accepted, -1 off
     double kv_cost = 0.0;
     bool trace = false;
     bool q8_trunk = false;   // STRATA_INK_Q8_TRUNK requested (ink-q8; LOSSY; the device gate may still refuse it)
@@ -100,8 +98,6 @@ inline Resolved resolve(const Switches& s) {
         r.lines.push_back("combination rule: STRATA_INK_GQA_SHARED + STRATA_INK_KV_INT8: the shared-K/V kernels decode the int8 pool (same decoder as the other readers)");
     if (s.trace && (r.fuse & (p1::kFuseRouter | p1::kFuseRouterMix)) != 0)
         r.lines.push_back("combination rule: STRATA_INK_ROUTE_TRACE with STRATA_INK_DEC_FUSE bits 8/16: the trace is read after the fused router (final top-8 of every visit)");
-    if (s.ecap >= 0 && r.fuse != 0)
-        r.lines.push_back("combination rule: STRATA_INK_VERIFY_ECAP acts in the DFlash 2 verify window only; STRATA_INK_DEC_FUSE acts in the one-token / small-batch step only (no overlap)");
     if (s.q8_trunk && (r.fuse & p1::kFuseQkv) != 0)
         r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK=1 (LOSSY) takes the QKV projection of every one-token / <= 16-row visit that has a Q8 copy: STRATA_INK_DEC_FUSE bit 1 is not reached there "
                           "(it stays for prefill-size batches, which keep BF16)");
@@ -115,14 +111,14 @@ inline Resolved resolve(const Switches& s) {
         }
         if (s.fast_bundle)
             r.lines.push_back("combination rule: STRATA_INK_GFX11_FAST=1 is the five STRATA_INK_FAST_* bits together (" + std::to_string(s.fast) +
-                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED, STRATA_INK_KV_INT8 and STRATA_INK_VERIFY_ECAP are refused (off); "
+                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED and STRATA_INK_KV_INT8 are refused (off); "
                               "the STRATA_INK_FAST_* switches written one by one leave them allowed");
         if ((s.fast & (p1::kFastAttnSwa | p1::kFastAttnGlobal)) != 0 && s.dec_splits > 4)
             r.lines.push_back("combination rule: STRATA_INK_FAST_ATTN_* acts on prefill batches of >= 64 rows only; STRATA_INK_DEC_SPLITS acts on one-token steps (no overlap)");
         if ((s.fast & p1::kFastLoopCtrl) != 0 && (r.fuse & (p1::kFuseQkv | p1::kFuseKvSconv | p1::kFuseAttn | p1::kFuseRouter | p1::kFuseRouterMix | p1::kFuseMoeTail)) != 0)
             r.lines.push_back("combination rule: STRATA_INK_FAST_LOOPCTRL fuses the loop controllers before the attention; STRATA_INK_DEC_FUSE fuses the launches after them (both can be on)");
     }
-    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed || !p1::fast_bits_exact(s.fast));
+    r.bit_exact = !(s.gqa || s.kv_int8 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed || !p1::fast_bits_exact(s.fast));
     r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits and the FLUSH bit, if any)" : "NO (a lossy, reordering or unverified switch is on: compare by greedy agreement / KL, not by hash)"));
     return r;
 }
