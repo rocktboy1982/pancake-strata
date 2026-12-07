@@ -315,13 +315,13 @@
    "evidence": [
     "T-2119"
    ],
-   "verdict": "SCREEN-PENDING",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "verdict": "NEGATIVE",
+   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
    "reason": "earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE",
    "source": "05d86247a (entangled: not an independent commit)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": null
+   "screen_verdict": "EXCISED by commit [excise inkkvint8]"
   },
   {
    "id": "inkecap",
@@ -334,13 +334,13 @@
    "evidence": [
     "T-2119"
    ],
-   "verdict": "SCREEN-PENDING",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "verdict": "NEGATIVE",
+   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
    "reason": "T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": null
+   "screen_verdict": "EXCISED by commit [excise inkecap]"
   },
   {
    "id": "inkkvcost",
