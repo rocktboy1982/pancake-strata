@@ -1,0 +1,235 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": false,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "FLAG-TUNING SCREEN iq2-l1 (PC-written 2026-12-05, NOT RUN): LOSSY members (speed screen only): ECAP context cap, vector silu exp. Stack: IQ2_XS daily stack (exact tier stack of spec 1600: ADAPT_SWAPS_AUTO + PROMPT_TAIL W64 + KMISS 2,4 + DF2_GEMM_NCOLS 1, --adapt-every 1 --adapt-swaps 32). ONE binary /home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata for every arm. Arms: warmup (not scored), base, ecap-ref, ecap-ctx8k, vexp, base-late (null test: > 5% = ORDER EFFECT, judge against the mean of base and base-late). Screen rule (owner 2026-11-28/29 + task): PROMOTE needs >= +0.2% on a case and no case below -3% and a clean proof; INERT arm (proof absent) = not a result; E0 arms must print the same text hash as base (text identity is NOT an exactness proof: parity ctest decides). Then at most ONE follow-up per feature per model. Sources per arm are in the slice table of SCREEN-PLAN.md.",
+ "classes": {
+  "ecap-ref": "LOSSY",
+  "ecap-ctx8k": "LOSSY",
+  "vexp": "LOSSY"
+ },
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/ft-logs/iq2-l1-warmup.log"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/ft-logs/iq2-l1-base.log"
+   }
+  },
+  "ecap-ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/ft-logs/iq2-l1-ecap-ref.log"
+   }
+  },
+  "ecap-ctx8k": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_VERIFY_ECAP_MAX_CTX": "8192"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/ft-logs/iq2-l1-ecap-ctx8k.log"
+   }
+  },
+  "vexp": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt",
+    "STRATA_IQ_SILU_VEXP": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/ft-logs/iq2-l1-vexp.log"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/ft-logs/iq2-l1-base-late.log"
+   }
+  }
+ },
+ "proof": {
+  "warmup": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "base": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "ecap-ref": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ],
+  "ecap-ctx8k": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "strata ctx-gate: ECAP gated off \\d+ windows"
+  ],
+  "vexp": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "strata cpu: gate/up rows: vectorised silu exp on"
+  ],
+  "base-late": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {},
+ "compare": [
+  {
+   "arm": "ecap-ref",
+   "ref": [
+    "base",
+    "base-late"
+   ]
+  },
+  {
+   "arm": "ecap-ctx8k",
+   "ref": [
+    "ecap-ref"
+   ]
+  },
+  {
+   "arm": "vexp",
+   "ref": [
+    "base",
+    "base-late"
+   ]
+  },
+  {
+   "arm": "base-late",
+   "ref": [
+    "base"
+   ]
+  }
+ ],
+ "predict": [
+  {
+   "arm": "ecap-ref",
+   "case": "short",
+   "lo": -5.0,
+   "hi": 5.0,
+   "why": "ESTIMATE: single-run noise band; doc estimate: no number in the docs; screen band -5..+5 (ESTIMATE: single-run noise 3-5%, T-2122)"
+  },
+  {
+   "arm": "ecap-ctx8k",
+   "case": "short",
+   "lo": -5.0,
+   "hi": 5.0,
+   "why": "ESTIMATE: single-run noise band; doc estimate: no number in the docs; expected to cost the long-context ECAP gain and buy quality at long context"
+  },
+  {
+   "arm": "vexp",
+   "case": "short",
+   "lo": -5.0,
+   "hi": 5.0,
+   "why": "ESTIMATE: single-run noise band; doc estimate: same Amdahl bound as gupair (<= +1.2% end to end, ESTIMATE)"
+  }
+ ],
+ "stop": [
+  "an arm whose required proof line is absent = INERT, not a result",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "base-late differs from base by more than 5%: ORDER EFFECT, judge against the mean of both; no GAIN / LOSS claim on that case",
+  "expert cache slot count differs between arms = VOID (a smaller cache is a false loss)",
+  "engine log without a line naming the intended binary = VOID",
+  "a PROMOTE next to a base drift above 5% is unconfirmed"
+ ]
+}

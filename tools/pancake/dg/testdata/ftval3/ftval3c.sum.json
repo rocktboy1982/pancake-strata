@@ -1,0 +1,26 @@
+{
+ "spec": "ftval3c.json",
+ "arms": {
+  "ecap-ref": {
+   "cls": "LOSSY",
+   "verdict": "PROMOTE",
+   "detail": "PROMOTE +HIGH | text differs from base on: short (class LOSSY: reported only)",
+   "best": 36.36363636363635,
+   "worst": 3.318250377073917,
+   "pcts": {
+    "short": 5.151515151515151,
+    "edit": 36.36363636363635,
+    "longdec32k": 3.318250377073917
+   },
+   "text_differs": [
+    "short"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "base",
+    "base-late"
+   ]
+  }
+ },
+ "order_bad": []
+}
