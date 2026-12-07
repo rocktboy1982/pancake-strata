@@ -192,9 +192,6 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_MAX_PREFILL_CHUNK` | number | AMD | - |
 | `STRATA_INK_NUMA` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_PREFILL_CAP` | number | NVIDIA and AMD | - |
-| `STRATA_INK_Q8_TRUNK` | text | AMD | - |
-| `STRATA_INK_Q8_TRUNK_WO` | text | AMD | - |
-| `STRATA_INK_Q8_UNEMBED` | text | AMD | - |
 | `STRATA_INK_R9700` | text | AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_INK_R9700_ASYNC_CKPT` | text | AMD | - |
 | `STRATA_INK_R9700_BSPEC_K` | text | AMD | - |
