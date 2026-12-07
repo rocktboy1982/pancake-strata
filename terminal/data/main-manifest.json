@@ -334,13 +334,13 @@
    "evidence": [
     "T-2119"
    ],
-   "verdict": "SCREEN-PENDING",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "verdict": "NEGATIVE",
+   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
    "reason": "T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": null
+   "screen_verdict": "EXCISED by commit [excise inkecap]"
   },
   {
    "id": "inkkvcost",
@@ -353,13 +353,13 @@
    "evidence": [
     "T-2119"
    ],
-   "verdict": "SCREEN-PENDING",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "verdict": "NEGATIVE",
+   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
    "reason": "T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": null
+   "screen_verdict": "EXCISED by commit [excise inkkvcost]"
   },
   {
    "id": "inksync",
