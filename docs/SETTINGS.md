@@ -151,6 +151,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_DEC_FUSE` | text | AMD | - |
 | `STRATA_INK_DEC_SPLITS` | text | AMD | - |
 | `STRATA_INK_DEC_SPLITS_MIN_CTX` | on / off | AMD | - |
+| `STRATA_INK_DF2_KV_COST` | text | AMD | - |
 | `STRATA_INK_DF2_RING_PLAN` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_DFLASH2_FORCE` | on / off | NVIDIA and AMD | [MODELS.md](MODELS.md) |
 | `STRATA_INK_DYNAMIC_PINNED_MIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -160,6 +161,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_ELASTIC_HEAT` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_ELASTIC_HOST_GIB` | number | AMD | - |
 | `STRATA_INK_FAST_KERNELS` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
+| `STRATA_INK_GFX11_CHUNK` | on / off | AMD | - |
+| `STRATA_INK_GFX11_FAST` | text | AMD | - |
 | `STRATA_INK_GGUF_DP4A` | on / off | Intel Arc | - |
 | `STRATA_INK_GQA_CHUNK` | text | AMD | - |
 | `STRATA_INK_GQA_SHARED` | text | AMD | - |
@@ -171,6 +174,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_INTELARC_FP8_KV` | text | Intel Arc | - |
 | `STRATA_INK_KV_FIRST` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_KV_FLOOR_MIB` | number | AMD | - |
+| `STRATA_INK_KV_INT8` | text | AMD | - |
 | `STRATA_INK_KV_K8V4` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_KV_PREALLOC` | on / off | NVIDIA and AMD | [INKLING_KV.md](INKLING_KV.md) |
 | `STRATA_INK_KV_RAM_MB` | number | NVIDIA and AMD | - |
@@ -210,6 +214,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_R9700_TGRAPH_WARM` | on / off | AMD | - |
 | `STRATA_INK_R9700_TREE_FP8_MOE` | text | AMD | - |
 | `STRATA_INK_RAM_CAP_MB` | number | NVIDIA and AMD | - |
+| `STRATA_INK_ROUTE_TRACE` | text | AMD | - |
 | `STRATA_INK_SLOT_CACHE_MIB` | number | NVIDIA and AMD | - |
 | `STRATA_INK_SM120_BEAM` | number | NVIDIA | - |
 | `STRATA_INK_SM120_BSPEC_KD` | number | NVIDIA and AMD | - |
@@ -256,6 +261,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_STRIXHALO_TRUNK_Q8` | text | AMD | - |
 | `STRATA_INK_STRIXHALO_TURBO` | text | AMD | - |
 | `STRATA_INK_STRIXHALO_ZEN5` | text | AMD | - |
+| `STRATA_INK_SYNC_H2D` | text | AMD | - |
 | `STRATA_INK_TAIL_SKIP` | on / off | NVIDIA and AMD, Intel Arc | [INKLING_TURBO.md](INKLING_TURBO.md), [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_INK_TC_ATTN_DEPTH` | on / off | NVIDIA and AMD | [INKLING_SM120.md](INKLING_SM120.md) |
 | `STRATA_INK_TC_ATTN_KV8` | on / off | NVIDIA and AMD | [INKLING_SM120.md](INKLING_SM120.md) |
@@ -263,6 +269,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_TC_ATTN_SPLITS` | number | NVIDIA and AMD | - |
 | `STRATA_INK_TOPUP_MAXB` | number | AMD | - |
 | `STRATA_INK_TOPUP_MOE` | number | AMD | - |
+| `STRATA_INK_VERIFY_ECAP` | text | AMD | - |
 | `STRATA_INK_VERIFY_SHARED_KV` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_VERIFY_SHARED_ROWS` | number | NVIDIA and AMD | - |
 | `STRATA_IO_PF_AHEAD` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
