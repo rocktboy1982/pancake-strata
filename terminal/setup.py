@@ -8034,6 +8034,10 @@ def apply_install_tier(cfg: dict) -> None:
     res = install_tiers.resolve(data, tier, cfg.get("model_name"), machine["arch"], machine["backend"], multi=machine["multi"], features=feats,
                                 explicit_env=explicit_env, explicit_args=user_args_of(cfg), roots=roots)
     install_tiers.apply_to_cfg(cfg, res)
+    if res.profile and not TIER_ARGS.get("profile"):    # a tier that is a profile (pancake-exact / pancake-iq3): the existing profile code applies it; an explicit --profile wins
+        mdl = str(cfg.get("model_name") or "").rsplit("flash-next-", 1)[-1].upper()
+        pancake_profile.apply(cfg, res.profile, ROOT, hip=machine["backend"] == "hip", say=ok, warn=warn, arch=machine["arch"], family="qwen",
+                              model=mdl, multi=machine["multi"], ram=ram_gb(), linux=not WIN)
     if res.applies and (asked or interactive or cfg.get("install_tier")):
         ok(res.startup_line())
         if res.lossy:
@@ -13983,7 +13987,7 @@ def main() -> int:
                          "sycl = Intel Arc, EXPERIMENTAL: Linux, built from source (docs/INTEL_ARC.md)")
     ap.add_argument("--skip-build", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
-    TIER_ARGS.update(tier=a.install_tier, tune=a.tune, yes=a.yes, no_interactive=a.no_interactive, output=a.output)
+    TIER_ARGS.update(tier=a.install_tier, tune=a.tune, yes=a.yes, no_interactive=a.no_interactive, output=a.output, profile=a.profile)
     if a.plan_json or a.dry_run:
         return tier_plan_only(a)
     if a.output == "jsonl":

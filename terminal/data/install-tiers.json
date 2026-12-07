@@ -28,6 +28,31 @@
    "a": "STRATA_INK_GFX11_FAST",
    "b": "STRATA_INK_VERIFY_ECAP",
    "why": "engine combination rule: the GFX11_FAST bundle refuses VERIFY_ECAP"
+  },
+  {
+   "a": "STRATA_VERIFY_ECAP",
+   "b": "STRATA_ROUTE_TAIL_RENORM",
+   "why": "register conflict record: ECAP is switched OFF at startup, the renorm stays (not tested together)"
+  },
+  {
+   "a": "STRATA_VERIFY_ECAP",
+   "b": "STRATA_ROUTE_TAIL_SKIP",
+   "why": "never measured together; both skip experts, so their gains overlap: ECAP is an alternative to the tail skip, not an add-on"
+  },
+  {
+   "a": "STRATA_VERIFY_ECAP",
+   "b": "--lookup-max-t",
+   "why": "ECAP x wide lookup windows was killed on Q2_0 (T-2198: -0.4% / -2.8%)"
+  },
+  {
+   "a": "STRATA_ADAPT_ASYNC",
+   "b": "STRATA_ADAPT_OVERLAP",
+   "why": "ADAPT_ASYNC drops PROMPT_TAIL and the overlap by design (T-2073): incompatible with the arena recipe"
+  },
+  {
+   "a": "STRATA_ADAPT_COST_GUARD",
+   "b": "STRATA_RAM_KEEP_GIB",
+   "why": "the cost guard is inert inside the arena (T-2054, T-2121): alternatives, not a stack"
   }
  ],
  "requires": [
@@ -416,8 +441,10 @@
    "other_gpus": "every other GPU / backend: nothing is written (= today's defaults). On gfx1100 the existing pancake-exact profile still applies as before",
    "tiers": {
     "exact": {
-     "status": "measured",
+     "status": "provisional",
      "lossy": false,
+     "lossy_members": [],
+     "kl": null,
      "env": {
       "STRATA_GDN_CHUNKED": "1"
      },
@@ -426,83 +453,143 @@
      "files": [],
      "evidence": [
       {
-       "switch": "STRATA_GDN_CHUNKED=1 on the IQ2_XS pack",
-       "numbers": "+5.0% 64K prefill; token-forcing gate class A",
-       "ledger": "gdn iq2 stage"
+       "switch": "hipBLASLt 73-row table (cfg hipblaslt_table=on)",
+       "numbers": "64K prefill +21.5% vs the fallback (T-2154, n=1 + late base; +30.7% on v0.2.24, T-2033)",
+       "ledger": "T-2154"
+      },
+      {
+       "switch": "STRATA_GDN_CHUNKED=1",
+       "numbers": "+5.0% 64K prefill (T-2207 n=3); gate class A -0.027 pt [-0.220,+0.184]",
+       "ledger": "T-2207, nbgdnqg-iq2"
+      },
+      {
+       "switch": "pancake-exact placement (PROMPT_TAIL W64, ADAPT_KMISS 2,4, ADAPT_SWAPS_AUTO, --adapt-every 1 --adapt-swaps 32)",
+       "numbers": "edit +4.2% +-3.6 alone (T-1746, v0.2.23); exact stack TF +0.069 [-0.080,+0.225] (T-1748); no proof on v0.2.27",
+       "ledger": "T-1746, T-1748"
       }
      ],
-     "summary": "GDN_CHUNKED (gate class A)",
+     "summary": "table + GDN_CHUNKED + the pancake-exact placement options; same answers as upstream within noise",
+     "gains_pct": {
+      "edit": 4.2,
+      "p64k": 21.5
+     },
+     "gains_note": "members measured alone on different bases; the stack is not measured as one arm",
      "member_class": {
       "STRATA_GDN_CHUNKED": "exact"
      },
-     "gains_pct": {
-      "prefill_64k": 5.0
+     "cfg_keys": {
+      "hipblaslt_table": "on"
      },
-     "gains_note": ""
+     "profile": "pancake-exact"
     },
     "balanced": {
-     "status": "measured",
-     "lossy": false,
+     "status": "provisional",
+     "lossy": true,
+     "lossy_members": [
+      "STRATA_ROUTE_TAIL_SKIP"
+     ],
+     "kl": null,
      "env": {
-      "STRATA_GDN_CHUNKED": "1"
+      "STRATA_GDN_CHUNKED": "1",
+      "STRATA_ROUTE_TAIL_SKIP": "7"
      },
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "same as exact",
-       "numbers": "no further switch measured for this pack",
-       "ledger": ""
+       "switch": "STRATA_ROUTE_TAIL_SKIP=7",
+       "numbers": "edit +11.46%, short +3.86% (T-2206 screen); token forcing PASS +0.138 [-0.035,+0.312] (T-2231); history gate 194/300 vs 191 +1.0 [-1.7,+3.7] PASS (T-2157)",
+       "ledger": "T-2206, T-2231, T-2157"
       }
      ],
-     "summary": "same as exact (nothing further measured)",
-     "member_class": {
-      "STRATA_GDN_CHUNKED": "exact"
-     },
+     "summary": "exact + STRATA_ROUTE_TAIL_SKIP=7 (passing gates stand in for the missing KL)",
      "gains_pct": {
-      "prefill_64k": 5.0
+      "short": 3.86,
+      "edit": 11.46,
+      "p64k": 21.5
      },
-     "gains_note": ""
+     "gains_note": "p64k is the table's gain",
+     "member_class": {
+      "STRATA_GDN_CHUNKED": "exact",
+      "STRATA_ROUTE_TAIL_SKIP": "lossy"
+     },
+     "cfg_keys": {
+      "hipblaslt_table": "on"
+     },
+     "profile": "pancake-exact",
+     "text_note": "one screen, no confirm, no KL tool: passing token-forcing and history gates stand in"
     },
     "max": {
-     "status": "measured",
-     "lossy": false,
+     "status": "provisional",
+     "lossy": true,
+     "lossy_members": [
+      "STRATA_ROUTE_TAIL_SKIP"
+     ],
+     "kl": null,
      "env": {
-      "STRATA_GDN_CHUNKED": "1"
+      "STRATA_GDN_CHUNKED": "1",
+      "STRATA_ROUTE_TAIL_SKIP": "4"
      },
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "same as exact",
-       "numbers": "no further switch measured for this pack",
-       "ledger": ""
+       "switch": "STRATA_ROUTE_TAIL_SKIP=4 (instead of 7: one switch)",
+       "numbers": "edit +28.55%, short +12.36% (T-2206); token forcing INCONCLUSIVE +0.361 [+0.165,+0.579] (upper bound above the 0.5 margin); task 89/90 PASS -1.1 [-4.4,0]; history 191/300 +0.0 [-2.7,+2.7] PASS",
+       "ledger": "T-2206, T-2147-class gates"
       }
      ],
-     "summary": "same as exact (nothing further measured)",
-     "member_class": {
-      "STRATA_GDN_CHUNKED": "exact"
-     },
+     "summary": "exact + STRATA_ROUTE_TAIL_SKIP=4 (the speed member)",
      "gains_pct": {
-      "prefill_64k": 5.0
+      "short": 12.36,
+      "edit": 28.55,
+      "p64k": 21.5
      },
-     "gains_note": ""
+     "gains_note": "",
+     "member_class": {
+      "STRATA_GDN_CHUNKED": "exact",
+      "STRATA_ROUTE_TAIL_SKIP": "lossy"
+     },
+     "cfg_keys": {
+      "hipblaslt_table": "on"
+     },
+     "profile": "pancake-exact",
+     "text_note": "token forcing INCONCLUSIVE; ECAP (profile pancake: edit +44.2% in a v0.2.27 screen, history -3.0 [-7.0,+0.7] INCONCLUSIVE) is an ALTERNATIVE to the tail skip, not an add-on",
+     "alternatives": [
+      "ECAP lowered gate (setup --profile pancake): lossy, history gate -3.0 pts INCONCLUSIVE; never combined with the tail skip (not measured together, gains overlap)"
+     ]
     }
    },
    "reference": {
     "name": "stock Strata (upstream v0.2.27 defaults, same box)",
-    "build": "",
+    "build": "positives-v0227 / dev build, ROCm 10.2",
     "tok_s": {
-     "prefill_64k": null
+     "short": 125.7,
+     "edit": 111.1,
+     "dec32k": 69.6,
+     "p64k": 2296.8
     },
-    "source": "no absolute stock speed recorded in this file yet",
-    "note": "n/m: the +5.0% is a relative measurement"
+    "source": "T-2172 (short, edit, MUDDY), T-2207 switch-unset arm (p64k, n=3)",
+    "note": ""
    },
    "exact_tier_depth": "has-members",
    "ours_default_on_note": "what positives-v0227 / the shipped presets already carry default-on is NOT repeated here (the tier adds on top); L11 (STRATA_HIP_RAW_BUFFER_WEIGHTS=2) stays where the 3 shipped presets enable it and is in no tier",
-   "plan_model_name": "qwen3.8-flash-next-iq2_xs"
+   "plan_model_name": "qwen3.8-flash-next-iq2_xs",
+   "quality_evidence": "quality evidence = token-forcing / task gates, not KL (there is no KL tool for any Flash-Next pack)",
+   "balanced_rule": "gates-stand-in",
+   "description": "IQ2_XS pack (~39 GB, ~44% of experts on the card)",
+   "notes": [
+    "CONTRADICTION kept visible: STRATA_GDN_CHUNKED is ledger E1 with token-forcing gate class A (-0.027 pt [-0.220,+0.184]) and is in EXACT as the owner ordered, but the settings register still says LOSSY (KL 0.0025 on an R9700, the balanced threshold).",
+    "The 73-row hipBLASLt table (+21.5% 64K prefill vs the fallback on v0.2.27, T-2154; +30.7% vs the stock 32-row table on v0.2.24, T-2033) needs ROCm 10.2 (key 100500); the engine falls back on a version mismatch.",
+    "Mixed bases: the exact members were measured alone on different bases; the combined exact stack was not measured (provisional).",
+    "NOT offered: lookup-8 + suffix-6 (edit +32.7% vs an early base, +6% vs a late base, MUDDY, T-2175; the owner-ordered confirm has not run). ECAP is an ALTERNATIVE to the tail skip (profile pancake), never an add-on."
+   ],
+   "dropped_members": [],
+   "excluded_not_offered": [
+    "lookup-8 + suffix-6 (confirm pending)"
+   ]
   },
   "inkling": {
    "title": "Inkling-2-Mini",
@@ -522,21 +609,28 @@
     "exact": {
      "status": "provisional",
      "lossy": false,
-     "env": {},
+     "env": {
+      "STRATA_INK_DEC_FUSE": "31"
+     },
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "defaults",
-       "numbers": "nothing proven bit-exact: the FAST bundle is NOT bit-exact. (STRATA_INK_DEC_FUSE=31 is an exact member, T-2245 parity, +5.0% / +4.3% decode, T-2278: it qualifies for this tier by the rule; it sits in balanced by the owner's list: move it here in this file if wanted)",
-       "ledger": "T-2278"
+       "switch": "STRATA_INK_DEC_FUSE=31",
+       "numbers": "bit-exact (parity at 3000 / 12000 / 32768, T-2245); +5.0% (4K) / +4.3% (32K) decode (T-2278); the FAST bundle is NOT bit-exact and is not in this tier",
+       "ledger": "T-2245, T-2278"
       }
      ],
-     "summary": "the defaults",
-     "member_class": {},
-     "gains_pct": {},
-     "gains_note": ""
+     "summary": "STRATA_INK_DEC_FUSE=31 (the one proven-exact member)",
+     "member_class": {
+      "STRATA_INK_DEC_FUSE": "exact"
+     },
+     "gains_pct": {
+      "decode_4k": 5.0,
+      "decode_32k": 4.3
+     },
+     "gains_note": "screen; the stack of one member"
     },
     "balanced": {
      "status": "provisional",
@@ -640,10 +734,12 @@
     "source": "nbinkfast-conf2 (stock arm)",
     "note": ""
    },
-   "exact_tier_depth": "thin",
-   "exact_note": "THIN: no member is proven bit-exact for Inkling today (the FAST bundle is not). The exact tier is the defaults; STRATA_INK_DEC_FUSE=31 is exact by T-2245 parity and would qualify.",
+   "exact_tier_depth": "has-members",
    "ours_default_on_note": "what positives-v0227 / the shipped presets already carry default-on is NOT repeated here (the tier adds on top); L11 (STRATA_HIP_RAW_BUFFER_WEIGHTS=2) stays where the 3 shipped presets enable it and is in no tier",
-   "plan_model_name": "inkling-2-mini-sq-20"
+   "plan_model_name": "inkling-2-mini-sq-20",
+   "notes": [
+    "owner 2026-12-07: STRATA_INK_DEC_FUSE=31 moved from balanced to EXACT (exact by T-2245); balanced and max keep it by inheritance only."
+   ]
   },
   "flashnext-iq3s": {
    "title": "Qwen3.8-Flash-Next IQ3_S pack",
@@ -660,73 +756,141 @@
    "other_gpus": "every other GPU / backend: nothing is written (= today's defaults)",
    "reference": {
     "name": "stock Strata (upstream v0.2.27 defaults, same box)",
-    "build": "",
-    "tok_s": {},
-    "source": "pending-data",
-    "note": "stock speeds for this pack are not ingested yet"
+    "build": "positives-v0227 / dev build, ROCm 10.2",
+    "tok_s": {
+     "short": null,
+     "edit": null,
+     "dec32k": null,
+     "dec64k": null,
+     "p32k": null,
+     "p64k": null
+    },
+    "source": "no stock-tree run exists (T-2150 trio is MUDDY: short 83.2, edit 78.5, dec32k 39.9)",
+    "note": "every arena number compares with our own resident stack (T-2036: short 78.3, edit 83.5, dec32k 52.7, dec64k 67.3, p32k 2132, p64k 2380); there is no stock comparator",
+    "gains_vs": "OUR resident stack on v0.2.24, NOT stock"
    },
    "exact_tier_depth": "pending-data",
    "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
    "plan_model_name": "qwen3.8-flash-next-iq3_s",
    "tiers": {
     "exact": {
-     "status": "pending-data",
+     "status": "provisional",
      "lossy": false,
+     "lossy_members": [],
+     "kl": null,
      "env": {},
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "(none)",
-       "numbers": "the verified per-pack tier table for IQ3_S has not been ingested yet: nothing is applied",
-       "ledger": ""
+       "switch": "exact arena + overlap (profile pancake-iq3)",
+       "numbers": "vs OUR resident exact stack (not stock): short +46, edit +80, dec32k +65, dec64k +32 (T-2047, n=1 pair), p64k +31 (T-2036), COST: p32k -9%; gates: token forcing class A -0.027 [-0.220,+0.157] (T-2070), task 90/90 vs 90/90 (T-2071), history 204/300 vs 207/300 -1.0 [-3.0,+0.7] PASS (T-2072)",
+       "ledger": "T-2036, T-2047, T-2070, T-2071, T-2072"
       }
      ],
-     "summary": "pending data: the defaults are used",
-     "gains_pct": {},
-     "gains_note": "pending-data",
-     "member_class": {}
+     "summary": "exact arena + overlap (profile pancake-iq3); no stock comparator exists",
+     "gains_pct": {
+      "short": 46.0,
+      "edit": 80.0,
+      "dec32k": 65.0,
+      "dec64k": 32.0,
+      "p64k": 31.0,
+      "p32k": -9.0
+     },
+     "gains_note": "gains are against OUR resident stack, not stock; cost: 32K prefill -9%",
+     "member_class": {},
+     "profile": "pancake-iq3",
+     "requires_ram_gb": 62,
+     "offer_notes": [
+      "Needs >= 62 GB RAM and a 58G systemd-run memory cap; below 62 GB setup falls back to the plain stack. Experimental. There is no stock comparator. The ECAP profile was removed (history gate -4.7 pts) and is never offered."
+     ]
     },
     "balanced": {
-     "status": "pending-data",
+     "status": "provisional",
      "lossy": false,
+     "lossy_members": [],
+     "kl": null,
      "env": {},
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "(none)",
-       "numbers": "the verified per-pack tier table for IQ3_S has not been ingested yet: nothing is applied",
-       "ledger": ""
+       "switch": "exact arena + overlap (profile pancake-iq3)",
+       "numbers": "vs OUR resident exact stack (not stock): short +46, edit +80, dec32k +65, dec64k +32 (T-2047, n=1 pair), p64k +31 (T-2036), COST: p32k -9%; gates: token forcing class A -0.027 [-0.220,+0.157] (T-2070), task 90/90 vs 90/90 (T-2071), history 204/300 vs 207/300 -1.0 [-3.0,+0.7] PASS (T-2072)",
+       "ledger": "T-2036, T-2047, T-2070, T-2071, T-2072"
       }
      ],
-     "summary": "pending data: the defaults are used",
-     "gains_pct": {},
-     "gains_note": "pending-data",
-     "member_class": {}
+     "summary": "exact arena + overlap (profile pancake-iq3); balanced and max are the same: no lossy member qualifies and the ECAP profile was dropped",
+     "gains_pct": {
+      "short": 46.0,
+      "edit": 80.0,
+      "dec32k": 65.0,
+      "dec64k": 32.0,
+      "p64k": 31.0,
+      "p32k": -9.0
+     },
+     "gains_note": "gains are against OUR resident stack, not stock; cost: 32K prefill -9%",
+     "member_class": {},
+     "profile": "pancake-iq3",
+     "requires_ram_gb": 62,
+     "offer_notes": [
+      "Needs >= 62 GB RAM and a 58G systemd-run memory cap; below 62 GB setup falls back to the plain stack. Experimental. There is no stock comparator. The ECAP profile was removed (history gate -4.7 pts) and is never offered."
+     ]
     },
     "max": {
-     "status": "pending-data",
+     "status": "provisional",
      "lossy": false,
+     "lossy_members": [],
+     "kl": null,
      "env": {},
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "(none)",
-       "numbers": "the verified per-pack tier table for IQ3_S has not been ingested yet: nothing is applied",
-       "ledger": ""
+       "switch": "exact arena + overlap (profile pancake-iq3)",
+       "numbers": "vs OUR resident exact stack (not stock): short +46, edit +80, dec32k +65, dec64k +32 (T-2047, n=1 pair), p64k +31 (T-2036), COST: p32k -9%; gates: token forcing class A -0.027 [-0.220,+0.157] (T-2070), task 90/90 vs 90/90 (T-2071), history 204/300 vs 207/300 -1.0 [-3.0,+0.7] PASS (T-2072)",
+       "ledger": "T-2036, T-2047, T-2070, T-2071, T-2072"
       }
      ],
-     "summary": "pending data: the defaults are used",
-     "gains_pct": {},
-     "gains_note": "pending-data",
-     "member_class": {}
+     "summary": "exact arena + overlap (profile pancake-iq3); balanced and max are the same: no lossy member qualifies and the ECAP profile was dropped",
+     "gains_pct": {
+      "short": 46.0,
+      "edit": 80.0,
+      "dec32k": 65.0,
+      "dec64k": 32.0,
+      "p64k": 31.0,
+      "p32k": -9.0
+     },
+     "gains_note": "gains are against OUR resident stack, not stock; cost: 32K prefill -9%",
+     "member_class": {},
+     "profile": "pancake-iq3",
+     "requires_ram_gb": 62,
+     "offer_notes": [
+      "Needs >= 62 GB RAM and a 58G systemd-run memory cap; below 62 GB setup falls back to the plain stack. Experimental. There is no stock comparator. The ECAP profile was removed (history gate -4.7 pts) and is never offered."
+     ]
     }
-   }
+   },
+   "description": "IQ3_S pack (per-layer mixed, 46.84 GiB experts, 28% on the card)",
+   "quality_evidence": "quality evidence = token-forcing / task gates, not KL (there is no KL tool for any Flash-Next pack)",
+   "balanced_rule": "gates-stand-in",
+   "dropped_members": [
+    "pancake-iq3-ecap",
+    "STRATA_VERIFY_ECAP"
+   ],
+   "excluded_not_offered": [
+    "pancake-iq3-ecap (history gate -4.7 [-8.7,-0.7], removed from the release candidate by owner decision)",
+    "tail4 (token forcing REJECT, T-2147)",
+    "tail7 (INCONCLUSIVE x2)",
+    "STRATA_ADAPT_COST_GUARD (inert inside the arena)"
+   ],
+   "notes": [
+    "IQ3_S was MUDDY in the rc receipt (T-2264, inside -3%).",
+    "Exact is the exact arena + overlap profile pancake-iq3: it needs >= 62 GB RAM and a 58G memory cap (systemd-run scope); below 62 GB setup falls back to the plain stack with a warning. Experimental, never the default.",
+    "The ECAP profile is DROPPED and is never offered by any tier."
+   ]
   },
   "flashnext-q20": {
    "title": "Qwen3.8-Flash-Next Q2_0 pack",
@@ -743,73 +907,123 @@
    "other_gpus": "every other GPU / backend: nothing is written (= today's defaults)",
    "reference": {
     "name": "stock Strata (upstream v0.2.27 defaults, same box)",
-    "build": "",
-    "tok_s": {},
-    "source": "pending-data",
-    "note": "stock speeds for this pack are not ingested yet"
+    "build": "positives-v0227 / dev build, ROCm 10.2",
+    "tok_s": {
+     "short": 127.2,
+     "edit": 150.6,
+     "dec64k": 90.5
+    },
+    "source": "T-2171 (positives-v0227 default arm, n=4)",
+    "note": "other sessions' references differ by about 20% (106.2 / 135.9 in T-2197/T-2199): percentages are valid inside one session only"
    },
    "exact_tier_depth": "pending-data",
    "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
    "plan_model_name": "qwen3.8-flash-next-q2_0",
    "tiers": {
     "exact": {
-     "status": "pending-data",
+     "status": "provisional",
      "lossy": false,
+     "lossy_members": [],
+     "kl": null,
      "env": {},
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "(none)",
-       "numbers": "the verified per-pack tier table for Q2_0 has not been ingested yet: nothing is applied",
-       "ledger": ""
+       "switch": "hipBLASLt 73-row table (cfg hipblaslt_table=on), ROCm 10.2",
+       "numbers": "64K prefill +14.3% over the library heuristic (T-2127, n=1; stock-vs-table NOT measured on Q2_0): no gain is claimed",
+       "ledger": "T-2127"
       }
      ],
-     "summary": "pending data: the defaults are used",
+     "summary": "the defaults + the hipBLASLt table on ROCm 10.2 (no gain claim; exact stack neutral, T-2125)",
      "gains_pct": {},
-     "gains_note": "pending-data",
-     "member_class": {}
+     "gains_note": "no gain claimed for the exact tier",
+     "member_class": {},
+     "cfg_keys": {
+      "hipblaslt_table": "on"
+     }
     },
     "balanced": {
-     "status": "pending-data",
-     "lossy": false,
+     "status": "provisional",
+     "lossy": true,
+     "lossy_members": [
+      "STRATA_VERIFY_ECAP"
+     ],
+     "kl": null,
      "env": {},
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "(none)",
-       "numbers": "the verified per-pack tier table for Q2_0 has not been ingested yet: nothing is applied",
-       "ledger": ""
+       "switch": "STRATA_VERIFY_ECAP=1",
+       "numbers": "edit +13.7 +-1.7 se (T-2171 n=4); task 87/90 vs 87/90 PASS (T-2189); history 188 vs 191 -1.0 [-4.0,+1.7] PASS (T-2190); token forcing class B small +0.182 [+0.041,+0.332] PASS (T-2196)",
+       "ledger": "T-2171, T-2189, T-2190, T-2196"
       }
      ],
-     "summary": "pending data: the defaults are used",
-     "gains_pct": {},
-     "gains_note": "pending-data",
-     "member_class": {}
+     "summary": "exact + ECAP1 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "gains_pct": {
+      "edit": 13.7
+     },
+     "gains_note": "gains are measured; NOT applied until the profile exists",
+     "member_class": {},
+     "cfg_keys": {
+      "hipblaslt_table": "on"
+     },
+     "profile": "pancake-q20",
+     "profile_pending_note": "profile pending owner O3 (not written yet): the ECAP member is not applied",
+     "pending_members": {
+      "STRATA_VERIFY_ECAP": "1"
+     }
     },
     "max": {
-     "status": "pending-data",
-     "lossy": false,
+     "status": "provisional",
+     "lossy": true,
+     "lossy_members": [
+      "STRATA_VERIFY_ECAP"
+     ],
+     "kl": null,
      "env": {},
      "args": [],
      "build": [],
      "files": [],
      "evidence": [
       {
-       "switch": "(none)",
-       "numbers": "the verified per-pack tier table for Q2_0 has not been ingested yet: nothing is applied",
-       "ledger": ""
+       "switch": "STRATA_VERIFY_ECAP=0 + MIN_ROWS 5",
+       "numbers": "edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 open",
+       "ledger": "T-2171, T-2197"
       }
      ],
-     "summary": "pending data: the defaults are used",
-     "gains_pct": {},
-     "gains_note": "pending-data",
-     "member_class": {}
+     "summary": "exact + ECAP cap 0 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "gains_pct": {
+      "edit": 27.6
+     },
+     "gains_note": "gains are measured; NOT applied until the profile exists",
+     "member_class": {},
+     "cfg_keys": {
+      "hipblaslt_table": "on"
+     },
+     "profile": "pancake-q20",
+     "profile_pending_note": "profile pending owner O3 (not written yet): the ECAP member is not applied",
+     "pending_members": {
+      "STRATA_VERIFY_ECAP": "0"
+     }
     }
-   }
+   },
+   "description": "Q2_0 pack (37.6 GB, the fastest)",
+   "quality_evidence": "quality evidence = token-forcing / task gates, not KL (there is no KL tool for any Flash-Next pack)",
+   "balanced_rule": "gates-stand-in",
+   "dropped_members": [],
+   "excluded_not_offered": [
+    "Q2_0-built expert profile (+4.3%, below the bar, confirm pending)",
+    "ECAP x wide lookup windows (killed, T-2198)",
+    "STRATA_VERIFY_ECAP_WBUDGET (no gate, register: rejected on IQ3_S)"
+   ],
+   "notes": [
+    "The profile pancake-q20 is NOT written yet (profile pending owner decision O3): balanced and max members are described but NOT applied until it exists.",
+    "Balanced = ECAP cap 1 and max = ECAP cap 0 are two values of ONE switch (STRATA_VERIFY_ECAP): exclusive. The assignment of cap 1 to balanced is a judgment: cap 0 passes the same three gates."
+   ]
   }
  },
  "reference": "upstream-v0.2.27-defaults",
@@ -825,5 +1039,8 @@
   ],
   "other_gpus": "Other GPUs (NVIDIA / CUDA, RDNA 2, RDNA 4, CDNA): no measured tier members. Exact = today's defaults only; some switches are HIP-only, gfx11-only or AUTO-off there, so balanced and max are not offered and nothing is claimed.",
   "get_tiers_for_your_gpu": "To get tiers for another GPU: the tune-up (--tune small / large) measures your own card, and a contributor can add measured entries for it to this file."
- }
+ },
+ "notes": [
+  "tail4 and tail7 are two values of ONE switch (STRATA_ROUTE_TAIL_SKIP), ECAP cap 0 and cap 1 are two values of ONE switch (STRATA_VERIFY_ECAP): a tier holds one value of each (a dict cannot hold two)."
+ ]
 }
