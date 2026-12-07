@@ -391,13 +391,13 @@
    "evidence": [
     "T-2117"
    ],
-   "verdict": "SCREEN-PENDING",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "verdict": "NEGATIVE",
+   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
    "reason": "T-2117 trace arm about -1% (instrument cost); not a speed switch",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": null
+   "screen_verdict": "EXCISED by commit [excise trace]"
   },
   {
    "id": "inklookup",
