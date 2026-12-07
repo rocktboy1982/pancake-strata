@@ -7911,13 +7911,13 @@
    "reads": [
     {
      "file": "engine/src/prefill/gemm.cu",
-     "line": 1396,
+     "line": 2842,
      "backend": "hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/prefill/prefill.cpp",
-     "line": 2156,
+     "line": 2170,
      "backend": "cuda-hip",
      "fn": "getenv"
     },
@@ -7949,9 +7949,11 @@
    "last_date": "2026-11-30",
    "status": "opt-in",
    "owner": "prefill",
-   "note": "[auto] documented for users (docs/AMD_HIP.md:272), 1 more",
+   "note": "[reviewed] LOSSY, default off, build option required: the dense prompt projections (attention / dense GGUF layers, K-quant and Q8_0 types) through llama.cpp MMQ int8 kernels instead of dequantize + FP16 GEMM; the activations are rounded to int8 (q8_1), so the generated text differs from the default (a start-up line says so). Needs a HIP build with -DSTRATA_MMQ=ON (engine/cmake/backends/hip.cmake strata_hip_mmq_dense; default OFF: a default build compiles no MMQ source and this setting only prints a notice, include/strata/prefill/dense_mmq_notice.hpp); the expert MMQ path is not part of it (mmq::built() is false). Owner re-decision of T-1942, 2026-12-07 (restored from tag v0.2.15). MEASURED on the v0.2.15 oracle build (Qwen3.6 UD-Q4_K_XL, gfx1100, n=3, mqs1951c): cold prefill 32K 1091.9 -> 1450.2 tok/s (+32.8%), 64K 662.2 -> 780.8 (+17.9%), short decode -1.7%; one-run comparison pf27cmpm: text agreement 91.9% mean, first divergence at token 24-96 on long prompts. Not yet measured on the dev build (stage plan nbmake-dev27m-102). src/prefill/gemm.cu native_mmq.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "MEASURED on the v0.2.15 oracle build, not yet on dev: int8 (q8_1) activation rounding; one-run comparison pf27cmpm text agreement 91.9% mean, first divergence at token 24-96 on long prompts (T-2275 / mqs1951c); the dev build has its own comparison queued (nbmake-dev27m-102)"
   },
   {
    "name": "STRATA_DENSE_SLAB_MIB",
