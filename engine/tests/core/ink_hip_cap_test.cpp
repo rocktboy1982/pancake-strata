@@ -3,7 +3,6 @@
 //    the union it leaves, monotonicity in the cap, and the uniform-routing union model against a Monte Carlo of the same rule.
 //  - split-KV geometry of STRATA_INK_GQA_SHARED: every key of the prefix in exactly one split, whole 64-token pages, the split count a function of the length.
 //  - a host model of the shared-K/V split attention: the merge of the splits (fixed order) agrees with the double-precision softmax; one K/V read serves several queries.
-//  - STRATA_INK_KV_INT8: the quantiser (scale = max/127, error bound scale/2, clamp, all-zero token).
 //  - STRATA_INK_DF2_KV_COST: off = the shipped window model, the term grows with position and rows, a longer context never picks a bigger window.
 // MIT License - Copyright (c) 2026 Strata contributors
 #include "ink_hip_cap.h"
@@ -289,39 +288,6 @@ void test_shared_attention_model() {
     }
 }
 
-void test_kv_int8() {
-    std::mt19937 g(9);
-    std::normal_distribution<float> nd(0.0f, 3.0f);
-    std::vector<float> x(1024);
-    for (int rep = 0; rep < 50; ++rep) {
-        for (float& v : x) v = nd(g);
-        x[rep] = 40.0f * ((rep & 1) ? -1.0f : 1.0f);                   // an outlier decides the scale
-        const float s = kv_int8_scale(x.data(), 1024);
-        float mx = 0.0f; for (float v : x) mx = std::max(mx, std::fabs(v));
-        CHECK(std::fabs(s - mx / 127.0f) <= 1e-6f * mx);
-        const float inv = 1.0f / s;
-        double se = 0.0, sx = 0.0;
-        for (float v : x) {
-            const int8_t q = kv_int8_code(v, inv);
-            CHECK(q >= -127 && q <= 127);
-            const float d = q * s;
-            CHECK(std::fabs(d - v) <= 0.5f * s * 1.0001f);             // round to nearest: error <= scale / 2
-            se += static_cast<double>(d - v) * (d - v); sx += static_cast<double>(v) * v;
-        }
-        CHECK(se / sx < 1e-3);                                         // relative energy of the error (outlier of 13 sigma: loose)
-        CHECK(kv_int8_code(mx, inv) == 127 || kv_int8_code(mx, inv) == 126);
-    }
-    std::vector<float> z(16, 0.0f);
-    CHECK(kv_int8_scale(z.data(), 16) == 1.0f);
-    CHECK(kv_int8_code(0.0f, 1.0f) == 0);
-    CHECK(kv_int8_code(1000.0f, 1.0f) == 127 && kv_int8_code(-1000.0f, 1.0f) == -127);
-    // the device decode of one packed word (signed bytes, little endian) = the host codes
-    const int8_t c[4] = {-127, 5, 0, 127};
-    uint32_t w = 0;
-    for (int i = 0; i < 4; ++i) w |= static_cast<uint32_t>(static_cast<uint8_t>(c[i])) << (8 * i);
-    CHECK(static_cast<int>(w << 24) >> 24 == -127 && static_cast<int>(w << 16) >> 24 == 5 && static_cast<int>(w << 8) >> 24 == 0 && static_cast<int>(w) >> 24 == 127);
-}
-
 void test_window_cost() {
     // pref_p: expected tokens of a chain of prefixes, a plausible confident drafter
     double pref[9];
@@ -359,7 +325,6 @@ int main() {
     test_union_model();
     test_geometry();
     test_shared_attention_model();
-    test_kv_int8();
     test_window_cost();
     if (failed) { std::fprintf(stderr, "ink_hip_cap_test: %d FAILED\n", failed); return 1; }
     std::printf("ink_hip_cap_test: ok\n");

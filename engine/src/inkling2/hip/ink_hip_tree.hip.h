@@ -1234,7 +1234,7 @@ __global__ void __launch_bounds__(256) k3_kv_commit_tree_all(
         __syncthreads();
         if (tid == 0) {
             float mx = 0.0f; for (int w = 0; w < 8; ++w) mx = fmaxf(mx, s_w[w]);
-            const float sc = (mx > 1e-12f) ? (g_ink_kv_int8 != 0 ? (mx * (1.0f / 127.0f)) : (mx * (1.0f / 448.0f))) : 1.0f;   // ink-all: STRATA_INK_KV_INT8 codec
+            const float sc = (mx > 1e-12f) ? (mx * (1.0f / 448.0f)) : 1.0f;
             if (vd.k_scales) vd.k_scales[tok_base] = sc;
             s_ik = 1.0f / sc;
         }
@@ -1243,7 +1243,7 @@ __global__ void __launch_bounds__(256) k3_kv_commit_tree_all(
         __syncthreads();
         if (tid == 0) {
             float mx = 0.0f; for (int w = 0; w < 8; ++w) mx = fmaxf(mx, s_w[w]);
-            const float sc = (mx > 1e-12f) ? (g_ink_kv_int8 != 0 ? (mx * (1.0f / 127.0f)) : (mx * (1.0f / 448.0f))) : 1.0f;   // ink-all: STRATA_INK_KV_INT8 codec
+            const float sc = (mx > 1e-12f) ? (mx * (1.0f / 448.0f)) : 1.0f;
             if (vd.v_scales) vd.v_scales[tok_base] = sc;
             s_iv = 1.0f / sc;
         }
@@ -1251,16 +1251,9 @@ __global__ void __launch_bounds__(256) k3_kv_commit_tree_all(
         const float ik = s_ik, iv = s_iv;
         uint8_t* kd = static_cast<uint8_t*>(vd.k_pool) + dst_base;
         uint8_t* vd_p = static_cast<uint8_t*>(vd.v_pool) + dst_base;
-        if (g_ink_kv_int8 != 0) {   // ink-all: STRATA_INK_KV_INT8 (signed int8 codes, the same codec as k3_kv_paged_store<true>); the accepted-tree commit must write what the readers decode
-            for (int i = tid; i < elems; i += 256) {
-                kd[i]   = static_cast<uint8_t>(static_cast<int8_t>(max(-127, min(127, __float2int_rn(static_cast<float>(ks[i]) * ik)))));
-                vd_p[i] = static_cast<uint8_t>(static_cast<int8_t>(max(-127, min(127, __float2int_rn(static_cast<float>(vs[i]) * iv)))));
-            }
-        } else {
-            for (int i = tid; i < elems; i += 256) {
-                kd[i]   = f32_to_e4m3fn(static_cast<float>(ks[i]) * ik);
-                vd_p[i] = f32_to_e4m3fn(static_cast<float>(vs[i]) * iv);
-            }
+        for (int i = tid; i < elems; i += 256) {
+            kd[i]   = f32_to_e4m3fn(static_cast<float>(ks[i]) * ik);
+            vd_p[i] = f32_to_e4m3fn(static_cast<float>(vs[i]) * iv);
         }
     } else {
         half_t* kd = static_cast<half_t*>(vd.k_pool) + dst_base;
