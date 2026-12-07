@@ -1,4 +1,370 @@
-# pancake-strata: Strata tuned for one machine (RX 7900 XT + Ryzen 9 5950X)
+# pancake-strata
+
+<p align="center"><img src="docs/media/pancake-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup" width="720"></p>
+
+**A performance fork of [Strata](https://github.com/Niko1221/Strata) for running large mixture-of-experts language models on one consumer GPU with a lot of system RAM. Optimised and measured on AMD RDNA 3.**
+
+[What is Pancake](#what-is-pancake) | [Pick your tier](#pick-your-tier) | [How fast](#how-fast-is-it-compared-to-strata) | [Install](#install) | [Hardware and models](#supported-hardware-and-models) | [Build](#build-from-source) | [Quality](#quality-what-exact-and-lossy-mean) | [Documents](#project-documents) | [Licence](#licence-provenance-and-third-party-notices) | [Interactive tier chooser](tier-chooser.html)
+
+Status: development line `dev-v0227` (base upstream Strata v0.2.27). No release has been cut yet; `main` and `positives` are still the older v0.2.24 line until the release (see [Status and roadmap](#status-and-roadmap)). Every number in this file is labelled MEASURED, SCREEN (one or two starts, not a result by itself), ESTIMATE, THIRD-PARTY or UNVERIFIED, and every measured number has a row in [TEST_LEDGER.md](TEST_LEDGER.md).
+
+## What is Pancake
+
+Pancake is a fork of Strata (upstream: [Niko1221/Strata](https://github.com/Niko1221/Strata), base tag v0.2.27). Strata runs models whose experts do not fit in graphics memory by keeping the experts in system RAM and computing part of them on the CPU. Pancake keeps that engine and changes how fast it runs on one kind of machine.
+
+- **What we changed.** Exact speed-ups (same answers as upstream within the run-to-run noise) and optional lossy speed-ups (the answers change a little; the measured cost is stated). Everything is off unless you pick it: with no `STRATA_*` switch set the engine takes upstream's code path. Nothing is lossy by default.
+- **How we know.** Every claim is a paired A/B run on one box against upstream Strata v0.2.27 with its defaults, the same harness and fast-regime starts only. Details: [How we measure](#how-we-measure).
+- **Who it is for.** People who run a large mixture-of-experts model (35B parameters and up) on a single GPU, an AMD RX 7900 XT or XTX above all, with 64 GB of RAM or more, and want it faster without changing the model.
+
+## Optimised for AMD RDNA 3
+
+The measured speed-ups were built and tested on one RX 7900 XT (gfx1100, 20 GB, Linux, ROCm 10.2). RDNA 3 has wave32 matrix instructions (WMMA) but no FP8 matrix cores, and the 7900 cards have 20-24 GB. The speed-ups follow from that shape of chip:
+
+- **No FP8 matrix cores:** the Qwen4 `nofp8` build removes the compile-time FP8 KV code from the RDNA 3 build and decode gets about 22% faster. The cause is inferred (that code can only cost time on a chip without FP8 matrix cores); it was not profiled.
+- **WMMA kernels:** the Qwen3.6 flash-attention path (`k_attn_fa2_wmma`) is a WMMA kernel for gfx11. The fused experts (W11) and the dense MMQ path are int8 WMMA / MMQ kernels with the RDNA 3 configurations.
+- **gfx11 fast set:** the Inkling FAST bundle is the gfx11 fast set; the engine refuses it on other chips.
+- **Per-GPU tuning tables:** the hipBLASLt tables are tuned per card and per library version (`gfx1100-hipblaslt-100500...`); a table is only valid for the card it was tuned on.
+
+**Other GPUs** (NVIDIA / CUDA, RDNA 2, RDNA 4, CDNA, other arches) get Exact only, which is upstream's behaviour. Nothing has been measured there, so nothing is claimed. **To get tiers for another card:** run the tune-up (`--tune small` or `--tune large`, see [Install](#install)) to measure your own card, or contribute measured entries to `terminal/data/install-tiers.json` (the one data file that holds every tier member, its evidence and its status).
+
+## Pick your tier
+
+Three tiers, next to the reference:
+
+- **Stock Strata**: upstream v0.2.27 with its defaults on the same box. It is the reference for every number, not an outside engine.
+- **Exact (ours)**: same answers as upstream within the run-to-run noise, plus our exact speed-ups. Default of the installer.
+- **Balanced**: Exact plus the lossy parts whose measured cost is small (mean KL <= 0.0025 against the default) and, when a task gate exists, a task-gate verdict that is not REJECT.
+- **Max**: every faster measured part that does not conflict with another; larger quality cost, stated per row.
+
+Speeds are tokens per second on the RX 7900 XT box; percentages are against the Stock column. A computed tok/s value (stock times the stated gain) is marked with `~`. Source of every cell: `terminal/data/install-tiers.json` and the ledger rows named in [How fast is it compared to Strata](#how-fast-is-it-compared-to-strata). The interactive version of these tables is [tier-chooser.html](tier-chooser.html) (one self-contained page, generated from the same data file, so the two cannot drift apart: `python tools/pancake/gen_tier_page.py --check`).
+
+#### Qwen4-35B-A3B (q4_lite engine)
+
+| | Stock Strata (tok/s) | Exact (ours) | Balanced | Max |
+|---|---|---|---|---|
+| short decode | 100.2 | ~122.6 (+22.4%) * | ~122.6 (+22.4%) | n/m |
+| edit decode | 135.6 | ~172.6 (+27.3%) * | n/m | n/m |
+| prefill 3K | 1338.7 | ~1760.4 (+31.5%) * | ~1769.8 (+32.2%) | ~1835.4 (+37.1%) |
+| prefill 64K | 1675.2 | ~2328.5 (+39.0%) * | ~3075.7 (+83.6%) | ~3228.1 (+92.7%) |
+| Quality cost | none (the reference) | none: same answers within the run-to-run noise | text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet: pending the task gate tg31b | HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet |
+| Status | reference | provisional | provisional | provisional |
+| Contains | upstream defaults | nofp8 build default + tuned hipBLASLt table + --prefill 8192; same answers as the default | exact + STRATA_PF_HCDOWN=1 | balanced + STRATA_GDN_CHUNKED=1 |
+
+`*` = the exact members measured one by one (T-2298/q4dfp8c, T-2288, nbq4c1); the exact stack as ONE arm is not measured yet. Balanced and Max are full-stack arms (nbq4s1, nbq4t1). The tuned-table file is not in the repo yet, so that member is skipped until it ships (see the data file). Reference: nbq4s1.
+
+#### Qwen3.6-35B-A3B (UD-Q4_K_XL)
+
+| | Stock Strata (tok/s) | Exact (ours) | Balanced | Max |
+|---|---|---|---|---|
+| short decode | 110.2 | same as stock | ~117.0 (+6.2%) | n/m |
+| decode at 32K | 47.2 | same as stock | n/m | ~52.0 (+10.2%) |
+| prefill 32K | 1040.7 | same as stock | ~1304.0 (+25.3%) | ~1853.5 (+78.1%) |
+| prefill 64K | 642.8 | same as stock | ~1033.6 (+60.8%) | ~1356.3 (+111.0%) |
+| Quality cost | none (the reference) | none: same answers within the run-to-run noise | KL 0.0022; see the ledger rows of the FA stack and W11 | KL 0.0034; plus a context trade: 82K context instead of 131K |
+| Status | reference | measured | provisional | provisional |
+| Contains | upstream defaults | the defaults (nothing proven faster AND exact for this pack) | exact + the FA stack + FA_FAST + W11 (combined measurement UNVERIFIED) | balanced + dense MMQ (needs a build with -DSTRATA_MMQ=ON) + the 82K context |
+
+Exact is thin on purpose: no exact speed-up was found for this engine and no further search is planned (owner, 2026-12-07). FA_FAST sits in Balanced and Max, inside the FA stack (it needs it and costs no quality over it). Dense MMQ is Max only: Qwen3.6-family engines, RDNA 3 only, needs `-DSTRATA_MMQ=ON`, long-prompt prefill only, the largest KL of the Qwen3.6 parts. The decode 32K gain in Max is the optional 82K context limit (131K otherwise). The Balanced combination of FA stack + FA_FAST + W11 is UNVERIFIED as one arm; the percentages are the FA stack. Reference sources: mqs1952w11 (short decode), nbdense-dec (decode after 32K read), nbmq-dense-confirm (prefill).
+
+#### Inkling-2-Mini
+
+| | Stock Strata (tok/s) | Exact (ours) | Balanced | Max |
+|---|---|---|---|---|
+| prefill 4K | 1524.4 | same as stock | n/m | ~2571.7 (+68.7%) |
+| prefill 32K | 1218.3 | same as stock | n/m | ~2216.1 (+81.9%) |
+| prefill 64K | 1019.8 | same as stock | n/m | ~1911.1 (+87.4%) |
+| decode at 4K | 58.6 | same as stock | ~59.9 (+2.2%) | n/m |
+| decode at 32K | 45.6 | same as stock | ~54.8 (+20.2%) | n/m |
+| decode at 64K | 36.2 | same as stock | n/m | n/m |
+| Quality cost | none (the reference) | none: same answers within the run-to-run noise | KL 0.00044; decode focus: +20.2% decode at 32K (screen n=1) | KL 0.00235; prefill focus: +68.7% / +81.9% / +87.4% prefill |
+| Status | reference | provisional | provisional | provisional |
+| Contains | upstream defaults | the defaults | exact + GQA_SHARED + DEC_FUSE=31 (decode focus) | GFX11_FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; no GQA_SHARED: the engine refuses it) |
+
+Exact is thin on purpose: nothing is proven bit-exact (the FAST bundle is not; `STRATA_INK_DEC_FUSE=31` is exact but small and listed under Balanced). Balanced is the decode choice, Max is the prefill choice; the engine refuses the two together. Reference: nbinkfast-conf2 (stock arm).
+
+#### Flash-Next packs (IQ2_XS, IQ3_S, Q2_0)
+
+| pack | Stock Strata | Exact (ours) | Balanced | Max |
+|---|---|---|---|---|
+| IQ2_XS | upstream defaults (no absolute stock tok/s recorded in the data file) | `STRATA_GDN_CHUNKED=1`: 64K prefill +5.0% (2296.8 -> 2411.8 tok/s, n=3), gate class A (T-2207) | same as Exact (nothing further measured for a tier) | same as Exact |
+| IQ3_S | upstream defaults | pending data (nothing applied) | pending data | pending data |
+| Q2_0 | upstream defaults | pending data (nothing applied) | pending data | pending data |
+
+The Flash-Next pack tiers (IQ2_XS, IQ3_S, Q2_0) are in `terminal/data/install-tiers.json` with status `provisional` (quality evidence is token-forcing and task gates, not KL: there is no KL tool for these packs, so for Balanced passing gates stand in). IQ2_XS: Exact = the 73-row hipBLASLt table + `STRATA_GDN_CHUNKED=1` (the register still says LOSSY, KL 0.0025 on an R9700: kept visible in the data) + the pancake-exact placement options; Balanced = `STRATA_ROUTE_TAIL_SKIP=7`; Max = `STRATA_ROUTE_TAIL_SKIP=4`; ECAP (`--profile pancake`) is an alternative to the tail skip, never an add-on; lookup-8 + suffix-6 is not offered until its confirm runs. IQ3_S: Exact = the exact arena + overlap profile `pancake-iq3` (>= 62 GB RAM, 58G cap; gains are against OUR resident stack, there is NO stock comparator; cost: 32K prefill -9%), Balanced = Max = Exact; the ECAP profile was removed from the release candidate (history gate -4.7 pts [-8.7, -0.7], T-2158) and is never offered; IQ3_S was MUDDY in the rc receipt. Q2_0: Exact = defaults + the table (no gain claimed); Balanced = ECAP cap 1 (edit +13.7%) and Max = ECAP cap 0 (edit +27.6%) through the profile `pancake-q20`, which is not written yet (pending owner decision O3), so those members are not applied until it exists. Inkling Exact holds `STRATA_INK_DEC_FUSE=31` (bit-exact by parity, T-2245).
+
+
+**Speed facts** (MEASURED on the box, n=3 starts per arm unless stated; sources in the tables of the next section):
+
+- Qwen4 decode +22.4% short and +27.3% edit from the RDNA 3 `nofp8` build alone (q4dfp8c; T-2280, T-2298); prefill +31.5% from the tuned hipBLASLt table and +39.0% at 64K from `--prefill 8192` (T-2288; nbq4c1).
+- Inkling-2-Mini FAST bundle: prefill +68.7% / +81.9% / +87.4% at 4K / 32K / 64K, decode within -0.9% .. +1.9%, KL 0.00235 (nbinkfast-conf2, nbinkfast-kl2).
+- Qwen3.6: the FA stack gives prefill +25.3% (32K) and +60.8% (64K), with dense MMQ +78.1% and +111.0% (KL 0.0022 and 0.0034).
+- Flash-Next IQ2_XS: `STRATA_GDN_CHUNKED=1` +5.0% at 64K, token-forcing gate class A (T-2207; nbgdnqg-iq2).
+- Not shown: any comparison with llama.cpp or another engine (not measured), any NVIDIA or Windows speed-up, and end-to-end task accuracy for the lossy tiers (the task gates are queued; see [Quality](#quality-what-exact-and-lossy-mean)).
+
+## How fast is it compared to Strata
+
+Everything here was measured on one box against Strata itself, on the same box with the same harness. **"Strata" is the reference arm, not an outside engine:** upstream Strata v0.2.27 with its defaults. *Stock build* = a stock build of v0.2.27 (Qwen4: `build-q4l-102`, from the up27 tree). *Switch unset* = the same dev binary with the switch not set (the Qwen3.6 default arm, the Inkling stock arm, the Flash-Next default arm).
+
+**Box:** Ryzen 9 5950X, RX 7900 XT (gfx1100, 20 GB), 64 GB RAM, PCIe 4.0 x16 (since 26 Nov 2026), ROCm 10.2, Linux.
+**Method:** cold prefill = tok/s over a fresh prompt (no prefix reuse); decode = tok/s after the read; n = 3 engine starts per arm unless labelled; 95% intervals; A-B-B-A order; fast-regime starts only. SCREEN = n=1-2 starts, not a result by itself. Per-stage raw files are box only (ledger index row T-2301; the older rows T-2207, T-2268, T-2278, T-2288, T-2298 and T-2166 are cited where they exist).
+
+**Table 1. Default-safe wins** (exact, or text within the run-to-run null; on by default or one documented setting)
+
+| model / pack | how | reference arm | result (MEASURED n=3) | text vs reference | source |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B UD-IQ4_XS (q4_lite) | `--kv fp8` code compiled out: dev default on gfx1100 | stock build | short decode 101.6 -> 124.3 tok/s (+22.4%); edit 135.6 -> 172.6 (+27.3%); 3K prefill flat (-0.4%) | within the null (4 vs 5 of 25 requests differ); bit-identity expected, not proven | q4dfp8c; T-2280, T-2298 |
+| same | tuned hipBLASLt table (101 rows) | same binary, table not applied | prefill 1359.1 -> 1787.9 (+31.5%, 3K), 1551.6 -> 2025.9 (+30.6%, 10K); decode flat | within the null (5 vs 5 of 25) | q4dhlt, q4dhltq; T-2288 |
+| same | `--prefill 8192` | stock build, default chunk | 64K prefill 1673.4 -> 2326.9 (+39.0% +-1.0%); short and 3K flat | identical on the compared cases | nbq4c1 |
+| Flash-Next IQ2_XS | `STRATA_GDN_CHUNKED=1` | switch unset | 64K prefill 2296.8 -> 2411.8 (+5.0%) | token-forcing gate class A: diff -0.027 pt, 90% [-0.220, +0.184] | T-2207; nbgdnqg-iq2 |
+| Qwen3.6 UD-Q4_K_XL, on top of the FA stack | `STRATA_Q36_FA_FAST=1` | FA stack without it (rc build) | prefill +1.8% (32K, 1302.2 -> 1325.3), +3.0% (64K, 1033.4 -> 1064.7) | identical to the plain flash kernel; **the FA stack itself is lossy** (Table 2) | nbfafast4 |
+
+**Table 2. Lossy opt-ins** (default off; the measured quality cost is stated; KV-width opt-in reference KL 0.0009-0.0010)
+
+| model / pack | how | reference arm | result | measured quality cost | source |
+|---|---|---|---|---|---|
+| Qwen4 full stack (nofp8 + table + pf8192 + `STRATA_PF_HCDOWN=1`) | all four | stock build | short decode +22.4%; prefill +32.2% (3K), +83.6% (64K); with `STRATA_GDN_CHUNKED=1`: +37.1% / +92.7% | text differs more than the null (7 vs 4 of 25 requests); no KL tool for Qwen4. The exact stack without hcdown is NOT measured (card nbq4x1 proposed, not queued) | nbq4s1, nbq4t1 |
+| Qwen4 `STRATA_PF_HCDOWN=1`, `STRATA_GDN_CHUNKED=1` (each alone) | switch | stock build | hcdown prefill +11.7% (3K) / +14.7% (64K); gdnchunk +2.4% / +2.8%; 16K prefill +15.6% / +2.5% (one start) | each **lossy-small**: text differs in 6 of 25 (hcdown) and 5 of 25 (gdnchunk) requests against a null of 2 of 25 (one start per arm) | nbq4c1, nbq4g1 |
+| Qwen3.6 dense MMQ (`-DSTRATA_MMQ=ON` build, `STRATA_DENSE_MMQ=1`) | build option + switch | switch unset | prefill +31.6% (32K), +17.7% (64K) | KL 0.0029, top-1 96.9% (n=1 run); 32K text diverges at token 0; text differs in 11 of 26 requests (null 0 of 26); decode after the 32K read +0.3% +-5.8% at n=3 (no loss resolved; the -4.9% of one start was noise) | nbmq-dense-confirm, pf27cmpd3, nbdense-dec, nbfdkl2 |
+| Qwen3.6 FA stack (`ATT_GROUPED` + `FA` + `FA_HEAVY_FIRST`) | three switches | switch unset | prefill +25.3% (32K), +60.8% (64K); short decode +6.2% +-2.5% (117.1 tok/s, drafts accepted 0.76) | KL 0.0022 (n=1 run); text diverges at token 68 (16K) / 0 (32K); differs in 7 of 26 requests (null 0 of 26) | nbmq-dense-confirm; T-2268; nbfdkl2 |
+| Qwen3.6 FA + dense | both | switch unset | prefill +78.1% (32K), +111.0% (64K) | KL 0.0034 (about 3.4x the KV-width opt-in); the KLs do not compound (0.0034 vs 0.0051 sum); differs in 10 of 26 requests | nbmq-dense-confirm, nbfdkl, nbfdkl2 |
+| Qwen3.6 W11 fused experts (`STRATA_Q36_FUSED_W11=1`) | switch | switch unset | prefill +7.3% (32K), +4.4% (64K); decode flat | **NOT exact:** KL 0.0018, top-1 95.4% (n=1 run); 5 of 24 prompts diverge | mqs1952w11, pf27cmpw3 |
+| Inkling-2-Mini FAST bundle (`STRATA_INK_GFX11_FAST=1`) | switch | stock arm | prefill 1524.4 -> 2572.2 (+68.7%, 4K), 1218.3 -> 2216.1 (+81.9%, 32K), 1019.8 -> 1911.3 (+87.4%, 64K); decode +1.9% / -0.9% / -0.8% (n=3, spreads 0.02-0.36%) | **NOT bit-exact:** KL 0.00235, top-1 96.9%, dNLL -0.011 (class FAIL of the near-class KL gate); the smoke text differs (3K diverges after 1 token) | nbinkfast-conf2, nbinkfast-kl2, nbinkfast-sm2 |
+| Inkling `STRATA_HIP_MOE_I8=1` | switch | stock arm | prefill +7.0% (4K), +6.1% (32K) | smoke differs (3K text diverges at the first token) | nbinkm8c2 |
+| Inkling `STRATA_INK_GQA_SHARED` | switch | stock arm | SCREEN (n=1): decode +20.2% at 32K (+2.2% at 4K) | KL 4.4e-4 (earlier build); text differs (near class) | T-2278 |
+| Qwen3.6 `--max-context 81920` (ctx82k) | flag | 131K context | 32K decode 46.4 -> 51.1 (+10.2% +-4.8%); prefill flat | text differs; the cost is an 82K context instead of 131K | nbs1-q36res3 |
+| Flash-Next IQ2_XS ECAP (`--profile pancake`, base v0.2.24) | profile | stock v0.2.24 tag | edit +92.1% cold / +39.6% warm, short +9.4% / +6.2%, 32K decode +12.1% (single starts, harness MUDDY) | lossy; history task gate on the v0.2.27 build -3.0 pts [-7.0, +0.7], inconclusive; **not re-measured on v0.2.27** | T-2007, T-2157 |
+| Flash-Next Q2_0 ECAP (lowered gate, v0.2.27, n=4) | switch | harness base | edit decode 150.6 -> 192.8 (+27.6%); short and 64K decode no difference; a second run (n=3) edit +19.0%, short +7.9% | all three gates pass on this build: task gate +1.1 pts [-2.2, +6.7], history gate -0.3 pts [-3.7, +3.0], token forcing class A | T-2171, T-2197; T-2189, T-2190, T-2196 |
+| Flash-Next IQ3_S arena + overlap (`--profile pancake-iq3`, experimental) | profile | **our resident stack, not stock** | edit 83.5 -> 177.7 / 83.1 -> 182.1 (n=2 pairs); the v0.2.27 trio against stock is MUDDY: no claim | exact placement, gates PASS (class A; history 204/300 vs 207/300) | T-2036, T-2072, T-2150 |
+
+**Table 3. Tested and NOT confirmed** (so nobody repeats them)
+
+| item | result | source |
+|---|---|---|
+| L11 raw buffer weights (`STRATA_HIP_RAW_BUFFER_WEIGHTS=2`), IQ2_XS stack | microbenchmark +9.4%; end to end +1.6% +-5.6% (32K decode), short +6.4% +-7.4%, edit -1.7% +-3.0% (n=3). It is on in three shipped presets by owner order | T-2253; nbkn-rb2c |
+| Qwen3.6 re-tuned hipBLASLt table (93 rows, 20 new for the 5 f16 shapes the FA + dense stack uses) | short decode -0.1% +-0.4%; 32K prefill +0.0%; 64K prefill -0.0% (n=3); text identical (0 of 26): the shapes missing from the table are not a bottleneck. **Dropped** | nbq36tune, nbq36tab, nbq36tabt |
+| Qwen3.6 `--hybrid-rows 256`, `STRATA_RDNA_Q6K=1` (rq) | +0.7% +-9.7% / +0.9% +-6.5% at 32K decode (n=3); the earlier +7-8% / +6.2% were n=1 | nbs1-q36res3 |
+| Qwen4 speculative draft K, min-p, PLE placement | K=3 is best (K=2 -3.9% short, -9.9% edit; K=4 +0.6% / -2.6%); min-p no signal (one start per arm); PLE mmap -1.8% / ram flat | q4dspec, q4dminp, q4dple |
+| Inkling prefill chunk size; Q8 trunk | chunk 8192 / 4096 / 1024 flat to 0.3%; Q8 trunk +7.3% inside a wide spread (q8qkv +5.9% at 32K only) | T-2277; nbinkq8-screen2 |
+| Qwen3.6 expert-MMQ part | never measured (the arm was inert; the expert MMQ code is dead in dev) | T-2291, T-2297 |
+| Qwen3.6 decode after the 32K read with dense / FA | no loss at n=3 (dense +0.3% +-5.8%, FA -1.3% +-4.6%, FA + dense -1.6% +-3.8%); the -4.9% of an earlier one-start run was noise. A -5% loss cannot be excluded for FA + dense | nbdense-dec |
+
+**What this does not show.** *Default-safe* means exact or text within the measured run-to-run null, with no case worse than -3%; it does not mean proven bit-identical. Every comparison above is against Strata v0.2.27 on this box (the three Flash-Next profile rows are on the v0.2.24 base or against our own stack, as labelled): nothing here is compared with llama.cpp or any other engine (third-party comparison: not measured). The lossy rows have a KL or text measure only; the end-to-end task gate is still missing for the Qwen3.6, Qwen4 and Inkling stacks (a token-forcing gate cannot be built for Qwen3.6, which has no `STRATA_LOGPOS`), and Qwen4 has no KL tool. Text checks are one start per arm. Written 2026-12-07 from the box verdicts of T-2276 .. T-2301 and the stages named in the rows; other boxes, quants and PCIe generations are not covered. The earlier, longer tables are kept in the [appendix](#development-history-and-full-measured-tables).
+
+## Install
+
+**Status:** pancake-strata has no installer or release of its own yet. The installers and `curl | sh` lines in the upstream documentation fetch Niko1221/Strata releases, which do not contain pancake's engine changes. Pancake is installed from a source checkout of this repository; the install tiers below exist on the `dev-v0227` line.
+
+**Linux (the measured platform), quick start**
+
+```sh
+git clone https://github.com/rocktboy1982/pancake-strata.git
+cd pancake-strata && git checkout dev-v0227
+./setup.sh                      # interactive setup: model, run config
+./setup.sh --profile stock      # opt out of our default profile (plain upstream behaviour)
+```
+
+`./setup.sh` writes the exact `pancake-exact` profile by default, but only on one gfx1100 card, HIP, Flash-Next IQ2_XS; every other setup gets the config it always got. Lossy members are opt-in only (`--profile pancake`, `--profile pancake-iq3`). The HIP build needs ROCm; see [Build from source](#build-from-source).
+
+**Windows:** `START-HERE.bat` runs the same setup (`terminal/setup.py`), so the same options and the same data file apply. The documented Windows path is a CUDA build; GPU numbers in this file all come from the Linux box. On an NVIDIA card every tier is Exact = upstream's behaviour and no pancake speed-up is claimed (the only Windows measurement is the GTX 1660 Ti row under [Supported hardware](#supported-hardware-and-models)).
+
+**Tier choice, tune-up and the wizard.** Run setup without options and it asks which tier and which tune-up you want (a plain stdin/stdout wizard with a safe default on Enter). The non-interactive form:
+
+```sh
+python terminal/setup.py --install-tier exact|balanced|max --tune none|small|large --yes --model <model> [--dry-run] [--plan-json]
+```
+
+`STRATA_INSTALL_TIER` sets the tier from the environment. `--dry-run` prints the plan and changes nothing; `--plan-json` prints it as JSON for the Windows setup and the app. A small tune-up takes minutes and is exact; a large tune-up takes hours, is opt-in and is not fully shipped yet. The full description, the data file and a real wizard transcript follow.
+
+### Install tiers: exact, balanced, max (and the tune-ups)
+
+Optimised for AMD RDNA 3. The measured tiers target RDNA 3 (gfx1100: RX 7900 XT / XTX, the gfx11 family, ROCm 10.2 on Linux). RDNA 3 has wave32 matrix instructions (WMMA) but no FP8 matrix cores, and 20-24 GB on the 7900 cards. Why each speed-up is RDNA 3-specific, as far as the code and the evidence say: the Qwen4 `nofp8` build removes the compile-time FP8 KV code from the RDNA 3 build (measured +22% decode; the cause is inferred: that code only costs time on a chip without FP8 matrix cores); the Qwen3.6 FA stack uses a WMMA flash kernel for gfx11; W11 and the dense MMQ path are int8 WMMA / MMQ kernels with the RDNA 3 configurations; the Inkling FAST bundle is the gfx11 fast set; hipBLASLt tuning tables are per GPU and per library version. Every number below was measured on one RX 7900 XT (Linux box, 2026-12-07); the numbers are in `terminal/data/install-tiers.json` with their ledger source, and that file is the source of truth.
+
+Choose with `python terminal/setup.py --install-tier exact|balanced|max` (also `STRATA_INSTALL_TIER`; an explicit setting of yours always wins over a tier member). The option is named `--install-tier` because `--tier` already means Ling's memory tier. Default `exact`. On a GPU the tiers were not measured on (NVIDIA / CUDA, RDNA 2, RDNA 4, CDNA, any other arch, two cards sharing a model) every tier changes nothing: exact is today's defaults, and the wizard says `optimised for AMD RDNA 3; nothing measured on <your GPU>: only Exact is offered`. To get tiers for another GPU, the tune-up measures your own card, and a contributor can add measured entries to `install-tiers.json`.
+
+| Tier | What it contains | Cost in quality | Speed on the RX 7900 XT (stock Strata -> tier, tok/s) |
+|---|---|---|---|
+| Stock Strata (upstream v0.2.27) | the reference: upstream defaults | none (it is the reference) | Qwen4 decode 100.2, 3K prefill 1338.7, 64K prefill 1675.2; Qwen3.6 32K prefill 1040.7, 64K prefill 642.8; Inkling 4K prefill 1524.4, 32K decode 45.6 |
+| Exact (ours, default) | upstream defaults plus our speed-ups that do not change the answers. Qwen4: nofp8 build default, tuned hipBLASLt table, `--prefill 8192`. Flash-Next IQ2_XS: `STRATA_GDN_CHUNKED=1`. Qwen3.6 and Inkling: nothing proven exact yet, so the tier is the defaults | none: same answers as upstream within the run-to-run noise | Qwen4 stack not measured as one arm yet (n/m); members: tuned table +31% 3K prefill, `--prefill 8192` +39% 64K prefill; IQ2_XS +5.0% 64K prefill |
+| Balanced | exact plus lossy members with a small measured cost (KL <= 0.0025). Qwen4: `STRATA_PF_HCDOWN` (provisional, no KL tool yet). Qwen3.6: the FA stack, FA_FAST (inside the FA stack: it needs it and costs no quality over it; +1.8% 32K / +3.0% 64K prefill), W11 (combined measurement unverified). Dense MMQ is not in Balanced. Inkling: `STRATA_INK_GQA_SHARED` (decode focus) | Qwen3.6 KL 0.0022 (FA stack), 0.0018 (W11); Inkling KL 4.4e-4 (screen n=1); Qwen4 text differs in 6 of 25 prompts against a null of 2 | Qwen4 decode 100.2 -> 122.6, 64K prefill 1675.2 -> 3075.7; Qwen3.6 32K prefill 1040.7 -> 1304.0, 64K 642.8 -> 1033.6; Inkling 32K decode 45.6 -> 54.8 |
+| Max | everything conflict-free that is faster. Qwen4: + `STRATA_GDN_CHUNKED`. Qwen3.6: + dense MMQ (Max only, RDNA 3 only: needs an engine built with `-DSTRATA_MMQ=ON`, otherwise skipped with a line; alone +31.6% 32K / +17.7% 64K prefill, no decode or short-prompt gain, largest KL of the Qwen3.6 parts) and `--max-context 81920`. Inkling: the FAST bundle (prefill focus; the engine refuses it together with GQA_SHARED) + `STRATA_HIP_MOE_I8` + `STRATA_INK_DEC_FUSE=31` | Qwen3.6 KL 0.0029 (dense MMQ), 0.0034 with the FA stack, plus 82K context instead of 131K; Inkling FAST KL 0.00235, MOE_I8 KL not measured | Qwen4 64K prefill 1675.2 -> 3228.1; Qwen3.6 32K prefill 1040.7 -> 1853.5, 64K 642.8 -> 1356.3; Inkling 32K prefill 1218.3 -> 2216.1 |
+
+Status words in the data file: `measured` (the combination is covered by the evidence), `provisional` (members measured one by one or screened at n=1; the combined tier is not measured), `pending-gate` (waits for a task gate). Today every lossy tier is `provisional`, Qwen4 balanced / max wait for the task gate `tg31b`, and the exact Qwen4 stack and the tuned-table file itself (its expected path is in the data file; it is not in the repo yet, and the member is skipped with a line until it ships) are not in place. A tier prints one startup line (`tier: balanced (gfx1100, qwen36): N switches applied: ...; lossy members: ...`) and, for the lossy ones, a `LOSSY:` notice.
+
+Tune-ups, `--tune none|small|large` (default none): `small` takes minutes and is exact: this PC's own hipBLASLt table where the tuner is shipped (AMD; a table only picks a GEMM algorithm), plus the cheap per-system picks setup already makes (MTP, hybrid rows, prefill chunk); on NVIDIA there is no GEMM tuner, so it only reports what setup picked. A user table overrides the shipped one. `large` is opt-in and takes hours: it refuses while an engine runs, runs the small tune-up, measures stock and the tiers (n=3 at short / 32K / 64K, plus a stock-vs-stock null), recommends a tier by the rules (exact always allowed; balanced only with KL <= 0.0025, at least 5% decode or 2% prefill and a task gate that is not REJECT; max only if you allow lossy) and can be resumed after an interrupt. Measured vs design: the recommendation logic, the resume state, the GPU guard and the small-tune plan are code with host tests; the per-tier measurement entry point is NOT shipped yet (a server start per tier plus the `terminal/strata_cli/bench.py` phases reduced to tok/s), so `--tune large` prints what is missing instead of running. No shape census file for a user model ships either, so the small tune-up skips the table step until one does.
+
+Wizard (plain stdin/stdout, a safe default on Enter; `--yes`, `--no-interactive` or an explicit `--install-tier` skip it; `--dry-run` prints the plan and changes nothing; `--plan-json` prints it as JSON for the Windows setup and the app, which pass the same options to `setup.py`). A real transcript, generated from the code with scripted answers:
+
+```text
+This PC: gpu AMD Radeon RX 7900 XT, arch gfx1100, vram_gb 20.0, ram_gb 64.0, disk_gb 900.0, os linux, backend hip, runtime ROCm 10.2
+Optimised for AMD RDNA 3 (gfx1100: RX 7900 XT / XTX; the gfx11 family; ROCm 10.2 on Linux). Every measured tier member below was measured on one RX 7900 XT.
+Exact: same answers as upstream Strata, with our exact speed-ups  [measured]
+  the defaults (nothing proven faster AND exact for this pack)
+  speed: n/m (no measured gain for the tier as a whole)
+  THIN: no exact speed-up has been found for Qwen3.6 yet beyond what the dev defaults already carry; the exact tier is the defaults (+ the hipBLASLt table mechanism where the engine package ships a table). Nothing was added to pad it.
+Balanced: exact plus a few small, measured quality differences for more speed  [provisional]
+  exact + the FA stack + FA_FAST + W11 (combined measurement UNVERIFIED)
+  decode_short: 110.2 -> 117.0 tok/s (+6.2%)
+  prefill_32k: 1040.7 -> 1304.0 tok/s (+25.3%)
+  prefill_64k: 642.8 -> 1033.6 tok/s (+60.8%)
+  (FA stack only (FA_FAST / W11 add +1.8..3.0% / +4.4..7.3% on their own; the three together are UNVERIFIED))
+  FA_FAST runs inside the FA stack (it needs it) and adds no quality cost over it: identical to the plain flash kernel (+1.8% 32K / +3.0% 64K prefill). It is not in Exact because the FA stack itself is lossy (FP16 level) and it is off in a plain install.
+  LOSSY: text differs from the default in some prompts (measured mean KL 0.0022 against the default): see the ledger rows of the FA stack and W11 (status: provisional)
+Max: everything that is faster; larger quality cost, measured below  [provisional]
+  balanced + dense MMQ (needs a build with -DSTRATA_MMQ=ON) + the 82K context
+  prefill_32k: 1040.7 -> 1853.5 tok/s (+78.1%)
+  prefill_64k: 642.8 -> 1356.3 tok/s (+111.0%)
+  decode_32k: 47.2 -> 52.0 tok/s (+10.2%)
+  (FA + dense MMQ prefill; decode_32k is the ctx82k gain)
+  Dense MMQ is offered in Max only, on RDNA 3 with the Qwen3.6 engine: it has the largest KL of the Qwen3.6 parts (0.0029 alone, 0.0034 with the FA stack) and its gain is long-prompt prefill only (+31.6% at 32K, +17.7% at 64K alone), none on decode or short prompts. It needs an engine built with -DSTRATA_MMQ=ON (HIP): without it the member is skipped.
+  LOSSY: text differs from the default in some prompts (measured mean KL 0.0034 against the default): plus a context trade: 82K context instead of 131K (status: provisional)
+  skipped: STRATA_DENSE_MMQ skipped: the binary was not built with -DSTRATA_MMQ=ON
+Which install tier? [exact/balanced/max] (Enter = exact) 
+> max
+  none: no measurement
+  small (a few minutes): this PC's own hipBLASLt table where a tuner is shipped (AMD), the cheap per-system picks that already exist; exact
+  large (hours, opt-in, can be resumed): runs the small tune-up, then measures the three tiers on this PC and recommends one
+Tune-up for this PC? [none/small/large] (Enter = none) 
+> small
+Plan:
+  Max: everything that is faster; larger quality cost, measured below  [provisional]
+    balanced + dense MMQ (needs a build with -DSTRATA_MMQ=ON) + the 82K context
+    prefill_32k: 1040.7 -> 1853.5 tok/s (+78.1%)
+    prefill_64k: 642.8 -> 1356.3 tok/s (+111.0%)
+    decode_32k: 47.2 -> 52.0 tok/s (+10.2%)
+    (FA + dense MMQ prefill; decode_32k is the ctx82k gain)
+    Dense MMQ is offered in Max only, on RDNA 3 with the Qwen3.6 engine: it has the largest KL of the Qwen3.6 parts (0.0029 alone, 0.0034 with the FA stack) and its gain is long-prompt prefill only (+31.6% at 32K, +17.7% at 64K alone), none on decode or short prompts. It needs an engine built with -DSTRATA_MMQ=ON (HIP): without it the member is skipped.
+    LOSSY: text differs from the default in some prompts (measured mean KL 0.0034 against the default): plus a context trade: 82K context instead of 131K (status: provisional)
+    skipped: STRATA_DENSE_MMQ skipped: the binary was not built with -DSTRATA_MMQ=ON
+  needs a build with -DSTRATA_MMQ=ON (HIP): this install's engine lacks it, so that member is skipped until the engine is built with it
+Build the engine with -DSTRATA_MMQ=ON (setup --build; takes a while)? [yes/no] (Enter = no) 
+> yes
+  noted: run the repeat command below; the build options are NOT passed on by setup yet (design), so the member stays skipped until they are
+  env: {'STRATA_Q36_ATT_GROUPED': '1', 'STRATA_Q36_FA': '1', 'STRATA_Q36_FA_HEAVY_FIRST': '1', 'STRATA_Q36_FA_FAST': '1', 'STRATA_Q36_FUSED_W11': '1'}   options: --max-context 81920   build: none
+  tune-up: small (a few minutes): this PC's own hipBLASLt table where a tuner is shipped (AMD), the cheap per-system picks that already exist; exact
+to repeat this without questions: python setup.py --install-tier max --tune small --yes --model qwen3.6-35b-a3b-ud-q4_k_xl --build
+Apply this plan? [yes/no] (Enter = yes) 
+> yes
+```
+
+Flash-Next packs: IQ2_XS is in the data (exact: `STRATA_GDN_CHUNKED=1`, +5.0% 64K prefill, gate class A; nothing further measured); IQ3_S and Q2_0 are in the data file with status `pending-data` (nothing is applied until the verified per-pack tables are ingested; `ingest_packs` in `install_tiers.py` reads them). Dropped members are never offered: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt; the Q2_0 ECAP expert profile and the IQ2_XS lookup-8 + suffix-6 option wait for the owner's confirms and will be `provisional`. Qwen3.6 and Inkling have a thin Exact tier on purpose (nothing proven exact beyond today's defaults; nothing is padded).
+
+Windows: the setup is the same `setup.py` (`START-HERE.bat`), so the same options and the same data file apply; on an NVIDIA card (for example a GTX 1660 Ti, CUDA) every tier is exact = today's defaults and the wizard offers only Exact. The members are HIP gfx11 kernels or build options (`-DSTRATA_MMQ=ON` is HIP only; nofp8 is gfx11-only AUTO); none was measured on CUDA, so none is claimed there. The desktop app's own installer screens are built from `app/desktop` and `app/host` and are not changed here; `--plan-json` is the surface they can call.
+
+## Supported hardware and models
+
+**GPU families.** Pancake adds to upstream's support list; it does not remove from it. Upstream lists NVIDIA GeForce RTX 20 / 30 / 40 / 50, AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070 and AI PRO R9700 (RX 6800 / 6900 experimental), Intel Arc on Linux, Apple Silicon and AMD Strix Halo (THIRD-PARTY: upstream's hardware list, see [docs/INSTALL.md](docs/INSTALL.md)). What pancake itself measured or only compiled:
+
+| GPU family | Pancake status |
+|---|---|
+| AMD RDNA 3, gfx1100 (RX 7900 XT 20 GB), Linux, ROCm 10.2 | **Measured: everything in this file.** The tiers apply here. ROCm 10.2 is the only version used for tests |
+| AMD RDNA 3, other gfx11 cards (7900 XTX, 7800 / 7700) | Works as far as the engine goes (same arch family); **no pancake measurement**; the tiers are written for gfx1100 and not offered elsewhere |
+| NVIDIA CUDA (GTX 1660 Ti 6 GB laptop, Windows, CUDA 12.8, sm_75) | Qwen4-35B-A3B Compact runs after three engine fixes (T-2295): decode 5.49 / 5.45 tok/s, a 2000-token prompt 24.9 / 24.4 tok/s (SSD-bound); random token ids, no pancake switches. Exact only |
+| NVIDIA RTX 3060 (sm_86) | Removed from the test box on 2026-11-08 (AGENTS.md); CUDA stays buildable; no current measurement |
+| AMD RDNA 2 / RDNA 4, CDNA, Intel Arc, Apple | **Untested** by pancake; Exact only |
+| Anything with PCIe 3.0 or less than 62 GB RAM | Untested; the box numbers are at PCIe 4.0 and 64 GB |
+
+**Models and packs.** Sizes are upstream's published figures (THIRD-PARTY, [docs/MODELS.md](docs/MODELS.md)); the VRAM figure is what the box has.
+
+| model / pack | files and RAM | Pancake status | Where to get it |
+|---|---|---|---|
+| Qwen3.8-Flash-Next IQ2_XS | 39.2 GB file; experts about 35.5 GB must fit in RAM plus about 10 GB for the OS | measured: tuned stack, ECAP opt-in; IQ2_XS is the daily pack | ISTA-DASLab packs (via `strata launch` / setup) |
+| Qwen3.8-Flash-Next IQ3_S | 54.8 GB file; experts 50 GB; the arena profile needs >= 62 GB RAM and a 58 GB memory scope | experimental profile; stock IQ3_S never measured | ISTA-DASLab packs |
+| Qwen3.8-Flash-Next Q2_0 | 37.6 GB file; experts 34 GB | ECAP confirm n=4 (T-2171) | ISTA-DASLab packs |
+| Qwen3.6-35B-A3B UD-Q4_K_XL | 22.9 GB; 32 GB RAM | measured: FA stack, dense MMQ, KV width options | Unsloth (MTP GGUF) |
+| Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine) | box pack; upstream lists a Compact quant | measured: nofp8, table, prefill chunk | upstream's setup |
+| Qwen4-35B-A3B **Compact** (6 GB cards) | 23.0 GB on disk = 11.49 GB Compact + 11.52 GB PLE table; 13.9 GB RAM was enough with `--ram-budget-mib 2048`; the UD-IQ3_XXS GGUF route is about 30.6 GB (not tried) | GTX 1660 Ti: decode about 5.5 tok/s, SSD-bound (T-2295; MEASURED, n=2) | Strata's own Compact quant |
+| Inkling-2-Mini SQ-10 / SQ-15 / SQ-20 (IQ3_S, UD-Q4_K_XL also offered) | 10.47 / 14.35 / 19.37 GB (IQ3_S 11.43 GB, UD-Q4_K_XL 17.63 GB); SQ-10 fits fully in the box's 20 GB | measured: FAST bundle, GQA_SHARED, MoE int8 | Strata packs on Hugging Face; GSQ-RCO; Unsloth |
+
+## Build from source
+
+Linux, HIP (the measured platform). The CMake root is `engine/` on the v0.2.27 lines:
+
+```sh
+cmake -S engine -B build-hip -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF \
+  -DCMAKE_HIP_ARCHITECTURES=gfx1100 -DSTRATA_BUILD_TESTS=ON
+cmake --build build-hip --target strata strata_tests -j2
+ctest --test-dir build-hip -L cpu --output-on-failure     # also -L gpu (card alone), -L model
+```
+
+Never enable CUDA and HIP in one build. CUDA: `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86-real`. Keep the `build-hip` / `build-cuda` directory names (some scripts rewrite preset paths to them). For an offline build pass `-DSTRATA_GGML_DIR=<checkout>`.
+
+| CMake option | Effect |
+|---|---|
+| `-DSTRATA_GEOMETRY=<name>` | model geometry of the build (for example `q4_lite` for the Qwen4 engine) |
+| `-DSTRATA_ENABLE_HIP=ON` / `-DSTRATA_ENABLE_CUDA=ON` | GPU backend; exactly one |
+| `-DSTRATA_MMQ=ON` | HIP only, default OFF: builds the restored dense MMQ path (llama.cpp kernels, MIT, vendored under `engine/third_party/strata-ggml`) so that `STRATA_DENSE_MMQ=1` works. Lossy, int8 activations, off at run time as well (T-2297). Only the Qwen3.6-family Max tier uses it |
+| `-DSTRATA_KV_FP8_BUILD=AUTO\|ON\|OFF` | whether the compile-time `STRATA_KV_FP8` code is built. AUTO = OFF when every HIP arch is gfx1100 / 1101 / 1102 (no FP8 matrix cores; +18.8% short / +28.7% edit decode on Qwen4, T-2280); `ON` restores `--kv fp8` on RDNA 3 |
+
+ROCm: tests and builds use ROCm 10.2 only (`/opt/rocm/core-10.2`). Windows recipes (CPU-only configure and the HIP gfx1100 configure with the ROCm 6.2 SDK) are in [AGENTS.md](AGENTS.md), rule 12 and the section "Build". The full historical build notes are in the appendix section "6. Build, run, test".
+
+## Quality: what exact and lossy mean
+
+Three classes, used for every switch in the registry (`terminal/data/settings-register.json`):
+
+- **exact**: same answers as upstream, by construction or parity test (bitwise ctests), or statistically indistinguishable from upstream at the run-to-run null. Text identity alone cannot prove exactness on these models (two starts of one stock build differ in 13-16 of 29 replies, T-1750).
+- **near-equivalent**: the same math in another order; deterministic but not bit-identical.
+- **lossy**: the output changes. A lossy switch is default off and needs gates before it can be proposed as a default (AGENTS.md rule 11).
+
+How quality is measured:
+
+1. **KL against the default** (mean KL divergence on a reference text; lower is closer). The KV-width option, already accepted as lossy, sits at 0.0009-0.0010. Balanced allows up to 0.0025.
+2. **Text against the null:** how many prompts change text compared with a repeat of the default run itself (the null: 0 of 26 for Qwen3.6, 2-4 of 25 for Qwen4).
+3. **Token-forcing gate** (`tools/pancake/quality_gate.py`): feeds the reference tokens and compares the probabilities; margin 0.5 pt, noise about 0.02 pt; class A = no measurable loss.
+4. **Task gate** (`tools/pancake/task_gate.py`): task success on a fixed task set; 90-100 tasks, so its resolution is coarse (a 5-point margin): it shows "no measurable loss", not proof, and a reference that scores 90/90 sits at a ceiling that cannot show a small loss.
+
+**What we cannot show yet.** No end-to-end task accuracy exists for the lossy Qwen3.6, Qwen4 and Inkling stacks: the task gates `tg31a` (Qwen3.6; its probe passes: the reference scores 0.550 of 20 tasks, so the gate has power), `tg31b` (Qwen4) and `tg31c` (Inkling) are queued or running on the box, with no result yet. A token-forcing gate cannot be built for Qwen3.6 (no `STRATA_LOGPOS`), and Qwen4 has no KL tool. Until those land, the tier table's Balanced and Max rows are `provisional`, and the quality column is the KL or text measure only.
+
+## How we measure
+
+All speed claims are paired A/B runs of one binary or two stock/dev builds on the same box, driven by `tools/pancake/abtest.py`: the reference arm and the candidate arm alternate (A-B-B-A), a late repeat of the reference measures drift, n = 3 engine starts per arm for a result (n = 1-2 is a SCREEN), 95% intervals, and only fast-regime starts count (a start is slow when the cold 32K prefill is below about 1780 tok/s or the model load rate is below 0.8 GiB/s; slow starts are redone). Reference arms are upstream Strata v0.2.27 with defaults, never an outside engine. The harness, the specs (`bench/specs/`), the gates and the box runbook are in the repository; the runbook is the section "HOW TO USE THE BOX" of [MOD_PLAN.md](MOD_PLAN.md). Rules: [AGENTS.md](AGENTS.md) (measurement rules, flag testing protocol, rule 15). To reproduce on your own machine, follow [Tune it for YOUR hardware](#tune-it-for-your-hardware).
+
+## Tested and not confirmed
+
+Short list; the full table with numbers is Table 3 in [How fast is it compared to Strata](#how-fast-is-it-compared-to-strata), and every item has a ledger row.
+
+- L11 raw buffer weights: microbenchmark +9.4%, end to end +1.6% +-5.6% (T-2253).
+- Qwen3.6 re-tuned hipBLASLt table: +0.0% prefill, text identical (nbq36tab).
+- Qwen3.6 hybrid rows and RDNA Q6K: +0.7% / +0.9% at n=3 (nbs1-q36res3).
+- Qwen4 speculative K=2 / K=4, min-p, PLE placement: no gain.
+- Inkling prefill chunk size and Q8 trunk: flat.
+- GPU power profile COMPUTE: no lever (T-2186, T-2201); Flash-Next ECAP lookup windows: killed (T-2198, T-2199).
+
+## Project documents
+
+Only these documents are maintained (AGENTS.md rules 1-3):
+
+| file | content |
+|---|---|
+| [MOD_PLAN.md](MOD_PLAN.md) | status, owner decisions, GPU queue, do-not-repeat list; its section "HOW TO USE THE BOX" is the box runbook |
+| [TEST_LEDGER.md](TEST_LEDGER.md) | every test ever run, one row per test, ids `T-nnn` |
+| [LEADS.md](LEADS.md) | ideas not yet ported, with source and our status |
+| [plan.html](plan.html) | generated board of plan items and tests (`tools/pancake/plan_page.py`) |
+| [tier-chooser.html](tier-chooser.html) | generated interactive tier chooser (`tools/pancake/gen_tier_page.py`) |
+| [AGENTS.md](AGENTS.md) | rules for agents and contributors: documentation, branches, testing |
+| `docs/` | inherited upstream guides (install, models, AMD HIP, how it works) |
+
+## Status and roadmap
+
+- **Done:** the work line `dev-v0227` carries everything coded (default off) on upstream v0.2.27; the verified positives are on `positives-v0227`; the release candidate `release/v0227-rc1` passed the box verification (host tests, no-regression receipt accepted by the owner, T-2262 .. T-2267). The install tiers, the wizard and the data file are on `dev-v0227`.
+- **In flight:** an all-in integrated build and its box tests (many flags together per engine), the push of the verified set to `positives-v0227`, and the task gates `tg31a` / `tg31b` / `tg31c` for the lossy stacks. The Qwen4 exact stack as one measured arm (card `nbq4x1`) is proposed, not queued.
+- **Waiting for the owner:** the release itself (the final yes), and the tier status words moving from `provisional` to `measured` once the gates land.
+- **Not planned:** a comparison with llama.cpp or other engines, CUDA speed work, the expert MMQ path, a search for more exact speed-ups on Qwen3.6 and Inkling (owner decision 2026-12-07), and tests on Strata-rdna3 (paused).
+
+## Licence, provenance and third-party notices
+
+- **Licence:** MIT, as upstream. [LICENSE](LICENSE) reads "Copyright (c) 2026 Niko1221 and the Strata contributors". This fork's additions are distributed under the same licence. There is no warranty: the software is provided "as is", as the licence text says.
+- **Vendored llama.cpp / ggml code:** `engine/third_party/strata-ggml/` holds ggml-base and ggml-cpu, and, restored for the optional dense MMQ path (`-DSTRATA_MMQ=ON`), the ggml-cuda MMQ kernels, byte for byte the files of the pinned llama.cpp commit. Licence: MIT, "Copyright (c) 2023-2026 The ggml authors" ([engine/third_party/strata-ggml/LICENSE](engine/third_party/strata-ggml/LICENSE), provenance in [UPSTREAM.md](engine/third_party/strata-ggml/UPSTREAM.md)). Other third-party notices are in `notices/` (drafter weights, model licences, Project Maya MIT).
+- **What is upstream and what is ours:** the base is upstream Strata tag v0.2.27 (engine, terminal, app). Ours: the measured speed-ups, the install tiers and tune-ups, the measurement harness (`tools/pancake/`), the quality gates and the three-document system. Credits per idea or commit are in the appendix section "8. Credits" and in LEADS.md.
+- **Branches:** `dev-v0227` (work line, everything coded, default off), `positives-v0227` (verified positives only), `release/v0227-rc1` (release candidate), and the old `main` / `positives` (the v0.2.24 line until a release).
+- **Report an issue:** open a GitHub issue on this repository (title prefix `[Engine]`, `[GUI]`, `[TUI]`, `[Benchmark]`, `[Docs]` or `[Other]`; rules in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)). For a problem that also exists in plain upstream Strata, report it to Niko1221/Strata. Never submit measurements you did not produce.
+
+---
+
+## Development history and full measured tables
+
+Everything below this line is the earlier README, kept verbatim and in its old order: the older long tables, the switch census, the research table, the validation status, and the upstream install text. Where it says v0.2.24, the measurement was made on that base. The sections above were written 2026-12-07 and take precedence where a number differs (the old "UPDATE 2026-12-07 evening" corrections stay intact in the text).
+
+## pancake-strata: Strata tuned for one machine (RX 7900 XT + Ryzen 9 5950X)
 
 ## How fast is it compared to Strata (MEASURED on one box, 2026-12-07)
 
@@ -191,81 +557,6 @@ Qwen3.6 and Ornith run on the separate q36 engine, not on the Flash-Next path: t
 - **Inkling:** the combined profile arm and its quality (KL) numbers have no ledger row yet; int8 KV, ECAP2 and `DF2_KV_COST` were dropped (no gain or a loss, T-2117, T-2119).
 - **Other GPUs, other CPUs, CUDA, RDNA2/RDNA4, Gen3 PCIe, less than 62 GB RAM:** no pancake measurement. Other models: only what the tables above show.
 - **The Windows box** is code and docs only; every GPU number comes from the Linux box.
-
-## Install tiers: exact, balanced, max (and the tune-ups)
-
-Optimised for AMD RDNA 3. The measured tiers target RDNA 3 (gfx1100: RX 7900 XT / XTX, the gfx11 family, ROCm 10.2 on Linux). RDNA 3 has wave32 matrix instructions (WMMA) but no FP8 matrix cores, and 20-24 GB on the 7900 cards. Why each speed-up is RDNA 3-specific, as far as the code and the evidence say: the Qwen4 `nofp8` build removes the compile-time FP8 KV code from the RDNA 3 build (measured +22% decode; the cause is inferred: that code only costs time on a chip without FP8 matrix cores); the Qwen3.6 FA stack uses a WMMA flash kernel for gfx11; W11 and the dense MMQ path are int8 WMMA / MMQ kernels with the RDNA 3 configurations; the Inkling FAST bundle is the gfx11 fast set; hipBLASLt tuning tables are per GPU and per library version. Every number below was measured on one RX 7900 XT (Linux box, 2026-12-07); the numbers are in `terminal/data/install-tiers.json` with their ledger source, and that file is the source of truth.
-
-Choose with `python terminal/setup.py --install-tier exact|balanced|max` (also `STRATA_INSTALL_TIER`; an explicit setting of yours always wins over a tier member). The option is named `--install-tier` because `--tier` already means Ling's memory tier. Default `exact`. On a GPU the tiers were not measured on (NVIDIA / CUDA, RDNA 2, RDNA 4, CDNA, any other arch, two cards sharing a model) every tier changes nothing: exact is today's defaults, and the wizard says `optimised for AMD RDNA 3; nothing measured on <your GPU>: only Exact is offered`. To get tiers for another GPU, the tune-up measures your own card, and a contributor can add measured entries to `install-tiers.json`.
-
-| Tier | What it contains | Cost in quality | Speed on the RX 7900 XT (stock Strata -> tier, tok/s) |
-|---|---|---|---|
-| Stock Strata (upstream v0.2.27) | the reference: upstream defaults | none (it is the reference) | Qwen4 decode 100.2, 3K prefill 1338.7, 64K prefill 1675.2; Qwen3.6 32K prefill 1040.7, 64K prefill 642.8; Inkling 4K prefill 1524.4, 32K decode 45.6 |
-| Exact (ours, default) | upstream defaults plus our speed-ups that do not change the answers. Qwen4: nofp8 build default, tuned hipBLASLt table, `--prefill 8192`. Flash-Next IQ2_XS: `STRATA_GDN_CHUNKED=1`. Qwen3.6: nothing proven exact yet, so the tier is the defaults; Inkling: `STRATA_INK_DEC_FUSE=31` | none: same answers as upstream within the run-to-run noise | Qwen4 stack not measured as one arm yet (n/m); members: tuned table +31% 3K prefill, `--prefill 8192` +39% 64K prefill; IQ2_XS +5.0% 64K prefill |
-| Balanced | exact plus lossy members with a small measured cost (KL <= 0.0025). Qwen4: `STRATA_PF_HCDOWN` (provisional, no KL tool yet). Qwen3.6: the FA stack, FA_FAST (inside the FA stack: it needs it and costs no quality over it; +1.8% 32K / +3.0% 64K prefill), W11 (combined measurement unverified). Dense MMQ is not in Balanced. Inkling: `STRATA_INK_GQA_SHARED` (decode focus) | Qwen3.6 KL 0.0022 (FA stack), 0.0018 (W11); Inkling KL 4.4e-4 (screen n=1); Qwen4 text differs in 6 of 25 prompts against a null of 2 | Qwen4 decode 100.2 -> 122.6, 64K prefill 1675.2 -> 3075.7; Qwen3.6 32K prefill 1040.7 -> 1304.0, 64K 642.8 -> 1033.6; Inkling 32K decode 45.6 -> 54.8 |
-| Max | everything conflict-free that is faster. Qwen4: + `STRATA_GDN_CHUNKED`. Qwen3.6: + dense MMQ (Max only, RDNA 3 only: needs an engine built with `-DSTRATA_MMQ=ON`, otherwise skipped with a line; alone +31.6% 32K / +17.7% 64K prefill, no decode or short-prompt gain, largest KL of the Qwen3.6 parts) and `--max-context 81920`. Inkling: the FAST bundle (prefill focus; the engine refuses it together with GQA_SHARED) + `STRATA_HIP_MOE_I8` + `STRATA_INK_DEC_FUSE=31` | Qwen3.6 KL 0.0029 (dense MMQ), 0.0034 with the FA stack, plus 82K context instead of 131K; Inkling FAST KL 0.00235, MOE_I8 KL not measured | Qwen4 64K prefill 1675.2 -> 3228.1; Qwen3.6 32K prefill 1040.7 -> 1853.5, 64K 642.8 -> 1356.3; Inkling 32K prefill 1218.3 -> 2216.1 |
-
-Status words in the data file: `measured` (the combination is covered by the evidence), `provisional` (members measured one by one or screened at n=1; the combined tier is not measured), `pending-gate` (waits for a task gate). Today every lossy tier is `provisional`, Qwen4 balanced / max wait for the task gate `tg31b`, and the exact Qwen4 stack and the tuned-table file itself (its expected path is in the data file; it is not in the repo yet, and the member is skipped with a line until it ships) are not in place. A tier prints one startup line (`tier: balanced (gfx1100, qwen36): N switches applied: ...; lossy members: ...`) and, for the lossy ones, a `LOSSY:` notice.
-
-Tune-ups, `--tune none|small|large` (default none): `small` takes minutes and is exact: this PC's own hipBLASLt table where the tuner is shipped (AMD; a table only picks a GEMM algorithm), plus the cheap per-system picks setup already makes (MTP, hybrid rows, prefill chunk); on NVIDIA there is no GEMM tuner, so it only reports what setup picked. A user table overrides the shipped one. `large` is opt-in and takes hours: it refuses while an engine runs, runs the small tune-up, measures stock and the tiers (n=3 at short / 32K / 64K, plus a stock-vs-stock null), recommends a tier by the rules (exact always allowed; balanced only with KL <= 0.0025, at least 5% decode or 2% prefill and a task gate that is not REJECT; max only if you allow lossy) and can be resumed after an interrupt. Measured vs design: the recommendation logic, the resume state, the GPU guard and the small-tune plan are code with host tests; the per-tier measurement entry point is NOT shipped yet (a server start per tier plus the `terminal/strata_cli/bench.py` phases reduced to tok/s), so `--tune large` prints what is missing instead of running. No shape census file for a user model ships either, so the small tune-up skips the table step until one does.
-
-Wizard (plain stdin/stdout, a safe default on Enter; `--yes`, `--no-interactive` or an explicit `--install-tier` skip it; `--dry-run` prints the plan and changes nothing; `--plan-json` prints it as JSON for the Windows setup and the app, which pass the same options to `setup.py`). A real transcript, generated from the code with scripted answers:
-
-```text
-This PC: gpu AMD Radeon RX 7900 XT, arch gfx1100, vram_gb 20.0, ram_gb 64.0, disk_gb 900.0, os linux, backend hip, runtime ROCm 10.2
-Optimised for AMD RDNA 3 (gfx1100: RX 7900 XT / XTX; the gfx11 family; ROCm 10.2 on Linux). Every measured tier member below was measured on one RX 7900 XT.
-Exact: same answers as upstream Strata, with our exact speed-ups  [measured]
-  the defaults (nothing proven faster AND exact for this pack)
-  speed: n/m (no measured gain for the tier as a whole)
-  THIN: no exact speed-up has been found for Qwen3.6 yet beyond what the dev defaults already carry; the exact tier is the defaults (+ the hipBLASLt table mechanism where the engine package ships a table). Nothing was added to pad it.
-Balanced: exact plus a few small, measured quality differences for more speed  [provisional]
-  exact + the FA stack + FA_FAST + W11 (combined measurement UNVERIFIED)
-  decode_short: 110.2 -> 117.0 tok/s (+6.2%)
-  prefill_32k: 1040.7 -> 1304.0 tok/s (+25.3%)
-  prefill_64k: 642.8 -> 1033.6 tok/s (+60.8%)
-  (FA stack only (FA_FAST / W11 add +1.8..3.0% / +4.4..7.3% on their own; the three together are UNVERIFIED))
-  FA_FAST runs inside the FA stack (it needs it) and adds no quality cost over it: identical to the plain flash kernel (+1.8% 32K / +3.0% 64K prefill). It is not in Exact because the FA stack itself is lossy (FP16 level) and it is off in a plain install.
-  LOSSY: text differs from the default in some prompts (measured mean KL 0.0022 against the default): see the ledger rows of the FA stack and W11 (status: provisional)
-Max: everything that is faster; larger quality cost, measured below  [provisional]
-  balanced + dense MMQ (needs a build with -DSTRATA_MMQ=ON) + the 82K context
-  prefill_32k: 1040.7 -> 1853.5 tok/s (+78.1%)
-  prefill_64k: 642.8 -> 1356.3 tok/s (+111.0%)
-  decode_32k: 47.2 -> 52.0 tok/s (+10.2%)
-  (FA + dense MMQ prefill; decode_32k is the ctx82k gain)
-  Dense MMQ is offered in Max only, on RDNA 3 with the Qwen3.6 engine: it has the largest KL of the Qwen3.6 parts (0.0029 alone, 0.0034 with the FA stack) and its gain is long-prompt prefill only (+31.6% at 32K, +17.7% at 64K alone), none on decode or short prompts. It needs an engine built with -DSTRATA_MMQ=ON (HIP): without it the member is skipped.
-  LOSSY: text differs from the default in some prompts (measured mean KL 0.0034 against the default): plus a context trade: 82K context instead of 131K (status: provisional)
-  skipped: STRATA_DENSE_MMQ skipped: the binary was not built with -DSTRATA_MMQ=ON
-Which install tier? [exact/balanced/max] (Enter = exact) 
-> max
-  none: no measurement
-  small (a few minutes): this PC's own hipBLASLt table where a tuner is shipped (AMD), the cheap per-system picks that already exist; exact
-  large (hours, opt-in, can be resumed): runs the small tune-up, then measures the three tiers on this PC and recommends one
-Tune-up for this PC? [none/small/large] (Enter = none) 
-> small
-Plan:
-  Max: everything that is faster; larger quality cost, measured below  [provisional]
-    balanced + dense MMQ (needs a build with -DSTRATA_MMQ=ON) + the 82K context
-    prefill_32k: 1040.7 -> 1853.5 tok/s (+78.1%)
-    prefill_64k: 642.8 -> 1356.3 tok/s (+111.0%)
-    decode_32k: 47.2 -> 52.0 tok/s (+10.2%)
-    (FA + dense MMQ prefill; decode_32k is the ctx82k gain)
-    Dense MMQ is offered in Max only, on RDNA 3 with the Qwen3.6 engine: it has the largest KL of the Qwen3.6 parts (0.0029 alone, 0.0034 with the FA stack) and its gain is long-prompt prefill only (+31.6% at 32K, +17.7% at 64K alone), none on decode or short prompts. It needs an engine built with -DSTRATA_MMQ=ON (HIP): without it the member is skipped.
-    LOSSY: text differs from the default in some prompts (measured mean KL 0.0034 against the default): plus a context trade: 82K context instead of 131K (status: provisional)
-    skipped: STRATA_DENSE_MMQ skipped: the binary was not built with -DSTRATA_MMQ=ON
-  needs a build with -DSTRATA_MMQ=ON (HIP): this install's engine lacks it, so that member is skipped until the engine is built with it
-Build the engine with -DSTRATA_MMQ=ON (setup --build; takes a while)? [yes/no] (Enter = no) 
-> yes
-  noted: run the repeat command below; the build options are NOT passed on by setup yet (design), so the member stays skipped until they are
-  env: {'STRATA_Q36_ATT_GROUPED': '1', 'STRATA_Q36_FA': '1', 'STRATA_Q36_FA_HEAVY_FIRST': '1', 'STRATA_Q36_FA_FAST': '1', 'STRATA_Q36_FUSED_W11': '1'}   options: --max-context 81920   build: none
-  tune-up: small (a few minutes): this PC's own hipBLASLt table where a tuner is shipped (AMD), the cheap per-system picks that already exist; exact
-to repeat this without questions: python setup.py --install-tier max --tune small --yes --model qwen3.6-35b-a3b-ud-q4_k_xl --build
-Apply this plan? [yes/no] (Enter = yes) 
-> yes
-```
-
-Flash-Next packs (one pack = one entry of the data file; the pack is detected from the model name). Quality evidence for them is token-forcing and task gates, not KL (there is no KL tool for any Flash-Next pack), so for Balanced passing gates stand in for the KL rule (a documented flag in the data). IQ2_XS: Exact = the hipBLASLt 73-row table (+21.5% 64K prefill vs the fallback, ROCm 10.2) + `STRATA_GDN_CHUNKED=1` (+5.0% 64K prefill, gate class A; the settings register still calls it LOSSY, KL 0.0025 on an R9700: a contradiction kept visible in the data) + the pancake-exact placement options; Balanced = Exact + `STRATA_ROUTE_TAIL_SKIP=7` (edit +11.5%, short +3.9%, one screen, gates pass); Max = Exact + `STRATA_ROUTE_TAIL_SKIP=4` (edit +28.6%, short +12.4%; token forcing INCONCLUSIVE, task and history gates pass); ECAP (`--profile pancake`) is an alternative to the tail skip, never an add-on; lookup-8 + suffix-6 is not offered until its confirm runs. Stock: short 125.7, edit 111.1, 32K decode 69.6, 64K prefill 2296.8 tok/s. IQ3_S: Exact = the exact arena + overlap profile `pancake-iq3` (needs >= 62 GB RAM and a 58G memory cap; edit +80% and 32K decode +65% against OUR resident stack, 64K prefill +31%, cost: 32K prefill -9%; there is NO stock comparator); Balanced and Max are the same; the ECAP profile was removed from the release candidate (history gate -4.7 pts) and is never offered; IQ3_S was MUDDY in the rc receipt. Q2_0: Exact = defaults + the table on ROCm 10.2 (no gain claimed); Balanced = ECAP cap 1 (edit +13.7%, gates pass) and Max = ECAP cap 0 (edit +27.6%, gates pass) through the profile `pancake-q20`, which is not written yet (pending owner decision O3): those members are not applied until it exists. Stock: short 127.2, edit 150.6, 64K decode 90.5 tok/s. Inkling Exact now holds `STRATA_INK_DEC_FUSE=31` (bit-exact by parity, +5.0% / +4.3% decode); Balanced and Max keep it by inheritance. Qwen3.6 has a thin Exact tier on purpose (nothing proven exact beyond today's defaults; nothing is padded).
-
-Windows: the setup is the same `setup.py` (`START-HERE.bat`), so the same options and the same data file apply; on an NVIDIA card (for example a GTX 1660 Ti, CUDA) every tier is exact = today's defaults and the wizard offers only Exact. The members are HIP gfx11 kernels or build options (`-DSTRATA_MMQ=ON` is HIP only; nofp8 is gfx11-only AUTO); none was measured on CUDA, so none is claimed there. The desktop app's own installer screens are built from `app/desktop` and `app/host` and are not changed here; `--plan-json` is the surface they can call.
 
 ## Tune it for YOUR hardware
 
@@ -658,3 +949,4 @@ Left out: FastStrata / strata-poly, llama.cpp MMQ except the dense path restored
 - Settings register and docs tooling, the three-document system and `plan.html`, test fixes, consolidation tooling (`positives_check.py`, `dev_merge.py`, `branch_cleanup.py`, `drafter_probe.py`), status page, tuned-flags loader, per-turn log.
 
 **Model and pack sources used for the tests:** ISTA-DASLab Qwen3.8-Flash-Next GSQ-RCO IQ2_XS GGUF packs (the provider upstream's README recommends first), with upstream's MTP drafter weights.
+
