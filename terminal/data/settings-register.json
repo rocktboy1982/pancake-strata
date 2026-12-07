@@ -5961,11 +5961,11 @@
    "last_date": "2026-11-30",
    "status": "opt-in",
    "owner": "prefill",
-   "note": "[reviewed] LOSSY, default off, build option required: the dense prompt projections (attention / dense GGUF layers, K-quant and Q8_0 types) through llama.cpp MMQ int8 kernels instead of dequantize + FP16 GEMM; the activations are rounded to int8 (q8_1), so the generated text differs from the default (a start-up line says so). Needs a HIP build with -DSTRATA_MMQ=ON (engine/cmake/backends/hip.cmake strata_hip_mmq_dense; default OFF: a default build compiles no MMQ source and this setting only prints a notice, include/strata/prefill/dense_mmq_notice.hpp); the expert MMQ path is not part of it (mmq::built() is false). Owner re-decision of T-1942, 2026-12-07 (restored from tag v0.2.15). MEASURED on the v0.2.15 oracle build (Qwen3.6 UD-Q4_K_XL, gfx1100, n=3, mqs1951c): cold prefill 32K 1091.9 -> 1450.2 tok/s (+32.8%), 64K 662.2 -> 780.8 (+17.9%), short decode -1.7%; one-run comparison pf27cmpm: text agreement 91.9% mean, first divergence at token 24-96 on long prompts. Not yet measured on the dev build (stage plan nbmake-dev27m-102). src/prefill/gemm.cu native_mmq.",
+   "note": "DEFAULT OFF (needs the build option -DSTRATA_MMQ=ON, HIP only; a default build compiles none of it). LOSSY: KL 0.00294, top-1 0.9692 (pf27cmpd3); compound with the FA stack KL 0.003418. | [reviewed] LOSSY, default off, build option required: the dense prompt projections (attention / dense GGUF layers, K-quant and Q8_0 types) through llama.cpp MMQ int8 kernels instead of dequantize + FP16 GEMM; the activations are rounded to int8 (q8_1), so the generated text differs from the default (a start-up line says so). Needs a HIP build with -DSTRATA_MMQ=ON (engine/cmake/backends/hip.cmake strata_hip_mmq_dense; default OFF: a default build compiles no MMQ source and this setting only prints a notice, include/strata/prefill/dense_mmq_notice.hpp); the expert MMQ path is not part of it (mmq::built() is false). Owner re-decision of T-1942, 2026-12-07 (restored from tag v0.2.15). MEASURED on the v0.2.15 oracle build (Qwen3.6 UD-Q4_K_XL, gfx1100, n=3, mqs1951c): cold prefill 32K 1091.9 -> 1450.2 tok/s (+32.8%), 64K 662.2 -> 780.8 (+17.9%), short decode -1.7%; one-run comparison pf27cmpm: text agreement 91.9% mean, first divergence at token 24-96 on long prompts. Not yet measured on the dev build (stage plan nbmake-dev27m-102). src/prefill/gemm.cu native_mmq.",
    "retire_after": "",
    "retired_in": "",
    "exactness": "LOSSY",
-   "exactness_evidence": "MEASURED on the v0.2.15 oracle build, not yet on dev: int8 (q8_1) activation rounding; one-run comparison pf27cmpm text agreement 91.9% mean, first divergence at token 24-96 on long prompts (T-2275 / mqs1951c); the dev build has its own comparison queued (nbmake-dev27m-102)"
+   "exactness_evidence": "MEASURED on the dev build (pf27cmpd3, build a47692c4e + -DSTRATA_MMQ=ON, fp32 KV): KL mean 0.002940, top-1 0.9692 (step 0 0.003000); long16k prefill x1.44, long32k x1.32; long32k text diverges at token 0; fa+dense compound KL 0.003418 (not the sum 0.0051); oracle n=3 (mqs1951c): +32.8% / +17.9% prefill 32K / 64K, short decode -1.7%"
   },
   {
    "name": "STRATA_DENSE_SLAB_MIB",
@@ -10768,9 +10768,11 @@
    "last_date": "2026-11-22",
    "status": "default",
    "owner": "core",
-   "note": "the engine's own default on Linux when every visible card is gfx12 (arch_defaults.cpp gdn_chunked_default_env, applied in generate.cpp; owner yes 2026-11-07; R9700 +3.5% at 4K, KL mean 0.0025): =1 takes every chunk from 64 tokens; STRATA_GDN_CHUNKED=0 turns it off",
+   "note": "DEFAULT OFF on gfx1100 (the engine default is on only when every visible card is gfx12). LOSSY-SMALL / E1: FP16 chunk numerics, text not yet compared (nq3d). Qwen4 +2.6% 64K alone, +9.1% on the stack; IQ2_XS +5.0% 64K. | the engine's own default on Linux when every visible card is gfx12 (arch_defaults.cpp gdn_chunked_default_env, applied in generate.cpp; owner yes 2026-11-07; R9700 +3.5% at 4K, KL mean 0.0025): =1 takes every chunk from 64 tokens; STRATA_GDN_CHUNKED=0 turns it off",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY-SMALL (E1: FP16 bits change)",
+   "exactness_evidence": "Qwen4 stackgdn +4.9% (3K) / +9.1% (64K) over the stack, n=3 (nbq4s1); IQ2_XS long64k +5.0% n=3 (T-2207); text not yet compared (nq3d running)"
   },
   {
    "name": "STRATA_GDN_CHUNKED_MIN",
@@ -15696,9 +15698,11 @@
    "last_date": "2026-11-22",
    "status": "default",
    "owner": "inkling2/hip",
-   "note": "enabled by default on RDNA4 (gfx120x), off on RDNA3/3.5 in engine/src/inkling2/hip/ink_hip_backend.hip.cpp:644; env overrides",
+   "note": "DEFAULT OFF on RDNA3 (on by default on RDNA4). Inkling gfx1100 opt-in: NEAR / DIFFERS (int8 MoE WMMA, smoke tokens / ctx hash differ), +7.0% / +6.1% prefill n=3. | enabled by default on RDNA4 (gfx120x), off on RDNA3/3.5 in engine/src/inkling2/hip/ink_hip_backend.hip.cpp:644; env overrides",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY-SMALL (NEAR / DIFFERS)",
+   "exactness_evidence": "nbinkm8c2 n=3: Inkling prefill +7.00% (4096) / +6.11% (32768), decode flat; smoke DIFFERS: ctx hash differs at 3000 / 12000 / 32768, the 3000 text diverges at token 1"
   },
   {
    "name": "STRATA_HIP_PROF",
@@ -15877,11 +15881,11 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "kernels/cuda",
-   "note": "off unless 1 or 2 (code lead L11, spec 1902): the RDNA dense decode GEMVs of rdna_mmvq.cu (Q6_K, Q4_K, Q5_K, IQ4_XS, IQ3_S; up to 8 columns, the tree's unroll counts, one- and two-matrix launches; not Q3_K, not Q8_0) read their weights through a buffer resource descriptor (buffer_load_b32, 32-bit byte offset from the row's first byte, no 64-bit address per load, hardware bounds check) instead of a global pointer. 1 = buffer loads, 2 = buffer loads + slc (streaming). Loads only: the same bytes, the same arithmetic in the same order, so the same bits (ctest rdna_rawbuf_parity, bitwise against mode 0). The descriptor word 3 is the gfx11 value from memory of Composable Kernel (unverified): a wrong word shows as zeros in the parity test. AMD gfx11 only (ignored with a log line elsewhere). Startup line. Not run on a GPU yet.",
+   "note": "EXACT (E0), default OFF in code (enabled =2 by three shipped presets). End-to-end gain NOT confirmed. | off unless 1 or 2 (code lead L11, spec 1902): the RDNA dense decode GEMVs of rdna_mmvq.cu (Q6_K, Q4_K, Q5_K, IQ4_XS, IQ3_S; up to 8 columns, the tree's unroll counts, one- and two-matrix launches; not Q3_K, not Q8_0) read their weights through a buffer resource descriptor (buffer_load_b32, 32-bit byte offset from the row's first byte, no 64-bit address per load, hardware bounds check) instead of a global pointer. 1 = buffer loads, 2 = buffer loads + slc (streaming). Loads only: the same bytes, the same arithmetic in the same order, so the same bits (ctest rdna_rawbuf_parity, bitwise against mode 0). The descriptor word 3 is the gfx11 value from memory of Composable Kernel (unverified): a wrong word shows as zeros in the parity test. AMD gfx11 only (ignored with a log line elsewhere). Startup line. Not run on a GPU yet.",
    "retire_after": "",
    "retired_in": "",
    "exactness": "E0",
-   "exactness_evidence": "by construction (same bytes, same arithmetic order; loads only); ctest rdna_rawbuf_parity checks bitwise on the box, not run yet",
+   "exactness_evidence": "parity 340 / 340 bitwise (ctest rdna_rawbuf_parity); microbench best +9.4%; end-to-end NOT confirmed (T-2257: owner enabled =2 in three presets without an e2e verdict)",
    "since": null
   },
   {
@@ -22317,9 +22321,11 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-fuse (decode launch census and fusion plan, candidates 3-6). A bit set 0..63 (decimal; unset, 0, text or a value above 63 = off, the shipped path byte for byte) of EXACT fusions that remove kernel launches of the one-token (B <= 12) decode of the generic gfx11 path and keep the arithmetic order of every reduction: 1 = one launch for qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) instead of 3 to 5 (-72 launches per token); 2 = ShortConv of K and V inside the Q/R/K/V norm + KV store + rel-pos kernel (-48); 4 = split-KV attention part + reduce in one kernel, the last of the 4 split blocks merges (-48; not with STRATA_INK_DEC_SPLITS on global visits); 8 = router gemv + top-8 + f16 copy in one kernel, the last of the 128 row blocks selects (-48); 16 = the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages recomputed inside the router blocks (-24); 32 (ink-r2) = expert down-projection w2 + weighted reduce + MLP ShortConv + residual add in one launch, the last of the 8 expert blocks of a column tile does the tail (-48; generic path, decode rows with distinct slots only). Counts are read from the launch sites, not measured. Bit-exact by construction (same lane/element order, same fmaf nesting, same reductions; checked on the box by stage inkfuseparity: tokens and the STRATA_INK_HASH lines must equal the base). Only forward_batch_chunk (decode, B <= 12); the DFlash 2 tree verify keeps its kernels. Not run on a card yet.",
+   "note": "DEFAULT OFF (0). EXACT (E0) for 31 (bits 1..16): +5.0% / +4.3% decode (T-2278). | Inkling HIP engine, ink-fuse (decode launch census and fusion plan, candidates 3-6). A bit set 0..63 (decimal; unset, 0, text or a value above 63 = off, the shipped path byte for byte) of EXACT fusions that remove kernel launches of the one-token (B <= 12) decode of the generic gfx11 path and keep the arithmetic order of every reduction: 1 = one launch for qrg + sink + k + v (+ the two dynamic ShortConv projections of a global visit) instead of 3 to 5 (-72 launches per token); 2 = ShortConv of K and V inside the Q/R/K/V norm + KV store + rel-pos kernel (-48); 4 = split-KV attention part + reduce in one kernel, the last of the 4 split blocks merges (-48; not with STRATA_INK_DEC_SPLITS on global visits); 8 = router gemv + top-8 + f16 copy in one kernel, the last of the 128 row blocks selects (-48); 16 = the pre-MLP AttnRes mix + RMSNorm of a visit without loop messages recomputed inside the router blocks (-24); 32 (ink-r2) = expert down-projection w2 + weighted reduce + MLP ShortConv + residual add in one launch, the last of the 8 expert blocks of a column tile does the tail (-48; generic path, decode rows with distinct slots only). Counts are read from the launch sites, not measured. Bit-exact by construction (same lane/element order, same fmaf nesting, same reductions; checked on the box by stage inkfuseparity: tokens and the STRATA_INK_HASH lines must equal the base). Only forward_batch_chunk (decode, B <= 12); the DFlash 2 tree verify keeps its kernels. Not run on a card yet.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0 (bits 1..16; bit 32 unmeasured)",
+   "exactness_evidence": "T-2245 exact; nbft-ink-d1 (T-2278) fuse31 decode +5.0% (4K) / +4.3% (32K)"
   },
   {
    "name": "STRATA_INK_DEC_PCIE_SHARE",
@@ -22383,9 +22389,11 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-port1 (idea from maakiopus/Strata 25184b85a and pengin0503/Strata 085f72582). 8, 16 or 32: the one-token decode attention of the GLOBAL visits (rows of B <= 4) uses that many KV splits per head instead of 4, from position STRATA_INK_DEC_SPLITS_MIN_CTX (default 8192) on; sliding-window visits keep 4, and a row below the threshold runs the arithmetic of the 4-split kernel. NOT bit-exact above the threshold (reduction order: other split boundaries, the partials merge in fixed split order; deterministic run to run). The fork reports decode +5% at 1K and +14% at 30K on an RX 6900 XT (RDNA2); not measured on gfx1100. The DFlash 2 tree-verify attention keeps 4 splits. Off by default (unset, 0, 4 or any other value = 4).",
+   "note": "DEFAULT OFF. NEAR class; measured flat on its own (T-2278), part of the Inkling decode profile only. | Inkling HIP engine, ink-port1 (idea from maakiopus/Strata 25184b85a and pengin0503/Strata 085f72582). 8, 16 or 32: the one-token decode attention of the GLOBAL visits (rows of B <= 4) uses that many KV splits per head instead of 4, from position STRATA_INK_DEC_SPLITS_MIN_CTX (default 8192) on; sliding-window visits keep 4, and a row below the threshold runs the arithmetic of the 4-split kernel. NOT bit-exact above the threshold (reduction order: other split boundaries, the partials merge in fixed split order; deterministic run to run). The fork reports decode +5% at 1K and +14% at 30K on an RX 6900 XT (RDNA2); not measured on gfx1100. The DFlash 2 tree-verify attention keeps 4 splits. Off by default (unset, 0, 4 or any other value = 4).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "NEAR",
+   "exactness_evidence": "nbft-ink-d1: splits 16 / pcie0 / gqa-s32 flat (+0.3 .. +1.1%); HTTP text agreement 85%"
   },
   {
    "name": "STRATA_INK_DEC_SPLITS_MIN_CTX",
@@ -24347,9 +24355,11 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-port1 (idea from pengin0503/Strata 83d04b4e3, which widened the Strix Halo gate to gfx1101). =1 on gfx1100/1101/1102 (discrete) or gfx1103: the Strix Halo release default set runs there: the fused SWA prefill attention (fp16 WMMA flash kernel, rel_logits_proj fused; single-slot prefill chunks of 64 rows or more), the fused loop controllers (B <= 16, D <= 2304), and the prefill chunk STRATA_INK_GFX11_CHUNK (2048). Since ink-fast it is the five STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (each default off, one part each, with its own exactness class); only the bundle also refuses STRATA_INK_GQA_SHARED / KV_INT8 / VERIFY_ECAP. Not the Q8_G32 trunk, not the Strix Halo UMA extras. NOT bit-exact to the shipped prefill attention. The maintainer never ran Inkling on gfx1100; the fork measured on gfx1101 only. Off by default; ignored (a line says so) on any other card; never with the two-GPU split.",
+   "note": "DEFAULT OFF. LOSSY-SMALL: NOT bit-exact (KL about 0.0024, tokens diverge, T-2118); +69% / +82% prefill n=2 (nbinkfast-screen2), decode -1.1%. | Inkling HIP engine, ink-port1 (idea from pengin0503/Strata 83d04b4e3, which widened the Strix Halo gate to gfx1101). =1 on gfx1100/1101/1102 (discrete) or gfx1103: the Strix Halo release default set runs there: the fused SWA prefill attention (fp16 WMMA flash kernel, rel_logits_proj fused; single-slot prefill chunks of 64 rows or more), the fused loop controllers (B <= 16, D <= 2304), and the prefill chunk STRATA_INK_GFX11_CHUNK (2048). Since ink-fast it is the five STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (each default off, one part each, with its own exactness class); only the bundle also refuses STRATA_INK_GQA_SHARED / KV_INT8 / VERIFY_ECAP. Not the Q8_G32 trunk, not the Strix Halo UMA extras. NOT bit-exact to the shipped prefill attention. The maintainer never ran Inkling on gfx1100; the fork measured on gfx1101 only. Off by default; ignored (a line says so) on any other card; never with the two-GPU split.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY-SMALL",
+   "exactness_evidence": "KL ~0.00235 (T-2118 range 1.7e-3 .. 2.4e-3), tokens diverge although the start-up text says bit-exact: NOT bit-exact; nbinkfast-screen2 n=2: prefill +69% (4K) / +82% (32K), decode -1.1%"
   },
   {
    "name": "STRATA_INK_GGUF_CHUNK256",
@@ -24642,9 +24652,11 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-cap (default off; NOT bit-exact: reduction order, deterministic run to run; generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only). 1: the attention of the GLOBAL visits reads each K/V token once for the 3 query heads of a GQA group and, in a DFlash 2 verify window, for up to 4 rows (the shipped tree kernel has one block per (head, row) and no key split, the shipped decode kernel one block per (head, split)); one-token steps (B=1) and verify windows (2..16 rows) use it, split-KV with a log-sum-exp merge, the window's own ancestors in one extra block. Per query the arithmetic of k3_flash_splitkv_part_dyn; only the split boundaries differ. Not with the exact-rows mode. Works on FP16, FP8 and (STRATA_INK_KV_INT8) int8 KV. Not measured on a GPU (compile-checked only). Unset or any other value = shipped kernels.",
+   "note": "DEFAULT OFF. NEAR class (reduction order differs; deterministic run to run): +20.2% decode at 32K (T-2278), HTTP text agreement 48% / 85%. | Inkling HIP engine, ink-cap (default off; NOT bit-exact: reduction order, deterministic run to run; generic gfx1100..gfx1103 path with 24 q / 8 kv heads of 128 only). 1: the attention of the GLOBAL visits reads each K/V token once for the 3 query heads of a GQA group and, in a DFlash 2 verify window, for up to 4 rows (the shipped tree kernel has one block per (head, row) and no key split, the shipped decode kernel one block per (head, split)); one-token steps (B=1) and verify windows (2..16 rows) use it, split-KV with a log-sum-exp merge, the window's own ancestors in one extra block. Per query the arithmetic of k3_flash_splitkv_part_dyn; only the split boundaries differ. Not with the exact-rows mode. Works on FP16, FP8 and (STRATA_INK_KV_INT8) int8 KV. Not measured on a GPU (compile-checked only). Unset or any other value = shipped kernels.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "NEAR (not bit-exact: reduction order)",
+   "exactness_evidence": "nbft-ink-d1 (T-2278): decode +20.2% at 32K, +2.2% at 4K; HTTP text agreement 48% / 85% in the profile screens"
   },
   {
    "name": "STRATA_INK_GQA_SPLITS",
@@ -49705,9 +49717,11 @@
    "last_date": "2026-11-17",
    "status": "research",
    "owner": "prefill",
-   "note": "[auto] off unless set, not documented for users",
+   "note": "DEFAULT OFF. LOSSY-SMALL (text differs, nbq4t1 MORE-THAN-NULL 7 vs 4 of 25) on Qwen4-35B-A3B q4_lite; +11.4% / +14.5% prefill (n=1). | [auto] off unless set, not documented for users",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY-SMALL",
+   "exactness_evidence": "nbq4t1 (Qwen4 stack with hcdown vs base): 7 of 25 requests differ, the null (base again) 4 of 25: text differs; speed long3k +11.4%, long64k +14.5% (n=1, nbft-q4-p1n)"
   },
   {
    "name": "STRATA_PF_HC_REGION",
@@ -57314,9 +57328,11 @@
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
-   "note": "off unless 1 (storm-ace f74984a171, LEADS.md FK-55): q36 engine prompt attention with the G query heads of a KV head as one GEMM of nt*G columns (k_q_f16_grouped, k_attn_softmax16g, k_att_ungroup_gate in q36_engine.cu). FP16-GEMM-level differences from the per-head path (lossy at FP16 level, not byte-identical); decode unchanged. Old line: long32k prompt +4.8% +-0.4 (T-906). LOSSY-SMALL opt-in, part of the Qwen3.6 FA stack (owner decision 2026-12-07). Hunk-ported into the release candidate 2026-12-07 as part of the Qwen3.6 FA stack (with STRATA_Q36_FA). Stack measured on Qwen3.6-35B-A3B Q4_K_XL (arm q36-fa, one-run comparison pf27cmpq2, box 2026-12-07, ledger T-2268): KL mean 0.002196, top-1 agreement 0.9846, prefill x1.15 (16K) / x1.26 (32K), median decode ratio 0.997, long reads diverge at token 68 and 0.",
+   "note": "DEFAULT OFF. LOSSY-SMALL (FP16-level): KL 0.002196, top-1 0.9846 for the FA stack (ATT_GROUPED + FA + FA_HEAVY_FIRST), ledger T-2268. | off unless 1 (storm-ace f74984a171, LEADS.md FK-55): q36 engine prompt attention with the G query heads of a KV head as one GEMM of nt*G columns (k_q_f16_grouped, k_attn_softmax16g, k_att_ungroup_gate in q36_engine.cu). FP16-GEMM-level differences from the per-head path (lossy at FP16 level, not byte-identical); decode unchanged. Old line: long32k prompt +4.8% +-0.4 (T-906). LOSSY-SMALL opt-in, part of the Qwen3.6 FA stack (owner decision 2026-12-07). Hunk-ported into the release candidate 2026-12-07 as part of the Qwen3.6 FA stack (with STRATA_Q36_FA). Stack measured on Qwen3.6-35B-A3B Q4_K_XL (arm q36-fa, one-run comparison pf27cmpq2, box 2026-12-07, ledger T-2268): KL mean 0.002196, top-1 agreement 0.9846, prefill x1.15 (16K) / x1.26 (32K), median decode ratio 0.997, long reads diverge at token 68 and 0.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY-SMALL",
+   "exactness_evidence": "MEASURED as the FA stack (arm q36-fa, pf27cmpq2, T-2268): KL mean 0.002196 (default-vs-KV-width references 0.0009-0.0010), top-1 0.9846, prefill x1.15 (16K) / x1.26 (32K), decode x0.997"
   },
   {
    "name": "STRATA_Q36_BLAS_F32",
@@ -57520,9 +57536,11 @@
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
-   "note": "off unless 1, needs STRATA_Q36_ATT_GROUPED=1 (storm-ace e4fc07ee57 / 161309c707, LEADS.md FK-55): q36 engine WMMA flash prompt attention (k_attn_fa_wmma; gfx1100-1103 / 1150 / 1151 device code only, k_fa_supported probes the card, other builds keep the GEMM path); prints a proof line. FP16-level LOSSY (needs the quality gate). Old line: long32k prompt +13.7% +-1.1 (T-906); on the new line with ATT_GROUPED + HEAVY_FIRST: +27% at 32K, +64..75% at 64K (n=1 screens, three binaries agree). LOSSY-SMALL opt-in, part of the Qwen3.6 FA stack with STRATA_Q36_ATT_GROUPED (owner decision 2026-12-07). Stack measured on Qwen3.6-35B-A3B Q4_K_XL (arm q36-fa, one-run comparison pf27cmpq2, box 2026-12-07, ledger T-2268): KL mean 0.002196, top-1 agreement 0.9846, prefill x1.15 (16K) / x1.26 (32K), median decode ratio 0.997, long reads diverge at token 68 and 0. Hunk-ported into the release candidate 2026-12-07.",
+   "note": "DEFAULT OFF. LOSSY-SMALL: KL 0.002196, top-1 0.9846 (FA stack, T-2268); fa+dense compound KL 0.003418. | off unless 1, needs STRATA_Q36_ATT_GROUPED=1 (storm-ace e4fc07ee57 / 161309c707, LEADS.md FK-55): q36 engine WMMA flash prompt attention (k_attn_fa_wmma; gfx1100-1103 / 1150 / 1151 device code only, k_fa_supported probes the card, other builds keep the GEMM path); prints a proof line. FP16-level LOSSY (needs the quality gate). Old line: long32k prompt +13.7% +-1.1 (T-906); on the new line with ATT_GROUPED + HEAVY_FIRST: +27% at 32K, +64..75% at 64K (n=1 screens, three binaries agree). LOSSY-SMALL opt-in, part of the Qwen3.6 FA stack with STRATA_Q36_ATT_GROUPED (owner decision 2026-12-07). Stack measured on Qwen3.6-35B-A3B Q4_K_XL (arm q36-fa, one-run comparison pf27cmpq2, box 2026-12-07, ledger T-2268): KL mean 0.002196, top-1 agreement 0.9846, prefill x1.15 (16K) / x1.26 (32K), median decode ratio 0.997, long reads diverge at token 68 and 0. Hunk-ported into the release candidate 2026-12-07.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "LOSSY-SMALL",
+   "exactness_evidence": "MEASURED (pf27cmpq2, T-2268): KL mean 0.002196, top-1 0.9846, prefill x1.15 (16K) / x1.26 (32K); with dense MMQ the compound KL is 0.003418 (fa-dense arm), not the sum 0.0051"
   },
   {
    "name": "STRATA_Q36_FA_FAST",
@@ -57553,9 +57571,11 @@
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
-   "note": "off unless 1, with STRATA_Q36_FA acting (prefill-speed program 2026-12-05, LEADS.md AI3), EXACT (E0): the flash prompt attention runs k_attn_fa2_wmma, V written to its transposed LDS tile two cells per 32-bit write and the 128 multiplies o *= alpha skipped on tiles where every row's alpha is exactly 1.0f (a multiply by exactly 1.0f is the identity), so the output equals STRATA_Q36_FA's bit for bit. Measured on top of the FA stack: +1.0% (32K) / +1.9% (64K), text identical (T-2202). Not independently measured in the release candidate (the q36-fa arm of pf27cmpq2 did not isolate it): bit-identical to STRATA_Q36_FA by construction and by T-2202, so it carries FA's lossy class when FA acts. The lossy lazy-max variant (STRATA_Q36_FA_LAZY) is NOT in this tree. Hunk-ported into the release candidate 2026-12-07 (kernel without the lazy parameter).",
+   "note": "DEFAULT OFF. EXACT (E0) relative to STRATA_Q36_FA (text identical, nbfafast4); only acts with the FA stack, which is LOSSY-SMALL (KL 0.002196). | off unless 1, with STRATA_Q36_FA acting (prefill-speed program 2026-12-05, LEADS.md AI3), EXACT (E0): the flash prompt attention runs k_attn_fa2_wmma, V written to its transposed LDS tile two cells per 32-bit write and the 128 multiplies o *= alpha skipped on tiles where every row's alpha is exactly 1.0f (a multiply by exactly 1.0f is the identity), so the output equals STRATA_Q36_FA's bit for bit. Measured on top of the FA stack: +1.0% (32K) / +1.9% (64K), text identical (T-2202). Not independently measured in the release candidate (the q36-fa arm of pf27cmpq2 did not isolate it): bit-identical to STRATA_Q36_FA by construction and by T-2202, so it carries FA's lossy class when FA acts. The lossy lazy-max variant (STRATA_Q36_FA_LAZY) is NOT in this tree. Hunk-ported into the release candidate 2026-12-07 (kernel without the lazy parameter).",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0 (on top of STRATA_Q36_FA, which is LOSSY-SMALL)",
+   "exactness_evidence": "nbfafast4 n=3 on the rc build: text IDENTICAL on every compared case vs the plain flash kernel; prefill +1.8% (32K) / +3.0% (64K); T-2202"
   },
   {
    "name": "STRATA_Q36_FA_HEAVY_FIRST",
@@ -57586,9 +57606,11 @@
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
-   "note": "off unless 1, needs STRATA_Q36_FA=1 acting (LEADS.md Part L L8): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, EXACT (a bijection of the blocks, causal_order_test; reorders the grid walk only, so it adds no loss of its own, but its output is FA's lossy output). Measured with the FA stack: +27% at 32K, +64..75% at 64K (n=1 screens). Hunk-ported into the release candidate 2026-12-07.",
+   "note": "DEFAULT OFF. Exact member of the FA stack (reorders the grid walk only); the stack is LOSSY-SMALL, KL 0.002196. | off unless 1, needs STRATA_Q36_FA=1 acting (LEADS.md Part L L8): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, EXACT (a bijection of the blocks, causal_order_test; reorders the grid walk only, so it adds no loss of its own, but its output is FA's lossy output). Measured with the FA stack: +27% at 32K, +64..75% at 64K (n=1 screens). Hunk-ported into the release candidate 2026-12-07.",
    "retire_after": "",
-   "retired_in": ""
+   "retired_in": "",
+   "exactness": "E0 (adds no loss of its own; the output is the FA stack's LOSSY-SMALL output)",
+   "exactness_evidence": "grid-walk bijection (causal_order_test); text identical to FA without it; the FA stack KL 0.002196 (T-2268)"
   },
   {
    "name": "STRATA_Q36_FIXED_SLOTS",
@@ -57655,11 +57677,11 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "",
-   "note": "off unless 1 (port/v0227-mmq): the Qwen3.6 engine on an RDNA3 / RDNA3.5 card (gfx1100-gfx1151) runs the layers of UD-Q4_K_XL (Q4_K / Q5_K gate/up with Q5_K / Q6_K down) and the i-quant gate/up pairs with an IQ4_NL / Q2_0 down on Strata's own fused int8 WMMA prompt kernels (native_w11_kernel, v_wmma_i32_16x16x16_iu8, gfx11 fragments; the kernels exist for gfx11 and gfx12 and gfx12 already routes them) instead of the int8 dp4a kernels. Needs STRATA_PF_FUSED on (a build without MMQ sets 1). Activations and H are rounded to int8 per 32 values: class LOSSY against the FP16 path, E1-class arithmetic against the int8 dp4a path (other float accumulation order); needs the box parity stage and the quality gate. Start-up line from the engine names it.",
+   "note": "DEFAULT OFF. LOSSY-SMALL: KL 0.001795, top-1 0.9538 (pf27cmpw3), int8 activations; not combinable-proven with the FA stack or dense MMQ (UNMEASURED). | off unless 1 (port/v0227-mmq): the Qwen3.6 engine on an RDNA3 / RDNA3.5 card (gfx1100-gfx1151) runs the layers of UD-Q4_K_XL (Q4_K / Q5_K gate/up with Q5_K / Q6_K down) and the i-quant gate/up pairs with an IQ4_NL / Q2_0 down on Strata's own fused int8 WMMA prompt kernels (native_w11_kernel, v_wmma_i32_16x16x16_iu8, gfx11 fragments; the kernels exist for gfx11 and gfx12 and gfx12 already routes them) instead of the int8 dp4a kernels. Needs STRATA_PF_FUSED on (a build without MMQ sets 1). Activations and H are rounded to int8 per 32 values: class LOSSY against the FP16 path, E1-class arithmetic against the int8 dp4a path (other float accumulation order); needs the box parity stage and the quality gate. Start-up line from the engine names it.",
    "retire_after": "",
    "retired_in": "",
-   "exactness": "LOSSY",
-   "exactness_evidence": "UNKNOWN: int8 activation rounding (per 32 values) and H rounding as the other fused int8 kernels; not run on gfx11 at this shape (box stage mqpar)"
+   "exactness": "LOSSY-SMALL",
+   "exactness_evidence": "MEASURED (pf27cmpw3, build-mq27w-102, fp32 KV): KL mean 0.001795, top-1 0.9538; kernel bitwise vs dp4a (mqpar2 PASS); prefill +7.4% (32K) / +4.6% (64K) n=1 screen"
   },
   {
    "name": "STRATA_Q36_KEEP_PACKED",
