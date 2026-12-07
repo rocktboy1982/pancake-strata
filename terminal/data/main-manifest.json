@@ -1,0 +1,615 @@
+{
+ "version": 1,
+ "about": "MAIN DELIVERY MANIFEST 0.2.27: single source for the manifest table in MOD_PLAN.md, the guard test terminal/tests/terminal/test_main_manifest.py and tools/pancake/apply_screen_verdicts.py",
+ "verdicts": {
+  "PASS": "passed a measured screen, exact or keep-candidate",
+  "PASS-OPTIN": "lossy or opt-in, passed a screen, default OFF",
+  "FLAT-KEPT-AS-OPTIN": "flat or borderline, kept as a default-off opt-in",
+  "SCREEN-PENDING": "carried default off, box screen pending; main keeps it only on a non-negative result",
+  "NEGATIVE": "measured negative or flat-dropped: must not be in the tree, any tier or the carried list"
+ },
+ "items": [
+  {
+   "id": "tiers",
+   "item": "Install tiers: data file, resolver, conflict validator, wizard, setup --install-tier / --tune, tests",
+   "switches": [
+    "--install-tier",
+    "--tune",
+    "STRATA_INSTALL_TIER",
+    "STRATA_TIER_BUILD_OPTS"
+   ],
+   "cls": "exact (default tier)",
+   "default": "exact (no block written on an unmeasured GPU)",
+   "evidence": [
+    "T-2302",
+    "T-2326"
+   ],
+   "verdict": "PASS",
+   "in_main": "yes",
+   "reason": "host tests test_install_tiers.py (38) and ctest install_tiers_test; members carry their own evidence",
+   "source": "779c53b4f c3d3444d8 25167276c (cherry-picks of dev-v0227 93578f4e5 a101b9365 ccf86b6af)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "q4table",
+   "item": "Qwen4 tuned hipBLASLt table (101 rows)",
+   "switches": [
+    "STRATA_HIPBLASLT_TUNING (tier file member)"
+   ],
+   "cls": "exact",
+   "default": "off unless the tier is chosen; file skipped when absent",
+   "evidence": [
+    "T-2288",
+    "T-2315"
+   ],
+   "verdict": "PASS",
+   "in_main": "yes (file copied from the box before the push)",
+   "reason": "q4dhlt +31.5% / +30.6% prefill, text within the null (5 vs 5 of 25); sha256 5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59",
+   "source": "release step: scratchpad rel41/fetch_q4_table.sh",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "q4nofp8",
+   "item": "Qwen4 nofp8 build default on gfx1100/1101/1102 q4_lite (KV fp8 code not compiled)",
+   "switches": [
+    "-DSTRATA_KV_FP8_BUILD=AUTO|ON|OFF"
+   ],
+   "cls": "exact within noise",
+   "default": "DEFAULT CHANGE: AUTO = not compiled on gfx11 q4_lite",
+   "evidence": [
+    "T-2305",
+    "T-2316"
+   ],
+   "verdict": "PASS",
+   "in_main": "yes",
+   "reason": "short +22.4%, edit +27.3% on the dev head after c95efebaa; owner-approved",
+   "source": "6eebcd131",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "q4pf8192",
+   "item": "Qwen4 --prefill 8192 (tier member only, not a global default)",
+   "switches": [
+    "--prefill 8192"
+   ],
+   "cls": "exact",
+   "default": "tier exact only",
+   "evidence": [
+    "T-2306"
+   ],
+   "verdict": "PASS",
+   "in_main": "yes (tier member)",
+   "reason": "+39.0% +-1.0% at 64K, exact",
+   "source": "tier data",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "iq2gdn",
+   "item": "IQ2_XS GDN_CHUNKED gate",
+   "switches": [
+    "STRATA_GDN_CHUNKED"
+   ],
+   "cls": "class A / LOSSY-SMALL per register",
+   "default": "as the rc",
+   "evidence": [
+    "T-2310"
+   ],
+   "verdict": "PASS",
+   "in_main": "yes (already in the rc)",
+   "reason": "gate PASS class A",
+   "source": "rc",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "fafast",
+   "item": "Qwen3.6 FA_FAST",
+   "switches": [
+    "STRATA_Q36_FA_FAST"
+   ],
+   "cls": "exact",
+   "default": "off",
+   "evidence": [
+    "T-2314"
+   ],
+   "verdict": "PASS",
+   "in_main": "yes (already in the rc)",
+   "reason": "+1.8% / +3.0%, exact against the plain flash kernel; Balanced + Max tier member",
+   "source": "rc",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "fastack",
+   "item": "Qwen3.6 FA stack (ATT_GROUPED, FA, FA_HEAVY_FIRST)",
+   "switches": [
+    "STRATA_Q36_ATT_GROUPED",
+    "STRATA_Q36_FA",
+    "STRATA_Q36_FA_HEAVY_FIRST"
+   ],
+   "cls": "LOSSY-SMALL",
+   "default": "off",
+   "evidence": [
+    "T-2268",
+    "T-2321"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (already in the rc)",
+   "reason": "+25.3% / +60.8% prefill, KL 0.0022",
+   "source": "rc",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "mmq",
+   "item": "Dense MMQ (restored llama.cpp ggml-cuda MMQ kernels, HIP only)",
+   "switches": [
+    "-DSTRATA_MMQ=ON",
+    "STRATA_DENSE_MMQ"
+   ],
+   "cls": "LOSSY",
+   "default": "off (build option OFF and switch off)",
+   "evidence": [
+    "T-2312",
+    "T-2313",
+    "T-2321"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes",
+   "reason": "+31.6% / +17.7% prefill, KL 0.0029; FA + dense +78.1% / +111.0%, task gate PASS; Max tier member needs the build option",
+   "source": "22a300460 229b149b1 df70f7a3d be6e7c734",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "w11",
+   "item": "Qwen3.6 fused int8 WMMA prompt experts W11",
+   "switches": [
+    "STRATA_Q36_FUSED_W11"
+   ],
+   "cls": "LOSSY-SMALL",
+   "default": "off",
+   "evidence": [
+    "T-2290",
+    "T-2307"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes",
+   "reason": "+7.3% / +4.4% prefill, KL 0.0018",
+   "source": "320db991d 69c53784b",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "hcdown",
+   "item": "Qwen4 hcdown and gdnchunk",
+   "switches": [
+    "STRATA_PF_HCDOWN",
+    "STRATA_GDN_CHUNKED"
+   ],
+   "cls": "LOSSY-SMALL",
+   "default": "off (gdnchunk per the rc preset)",
+   "evidence": [
+    "T-2306",
+    "T-2317"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (already in the rc)",
+   "reason": "hcdown +11.7% / +14.7%, gdnchunk +2.4% / +2.8%",
+   "source": "rc",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkfast",
+   "item": "Inkling FAST bundle + five sub-switches",
+   "switches": [
+    "STRATA_INK_GFX11_FAST",
+    "STRATA_INK_FAST_CHUNK",
+    "STRATA_INK_FAST_ATTN_SWA",
+    "STRATA_INK_FAST_ATTN_GLOBAL",
+    "STRATA_INK_FAST_LOOPCTRL",
+    "STRATA_INK_FAST_FLUSH"
+   ],
+   "cls": "LOSSY-SMALL",
+   "default": "off",
+   "evidence": [
+    "T-2118",
+    "T-2318"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes",
+   "reason": "prefill +68.7 / +81.9 / +87.4% n=3, KL 0.00235",
+   "source": "05d86247a (bundle, entangled with the extras block) + 0a2ca3caa (sub-switches)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkgqa",
+   "item": "Inkling GQA_SHARED, DEC_FUSE bits 1-16 (=31), DEC_SPLITS",
+   "switches": [
+    "STRATA_INK_GQA_SHARED",
+    "STRATA_INK_DEC_FUSE",
+    "STRATA_INK_DEC_SPLITS"
+   ],
+   "cls": "NEAR / E0",
+   "default": "off",
+   "evidence": [
+    "T-2278",
+    "T-2245",
+    "T-2117"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (already in the rc)",
+   "reason": "GQA_SHARED +20.2% decode at 32K (screen n=1); DEC_FUSE=31 +5.0% / +4.3% exact",
+   "source": "rc",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkmoei8",
+   "item": "Inkling MOE_I8",
+   "switches": [
+    "STRATA_HIP_MOE_I8"
+   ],
+   "cls": "LOSSY-SMALL",
+   "default": "off",
+   "evidence": [
+    "T-2276",
+    "T-2311"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (already in the rc)",
+   "reason": "+7.0% / +6.1% prefill n=3",
+   "source": "rc",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkq8",
+   "item": "Inkling Q8 trunk / _WO / Q8_UNEMBED",
+   "switches": [
+    "STRATA_INK_Q8_TRUNK",
+    "STRATA_INK_Q8_TRUNK_WO",
+    "STRATA_INK_Q8_UNEMBED"
+   ],
+   "cls": "LOSSY",
+   "default": "off",
+   "evidence": [
+    "T-2304",
+    "T-2166"
+   ],
+   "verdict": "FLAT-KEPT-AS-OPTIN",
+   "in_main": "yes (default-off, labelled screened: borderline)",
+   "reason": "q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304); kept because the FAST sub-switch code is built on top of it (not separable)",
+   "source": "a194cf331",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkkvint8",
+   "item": "Inkling KV_INT8",
+   "switches": [
+    "STRATA_INK_KV_INT8"
+   ],
+   "cls": "LOSSY",
+   "default": "off",
+   "evidence": [
+    "T-2119"
+   ],
+   "verdict": "SCREEN-PENDING",
+   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "reason": "earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE",
+   "source": "05d86247a (entangled: not an independent commit)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkecap",
+   "item": "Inkling VERIFY_ECAP",
+   "switches": [
+    "STRATA_INK_VERIFY_ECAP"
+   ],
+   "cls": "LOSSY",
+   "default": "off",
+   "evidence": [
+    "T-2119"
+   ],
+   "verdict": "SCREEN-PENDING",
+   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "reason": "T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT",
+   "source": "05d86247a (entangled)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inkkvcost",
+   "item": "Inkling DF2_KV_COST",
+   "switches": [
+    "STRATA_INK_DF2_KV_COST"
+   ],
+   "cls": "exact (window cost model)",
+   "default": "off",
+   "evidence": [
+    "T-2119"
+   ],
+   "verdict": "SCREEN-PENDING",
+   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "reason": "T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE",
+   "source": "05d86247a (entangled)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inksync",
+   "item": "Inkling SYNC_H2D",
+   "switches": [
+    "STRATA_INK_SYNC_H2D"
+   ],
+   "cls": "exact (correctness hedge)",
+   "default": "off",
+   "evidence": [
+    "T-2118"
+   ],
+   "verdict": "SCREEN-PENDING",
+   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "reason": "T-2118 had the arm; no gain recorded in the ledger row",
+   "source": "05d86247a (entangled)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inktrace",
+   "item": "Inkling ROUTE_TRACE (+ tools/pancake/ink_route_trace.py)",
+   "switches": [
+    "STRATA_INK_ROUTE_TRACE"
+   ],
+   "cls": "exact (instrument)",
+   "default": "off",
+   "evidence": [
+    "T-2117"
+   ],
+   "verdict": "SCREEN-PENDING",
+   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "reason": "T-2117 trace arm about -1% (instrument cost); not a speed switch",
+   "source": "05d86247a (entangled)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "inklookup",
+   "item": "Inkling prompt LOOKUP / LOOKUP_MAX (+ specs 1940-1943, box_queue ikh27, ink_lookup_sim.py)",
+   "switches": [
+    "STRATA_INK_LOOKUP",
+    "STRATA_INK_LOOKUP_MAX"
+   ],
+   "cls": "E1 (speculative, verified)",
+   "default": "off",
+   "evidence": [
+    "T-2228"
+   ],
+   "verdict": "SCREEN-PENDING",
+   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "reason": "coded and host-tested (T-2228); no box screen yet",
+   "source": "2209a8498",
+   "revert_commits": [
+    "2209a8498"
+   ],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "rc-verify",
+   "item": "rc lossy verify and requant switches (unchanged by this delivery)",
+   "switches": [
+    "STRATA_VERIFY_ECAP",
+    "STRATA_VERIFY_ECAP_MIN_ROWS",
+    "STRATA_VERIFY_DEFER_CPU",
+    "STRATA_VERIFY_DEFER_CPU_BELOW",
+    "STRATA_VERIFY_DEFER_CPU_FOLD",
+    "STRATA_VERIFY_DEFER_CPU_TOP"
+   ],
+   "cls": "LOSSY / LOSSY-SMALL (as the register says)",
+   "default": "as the rc (off, or in the rc presets as before)",
+   "evidence": [
+    "T-222",
+    "T-223",
+    "T-269",
+    "T-270",
+    "T-271"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (already in the rc)",
+   "reason": "in the v0.2.27 rc as before; screened and confirmed in the 0.2.2x programs",
+   "source": "rc 3c6ccfbc5",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "rc-q36",
+   "item": "rc Qwen3.6 lossy opt-ins (unchanged)",
+   "switches": [
+    "STRATA_Q36_PF_GROUPED",
+    "STRATA_Q36_REQUANT_DOWN"
+   ],
+   "cls": "LOSSY / LOSSY-SMALL (as the register says)",
+   "default": "as the rc (off, or in the rc presets as before)",
+   "evidence": [
+    "T-2269",
+    "T-1713"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (already in the rc)",
+   "reason": "in the rc as before",
+   "source": "rc 3c6ccfbc5",
+   "revert_commits": [],
+   "existing_rc": true,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-q36fd",
+   "item": "Qwen3.6 re-tuned hipBLASLt table (q36fd)",
+   "switches": [
+    "gfx1100-hipblaslt-100500-q36fd"
+   ],
+   "cls": "exact",
+   "default": "-",
+   "evidence": [
+    "T-2319"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no",
+   "reason": "no gain (T-2319): never shipped",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-q4misc",
+   "item": "Qwen4 min-p / PLE variants / K != 3",
+   "switches": [
+    "(none shipped)"
+   ],
+   "cls": "-",
+   "default": "-",
+   "evidence": [
+    "T-2286"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no",
+   "reason": "measured negatives / flat: not carried, not in any tier",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-inkmisc",
+   "item": "Inkling chunk size / cpusplit0 / pcie / TOPUP_MOE",
+   "switches": [
+    "STRATA_INK_TOPUP_MOE",
+    "STRATA_INK_TOPUP_MAXB",
+    "STRATA_PCIE_OFF"
+   ],
+   "cls": "-",
+   "default": "off",
+   "evidence": [
+    "T-2276",
+    "T-2277",
+    "T-2278"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no (switches exist in rc code as research; excluded from every tier)",
+   "reason": "topup -0.0%: DROP; others flat",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-expmmq",
+   "item": "Expert MMQ pieces",
+   "switches": [
+    "STRATA_HY4_FLASH_MOE_MMQ"
+   ],
+   "cls": "-",
+   "default": "-",
+   "evidence": [
+    "T-2221",
+    "T-2291",
+    "T-2297"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no",
+   "reason": "not carried",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-l11",
+   "item": "L11 additions beyond the rc",
+   "switches": [
+    "(rc keeps L11 in 3 presets by the earlier owner order)"
+   ],
+   "cls": "-",
+   "default": "-",
+   "evidence": [
+    "T-2308"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no (nothing added)",
+   "reason": "+1.6% +-5.6% end to end: NOT CONFIRMED; no new L11 code or preset",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-hrows",
+   "item": "hrows256 and rq as tier members",
+   "switches": [
+    "STRATA_RDNA_Q6K",
+    "hrows256"
+   ],
+   "cls": "-",
+   "default": "off",
+   "evidence": [
+    "T-2209",
+    "T-2299"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no (not tier members)",
+   "reason": "not confirmed (T-2309)",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-devonly",
+   "item": "Dev-only switches (269 registered on dev-v0227 that are not in this tree)",
+   "switches": [
+    "269 names"
+   ],
+   "cls": "-",
+   "default": "-",
+   "evidence": [
+    "T-2326"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no",
+   "reason": "no screening evidence: not in main",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  }
+ ]
+}
