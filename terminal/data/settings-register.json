@@ -63834,7 +63834,7 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "",
-   "note": "off unless 1 (storm-ace f74984a171, LEADS.md FK-55; spec 90 screen + spec 107-3 confirm T-906: long32k prompt +4.8% +-0.4, decode unchanged: TESTED POSITIVE on the old line, ported to this tree 2026-12-02, not re-run here): q36 engine prompt attention with the G query heads of a KV head as one GEMM of nt*G columns (k_q_f16_grouped, k_attn_softmax16g, k_att_ungroup_gate in q36_engine.cu). FP16-GEMM-level differences. Stage s_untested_c_q36attn.",
+   "note": "off unless 1 (storm-ace f74984a171, LEADS.md FK-55; spec 90 screen + spec 107-3 confirm T-906: long32k prompt +4.8% +-0.4, decode unchanged: TESTED POSITIVE on the old line, ported to this tree 2026-12-02, not re-run here): q36 engine prompt attention with the G query heads of a KV head as one GEMM of nt*G columns (k_q_f16_grouped, k_attn_softmax16g, k_att_ungroup_gate in q36_engine.cu). FP16-GEMM-level differences from the per-head path (lossy at FP16 level, not byte-identical); decode unchanged. LOSSY-SMALL opt-in, part of the Qwen3.6 FA stack (owner decision 2026-12-07). Stack measured on Qwen3.6-35B-A3B Q4_K_XL (arm q36-fa, one-run comparison pf27cmpq2, box 2026-12-07, ledger T-2268): KL mean 0.002196, top-1 agreement 0.9846, prefill x1.15 (16K) / x1.26 (32K), median decode ratio 0.997, long reads diverge at token 68 and 0. Stage s_untested_c_q36attn.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -64068,7 +64068,7 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "",
-   "note": "off unless 1, needs STRATA_Q36_ATT_GROUPED=1 (storm-ace e4fc07ee57 / 161309c707, LEADS.md FK-55; spec 107-3 confirm T-906: long32k prompt +13.7% +-1.1: TESTED POSITIVE on the old line, ported to this tree 2026-12-02, not re-run here): q36 engine WMMA flash prompt attention (k_attn_fa_wmma, gfx1100-1103/1150/1151 device code only; k_fa_supported probes the card, other builds keep the GEMM path). FP16-level lossy, needs the quality gate. Stage s_untested_c_q36attn.",
+   "note": "off unless 1, needs STRATA_Q36_ATT_GROUPED=1 (storm-ace e4fc07ee57 / 161309c707, LEADS.md FK-55; spec 107-3 confirm T-906: long32k prompt +13.7% +-1.1: TESTED POSITIVE on the old line, ported to this tree 2026-12-02, not re-run here): q36 engine WMMA flash prompt attention (k_attn_fa_wmma, gfx1100-1103/1150/1151 device code only; k_fa_supported probes the card, other builds keep the GEMM path). FP16-level lossy, needs the quality gate. LOSSY-SMALL opt-in, part of the Qwen3.6 FA stack with STRATA_Q36_ATT_GROUPED (owner decision 2026-12-07). Stack measured on Qwen3.6-35B-A3B Q4_K_XL (arm q36-fa, one-run comparison pf27cmpq2, box 2026-12-07, ledger T-2268): KL mean 0.002196, top-1 agreement 0.9846, prefill x1.15 (16K) / x1.26 (32K), median decode ratio 0.997, long reads diverge at token 68 and 0. Stage s_untested_c_q36attn.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -64101,7 +64101,7 @@
    "last_date": "2026-12-05",
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
-   "note": "off unless 1 (prefill-speed program 2026-12-05, LEADS.md prefill-speed row (proposed)): with STRATA_Q36_FA acting, the q36 WMMA flash prompt attention runs k_attn_fa2_wmma: V written to its transposed LDS tile two cells per 32-bit write, and the 128 multiplies o *= alpha skipped on tiles where every row's alpha is exactly 1.0f. Bit-identical to STRATA_Q36_FA (a multiply by exactly 1.0f is the identity; q36_fa_lazy_test replays the rule). Box parity + screen spec 1910. UNTESTED on a GPU.",
+   "note": "off unless 1 (prefill-speed program 2026-12-05, LEADS.md prefill-speed row (proposed)): with STRATA_Q36_FA acting, the q36 WMMA flash prompt attention runs k_attn_fa2_wmma: V written to its transposed LDS tile two cells per 32-bit write, and the 128 multiplies o *= alpha skipped on tiles where every row's alpha is exactly 1.0f. Bit-identical to STRATA_Q36_FA (a multiply by exactly 1.0f is the identity; q36_fa_lazy_test replays the rule). Box parity + screen spec 1910. Not independently measured in the release candidate (the q36-fa arm of pf27cmpq2, T-2268, did not isolate it): bit-identical to STRATA_Q36_FA by construction, so it carries FA's lossy class when FA acts. UNTESTED on a GPU in dev.",
    "retire_after": "",
    "retired_in": "",
    "exactness": "E0",
@@ -64131,7 +64131,7 @@
    "doc_mentions": [],
    "status": "opt-in",
    "owner": "qwen35/q36_engine",
-   "note": "off unless 1 (LEADS.md Part L L8, origin 3c72c6221; untested, ported into dev-port-b2): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, exact (causal_order_test). Needs STRATA_Q36_FA=1. Specs 205/206.",
+   "note": "off unless 1 (LEADS.md Part L L8, origin 3c72c6221; untested, ported into dev-port-b2): the q36 WMMA flash prompt attention walks its grid from the longest causal block to the shortest, exact (a bijection of the blocks, causal_order_test; reorders the grid walk only, so it adds no loss of its own, but its output is FA's lossy output). Needs STRATA_Q36_FA=1. Specs 205/206.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -64757,7 +64757,7 @@
    "last_date": "2026-12-04",
    "status": "opt-in",
    "owner": "qwen35",
-   "note": "off unless 1 (LEADS.md Part AF AF26): strata-q36 keeps the prompt path (the streamed hybrid prompt chunks, the CPU-batch limit of --hybrid-rows) when some layers have no faster prompt route (a Q4_K down tensor, as in 20 of 41 layers of Ornith-1.5-35B Q4_K_M): those layers' prompt chunks run on the native grouped kernels, the rest on their int8 kernels, instead of every layer's chunks going to the grouped kernels with every batch on the CPU pool. Exact (same kernels as the old path per layer). Qwen3.6 engine only. [engine/include/strata/kernels/q36_prompt_route.hpp, engine/src/qwen35/q36_engine.cu]",
+   "note": "off unless 1, LOSSY-SMALL opt-in (owner decision 2026-12-07; reclassified from E0 exact: NOT bit-identical to the default path) (LEADS.md Part AF AF26): strata-q36 keeps the prompt path (the streamed hybrid prompt chunks, the CPU-batch limit of --hybrid-rows) when some layers have no faster prompt route (a Q4_K down tensor, as in 20 of 41 layers of Ornith-1.5-35B Q4_K_M): those layers' prompt chunks run on the native grouped kernels, the rest on their int8 kernels, instead of every layer's chunks going to the grouped kernels with every batch on the CPU pool. Measured against the default path on Ornith-1.5-35B Q4_K_M (one-run comparison pf27cmpo3, box 2026-12-07, ledger T-2269): KL mean 0.008232, top-1 agreement 0.9692 (step 0 KL 0.018596), text identical over 128 tokens in 15 of 24 prompts, the long16k read diverges at token 50 (57.8% of positions equal), median decode ratio 0.919 [0.903, 0.926] (decode after the long read about 8% slower); prefill x13.98 at 16K (1084.9 vs 77.6 tok/s, same run) and x11.0 at 32K (903.9 vs 82.1 tok/s; the default there is the historic slow value, the whole prompt path off). The startup line does not say lossy. Qwen3.6 engine only. [engine/include/strata/kernels/q36_prompt_route.hpp, engine/src/qwen35/q36_engine.cu]",
    "retire_after": "",
    "retired_in": "",
    "exactness": "UNKNOWN",
@@ -64937,7 +64937,7 @@
    "last_date": "2026-12-01",
    "status": "opt-in",
    "owner": "prefill",
-   "note": "off unless 1 (LEADS.md Part X X23, ILG2021 3f2818332f): strata-q36 rewrites the routed down experts at load, IQ4_XS -> IQ4_NL (the block scale rounded to fp16: lossy, tiny) and Q4_K -> Q5_K (exact), when the native kernels take the new pair, so a layer gets a fast prompt route; prints a route census. Qwen3.6 engine only. [engine/include/strata/kernels/q36_requant.hpp, engine/src/qwen35/q36_engine.cu]",
+   "note": "off unless 1 (LEADS.md Part X X23, ILG2021 3f2818332f): strata-q36 rewrites the routed down experts at load, IQ4_XS -> IQ4_NL (the block scale rounded to fp16: lossy, tiny) and Q4_K -> Q5_K (exact), when the native kernels take the new pair, so a layer gets a fast prompt route; prints a startup line (it says lossy for IQ4_XS -> IQ4_NL) and a route census. LOSSY-SMALL opt-in (owner decision 2026-12-07). Measured together with the Qwen3.6 FA stack, against the default (one-run comparison pf27cmpo3, box 2026-12-07, ledger T-2269, arm orn-rq-fa): KL mean 0.005778, top-1 agreement 0.9846, prefill x18.84 at 16K (1461.7 vs 77.6 tok/s), median decode ratio 0.881. Qwen3.6 engine only. [engine/include/strata/kernels/q36_requant.hpp, engine/src/qwen35/q36_engine.cu]",
    "retire_after": "",
    "retired_in": ""
   },
