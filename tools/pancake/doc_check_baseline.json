@@ -305,6 +305,7 @@
   "tools/pancake/probes/wmma_rate.hip.cpp",
   "tools/pancake/prompt_rows.py",
   "tools/pancake/replay_fill_transition.py",
+  "tools/pancake/rocm_root.py",
   "tools/pancake/rotate_gptq.py",
   "tools/pancake/stack_select.py",
   "tools/pancake/state_cost.py",
