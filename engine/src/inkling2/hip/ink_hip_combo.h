@@ -67,8 +67,6 @@ struct Switches {
     int dec_splits = 4;
     double kv_cost = 0.0;
     bool trace = false;
-    bool q8_trunk = false;   // STRATA_INK_Q8_TRUNK requested (ink-q8; LOSSY; the device gate may still refuse it)
-    bool q8_unembed = false; // STRATA_INK_Q8_UNEMBED requested (ink-q8; LOSSY; a file whose unembedding is already <= 8 bit is left alone)
     unsigned fast = 0;       // port1::kFast* bits that are on (STRATA_INK_FAST_<NAME>, or all five for STRATA_INK_GFX11_FAST=1)
     bool fast_bundle = false;// ... because STRATA_INK_GFX11_FAST=1 was written
 };
@@ -90,12 +88,6 @@ inline Resolved resolve(const Switches& s) {
         r.lines.push_back("combination rule: STRATA_INK_DEC_SPLITS>4 wins over STRATA_INK_DEC_FUSE bit 4 on the global visits (bit 4 stays on the sliding-window visits)");
     if (s.trace && (r.fuse & (p1::kFuseRouter | p1::kFuseRouterMix)) != 0)
         r.lines.push_back("combination rule: STRATA_INK_ROUTE_TRACE with STRATA_INK_DEC_FUSE bits 8/16: the trace is read after the fused router (final top-8 of every visit)");
-    if (s.q8_trunk && (r.fuse & p1::kFuseQkv) != 0)
-        r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK=1 (LOSSY) takes the QKV projection of every one-token / <= 16-row visit that has a Q8 copy: STRATA_INK_DEC_FUSE bit 1 is not reached there "
-                          "(it stays for prefill-size batches, which keep BF16)");
-    if (s.q8_trunk || s.q8_unembed)
-        r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK / STRATA_INK_Q8_UNEMBED (LOSSY weight quantisation; Q8_TRUNK=" + std::string(s.q8_trunk ? "1" : "0") + ", Q8_UNEMBED=" + std::string(s.q8_unembed ? "1" : "0") +
-                          "): the output changes slightly; verify windows use the same Q8 weights as one-token steps (row-independent kernels)");
     if (s.fast != 0) {
         for (int i = 0; i < 5; ++i) {
             if ((s.fast & p1::kFastBitOf[i]) == 0u) continue;
@@ -110,7 +102,7 @@ inline Resolved resolve(const Switches& s) {
         if ((s.fast & p1::kFastLoopCtrl) != 0 && (r.fuse & (p1::kFuseQkv | p1::kFuseKvSconv | p1::kFuseAttn | p1::kFuseRouter | p1::kFuseRouterMix | p1::kFuseMoeTail)) != 0)
             r.lines.push_back("combination rule: STRATA_INK_FAST_LOOPCTRL fuses the loop controllers before the attention; STRATA_INK_DEC_FUSE fuses the launches after them (both can be on)");
     }
-    r.bit_exact = !(s.gqa || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed || !p1::fast_bits_exact(s.fast));
+    r.bit_exact = !(s.gqa || s.dec_splits > 4 || !p1::fast_bits_exact(s.fast));
     r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits and the FLUSH bit, if any)" : "NO (a lossy, reordering or unverified switch is on: compare by greedy agreement / KL, not by hash)"));
     return r;
 }
