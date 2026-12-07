@@ -297,12 +297,12 @@
     "T-2166"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304); kept because the FAST sub-switch code is built on top of it (not separable)",
    "source": "a194cf331",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise q8]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inkkvint8",
@@ -373,12 +373,12 @@
     "T-2118"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2118 had the arm; no gain recorded in the ledger row",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise sync]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inktrace",
@@ -392,12 +392,12 @@
     "T-2117"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2117 trace arm about -1% (instrument cost); not a speed switch",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise trace]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inklookup",
