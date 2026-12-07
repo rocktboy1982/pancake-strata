@@ -171,6 +171,8 @@ def merge3_text(base, ours, theirs):
             out.append(sides[1])
         elif sides[1] == bt or sides[0] == sides[1]:
             out.append(sides[0])
+        elif sides[0].strip() == "" or sides[1].strip() == "":
+            pass                        # one side removed all of it (every edit here is a removal): the removal wins
         else:
             w = merge3_words(bt, sides[0], sides[1])
             if w is None:
@@ -227,7 +229,7 @@ def cherry_pick(commit, iid):
 
 
 LEFTOVER = {"inkkvint8": r"STRATA_INK_KV_INT8|g_ink_kv_int8|kv_int8_|[.]kv_int8[^_]|kv_int8_scale|kv_int8_code",
-            "inkecap": r"STRATA_INK_VERIFY_ECAP|k4_verify_ecap|verify_ecap_|s[.]ecap|cs[.]ecap",
+            "inkecap": r"STRATA_INK_VERIFY_ECAP|k4_verify_ecap|[^_]verify_ecap_[^t]|s[.]ecap|cs[.]ecap",
             "inkkvcost": r"STRATA_INK_DF2_KV_COST|kv_cost|df2_kv_cost_",
             "inksync": r"STRATA_INK_SYNC_H2D|ink_sync_h2d|ink_h2d_desc",
             "inktrace": r"STRATA_INK_ROUTE_TRACE|route_trace|rt_active|k_route_trace",
