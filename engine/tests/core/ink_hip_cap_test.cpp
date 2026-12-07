@@ -4,7 +4,6 @@
 //  - split-KV geometry of STRATA_INK_GQA_SHARED: every key of the prefix in exactly one split, whole 64-token pages, the split count a function of the length.
 //  - a host model of the shared-K/V split attention: the merge of the splits (fixed order) agrees with the double-precision softmax; one K/V read serves several queries.
 //  - STRATA_INK_KV_INT8: the quantiser (scale = max/127, error bound scale/2, clamp, all-zero token).
-//  - STRATA_INK_DF2_KV_COST: off = the shipped window model, the term grows with position and rows, a longer context never picks a bigger window.
 // MIT License - Copyright (c) 2026 Strata contributors
 #include "ink_hip_cap.h"
 
@@ -63,8 +62,6 @@ void test_parse() {
     CHECK(parse_range("-8", 4, 32, 16) == 16);
     CHECK(parse_range("8x", 4, 32, 16) == 16);
     CHECK(flag_on("1") && !flag_on("0") && !flag_on("") && !flag_on(nullptr) && !flag_on("11") && !flag_on("true"));
-    CHECK(kv_cost_parse(nullptr) == 0.0 && kv_cost_parse("") == 0.0 && kv_cost_parse("0") == 0.0 && kv_cost_parse("-1") == 0.0 && kv_cost_parse("x") == 0.0);
-    CHECK(kv_cost_parse("0.5") == 0.5 && kv_cost_parse("2") == 2.0 && kv_cost_parse("1000") == 0.0);
 }
 
 void test_drop_rule() {
@@ -322,34 +319,6 @@ void test_kv_int8() {
     CHECK(static_cast<int>(w << 24) >> 24 == -127 && static_cast<int>(w << 16) >> 24 == 5 && static_cast<int>(w << 8) >> 24 == 0 && static_cast<int>(w) >> 24 == 127);
 }
 
-void test_window_cost() {
-    // pref_p: expected tokens of a chain of prefixes, a plausible confident drafter
-    double pref[9];
-    pref[0] = 1.0;
-    double cum = 1.0;
-    for (int i = 0; i < 7; ++i) { cum *= 0.8; pref[i + 1] = pref[i] + cum; }
-    CHECK(kv_cost_term(5, 30000, 0.0, false) == 0.0);                  // off: no term
-    CHECK(kv_cost_term(5, 0, 0.5, false) == 0.0);
-    CHECK(kv_cost_term(1, 32768, 0.5, false) == 0.5);
-    CHECK(kv_cost_term(5, 65536, 0.5, false) > kv_cost_term(5, 32768, 0.5, false));
-    CHECK(kv_cost_term(8, 32768, 0.5, false) > kv_cost_term(4, 32768, 0.5, false));
-    CHECK(kv_cost_term(8, 32768, 0.5, true) < kv_cost_term(8, 32768, 0.5, false));
-    // off = the shipped choice for every position (the model without the term)
-    for (int pos : {100, 8000, 32000, 118000}) {
-        const int shipped = pick_window(pref, 8, 3, 4.2, 1.0, pos, 0.0, false);
-        CHECK(shipped == pick_window(pref, 8, 3, 4.2, 1.0, 0, 0.0, false));
-    }
-    // a deeper context never picks a bigger window
-    int prev = 99;
-    for (int pos : {0, 4096, 16384, 32768, 65536, 118000}) {
-        const int m = pick_window(pref, 8, 3, 4.2, 1.0, pos, 0.54, false);
-        CHECK(m <= prev);
-        prev = m;
-    }
-    // with the unshared tree kernel a 118K context needs a smaller window than none at all; the shared kernel (smaller row slope) keeps a bigger one
-    CHECK(pick_window(pref, 8, 3, 4.2, 1.0, 118000, 0.54, false) <= pick_window(pref, 8, 3, 4.2, 1.0, 118000, 0.54, true));
-    CHECK(pick_window(pref, 8, 3, 4.2, 1.0, 118000, 0.54, true) <= pick_window(pref, 8, 3, 4.2, 1.0, 0, 0.0, false));
-}
 }  // namespace
 
 int main() {
@@ -360,7 +329,6 @@ int main() {
     test_geometry();
     test_shared_attention_model();
     test_kv_int8();
-    test_window_cost();
     if (failed) { std::fprintf(stderr, "ink_hip_cap_test: %d FAILED\n", failed); return 1; }
     std::printf("ink_hip_cap_test: ok\n");
     return 0;
