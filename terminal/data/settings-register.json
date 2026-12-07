@@ -24052,6 +24052,138 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_INK_FAST_ATTN_GLOBAL",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 194,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the global visits (8 of 48) of a contiguous single-slot prefill batch of 64 rows or more run the same fp16 WMMA flash kernel (K/V read from the pool). Class: PRECISION-CHANGING (fp16 operands), not bit-exact. Independent of STRATA_INK_FAST_ATTN_SWA (no ring change). Off by default.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_FAST_ATTN_SWA",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 193,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the sliding-window visits of a contiguous single-slot prefill batch of 64 rows or more run the fp16 WMMA flash kernel (Q, K, V, P in fp16, fp32 accumulate, rel-pos table in fp16) with the fused Q/R/K/V norm-clip, a fixed SWA ring (window + 64) and the tail store. Class: PRECISION-CHANGING (fp16 operands), not bit-exact. Does not touch the global visits (STRATA_INK_FAST_ATTN_GLOBAL), decode, or the verify window. Off by default.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_FAST_CHUNK",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 192,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only; the bundle is the five STRATA_INK_FAST_* together). =1: the prefill step is STRATA_INK_GFX11_CHUNK rows (default 2048) and the dispatch-guard cap is set to it; no kernel changes. Class: UNVERIFIED (expected reduction-order only: the shipped kernels pick tiles by batch size). Not bit-exact until a parity run says so. Off by default.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_FAST_FLUSH",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 196,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the periodic stream flush of a prefill batch of 32 rows or more (every guard-stride visits) is a hipEventRecord + hipEventQuery instead of hipStreamSynchronize. Class: EXACT (host scheduling only, no arithmetic). Off by default.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_INK_FAST_KERNELS",
    "backends": [
     "cuda-hip",
@@ -24115,6 +24247,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_INK_FAST_LOOPCTRL",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 195,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-fast (one part of STRATA_INK_GFX11_FAST=1, gfx1100..gfx1103 only). =1: the 3 attention loop controllers (RMS + down + up) and the post-norm of a visit run as ONE launch (k1_loop_ctrl_fused_norm_halo) for batches of 16 rows or fewer with D <= 2304 (decode step, verify window; never the prefill chunk). Class: REDUCTION-ORDER (own RMS / dot reduction trees, fp32 operands), not bit-exact by construction. Off by default.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_INK_GFX11_CHUNK",
    "backends": [
     "hip"
@@ -24122,7 +24287,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 206,
+     "line": 236,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24155,7 +24320,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
-     "line": 171,
+     "line": 182,
+     "backend": "hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 190,
      "backend": "hip",
      "fn": "getenv"
     }
@@ -24176,7 +24347,7 @@
    "last_date": null,
    "status": "opt-in",
    "owner": "inkling2",
-   "note": "Inkling HIP engine, ink-port1 (idea from pengin0503/Strata 83d04b4e3, which widened the Strix Halo gate to gfx1101). =1 on gfx1100/1101/1102 (discrete) or gfx1103: the Strix Halo release default set runs there: the fused SWA prefill attention (fp16 WMMA flash kernel, rel_logits_proj fused; single-slot prefill chunks of 64 rows or more), the fused loop controllers (B <= 16, D <= 2304), and the prefill chunk STRATA_INK_GFX11_CHUNK (2048). Not the Q8_G32 trunk, not the Strix Halo UMA extras. NOT bit-exact to the shipped prefill attention. The maintainer never ran Inkling on gfx1100; the fork measured on gfx1101 only. Off by default; ignored (a line says so) on any other card; never with the two-GPU split.",
+   "note": "Inkling HIP engine, ink-port1 (idea from pengin0503/Strata 83d04b4e3, which widened the Strix Halo gate to gfx1101). =1 on gfx1100/1101/1102 (discrete) or gfx1103: the Strix Halo release default set runs there: the fused SWA prefill attention (fp16 WMMA flash kernel, rel_logits_proj fused; single-slot prefill chunks of 64 rows or more), the fused loop controllers (B <= 16, D <= 2304), and the prefill chunk STRATA_INK_GFX11_CHUNK (2048). Since ink-fast it is the five STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (each default off, one part each, with its own exactness class); only the bundle also refuses STRATA_INK_GQA_SHARED / KV_INT8 / VERIFY_ECAP. Not the Q8_G32 trunk, not the Strix Halo UMA extras. NOT bit-exact to the shipped prefill attention. The maintainer never ran Inkling on gfx1100; the fork measured on gfx1101 only. Off by default; ignored (a line says so) on any other card; never with the two-GPU split.",
    "retire_after": "",
    "retired_in": ""
   },

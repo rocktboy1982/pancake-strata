@@ -94,6 +94,63 @@ inline int gfx11_fast_chunk(const char* v) noexcept {
     return (n >= 64 && n <= 16384) ? n : 2048;
 }
 
+// ---- STRATA_INK_FAST_<NAME> (ink-fast): STRATA_INK_GFX11_FAST taken apart, five default-off sub-switches ----------------------------------------
+// STRATA_INK_GFX11_FAST=1 is the bundle = all five bits together (kFastAll).  Each STRATA_INK_FAST_<NAME>=1 turns on ONE part of it (same gfx1100..gfx1103 gate, same
+// fp16/f32 kernels, no kernel was changed to make them separable: only the host conditions that chose the bundle's paths were split).
+//   1  kFastChunk       CHUNK        prefill chunk (STRATA_INK_GFX11_CHUNK, default 2048 rows) and the dispatch-guard cap set to it.  No kernel changes; every row is computed by the shipped
+//                                    kernels, in batches of a different size.  Class: UNVERIFIED (expected reduction-order only; the shipped kernels pick tiles by batch size).
+//   2  kFastAttnSwa     ATTN_SWA     sliding-window visits (40 of 48) of a contiguous single-slot prefill batch of >= 64 rows: fp16 WMMA flash kernel (Q, K, V, P in fp16, fp32 accumulate,
+//                                    rel-pos table in fp16) + fused Q/R/K/V norm-clip + fixed SWA ring (window + 64) with the tail store.  Class: PRECISION (fp16 operands).
+//   4  kFastAttnGlobal  ATTN_GLOBAL  global visits (8 of 48) of the same batches through the same fp16 kernel (K/V of the pool).  Class: PRECISION (fp16 operands).
+//   8  kFastLoopCtrl    LOOPCTRL     the 3 attention loop controllers (RMS + down + up) and the post-norm of a visit in ONE launch (k1_loop_ctrl_fused_norm_halo) for batches of <= 16 rows
+//                                    (decode step, verify window; never the prefill chunk).  Class: REDUCTION-ORDER (own RMS/dot reduction trees; same operands in fp32).
+//   16 kFastFlush       FLUSH        the periodic stream flush every guard stride visits of a batch of >= 32 rows is an event record + query instead of hipStreamSynchronize.
+//                                    Class: EXACT (host scheduling only, no arithmetic).
+inline constexpr unsigned kFastChunk = 1u, kFastAttnSwa = 2u, kFastAttnGlobal = 4u, kFastLoopCtrl = 8u, kFastFlush = 16u, kFastAll = 31u;
+enum class FastClass { Exact, ReductionOrder, Precision, Unverified };
+inline constexpr unsigned kFastBitOf[5] = {kFastChunk, kFastAttnSwa, kFastAttnGlobal, kFastLoopCtrl, kFastFlush};
+inline constexpr const char* kFastEnv[5] = {"STRATA_INK_FAST_CHUNK", "STRATA_INK_FAST_ATTN_SWA", "STRATA_INK_FAST_ATTN_GLOBAL", "STRATA_INK_FAST_LOOPCTRL", "STRATA_INK_FAST_FLUSH"};
+inline constexpr const char* kFastNameOf[5] = {"CHUNK", "ATTN_SWA", "ATTN_GLOBAL", "LOOPCTRL", "FLUSH"};
+inline constexpr FastClass kFastClassOf[5] = {FastClass::Unverified, FastClass::Precision, FastClass::Precision, FastClass::ReductionOrder, FastClass::Exact};
+inline const char* fast_class_name(FastClass c) noexcept {
+    switch (c) {
+        case FastClass::Exact: return "exact";
+        case FastClass::ReductionOrder: return "reduction-order only";
+        case FastClass::Precision: return "precision-changing (fp16 operands)";
+        default: return "unverified (not proven bit-exact)";
+    }
+}
+inline FastClass fast_class(unsigned bit) noexcept {
+    for (int i = 0; i < 5; ++i) if (kFastBitOf[i] == bit) return kFastClassOf[i];
+    return FastClass::Unverified;
+}
+// The bit set requested: the bundle ("1" on STRATA_INK_GFX11_FAST) is all five bits; each STRATA_INK_FAST_<NAME>="1" adds its own.  `get` reads one environment variable
+// (std::getenv in the engine, a table in the host test).
+using EnvGetter = const char* (*)(const char*);
+inline unsigned fast_bits_requested(EnvGetter get) noexcept {
+    if (get == nullptr) return 0u;
+    if (flag_on(get("STRATA_INK_GFX11_FAST"))) return kFastAll;
+    unsigned b = 0u;
+    for (int i = 0; i < 5; ++i) if (flag_on(get(kFastEnv[i]))) b |= kFastBitOf[i];
+    return b;
+}
+// true when the bundle switch is the one that is on (the sub-switches then add nothing)
+inline bool fast_bundle_requested(EnvGetter get) noexcept { return get != nullptr && flag_on(get("STRATA_INK_GFX11_FAST")); }
+// An active set is bit-exact against the stock build only when every bit in it is (FLUSH alone).
+constexpr bool fast_bits_exact(unsigned bits) noexcept { return (bits & ~kFastFlush) == 0u; }
+// The sub-switch bits and the attention gate of the visit kinds, as the backend asks them.  bundle=false: sub-switch mode; the two attention bits select the visit kind.
+constexpr bool fast_attn_visit(unsigned bits, bool is_swa) noexcept { return (bits & (is_swa ? kFastAttnSwa : kFastAttnGlobal)) != 0u; }
+// Prefill rows per step of kFastChunk (STRATA_INK_GFX11_CHUNK) when the bit is on, else 0 = keep the shipped chunk.
+inline int fast_chunk_rows(unsigned bits, const char* chunk_env) noexcept { return (bits & kFastChunk) ? gfx11_fast_chunk(chunk_env) : 0; }
+
+// What a bit set means for the engine's Strix Halo state on a gfx110x card (StrixHaloCfg of ink_hip_strixhalo_cfg.hpp is filled from this): swa_fused = the ring / SWA-visit
+// side of the fused attention, attn_global = its global-visit side, ctrl = fused loop controllers, flush = non-blocking flush, chunk = rows per prefill step (0 = shipped).
+// The bundle (kFastAll) is the set the engine had before the split: swa_fused, global attention, controllers, non-blocking flush, chunk gfx11_fast_chunk().
+struct FastPlan { bool swa_fused; bool attn_global; bool ctrl; bool flush; int chunk; };
+inline FastPlan fast_plan(unsigned bits, const char* chunk_env) noexcept {
+    return FastPlan{(bits & kFastAttnSwa) != 0u, (bits & kFastAttnGlobal) != 0u, (bits & kFastLoopCtrl) != 0u, (bits & kFastFlush) != 0u, fast_chunk_rows(bits, chunk_env)};
+}
+
 // ---- STRATA_INK_DEC_FUSE (ink-fuse): exact launch-reduction fusions of the one-token decode, a bit set ----------------------------------------
 // Default 0 = the shipped path, byte for byte.  Every bit keeps the arithmetic order of every reduction of the kernels it replaces (see ink_hip_decfuse.hip.h).
 //   1  kFuseQkv         one launch for the QKV projection of the visits whose Q, K and V inputs differ (global visits and visits with loop messages):
