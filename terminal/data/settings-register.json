@@ -73471,6 +73471,75 @@
    "where": {
     "terminal/setup.py": "ap.add_argument(\"--ple\""
    }
+  },
+  {
+   "name": "STRATA_GPU_POWER_PROFILE",
+   "kind": "env",
+   "family": "all models (Linux amdgpu)",
+   "status": "opt-in",
+   "default": "",
+   "note": "serve session only, default off, E0 (clocks, not numbers): `compute` (a profile NAME of pp_power_profile_mode, case-insensitive; `,sudo` writes through `sudo -n tee`; `,helper=/path` runs `sudo -n /path set NAME` / `restore`) sets the level manual + that profile and puts the saved state back at exit; no right to write = one line and nothing changed. MEASURED screen (n=2 per arm, Qwen Flash-Next IQ2_XS stack, 7900 XT, 2026-12-05): decode +7.6..+13.3 % and start-to-start spread 0.1-2.3 % against 12-17 %; the confirm is bench spec 1920",
+   "where": {
+    "terminal/serve/gpu_power.py": "STRATA_GPU_POWER_PROFILE",
+    "terminal/serve/server.py": "STRATA_GPU_POWER_PROFILE"
+   }
+  },
+  {
+   "name": "--install-tier exact|balanced|max",
+   "kind": "setup-flag",
+   "family": "install-tiers (gfx1100 measured)",
+   "status": "opt-in",
+   "default": "exact",
+   "note": "the install tier (terminal/data/install-tiers.json): exact = upstream's answers plus our exact speed-ups (default; changes nothing on a GPU the tiers were not measured on); balanced = exact plus small measured quality differences; max = everything faster, larger quality cost. Measured on gfx1100 only. Written into the run config as engine options and an install_tier block",
+   "where": {
+    "terminal/setup.py": "\"--install-tier\"",
+    "terminal/strata_control/install_tiers.py": "TIERS = "
+   }
+  },
+  {
+   "name": "--tune none|small|large",
+   "kind": "setup-flag",
+   "family": "install-tiers (gfx1100 measured)",
+   "status": "opt-in",
+   "default": "none",
+   "note": "tune-up with the tier: small = this PC's own hipBLASLt table where a tuner is shipped plus the existing per-system picks (exact); large = measures the tiers on this PC and recommends one (opt-in, hours, resumable, refuses while an engine runs)",
+   "where": {
+    "terminal/setup.py": "\"--tune\""
+   }
+  },
+  {
+   "name": "--dry-run / --plan-json / --no-interactive",
+   "kind": "setup-flag",
+   "family": "install-tiers (gfx1100 measured)",
+   "status": "opt-in",
+   "default": "",
+   "note": "print the install-tier plan (text or JSON for the Windows setup / app) and change nothing; --no-interactive never asks the tier questions",
+   "where": {
+    "terminal/setup.py": "\"--plan-json\""
+   }
+  },
+  {
+   "name": "STRATA_INSTALL_TIER",
+   "kind": "env",
+   "family": "install-tiers (gfx1100 measured)",
+   "status": "opt-in",
+   "default": "",
+   "note": "exact / balanced / max: overrides the tier at a setup run (above the remembered one) and, at a server start, the env members of the run config's tier; a variable you set yourself always wins over a tier member",
+   "where": {
+    "terminal/strata_control/install_tiers.py": "TIER_VAR = \"STRATA_INSTALL_TIER\"",
+    "terminal/serve/server.py": "STRATA_INSTALL_TIER"
+   }
+  },
+  {
+   "name": "STRATA_TIER_BUILD_OPTS",
+   "kind": "env",
+   "family": "install-tiers (gfx1100 measured)",
+   "status": "opt-in",
+   "default": "",
+   "note": "the build options the binary has (for example STRATA_MMQ), when BUILD.json does not say: a tier member that needs a build option is skipped unless it is listed",
+   "where": {
+    "terminal/strata_control/install_tiers.py": "BUILD_OPTS_VAR = \"STRATA_TIER_BUILD_OPTS\""
+   }
   }
  ]
 }
