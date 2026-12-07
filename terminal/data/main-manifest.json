@@ -321,7 +321,7 @@
    "source": "05d86247a (entangled: not an independent commit)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise kvint8]"
+   "screen_verdict": "EXCISED by commit [excise inkkvint8]"
   },
   {
    "id": "inkecap",
@@ -340,7 +340,7 @@
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise ecap]"
+   "screen_verdict": "EXCISED by commit [excise inkecap]"
   },
   {
    "id": "inkkvcost",
