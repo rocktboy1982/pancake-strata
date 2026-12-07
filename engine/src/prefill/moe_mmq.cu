@@ -1,6 +1,13 @@
 // src/prefill/moe_mmq.cu - see include/strata/prefill/moe_mmq.hpp.  llama.cpp's MMQ (ggml-cuda, MIT) is compiled
 // from the pinned llama.cpp checkout the build already takes ggml from; src/prefill/ggml_cuda_host.cu supplies the
 // few host symbols of ggml-cuda.cu it references.
+//
+// RESTORED 2026-12-07 (owner re-decision of T-1942: dense MMQ restored into dev, default off, HIP only), from the tag v0.2.15 / commit 3e26b4e15^.
+// What differs from that file (every difference is marked "DENSE-MMQ RESTORE"):
+//   - HIP only: the CUDA-only headers (moe_iq4_w4a8.hpp, mmq_kq_abi.hpp) are not restored, so a CUDA build of this file is refused with an #error;
+//   - built() is false: the EXPERT MMQ path (prompt experts, STRATA_PREFILL_MMQ, STRATA_Q36 expert routes) stays out of every build; this file serves
+//     only Gemm::native_mmq (STRATA_DENSE_MMQ=1) through dense_built() / dense_fits();
+//   - the K-quant types are covered for the dense path without STRATA_MMQ_KQ (the dense switch is the opt-in), and for the expert path as before.
 #include "strata/prefill/moe_mmq.hpp"
 
 #include "common.cuh"
@@ -10,9 +17,9 @@
 #include "moe_mmq_tab.hpp"   // declarations only: the tab kernels live in the per-type mmq-tab-*.cu TUs
 #endif
 #include "strata/prefill/moe_fused.hpp"   // kMoeEmbd, kMoeFF: the compiled geometry's widths
-#include "strata/prefill/moe_iq4_w4a8.hpp"
-
-#include "strata/prefill/mmq_kq_abi.hpp"
+#if !defined(GGML_USE_HIP)   // DENSE-MMQ RESTORE: HIP only (the CUDA MMQ library and its headers are not part of this restore)
+#error "src/prefill/moe_mmq.cu is restored for HIP only (STRATA_MMQ, dense MMQ); the CUDA MMQ build path is not in this tree"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -194,7 +201,11 @@ void quantize_nvfp4_w4a4(const float* x, const int32_t* ids, void* xq, float* ys
 // moe_helpers.cu's q8_bytes counts block_q8_1_mmq rows of 144 bytes for 4 x QK8_1 = 128 values
 static_assert(sizeof(block_q8_1_mmq) == 144 && QK8_1 == 32, "moe_helpers.cu: kQ8_1MmqBytes / kQK8_1");
 
-bool built() { return true; }
+// DENSE-MMQ RESTORE: the expert path (built()) is OFF in every build of this tree: every caller that plans MMQ for the prompt experts asks built()
+// first (q36_engine.cu mmq_avail, prefill.cpp, moe_fused_iq.cu), so it plans none and the engine routes as the default (MMQ-free) build does.
+// The dense path asks dense_built(): true in every build that compiled this file (CMake -DSTRATA_MMQ=ON).
+bool built() { return false; }
+bool dense_built() { return true; }
 
 Nvfp4Mode nvfp4_mode() {
     static const Nvfp4Mode m = [] {
@@ -208,7 +219,9 @@ Nvfp4Mode nvfp4_mode() {
     return m;
 }
 
-bool supported(int t) {
+namespace {
+// `kq`: the K-quants are covered (the expert path: kq_ok() = STRATA_MMQ_KQ=1; the dense path: always, STRATA_DENSE_MMQ=1 is its opt-in)
+bool supported_t(int t, bool kq) {
     switch ((ggml_type) t) {
         case GGML_TYPE_Q2_0:
 #ifdef STRATA_ORCA_Q4KS_MMQ
@@ -227,7 +240,7 @@ bool supported(int t) {
 #ifdef STRATA_MMQ_KQUANTS
         // Unsloth's UD-Q4/Q5/Q6_K_XL experts; on HIP also the dense GGUF projections (STRATA_DENSE_MMQ)
         case GGML_TYPE_Q4_K: case GGML_TYPE_Q5_K: case GGML_TYPE_Q5_1: case GGML_TYPE_Q6_K:
-            return kq_ok();
+            return kq;
 #endif
 #if !defined(GGML_USE_HIP)
         case GGML_TYPE_NVFP4:
@@ -238,8 +251,8 @@ bool supported(int t) {
     }
 }
 
-bool fits(int t, int64_t w_rows) {
-    if (!supported(t)) return false;
+bool fits_t(int t, int64_t w_rows, bool kq) {
+    if (!supported_t(t, kq)) return false;
     // mul_mat_q_case's choice: the "fallback" configs when the rows are not a multiple of 128; then
     // mul_mat_q_switch_J's loop - a tile size whose config exists for this card and fits its shared memory
     const bool fallback = w_rows % 128 != 0;
@@ -264,6 +277,30 @@ bool fits(int t, int64_t w_rows) {
         }
     }
     return true;
+}
+}  // namespace
+
+bool supported(int t) {
+#if defined(STRATA_MMQ_KQUANTS)
+    return supported_t(t, kq_ok());
+#else
+    return supported_t(t, false);
+#endif
+}
+bool fits(int t, int64_t w_rows) {
+#if defined(STRATA_MMQ_KQUANTS)
+    return fits_t(t, w_rows, kq_ok());
+#else
+    return fits_t(t, w_rows, false);
+#endif
+}
+// DENSE-MMQ RESTORE: the dense path's test (Gemm::native_mmq): the K-quant types count without STRATA_MMQ_KQ (STRATA_DENSE_MMQ=1 is the opt-in)
+bool dense_fits(int t, int64_t w_rows) {
+#if defined(STRATA_MMQ_KQUANTS)
+    return fits_t(t, w_rows, true);
+#else
+    return fits_t(t, w_rows, false);
+#endif
 }
 
 namespace {
