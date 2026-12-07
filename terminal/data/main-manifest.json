@@ -372,13 +372,13 @@
    "evidence": [
     "T-2118"
    ],
-   "verdict": "SCREEN-PENDING",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
+   "verdict": "NEGATIVE",
+   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
    "reason": "T-2118 had the arm; no gain recorded in the ledger row",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": null
+   "screen_verdict": "EXCISED by commit [excise sync]"
   },
   {
    "id": "inktrace",

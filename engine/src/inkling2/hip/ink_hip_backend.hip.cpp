@@ -249,27 +249,6 @@ struct VmmRangeBox : strata::core::VmmRange {
     VmmRangeBox(VmmRangeBox&&) noexcept {}
     VmmRangeBox& operator=(VmmRangeBox&&) noexcept { return *this; }
 };
-// STRATA_INK_SYNC_H2D=1 (ink-port1, default off; idea from tsampazk/Strata 0a4f4c609 / 425e233c3): the tiny per-batch descriptors (slot ids, positions, token ids, image
-// indices, want rows, group tables, the page table) are copied from PAGEABLE host memory.  With the switch on each such copy is a synchronous hipMemcpy, issued after
-// the work already queued on the stream has finished (the stream is non-blocking, so a bare hipMemcpy would not wait for it): the same order as the async copy, no
-// dependence on how the driver stages a pageable async copy.  The fork saw gfx1101 corrupt the first 64 bytes of sc_slot_ids_ after back-to-back small async copies.
-// Results cannot differ from the async form unless that corruption happens; off (the default) it is the unchanged hipMemcpyAsync.  During graph capture it stays async.
-static bool ink_sync_h2d_on() {
-    static const bool v = strata::inkling2::port1::flag_on(std::getenv("STRATA_INK_SYNC_H2D"));
-    return v;
-}
-static hipError_t ink_h2d_desc(hipStream_t st, void* dst, const void* src, size_t bytes) {
-    if (ink_sync_h2d_on()) {
-        hipStreamCaptureStatus cap = hipStreamCaptureStatusNone;
-        if (hipStreamIsCapturing(st, &cap) == hipSuccess && cap == hipStreamCaptureStatusNone) {
-            hipError_t e = hipStreamSynchronize(st);
-            if (e != hipSuccess) return e;
-            return hipMemcpy(dst, src, bytes, hipMemcpyHostToDevice);
-        }
-    }
-    return hipMemcpyAsync(dst, src, bytes, hipMemcpyHostToDevice, st);
-}
-
 // Growable on-demand GPU Paged KV Pool for ONE visit (SWA or Global) across all max_slots!
 struct VisitKvPool {
     bool is_swa = true;
@@ -610,7 +589,7 @@ struct VisitKvPool {
     bool sync_pt(hipStream_t st, std::string& err) {
         if (!pt_dirty) return true;
         pt_dirty = false;
-        return hip_ok(ink_h2d_desc(st, d_pt.dev_ptr, h_pt.data(), h_pt.size() * sizeof(int32_t)),
+        return hip_ok(hipMemcpyAsync(d_pt.dev_ptr, h_pt.data(), h_pt.size() * sizeof(int32_t), hipMemcpyHostToDevice, st),
                       "kv sync d_pt", err);
     }
 
@@ -1292,8 +1271,6 @@ public:
                          dec_fuse_, (int)((dec_fuse_ >> 0) & 1u), (int)((dec_fuse_ >> 1) & 1u), (int)((dec_fuse_ >> 2) & 1u), (int)((dec_fuse_ >> 3) & 1u), (int)((dec_fuse_ >> 4) & 1u), (int)((dec_fuse_ >> 5) & 1u));
         }
         init_cap_switches(opts);
-        if (ink_sync_h2d_on())
-            std::fprintf(stderr, "[ink-hip] STRATA_INK_SYNC_H2D=1: per-batch descriptors (slot ids, positions, token ids, image indices, want rows, group tables, page tables) are copied with a synchronous hipMemcpy after the stream drains\n");
         // SWA KV ring. forward_batch_chunk stores K/V of all B batch tokens before attention reads the ring, so a
         // ring of exactly swa_win positions lets a later token of the same batch overwrite a key that an earlier
         // query of that batch still needs (ring slot (p - swa_win + j) % swa_win == (p + j) % swa_win).
@@ -4425,11 +4402,11 @@ public:
                 h_tok[m] = 1;
                 h_img[m] = -1;
             }
-            (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tm, sizeof(TreeMetaDev));
-            (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, 8 * 4);
-            (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, 8 * 4);
-            (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, h_tok, 8 * 4);
-            (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, 8 * 4);
+            (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tm, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
+            (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, 8 * 4, hipMemcpyHostToDevice, stream_);
+            (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, 8 * 4, hipMemcpyHostToDevice, stream_);
+            (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, h_tok, 8 * 4, hipMemcpyHostToDevice, stream_);
+            (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, 8 * 4, hipMemcpyHostToDevice, stream_);
             for (int M = 2; M <= 8; ++M) {
                 r9700_->tgraph_seen_gen[0][M] = kv_gen_sum;
                 r9700_->tgraph_seen_slot[0][M] = 0;
@@ -5429,11 +5406,11 @@ public:
             tree_kv_desc_gen_ = kv_gen_sum;
         }
 
-        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
-        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
-        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
-        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
-        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
+        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
 
         if (!forward_tree_verify(M, slot, kv_gen_sum, err)) return 0;
 
@@ -6039,11 +6016,11 @@ public:
         }
 
         // ---- STAGE 3: Exact Batched Tree Verify (M tokens) + Zero-Logits-D2H On-GPU Argmax (1 HIP Graph!) ----
-        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
-        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
-        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
-        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
-        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
+        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
 
         if (!forward_tree_verify(M, slot, kv_gen_sum, err)) return 0;
         if (dbg_hash_on_) dbg_hash_print("tree", M, h_pos, anchor_pos, t_dep, t_tok, t_par);
@@ -6382,11 +6359,11 @@ public:
             for (int j = 0; j < L; ++j) h_pos_all[i * L + j] = anchor_pos[i] + j;
             for (int j = 0; j < K; ++j) h_want_draft[i * K + j] = i * L + 1 + j;
         }
-        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, anchor_toks, n_slots * 4);
-        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, slots, n_slots * 4);
-        (void)ink_h2d_desc(stream_, sc_grp_slot_.dev_ptr, anchor_pos, n_slots * 4);
-        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos_all.data(), B_tot * 4);
-        (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, h_want_draft.data(), n_slots * K * 4);
+        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, anchor_toks, n_slots * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, slots, n_slots * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_grp_slot_.dev_ptr, anchor_pos, n_slots * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos_all.data(), B_tot * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, h_want_draft.data(), n_slots * K * 4, hipMemcpyHostToDevice, stream_);
 
         float* cur = reinterpret_cast<float*>(sc_cur_.dev_ptr);
         float* h   = reinterpret_cast<float*>(sc_in0_.dev_ptr);
@@ -6789,11 +6766,11 @@ public:
             tree_kv_desc_gen_ = kv_gen_sum;
         }
 
-        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
-        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
-        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
-        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
-        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
+        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
         if (!forward_tree_verify(M, slot, kv_gen_sum, err, /*sampled_mode=*/true)) return 0;
 
         (void)hipMemcpyAsync(r9700_->d_st_tok.dev_ptr, t_tok, M * sizeof(int32_t), hipMemcpyHostToDevice, stream_);
@@ -8097,9 +8074,9 @@ private:
                 h_grp_off.push_back(static_cast<int32_t>(h_grp_tok.size()));
             }
             n_groups = static_cast<int>(h_grp_slot.size());
-            (void)ink_h2d_desc(stream_, sc_grp_slot_.dev_ptr, h_grp_slot.data(), h_grp_slot.size() * 4);
-            (void)ink_h2d_desc(stream_, sc_grp_off_.dev_ptr, h_grp_off.data(), h_grp_off.size() * 4);
-            (void)ink_h2d_desc(stream_, sc_grp_tok_.dev_ptr, h_grp_tok.data(), h_grp_tok.size() * 4);
+            (void)hipMemcpyAsync(sc_grp_slot_.dev_ptr, h_grp_slot.data(), h_grp_slot.size() * 4, hipMemcpyHostToDevice, stream_);
+            (void)hipMemcpyAsync(sc_grp_off_.dev_ptr, h_grp_off.data(), h_grp_off.size() * 4, hipMemcpyHostToDevice, stream_);
+            (void)hipMemcpyAsync(sc_grp_tok_.dev_ptr, h_grp_tok.data(), h_grp_tok.size() * 4, hipMemcpyHostToDevice, stream_);
         }
 
         // Pre-ensure KV pages exist for all tokens in batch across all 40 SWA & 8 Global pools
@@ -8131,10 +8108,10 @@ private:
         for (auto& p : glob_pools_) if (!p.sync_pt(stream_, err)) return false;
 
         // Upload tiny batch descriptors
-        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, batch.slot_ids.data(), B * 4);
-        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, batch.pos.data(), B * 4);
-        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, batch.token_ids.data(), B * 4);
-        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, batch.img_embed_idx.data(), B * 4);
+        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, batch.slot_ids.data(), B * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_pos_.dev_ptr, batch.pos.data(), B * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, batch.token_ids.data(), B * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, batch.img_embed_idx.data(), B * 4, hipMemcpyHostToDevice, stream_);
 
         // Record PLD token history ONLY when opt-in R9700 spec is enabled (ZERO work when OFF!)
         if (r9700_ && r9700_->cfg.spec_opt && !r9700_->bspec_rec_active) {
@@ -8474,7 +8451,7 @@ private:
             }
             std::vector<int32_t> want_seq(B);
             for (int b = 0; b < B; ++b) want_seq[b] = b;
-            (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_seq.data(), B * 4);
+            (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_seq.data(), B * 4, hipMemcpyHostToDevice, stream_);
 
             hipGraphExec_t& g_exec = is_verify_graph ? graph_verify_exec_[B] : graph_exec_;
             const bool r9700_cand_ok = (!r9700_ || (r9700_->cand_in_graph == want_cand_graph && (!want_cand_graph || r9700_->cand_graph_q4 == r9700_q4_cand_graph)));
@@ -11778,7 +11755,7 @@ private:
                     const int32_t* w_dev = (n_want == 1 || n_want == B) ? nullptr : reinterpret_cast<const int32_t*>(sc_want_idx_.dev_ptr);
                     const int b_src = (n_want == 1) ? 1 : B;
                     if (w_dev != nullptr) {
-                        (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4);
+                        (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4, hipMemcpyHostToDevice, stream_);
                     }
                     const bool head_already_q8 = (fuse_out_q8 && w_dev == nullptr && h_src == h_norm && b_src == B);
                     if (cand_out != nullptr) {
@@ -11813,7 +11790,7 @@ private:
                                     "argmax D2H", err)) return false;
                     }
                 } else {
-                    (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4);
+                    (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_idx.data(), n_want * 4, hipMemcpyHostToDevice, stream_);
                     const auto& unemb_pk = packed_trunk_.at("model.llm.unembed.weight");
                     if (prof_on) (void)hipEventRecord(pev[9], stream_);
                     if (halo_ && halo_->cfg.c64_opt && !halo_->cfg.exact_mode && !exact_rows_ &&
@@ -12010,7 +11987,7 @@ private:
             }
             std::vector<int32_t> want_seq(B);
             for (int b = 0; b < B; ++b) want_seq[b] = b;
-            (void)ink_h2d_desc(stream_, sc_want_idx_.dev_ptr, want_seq.data(), B * 4);
+            (void)hipMemcpyAsync(sc_want_idx_.dev_ptr, want_seq.data(), B * 4, hipMemcpyHostToDevice, stream_);
         }
         hipGraphExec_t& g_exec = use_r9700_tgraph
             ? (sampled_mode ? r9700_->graph_tree16_sampled[B] : r9700_->graph_tree16_greedy[B])
@@ -14088,11 +14065,11 @@ private:
         h_sp.min_p = min_p;
         h_sp.rng_seed = rng_seed;
         h_sp.rng_offset = rng_offset;
-        (void)ink_h2d_desc(stream_, d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev));
-        (void)ink_h2d_desc(stream_, sc_slot_ids_.dev_ptr, h_sids, M * 4);
-        (void)ink_h2d_desc(stream_, sc_pos_.dev_ptr, h_pos, M * 4);
-        (void)ink_h2d_desc(stream_, sc_tok_ids_.dev_ptr, t_tok, M * 4);
-        (void)ink_h2d_desc(stream_, sc_img_idx_.dev_ptr, h_img, M * 4);
+        (void)hipMemcpyAsync(d_tree_meta_.dev_ptr, &h_tmeta, sizeof(TreeMetaDev), hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_slot_ids_.dev_ptr, h_sids, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_pos_.dev_ptr, h_pos, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_tok_ids_.dev_ptr, t_tok, M * 4, hipMemcpyHostToDevice, stream_);
+        (void)hipMemcpyAsync(sc_img_idx_.dev_ptr, h_img, M * 4, hipMemcpyHostToDevice, stream_);
         (void)hipMemcpyAsync(halo_->d_draft_q.dev_ptr, t_cond_q, M * sizeof(float), hipMemcpyHostToDevice, stream_);
         (void)hipMemcpyAsync(halo_->d_cum_prior.dev_ptr, t_prob, M * sizeof(float), hipMemcpyHostToDevice, stream_);
         (void)hipMemcpyAsync(halo_->d_step_params.dev_ptr, &h_sp, sizeof(HaloStepParams), hipMemcpyHostToDevice, stream_);
