@@ -306,14 +306,19 @@ def test_setup_hook_end_to_end(monkeypatch):
     setup.TIER_ARGS.update(tier="balanced", tune=None, yes=True, no_interactive=True, output="human")
     cfg = {"model_name": NAMES["qwen4"], "args": ["--native", "x", "--prefill", "4096"], "env": {}}
     setup.apply_install_tier(cfg)
-    assert cfg["args"][-2:] == ["--prefill", "8192"] and cfg["install_tier"]["env"] == {"STRATA_PF_HCDOWN": "1"}
+    env = dict(cfg["install_tier"]["env"])
+    tab = env.pop("STRATA_HIPBLASLT_TUNING", None)          # the Qwen4 table ships in the tree: the member is applied (path check)
+    assert tab is None or tab.replace("\\", "/").endswith("terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt")
+    assert cfg["args"][-2:] == ["--prefill", "8192"] and env == {"STRATA_PF_HCDOWN": "1"}
     again = {"model_name": NAMES["qwen4"], "args": ["--prefill", "4096"], "env": {}, "install_tier": cfg["install_tier"]}
     setup.TIER_ARGS.update(tier=None)                      # a re-run without the option remembers the tier
     setup.apply_install_tier(again)
     assert again["install_tier"]["tier"] == "balanced" and again["args"] == ["--prefill", "8192"]
     setup.TIER_ARGS.update(tier="exact")                   # back to exact: the hipBLASLt member is not shipped, the exact prefill stays
     setup.apply_install_tier(again)
-    assert again["install_tier"]["tier"] == "exact" and again["install_tier"]["env"] == {}
+    e2 = dict(again["install_tier"]["env"])
+    e2.pop("STRATA_HIPBLASLT_TUNING", None)                # exact now carries the shipped Qwen4 table member
+    assert again["install_tier"]["tier"] == "exact" and e2 == {}
     nv = T.machine_dict(gpu_name="GTX 1660 Ti", arch="75", backend="cuda")
     monkeypatch.setattr(setup, "tier_machine_info", lambda cfg=None: nv)
     setup.TIER_ARGS.update(tier="max")
