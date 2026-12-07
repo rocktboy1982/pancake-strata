@@ -184,7 +184,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_KV_RAM_MB` | number | NVIDIA and AMD | - |
 | `STRATA_INK_KV_SSD_DIR` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_LOOKUP` | text | NVIDIA and AMD | [README.md](../README.md) |
-| `STRATA_INK_LOOKUP_MAX` | on / off | NVIDIA and AMD | - |
+| `STRATA_INK_LOOKUP_MAX` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_INK_M1_DNPF` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_M5MAX` | on / off | Mac | - |
 | `STRATA_INK_M5MAX_EXACT` | on / off | Mac | - |
