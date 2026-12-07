@@ -226,6 +226,32 @@ def cherry_pick(commit, iid):
     return True
 
 
+LEFTOVER = {"inkkvint8": r"STRATA_INK_KV_INT8|g_ink_kv_int8|kv_int8_|[.]kv_int8[^_]|kv_int8_scale|kv_int8_code",
+            "inkecap": r"STRATA_INK_VERIFY_ECAP|k4_verify_ecap|verify_ecap_|s[.]ecap|cs[.]ecap",
+            "inkkvcost": r"STRATA_INK_DF2_KV_COST|kv_cost|df2_kv_cost_",
+            "inksync": r"STRATA_INK_SYNC_H2D|ink_sync_h2d|ink_h2d_desc",
+            "inktrace": r"STRATA_INK_ROUTE_TRACE|route_trace|rt_active|k_route_trace",
+            "inkq8": r"STRATA_INK_Q8_TRUNK|STRATA_INK_Q8_UNEMBED|q8t_rows|ink_hip_q8trunk",
+            "inklookup": r"STRATA_INK_LOOKUP|ink_lookup"}
+
+
+def leftovers(removed):
+    """Names of removed extras that still occur in the Inkling engine sources or host tests (a bad text merge or a missed hunk)."""
+    bad = []
+    for iid in removed:
+        pat = LEFTOVER.get(iid)
+        if not pat:
+            continue
+        r = git("grep", "-n", "-E", pat, "--", "engine/src/inkling2/hip", "engine/src/inkling2/ink_serve.h", "engine/tests/core/ink_hip_cap_test.cpp",
+                "engine/tests/core/ink_hip_combo_test.cpp", "engine/tests/core/ink_hip_port1_test.cpp", "engine/CMakeLists.txt")
+        for ln in r.stdout.splitlines():
+            low = ln.lower()
+            if "r9700" in low or "intelarc" in low or "strixhalo_trunk" in low:
+                continue
+            bad.append(f"{iid}: {ln[:170]}")
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--render", action="store_true")
@@ -321,6 +347,13 @@ def main():
         render(d)
         git("add", "-A")
         git("commit", "-q", "--allow-empty", "-m", "[Docs] screen verdicts applied: manifest, register, SETTINGS.md, MOD_PLAN table, README list regenerated" + TRAILERS)
+        removed = [i for i, v, _ in todo if v == "NEGATIVE" and ids[i]["in_main"].startswith("no")]
+        lo = leftovers(removed)
+        if lo:
+            print("WARNING: names of removed extras still occur in the sources (check the text merge by hand):")
+            for x in lo:
+                print("  " + x)
+            return 4
     if stopped:
         print("STOPPED on a conflict: fix, finish, re-run for the rest")
         return 3
