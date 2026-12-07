@@ -17,7 +17,6 @@
 #include <cstring>
 
 #include "ink_hip_port1.h"
-#include "ink_hip_q8trunk.h"
 #include "strata/hip_uma_guard.hpp"
 
 namespace strata::inkling2::hip {
@@ -27,8 +26,6 @@ struct StrixHaloCfg {
     bool exact_mode = false;     // STRATA_INK_STRIXHALO_EXACT=1 -> forces ALL lossy paths OFF (bit-exact to OFF)
     bool gfx11_fast = false;     // STRATA_INK_GFX11_FAST=1 on gfx1100..gfx1103: the release default set (fused SWA prefill, fused loop controllers, chunk) on a card that is not a Strix Halo
     bool default_set = false;    // STRATA_INK_STRIXHALO unset: the release default for a verified gfx1151 (fused SWA prefill attention only); =1 is the full FAST set, =0 turns everything off
-    bool fused_ctrl = true;      // the fused loop controllers (B <= 16) run whenever this state exists; false ONLY for STRATA_INK_Q8_TRUNK=1 alone (ink-q8), so that switch changes nothing but the trunk weights
-    bool q8t_rows = false;       // STRATA_INK_Q8_TRUNK=1 (ink-q8, gfx1100..gfx1103): the Q8_G32 kernels are row-independent, so verify windows that run in exact-rows mode read the Q8 copy as well
     // ink-fast: STRATA_INK_GFX11_FAST taken apart (gfx1100..gfx1103 path only; port1::kFast* bits).  On every other path gfx11_subset stays false and the three
     // predicates below return what the code did before the split (global fused attention follows swa_fused; loop-controller fusion and the non-blocking flush are on
     // whenever halo_ exists), so the Strix Halo (gfx1151) behaviour is unchanged.
@@ -36,7 +33,7 @@ struct StrixHaloCfg {
     bool gfx11_bundle = false;   // ... and STRATA_INK_GFX11_FAST=1 itself is on (not only STRATA_INK_FAST_<NAME>)
     unsigned fast_bits = 0;      // port1::kFast* bits that are on (gfx11 path)
     bool attn_global_fused() const noexcept { return gfx11_subset ? (fast_bits & port1::kFastAttnGlobal) != 0u : swa_fused; }
-    bool ctrl_fused() const noexcept { return fused_ctrl && (gfx11_subset ? (fast_bits & port1::kFastLoopCtrl) != 0u : true); }   // fused_ctrl is false only for STRATA_INK_Q8_TRUNK=1 alone (ink-q8)
+    bool ctrl_fused() const noexcept { return gfx11_subset ? (fast_bits & port1::kFastLoopCtrl) != 0u : true; }
     bool flush_nonblocking() const noexcept { return gfx11_subset ? (fast_bits & port1::kFastFlush) != 0u : true; }
     // the Strix Halo state exists only to carry the gfx11 sub-switches: it must not stop STRATA_INK_GQA_SHARED / KV_INT8 (the bundle keeps doing so, as before)
     bool gfx11_subset_only() const noexcept { return gfx11_subset && !gfx11_bundle; }
@@ -219,34 +216,6 @@ inline bool verify_gfx11_fast_device(int dev) noexcept {
     return pass;
 }
 
-inline bool q8t_env_requested() noexcept {
-    static const bool req = q8t::trunk_requested(std::getenv("STRATA_INK_Q8_TRUNK"));
-    return req;
-}
-
-// STRATA_INK_Q8_TRUNK=1 (ink-q8): same card rule as STRATA_INK_GFX11_FAST (pure rule q8t::trunk_arch_ok, host unit test), own cache slot and message.
-inline std::atomic<int8_t>& q8t_gate_slot(int dev) noexcept {
-    static std::atomic<int8_t> slots[16]{};
-    return slots[dev & 15];
-}
-
-inline bool verify_q8t_device(int dev) noexcept {
-    if (dev < 0 || dev >= 16) return false;
-    const int8_t cached = q8t_gate_slot(dev).load(std::memory_order_acquire);
-    if (cached != 0) return cached > 0;
-    hipDeviceProp_t dp{};
-    bool pass = false;
-    if (hipGetDeviceProperties(&dp, dev) == hipSuccess) {
-        pass = q8t::trunk_arch_ok(dp.gcnArchName, dp.integrated != 0, false);
-        if (!pass) {
-            std::fprintf(stderr, "[ink-hip] STRATA_INK_Q8_TRUNK=1 ignored on GPU %d (%s, arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103 (gfx1151 and gfx1201 have their own Q8 trunk); running baseline\n",
-                         dev, dp.name, dp.gcnArchName, dp.integrated);
-        }
-    }
-    q8t_gate_slot(dev).store(pass ? 1 : -1, std::memory_order_release);
-    return pass;
-}
-
 }  // namespace detail
 
 // Query Strix Halo opt-in configuration for a specific HIP ordinal `dev` (0..15).
@@ -255,7 +224,6 @@ inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int pe
     StrixHaloCfg cfg{};
     // STRATA_INK_GFX11_FAST=1: the Strix Halo release default set on a gfx110x card (not on gfx1151, which keeps its own gate; never with the two-GPU split).
     // Fused SWA prefill attention + fused loop controllers + the chunk below.  Not bit-exact to the shipped prefill attention (fp16 WMMA flash kernel).
-    const bool want_q8t = !ep2_active && detail::q8t_env_requested() && detail::verify_q8t_device(dev);
     // ink-fast: the same set, bit by bit (STRATA_INK_FAST_<NAME>=1 = one part; the bundle = all five bits, so STRATA_INK_GFX11_FAST=1 behaves as before the split).
     if (const unsigned fbits = detail::gfx11_fast_bits_requested(); !ep2_active && fbits != 0u && detail::verify_gfx11_fast_device(dev)) {
         cfg.enabled = true;
@@ -268,17 +236,6 @@ inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int pe
         const port1::FastPlan plan = port1::fast_plan(fbits, std::getenv("STRATA_INK_GFX11_CHUNK"));
         cfg.swa_fused = plan.swa_fused;  // ring, rel-pos table, SWA visits (global visits: attn_global_fused())
         cfg.prefill_chunk = plan.chunk;  // 0 = the shipped chunk
-        if (want_q8t) { cfg.trunk_q8 = true; cfg.q8t_rows = true; }   // ink-q8 on top of the fast set (the trunk is the only lossy part the fast set did not have)
-        return cfg;
-    }
-    // STRATA_INK_Q8_TRUNK=1 alone (ink-q8): this state exists only to carry the Q8_G32 trunk; every other part of it stays at the stock choice
-    if (want_q8t) {
-        cfg.enabled = true;
-        cfg.default_set = true;
-        cfg.wddm_flush_stride = -1;
-        cfg.fused_ctrl = false;
-        cfg.trunk_q8 = true;
-        cfg.q8t_rows = true;
         return cfg;
     }
     if (!detail::master_env_requested()) return cfg;
