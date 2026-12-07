@@ -80,7 +80,7 @@ Exact is thin on purpose: no exact speed-up was found for this engine and no fur
 | Status | reference | provisional | provisional | provisional |
 | Contains | upstream defaults | the defaults | exact + GQA_SHARED + DEC_FUSE=31 (decode focus) | GFX11_FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; no GQA_SHARED: the engine refuses it) |
 
-Exact is thin on purpose: nothing is proven bit-exact (the FAST bundle is not; `STRATA_INK_DEC_FUSE=31` is exact but small and listed under Balanced). Balanced is the decode choice, Max is the prefill choice; the engine refuses the two together. Reference: nbinkfast-conf2 (stock arm).
+Exact is thin on purpose: the only proven-exact member is `STRATA_INK_DEC_FUSE=31` (small; +5.0% / +4.3% decode; it is the Exact tier in `terminal/data/install-tiers.json` and Balanced and Max inherit it); the FAST bundle is not bit-exact. Balanced is the decode choice, Max is the prefill choice; the engine refuses the two together. Reference: nbinkfast-conf2 (stock arm).
 
 #### Flash-Next packs (IQ2_XS, IQ3_S, Q2_0)
 
@@ -338,7 +338,7 @@ Only these documents are maintained (AGENTS.md rules 1-3):
 
 | file | content |
 |---|---|
-| [MOD_PLAN.md](MOD_PLAN.md) | status, owner decisions, GPU queue, do-not-repeat list; its section "HOW TO USE THE BOX" is the box runbook |
+| [MOD_PLAN.md](MOD_PLAN.md) | status, owner decisions, GPU queue, do-not-repeat list; section 0 STATE NOW is the current state, section 5 HOW TO USE THE BOX is the box runbook |
 | [TEST_LEDGER.md](TEST_LEDGER.md) | every test ever run, one row per test, ids `T-nnn` |
 | [LEADS.md](LEADS.md) | ideas not yet ported, with source and our status |
 | [plan.html](plan.html) | generated board of plan items and tests (`tools/pancake/plan_page.py`) |
@@ -635,7 +635,7 @@ Only these exist (`AGENTS.md`); the same files are on `main` and `positives` (ba
 |---|---|
 | `README.md` | this file (front page); `README-PANCAKE.md` is a 3-line stub that points here |
 | `AGENTS.md` | rules: documentation rules, test protocol, branch model |
-| `MOD_PLAN.md` | status, owner decisions, GPU queue, do-not-repeat, architecture facts; top section 'HOW TO USE THE BOX' = the Linux-box runbook (access, waiter, queue, reading results, release steps) |
+| `MOD_PLAN.md` | status, owner decisions, GPU queue, do-not-repeat, architecture facts; section 5 'HOW TO USE THE BOX' = the Linux-box runbook (access, waiter, queue, reading results, release steps) |
 | `TEST_LEDGER.md` | every test, `T-nnn` (rows to T-2301) |
 | `LEADS.md` | ideas not ported, with source and our status |
 | `tools/skills/pancake-program/SKILL.md` | the `pancake-program` skill (template for tuning on your hardware; an allowed exception to the three-document rule, owner decision 2026-12-05) |

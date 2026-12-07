@@ -1,11 +1,271 @@
 <!-- TOP-BEGIN (plan_page.py shows this block first in plan.html) -->
-## HOW TO USE THE BOX (runbook, 2026-12-07)
+# pancake-strata: MOD_PLAN (status, decisions, queue)
+
+This file is the ONE status / decision / queue document. Layout (consolidated 2026-12-08 by the docs agent on the owner order 'consolidate mod plan and leads with our data'): 0 STATE NOW, 1 OWNER DECISIONS (standing), 2 RESULTS BY ENGINE AND PACK, 3 MAIN DELIVERY, 4 QUEUE, 5 HOW TO USE THE BOX (runbook), 6 CORRECTIONS, 7 HISTORY (every older status block, runbook and section, moved verbatim, nothing deleted). Test numbers live in TEST_LEDGER.md (ids T-nnnn); unported ideas in LEADS.md; the install-tier membership is the data file `terminal/data/install-tiers.json` (the single source: this file quotes it and never overrides it). Evidence labels in every number: MEASURED (a box run with a ledger row), SCREEN (n=1-2), ESTIMATE (a prediction), THIRD-PARTY (someone else's number), UNVERIFIED (read or inferred). No credential is written here.
+
+## 0. STATE NOW (box clock 2026-12-07 about 23:45; the box clock = local EET after the reboot of 2026-12-07; the state log's '12-08 hh:mm' headers from 00:00 on ran 3-4 h ahead of the real clock, T-2329)
+
+**Branches (origin, read with `git ls-remote origin` at 2026-12-07 23:50; the dev head is moved by this docs pass and by other agents):**
+- `origin/dev-v0227`: the work line (everything coded, default off; 269 dev-only switches, see LEADS.md 'Lead register'); head `5f1798e51` before this consolidation (T-2330).
+- `origin/positives-v0227` `38228fb10`: the verified positives on upstream v0.2.27; advances to the delivery candidate only at the delivery (section 3).
+- `origin/main` `b92b3cc6d` and `origin/positives` `2f64dca91`: STILL the v0.2.24 line with equal trees (`c894595e0`) until the delivery; main = positives only (equal trees, standing rule).
+- `origin/release/v0227-rc1` `3c6ccfbc5`: THE release candidate branch of 2026-12-07 (box-verified head `4cf97b940`, plus a text-only delta of register notes, see 'STATUS 2026-12-07 NIGHT').
+- Local, NOT PUSHED: `ip31-local` `a944907d6` (= rc 3c6ccfbc5 + 12 commits: dense MMQ, W11, q4_lite nofp8, the Inkling series, register notes; conflict matrix and flag inventory in T-2326); `rel41-local` (the DELIVERY CANDIDATE: ip31 + the tier work + README / chooser + the Qwen4 table step + the strict-scope trimming; worktree repos\rel41, head before the docs-consolidation commit `46af5d623`; `main` is NOT YET DELIVERED, it changes only at the release step; bundle and release_push.sh not executed). Backup tags that exist: `backup/dev-v0227-pre-consolidation-20261207`, `backup/rc1-168f48919`. Tags planned for the delivery: see section 3.
+
+**Verified on the box (MEASURED, ROCm 10.2, RX 7900 XT; details in section 2):**
+- Release candidate 4cf97b940: builds, rchost2 433 tests with only the stock-known failures, no regression found on the default paths (rcnr-q36, rcnr-orn2; IQ2_XS ok; IQ3_S MUDDY inside -3%; Q2_0 not run); receipt accepted by the owner (T-2262 .. T-2267).
+- Qwen3.6: dense MMQ CONFIRMED and lossy (KL 0.0029), W11 confirmed and lossy-small (KL 0.0018), FA stack lossy-small (KL 0.0022), FA + dense stack KL 0.0034 with the task gate PASS (tg31a, T-2321), FA_FAST exact and confirmed (+1.8% / +3.0%), ctx82k keep-candidate; the re-tuned hipBLASLt table gave no gain (dropped).
+- Qwen4-35B-A3B: tuned table + `--prefill 8192` exact (+31% / +39%), nofp8 default on gfx11 confirmed, hcdown and gdnchunk lossy-small keep-candidates, the stack +22.4% decode / +37.1% (3K) / +92.7% (64K) prefill (T-2317).
+- Inkling-2-Mini: FAST bundle CONFIRMED n=3 (+68.7 / +81.9 / +87.4% prefill; KL 0.00235; not bit-exact), MOE_I8 keep-candidate (smoke differs), DEC_FUSE=31 exact (+5.0% / +4.3% decode), GQA_SHARED +20.2% decode at 32K (screen n=1).
+- Flash-Next: IQ2_XS dense MMQ NO GAIN (T-2322); GDN_CHUNKED gate class A (T-2310); IQ3_S ECAP profile dropped; Q2_0 ECAP profile pending owner O3.
+
+**Running on the box now (box clock 23:45):** tg31b (the Qwen4 task gate, since 22:49, ends about 00:40 ESTIMATE). Pending order after the 2026-12-08 reorder: see section 4. Not yet run, results will land in the ledger by the final pass: tg31b, nbmmq-q4b (Qwen4 dense MMQ screen with the PF_PAD=0 control), the Inkling extras screen block ix1 (being installed), the all-in cards, tg31c.
+
+**Delivered when:** the owner ordered the code on MAIN by 09:00 EET 2026-12-08 (STRICT scope, section 3). Plan (ESTIMATE): candidate report about 00:15; box verification of the candidate head overnight; this consolidation pushed to dev by about 02:30; the candidate takes its docs from `origin/dev-v0227` at about 07:30; the final docs pass (verification results) before the release step at about 07:30-08:15; release step only if every check passed, else HOLD and report.
+
+**Owner checklist open (no credential in this list):**
+1. Delivery go / hold after the verification report (section 3). 2. The lossy opt-ins ship as REGISTERED DEFAULT-OFF switches with their numbers (dense MMQ KL 0.0029; W11 0.0018; FA stack 0.0022; FA + dense 0.0034; Qwen4 hcdown + gdnchunk; Inkling FAST bundle 0.00235; MOE_I8; GQA_SHARED; ctx82k = 82K instead of 131K context). 3. Inkling near-class profile (tg31c has not run). 4. L11 stays enabled in three shipped presets without an end-to-end gain (T-2308): keep or revert. 5. The Qwen4 tuned table (101 rows, box file) must be copied into terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt (not in the repo yet) and committed (the Exact / Balanced / Max Qwen4 members skip it until then). 6. Q2_0 profile `pancake-q20` (owner O3); the IQ2_XS tail variant (tail7 Balanced / tail4 Max as in the tier file); IQ2_XS lookup-8 + suffix-6 confirm not run. 7. Driver adoption (T-2294), Windows chkdsk, fstab nofail for the HDD, local-gateway key rotation, SETTINGS.md drift, 13 benign secret-keyword files. 8. The GitHub Social preview image (docs/media/pancake-strata-social-preview.png) is uploaded by hand in the repository settings. 9. Whether the 8 CPU ctest failures and 20 HIP failed targets of the ROCm 6.2 baseline are accepted as baseline (T-2326).
+
+## 1. OWNER DECISIONS (standing)
+
+One table, oldest first; each row names the consequence. Dates are the owner's date (EET). Full texts: T-2244, T-2259, T-2267, T-2268, T-2269, T-2273, T-2299, T-2328 and the older rows named in the cells; the ORIGINAL scattered lists stay verbatim in section 7. Where a later row contradicts an earlier one, the later row stands (the earlier one is named in the later cell).
+
+| date | decision | consequence |
+|---|---|---|
+| 2026-12-01 | `main` = positives only; push `main` only after `positives` is verified on the box; MTP is picked per system at install | main and positives have EQUAL trees; no wholesale `dev` merge into them; the box validates (build + ctest) before any push |
+| 2026-12-01 | No removal without a test: `dev` keeps every coded flag until it is tested and owner-reviewed | the 269 dev-only switches stay (LEADS.md 'Lead register'); nothing is deleted without the owner |
+| 2026-12-02 | Consolidation without sprawl: delete nothing until everything is ported to `dev`; tested non-positives are not ported (rule 10); 'untested' means untested on OUR box (a row of ours in TEST_LEDGER.md is the only result) | LEADS statuses use ledger ids only; AGENTS.md rules 10, 13 |
+| 2026-12-02 | Promotion pipeline: after `main` has the optimised version, the box screens the dev flags and ONLY positives (own screen + rescreen, and both gates when lossy) go to `positives`, then `main`; tested non-positive flags are never pushed | the strict scope of the delivery (section 3) is this rule applied again |
+| 2026-12-02 | The llama.cpp MMQ kernels stay OUT of the tree (T-1942) | RE-DECIDED 2026-12-07 11:55 for the DENSE path only (row below) |
+| 2026-12-03 | After each major step: push upward and update the docs; code to `positives` / `main` only when verified | docs go to dev at every step; the delivery takes its docs from dev |
+| 2026-12-04 | Screen first, gates second (the PC develops, the box screens new features first; confirm / gate tests are the second stage); at most one follow-up test per feature | a feature costs one screen + one confirm + one gate |
+| 2026-12-05 | One task = one branch (`port/v0227-<task>`), one worktree per agent, no scratch / topic branches, delete nothing; new branch, tag or worktree only after telling the owner why | only the named backup tags are created (section 3); `release/v0227-rc1` was kept as THE rc branch |
+| 2026-12-05 | Ask every decision interactively (clickable AskUserQuestion), never as a prose list; ROCm 10.2 is the tested stack ('Tests only: run everything on 10.2'); ROCm 10.0 removal is yes (to be run in an idle gap) | open owner items below are listed, then asked as clicks |
+| 2026-12-06 | Check the backlog first (dedupe gate against LEADS / ledger / MOD_PLAN / code / box before any lead; name the row ids first); keep queued stages (do NOT hold nbft-q4-*, pfnoise-ft-q4, nbq36pf27-orn; run them, report the caveats with the results) | no lead is re-queued without a new reason |
+| 2026-12-06 | DECISION-GRADE TESTING: one screen + one confirm + one gate per feature, a keep / drop view, no retesting; 2026-12-07 11:25 / 11:55: the PREFILL bar is >= +2% on ANY prefill case (was +10%), decode >= +5%, NO case worse than -3% (including decode after a long read), the gain must exceed the noise floor max(0.2%, 2 x noise); an n=1 screen gives a keep-candidate, never a port without a confirm | the verdict words of section 2; the re-judgement flipped W11, MOE_I8, gdnchunk, FA_FAST, hcdown into candidates (T-2299) |
+| 2026-12-07 | DOCS: only README.md, MOD_PLAN.md, TEST_LEDGER.md (append-only), LEADS.md, AGENTS.md and the generated plan.html (+ the tier chooser generated from `terminal/data/install-tiers.json`); never create or cite any other doc; ledger ids and box stage names are the only citations (no scratch or memory-log paths) | this consolidation; AGENTS.md rules 1-16 |
+| 2026-12-07 04:55 | Ornith PF_GROUPED and REQUANT_DOWN + FA, and the Qwen3.6 FA stack ship as LOSSY OPT-INS, default off, with the trade stated; receipt of release/v0227-rc1 ACCEPTED; L11 enabled in the 3 shipped presets WITHOUT an end-to-end verdict (T-2257); FA_LAZY and GPU_POWER_PROFILE stay on dev | every lossy switch is default off with its numbers; L11 is carried as the rc has it (open: keep or revert, T-2308) |
+| 2026-12-07 11:55 | DENSE MMQ restored into dev (T-1942 re-decided for the dense path): default-off `STRATA_DENSE_MMQ`, build option `-DSTRATA_MMQ=ON`, HIP only; the expert-MMQ code, MMQ_LINEAR / PF_SWIGLU_Q8 and the tab / kq / nvfp4 / ws sources stay OUT | T-2297; the guards check_no_mmq / check_no_ggml enforce it |
+| 2026-12-07 11:55 | Qwen4 NOFP8 becomes the gfx11 default after a parity run | dev default `-DSTRATA_KV_FP8_BUILD=AUTO` = off on gfx1100 / 1101 / 1102 q4_lite (T-2298, T-2316; parity within the null, T-2305) |
+| 2026-12-07 19:05 .. 20:50 | All four follow-up cards; all-in tests on all four engines on the SAME integrated build (as many conflict-free flags as possible; conflict matrix; pairs not proven compatible stay out of round 1); task gates for the lossy stacks (tg31a / b / c) | the all-in chain of section 4; a lossy stack needs a task gate before any default-on |
+| 2026-12-07 21:25 .. 22:00 | README structure: title, what is Pancake, Optimised for AMD RDNA 3 (the RDNA 3 explanation), Pick your tier (per-model tables with a STOCK column), How fast, Install, hardware, Build, Quality, Method, Tested and not confirmed, documents, roadmap; the tier chooser is ONE self-contained page generated from install-tiers.json (`tools/pancake/gen_tier_page.py`, `--check` fails when stale); also shows IQ2 / IQ3 / Q2_0; banner on line 3 | T-2302, T-2330; the README is owned by another agent, this file only fixes contradicting statements |
+| 2026-12-07 22:10 | PLACEMENT: FA_FAST = Balanced + Max tiers of the Qwen3.6 family (ON inside the FA stack, not Exact); DENSE MMQ = MAX tier only, Qwen3.6 family on RDNA 3 only (not Balanced, not Qwen4 / Inkling); NO further exact-speed-up search for Qwen3.6 and Inkling; the EXACT tier = OURS (the measured exact members, upstream v0.2.27 defaults are the REFERENCE, never a tier); 3 tiers + small / large tune-up + Windows setup + wizard (Enter = safe default) | `terminal/data/install-tiers.json` (T-2325); Qwen3.6 Exact is THIN by design |
+| 2026-12-07 23:2x (box clock; state-log header 'order of 12-08') | MAIN BY 09:00 EET 2026-12-08 (supersedes the 19:15 click 'positives-v0227 + docs on dev only; main untouched'). STRICT SCOPE: the positives and opt-ins that were TESTED, the tuning, all the documents; NO negatives and NO work that has not passed at least a screening test; update all documents including the artifact page, MOD_PLAN, plan.html, README and tests | section 3; excluded: the Qwen3.6 re-tuned table, Qwen4 min-p / PLE / K != 3, Inkling chunk / cpusplit0 / pcie / TOPUP_MOE, expert-MMQ pieces, L11 additions, hrows256 / rq as members |
+| 2026-12-07 23:35 (box clock) | 'Screen those, don't drop': the unscreened Inkling extras (KV_INT8, VERIFY_ECAP, SYNC_H2D, DF2_KV_COST, ROUTE_TRACE, LOOKUP / LOOKUP_MAX) are SCREENED tonight (block ix1); the Q8 trunk was already screened (borderline, kept default-off) | each extra is its own revertable commit in the candidate; the screen verdict decides main (PASS / FLAT keep as screened-default-off, NEGATIVE / BROKEN reverted) |
+| 2026-12-07 | Standing limits of the box and PC agents: no sudo, no reboot, no LEADS_PAUSE, no deletions, never force-push, no hook skipped, no credential in any file or message, nothing on a running stage; the box during a measured stage = ls / cat / tail / scp only | AGENTS.md; every push is a normal push preceded by `git fetch origin` |
+| 2026-12-07 | FA_FAST Balanced + Max only; dense MMQ Max only; IQ2_XS GDN_CHUNKED sits in Exact as ordered although the settings register still says LOSSY (KL 0.0025 on an R9700): the contradiction is kept visible in install-tiers.json | section 2 notes |
+
+## 2. RESULTS BY ENGINE AND PACK
+
+All rows MEASURED on the box (RX 7900 XT gfx1100, Ryzen 9 5950X, PCIe 4.0, ROCm 10.2) unless the cell says SCREEN (n=1-2), ESTIMATE, THIRD-PARTY or UNVERIFIED; raw files are box-only (the ledger rows name them). Class: exact = E0 (bit-exact) or inside the run-to-run null; lossy-small = text differs more than the null, small KL; lossy = larger KL. Default: what a plain install does (off = default-off registered switch). Verdict words: KEEP-EXACT, KEEP-OPTIN (a lossy or trade-off opt-in, default off, shipped with its numbers), FLAT, DROPPED, NOT-CONFIRMED, SCREEN-PENDING. Tier = the member of `terminal/data/install-tiers.json` (E = Exact, B = Balanced, M = Max; the file is the single source, 'Balanced' needs mean KL <= 0.0025 or, where no KL tool exists, passing gates). Stock reference = upstream Strata v0.2.27 defaults on the same box. Percentages are valid inside one stage / session only. The task gates tg31b and tg31c have not reported (SCREEN-PENDING; tg31a PASSED).
+
+### 2.1 Qwen3.6-35B-A3B (UD-Q4_K_XL, Qwen3.6-family engine)
+
+Stock reference (tok/s): decode short 110.2 (mqs1952w11), decode 32K 47.2 (nbdense-dec), prefill 32K 1040.7 and 64K 642.8 (nbmq-dense-confirm). Tiers: Exact = the defaults (THIN: nothing proven faster AND exact); Balanced = ATT_GROUPED + FA + FA_HEAVY_FIRST + FA_FAST + FUSED_W11 (the three together UNVERIFIED as one arm; the all-in card nbai-q36 measures it); Max = Balanced + DENSE_MMQ (build `-DSTRATA_MMQ=ON`) + `--max-context 81920`.
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| Dense MMQ (int8 dense projections) | `STRATA_DENSE_MMQ=1` + `-DSTRATA_MMQ=ON` | lossy | off | 32K / 64K prefill +31.6% / +17.7% (n=3); decode after the 32K read +0.3% +-5.8%; no short-prompt gain | KL 0.0029; text more than null | KEEP-OPTIN (M) | T-2291, T-2297, T-2312, T-2320 |
+| FA stack | `STRATA_Q36_ATT_GROUPED` + `STRATA_Q36_FA` + `STRATA_Q36_FA_HEAVY_FIRST` | lossy-small | off | 32K / 64K prefill +25.3% / +60.8% (n=3); short decode +6.2% +-2.5%; decode after 32K -1.3% +-4.6% | KL 0.0022 (0.002196); text differs 7 of 26 (null 0) | KEEP-OPTIN (B, M) | T-2268, T-2312, T-2313, T-2320 |
+| FA + dense stack | the two rows above | lossy-small | off | 32K / 64K prefill +78.1% / +111.0% (n=3); decode after 32K -1.6% +-3.8% | KL 0.003418 (below the sum 0.005136); text differs 10 of 26 (null 0); TASK GATE tg31a PASS: 60.0% vs 59.3%, +0.7 pt [-1.7, +3.0], 300 runs per arm | KEEP-OPTIN (M) | T-2312, T-2313, T-2320, T-2321 |
+| FA_FAST | `STRATA_Q36_FA_FAST=1` (needs FA) | exact against the plain FA kernel | off | 32K / 64K prefill +1.8% / +3.0% (n=3) | text identical; the first run (nbfafast3) was void by its own proof regex, the numbers stand | KEEP-OPTIN (B, M) | T-2202, T-2314 |
+| W11 fused int8 WMMA prompt experts | `STRATA_Q36_FUSED_W11=1` | lossy-small (NOT exact: correction) | off | 32K / 64K prefill +7.3% / +4.4% (n=3); microbench x3.4-5.4 | KL 0.001795, top-1 0.9538; kernel bitwise vs dp4a (mqpar2 PASS 0 of 135168) | KEEP-OPTIN (B, M) | T-2290, T-2307 |
+| ctx82k | `--max-context 81920` | exact placement; trade: 82K context instead of 131K | config | 32K decode +10.2% +-4.8% (n=3) | text identity untested | KEEP-OPTIN (M) | T-2216, T-2309 |
+| hrows256 | `--hybrid-rows 256` | exact placement | config | 32K decode +0.7% +-9.7% (n=3) | n/a | FLAT | T-2309 |
+| rq (Q6_K row kernel) | `STRATA_RDNA_Q6K=1` | exact by design (UNVERIFIED) | off | 32K decode +0.9% +-6.5% (n=3) | n/a | FLAT | T-2208, T-2309 |
+| Re-tuned hipBLASLt table | q36fd table (box file) | exact | off | prefill +0.0% / -0.0% | text identical (null 0 of 26) | DROPPED (no gain) | T-2319 |
+| Expert MMQ (oracle llama.cpp experts) | oracle build only, code OUT | lossy | n/a | the expert part was inert / about 0 (correction) | n/a | DROPPED | T-2291, T-2312 |
+| KV width fp16 / int8 | `--kv fp16`, `--kv int8` | lossy | config | decode +41.6% / +155.5% (Q4, 32K / 64K, n=3) | KL about 1e-3 | KEEP-OPTIN (owner O5, Qwen3.6 only) | T-2203, T-2215 |
+| Prompt chunk 4096 / 1024, FA_LAZY=8, PF_GROUPED on Q4, mtp1 / mtp3 / mtp4, cpu8 / cpu24, hrows64, ckpt, pswaps | various | various | off | all within +-4% or break the -3% bound | n/a | DROPPED | T-2144, T-2202, T-2203, T-2210, T-2216 |
+
+### 2.2 Qwen4-35B-A3B (q4_lite engine, UD-IQ4_XS)
+
+Stock reference (tok/s, nbq4s1): decode short 100.2, edit 135.6, prefill 3K 1338.7, prefill 64K 1675.2 (older rows give 101.6 / 135.6 / 1359.1 / 1673.4: different stages, kept in 'CORRECTIONS'). Tiers: Exact = `--prefill 8192` + the tuned table (member skipped until the 101-row file ships) + the nofp8 build default; Balanced = + PF_HCDOWN; Max = + GDN_CHUNKED. The stack as ONE exact arm is measured only inside nbai-q4 (pending). No KL tool exists for this engine: quality evidence = text vs null.
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| Prefill chunk 8192 | `--prefill 8192` | exact (text) | off (4096) | 64K prefill +39.0% +-1.0%; 3K +0.3% (n=3) | text exact | KEEP-EXACT (E, B, M) | T-2283, T-2306 |
+| Tuned hipBLASLt table (101 rows, 69 new) | `STRATA_HIPBLASLT_TUNING` = q4 table file (box file until copied) | exact (inside the null) | off | 3K / 10K prefill +31.5% / +30.6%, decode +0.0% (n=3) | text differs 5 of 25, null 5 of 25 (q4dhltq) | KEEP-EXACT (E, B, M) | T-2287, T-2288, T-2315 |
+| nofp8 build | `-DSTRATA_KV_FP8_BUILD=AUTO` (off on gfx11 q4_lite) | exact (inside the null) | ON by default on gfx1100 / 1101 / 1102 q4_lite | short decode +22.4%, edit +27.3%, 3K prefill -0.4% (dev head after c95efebaa); the first confirm +18.8% / +28.7% (n=3) | nofp8 differs in 4 of 25, the stock-again null in 5 of 25 | KEEP-EXACT | T-2280, T-2298, T-2305, T-2316 |
+| HC down projection | `STRATA_PF_HCDOWN=1` | lossy-small | off | 3K / 64K prefill +11.7% / +14.7% (n=3) | text differs 6 of 25 vs null 2 of 25; stack text 7 vs 4 | KEEP-OPTIN (B, M) | T-2284, T-2306, T-2317 |
+| GDN chunked prefill | `STRATA_GDN_CHUNKED=1` | lossy-small | off | 3K / 64K +2.4% / +2.8% alone, +4.9% / +9.1% on top of the stack (n=3) | text differs 5 of 25 vs null 2 | KEEP-OPTIN (M) | T-2284, T-2306, T-2317 |
+| Qwen4 stack (nofp8 + table + 8192 + hcdown [+ gdnchunk]) | the rows above | lossy-small | off | short decode +22.4%, 3K +32.2%, 64K +83.6% (hcdown); +37.1% / +92.7% with gdnchunk (n=3) | stack text differs 7 of 25 vs null 4; task gate tg31b RUNNING | KEEP-OPTIN; task gate SCREEN-PENDING | T-2317 |
+| Dense MMQ | `STRATA_DENSE_MMQ=1` + `-DSTRATA_MMQ=ON` | lossy | off | INERT in nbmmq-q4 (identical to the control, rc 7): the padded GEMM branch runs before the MMQ hook for Q8_0 / Q5_K tensors on gfx11; expected +0 to +3% (ESTIMATE) | n/a | SCREEN-PENDING (nbmmq-q4b: exactq / nopad / dense) | T-2322, T-2323 |
+| Draft length K, min-p, PLE placement | `--spec K`, min-p threshold, PLE mmap / ram | exact placement | defaults | k2 -3.9% / -9.9%, k4 +0.6% / -2.6%; min-p no signal; PLE -1.8% / -0.3% / -1.3% | n/a | DROPPED (defaults stay) | T-2281, T-2282, T-2286 |
+| fastdec0, hcsplit0 | env switches | n/a | off | base mismatch (fastdec0 +2.4 / +0.3 / +1.0) | n/a | NOT-CONFIRMED (unjudged) | T-2285 |
+| pf1024 / pf2048, hcregion, hcq8, placeholder table | various | n/a | off | long64k -56.9% / -33.4%; others flat | n/a | DROPPED | T-2283, T-2284 |
+| q4_lite stack on a 1660 Ti laptop | the shipped defaults | exact | on | about 4-5.5 tok/s decode, 18-25 tok/s prompt (SCREEN, other hardware) | n/a | INFO (MEASURED) | T-2295 |
+
+### 2.3 Inkling-2-Mini
+
+Stock reference (tok/s, nbinkfast-conf2): prefill 4K 1524.4, 32K 1218.3, 64K 1019.8; decode 4K 58.6, 32K 45.6, 64K 36.2. Tiers: Exact = `STRATA_INK_DEC_FUSE=31`; Balanced = + `STRATA_INK_GQA_SHARED=1` (decode focus); Max = FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; the engine REFUSES GQA_SHARED, KV_INT8 and VERIFY_ECAP together with the bundle: use the five sub-switches for the combined arm C). The Inkling task gate tg31c has not run.
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| DEC_FUSE 31 | `STRATA_INK_DEC_FUSE=31` | exact | off | decode +5.0% (4K) / +4.3% (32K) (SCREEN n=2) | bit-exact parity at 3000 / 12000 / 32768 | KEEP-EXACT (E) | T-2245, T-2278 |
+| FAST bundle (five sub-switches) | `STRATA_INK_GFX11_FAST=1` = `STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH}` | lossy-small (NOT bit-exact: correction) | off | prefill +68.7% / +81.9% / +87.4% (4K / 32K / 64K, n=3); decode +1.9% / -0.9% / -0.8%; the bundle is not the sum of its members | KL 0.00235, top-1 96.88%, dNLL -0.0114; smoke text DIFFERS | KEEP-OPTIN (M); task gate tg31c SCREEN-PENDING | T-2118, T-2304, T-2318 |
+| MOE_I8 | `STRATA_HIP_MOE_I8=1` (upstream switch) | lossy (class never parity-tested) | off | prefill +7.0% / +6.1% (4K / 32K, n=3) | KL not measured; smoke DIFFERS | KEEP-OPTIN (M) | T-2276, T-2311 |
+| GQA_SHARED | `STRATA_INK_GQA_SHARED=1` | lossy-small | off | decode +20.2% (32K) / +2.2% (4K) (SCREEN n=1); the profile with DEC_SPLITS=16 +25.3% (n=2) | mean KL 4.4e-4 (SCREEN n=1); HTTP text agreement 48% (4K) / 85% (32K) | KEEP-OPTIN (B); confirm not run | T-2245, T-2246, T-2278 |
+| Q8 trunk | `STRATA_INK_Q8_TRUNK` / `_WO` / `Q8_UNEMBED` (q8qkv, q8trunk arms) | lossy | off | q8qkv decode +5.9% at 32K only; q8trunk +7.3% inside the noise; prefill flat (SCREEN n=2) | n/a | NOT-CONFIRMED (borderline, kept default-off) | T-2304 |
+| Extras: KV_INT8, VERIFY_ECAP, SYNC_H2D, DF2_KV_COST, ROUTE_TRACE (+ tool), LOOKUP / LOOKUP_MAX | `STRATA_INK_KV_INT8`, `STRATA_INK_VERIFY_ECAP`, `STRATA_INK_SYNC_H2D`, `STRATA_INK_DF2_KV_COST`, `STRATA_INK_ROUTE_TRACE`, `STRATA_INK_LOOKUP` | mixed (ECAP / KV_INT8 lossy; LOOKUP E1) | off | not measured | screen block ix1 runs tonight (results file inkx1-verdicts.txt) | SCREEN-PENDING | T-2326 |
+| Prefill chunk size, TOPUP / TOPUP_MOE, cpusplit0, pcie0 / pcie50, gqa-c64, gqa-s32 | various | n/a | off | within +-0.3% except gqa-s32 +0.8 / +1.1% decode | n/a | FLAT / DROPPED | T-2276, T-2277, T-2278 |
+
+### 2.4 Flash-Next IQ2_XS pack (`Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS`, the MAIN `strata` engine at the Flash-Next geometry; NOT Qwen3.6: the STRATA_Q36_* switches do not apply)
+
+Stock reference (tok/s): short 125.7 (n=2, MUDDY), edit 111.1 (n=2, interval unusable), decode 32K 69.6 (n=1), prefill 64K 2296.8 (n=3) (T-2172, T-2207). Quality evidence = token-forcing / task gates (no KL tool exists for any Flash-Next pack). Tiers: Exact = 73-row table + GDN_CHUNKED + the pancake-exact placement options (mixed bases, not run together: provisional); Balanced = + `STRATA_ROUTE_TAIL_SKIP=7`; Max = + `STRATA_ROUTE_TAIL_SKIP=4` (one switch, two values). ECAP and tail skip are never combined.
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| 73-row hipBLASLt table | cfg `hipblaslt_table=on` (ROCm 10.2, key 100500) | exact | table on in presets | prefill 64K +21.5% vs the fallback (n=1 + late base; +30.7% vs the 32-row stock table on v0.2.24) | n/a | KEEP-EXACT (E) | T-2033, T-2154 |
+| GDN chunked prefill | `STRATA_GDN_CHUNKED=1` | exact (gate class A; the register still says LOSSY, KL 0.0025 on an R9700: kept visible) | off | prefill 64K +5.0% (n=3, nulls -0.6% / -0.2%) | token forcing class A -0.027 pt [-0.220, +0.184] | KEEP-EXACT (E) | T-2207, T-2310 |
+| Exact placement trio | `STRATA_ADAPT_PROMPT_TAIL`, `STRATA_ADAPT_KMISS`, `STRATA_ADAPT_SWAPS_AUTO` | exact | off | edit +4.2% +-3.6 (PROMPT_TAIL), +4.1% (KMISS); SWAPS_AUTO none | token forcing +0.069 | KEEP-EXACT (E, no proof on v0.2.27) | T-1746, T-1748 |
+| Tail skip 7 / 4 | `STRATA_ROUTE_TAIL_SKIP=7` / `=4` (+ `STRATA_ROUTE_TAIL_RENORM`) | lossy | off | tail7 edit +11.46%, short +3.86%; tail4 edit +28.55%, short +12.36% (SCREEN, one block) | tail7: TF PASS +0.138 [-0.035, +0.312], history 194 vs 191 PASS; tail4: TF INCONCLUSIVE +0.361 [+0.165, +0.579], task 89/90 PASS -1.1 [-4.4, 0], history 191 vs 191 PASS | KEEP-OPTIN (tail7 B, tail4 M); confirm not run | T-2157, T-2206, T-2231, T-2232 |
+| ECAP (alternative to tail skip) | `STRATA_VERIFY_ECAP` (profile pancake) | lossy | off | edit +44.2% (n=2) on v0.2.27; +92.1 / +39.6% vs v0.2.24 (MUDDY) | history -3.0 INCONCLUSIVE | NOT-CONFIRMED (not in a tier) | T-2007, T-2174 |
+| Dense MMQ | `STRATA_DENSE_MMQ=1` (applied: 111 calls per run) | lossy | off | prefill -1.85% (10K) / -1.97% (32K) (SCREEN n=2, noisy; short decode -14% unresolved) | n/a | FLAT (no +2%; kept default-off, Qwen3.6 only) | T-2322 |
+| L11 raw-buffer loads | `STRATA_HIP_RAW_BUFFER_WEIGHTS=2` (enabled in 3 presets by owner order) | exact (parity 340 / 340 bitwise) | on in 3 presets | 32K decode +1.6% +-5.6% (screen +6.9% n=1) | n/a | NOT-CONFIRMED end to end | T-2253, T-2263, T-2308 |
+| lookup-8 + suffix-6 | `--lookup-max-t 8` + suffix draft 6 | E1 | off | edit +32.7% vs an early base, +6% vs a late base (MUDDY) | n/a | SCREEN-PENDING (confirm not run) | T-2175 |
+| Flag block (kmiss8k, swaps8k, kvhold, gupair, sctab, PA vfrag / kcvt, LEND_PCT, ECAP_MAX_CTX, QSA_SPLIT_GRID, ...) | various | n/a | off | no prefill >= +2%, no trusted decode >= +5% (order effects) | n/a | DROPPED | T-2174 .. T-2185, T-2209, T-2211 |
+
+### 2.5 Flash-Next IQ3_S pack (per-layer mixed, 46.84 GiB experts, 28% on the card; needs >= 62 GB RAM and a 58G cap for the arena profile)
+
+No stock-tree run exists (the v0.2.27 trio T-2150 is MUDDY: short 83.2, edit 78.5, decode 32K 39.9), so every arena number below compares with OUR resident stack (v0.2.24, ROCm 10.0): short 78.3, edit 83.5, decode 32K 52.7, 64K 67.3, prefill 32K 2132, 64K 2380 (T-2036). Tiers: Exact = Balanced = Max = the exact arena + overlap profile `pancake-iq3` (no lossy member qualifies).
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| Exact arena + overlap | profile `pancake-iq3` | exact | off (experimental) | short +46%, edit +80%, decode 32K +65%, 64K +32% (n=1 pair), prefill 64K +31%; COST prefill 32K -9% (vs OUR stack, not stock) | token forcing class A -0.027 [-0.220, +0.157]; task 90/90 vs 90/90; history 204 vs 207 -1.0 PASS | KEEP-EXACT (E, B, M) | T-2036, T-2047, T-2070, T-2071, T-2072 |
+| ECAP profile | `pancake-iq3-ecap`, `STRATA_VERIFY_ECAP` | lossy | off | n/a | history gate -4.7 [-8.7, -0.7] | DROPPED (owner; code stays on dev) | T-2158, T-2242 |
+| Tail skip 4 / 7, COST_GUARD, WBUDGET | `STRATA_ROUTE_TAIL_SKIP`, `STRATA_ADAPT_COST_GUARD`, `STRATA_VERIFY_ECAP_WBUDGET` | lossy / inert | off | tail4 token forcing REJECT; tail7 INCONCLUSIVE x2; cost guard inert in the arena | WBUDGET rejected on IQ3_S token forcing (+0.82 pt, register note only, no ledger row) | DROPPED / NOT-CONFIRMED | T-2073, T-2121, T-2147 |
+| Rc receipt (L11 on) | n/a | n/a | n/a | short -1.6%, edit -2.4% (inside the -3% bound, spreads 6-9%) | n/a | FLAT (MUDDY) | T-2264 |
+
+### 2.6 Flash-Next Q2_0 pack (GSQ-RCO Q2_0, 37.6 GB, the fastest)
+
+Stock reference (positives-v0227 default arm, n=4, T-2171): short 127.2 +-0.4, edit 150.6 +-7.6, decode 64K 90.5 +-6.2; other sessions put the reference about 20% apart (percentages are valid inside one session). No stock-tree run (rc NR_q20 not run, T-2267). Tiers: Exact = defaults + the 73-row table (no gain claimed); Balanced = ECAP cap 1; Max = ECAP cap 0 (one switch; both via the profile `pancake-q20`, NOT written yet: owner O3).
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| 73-row table | cfg `hipblaslt_table=on` | exact | on in the preset | prefill 64K +14.3% over the library heuristic (n=1, NOT vs stock) | n/a | KEEP-EXACT (no gain claimed) | T-2125, T-2127 |
+| ECAP1 | `STRATA_VERIFY_ECAP=1` | lossy | off | edit +13.7% +-1.7 (n=4); short / 64K flat | task 87/90 vs 87 PASS; history 188 vs 191 -1.0 PASS; TF class B small +0.182 PASS | KEEP-OPTIN (B); profile pending O3 | T-2171, T-2189, T-2190, T-2196 |
+| ECAP cap 0 + MIN_ROWS 5 | `STRATA_VERIFY_ECAP=0` | lossy | off | edit +27.6% +-1.4 (n=4), +19.0% +-5.2 (n=3) | task 88/90 vs 87; history 190 vs 191; TF class A -0.032 [-0.159, +0.100] | KEEP-OPTIN (M); profile pending O3 | T-2171, T-2197 |
+| Q2_0-built expert profile | spec 1922 | n/a | off | edit +4.3% (late base +3.8%) | n/a | NOT-CONFIRMED (one owner-ordered confirm not run) | T-2199 |
+| ECAP x wide lookup windows | `STRATA_VERIFY_ECAP` + `--lookup-max-t 8 / 12` | lossy | off | edit -0.4% / -2.8% | n/a | DROPPED | T-2198 |
+
+### 2.7 Other engines and cross-engine items
+
+| item | switch / file | class | default | best case (n, interval) | quality evidence | verdict | ledger |
+|---|---|---|---|---|---|---|---|
+| Ornith PF_GROUPED, REQUANT_DOWN + FA | `STRATA_Q36_PF_GROUPED`, `STRATA_Q36_REQUANT_DOWN` | lossy-small (reclassified from E0) | off | prefill x13.98 / x18.84 at 16K, decode after the read x0.919 / x0.881 | KL 0.008232 / 0.005778; top-1 96.9% | KEEP-OPTIN by OWNER OVERRIDE (the rule says DROP on -3%); 100-task gate before any default-on | T-2269, T-2273 |
+| Driver (early-abort driver) | testv2 `abtest_ft` driver | n/a | off | edit +43.8% (ftval4) / INCONCLUSIVE-REGIME (ftval5) | n/a | NOT-CONFIRMED (not adopted, owner's call) | T-2270, T-2294 |
+| GPU power profile COMPUTE | `STRATA_GPU_POWER_PROFILE` | n/a | off | +0.9 .. +2.5% (ABBA 2, inside the noise) | n/a | FLAT / DROPPED (code stays on dev) | T-2186, T-2201 |
+| Release candidate no-regression (default paths) | release/v0227-rc1 4cf97b940 | exact | n/a | rcnr-q36 within -1.8% .. +2.6%; rcnr-orn2 +0.4% / -0.2%; IQ2_XS short +1.9% / edit +9.2%; IQ3_S MUDDY | rchost2 433 tests, 3 stock-known failures | ACCEPTED by the owner | T-2262 .. T-2267 |
+
+## 3. MAIN DELIVERY
+
+Owner order (2026-12-08, box clock 2026-12-07 about 23:15): the code on `main` by 09:00 EET 2026-12-08. This supersedes the earlier click 'positives-v0227 + docs on dev only, main untouched'. The standing rules do not change: main = positives only (EQUAL trees), backup tags first, normal push, NEVER force, no hook skipped, delete nothing, main is pushed only after the positives candidate is VERIFIED on the box (build + ctest) per the main push procedure, and nothing is pushed if a head moved unexpectedly or any check fails (HOLD and report).
+
+**The candidate.** Local branch `rel41-local` (worktree repos\rel41; NOT pushed; its builder takes the docs from `origin/dev-v0227` at about 07:30): `ip31-local` a944907d6 (= rc 3c6ccfbc5 + dense MMQ restore and glue, the CMake `-DSTRATA_MMQ=ON` option, the guards, W11, q4_lite nofp8, the Inkling series, register notes) + the tier work (install-tiers data file, module, wiring, wizard, tune-ups, chooser generator) + the README redo and generated chooser + the licence / provenance checks + the Qwen4 table copy step (the 101-row file exists only on the box). It ships a thin bundle and `release_push.sh` (not executed until the release step).
+
+**STRICT SCOPE RULE (owner, binding).** Only items that PASSED AT LEAST A SCREENING TEST and are not measured negatives. INCLUDED: the FAST bundle + its five sub-switches (n=3), GQA_SHARED (screen), DEC_FUSE / DEC_SPLITS, MOE_I8 (n=3), the Qwen4 table (copy step), dense MMQ, W11, the FA stack, FA_FAST, hcdown, gdnchunk, ctx82k (a profile), the tiers, the tuning tables that passed, all documents. EXCLUDED: the Qwen3.6 re-tuned table, Qwen4 min-p / PLE / K != 3, Inkling chunk / cpusplit0 / pcie / TOPUP_MOE, the expert-MMQ pieces, L11 additions (L11 stays enabled in the three presets exactly as the rc has it), hrows256 / rq as members. The Inkling extras that had no screen (KV_INT8, VERIFY_ECAP, SYNC_H2D, DF2_KV_COST, ROUTE_TRACE, LOOKUP / LOOKUP_MAX) are SCREENED tonight (owner correction 'screen those, don't drop'); each is its own revertable commit in the candidate and the screen verdict decides: PASS or FLAT keep as registered default-off, NEGATIVE or BROKEN revert (the candidate's `apply_screen_verdicts.sh` reverts exactly those commits, re-runs the fast host checks and regenerates the manifest verdict column; the new guard test reads the same list). The Q8 trunk (borderline, T-2304) stays default-off and only in as a dependency of a verified item. Statements about switches that are NOT in the delivered tree are marked 'dev line only' in the docs.
+
+**Verification list (all on the box, ROCm 10.2; ESTIMATES for time):**
+1. Builds of the candidate head: HIP gfx1100 default, HIP + `-DSTRATA_MMQ=ON`, q4_lite (nofp8 default), strata-inkling; the head sha is checked against the candidate sha before any stage uses the build; the compile failure-set comparison against the unmodified rc is the PC-side proof (ROCm 6.2 cannot compile gemm.cu, q36_engine.cu, moe_fused_iq*, ink_hip_backend in either tree: the ROCm 10.2 build is the proof, T-2326).
+2. ctest: the main procedure's list; the accepted baseline is the rchost2 set (433 tests, 3 stock-known failures: native_grouped_parity, ple_parity, hip_prefill_gr_write_norm_parity; T-2262); any other failure blocks.
+3. All-in cards on the candidate build (T-2327): Qwen3.6 (arms base / allin / allin-ctx82k; speed n=3 + KL vs the owner's 0.0025 limit), Qwen4 (base / exact / allin; text vs a null), then IQ2_XS and Inkling (after the release decision if time runs out: they are the lowest value).
+4. Exact-tier no-regression screens: the exact members of every tier within the run-to-run null on the default paths (the rcsm / rcnr style cards).
+5. Guards: check_no_mmq, check_no_ggml, settings_register --check, doc_check, check_links --anchors, gen_tier_page --check, the new data-driven guard test (lossy switches default OFF + evidence + ledger id; tier members registered with evidence; excluded names never in a tier).
+6. Results go into the ledger (T-2331 onward), the manifest below, section 0 and section 2 by the final docs pass BEFORE the release step.
+
+**Release step (about 07:30-08:15, only if everything above passed; run from the candidate's `release_push.sh`; every command is a normal push after `git fetch origin`):**
+1. Record heads and trees of origin `main` b92b3cc6d, `positives-v0227` 38228fb10, `positives` 2f64dca91 and `dev-v0227`; if any moved unexpectedly, push nothing and report.
+2. BACKUP TAGS first, pushed: `backup/main-pre-v0227-20261208` -> the old main head, and `backup/positives-v0227-pre-20261208` -> the old positives-v0227 head (the only tags created; reported to the owner).
+3. `positives-v0227` by FAST-FORWARD to the candidate head.
+4. `main` by a SAME-TREE commit: `git commit-tree <candidate tree> -p origin/main -m '...'` with the two trailers, then a normal fast-forward push of that commit.
+5. Tree equality check with a FRESH fetch: `git rev-parse origin/main^{tree} origin/positives-v0227^{tree}` must be equal and equal to the candidate's tree; report both shas and the equality. The old `positives` branch (v0.2.24 line) is NOT touched by this plan (OPEN question for the owner: move it to the same tree or leave it as the archive of the old line).
+6. dev-v0227 keeps everything (269 dev-only switches); nothing is deleted.
+
+### MAIN DELIVERY MANIFEST 0.2.27
+
+**Delivery status: `main` is NOT YET DELIVERED** (origin/main `b92b3cc6d` and positives-v0227 `38228fb10` are unchanged until the release step). The candidate is local `rel41-local` (head before this docs commit: `46af5d623`; the head after it is printed by `release_push.sh` and reported by the builder). Single source of this table: `terminal/data/main-manifest.json`; the table is rendered from it by `python tools/pancake/apply_screen_verdicts.py --render`, the guard test `terminal/tests/terminal/test_main_manifest.py` (ctest `main_manifest_test`) fails when a lossy registered switch is not default OFF with evidence and a ledger id, when a tier member is unregistered or has no ledger reference, when an excluded name is in a tier, and (with `STRATA_MANIFEST_FINAL=1`) while any item is SCREEN-PENDING. Defaults that change: the Qwen4 nofp8 build default on gfx1100/1101/1102 q4_lite (exact within noise, owner-approved) and nothing else. Entangled code: the Inkling extras KV_INT8, VERIFY_ECAP, DF2_KV_COST, SYNC_H2D, ROUTE_TRACE sit in one commit (05d86247a) with the FAST bundle; the Q8 trunk is the base of the five FAST sub-switches; LOOKUP (2209a8498) is a clean commit. The drop mechanism is `tools/pancake/apply_screen_verdicts.sh VERDICT_FILE`. Dev-only switches (269) are not in main.
+
+<!-- MANIFEST:BEGIN (generated by tools/pancake/apply_screen_verdicts.py --render from terminal/data/main-manifest.json) -->
+
+| item | switch / file | class | default | screening evidence (ledger) | verdict | screen verdict (box) | in main | reason |
+|---|---|---|---|---|---|---|---|---|
+| Install tiers: data file, resolver, conflict validator, wizard, setup --install-tier / --tune, tests | --install-tier, --tune, STRATA_INSTALL_TIER, STRATA_TIER_BUILD_OPTS | exact (default tier) | exact (no block written on an unmeasured GPU) | T-2302 T-2326 | PASS | - | yes | host tests test_install_tiers.py (38) and ctest install_tiers_test; members carry their own evidence |
+| Qwen4 tuned hipBLASLt table (101 rows) | STRATA_HIPBLASLT_TUNING (tier file member) | exact | off unless the tier is chosen; file skipped when absent | T-2288 T-2315 | PASS | - | yes (file copied from the box before the push) | q4dhlt +31.5% / +30.6% prefill, text within the null (5 vs 5 of 25); sha256 5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59 |
+| Qwen4 nofp8 build default on gfx1100/1101/1102 q4_lite (KV fp8 code not compiled) | -DSTRATA_KV_FP8_BUILD=AUTO/ON/OFF | exact within noise | DEFAULT CHANGE: AUTO = not compiled on gfx11 q4_lite | T-2305 T-2316 | PASS | - | yes | short +22.4%, edit +27.3% on the dev head after c95efebaa; owner-approved |
+| Qwen4 --prefill 8192 (tier member only, not a global default) | --prefill 8192 | exact | tier exact only | T-2306 | PASS | - | yes (tier member) | +39.0% +-1.0% at 64K, exact |
+| IQ2_XS GDN_CHUNKED gate | STRATA_GDN_CHUNKED | class A / LOSSY-SMALL per register | as the rc | T-2310 | PASS | - | yes (already in the rc) | gate PASS class A |
+| Qwen3.6 FA_FAST | STRATA_Q36_FA_FAST | exact | off | T-2314 | PASS | - | yes (already in the rc) | +1.8% / +3.0%, exact against the plain flash kernel; Balanced + Max tier member |
+| Qwen3.6 FA stack (ATT_GROUPED, FA, FA_HEAVY_FIRST) | STRATA_Q36_ATT_GROUPED, STRATA_Q36_FA, STRATA_Q36_FA_HEAVY_FIRST | LOSSY-SMALL | off | T-2268 T-2321 | PASS-OPTIN | - | yes (already in the rc) | +25.3% / +60.8% prefill, KL 0.0022 |
+| Dense MMQ (restored llama.cpp ggml-cuda MMQ kernels, HIP only) | -DSTRATA_MMQ=ON, STRATA_DENSE_MMQ | LOSSY | off (build option OFF and switch off) | T-2312 T-2313 T-2321 | PASS-OPTIN | - | yes | +31.6% / +17.7% prefill, KL 0.0029; FA + dense +78.1% / +111.0%, task gate PASS; Max tier member needs the build option |
+| Qwen3.6 fused int8 WMMA prompt experts W11 | STRATA_Q36_FUSED_W11 | LOSSY-SMALL | off | T-2290 T-2307 | PASS-OPTIN | - | yes | +7.3% / +4.4% prefill, KL 0.0018 |
+| Qwen4 hcdown and gdnchunk | STRATA_PF_HCDOWN, STRATA_GDN_CHUNKED | LOSSY-SMALL | off (gdnchunk per the rc preset) | T-2306 T-2317 | PASS-OPTIN | - | yes (already in the rc) | hcdown +11.7% / +14.7%, gdnchunk +2.4% / +2.8% |
+| Inkling FAST bundle + five sub-switches | STRATA_INK_GFX11_FAST, STRATA_INK_FAST_CHUNK, STRATA_INK_FAST_ATTN_SWA, STRATA_INK_FAST_ATTN_GLOBAL, STRATA_INK_FAST_LOOPCTRL, STRATA_INK_FAST_FLUSH | LOSSY-SMALL | off | T-2118 T-2318 | PASS-OPTIN | - | yes | prefill +68.7 / +81.9 / +87.4% n=3, KL 0.00235 |
+| Inkling GQA_SHARED, DEC_FUSE bits 1-16 (=31), DEC_SPLITS | STRATA_INK_GQA_SHARED, STRATA_INK_DEC_FUSE, STRATA_INK_DEC_SPLITS | NEAR / E0 | off | T-2278 T-2245 T-2117 | PASS-OPTIN | - | yes (already in the rc) | GQA_SHARED +20.2% decode at 32K (screen n=1); DEC_FUSE=31 +5.0% / +4.3% exact |
+| Inkling MOE_I8 | STRATA_HIP_MOE_I8 | LOSSY-SMALL | off | T-2276 T-2311 | PASS-OPTIN | - | yes (already in the rc) | +7.0% / +6.1% prefill n=3 |
+| Inkling Q8 trunk / _WO / Q8_UNEMBED | STRATA_INK_Q8_TRUNK, STRATA_INK_Q8_TRUNK_WO, STRATA_INK_Q8_UNEMBED | LOSSY | off | T-2304 T-2166 | FLAT-KEPT-AS-OPTIN | - | yes (default-off, labelled screened: borderline) | q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304); kept because the FAST sub-switch code is built on top of it (not separable) |
+| Inkling KV_INT8 | STRATA_INK_KV_INT8 | LOSSY | off | T-2119 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE |
+| Inkling VERIFY_ECAP | STRATA_INK_VERIFY_ECAP | LOSSY | off | T-2119 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT |
+| Inkling DF2_KV_COST | STRATA_INK_DF2_KV_COST | exact (window cost model) | off | T-2119 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE |
+| Inkling SYNC_H2D | STRATA_INK_SYNC_H2D | exact (correctness hedge) | off | T-2118 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2118 had the arm; no gain recorded in the ledger row |
+| Inkling ROUTE_TRACE (+ tools/pancake/ink_route_trace.py) | STRATA_INK_ROUTE_TRACE | exact (instrument) | off | T-2117 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2117 trace arm about -1% (instrument cost); not a speed switch |
+| Inkling prompt LOOKUP / LOOKUP_MAX (+ specs 1940-1943, box_queue ikh27, ink_lookup_sim.py) | STRATA_INK_LOOKUP, STRATA_INK_LOOKUP_MAX | E1 (speculative, verified) | off | T-2228 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | coded and host-tested (T-2228); no box screen yet |
+| rc lossy verify and requant switches (unchanged by this delivery) | STRATA_VERIFY_ECAP, STRATA_VERIFY_ECAP_MIN_ROWS, STRATA_VERIFY_DEFER_CPU, STRATA_VERIFY_DEFER_CPU_BELOW, STRATA_VERIFY_DEFER_CPU_FOLD, STRATA_VERIFY_DEFER_CPU_TOP | LOSSY / LOSSY-SMALL (as the register says) | as the rc (off, or in the rc presets as before) | T-222 T-223 T-269 T-270 T-271 | PASS-OPTIN | - | yes (already in the rc) | in the v0.2.27 rc as before; screened and confirmed in the 0.2.2x programs |
+| rc Qwen3.6 lossy opt-ins (unchanged) | STRATA_Q36_PF_GROUPED, STRATA_Q36_REQUANT_DOWN | LOSSY / LOSSY-SMALL (as the register says) | as the rc (off, or in the rc presets as before) | T-2269 T-1713 | PASS-OPTIN | - | yes (already in the rc) | in the rc as before |
+| Qwen3.6 re-tuned hipBLASLt table (q36fd) | gfx1100-hipblaslt-100500-q36fd | exact | - | T-2319 | NEGATIVE | - | no | no gain (T-2319): never shipped |
+| Qwen4 min-p / PLE variants / K != 3 | (none shipped) | - | - | T-2286 | NEGATIVE | - | no | measured negatives / flat: not carried, not in any tier |
+| Inkling chunk size / cpusplit0 / pcie / TOPUP_MOE | STRATA_INK_TOPUP_MOE, STRATA_INK_TOPUP_MAXB, STRATA_PCIE_OFF | - | off | T-2276 T-2277 T-2278 | NEGATIVE | - | no (switches exist in rc code as research; excluded from every tier) | topup -0.0%: DROP; others flat |
+| Expert MMQ pieces | STRATA_HY4_FLASH_MOE_MMQ | - | - | T-2221 T-2291 T-2297 | NEGATIVE | - | no | not carried |
+| L11 additions beyond the rc | (rc keeps L11 in 3 presets by the earlier owner order) | - | - | T-2308 | NEGATIVE | - | no (nothing added) | +1.6% +-5.6% end to end: NOT CONFIRMED; no new L11 code or preset |
+| hrows256 and rq as tier members | STRATA_RDNA_Q6K, hrows256 | - | off | T-2209 T-2299 | NEGATIVE | - | no (not tier members) | not confirmed (T-2309) |
+| Dev-only switches (269 registered on dev-v0227 that are not in this tree) | 269 names | - | - | T-2326 | NEGATIVE | - | no | no screening evidence: not in main |
+
+<!-- MANIFEST:END -->
+
+## 4. QUEUE
+
+Box queue read at box clock 2026-12-07 about 23:25 (waiter v4 alive; the waiter picks the next stage BY NAME: it re-reads stages.txt from the top and takes the first line without a `state/NAME.done` or `.failed` marker, so pending lines can be reordered safely with `reord1.py`). stages.txt about 711 lines after the all-in installs; markers about done 613 / failed 76 at the last full read. ESTIMATES for every duration.
+
+**Done since the AFTERNOON block (verdicts in section 2, rows T-2303 .. T-2330):** nbinkfix-rec, q4dmkopt, nbinkfast-screen2 / conf2 / kl2 / sm2, nbinkq8-screen2, q4dfp8par, nbq4c1, mqs1952w11 + pf27cmpw3, nbkn-e2e + nbkn-rb2c, nbs1-q36res3, nbgdnqg-iq2, nbinkm8c2, the dense MMQ build + confirm + pf27cmpd3, nbfdkl + nbfdkl2, nbfafast3 + nbfafast4, q4dhltq, the nofp8 dev chain (nbmake-q4l-102b / q4dfp8c / nbmake-q4l-102c), nbq4s1 + nbq4t1 + nbq4g1, nbq36tune / nbq36tab / nbq36tabt, nbdense-dec, tg31a (PASS), nbmmq-iq2 (no gain), nbmake-q4lmmq-102 (builds), nbmmq-q4 (INERT, rc 7).
+
+**RUNNING:** tg31b (Qwen4 task gate: ref#a / stack / stackgdn / ref#b; since 22:49:38 box clock; ends about 00:40).
+
+**PENDING in order (after the 2026-12-08 reorder by `reord1.py`; backup stages.txt.bak-reord1; undo `python3 $D/reord1/reord1.py --undo`, only between stages):**
+1. nbmemfix-mq4b, nbmmq-q4b (Qwen4 dense MMQ screen with the PF_PAD=0 control: arms exactq / nopad / dense, n=2, ESTIMATE 27-30 min; proof needs 'dense MMQ on' + 'LOSSY' + census n > 0, else rc 7).
+2. Builds: nbmake-ip31m-102 (HIP + `-DSTRATA_MMQ=ON`), nbmake-ip31-q4l-102, nbink-ip31-102 (bin/ink-ip31m-102.bin); the box agent retargets these at the delivery candidate head (rel41) once its sha is known.
+3. Inkling extras screen block ix1 (BEING INSTALLED `--after nbink-ip31-102`, before nbai-q36): nbink-unpark7, nbmemfix-ixs, nbinkx-screen (single-switch arms vs stock for KV_INT8 / SYNC_H2D / LOOKUP; the http / drafter phase for VERIFY_ECAP / DF2_KV_COST; ROUTE_TRACE is a tool check), nbmemfix-ixq, nbinkx-quality (smoke + KL where possible), nbink-park7; target <= 45 min; verdict file results/inkx1-verdicts.txt (box file) with lines `<NAME> <PASS|FLAT|NEGATIVE|TOOL-OK|BROKEN|UNSCREENED> <numbers>`.
+4. All-in cards: nbmemfix-ai-q36, nbai-q36, nbmemfix-ai-q36kl, nbai-q36-kl (Qwen3.6: base / allin / allin-ctx82k, short / long32k / long64k / longdec32k n=3; KL step def / allin / defb null); nbmemfix-ai-q4, nbai-q4, nbmemfix-ai-q4t, nbai-q4-txt (Qwen4: base / exact / allin, short / long3k / long64k n=3; text base / exact / allin / baseb null; this is also the missing exact-stack arm).
+5. nbmemfix-ai-iq2, nbai-iq2 (IQ2_XS: base / exact / allin-ecap / allin-tail; ECAP and tail skip never together), then the Inkling all-in window: nbink-unpark6, nbmemfix-ai-ink, nbai-ink (arms S / A = bundle + DEC_FUSE=31 / C = five FAST sub-switches + GQA_SHARED + DEC_SPLITS=16 + DEC_FUSE=31 + MOE_I8; lengths 4096 / 32768 / 65536, n=3), nbai-ink-kl, nbai-ink-sm, nbink-park6.
+6. LAST: tg31c-unpark, nbmemfix-tg31c, tg31c (Inkling task gate: ref#a / fast-moe8 / gqa / ref#b, ESTIMATE about 3.5 h), tg31c-park.
+
+**Timeline consequence (ESTIMATE):** the ix1 block adds about 45 min before the Qwen3.6 / Qwen4 verification chain; to protect the 09:00 deadline the lower-value stages (nbai-iq2, the Inkling all-in window, tg31c) may move AFTER the release step when the box agent retargets the chain at the candidate. nbink-unpark6 / 7 refuse (rc 3) if the Q2_0 shard 00001-of-00002.gguf is a real file on the nvme or if free space after the copy is below 25 GiB; if an unpark fails every Inkling stage is affected (they are last, they can be dropped). Disk about 58 GB free (floor 25 GB). NOT run and not queued: nbq4x1 (the Qwen4 exact stack as its own arm; it exists inside nbai-q4), a round 2 of the all-in (one switch at a time with a null; only after round 1), the Qwen3.6 exact all-in arm (exact == base).
+
+## 5. HOW TO USE THE BOX (runbook)
+
+The box runbook of 2026-12-07 follows verbatim below this introduction (heading 'HOW TO USE THE BOX (runbook, 2026-12-07)', sections 0-13, demoted one level). Read it with these updates: its section 5 'THE CURRENT QUEUE' is a snapshot of 15:33 on 12-07 (the current queue is section 4 of this file); its section 9 'THE RELEASE PROCEDURE' is superseded by section 3 of this file (the backup tags are now `backup/main-pre-v0227-20261208` and `backup/positives-v0227-pre-20261208`, not the `archive/...` names, and the candidate is `rel41-local`, not `release/v0227-rc1`); its section 10 branch map is superseded by section 0. Conventions: `H=dan@192.168.100.82`, `D=/home/dan/clone-of-d/pancake-box/leads-test`; the box clock is EET (the state-log headers of 12-08 ran 3-4 h ahead, section 6); read times from `run.log`. During a measured stage the box is touched with ls / cat / tail / scp only.
+
+### Runbook lessons of 2026-12-07 / 08 (merged here from the AGENTS.md bullets (a)-(h), ledger T-2324, and the state notes of the night)
+
+- (a) INSTALLER AND HELPER FILES go OUTSIDE every directory a stage names: `rd_patch` scans EVERY file of a named dir and follows `$D/...` strings up to 8 levels (limit 600 files / 40 MB); keep `qinstall --lines` files in a separate installer dir (the `pfw2_lines.txt` incident: 1-second voids).
+- (b) NO `pgrep -f` of a path that `rd_run` passes as `--expect` or INK_BIN: the watcher's own command line matches. Use an anchored pattern on argv0 plus `pgrep -x strata`.
+- (c) NO text `$D/hl` (or `$D/<big dir>`) in a comment, header or note of an `rd_run` stage dir.
+- (d) SPECS WITH BOX PATHS are generated ON THE BOX (`tp.py prepare`, `mmq_spec.py`), never in Git Bash on the PC (MSYS rewrites `/home/...` to `C:/Program Files/Git/...`); on the PC use `MSYS_NO_PATHCONV=1`; the stages refuse an exe value with 'Program Files' or a colon.
+- (e) The slow-start REGIME FLOOR must match the FIRST long case of the stage (nbmmq-iq2: floor 1200 against a normal of about 1080 caused a redo start); the Qwen4 stages need `--regime-load-min 0.1`.
+- (f) `qinstall --after NAME` inserts behind a named line without touching a running stage; the backup `stages.txt.bak-TAG` is written first, so an installer must not write that name itself.
+- (g) THE WAITER PICKS STAGES BY NAME: `pick()` re-reads stages.txt from the top and takes the first line without a `state/NAME.done|.failed` marker (no line index, atomic `os.replace`), so PENDING lines can be reordered safely with `$D/reord1/reord1.py` (`--dry-run` / `--apply` / `--undo`; lock; multiset and prefix checks; the stage preflight of old vs new must be identical). Never touch the running line or its marker.
+- (h) INKLING UNPARK / PARK: Inkling stages run between an unpark and a park (`ink_cmb_unpark.sh`, `dm_ikpark.sh`, idempotent); the unpark refuses (rc 3) if the Q2_0 shard 00001-of-00002.gguf is a real file on the nvme or if free space after the copy is below 25 GiB; an unpark does not need the previous park to have run. A failed unpark voids every Inkling stage behind it, so keep the Inkling stages last.
+- (i) EVERY TEXT COMPARISON NEEDS A NULL (the same arm again): the Qwen4 stock build differs from itself in 4-5 of 25 requests, the Qwen3.6 default arm in 0 of 26. A proof 'INERT' (rc 7) is not 'no gain' (nbmmq-q4, T-2323).
+- (j) A PROOF REGEX is taken from a REAL log line of the same build (nbfafast3 was void by a regex that no build prints).
+- (k) A stage that FAILED in about 1 s is a process row (rd_patch refusal, missing file, regex), not a result (T-2324); read `results/<stage>.rc` and the first log lines before queueing a repeat, and requeue under a NEW name.
+- (l) No gate word in a box shell (runbook section 3); files written to the box are LF only; the waiter is v4; LEADS_PAUSE interrupts the running stage and is not used.
+
+### HOW TO USE THE BOX (runbook, 2026-12-07)
 
 Written when the owner stopped the working session (order 2026-12-07: 'prepare to stop, document everything I need to use the box'). The box queue keeps running UNATTENDED for about 19 h (ESTIMATE, section 5): no agent checks it, results pile up in `results/`, and everything below can be done without the conversation. Sources: state log up to 2026-12-07 12:30 (box clock about 15:35), AGENTS.md 'Box operations', the box files read-only (stage list, run.log, state markers, scripts) at 15:33 and again at the end of this pass. Numbers of results are in TEST_LEDGER.md (T-2245 .. T-2260 for this window); every time below marked ESTIMATE is a prediction. The older runbooks ('HOW TO CONTINUE' in the STATUS blocks of 2026-12-05, 12-06, 12-07 and '2026-12-01 state of play') still hold; this section is the current one and says so where it differs.
 
 Conventions used in every command: `H=dan@192.168.100.82` and `D=/home/dan/clone-of-d/pancake-box/leads-test` (the work dir, also `/mnt/pancake/leads-test`). The box clock is NOT the date of the state log: the box says 2026-12-06 (Sunday) at the time of writing, the session log dates the same events 12-07. Always read times from `run.log` (box clock).
 
-### 0. Five commands that tell you everything (read-only; copy-paste)
+#### 0. Five commands that tell you everything (read-only; copy-paste)
 
 ```
 H=dan@192.168.100.82; D=/home/dan/clone-of-d/pancake-box/leads-test
@@ -17,7 +277,7 @@ ssh $H "tail -30 $D/out/NAME.log"                         # the log of one stage
 ```
 If the waiter line is missing, read section 2 before doing anything. If the last run.log line is `ALL_STAGES_DONE (waiting for new stages)` the queue is finished.
 
-### 1. ACCESS, PATHS, HARDWARE
+#### 1. ACCESS, PATHS, HARDWARE
 
 - Login: `ssh dan@192.168.100.82` (Ubuntu Linux). Hardware: Ryzen 9 5950X, RX 7900 XT (gfx1100) at PCIe 4.0 x16, 62 GB RAM (MemTotal 63.65 GB), model data on the NVMe `nvme0n1p5` (NTFS3) mounted at `/home/dan/clone-of-d` (`/mnt/pancake` is a symlink to `/home/dan/clone-of-d/pancake-box`); archive HDD `/dev/sda1` at `/mnt/hdd1`; the ext4 root is small (about 15 GB free at 15:33): builds, models and results live on the NVMe. Label benchmarks by PCIe generation (Gen4 since 2026-11-26).
 - Inside `$D`: `stages.txt` (the queue; format section 2), `stages.held.txt` (held lines, never deleted, full line + a `# held ...` reason line above it), `state/` (markers), `run.log` (waiter events), `run.out` (waiter stdout), `out/<stage>.log` (stage stdout/stderr), `results/` (verdict files, jsonl, summaries, per-stage dirs; 1791 entries) and `results/nb/` (rc files, proof files, host test logs), `hl/` (helpers: queue tools, `memfix.sh`, `ft/` memory policy + baseline code, `stages.lock` = the edit lock while it exists), `pf/` (qinstall, preflight), `rc/` (release-candidate stage scripts), `rocm10/` (the ROCm 10.0 removal scripts), `nb102/ nb102x/ nb102m/` (stage runners / the ROCm 10.2 shim; `rd_run.sh`, `rd_patch*.py`), `bin/`, `build-*/` (section 8), the git worktrees `dev27wt pf27wt kn27wt mq27wt rc27wt pos27wt ...`, `wt/` (the git repo used for bundles). COPIES OF THE BOX SCRIPTS (stage dirs, helpers, the rc scripts, qinstall, specs) are in this repo under tools/pancake/box_queue/ (copied from the box 2026-12-07, one folder per box dir: rc, pf, hl, ft, ftval4, pf27cmp, rocm10, nb102 ...): read a script there on the PC instead of `cat` over ssh; the box files stay the live ones.
@@ -27,7 +287,7 @@ If the waiter line is missing, read section 2 before doing anything. If the last
 - Hands-off while a measured stage runs (owner 2026-12-07 10:40): only `ls`, `cat`, `tail`, `scp` on the box. Python, dry-runs, lint, builds and `ps` loops beside a measured stage are for idle gaps (between stages, caught by a gap-catcher; the pause file is NOT a between-stages tool: it kills the running stage, section 2) or for the PC. `pancake.service` is never stopped while it serves.
 - PC side = code and docs only (worktrees under `C:\Users\iancu\repos\`); the GPU runs only on this box. No new repositories or scratch clones; one worktree per agent.
 
-### 2. THE WAITER (leads-run.v4.sh)
+#### 2. THE WAITER (leads-run.v4.sh)
 
 - The live waiter is `leads-run.v4.sh` (the older check prompts said v3: v3 is NOT running; `ps` showed `sh ./leads-run.v4.sh`, pid 2273084, alive 1 day 3 h at 15:33). v4 started 2026-12-05 12:05. It reads `stages.txt` top to bottom and runs the FIRST line whose `state/<name>.done` and `.failed` markers do not exist. One stage at a time; nothing runs beside a measured job; between stages it waits for a quiet box (`QUIET_S` 5 s x the stage's quiet field) and re-reads the line right before START (an edited line is the one that runs).
 - Line format: `name|quiet_min|command` (`#` lines and blank lines are ignored). quiet_min: 0 none, 1 = 5 s, 2..9 = 10 s, 10 or more = 20 s idle-only stages, or `Ns`. The command runs as `nice -n 10 ionice -c2 -n7 sh -c "<command>"` in its own process group, stdout/stderr to `out/<name>.log`. END rc=0 writes `state/<name>.done`; any other rc writes `state/<name>.failed` and the waiter GOES ON to the next stage (a failed marker is not a stop).
@@ -44,12 +304,12 @@ ssh -n $H "cd $D && setsid -f nohup sh ./leads-run.v4.sh >> run.out 2>&1 < /dev/
 - If the queue is empty the waiter prints `ALL_STAGES_DONE (waiting for new stages)` every 2 minutes and picks up new lines by itself.
 - PAUSE PRESENT? `ssh $H "ls $D/LEADS_PAUSE"` and `tail -3 run.log` (`hb PAUSED` every minute = the waiter is waiting for the file to go). At 15:52 box clock a pause file existed (created 15:46:41 by the coordinator session for a gap operation, not by this runbook pass; it killed rchost2, which retries from its start). Whoever pauses must remove the file; if you did not and nobody is working on the box: `ssh $H "rm $D/LEADS_PAUSE"`. UPDATE 2026-12-07 01:56 EET: the pause file was removed when the waiter was restarted after the reboot (section 'NTFS dirty volume' below); rchost2 started again from its start at 01:57:17.
 
-### 3. THE GATE-WORD RULE (why a normal-looking command kills a stage)
+#### 3. THE GATE-WORD RULE (why a normal-looking command kills a stage)
 
 - The waiter's busy pattern is a `pgrep -f` over every command line on the box. It is exactly this (copied from the v4 file): `[s]trata --serve|[s]trata-|[f]orce_check|[q]uality_gate|[a]btest|[b]ench-|[c]test|[r]eplay_turns|[t]ask_gate|[c]make --build|[n]inja|[c]lang\+\+|[c]c1plus|[s]erve/server.py|[n]ight_queue|[r]un-queue-us|[w]in-chain|[v]alu_rate|[w]mma_rate|[r]etained_replay|[r]ocprofv3|[h]ipflags-build|[k]res-t9|[c]hain[0-9a-zA-Z]*\.sh|[a]fter-gate|[s]moke\.py|[w]ait_free|[g]ate-attrib|[g]o-when-free|[b]uild\.sh|[e]xl3_kld_check|[e]xl3-run`. The practical list for you: the lowercase project name (the engine binary and the build directories' `strata` file), abtest, ctest, ninja, cmake, clang, `bench-`, quality_gate, task_gate, server.py, force_check, replay_turns, build.sh, smoke.py. A match older than 20 s that is not a child of the waiter and not under `$D` kills the running stage (and the stage is not marked: it is retried).
 - RULES: (1) never put those words in any ssh or scp command line, in a grep/find pattern, in a file name you `ls` or `cat` through ssh (reading `build-pos27-102/` is fine, naming the binary inside is not), or in the command of a stage line; (2) when you need such a word, put it INSIDE a script FILE (written on the PC, LF line endings, copied with scp, run as `ssh $H "sh $D/hl/name.sh"`) - the file's content is not a command line; (3) bracket trick for your own process greps (`'[l]eads-run'`) so grep does not match itself; (4) never `pkill -f` (it also matches your own ssh shell): find the exact pid with `ps` inside a script file and `kill <pid>`; (5) LF line endings in every box script (a CR breaks `sh`); edit scripts by tmp file + `mv`, never in place while a stage can read them; (6) never edit a script that a running stage is executing; deploy a versioned copy and point a NEW stage line at it; (7) tar syncs must reset mtimes (`tar xmf`) or the build keeps stale objects.
 
-### 4. HOW TO READ RESULTS (the verdict is in files, not in the stage rc and not in a legend)
+#### 4. HOW TO READ RESULTS (the verdict is in files, not in the stage rc and not in a legend)
 
 - Regime: judge only FAST-regime rows. Cold 32K prefill >= 1780-2000 tok/s on the IQ2_XS stack = fast; pack load rate < 0.8 GiB/s in the engine log (`loaded X GiB at Y GiB/s`) = slow start. An arm or side with < 2 fast starts is MUDDY (no verdict). The box flips between fast and slow states for 10-15 min at a time; slow starts come in runs of 3-7.
 - A harness `PROMOTE` / `REGRESS` line is UNTRUSTED when the base drifted (late base vs early base > 5%) or any start was slow; read every arm against the mean of the bracketing bases (base-late / base-m1), never the first base alone. The first start of a stage after a long idle is often slow.
@@ -73,7 +333,7 @@ ssh -n $H "cd $D && setsid -f nohup sh ./leads-run.v4.sh >> run.out 2>&1 < /dev/
 | kn27rb2 (done) | `out/kn27rb2.log`, run dir `/home/dan/auto-runs/kn27rb-20261206_143335` | T-2253: parity PASS, microbench KEEP |
 | Inkling positives (done) | `$D/results/pr2/smoke-report.txt`, `$D/results/pr2/screen-report.txt` | T-2245 / T-2246 |
 
-### 5. THE CURRENT QUEUE (read at 15:33 box clock; re-read at the end of this pass, see 'Queue at the end')
+#### 5. THE CURRENT QUEUE (read at 15:33 box clock; re-read at the end of this pass, see 'Queue at the end')
 
 - UPDATE 2026-12-07 AFTERNOON (supersedes the lists below; see 'STATUS 2026-12-07 AFTERNOON' and TEST_LEDGER T-2300): the MMQ group, the Qwen4 block, the Inkling dev window and ftval5 are DONE (T-2276 .. T-2294); the old nbft-q4-p2 / nbft-q4-p1 FAILED at their 2700 s cap (expected, T-2283); RUNNING at 12:40-12:50: the inkfix1 block (sha-path fix, then nbinkfast-screen2 and nbinkq8-screen2); PENDING after it: the confirm cards cf1 / cf2 (20 lines), the dense-MMQ chain mm1 (5 lines), the q4n1 block; the stage file holds 631 lines after mm1; ETA about 21:00-22:00 EET (ESTIMATE).
 
@@ -107,7 +367,7 @@ ssh -n $H "cd $D && setsid -f nohup sh ./leads-run.v4.sh >> run.out 2>&1 < /dev/
 - HELD LINES (`stages.held.txt`, 132 lines): 13 by owner click 2026-12-06 10:50:32 (decision-grade testing: 5 noise-floor stages pfnoise2-*, nbmemfix-rp2 / rp3; 4 q4x follow-ups q4xmk, nbmake-q4x-102, q4xnan, q4xple (conditional on q4dnan / q4dple); pf27cf64, pf27klq; nbinkfast-kl, nbinkq8-kl (only after a KEEP-CANDIDATE screen)); the five old pf27 stages pf27cfo, pf27klo, pf27cfq, pf27tgo, pf27tgq (replaced by the one-run pf27cmp*); nbft-q4-d1 (replaced by nbft-q4-d1r, owner click); FOUR lines held 2026-12-06 15:30:58 (rcnr-iq2xs2, nbmemfix-rc6, rcnr-iq3s2, rcreceipt2: 'replaced by the very small rcsm-* test'; undo `sh $D/rc/rc_instsm.sh undo`); about ten 'kill-by-bound' holds of 2026-12-05 11:07:57 (owner click: bounded below 1.5% or inert); the nbq redirects / obsolete entries of 2026-12-05 00:40:37 and two 'one Inkling window' holds. Nothing held is deleted; to re-queue copy the line back through qinstall (section 6).
 - FAILED MARKERS: 54 `.failed` files. KNOWN VOIDS (not results): ftval1 (rd_patch refused the script dir, T-2234); pf27cmpo and pf27cmpq (same refusal, replaced by pf27cmpo2 / q2, T-2254); pfnoise-ft-iq2xs / -iq3s / -q36q4 (setup failures rc 5, T-2212; the repaired noise floors are held); nbs1-q36fl and nbs1-q36res (setup; rerun as nbs1-q36fl2 / res2), nbq36pf27-orn (rerun as nbq36pf27-orn2); gp-q20-qg (three void suffix markers: 10.0 env / libdirs / qgate); nbcl-pass (void, not re-run: still open). REAL results although rc != 0: q2hpwr / q2hlook / q2hprof (rc 7 from the stage's own post-check, data valid for 4 arms, T-2196 .. T-2199), nbft-stack-iq2xs (rc 124 at the 4200 s cap, T-2211), rchost (rc 1 = a comparison format bug plus two UNVERIFIED host tests, T-2255). The old failures of 2026-12-01 .. 12-04 (ink*, dm*, hl*, q3k*, cctest, s506par, x22, ...) are history: see the ledger.
 
-### 6. HOW TO CHANGE THE QUEUE SAFELY
+#### 6. HOW TO CHANGE THE QUEUE SAFELY
 
 - NEVER edit `stages.txt` by hand and never touch the running line. The tools (all on the box, python3 stdlib) each make a backup, write atomically, verify the old lines byte-identical and print `REFUSED` instead of guessing.
 - EDIT LOCK (several editors): `ssh $H "mkdir $D/hl/stages.lock"` (fails if it exists: someone is editing; do not break it) ... edit ... `ssh $H "rmdir $D/hl/stages.lock"`. The lock exists only while one editor works (read 15:33: not present).
@@ -117,7 +377,7 @@ ssh -n $H "cd $D && setsid -f nohup sh ./leads-run.v4.sh >> run.out 2>&1 < /dev/
 - THE rd_patch RULE (two incidents, T-2234 ftval1 and T-2254 pf27cmpo / pf27cmpq): a stage script that goes through `rd_run.sh` (stage lines of the form `RD_STAGE=N RD_LABEL=N sh $D/nb102/rd_run.sh build-X sh $D/<dir>/script.sh ...`) must live in its OWN small directory with NO `$D/hl` reference. `rd_patch` copies every `$D/<dir>` a stage names if any file in it carries a build / env / rocm token, follows `$D/...` strings inside the copied files up to 8 levels deep, and REFUSES (`directory too large to copy`, rc 2 in 1 s, nothing started) any such dir over 600 files or 40 MB; `hl/` has 2052 files and 43.7 MB. Doc lines count too (a comment naming `$D/hl/x.py` is enough). Fix = copy what the stage needs into its own dir (as `$D/pf27cmp/` and `$D/ftval4/` do). The dry-run `RD_STAGE=name sh $D/nb102/rd_run.sh --dry-run ...` shows the walk (idle gap only).
 - Other rules: a memfix stage (`sh $D/hl/memfix.sh`) before any engine stage that follows a big copy / park / hash stage; big copy / park stages need the 25 GB floor; never run a build or an engine by hand while a stage runs; scripts are deployed as new versioned copies; box files are never deleted.
 
-### 7. EVERY INSTALLED BLOCK AND ITS UNDO (derived from consecutive `stages.txt.bak-*` files and the state log; D = done, F = failed marker, P = pending at 15:33; a block whose stages are all done cannot be undone usefully)
+#### 7. EVERY INSTALLED BLOCK AND ITS UNDO (derived from consecutive `stages.txt.bak-*` files and the state log; D = done, F = failed marker, P = pending at 15:33; a block whose stages are all done cannot be undone usefully)
 
 All undo commands need the edit lock (section 6); the form is `python3 $D/pf/qinstall.py --tag TAG --undo` unless the table says otherwise. Backup of tag X = `$D/stages.txt.bak-X`.
 
@@ -144,7 +404,7 @@ All undo commands need the edit lock (section 6); the form is `python3 $D/pf/qin
 
 - Memory policy P1 (the 'gap-catcher' of 2026-12-06): P1 (vm.min_free_kbytes 1 GiB, watermark_scale_factor 100, watermark_boost_factor 0) was applied 2026-12-06 11:25:40 and UNDONE at the stage gap 14:08:04 (T-2248): the box runs on the original values (67584 / 10 / 15000, nr_hugepages 0) now. Commands (on the box, they use `sudo -n tee`, idle gap): `sh $D/hl/ft/mem_policy.sh status` (read-only), `sh $D/hl/ft/mem_policy.sh apply P1 --yes` (saves the old values to `hl/ftcp/mem_policy.saved`, then applies), `sh $D/hl/ft/mem_policy.sh undo`. Compare slow-start shares with `python3 $D/hl/ft/memab.py $D/results --cut '2026-12-06 14:08:04'` (after-undo window) and `--cut '2026-12-06 11:25:40'` (P1 window); earlier: 25.4% slow before P1, 62.5% during P1 (16 starts); ftval3 showed 2 slow-kept starts right after the undo. Needs about 20 engine starts after the cut for a verdict. P2 (huge-page pool) is parked: it breaks the quality-gate wrapper (T-2234).
 
-### 8. BUILDS AND BINARIES (box, all ROCm 10.2, gfx1100; each directory holds the engine binary named after the project: do not type that name in ssh lines)
+#### 8. BUILDS AND BINARIES (box, all ROCm 10.2, gfx1100; each directory holds the engine binary named after the project: do not type that name in ssh lines)
 
 | build dir | source tree / branch | purpose |
 |---|---|---|
@@ -160,7 +420,7 @@ All undo commands need the edit lock (section 6); the form is `python3 $D/pf/qin
 
 Other box worktrees: `dev27wt, pf27wt, kn27wt, rc27wt, pos27wt, q2h27 / q2hwt, q4lwt, q36pfwt, inkwt, d24wt, p24wt, poswt, mrgwt, conswt, coderwt3` (kept on purpose: pending stage lines reference some of them). The 18 box worktrees still carry the old `tools/pancake` files (they need an update before the ROCm 10.0 removal).
 
-### 9. THE RELEASE PROCEDURE (nothing is pushed to `positives` or `main`; the owner's final yes comes first)
+#### 9. THE RELEASE PROCEDURE (nothing is pushed to `positives` or `main`; the owner's final yes comes first)
 
 - Candidate: branch `release/v0227-rc1` (owner 2026-12-07: THE release-candidate branch, keep). Heads: 3d6fde27e (IQ3-ECAP removal) -> 168f48919 (hunk-level q36 / Ornith port, six switches default off; backup tag `backup/rc1-168f48919`; tree e8ca97cc8) -> 4cf97b940 (L11 raw-buffer weights, enabled `=2` in the pancake-exact, pancake and pancake-iq3 presets; tree 1d158954233d4c0742b187d95fc67e294a5bf585), on `positives-v0227` 38228fb10. Contents: the six q36 switches default off (PF_GROUPED, REQUANT_DOWN, ATT_GROUPED, FA, FA_HEAVY_FIRST, FA_FAST), L11 ON in the 3 shipped presets (owner order, no end-to-end verdict), IQ3-ECAP profile REMOVED, FA_FAST default OFF (enabled only after pf27cmpq2 shows it positive with an interval above zero; the rc kernel is not the box-tested one, T-2250), FA_LAZY not in the rc.
 - Verification stages and receipts: nbmake-rc27b-102 (build), rchost2 (host tests), rcsm-iq2xs / rcsm-iq3s (small no-regression), rcnr-q36, rcnr-orn, then `rcreceipt3` -> `$D/results/rc-receipt3.txt` (`RC_RECEIPT=ok` needs HEAD 4cf97b940 and tree 1d158954). The old `rcreceipt` (reads `rchost.rc`) is NOT-OK by design; the old-head results rcnr-iq2xs (MUDDY, T-2256), rcnr-iq3s and rchost (format bug) are evidence about 168f48919, not the receipt. NOT COVERED: q20 no-regression (Q2_0 shard parked, needs about 63 GB free), the final comparison (rccmp, not installed). UPDATE 2026-12-07 NIGHT: all verification stages ran (T-2262 .. T-2267); the receipt is `rc-receipt4.txt`, RC_RECEIPT=NOT-OK because IQ3_S is MUDDY and Q2_0 was not run (no REGRESS), ACCEPTED by the owner 04:55; the rc has two text-only commits on top of the verified head (final head 3c6ccfbc5, tree 4092f212addb; diff stat vs 4cf97b940 = terminal/data/settings-register.json only) and the scripts that check HEAD == 4cf97b940 will refuse it: OPEN QUESTION in 'STATUS 2026-12-07 NIGHT'.
@@ -170,7 +430,7 @@ Other box worktrees: `dev27wt, pf27wt, kn27wt, rc27wt, pos27wt, q2h27 / q2hwt, q
 - ROCm 10.0 REMOVAL (staged, owner yes needed): (1) `sh $D/rocm10/envs_archive.sh` (dry run: 13 env files would move, 16 stay because pending stage lines name them) then `--apply` ONLY with the owner's yes (`--undo` restores from the manifest); (2) update the 18 box worktrees to the dev-v0227 tools; (3) the owner decides the 100401 table pin and the 11 explicit-10.0 specs (1061 1064 1070 1070n 1071 1072 1110 1111 1170 1171 hl-gate-spec: none may be queued); (4) in an idle gap with LEADS_PAUSE held across it: `sh $D/rocm10/rocm10_remove.sh` (dry run: 33 amdrocm *10.0.0-4 packages, apt simulation; it REFUSES while a stage runs, while a process maps a core-10.0 file, or if the plan is not the 33-package shape), then `--apply` (saves the list to `$D/hl/rocm10_removed.txt` before removing, then `sudo -n apt remove -y <exactly the list>`; the alternatives should go to auto -> core-10.2: man-page expectation, NOT yet observed); then `sh $D/rocm10/rocm10_check.sh`; (5) UNDO = `sh $D/rocm10/rocm10_remove.sh --undo --apply` (reinstall from the AMD repo; no cached debs). Disk gain about 7.4 GB (package size MEASURED, real gain ESTIMATE).
 - BRANCH CLEANUP: needs the owner's explicit yes and a list; archive tags first (`archive/<name>-<date>`); nothing is deleted before the owner has reviewed that everything is ported to dev (rule 9). No new list exists; the old plan is in 'STATUS 2026-12-05'.
 
-### 10. THE PROGRAM / AGENT MAP (origin heads read with `git ls-remote origin` on 2026-12-07)
+#### 10. THE PROGRAM / AGENT MAP (origin heads read with `git ls-remote origin` on 2026-12-07)
 
 | branch / tag | head | what it holds | PC worktree (agent that used it) |
 |---|---|---|---|
@@ -193,7 +453,7 @@ PC worktrees under `C:\Users\iancu\repos\` are never deleted without the owner (
 - Abort policy and driver: dg/ft_abort_rule.py (AbortPolicy), dg/abtest_ft3.py (driver with the redo-slow-anchor policy, made by `make_driver_v2.py`), `dg/ft_dv2.py judge ...` (acceptance of ftval4).
 - Baseline store: dg/bs_store.py (design reference) and the installed box copy `$D/hl/ft/bs_store.py` with 16 seeded entries under `results/baselines/`; rules R1 ROCm 10.2 only, R2 clean starts only, R3 a Qwen4 non-finite start is rejected, R4 IQ2_XS decode baselines rejected until the driver validation (ftval) passes, R5 long-context decode refused unless `--allow-noisy`; canary read side: tolerance max(3 x stored spread, 1.0% prefill / 3.0% decode), one retry, exit codes 0 / 12 / 10 / 11 / 13; canary standard = Qwen3.6 default 64K prefill 641.0 +-1% and Ornith 32K 82 +-3% only (owner). Stored baselines are exe-specific (the pf27 build decodes short at about 118.8 vs 114.0 on dev27); a base start flagged clean=False is never a baseline.
 
-### 11. WHAT TO DO NEXT, IN ORDER (owner)
+#### 11. WHAT TO DO NEXT, IN ORDER (owner)
 
 1. Run the section 0 commands; if the waiter is missing, restart it (section 2). Do NOT touch the box with python or builds while a stage runs.
 2. As verdicts land read them in this order: rchost2 -> rcsm-iq2xs, rcsm-iq3s -> rcnr-q36, rcnr-orn -> `$D/results/rc-receipt3.txt` -> pf27cmpo2 / pf27cmpq2 (and the FA_FAST reading) -> ftval4. Write each result as a ledger row (next free T-id after T-2260 on origin/dev-v0227; ids are taken at commit time, rule 7), update MOD_PLAN STATUS and LEADS, regenerate plan.html. UPDATE NIGHT: everything in this list except ftval4's successor ftval5 is already read and written down (T-2262 .. T-2270); the next free ledger id is T-2275 (re-read origin).
@@ -203,12 +463,12 @@ PC worktrees under `C:\Users\iancu\repos\` are never deleted without the owner (
 
 HOW TO RESUME IN A NEW SESSION (5 lines): (1) read AGENTS.md (the 'Session start checklist (2026-12-07)', rules 1-16, Box operations), then the memory index `MEMORY.md` of the Claude project and its feedback files; (2) read the tail of the running state log (`pancake-leads-test-state-2026-11-29.md`, the last entries) and the top STATUS blocks of MOD_PLAN.md (this runbook, then 'STATUS 2026-12-07 EVENING'); (3) run the section 0 commands and read the verdict files of the stages that finished since the last state-log entry; (4) run the dedupe gate ('check the backlog first': LEADS, ledger, MOD_PLAN, code, box results) before taking up any lead, and ask every decision as a clickable question; (5) work only in a fresh worktree off origin/dev-v0227, push only that branch with a normal push after a fetch, take ledger ids at commit time, and touch the box only with ls / cat / tail / scp while a stage runs.
 
-### 12. THE RULE-CHECK SLIPS OF 2026-12-07 AND THE OWNER'S STANDING RULES
+#### 12. THE RULE-CHECK SLIPS OF 2026-12-07 AND THE OWNER'S STANDING RULES
 
 - Slips found when AGENTS.md and the memory were re-read (T-2259): dev-v0227 was pushed without the real CPU-only + HIP gfx1100 configures (now satisfied, T-2258); a NEW branch (release/v0227-rc1) was pushed without asking (owner: keep it; no more new branches without asking); the tested-flat switches FA_LAZY and GPU_POWER_PROFILE came into dev through the merge (owner: keep on dev for now, default off, decide at the final cleanup); CPU work on the box beside measured stages (only ls / cat / tail / scp then); L11 enabled in the rc on the owner's order without an end-to-end verdict.
 - Standing rules (summary of the memory feedback files): DECISION-GRADE TESTING (one screen + one confirm + one quality check per feature, KEEP-CANDIDATE >= +5% / prefill >= +2% (the prefill bar was +10% until the owner order of 2026-12-07 11:20, see 'POSITIVES TO PORT' below) and no case worse than -3%, no retesting); CHECK THE BACKLOG FIRST (dedupe gate, say the row ids first); KEEP QUEUED STAGES (nbft-q4-p2, nbft-q4-p1, pfnoise-ft-q4, nbq36pf27-orn run; report caveats with results); NO REMOVAL WITHOUT TEST AND OWNER REVIEW (dev keeps every coded flag until tested and reviewed; tested non-positives are not ported to positives); ASK INTERACTIVELY (every decision as a clickable question, never a prose list); BRANCH SPRAWL (one task one branch, one worktree per agent, nothing deleted without the owner); POSITIVES ONLY ON MAIN (main and positives get verified winners only, by the promotion procedure; lossy defaults need both gates); SCREEN FIRST, GATES SECOND; ONE FOLLOW-UP TEST PER FEATURE; PUSH AND DOCS AFTER EACH STEP; THREE DOCS ONLY (MOD_PLAN.md, TEST_LEDGER.md, LEADS.md, plus README.md and the generated plan.html; never another document in any folder).
 
-### 13. ADDITIONS OF 2026-12-07 AFTERNOON (facts learned or confirmed since sections 1-12 were written; each one is MEASURED in the ledger row named)
+#### 13. ADDITIONS OF 2026-12-07 AFTERNOON (facts learned or confirmed since sections 1-12 were written; each one is MEASURED in the ledger row named)
 
 - WAITER v4: `touch $D/LEADS_PAUSE` INTERRUPTS THE RUNNING STAGE (TERM, 20 s grace, KILL; the stage has no marker and reruns from its start when the file is removed). Do not use it to stop between stages; use a gap-catcher or wait (T-2261, AGENTS.md Box operations). NO pause was used in the whole 12-07 session.
 - QINSTALL TAGS: every queue insert has a tag and a backup `stages.txt.bak-TAG` (never overwritten, pick a NEW tag); tags installed on 2026-12-07: inkfix1 (lines 601-606), mqh1, mq27b, mq27c, cmpm1, q4fix1207, cf1 (16 lines after nbink-park2), cf2 (4 lines after nbgdnqg-iq2), mm1 (lines 627-631), q4n1 (after pf27cmpd). Undo = lock + `python3 $D/pf/qinstall.py --tag TAG --undo` + rmdir, in REVERSE order for stacked tags (each undo restores the WHOLE file from its backup: a queue edit made after the install is lost with it: edit the lines by hand instead if other installs landed since). `--expect-last` must name the last real line (a RACE note means the line landed before the next pending line while the waiter may already have read it: check that the new stage runs). Details T-2300.
@@ -224,16 +484,79 @@ HOW TO RESUME IN A NEW SESSION (5 lines): (1) read AGENTS.md (the 'Session start
 - README OPENS WITH THE MEASURED FACTS VS STRATA (owner order 2026-12-07 ~19:45 EET: 'start the readme with the facts - how fast are we compared to strata'): README.md section 'How fast is it compared to Strata' = Table 1 default-safe wins, Table 2 lossy opt-ins with the measured KL / text cost, Table 3 tested and not confirmed, each row with its reference arm (stock build of v0.2.27 or the same binary with the switch unset; not an outside engine); sources and the 7 corrections of old README claims: TEST_LEDGER T-2301. To refresh it after the nbinkfast-conf2 / kl2, nbdense-dec, nbfdkl2, nbq4g1 and nq3b verdicts: edit the Inkling FAST row (SCREEN -> n=3), the dense decode caveat and the Qwen4 gdnchunk / hcdown text rows, then add a ledger row.
 - README REDONE AS A PROFESSIONAL FRONT PAGE (owner order 2026-12-07 ~21:55 EET, T-2302): README.md now reads title -> What is Pancake -> Optimised for AMD RDNA 3 -> Pick your tier (per-model tables Stock / Exact / Balanced / Max from terminal/data/install-tiers.json) -> How fast -> Install (with the tier agent's wizard section) -> Supported hardware and models -> Build -> Quality -> How we measure -> Tested and not confirmed -> Project documents -> Status and roadmap -> Licence; the old body is moved verbatim under 'Development history and full measured tables'. The interactive chooser is the generated tier-chooser.html next to plan.html (`python tools/pancake/gen_tier_page.py`, `--check` is in `python tools/check`). PENDING: IQ3_S / Q2_0 tier tables (pending-data in the data file; README shows the opt-in profile rows instead); the Qwen4 exact stack as one arm; the task gates tg31a / b / c.
 
-## STATUS 2026-12-08 NIGHT (verdicts 12:45 EET 2026-12-07 .. 02:40 EET 2026-12-08: the Qwen4 stack and table, the Inkling bundle n=3, W11 and dense MMQ quality, the FA + dense stack and its task gate, the MMQ screens on Flash-Next and Qwen4, the install tiers, the ip31 integration candidate; ledger T-2303 .. T-2330; this block adds to and CORRECTS the STATUS 2026-12-07 AFTERNOON block below it and the POSITIVES TO PORT block)
+
+## 6. CORRECTIONS
+
+The corrections of earlier claims, in ONE place (newest first). The old text stays where it was written (the correction blocks in section 7 and the ledger rows; ledger ids in brackets). Full wording of the 2026-12-08 list: T-2329.
+
+**2026-12-07 / 08 (box clock):**
+1. W11 is NOT exact ('E0 / E1 in practice' was wrong): lossy-small, KL 0.0018, top-1 95.4% (T-2307). 2. The Inkling FAST bundle is NOT bit-exact (its startup text says '= NO'; KL 0.00235) and the 'screen n=2' label is replaced by n=3 (T-2318). 3. nbfdkl's serve step failed from MSYS-rewritten paths, not a slow start (T-2324). 4. nbfafast3 was void by a wrong regex and a label guess; its numbers were right (T-2314). 5. IQ2_XS is the Flash-Next geometry on the main engine, NOT Qwen3.6: the STRATA_Q36_* switches and the Q36 W11 do not apply (T-2326). 6. The IQ2_XS dense MMQ screen DID apply (census 111 calls per run) and showed no gain: 'the gate failed to apply' was wrong (T-2322). 7. The MMQ analysis 'nothing blocks Qwen4 / Flash-Next' was wrong about the order of the branches: on gfx11 the padded-GEMM branch (gemm.cu:2951-2958) runs before the MMQ hook (gemm.cu:2987-2988) for Q8_0 / Q5_K tensors, so Qwen4 dense MMQ is UNMEASURED, not 'no gain' (T-2323). 8. Dev could not build a q4_lite engine until c95efebaa; the nofp8 release plan had rested on a two-object compile (T-2316). 9. The expert-MMQ contribution of the oracle was about 0 (T-2312). 10. FA_FAST is no longer 'default-off inside the FA stack only': it is placed in the Balanced and Max tiers (22:10 decision). 11. pf27cmpw3's harness verdict DROP came from the retired +10% speed rule; under the +2% rule the speed passes (T-2307). 12. The state log's '12-08 hh:mm' headers from about 00:00 on ran 3-4 h ahead of the box clock; the box clock is the truth (tg31b started 22:49:38). 13. Open source conflicts, both shown: the Qwen4 stock reference 101.6 / 135.6 / 1359.1 / 1673.4 (q4dfp8c, q4dhlt, nbq4c1) vs 100.2 / 135.6 / 1338.7 / 1675.2 (nbq4s1, the data file); the Qwen3.6 stock 32K prefill 1035.9 / 1039.4 / 1040.7 (T-2203 / T-2268 / the data file); the task-gate size (100 tasks x 3 reps for tg31, the default 90-task set in T-2232). 14. IQ2_XS GDN_CHUNKED is ledger E1 with gate class A and sits in Exact as ordered, while the settings register says LOSSY (KL 0.0025 on an R9700); the README member 'arena' quotes edit 177.7 / 182.1 under 'exact placement' but those arms carry ECAP (exact arena edit is 100-110); the hipBLASLt IQ2_XS p64k gain is +21.5% on v0.2.27 (T-2154) and +30.7% on v0.2.24 (T-2033; +21.5% is used); Q2_0 reference levels differ about 20% between sessions (percentages valid inside one session).
+
+**2026-12-07 afternoon / re-judgement:**
+16. nofp8 is NOT an fp8 route that RDNA3 cannot accelerate: neither arm ran an fp8 route; both ran `--kv int8`; the gain is the removal of never-taken fp8 branches and an extra kernel parameter from the RDNA3 decode kernels (inferred from sources, no profile; T-2280, T-2298). 17. 'Dense MMQ: dev has only the notice, the kernels were deleted by 3e26b4e15' is superseded since a47692c4e (dense path back, default off, behind `-DSTRATA_MMQ=ON`); the restore was a byte-for-byte copy of 33 vendored files plus glue, not a revert (T-2297). 18. The nbinkfast-screen / nbinkq8-screen failed on a sha-record PATH mismatch (T-2279), not for missing builds. 19. 'W11 +7.4% / +4.6% below the bar', 'moei8 +7.0% / +6.1% below the bar', 'Qwen4 gdnchunk +2.6% below +10%', 'GDN_CHUNKED IQ2_XS below an interesting size', 'FA_FAST KILLED below 3%', 'expert MMQ +3-4%' (an INERT arm): all superseded by the +2% prefill bar (T-2299). 20. 'Ornith routes are KEEP' is wrong by the rule (DROP on the -3% bound); they ship by owner override only (T-2269). 21. 'oth-ceil supports the kill rule MMQ < +10%': the oracle gave +18 .. +33% prefill; the int8 matrix rate does not explain the gain (UNVERIFIED). 22. The Qwen4 d1r verdicts ran on the slow stock-fp8 binary with a base from another binary (unjudged, T-2285); the nbq4c1 confirm ran on the stock-fp8 build. 23. 'LEADS_PAUSE stops between stages' is wrong for waiter v4 (it interrupts the running stage).
+
+**2026-12-07 night / evening:**
+24. PF_GROUPED is NOT E0 exact: lossy-small (T-2269, T-2273); the README census line 'REQUANT_DOWN DEV ONLY, MUDDY' is superseded. 25. The receipt 'NOT-OK' means IQ3_S MUDDY and Q2_0 not run, not a regression; the owner accepted it (T-2267, T-2272). 26. The HDD is NOT mounted persistently (no fstab entry); statements that the Q2_0 shard 1 and the Ornith pack are reachable hold only while it is mounted. 27. 'ftval4: keep the stock driver' was an overreach; driver adoption is the owner's (T-2270, T-2294). 28. The register notes named pf27cmpo3 for the q36-fa arm; the right stage is pf27cmpq2 (corrected on the rc in 3c6ccfbc5). 29. 'The task branches are NOT merged into dev-v0227': all eight are merged (8c310a3a8, T-2251). 30. release/v0227-rc1 is 4cf97b940 (three commits) and was built (T-2260), not 3d6fde27e unbuilt. 31. Stale proof regexes of specs 1916 / 1917 were corrected and installed (T-2249); pf27cmpo / pf27cmpq failed rc 2 (rd_patch directory refusal) and were replaced (T-2254). 32. 'The 1 mismatch of kn27rb2' was a legend: parity PASS 340 / 340 (T-2253). 33. rchost FAIL rc 1 was a comparison format bug plus two UNVERIFIED host tests, not a regression of the port (T-2255). 34. P1 was undone at 14:08:04 (T-2248). 35. 'ftval5 pending' is INCONCLUSIVE-REGIME (T-2294).
+
+**2026-12-07 (earlier) / 12-06 / 12-05:**
+36. 'FA stack +74.8% cold 64K prefill' was computed against a DIRTY base start (588.1); against the clean default 641.0 the same 1028.1 is +60.4% (COMPUTED; T-2215). 37. 'FA_FAST / FA_LAZY8 KILLED' and 'Q2_0-built expert profile KILLED' were changed by owner order of 2026-12-07; the measured numbers stand. 38. 'The testing v2 design saves about 50%' is an ESTIMATE not supported; MEASURED 19-22% of window time (T-2240). 39. 'P2 maps the arena MAP_HUGETLB' was unchecked and withdrawn; P2 is parked (T-2234). 40. 'core-10.0 stays installed' is superseded by the planned removal (staged, owner yes needed; T-2238). 41. 'ftval1 FAIL rc 2' was a script-directory-size refusal, not a driver bug (T-2234). 42. 'The COMPUTE power profile gives +7.6..+13.3%' was an A-arm drift; two ABBA runs show no lever (T-2186, T-2201). 43. The Q2_0 ECAP token-forcing PASS printed on 12-05 evening ran on a VOID 10.0 runtime; the first valid gate is T-2196. 44. 'The pfnoise-ft failures were memory fragmentation' is wrong (a missing env file, T-2212); 'Ornith regime floor 100 tok/s' is wrong (cold 64K prefill is 72-74 tok/s); 'builds take 20-45 min' is wrong (1-4 min, T-2219). 45. 'nbtest = 10.2' of the first queue was wrong (it ran on 10.0); 'Qwen4 = our Qwen3.6' is wrong (a new architecture, T-2164); 'R4: 1.87 GB per token' counted the stored trunk once per layer (T-2166); the harness 'PROMOTE' lines of T-2144 / T-2150 are order effects.
+
+Older correction blocks (2026-12-02 .. 12-05 and the 2026-11 audit) are in section 7 under their own headings ('Corrections to earlier statements', 'Corrections (written down)', 'Plan claims corrected').
+
+<!-- TOP-END -->
+
+## 7. HISTORY
+
+Everything below was MOVED here verbatim, in the old order, each block under its old heading demoted one level (the old H1 title is now an H3); nothing was deleted or reworded (only the two HTML comment markers TOP-BEGIN / TOP-END were removed; the plan.html top block is now sections 0-6 above). Old line numbers refer to MOD_PLAN.md at origin/dev-v0227 5f1798e51. The old numbered plan sections 1-11 keep their numbers (now '### N.'); `tools/pancake/plan_page.py` reads them from there. Index of the old top-level blocks (title, old line):
+
+- STATUS 2026-12-08 NIGHT (verdicts 12:45 EET 2026-12-07 .. 02:40 EET 2026-12-08: the Qwen4 stack and table, the Inkling bundle n=3, W11 and dense MMQ q (old line 227)
+- STATUS 2026-12-07 AFTERNOON (verdicts 05:20 .. 12:55 EET of the MMQ / W11 package, the Qwen4 package, the Inkling window, the others-test and ftval5;  (old line 302)
+- POSITIVES TO PORT (rule 2026-12-07: prefill >= +2%; owner order 2026-12-07 11:20 EET; re-judgement of every result of 2026-12-05 .. 2026-12-07; ledger (old line 379)
+- STATUS 2026-12-07 NIGHT (verdicts of the release set rchost2 .. rcreceipt4, the owner decisions of 04:55, the reclassification of PF_GROUPED, the HDD  (old line 542)
+- STATUS 2026-12-07 EVENING (verdicts since the STATUS 2026-12-07 block, release candidate 4cf97b940, queue and ETA, decisions, branch map; ledger T-224 (old line 605)
+- STATUS 2026-12-07 (verdicts of the IQ2_XS tail-skip gates and the driver validation, ROCm 10.0 cleanup, testing v2, baseline store, release assembly,  (old line 672)
+- STATUS 2026-12-06 (results of 2026-12-05 evening and 2026-12-06: GPU power profile, KV width, Q2_0 gates, Ornith / Qwen3.6 prefill route, kernels, bra (old line 761)
+- STATUS 2026-12-05 (new base v0.2.27: heads, port facts, ROCm 10.2 decision, queue, owner decisions, branch map, cleanup plan, HOW TO CONTINUE; ledger  (old line 838)
+- dev-v0227 created 2026-12-05 (everything default-off, on upstream v0.2.27 + positives; NOT built on the box yet) (old line 907)
+- STATUS 2026-12-04 MORNING (verified vs candidate, branch status, promotion pipeline, owner decisions, queue) (old line 919)
+- WHERE IS WHAT (branch map, 2026-12-02 night: DECISION to move `main` and `positives` to the Strata v0.2.24 base; the v0.2.23 heads below are the line  (old line 1047)
+- PLAN: NEXT STEPS (numbered; status as of 2026-12-02 evening; the box runs the queue, the PC side is docs and code only) (old line 1090)
+- INKLING PROGRAM (Inkling 2 Mini on the 7900 XT; self-contained; status 2026-12-04: MEASURED, see the status block at the top; ledger T-2076, T-2077, T (old line 1162)
+- Q2_0 PROGRAM (GSQ-RCO Q2_0 pack of Qwen3.8-Flash-Next; self-contained; status 2026-12-04: MEASURED, see the status block at the top; ledger T-2085, T- (old line 1190)
+- hipBLASLt TABLE PROGRAM (priority 0 after IQ3_S; owner 2026-12-03; planner agent a6d0d798 PLAN, sections A-I, summarised here; status: PROGRAM STEP CO (old line 1214)
+- Other programs of 2026-12-03 in one place (pointers) (old line 1259)
+- IQ3_S program, ROCm 10.2 conclusions and weak spots by model/quant (2026-12-03; ledger T-2027 .. T-2067; raw in `bench/results/2026-12-03-box/`) (old line 1266)
+- Box results of 2026-12-02 on `dev` (ledger T-1925 .. T-1941 and T-1944 .. T-1983; raw output in `bench/results/2026-12-02-box/`, numbers verified agai (old line 1344)
+- Untested switches consolidated into dev (owner order 2026-12-02; branch `dev-untested`, ledger T-1915 .. T-1924) (old line 1485)
+- Port tracker (2026-12-02, keep in step with WHERE IS WHAT; every row = one switch name) (old line 1504)
+- Branch inventory (68 origin branches on 2026-12-02; table by `python tools/pancake/branch_cleanup.py inventory`, rows in `bench/results/2026-12-02-bra (old line 1734)
+- pancake-strata: plan (old line 1760)
+- Findings 2026-11-30 / 12-01 (consolidated on branch `dev-prep`, owner order 2026-12-01; refreshed when the coordinator asks) (old line 1767)
+- Positives verification (generated by `python tools/pancake/positives_check.py --md`; the raw rows are in `bench/results/2026-12-02-positives-check/`) (old line 1829)
+- 2026-12-01 state of play and resume runbook (old line 1861)
+- 1. Goal, box and models (old line 1929)
+- PRIORITY 1: port the KEPT changes to upstream v0.2.23 (owner order 2026-11-27, multiple agents; T-1182) (old line 1973)
+- 2. Rules (old line 2279)
+- 3. What the daily preset runs (fast-hip), with the evidence (old line 2361)
+- 4. Decisions waiting for the owner (measured; the data is in) (old line 2400)
+- 5. Run next: coded, never measured (GPU queue, in this order) (old line 2418)
+- 6. Code to write (ranked by expected value on this box; details and sources in LEADS.md) (old line 2730)
+- 7. Defects and stale claims found by the 2026-11-15 audit (old line 2799)
+- 8. Parked (hardware or scope) (old line 2889)
+- 9. Do not repeat (measured and dropped; numbers in TEST_LEDGER.md) (old line 2907)
+- 10. Architecture facts worth knowing before touching the code (old line 2966)
+- 11. Where things are (old line 3079)
+
+### STATUS 2026-12-08 NIGHT (verdicts 12:45 EET 2026-12-07 .. 02:40 EET 2026-12-08: the Qwen4 stack and table, the Inkling bundle n=3, W11 and dense MMQ quality, the FA + dense stack and its task gate, the MMQ screens on Flash-Next and Qwen4, the install tiers, the ip31 integration candidate; ledger T-2303 .. T-2330; this block adds to and CORRECTS the STATUS 2026-12-07 AFTERNOON block below it and the POSITIVES TO PORT block)
 
 Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are box only; the rows name them as `$D/results/...`); SCREEN = n=1-2; ESTIMATE = a prediction; THIRD-PARTY / UNVERIFIED as labelled. Times are EET. No password, key or token is in this file. Written by the overnight docs pass ordered by the owner ('update all the docs with the new results and decisions'); the box kept running the queue while it was written, so the states below are the ones read at the stated times.
 
-### Queue state (last reads; ESTIMATES)
+#### Queue state (last reads; ESTIMATES)
 
 - Box read 22:49 EET 12-07 (state note 01:30 EET 12-08): waiter v4 alive; markers done 607, failed 74; stages.txt 705 lines: DONE 607 (86.1%) / FAILED 74 (10.5%) / PENDING 24 (3.4%); after the mq4b insert about 713 lines. RUNNING: tg31b (Qwen4 task gate, since about 22:49, ESTIMATE about 2 h, ends about 00:50-01:00). NEXT in order: nbmemfix-mq4b + nbmmq-q4b (Qwen4 dense MMQ screen with the PF_PAD=0 control, ESTIMATE 27-30 min), tg31c-unpark / tg31c / tg31c-park (Inkling task gate, ESTIMATE about 3.5 h, ends about 04:30-05:00), then the all-in chain ai1-ai4 (builds from the ip31 bundle, then nbai-q36 + KL, nbai-q4 + text, nbai-iq2, the Inkling window; ESTIMATE 5.5-6.5 h, ends about 11:00-12:00 EET 12-08). Disk 58-59 GB free (floor 25 GB). NOT run and not queued: nbq4x1 (the Qwen4 exact stack as its own arm; the arm exists inside nbai-q4), a stage for the Inkling bundle with MOE_I8 (round 2 of the all-in).
 - Stages that FAILED in about 1 s today are process rows (T-2324), not results.
 
-### Verdicts since the AFTERNOON block (box, ROCm 10.2, RX 7900 XT; classes: exact = E0 / within the run-to-run null; lossy-small = text differs more than the null)
+#### Verdicts since the AFTERNOON block (box, ROCm 10.2, RX 7900 XT; classes: exact = E0 / within the run-to-run null; lossy-small = text differs more than the null)
 
 | stage | verdict | key numbers | ledger |
 |---|---|---|---|
@@ -260,14 +583,14 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 | nbmmq-iq2 | Flash-Next IQ2_XS dense MMQ: NO GAIN (switch applied, census 111) | prefill -1.85% (10K) / -1.97% (32K), n=2, noisy | T-2322 |
 | nbmmq-q4 | INERT (rc 7); Qwen4 dense MMQ UNMEASURED | cause: the padded-GEMM branch (gemm.cu:2951-2958) runs before the MMQ hook (gemm.cu:2987-2988); nbmmq-q4b queued | T-2323 |
 
-### Owner decisions since the AFTERNOON block (full text T-2328)
+#### Owner decisions since the AFTERNOON block (full text T-2328)
 
 - Rule +2% prefill and the confirm order are in force (T-2299). Dense MMQ restore = T-1942 re-decided for the dense path (T-2297). Qwen4 nofp8 gfx11 default (T-2298, T-2316).
 - 19:05 all four follow-up cards (Inkling bundle n=3 + KL, Qwen3.6 table re-tune, dense decode + nbfdkl2, Qwen4 text checks); 19:15 push scope = positives-v0227 + docs on dev only, main and the old positives untouched, lossy opt-ins as REGISTERED DEFAULT-OFF switches; 20:00 all-in tests on all four engines on the same integrated build that will be pushed; 20:50 task gates for the lossy stacks.
 - Placement: FA_FAST = Balanced + Max tiers (Qwen3.6-family); dense MMQ = Max tier only, Qwen3.6-family on RDNA 3 only; no further exact-speed-up search for Qwen3.6 and Inkling; the Exact tier = the measured exact members ('ours'). Three tiers + small / large tune-up + Windows setup + stock column + RDNA 3 explanation: shipped on dev as 255b2d714 / 54a50c9b5 (T-2325, host tests only).
 - 23:20 / 00:10 MMQ screens first; 01:40 redo the Qwen4 MMQ analysis; 'professionalise' areas chosen (legal + provenance, release packaging + changelog, user docs, code quality + CI); 02:40 'go fully autonomous'.
 
-### OWNER CHECKLIST OPEN (2026-12-08 night; no credential in this list)
+#### OWNER CHECKLIST OPEN (2026-12-08 night; no credential in this list)
 
 1. Push of positives-v0227 (plan below): the owner's earlier order stands; the push waits for the all-in verification.
 2. Lossy opt-ins to ship as default-off switches with their numbers: dense MMQ (KL 0.0029), W11 (KL 0.0018), the FA stack (KL 0.0022, T-2268), FA + dense (KL 0.0034, task gate PASS T-2321), Qwen4 hcdown + gdnchunk, Inkling FAST bundle (KL 0.00235), Inkling MOE_I8 and GQA_SHARED, ctx82k (82K context instead of 131K).
@@ -278,17 +601,17 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 7. The GitHub repository Social preview image (docs/media/pancake-strata-social-preview.png) is uploaded by hand in the repository settings; it cannot be set by command.
 8. Whether the 8 CPU ctest failures and 20 HIP failed targets of the ROCm 6.2 baseline (T-2326) are accepted as baseline.
 
-### Plan: all-in verification and the positives-v0227 push (ESTIMATE; nothing pushed yet)
+#### Plan: all-in verification and the positives-v0227 push (ESTIMATE; nothing pushed yet)
 
 1. The box finishes tg31b, nbmmq-q4b, tg31c, then builds the ip31 head (a944907d6, local branch ip31-local, bundles in the coordinator's scratch; the box checks the head sha) and runs the four all-in cards (T-2327). ALL-IN round 1 sets (conflict matrix of T-2326): Qwen3.6 = ATT_GROUPED + FA + FA_HEAVY_FIRST + FA_FAST + DENSE_MMQ + FUSED_W11 (ctx82k as a separate arm; the same hipBLASLt table in every arm); Qwen4 = nofp8 build + the tuned table + `--prefill 8192` (exact) and + PF_HCDOWN + GDN_CHUNKED (all-in); Inkling arm C = the five FAST sub-switches + GQA_SHARED + DEC_SPLITS=16 + DEC_FUSE=31 + MOE_I8 (arm A = the bundle + DEC_FUSE=31; the bundle refuses GQA_SHARED, KV_INT8, VERIFY_ECAP); IQ2_XS = the preset env + GDN_CHUNKED (ECAP and tail skip are never combined). Round 2 (one switch at a time with a null) only after round 1.
 2. Push conditions (owner decision of 12-07 19:15 and the standing limits): the integrated builds green on the box; no unexplained regression (exact tiers within the null, lossy tiers with their measured KL and task gates); guard checks pass (check_no_mmq, check_no_ggml, settings_register, doc_check). Then: create a BACKUP TAG of the current origin/positives-v0227 first (the only tag; reported), push positives-v0227 with a NORMAL push (never force), docs on dev. main and the old `positives` (the v0.2.24 line) are NOT touched. Report the tree / sha equality and what stays unpushed (the dev-only switches, commits 8-11 of ip31 if dropped).
 3. What is NOT box-verified before the push must be said in the push report: ROCm 6.2 cannot compile gemm.cu, q36_engine.cu, moe_fused_iq*, ink_hip_backend in either tree (T-2326): the ROCm 10.2 build on the box is the proof.
 
-### Corrections (written down, 2026-12-08 night; the old text stays in the rows it appears in; list in T-2329)
+#### Corrections (written down, 2026-12-08 night; the old text stays in the rows it appears in; list in T-2329)
 
 1. W11 is NOT exact (lossy-small, KL 0.0018), the 'E0 / E1 exact in practice' reading was wrong. 2. The Inkling FAST bundle is NOT bit-exact (its startup text says '= NO'; KL 0.00235). 3. nbfdkl's serve step failed from MSYS-rewritten paths, not a slow start. 4. nbfafast3 was void by a wrong regex and a label guess; its numbers were right. 5. IQ2_XS is the Flash-Next geometry, not Qwen3.6; the Q36 switches do not apply to it. 6. The IQ2_XS dense MMQ screen applied (census 111) and showed no gain. 7. The MMQ analysis claim 'nothing blocks Qwen4 / Flash-Next' was wrong about the branch order: the padded GEMM runs first for Q8_0 / Q5_K tensors on gfx11. 8. Dev could not build a q4_lite engine until c95efebaa (the release plan for nofp8 had rested on a two-object compile). 9. The 'screen n=2' label of the Inkling bundle is replaced by n=3. 10. The expert-MMQ contribution of the oracle was about 0. 11. FA_FAST is no longer 'default-off inside the FA stack only': it is placed in the Balanced and Max tiers. 12. Open source conflicts (stock reference values of Qwen4 and Qwen3.6 differ by stage; task-gate size) are listed in T-2329.
 
-### Runbook additions (box; all MEASURED as process lessons in T-2324)
+#### Runbook additions (box; all MEASURED as process lessons in T-2324)
 
 - INSTALLER AND HELPER FILES go OUTSIDE every directory a stage names (rd_patch scans EVERY file of a named dir and follows `$D/...` strings up to 8 levels; limit 600 files / 40 MB). Keep qinstall `--lines` files in `$D/hl` or in a separate installer dir.
 - NO `pgrep -f` of a path that rd_run passes as `--expect` or INK_BIN: the rd_run watcher's own command line matches. Use an anchored pattern on argv0 plus `pgrep -x strata`.
@@ -299,11 +622,11 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 - TEXT COMPARISONS need a null (the same arm again): the Qwen4 stock build differs from itself in 4-5 of 25 requests, the Qwen3.6 default arm in 0 of 26.
 - A proof regex is taken from a REAL log line of the same build, and a proof 'INERT' (rc 7) is not 'no gain' (T-2323).
 
-## STATUS 2026-12-07 AFTERNOON (verdicts 05:20 .. 12:55 EET of the MMQ / W11 package, the Qwen4 package, the Inkling window, the others-test and ftval5; the owner decisions of 11:25 .. 12:55; the dev code changes a47692c4e and dbb0d1ede; the 1660 report; the queue installs; ledger T-2276 .. T-2300; this block adds to and CORRECTS the NIGHT block below it, the POSITIVES TO PORT block just above the NIGHT block, and the runbook section 'HOW TO USE THE BOX')
+### STATUS 2026-12-07 AFTERNOON (verdicts 05:20 .. 12:55 EET of the MMQ / W11 package, the Qwen4 package, the Inkling window, the others-test and ftval5; the owner decisions of 11:25 .. 12:55; the dev code changes a47692c4e and dbb0d1ede; the 1660 report; the queue installs; ledger T-2276 .. T-2300; this block adds to and CORRECTS the NIGHT block below it, the POSITIVES TO PORT block just above the NIGHT block, and the runbook section 'HOW TO USE THE BOX')
 
 Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are box only: the rows name them as `$D/results/...`); ESTIMATE = a prediction; UNVERIFIED = read or inferred. Times are EET (the box clock equals EET since the reboot of 2026-12-07 01:56). Written with the docs pass ordered at 12:45 EET ('update all the docs with the new results and decisions'); the box was running the queue the whole time, so the states below are the ones read at the stated times. No password, key or token is in this file.
 
-### Verdict table (box, ROCm 10.2, RX 7900 XT unless a row says otherwise)
+#### Verdict table (box, ROCm 10.2, RX 7900 XT unless a row says otherwise)
 
 | stage | verdict | key numbers | ledger |
 |---|---|---|---|
@@ -324,7 +647,7 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 | nbinkfast-screen / nbinkq8-screen | VOID by construction; root cause found, fixed (inkfix1) | guard path mismatch results/ vs results/ink; nbinkfix-rec rc 0 wrote results/ink/ink_dev27_102_bin.sha256 | T-2279 |
 | 1660 Ti laptop (this PC) | MEASURED | Qwen4-35B-A3B Compact runs at about 4-5.5 tok/s decode, 18-25 tok/s prompt; 3 engine defects fixed on dev (3662d7d00) | T-2295 |
 
-### Owner decisions of 2026-12-07 11:25 .. 12:55 (clicks and orders; full text T-2299)
+#### Owner decisions of 2026-12-07 11:25 .. 12:55 (clicks and orders; full text T-2299)
 
 1. RULE CHANGE (11:25): the prefill keep-candidate bar is >= +2% (was +10%). RULE READING CONFIRMED (11:55): only the prefill bar changed; +2% on any prefill case; decode stays +5%; the -3% bound applies to every case including decode after a long read; the gain must exceed max(0.2%, 2 x noise floor); an n=1 screen gives a keep-candidate but never a port without a confirm. This closes the ASSUMPTION written in AGENTS.md rule 15a, T-2275 and 'POSITIVES TO PORT'.
 2. CONFIRMS: 'all of them, ordered by gain x certainty' (about 4.3-4.5 h of box time): installed as the cf1 / cf2 cards (T-2300).
@@ -333,7 +656,7 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 5. Earlier today (04:55 .. 05:00, see the NIGHT block): Ornith routes and the Qwen3.6 FA stack as lossy opt-ins; the receipt accepted; the 1660 task ('Pancake release with Qwen4-35B-A3B (small quant), heavy offload'); 'continue autonomously'. ROCm 10.0 removal is 'yes' (the run of `envs_archive.sh --apply` is still to be done in an idle gap). 12:55: 'ok go ahead full speed on the box'.
 6. NOT decided (still the owner's): the Q2_0 profile (B9: the KEEP-CANDIDATE stands, no profile written), the tail variant (B8), the Inkling near-class profile (now with gqa-ref +20.2% at 32K and fuse31 exact +5%), the lossy opt-ins to ship in profiles, whether the 82K context trade of ctx82k is acceptable, the driver adoption (T-2294).
 
-### Dev code changes of the afternoon (origin/dev-v0227; head dbb0d1ede at 13:10 EET)
+#### Dev code changes of the afternoon (origin/dev-v0227; head dbb0d1ede at 13:10 EET)
 
 | commit | what | ledger |
 |---|---|---|
@@ -344,13 +667,13 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 | 7b99c0921 | `engine/include/strata/kernels/cpu/expert.hpp`: H / FF / NE derive from kCompiledGeometry again (the dev delta had hard-coded 2560 / 640 / 512; a `-DSTRATA_GEOMETRY=q4_lite` build of dev did not compile). Any q4_lite rebuild of dev needs it | T-2298 |
 | 6701d891b, dbb0d1ede | `-DSTRATA_KV_FP8_BUILD=AUTO, ON or OFF` (default AUTO; q4_lite on gfx1100 / 1101 / 1102 = OFF); merge of 4 newer origin commits | T-2298 |
 
-### Queue (last reads; ESTIMATES)
+#### Queue (last reads; ESTIMATES)
 
 - Box at 12:40-12:50: waiter v4 pid 6960 alive; markers done 538 failed 67; 60 -> 50 GB free on the NVMe (the Inkling unpark was copying; floor 25 GB). Counts at 12:50: TOTAL 625 stage lines, DONE 531, FAILED 64, PENDING 30; after the cf1 / cf2 / mm1 installs the file holds 631 lines (the two counts come from different reads and were not reconciled here). The Qwen4 tail (q4dfp8 .. q4dmkopt) and the whole Inkling dev window (nbft-ink-p1, nbs1-ink, nbft-ink-d1) are DONE; the old nbft-q4-p2 and nbft-q4-p1 FAILED at the 2700 s cap (rc 124, slow-variant retries, expected, T-2283); nbft-q4-d1r DONE (T-2285).
 - RUNNING / PENDING in order: the inkfix1 block (nbink-unpark2 running at 12:38:36, nbmemfix-inkfix1, nbinkfast-screen2, nbinkq8-screen2, nbink-park2), then the cf1207 cards (q4dfp8par, nbq4c1, mqs1952w11, pf27cmpw, nbfafast3, nbkn-e2e, nbs1-q36res3, nbgdnqg-iq2, and the Inkling window nbink-unpark3 / nbinkm8c / nbink-park3), then the mm1 dense-MMQ chain (nbmake-dev27m-102, nbmq-dense-confirm, pf27cmpd), then the q4n1 block launched at 12:55 (q4dhltq, mk_q4b, q4dfp8b; not yet reported). The stage list is in T-2300.
 - ETA of the whole queue about 21:00-22:00 EET on 2026-12-07 (ESTIMATE: 16:30-17:30 for the Inkling block, +4.3 h for the cards, +1.2-1.8 h for mm1, a little for q4n1). A rebuilt rc is NOT needed for anything queued (nofp8 and the dense MMQ are dev-only).
 
-### OWNER CHECKLIST OPEN (2026-12-07 afternoon; no credential in this list)
+#### OWNER CHECKLIST OPEN (2026-12-07 afternoon; no credential in this list)
 
 1. The 1660 laptop (T-2295): driver tweaks need the owner's hands (NVIDIA Control Panel 'CUDA - Sysmem Fallback Policy' -> 'Prefer No Sysmem Fallback', memory overclock; both untested); MTP drafting (375 MB download, low priority), the GGUF route (about 30.6 GB, over the limit), a RAM budget above 2048 MiB: wait for the owner; the 22 GB model and the build stay on the laptop.
 2. Driver: adopt the new driver for screens or keep the stock driver (ftval3 / 4 / 5, T-2294; recommendation: adopt for screens, keep the stock driver available).
@@ -365,7 +688,7 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 11. Which lossy opt-ins ship in profiles (B7 KV width, B8 tail, B9 Q2_0 ECAP, A1 W11 and A2 moei8 after their confirms) and the 82K-context trade (C1).
 12. The `STRATA_Q36_PF_GROUPED` startup line does not say 'lossy' (NIGHT block GAP): still open.
 
-### Corrections (written down, 2026-12-07 afternoon)
+#### Corrections (written down, 2026-12-07 afternoon)
 
 1. 'nofp8 is an fp8 route that RDNA3 cannot accelerate' (the first reading of q4dfp8 and the re-judgement text of 56f73dd46, 'MOD_PLAN B4 / queue row 1'): WRONG. Neither arm ran an fp8 route: nofp8 is the stock tree minus the one line `add_compile_definitions(STRATA_KV_FP8=1)`; both arms used `--kv int8`; the gain is the removal of never-taken fp8 branches and an extra kernel parameter from the RDNA3 decode kernels (inferred from the sources, no profile; exactness E0 expected, not proven: q4dfp8par). T-2280, T-2298.
 2. 'Dense MMQ: dev has only the notice, the kernels were deleted by 3e26b4e15': superseded since a47692c4e (the dense path is back, default off, behind -DSTRATA_MMQ=ON). The OWNER DECISION of T-1942 is RESOLVED by the owner's re-decision of 12-07 11:55 for the dense path; it stays in force for the expert MMQ, MMQ_LINEAR, PF_SWIGLU_Q8 and the tab / kq / nvfp4 / ws sources.
@@ -376,7 +699,7 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run (raw files are b
 7. The three Qwen4 d1r verdicts (T-2285) and the q4dopt-style arms: the d1r stage ran on the slow stock-fp8 binary with a base from another binary; the OPT build q4dmkopt was built on the FP8-ON tree: a later OPT arm must be read against stock-fp8 builds (T-2289). The nbq4c1 confirm runs on the stock-fp8 build: its numbers apply to the old route (re-run on the nofp8 default build if the owner wants them for the default).
 8. 'LEADS_PAUSE stops between stages': wrong for waiter v4 (it interrupts the running stage), already corrected in the runbook; kept here as a one-line reminder.
 
-## POSITIVES TO PORT (rule 2026-12-07: prefill >= +2%; owner order 2026-12-07 11:20 EET; re-judgement of every result of 2026-12-05 .. 2026-12-07; ledger T-2275; UPDATED 2026-12-07 12:55 EET with ledger T-2276 .. T-2300)
+### POSITIVES TO PORT (rule 2026-12-07: prefill >= +2%; owner order 2026-12-07 11:20 EET; re-judgement of every result of 2026-12-05 .. 2026-12-07; ledger T-2275; UPDATED 2026-12-07 12:55 EET with ledger T-2276 .. T-2300)
 
 UPDATE 2026-12-07 12:55 (owner decisions of 11:55, T-2299; the verdicts have rows now): (1) the rule reading is CONFIRMED (the ASSUMPTION below is closed). (2) DENSE MMQ is RESTORED INTO DEV default-off (a47692c4e, T-2297; T-1942 re-decided for the dense path). (3) QWEN4 NOFP8 is the dev DEFAULT for gfx1100 / 1101 / 1102 q4_lite (dbb0d1ede, T-2298) and its mechanism is CORRECTED (compile-time KV-fp8 code removal; both arms ran `--kv int8`; T-2280). (4) NEW: the Qwen4 TUNED hipBLASLt TABLE (B13, T-2288) is a confirmed keep-candidate that this list never had: long3k prefill +31.5%, long10k +30.6%, decode +0.0% (n=3). (5) The confirms of this list are QUEUED as cards (T-2300; map below the ordered list). (6) New verdicts with numbers: Inkling gqa-ref +20.2% decode at 32K and fuse31 +5.0% / +4.3% exact (B10, T-2278); Qwen4 spec K / min-p / PLE: DROP (T-2281, T-2282, T-2286); Qwen4 d1r UNJUDGED (T-2285). Ranks below are renumbered (the tuned table is rank 1, nofp8 rank 2, dense MMQ rank 3).
 
@@ -384,14 +707,14 @@ UPDATE 2026-12-08 night (ledger T-2303 .. T-2330; every verdict named has a row;
 
 Owner order: 'I dont want the rule prefill of +10%, it needs to be from 2%, so analyse the findings from yesterday and today based on this and update the positives to be ported.' AGENTS.md rule 15a now reads: KEEP-CANDIDATE if the best case is >= +5% DECODE or >= +2% PREFILL, no case worse than -3%, and the gain exceeds the measured noise floor of that case; BORDERLINE = best prefill gain 1.5-2%; then ONE confirm (n=3) and, if lossy, ONE quality check; exact winners one parity run; the owner decides lossy opt-ins. **ASSUMPTION (stated again here): I read the order as changing ONLY the prefill bar; the decode bar stays +5%.** The owner has not confirmed that reading. Nothing in this block is a promotion, nothing was queued on the box, the rc branch was not touched. MEASURED = a box run; every number below is from the ledger rows named or, for the verdicts of 2026-12-07 05:35 .. 11:25 EET, from the state log of that day (these verdicts have NO ledger row of their own yet: the numbers are quoted here and in T-2275; raw files are box only, `results/<stage>.*`, not archived).
 
-### How the rule was read (defaults; every one is an open question for the owner)
+#### How the rule was read (defaults; every one is an open question for the owner)
 
 1. Which prefill: the bar is applied to the BEST prefill case (cold long-context prompt rate: 3K / 16K / 32K / 64K tokens, whichever the screen has). A short-prompt prefill case counts for the +2% bar too if the screen has one, but every case of every kind (short prompt prefill, decode after a long read, short decode) also falls under the -3% bound.
 2. Noise floor: gain > the measured floor of that case. The harness cut is max(0.20%, 2 x floor); I use it. Floors: Qwen3.6 prefill between-start 0.38% (64K seeded 0.15%), decode within-start 2.6% / between-start 1.1%; Qwen4 long3k 0.31%, long64k 0.09%, short 1.81% (T pfnoise-ft-q4c, n=2 starts); Inkling stock repeats within 0.05% prefill; Ornith 32K prefill 82.1-83.5 (+-1.7%); IQ2_XS decode floors are 1-3% (edit 1.21%, short 1.01%, block mode). A case with no floor and n=1 is NEEDS-DATA, not KEEP.
 3. n=1 screens: a screen at n=1 can produce a KEEP-CANDIDATE (that is what a screen is for) but never a port; the confirm (n=3) comes first.
 4. The new bar makes small prefill gains cheap to chase only when they are exact or config-only; a LOSSY item with +2..+7% prefill still costs a confirm AND a quality check, so the list below is ordered by gain x certainty, not by who passed the bar.
 
-### Re-judged table (everything with a measured result 2026-12-05 .. 2026-12-07)
+#### Re-judged table (everything with a measured result 2026-12-05 .. 2026-12-07)
 
 Class: E0 = bit-exact by construction or proof, E1 = may move the last bit, LOSSY = changes output (evidence in the cell). Old verdict = the verdict under the +10% prefill rule. Code: P = positives-v0227, RC = release/v0227-rc1 (3c6ccfbc5), DEV = dev-v0227 only, ORA = oracle v0.2.15 build only (no Strata source).
 
@@ -458,7 +781,7 @@ Class: E0 = bit-exact by construction or proof, E1 = may move the last bit, LOSS
 | Inkling prefill chunk size 8192 / 4096 / 1024 (32K and 118K tokens) | flat to 0.02% (32K) and 0.3% (118K) | DROP | T-2277 |
 | IQ3_S flag slice, IQ2_XS stack screen | inert arms / order effect | NO RESULT | T-2209, T-2211 |
 
-### The ordered list: POSITIVES TO PORT (gain x certainty)
+#### The ordered list: POSITIVES TO PORT (gain x certainty)
 
 Default switch rule (owner): a LOSSY item is never default-on without both gates (rule 11); every item below ships default OFF unless it says otherwise. Targets: rc = release/v0227-rc1, P = positives-v0227, dev = dev-v0227.
 
@@ -482,7 +805,7 @@ Default switch rule (owner): a LOSSY item is never default-on without both gates
 
 QUEUE STATUS 2026-12-07 12:55 (T-2300; every remaining test of the list is queued, none ran yet unless a verdict is named): rank 1 -> q4dhltq (q4n1); rank 2 -> q4dfp8par (cf1) and q4dfp8b (q4n1); rank 3 -> the mm1 chain (nbmake-dev27m-102, nbmq-dense-confirm, pf27cmpd); rank 7 (pf8192, hcdown) and rank 12 (gdnchunk) -> nbq4c1 (on the STOCK-fp8 build: the numbers apply to the old route); rank 8 (ctx82k, hrows256) -> nbs1-q36res3; rank 9 (W11) -> mqs1952w11 + pf27cmpw; rank 10 (moei8) -> nbinkm8c; rank 11 (IQ2_XS GDN_CHUNKED) -> nbgdnqg-iq2; rank 13 (L11, rq) -> nbkn-e2e; rank 14 (FA_FAST) -> nbfafast3; rank 15 (Inkling GFX11_FAST / Q8) -> nbinkfast-screen2 / nbinkq8-screen2 (running in the inkfix1 block); ranks 4, 5, 6 are profile hunks with no box test left. The pf27cmpm2 stage proposed below is REPLACED by pf27cmpd (the dev build with `-DSTRATA_MMQ=ON`, `--kv fp32`).
 
-### Owner decisions flagged (each is one AskUserQuestion)
+#### Owner decisions flagged (each is one AskUserQuestion)
 
 1. RESOLVED 12-07 11:55 (confirmed): the rule reading: only the prefill bar changed (decode stays +5%), the +2% bar applies to the best prefill case, the -3% bound applies to every case (this keeps the Ornith routes DROP-by-rule with the owner override).
 2. RESOLVED 12-07 11:55: T-1942: 'restore the llama.cpp dense MMQ into dev' (done default-off at a47692c4e, T-2297); open: whether it ships as a lossy opt-in in a profile after the mm1 chain.
@@ -490,7 +813,7 @@ QUEUE STATUS 2026-12-07 12:55 (T-2300; every remaining test of the list is queue
 4. OPEN: lossy opt-ins to ship in profiles: tail variant (B8), Q2_0 ECAP profile (B9), Qwen3.6 KV width (B7), W11 and Inkling moei8 after their confirms (A1, A2), the dense MMQ after pf27cmpd, the Qwen4 tuned table after its text check (B13).
 5. Confirms: RESOLVED 12-07 11:55 ('all of them', queued as cf1 / cf2, T-2300). OPEN: whether C1 (82K context) is acceptable as a product trade.
 
-### Confirm and quality stages proposed (ESTIMATES from similar stages; NOT queued; the queue is not touched)
+#### Confirm and quality stages proposed (ESTIMATES from similar stages; NOT queued; the queue is not touched)
 
 | proposed stage | pack and build | arms, n | estimate | basis |
 |---|---|---|---|---|
@@ -506,7 +829,7 @@ QUEUE STATUS 2026-12-07 12:55 (T-2300; every remaining test of the list is queue
 
 Total about 4.5 h of box time if all run (ESTIMATE, not measured; the stages can share builds; none depends on another except pf27cmpw after mqs1952w11). QUEUED 2026-12-07 12:30 as the cards cf1 / cf2 (about 4.3 h) and the mm1 chain (about 70-105 min); nothing has run yet (T-2300).
 
-### Release candidate view: what rc 3c6ccfbc5 contains versus this list
+#### Release candidate view: what rc 3c6ccfbc5 contains versus this list
 
 | item | in the rc? | what the rc has | needs porting into the rc? |
 |---|---|---|---|
@@ -525,7 +848,7 @@ Total about 4.5 h of box time if all run (ESTIMATE, not measured; the stages can
 
 Anything that touches compiled code (nofp8 build option, W11) means a new rc build and ctest; profile and preset hunks do not (JSON and Python only, the rc's register and tests run on the PC). Do not edit the rc before the owner's decisions above.
 
-### Corrections of earlier DROP / below-bar verdicts that flip (written down, 2026-12-07 11:30)
+#### Corrections of earlier DROP / below-bar verdicts that flip (written down, 2026-12-07 11:30)
 
 1. 'W11 +7.4% / +4.6% is BELOW the bar, recommendation DROP' (state log 05:55, 06:05): superseded, KEEP-CANDIDATE (A1).
 2. 'moei8 +7.0% / +6.1% is BELOW the bar' (state log 10:25): superseded (A2).
@@ -539,11 +862,11 @@ Anything that touches compiled code (nofp8 build option, W11) means a new rc bui
 10. (2026-12-07 12:55) The list had no Qwen4 tuned hipBLASLt table: it was found by the q4dprof / q4dtune / q4dhlt chain after the re-judgement (T-2288); it is rank 1.
 
 
-## STATUS 2026-12-07 NIGHT (verdicts of the release set rchost2 .. rcreceipt4, the owner decisions of 04:55, the reclassification of PF_GROUPED, the HDD incident, ftval4 / ftval5, the 1660 research; ledger T-2262 .. T-2274; this block adds to and CORRECTS the EVENING block below it and the runbook section 'HOW TO USE THE BOX' above it)
+### STATUS 2026-12-07 NIGHT (verdicts of the release set rchost2 .. rcreceipt4, the owner decisions of 04:55, the reclassification of PF_GROUPED, the HDD incident, ftval4 / ftval5, the 1660 research; ledger T-2262 .. T-2274; this block adds to and CORRECTS the EVENING block below it and the runbook section 'HOW TO USE THE BOX' above it)
 
 Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger row; ESTIMATE = a prediction; UNVERIFIED = read or inferred. Times are EET (the box clock was about 4 h off before the reboot, T-2261; after the reboot the box clock = EET). Written from the state log up to 2026-12-07 05:20 EET while the owner sleeps ('continue autonomously'); raw box files are NOT on the PC: rows name them as 'box only, not archived'. No password or credential is in this file.
 
-### Verdict table (box, ROCm 10.2, RX 7900 XT; rc = release/v0227-rc1 head 4cf97b940 = the box-verified head)
+#### Verdict table (box, ROCm 10.2, RX 7900 XT; rc = release/v0227-rc1 head 4cf97b940 = the box-verified head)
 
 | stage | verdict | key numbers | ledger |
 |---|---|---|---|
@@ -561,27 +884,27 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger ro
 | HDD unmounted, rcnr-orn + pf27cmpo2 void, requeue | OPERATIONS | mount not persistent | T-2272 |
 | 1660 Ti laptop | research THIRD-PARTY; install + measurement IN PROGRESS (agent a47b14d5) | not measured here | T-2274 |
 
-### Owner decisions of 2026-12-07 04:55 (clicks; full text T-2267, T-2268, T-2269, T-2273)
+#### Owner decisions of 2026-12-07 04:55 (clicks; full text T-2267, T-2268, T-2269, T-2273)
 
 1. Ornith routes: PF_GROUPED and REQUANT_DOWN + FA ship as LOSSY OPT-INS, default off, with the trade stated in the docs (prefill x14.0 / x18.8 at 16K, decode -8% / -12%, KL 0.0082 / 0.0058 vs 0.0023-0.0027 for the lossy KV references). PF_GROUPED is RECLASSIFIED from E0 exact to lossy-small (not bit-identical: top-1 96.9%, text diverges at token 50). The 100-task gate (quality_gate + task_gate) is needed before any default-on (rule 11).
 2. The Qwen3.6 FA stack ships as a lossy opt-in, default off (x1.15 at 16K, x1.26 at 32K, decode 0.997; KL 0.0022 vs 0.0009-0.0010).
 3. Release receipt ACCEPTED: 'no regression found, IQ3_S muddy + Q2_0 untouched' (a rerun of rcsm-iq3s stays possible later).
 Standing decisions of the same day: release/v0227-rc1 is THE release-candidate branch (keep); FA_LAZY and GPU_POWER_PROFILE stay on dev (default off, not in the release), decided at the final cleanup; L11 (STRATA_HIP_RAW_BUFFER_WEIGHTS=2) is enabled in the three shipped presets on the owner's explicit order WITHOUT an end-to-end verdict (T-2257); driver: 'one more validation on a clean box state' = ftval5. Owner 05:00: 'I need to sleep, continue autonomously' (rules followed: no sudo, no reboot, no LEADS_PAUSE, no pushes to main / positives / positives-v0227, no deletions, no new branches or tags).
 
-### The release candidate: head, tree and the text-only delta (OPEN QUESTION for the owner)
+#### The release candidate: head, tree and the text-only delta (OPEN QUESTION for the owner)
 
 - BOX-VERIFIED head: `4cf97b9406045146c3474501dde03331fc2f70f4`, tree `1d158954233d4c0742b187d95fc67e294a5bf585` (built by nbmake-rc27b-102, binary sha256 65439896691b7c90a77d63d5839a5aa6e4b339d2a7db723d575299260b3e1ec7; every no-regression stage and the receipts record this head).
 - Two commits were pushed on top of it (normal pushes, `release/v0227-rc1` only): `b2927936fb67377c77c3bf95edd3c01c4694dcb7` (tree `8e11cbd72f2b7f238774c19891cee80bf3631a8e`; the PF_GROUPED reclassification: the six `note` strings of terminal/data/settings-register.json) and `3c6ccfbc59acb2b424edacdc9e329c00d4c637c4` (tree `4092f212addba941339a4387a18f26998be0a1ac`; the ledger ids T-2268 / T-2269 in the register notes, and the stage name of the q36-fa arm corrected from pf27cmpo3 to pf27cmpq2 in three notes). FINAL rc head = 3c6ccfbc5. `git diff --stat 4cf97b940 3c6ccfbc5` shows ONLY terminal/data/settings-register.json (6 insertions, 6 deletions). NO compiled file changed (no .cu / .hpp / CMake), docs/SETTINGS.md is generated and unchanged, so the box needs no rebuild; settings_register --check exit 0 and pytest tools/test_settings_register.py 17 passed on the final head.
 - So the final rc differs from the box-verified head by JSON note text only. BUT the receipt scripts (rc_receipt3.sh / rc_receipt4.sh, and rc_make2.sh) and the promotion script (promote_release.sh) check HEAD == the verified sha 4cf97b940 (and the tree 1d158954), so they will refuse the final head as it is. OPEN QUESTION (owner decides at release): accept 'verified head + text-only delta' (then the checks are pointed at 3c6ccfbc5 with the diff stat as the proof) or release at 4cf97b940 and carry the register notes separately.
 - GAP (OPEN): the startup line of STRATA_Q36_PF_GROUPED (q36_engine.cu, about line 2396) does not say 'lossy' (and does not claim 'exact'): changing it needs an engine change, a box rebuild, a re-test and both configures (rule 12): held back (the owner preferred no compiled change). The commit message of 168f48919 says PF_GROUPED '(E0, exact)': superseded, history not rewritten.
 
-### Queue and ETA (read at 05:20 EET; ESTIMATES)
+#### Queue and ETA (read at 05:20 EET; ESTIMATES)
 
 - Box state at the last read: waiter v4 pid 6960 alive, markers done 494 failed 56, 54 GB free, HDD mounted by hand (82 GB free; NOT persistent: a reboot unmounts it and every HDD-dependent stage fails in about 1 s). RUNNING: ftval5 (since 04:33:01; nominal 25-35 min, worst about 55 min). The stages of the release set (incl. the Ornith requeue) are DONE except ftval5.
 - Next: nbmake-mq27w-102 and the MMQ group (mqpar, mqbench, mqs1950, oth-*, mqs1951), the Qwen4 block (pfnoise-ft-q4, q4d*, nbft-q4-*), Inkling dev, the q4d tail. WHOLE QUEUE ETA about 22:00 EET on 2026-12-07 (ESTIMATE; up to about 00:45 with voids).
 - Stages 'requeued under new names': nbmemfix-rc8, rcnr-orn2, nbmemfix-cmpo3, pf27cmpo3, rcreceipt4 (done) and ftval5 (running), T-2272.
 
-### OWNER CHECKLIST OPEN (copied from the state log entry 2026-12-07 05:00 EET)
+#### OWNER CHECKLIST OPEN (copied from the state log entry 2026-12-07 05:00 EET)
 
 1. The 1660 install results (agent a47b14d5, IN PROGRESS): driver tweaks need the owner's hands (sysmem fallback in the NVIDIA Control Panel, memory overclock).
 2. ftval5 verdict: adopt the new driver or not.
@@ -591,7 +914,7 @@ Standing decisions of the same day: release/v0227-rc1 is THE release-candidate b
 6. Release questions still open: tail-skip variant (tail4: token forcing upper +0.579 vs the 0.5 margin, task gate PASS), Ornith KV width, Inkling near-class profile (HTTP text 48% / 85% agreement), release tag name, timing of the final comparison, Q2_0 profile unwritten, ROCm 10.0 removal yes (envs_archive --apply), opencode comparison inputs, branch cleanup; plus the new one above: accept 'verified head + text-only delta' for the receipt scripts.
 7. 13 benign secret-keyword files not copied to dev (s1_grant.sh, s1_mem.sh, s1_pwr.sh, pwr_run.sh, mem_policy.sh x2, ink_dl.sh, ...): add or not.
 
-### Corrections (written down, 2026-12-07 night)
+#### Corrections (written down, 2026-12-07 night)
 
 1. Runbook section 5 'pending' list: rchost2, rcsm-iq2xs, rcsm-iq3s, rcnr-q36, rcnr-orn (as rcnr-orn2), rcreceipt3, rcreceipt4, pf27cmpq2, pf27cmpo3 (as pf27cmpo3; pf27cmpo2 was void) and ftval4 are DONE; only ftval5 is running; the listed ETAs of the evening block are superseded by the queue above.
 2. 'The HDD mount': the HDD is NOT mounted persistently (no fstab entry; mounted by hand after the reboot); the runbook statements that the Q2_0 shard 1 and the Ornith pack are 'reachable' hold only while it is mounted.
@@ -602,11 +925,11 @@ Standing decisions of the same day: release/v0227-rc1 is THE release-candidate b
 7. 'ftval4: keep the stock driver': an overreach of the agent; adoption is the owner's decision and ftval5 is the pending validation (T-2270).
 8. 'Register notes: q36-fa arm = pf27cmpo3': wrong; the Qwen3.6 comparison is pf27cmpq2 (T-2268); corrected on the rc in 3c6ccfbc5.
 
-## STATUS 2026-12-07 EVENING (verdicts since the STATUS 2026-12-07 block, release candidate 4cf97b940, queue and ETA, decisions, branch map; ledger T-2245 .. T-2260; the box runbook is the section 'HOW TO USE THE BOX' just above)
+### STATUS 2026-12-07 EVENING (verdicts since the STATUS 2026-12-07 block, release candidate 4cf97b940, queue and ETA, decisions, branch map; ledger T-2245 .. T-2260; the box runbook is the section 'HOW TO USE THE BOX' just above)
 
 Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger row; ESTIMATE = a prediction; UNVERIFIED = read or inferred. Written from the state log up to 2026-12-07 12:30 (box clock about 15:35) and box reads (stage list, run.log, state markers) at box clock 15:33. This block adds to and CORRECTS the STATUS 2026-12-07 block below it (corrections at the end of this block); the box queue runs unattended from here on.
 
-### Verdicts since the last block (all on the box, ROCm 10.2, RX 7900 XT; the dev27 / pos27 / pf27 builds unless noted)
+#### Verdicts since the last block (all on the box, ROCm 10.2, RX 7900 XT; the dev27 / pos27 / pf27 builds unless noted)
 
 | item | result | status | ledger |
 |---|---|---|---|
@@ -625,13 +948,13 @@ Every number is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger ro
 | rcnr-iq3s (old head), nbmake-rc27b-102 | rcnr-iq3s MUDDY (drift in 5 of 6 rows; all rc/base ratios positive but untrusted); the final rc head 4cf97b940 BUILT (16 s, sha256 65439896691b...); rchost2 started and was killed by a pause file at 15:46:43 | evidence only / build ok; rchost2 retries | T-2260 |
 | rc 4cf97b940 (L11), rc2 / rc3 / rcsm queue edits, rchost2 fix | rc head with L11 enabled in 3 presets; small tests rcsm-* replace the two big re-runs (about 60 min saved, ESTIMATE); rcsm rule: ratio < 0.97 REGRESS, MUDDY if < 2 fast starts per side or spread > 5% | QUEUED, nothing run on the new head | T-2257 |
 
-### State and ETA (box clock 15:33; ESTIMATES)
+#### State and ETA (box clock 15:33; ESTIMATES)
 
 At the last box read (15:52) the waiter was PAUSED by a LEADS_PAUSE file (created 15:46:41 by the coordinator session; it killed rchost2, which retries): nothing was running; rcnr-iq3s (old head, MUDDY) and nbmake-rc27b-102 (final rc head built) are done (T-2260). Pending 52 stages (526-577). Release set 524-541 ends about 19:50 box clock (release-gating verdicts about 19:30: the rc block about 3 h, the one-run comparisons about 41 min, ftval4 18-25 min); then MMQ + others (about 215 min), Qwen4 (about 415 min over two parts) and Inkling dev (about 159 min) run after the release tag: whole queue about 19 h = about 10:30 box clock on the box's next day (range to about 12:30 with voids). The full ordered list with what each stage decides is the table in 'HOW TO USE THE BOX' section 5. The 19 h figure is an ESTIMATE (timecut plan T-2252 + the state log), not measured.
 
 UPDATE 2026-12-07 01:57 EET (box restarted; MEASURED unless marked): the owner rebooted the box; the NTFS data volume did not mount (dirty), the owner-approved `ntfsfix -d` + mount repaired it (T-2261); post-boot checks passed (read_ahead_kb 128, vm sysctls = defaults, /dev/kfd present, no leftover process, markers done 475 failed 54); waiter v4 pid 6960 restarted 01:56:52, LEADS_PAUSE removed, rchost2 running since 01:57:17. The box clock before the reboot ran about 4 h off EET (last pre-reboot line 2026-12-06 20:39:44, first after 2026-12-07 01:56:52). ESTIMATE: release-set verdicts about 06:00 EET, whole queue about 21:00 EET (to about 23:00 with voids). SLIPS (PC side): my pause (LEADS_PAUSE touched at 15:46:41 old box clock, expecting a stop between stages) interrupted rchost2, cost about 2 min of host tests, no data lost; one ssh line carried a gate-word pattern and was blocked by the classifier before it ran.
 
-### Owner decisions taken since the STATUS 2026-12-07 block (full text: T-2244 and T-2259)
+#### Owner decisions taken since the STATUS 2026-12-07 block (full text: T-2244 and T-2259)
 
 1. TIME CUT (12-07 05:40): release set first (S3), Qwen4 + MMQ/others + Inkling dev after the tag, nothing dropped; stored baseline + one canary, with the canary guard.
 2. HUNK-LEVEL PORT of the q36 / Ornith winners (answer to release question 2): done as 168f48919; L11 enabled in the rc by owner order without an end-to-end verdict (4cf97b940).
@@ -641,11 +964,11 @@ UPDATE 2026-12-07 01:57 EET (box restarted; MEASURED unless marked): the owner r
 6. 'Very small test on both engines to see no regression' (11:10): rcsm-iq2xs / rcsm-iq3s replace rcnr-iq2xs2 / rcnr-iq3s2 (held, undo `sh $D/rc/rc_instsm.sh undo`).
 7. 'Prepare to stop, document everything I need to use the box' (12:10): this pass.
 
-### Branch map 2026-12-07 evening (origin, `git ls-remote origin`)
+#### Branch map 2026-12-07 evening (origin, `git ls-remote origin`)
 
 `dev-v0227` 8c310a3a8 (all eight task branches merged), `positives-v0227` 38228fb10, `release/v0227-rc1` 4cf97b940 (tree 1d158954233d; chain 3d6fde27e -> 168f48919 -> 4cf97b940 on positives-v0227), `main` b92b3cc6d and `positives` 2f64dca91 (equal trees c894595e0, the old line, untouched), `dev` 39af64475. Task branches (kept, not deleted): `port/v0227-prefill` 9ff8fddd8, `-kernels` 73c91d95c (the log-wording commit is NOT in dev), `-quality` 5f2b27031, `-q20` ef12a7500, `-qwen4` 56b7fa935, `-inkling` dca3662bd, `-mmq` 0aad90322, `-rocm102` ca4aebceb, `-testv2` 6b69324ba (48fb831be and 6b69324ba are NOT in dev). Tags `backup/dev-v0227-pre-consolidation-20261207` -> f74cdba96 and `backup/rc1-168f48919` -> 168f48919. Section 10 of the runbook maps each branch to its PC worktree.
 
-### Owner items OPEN (adds to the STATUS 2026-12-07 list; the release checklist numbers are in the runbook section 9)
+#### Owner items OPEN (adds to the STATUS 2026-12-07 list; the release checklist numbers are in the runbook section 9)
 
 1. Release checklist: 4 tail-skip variant, 5 Ornith KV width, 6 no-unused-flags audit (SWAPS_AUTO, COST_GUARD), 7 Inkling near-class profile text, 8 timing of the final comparison, 9 release tag name; plus the unwritten Q2_0 profile and the two confirms not yet queued (Q2_0 expert profile, lookup-8 + suffix-6).
 2. ROCm 10.0 removal: envs_archive --apply needs the owner's yes, then the idle-gap removal; the system alternatives still point at core-10.0 until then.
@@ -656,7 +979,7 @@ UPDATE 2026-12-07 01:57 EET (box restarted; MEASURED unless marked): the owner r
 7. Stale code text (Inkling and pancake-q36 descriptions, setup.py help) and the rc docs pass (the rc README still names the removed profile in places).
 8. State-log gaps: the reports of the L11 landing agent, the rc2 / rc3 install and the ftval4 / abtest_ft3 agent are not in the state log; their content is reconstructed from the git commits (4cf97b940, 6b69324ba) and the box backups (T-2257, T-2254).
 
-### Corrections to the STATUS 2026-12-07 block and the older runbooks (written down, 2026-12-07 evening)
+#### Corrections to the STATUS 2026-12-07 block and the older runbooks (written down, 2026-12-07 evening)
 
 1. 'The task branches are NOT merged into dev-v0227 except port/v0227-rocm102' / 'dev lacks the task code': all eight task branches are merged (8c310a3a8, T-2251); only 73c91d95c (kernels) and 48fb831be + 6b69324ba (testv2) are not in dev.
 2. 'release/v0227-rc1 3d6fde27e, one commit, not built, no rc build or no-regression run exists': the branch is 4cf97b940 (three commits); the rc was built on the box (nbmake-rc27-102 rc 0 at 168f48919; the final head is built by nbmake-rc27b-102, pending); no-regression results on the OLD head exist (rcnr-iq2xs MUDDY, T-2256) and none on 4cf97b940.
@@ -669,13 +992,13 @@ UPDATE 2026-12-07 01:57 EET (box restarted; MEASURED unless marked): the owner r
 9. 'State (last read at box clock about 13:40)': superseded by the queue table in the runbook (read 15:33). 'P1 stays applied': P1 was undone at 14:08:04 (T-2248).
 10. 'README: TEST_LEDGER rows to T-2023' and 'no rc build exists': updated in this pass.
 
-## STATUS 2026-12-07 (verdicts of the IQ2_XS tail-skip gates and the driver validation, ROCm 10.0 cleanup, testing v2, baseline store, release assembly, owner decisions of 2026-12-06 evening / 2026-12-07, queue, open items, HOW TO CONTINUE; ledger T-2231 .. T-2244; no raw box files were available on the PC, rows name the box paths as box-only)
+### STATUS 2026-12-07 (verdicts of the IQ2_XS tail-skip gates and the driver validation, ROCm 10.0 cleanup, testing v2, baseline store, release assembly, owner decisions of 2026-12-06 evening / 2026-12-07, queue, open items, HOW TO CONTINUE; ledger T-2231 .. T-2244; no raw box files were available on the PC, rows name the box paths as box-only)
 
 NOTE (added 2026-12-07 evening): superseded in parts by 'STATUS 2026-12-07 EVENING' above (its corrections 1-10 list what is stale here: the task branches ARE merged into dev-v0227 (8c310a3a8), release/v0227-rc1 is 4cf97b940, specs 1916 / 1917 are fixed, pf27cmpo / pf27cmpq failed and were replaced, ftval3 ran, the State and queue paragraphs are older than the box read of 15:33).
 
 Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger row; ESTIMATE = a prediction; UNVERIFIED = read or inferred, not proven; research / package rows say so. Written from the state log up to 2026-12-07 03:00 (the last box reads are at box clock about 13:40). This block adds to 'STATUS 2026-12-06' below, which still holds except where the corrections at the end of this block say otherwise.
 
-### Verdicts since the last docs pass (all MEASURED on the box, ROCm 10.2, RX 7900 XT, Ryzen 9 5950X, build-dev27-102 unless noted)
+#### Verdicts since the last docs pass (all MEASURED on the box, ROCm 10.2, RX 7900 XT, Ryzen 9 5950X, build-dev27-102 unless noted)
 
 | item | result | class / status | ledger |
 |---|---|---|---|
@@ -689,7 +1012,7 @@ Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledg
 | pf27 one-run comparison, baseline store, d1r | written / installed, no result yet | queued | T-2235, T-2237 |
 | Inkling positives stages | nbposinkbin rc 0, nbpos-ink-unpark rc 0 (disk 67 -> 56 GB free), nbposinksmoke running since 13:28:02 | NO verdict yet | T-2243 |
 
-### Owner decisions of 2026-12-06 evening and 2026-12-07 (taken; full text in T-2244)
+#### Owner decisions of 2026-12-06 evening and 2026-12-07 (taken; full text in T-2244)
 
 1. CHECK THE BACKLOG FIRST (12-06): the dedupe gate before any lead (LEADS, ledger, MOD_PLAN, code on dev-v0227 and the port branches, box results and stage lists, the state log); say the finding with row ids first; an agent that finds the lead done reports SKIPPED with the row id.
 2. DECISION-GRADE TESTING (12-06): one screen + one confirm + one quality check per feature; KEEP-CANDIDATE if the best case is >= +5% (prefill >= +10%) and no case is worse than -3%; DROP otherwise; no noise-floor stages for big effects; conditional follow-ups held until the first reading; exact winners one parity run, no task gate. Clarification: do not cut work to hit an hours target; redesign the tests (more arms per start, early stopping, preflight built in).
@@ -703,22 +1026,22 @@ Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledg
 10. Release stays ON HOLD for the owner's final yes (rule 14); 12-06 20:30 click 'Prepare in parallel + move Inkling smoke up' (done). Opencode real-world comparison stays PARKED until the queue, coding and tuning are finished.
 11. 12-07 02:45 'ftval2 do the work': agent ac77d787 fixes the driver (in progress). 12-07 03:00 'Update all the documentation': this pass.
 
-### Programs and tools of this window
+#### Programs and tools of this window
 
 - ROCm 10.0 CLEANUP (T-2238, T-2239). Repo side DONE: one resolver rule (STRATA_ROCM_ROOT, else the highest /opt/rocm/core-X.Y, else /opt/rocm; a missing root = one failure line, exit 3) in tools/pancake/rocm_root.py / .sh; about 109 runtime-default lines fixed; presets carry lib_dirs []; branch port/v0227-rocm102 ca4aebceb merged as f74cdba96. Box side PREPARED, NOT RUN: envs_archive.sh (13 env files would move; 16 stay because pending stage lines name them), builds_report.sh, rocm10_remove.sh (dry run: 33 amdrocm *10.0 packages; the 9 alternatives groups would go to auto -> core-10.2: man-page expectation, NOT observed; refused because a stage was running), rocm10_check.sh (10 sections still name 10.0 before removal). PLAN: update the box worktrees to f74cdba96 when idle; envs_archive --apply (owner OK); builds_report with the owner; an idle gap with LEADS_PAUSE held, then rocm10_remove --apply + rocm10_check; disk gain about 7.4 GB (package size MEASURED, real gain ESTIMATE); reinstall from the AMD repo (no cached debs). RISKS / OPEN: the real alternatives outcome and apt remove duration unverified; the 11 explicit-10.0 specs (1061 1064 1070 1070n 1071 1072 1110 1111 1170 1171 hl-gate-spec) can no longer run after removal: check that no queued stage names them; the STRATA_HIPBLASLT_TUNING pin to gfx1100-hipblaslt-100401.txt in presets / retest_groups / flag_diag / gate-dev arms is unchanged (owner / next decision); a box harness that copies abtest.py alone must copy rocm_root.py too; the 18 box worktrees still hold the old files; removal changes the core-10.0 'build recipe only' statement of the 12-06 runbook (core-10.0 would be gone).
 - TESTING v2 (T-2240; branch port/v0227-testv2 3776b2262, tools/pancake/dg/, 26 files, NOT installed): feature cards (card.schema.json, card.py; cards ornith-pf-route, q36-fa-stack, iq2xs-tail4, canary-v1), the 20-check L0 static preflight (preflight_v2.py; real box run on the four cards 0 FAIL, all WARN), runner skeleton dg2.py (stubs only), one JSON record per result + render_ledger.py, the canary card (Qwen3.6 64K prefill 641.0 +-1%, Ornith 32K 82.1 +-3%, MEASURED). BACKTEST table totals: 58 events; prevented by preflight 42 = 333.2 min = 15.7% (strict 12.4%: 39 events, 263.6 min; real files 14 events 277.7 min, fixtures 28 events 55.5 min RECONSTRUCTED); runtime-only 5 events 221.1 min; uncatchable 9 events 16.4 min. CORRECTION: the design draft's ~50% box-time saving was an ESTIMATE and is NOT supported; the MEASURED saving is 19-22% (preflight 12.4-15.7%, early abort 3.4%, no warmup arm 3.2%); the early-abort part is now doubtful (ftval2 failed). MIGRATION ORDER: 1 run the preflight by hand per new lead's card; 2 wire the qinstall hook (mandatory preflight); 3 daily canary; 4 validate the new statistics (ftval; acceptance >= 5 of 6 arms same word, no flips, minutes <= 80% of 12.9: FAILED); 5 one real card end to end with --exec, ornith-pf-route first; 6 convert the 22 card-able of 50 pending stages as they come due. Risks: shim profile drift, env_read is a source scan, no known-good log for the first run of a new arm, a single-point canary, unrun box-tool flag names (UNVERIFIED).
 - BASELINE STORE and d1r (T-2236, T-2237): baseline analysis: reuse is worth about 126-137 min (ESTIMATE, about 11% of the pending queue). Store write side installed (results/baselines, bs_store.py, 16 seeded entries, rules R1 ROCm 10.2 only, R2 clean starts only, R3 Qwen4 non-finite start rejected, R4 IQ2_XS decode rejected until state/ftval1.done exists, R5 long-context decode refused unless --allow-noisy); canary read side (tolerance max(3 x stored spread, 1.0% prefill / 3.0% decode), one retry, exit codes 0 / 12 / 10 / 11 / 13); no queued stage uses it. nbft-q4-d1r replaces nbft-q4-d1 (arms fastdec0 + hcsplit0 kept; spec2 / spec4 / minp35 / minp70 dropped as ordered; the void `trace` arm only with FT_Q4PROFILE; base injected from q4dnan arm s3stock when valid; about 43 -> 11 min ESTIMATE); the pf_cmp store hook is commit 9ff8fddd8 on port/v0227-prefill. TODO: R4 must accept the ftval2 marker or label before IQ2_XS decode baselines are stored (the validation FAILED, so decode baselines for IQ2_XS stay blocked).
 - RELEASE ASSEMBLY (T-2241, T-2242): candidate matrix 30 rows, dispositions a=6 b=5 c=1 d=12 e=6 (the e list was a proposal: see decisions 6-9); assemble_rc.sh (no push command), rc_check.py, box verification stage files written and NOT queued (rc build + host tests, no-regression per pack, final comparison old positives vs stock vs rc, receipt, verify_trees.sh, promote_release.sh dry run only); the dry runs show that the task branches cannot be merged into positives-v0227 as branches and that THE QWEN3.6 / ORNITH WINNERS ARE NOT IN positives-v0227 (a file-level port of the q36 files brings 9 unregistered switches; a hunk-level port is a coder task); spec_lint fails on specs 1920-1922 and 1943 on positives. The 9 OWNER QUESTIONS: 1 release scope; 2 how to port the q36 winners (hunk-level / whole file / skip); 3 ECAP profiles incl. Q2_0 (a Q2_0 profile must be written) and the removal of pancake-iq3-ecap (decided: removed from the rc); 4 which tail-skip variant, if any (the gates are read: T-2231 / T-2232); 5 how to ship Ornith KV width; 6 the 'no unused flags' audit of shipped members (SWAPS_AUTO, COST_GUARD); 7 Inkling if the smoke fails or its profile text has no ledger rows; 8 when to run the final comparison; 9 release tag name and whether to push the rc branch. Critical-path ESTIMATES (not measured): rc build + host tests + no-regression 2.5-3.5 h box time, final comparison +3-4 h, about 12-13 h if nothing voids and about 16 h with the observed void margin (release agent); the coordinator's wider estimate including merge + docs after the decisions is 24-30 h.
 
-### Branch map 2026-12-07 (origin heads read with `git ls-remote origin`)
+#### Branch map 2026-12-07 (origin heads read with `git ls-remote origin`)
 
 `main` b92b3cc6d, `positives` 2f64dca91 (both tree c894595e0), `positives-v0227` 38228fb10, `dev` 39af64475, `dev-v0227` f74cdba96 before this docs pass (= the ROCm-root merge; 9200a5315 was the last docs pass). Task branches: `port/v0227-prefill` 9ff8fddd8 (adds e3398fdb5 specs 1916 / 1917 + pf_cmp, and the store hook), `port/v0227-kernels` b9f49f963, `port/v0227-quality` 5f2b27031, `port/v0227-q20` ef12a7500, `port/v0227-qwen4` 56b7fa935, `port/v0227-inkling` dca3662bd, `port/v0227-mmq` 0aad90322, `port/v0227-rocm102` ca4aebceb (MERGED into dev-v0227 as f74cdba96), `port/v0227-testv2` 3776b2262 (prototype, not merged), `release/v0227-rc1` 3d6fde27e (NEW: positives-v0227 + the pancake-iq3-ecap removal; no other change; not built). The task branches are based on dev-v0227 and are NOT merged into dev-v0227 except port/v0227-rocm102. Branch cleanup (owner question l, the plan of STATUS 2026-12-05) still needs the owner's yes: no new list exists.
 
-### State (last state-log read, box clock about 13:40)
+#### State (last state-log read, box clock about 13:40)
 
 DONE since the last docs pass: nbmemfix-tlg1 / tlg2, nbtrnqg, nbtrntg (T-2231 / T-2232), mempol-p2r / p2x-iq2xs (P2 released by hand, then idempotent), nbmemfix-ftv2 (END 13:02:55), ftval2 (END 13:25:38 rc 0, verdict DIFF), nbposinkbin (END 13:25:49), nbpos-ink-unpark (END 13:27:42). RUNNING: nbposinksmoke (START 13:28:02; arms u1, u2 stock, f1 f2 f4 f8 = DEC_FUSE 1 / 2 / 4 / 8 at about 100 s each; no verdict yet). NEXT in file order: nbposinkscreen; (ftval3 only if the fix agent installs it right after nbposinkscreen: needs box preflight 0 FAIL and the PC replay test); nbmake-kn27-102b, kn27rb2 (the fixed L11 timing run); nbmemfix-cmpo, pf27cmpo, nbmemfix-cmpq, pf27cmpq (inserted after kn27rb2, before nbmake-mq27w-102); the MMQ group (nbmake-mq27w-102, mqpar, mqbench, nbmemfix-mqa, mqs1950, the recon / others stages, nbmake-mq27-102, nbmemfix-mqm, mqs1951); pfnoise-ft-q4; the Qwen4 block (q4dpreset, q4dmkfp8, q4dnan, nbft-q4-p2, nbft-q4-p1); the remaining Inkling stages (nbft-ink-p1, nbs1-ink, nbft-ink-d1, nbinkfast-screen, nbinkq8-screen, nbink-park); the Qwen4 tail (q4dfp8, q4dspec, nbft-q4-d1r, q4dminp, q4dple, q4dprof, q4dtune, q4dhlt, q4dmkopt). The order beyond nbposinksmoke is the 11:52 order of 'STATUS 2026-12-06' plus the insertions above; it was not re-read from the box after 13:40 (UNVERIFIED). stages.txt had 553 lines after d1r (box clock 12:16). NOT YET QUEUED (planned as cards after the Inkling window, after preflight_v2): the Q2_0 expert-profile confirm, the lookup-8 + suffix-6 confirm. HELD (stages.held.txt; nothing deleted): the 13 holds of 2026-12-06 and the older holds (112 lines at 11:52; the testv2 count by stage name was 124 held stages at 2026-12-07 01:10: different counting, not reconciled); newly held: pf27cfo, pf27klo, pf27cfq, pf27tgo, pf27tgq (replaced by pf27cmpo / pf27cmpq; the old pf27cf64 and pf27klq were already held), nbft-q4-d1 (replaced by nbft-q4-d1r). FAILED markers: 50 at box clock 11:38 (renamed with a cause suffix, never deleted); ftval1 FAILED rc 2 at 11:52:50 (script dir too large) and was requeued as ftval2; no later recount. NOT QUEUED (unchanged): the opencode comparison (parked; protocol, logging proxy, 5 machine-checked tasks, 17-row engine matrix; estimates FULL about 22 h, QUICK about 8 h, MIN about 6 h), spec 1952 (only after 1950 is positive), q4xadapt, a history gate for the tail arms. Queue time: no new total was computed after the replacement (the 12-06 figure 13-17 h predates the pf27 replacement, the d1r reduction and the ftval stages: ESTIMATE, stale).
 
-### Owner items OPEN (2026-12-07; adds to the 12-06 list (a)-(o))
+#### Owner items OPEN (2026-12-07; adds to the 12-06 list (a)-(o))
 
 1. RELEASE: ON HOLD for the owner's final yes; estimate 24-30 h (coordinator ESTIMATE); the 9 questions above; the rc base needs a build, host tests and a no-regression run; the q36 winners need a hunk-level port (FA_FAST joins it).
 2. STALE PROOF REGEXES in the pending specs: 1915 (the q36-fa arm: the engine prints `flash kernel (k_attn_fa2_wmma: ...) (FP16-level lossy)`), 1912 (the orn-rq `rewritten at load, type 12 -> 13` line appears in no log), and 1916 / 1917 (the one-run comparison specs copied the arms: 1916 carries hard-coded layer counts, 1917's q36-fa regex probably the same problem as 1915): VERIFY against a known-good build-pf27-102 engine log and fix on the box BEFORE pf27cmpo / pf27cmpq run (they sit behind ftval2 and the Inkling stages; the state log said about 3 h out at 02:00): NOT DONE. The dev27 binary prints no `STRATA_Q36_FA=1` line: FA proof there UNVERIFIED. spec_lint accepts env names that only the register or the launcher mention (it passed spec 1920's inert arm).
@@ -733,7 +1056,7 @@ DONE since the last docs pass: nbmemfix-tlg1 / tlg2, nbtrnqg, nbtrntg (T-2231 / 
 11. Branch cleanup (owner yes pending, no new list); the opencode comparison stays parked; the box-only specs 1651 / 1801 / 1802 and the spec-number clashes (12-06 item k) are still not in bench/specs.
 12. Inkling: nbposinksmoke verdict pending; if it fails, A7 is dropped and the profile text needs ledger rows.
 
-### HOW TO CONTINUE (runbook additions of 2026-12-07; the runbooks of 'STATUS 2026-12-06' and 'STATUS 2026-12-05' still hold)
+#### HOW TO CONTINUE (runbook additions of 2026-12-07; the runbooks of 'STATUS 2026-12-06' and 'STATUS 2026-12-05' still hold)
 
 - FIRST: read the box run log for nbposinksmoke / nbposinkscreen verdicts (do not judge from the harness PROMOTE lines), the queue with `python3 $D/pf/qinstall.py` dry-run listing, and the state log; then run the dedupe gate (owner rule, 'check the backlog first') before taking on any lead.
 - VERIFY THE PF27 PROOF REGEXES before pf27cmpo / pf27cmpq (open item 2): run the card regexes (dg/cards on port/v0227-testv2) over a known-good build-pf27-102 engine log, correct specs 1916 / 1917 on the box (spec_lint, backup, qinstall rules).
@@ -746,7 +1069,7 @@ DONE since the last docs pass: nbmemfix-tlg1 / tlg2, nbtrnqg, nbtrntg (T-2231 / 
 - ROCm: on the PC every tool takes the root from tools/pancake/rocm_root.*; on the box core-10.0 is still installed and the alternatives still point at it until the removal runs (set STRATA_ROCM_ROOT or use the 10.2 shim); after the removal run rocm10_check.sh and update the 18 box worktrees first.
 - RELEASE: nothing is pushed to positives / main; the rc branch release/v0227-rc1 exists on origin (one commit); promote_release.sh stays dry-run; the verification stages are files, not queued.
 
-### Corrections to earlier statements (written down, 2026-12-07)
+#### Corrections to earlier statements (written down, 2026-12-07)
 
 1. 'FA stack +74.8% cold 64K prefill' (T-2215, STATUS 2026-12-06, README, LEADS AI2): computed against a DIRTY base start (588.1, clean=False: foreign CPU 11.1%, reclaim 3.64); against the clean default 641.0 the same 1028.1 is +60.4% (COMPUTED). The clean range at 64K is +63.7% / +60.4%.
 2. 'FA_FAST / FA_LAZY8 KILLED' and 'Q2_0-built expert profile KILLED' (STATUS 2026-12-06 table, README, LEADS AI3 / AI13, the release matrix): changed by owner order of 2026-12-07 (FA_FAST ships default-off in the FA stack; the expert profile gets one confirm); the measured numbers stand.
@@ -758,11 +1081,11 @@ DONE since the last docs pass: nbmemfix-tlg1 / tlg2, nbtrnqg, nbtrntg (T-2231 / 
 8. 'ftval1 FAIL rc 2': a script-directory-size refusal, not a driver bug (T-2234); the requeued ftval2 ran and the driver then failed validation for its own reasons (T-2233).
 9. The ledger T-2230 row says the validation stage ftval1 is 'queued before use as a default': it ran as ftval2 and the driver is NOT adopted.
 
-## STATUS 2026-12-06 (results of 2026-12-05 evening and 2026-12-06: GPU power profile, KV width, Q2_0 gates, Ornith / Qwen3.6 prefill route, kernels, branch map, owner decisions, queue, HOW TO CONTINUE; ledger T-2171 .. T-2230; raw data in `bench/results/2026-12-06-*`)
+### STATUS 2026-12-06 (results of 2026-12-05 evening and 2026-12-06: GPU power profile, KV width, Q2_0 gates, Ornith / Qwen3.6 prefill route, kernels, branch map, owner decisions, queue, HOW TO CONTINUE; ledger T-2171 .. T-2230; raw data in `bench/results/2026-12-06-*`)
 
 Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger row; THIRD-PARTY = someone else's number; ESTIMATE = a prediction; UNVERIFIED = read or inferred, not proven; research rows are 'research, not measured here'. A SCREEN RESULT (n=1-2 starts) is not a promotion: every lossy keep-candidate still owes its quality gate. Written at box clock 2026-12-06 11:52 (the box was running nbft-q36-p1b; 55 stages pending). Corrections to earlier statements are at the end of this block.
 
-### Results of the two days in one table (all MEASURED on the box, RX 7900 XT, Ryzen 9 5950X, ROCm 10.2, unless a row says otherwise)
+#### Results of the two days in one table (all MEASURED on the box, RX 7900 XT, Ryzen 9 5950X, ROCm 10.2, unless a row says otherwise)
 
 | item | result | class / status | ledger |
 |---|---|---|---|
@@ -780,11 +1103,11 @@ Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledg
 | IQ2_XS decode flag screens (11 stages, ~6 h) | nothing confirmed; the only gain-carrying levers on the stack remain ECAP (lossy) and the hipBLASLt table (prefill) | tested DROP / no effect / inert | T-2174 .. T-2185, T-2209 |
 | IQ2_XS trio (4th attempt) | MUDDY / order effect: no regression found, no gain proven | open: the decisive comparison needs the profile arms | T-2172 |
 
-### Branch map 2026-12-06 (origin heads at 11:52 box clock)
+#### Branch map 2026-12-06 (origin heads at 11:52 box clock)
 
 Lines: `main` b92b3cc6d, `positives` 2f64dca91, `positives-v0227` 38228fb10 (the final positives line on upstream v0.2.27; code identical to be191c5ba, the box build; later commits touch docs only; an AGENTS.md commit 07268ad09 that wrongly said the promotion was done was REVERTED by 38228fb10), `dev` 39af64475 (old v0.2.23-lineage work line until the dev cutover), `dev-v0227` 567c63c1a before this docs commit (everything coded, default off, the future dev; builds on the box). Seven new TASK branches, one per task, each forked from origin/dev-v0227 567c63c1a, each carrying code and box package files only (no docs), all pushed, none merged, none built into dev-v0227: `port/v0227-prefill` e3398fdb5 (3 commits: engine 9b8c1e0f9, confirm specs 1913-1915 f5522a2ec, one-run comparison stages and specs 1916-1917 e3398fdb5: the last commit came after the state log and its content was not read here), `port/v0227-kernels` b9f49f963 (L11 4ca56401b + the over-read fix), `port/v0227-quality` 5f2b27031, `port/v0227-q20` ef12a7500, `port/v0227-qwen4` 56b7fa935, `port/v0227-inkling` dca3662bd, `port/v0227-mmq` 0aad90322 (3 commits 6801de1ee, 6c59ecf5a, 0aad90322). A release-assembly agent works on a NEW branch release/v0227-rc1 (worktree rc27, from positives-v0227; not pushed at the time of writing). Nothing was pushed to `main` or `positives`. The box builds of these branches: build-pf27-102 (prefill), build-kn27-102 (kernels, rebuild queued), build-pos27-102 / build-dev27-102 (earlier); the quality, q20 (python launcher only), qwen4, inkling and mmq branches have no box build yet (mq27 builds are queued). The cleanup plan of 'STATUS 2026-12-05' now also lists these seven branches (do not delete before the owner's review: rule 9).
 
-### Owner decisions of 2026-12-05 evening and 2026-12-06 (taken)
+#### Owner decisions of 2026-12-05 evening and 2026-12-06 (taken)
 
 1. 12-05 10:20 speed-up program: implement preflight before every install, leaner screens, more reps per start, a faster waiter, merged windows grouped by pack, a kill-by-bound pass (list shown first). NOT chosen: a CPU lane in parallel (noise risk). 12-05 11:09 clicks: kill list = HOLD ONLY (10 stages held), Inkling window LATE, waiter v4 swap at the next boundary.
 2. 12-05 15:30 'autonomous, go through all so I can release': promotion prepared; 15:45 'no unused flags in the positives' (clarified: nothing we judged NOT OK); 16:00 'stop with the consolidation, there is more work': the release prep and the not-OK audit were stopped, the promotion stays ON HOLD, positives and main untouched. 16:10 click: 'more work' = (a) more tuning on the box, (b) install the speed-up tooling, (c) Qwen4 deep dive, (d) quality gates for the lossy winners (ECAP, KV width, tail skip).
@@ -797,23 +1120,23 @@ Lines: `main` b92b3cc6d, `positives` 2f64dca91, `positives-v0227` 38228fb10 (the
 9. 12-06 16:40: the OPENCODE REAL-WORLD COMPARISON (the same requests through opencode against every engine: TTFT, tok/s, lossy data) runs LAST, after the queue, coding and tuning are finished: PARKED, package written, nothing installed or queued.
 10. 12-06 19:30: fast-test package: install step 1 = YES (done, additive; the live harness untouched), a validation stage after the repairs = YES (queued), MEMORY POLICY P1 + P2 = YES: P1 applied at box clock 2026-12-06 11:25:40 (vm.min_free_kbytes 67584 -> 1048576, vm.watermark_scale_factor 10 -> 100, vm.watermark_boost_factor 15000 -> 0; undo: sh $D/hl/ft/mem_policy.sh undo), P2 (a huge-page pool per pack) inserted around the IQ2_XS tail-gate block as an EXPERIMENT; its effect is UNMEASURED: the experiment compares about 100 starts after the apply time with the 26% slow-start share before (T-2217). 20:30: release question: 'prepare in parallel + move the Inkling smoke up': the four Inkling positives stages moved right behind the IQ2_XS tail gates; a release-assembly agent and this docs pass started. Release stays ON HOLD for the owner's final yes (rule 14).
 
-### Owner items OPEN (2026-12-06)
+#### Owner items OPEN (2026-12-06)
 
 (a) promotion of positives-v0227 into `positives` and `main` after the Inkling smoke, the owner's final yes (also for the near-equivalent Inkling profile; the profile needs ledger rows for four state-log-only runs, a KL with at least 1024 scored rows and a drafter-path KL: T-2228); (b) the 'nothing we judged NOT OK in the positives' question: the audit was stopped and can be resumed; (c) K/V width profile default (fp16 or int8) and whether an Ornith KV task gate is wanted (T-2213: worst quality evidence of the three models); (d) which gate counts for the tail switches when they disagree (token forcing vs task gate) and what to do with the renorm arms; (e) ECAP on IQ3_S stays out (owner click): the pancake-iq3-ecap profile is to be removed from the shipped list (DONE on the release candidate branch 2026-12-07, T-2242; stays on dev); (f) the long Ornith / Qwen3.6 task gates (pf27tgo 100-140 min, pf27tgq 55-70 min, ESTIMATE): keep or defer to the early-stopping rule; (g) lifting the MMQ exclusion (T-1942) only if the oracle build shows at least +10% end-to-end at 32K (T-2221, T-2229); (h) the opencode comparison: tier (full / quick / min), the --auto risk, models first, the tuned build names; (i) the INK_DESCRIPTION string in the profile code needs rows or removal and the corrections of T-2228; (j) PC code fixes still to do: the quality-gate and force-check tools must take the ROCm root from STRATA_ROCM_ROOT like the harness (hard-coded core-10.0 caused four voids, T-2191), the q2h post-check must read the per-arm engine logs and spec 1920 must drop the pwr arms or the harness must call the launcher step (T-2197), the harness of the task branches lacks the stale-table fix that the box copies carry, stale proof regexes in specs 1472 / 1473 / 1600 / 1601 and ft_plan (T-2212), the tpscreen verdict mapping and the cvec_parity timeout (T-2154, T-2149); (k) the 12 spec-number clashes of 12-05 (bench/results/2026-12-05-specs-numclash) and the box-only specs of these two days (1651, 1801, 1802 and the generated ones) are still not in bench/specs; (l) the review of the seven new task branches and the cleanup plan; (m) the untouched judgement calls from the 'I dont know' click stay queued: nbkn-screen (ran: T-2208), IQ2_XS extras (ran: T-2211), nbgdn-iq2 (ran: T-2207), the Inkling Q8 screens (pending); (n) the combination lookup-8 + suffix-6 on IQ2_XS is a candidate for ONE confirm (T-2175); (o) v0.2.28: a no-regression pair vs v0.2.27 first.
 
-### The COMPUTE-profile contradiction and its resolution
+#### The COMPUTE-profile contradiction and its resolution
 
 Section 9 (do-not-repeat additions of 2026-12-01) said 'a power profile change (platform audit by the box session, ROW PENDING: add the T id when it lands)', LEADS T14 said 'needs root', the Qwen4 and Q2_0 program reports of 2026-12-06 flagged the contradiction against a first measurement of +7.6..+13.3%, and the memory log carried both. RESOLUTION: the row is now T-2186 (ABBA 1: B vs A +13.3% short, +7.6% edit, +12.9% 32K, with the A arm unstable: spreads 12-17%) and T-2201 (ABBA 2: +0.9% short, +1.5% edit, +2.5% 32K with a stable A arm, cold 32K prompt -3.0%): the effect was an A-arm drift, COMPUTE profile = NO LEVER; the Q2_0 confirm of it never ran (inert arms: the launcher step is not called by the harness, T-2197). Section 9 is updated: a power profile change is a measured dead end (T-2186, T-2201). The surviving open question is the slow-start / late-arm effect (T-2217: 26% of starts load below 0.8 GiB/s and the slow state follows neither free 2 MiB blocks nor compaction): the memory policy experiment above tests one candidate cause. The late base arms of the screens also ran with lower GPU clocks and power (T-2185: sclk 2212-2262 vs 2350-2500 MHz, mclk 910-1000 vs 1063-1172 MHz): clocks sag over a long screen in the default state; COMPUTE did not remove the effect in the second ABBA.
 
-### Queue (box clock 11:52, 55 pending; the waiter takes the first stage without a done marker)
+#### Queue (box clock 11:52, 55 pending; the waiter takes the first stage without a done marker)
 
 Running: nbft-q36-p1b (Qwen3.6 flag slice with the fixed proof). Then, in file order: nbmemfix-ftv, ftval1 (validation of the patched harness copy: the ft-iq2-l1 spec with early-abort-load and no warmup arm vs the old result), mempol-p2r-iq2xs (P2 huge-page pool reserve, EXPERIMENT), the IQ2_XS tail gates (nbmemfix-tlg1, nbtrnqg token forcing for ref / tail7 / tail7r / tail4 / tail4r on build-dev27-102, nbmemfix-tlg2, nbtrntg default task gate of ref / tail4 / tail4r / tail7r), mempol-p2x-iq2xs (pool release), the Inkling positives verification (nbposinkbin, nbpos-ink-unpark, nbposinksmoke, nbposinkscreen: moved up for the release), kernels (nbmake-kn27-102b, kn27rb2: the fixed L11 timing run), the Ornith / Qwen3.6 prefill package (pf27cfo Ornith confirm spec 1913, pf27klo Ornith KL probe, pf27cfq Qwen3.6 FA confirm spec 1915, pf27tgo and pf27tgq task gates on the history set), the MMQ group (nbmake-mq27w-102, mqpar parity gate, mqbench microbench + tuning table, nbmemfix-mqa, mqs1950 W11 screen; recon stages oth-recon-boosts, oth-recon-hipe; oth-mk-base, oth-ceil, oth-kn-base, nbmemfix-mqo, oth-bn-base-q36 (others' llama.cpp HIP build, int8 ceiling probe, kernel perf, one llama-bench); nbmake-mq27-102 (tag v0.2.15 oracle build), nbmemfix-mqm, mqs1951 MMQ oracle screen), pfnoise-ft-q4, the Qwen4 block (q4dpreset, q4dmkfp8, q4dnan, nbft-q4-p2 / -d1 / -p1), the remaining Inkling stages (nbft-ink-p1, nbs1-ink, nbft-ink-d1, nbinkfast-screen, nbinkq8-screen, nbink-park), the Qwen4 tail (q4dfp8, q4dspec, q4dminp, q4dple, q4dprof, q4dtune, q4dhlt, q4dmkopt). Held (stages.held.txt, 112 lines in total): the 13 of decision 8 plus the older holds. NOT queued: the opencode comparison (parked), spec 1952 (W11 confirm: only after 1950 is positive), the rest of the others package, q4xadapt, a history gate for the tail arms (only after the first gate reading), the confirm of the lookup-8 + suffix-6 combination. Estimated time of the queue: about 13-17 h (ESTIMATE; 28 stages have no timing history).
 
-### Spec number map of these two days (specs in bench/specs on the task branches; some box-only)
+#### Spec number map of these two days (specs in bench/specs on the task branches; some box-only)
 
 1900-1902: quality (1900 hot-overlay cost emulation, 1901 hot-overlay gate, blocked) and kernels (1902 L11 screen, run only on a KEEP). 1910-1917: prefill (1910 FA_FAST / FA_LAZY, 1911 timing + chunk, 1912 Ornith route, 1913 Ornith confirm 32K, 1914 Ornith confirm 64K, 1915 Qwen3.6 FA confirm, 1916 / 1917 one-run comparison stages: written after the state log). 1920-1922: Q2_0 (power x ECAP, ECAP x wide lookup, Q2_0 profile). 1930-1932: Qwen4 (SPEC_ADAPT_MTP, NAN_CTX / NAN_RESTART, PLE lock). 1940-1943: Inkling (lookup screen, COMPUTE ABBA, two concurrent streams, real-text route trace). 1950-1952: MMQ (W11 screen, MMQ oracle, W11 confirm). Earlier box-only numbers: 1651 (draft-conf sweep), 1470 / 1472 / 1473 / 1600 / 1601 (q36 screens). No number is used twice across these branches (checked by the agents; the repository check runs on dev-v0227 only).
 
-### HOW TO CONTINUE (runbook additions of 2026-12-06; the earlier runbook of 'STATUS 2026-12-05' still holds)
+#### HOW TO CONTINUE (runbook additions of 2026-12-06; the earlier runbook of 'STATUS 2026-12-05' still holds)
 
 - WAITER v4 (since 12-05 12:05; leads-run.v4.sh): quiet wait 5 s, poll 2 s, the stage line is re-read after the gate wait (an edited line is the one that runs), a pause or cancel really KILLS the running stage tree (CORRECTED 2026-12-07: the pause file kills the running stage; to stop between stages use a gap-catcher, see HOW TO USE THE BOX section 2), orphans under the work dir are 'ours', every INTERRUPT logs its match list. The v3 group kill was a no-op under dash.
 - QUEUE EDITS: only through qinstall (python3 $D/pf/qinstall.py --tag TAG [--after NAME or --before NAME] --expect-last LASTSTAGE, with --dry-run first and --undo available; it runs the preflight on every candidate and refuses on any FAIL; backup stages.txt.bak-TAG; insert-only; never at or before the running stage). EDIT LOCK: several agents edit the stage list: take it with mkdir $D/hl/stages.lock and release with rmdir; hl/stages.lock exists only while one editor works. Held stages move to stages.held.txt with their full line (re-queue by copying the line back through qinstall).
@@ -824,7 +1147,7 @@ Running: nbft-q36-p1b (Qwen3.6 flag slice with the fixed proof). Then, in file o
 - MEMORY POLICY: P1 sysctls are live (undo: sh $D/hl/ft/mem_policy.sh undo); P2 pool reserve / release stages bracket the IQ2_XS tail gates: if an engine fails to start on the pool the tail gates could void: delete the two P2 lines by name under the edit lock or run mem_policy.sh release. Ornith prefill is about 70-80 tok/s by default (an 8-16x faster route is queued for its gates): any Ornith stage that reads long prompts needs a cap sized from pf_estimate.
 - Facts: the Q2_0 shard (37.6 GB) sits on the NVMe only between a return and a park stage (one window = 11.0 min measured); the Inkling pack is unparked once by nbpos-ink-unpark and parked by nbink-park at the end; disk floors 25 GiB NVMe; builds take 1-4 min (505 stage runs): no build lane; the box has opencode 1.19.6 as a snap; core-10.0 stays installed for the build recipe only.
 
-### Corrections to earlier statements (written down)
+#### Corrections to earlier statements (written down)
 
 1. 'The COMPUTE power profile gives +7.6..+13.3%' (12-05 evening): WRONG, an A-arm drift; two ABBA runs give NO LEVER (T-2186, T-2201). The 'ROW PENDING' entry of section 9 is resolved.
 2. 'Q2_0 ECAP token-forcing gate PASS' printed at 12-05 evening: it ran on a VOID 10.0 runtime; the first valid gate is T-2196 (PASS). All of T-2191's printed numbers are void.
@@ -835,11 +1158,11 @@ Running: nbft-q36-p1b (Qwen3.6 flag slice with the fixed proof). Then, in file o
 7. The INK_DESCRIPTION string quotes a KL range that mixes arms and omits the HTTP text divergence (T-2228): needs rows or removal.
 8. Q2_0 gates 'had no ledger row': the old-base rows exist on the box (T-2188, history only); the same gates are redone on 10.2 (T-2189, T-2190, T-2196).
 
-## STATUS 2026-12-05 (new base v0.2.27: heads, port facts, ROCm 10.2 decision, queue, owner decisions, branch map, cleanup plan, HOW TO CONTINUE; ledger T-2143 .. T-2170; raw data in `bench/results/2026-12-05-*`)
+### STATUS 2026-12-05 (new base v0.2.27: heads, port facts, ROCm 10.2 decision, queue, owner decisions, branch map, cleanup plan, HOW TO CONTINUE; ledger T-2143 .. T-2170; raw data in `bench/results/2026-12-05-*`)
 
 Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledger row; ESTIMATE = a prediction; UNVERIFIED = read or inferred, not proven; research rows are 'research, not measured here'. Corrections to earlier statements are listed at the end of this block.
 
-### New-base status (state 2026-12-05, box clock about 09:30)
+#### New-base status (state 2026-12-05, box clock about 09:30)
 
 | item | value |
 |---|---|
@@ -851,15 +1174,15 @@ Every number here is in TEST_LEDGER.md (T-ids). MEASURED = a box run with a ledg
 | trio (T-2150, T-2151) | IQ3_S: MUDDY, no regression found, no gain proven; IQ2_XS (the daily stack): no result yet (void attempts). |
 | table (T-2154) | the packaged 73-row hipBLASLt table is worth about +21% prefill at 64K vs the fallback on positives (n=1 plus a late repeat). |
 
-### ROCm 10.2 decision and its three traps (owner click 2026-12-05: 'Tests only: run everything on 10.2')
+#### ROCm 10.2 decision and its three traps (owner click 2026-12-05: 'Tests only: run everything on 10.2')
 
 No test, screen, trio or gate result may come from a ROCm 10.0 build or runtime any more. core-10.0 stays installed because the build recipe, the waiter environment and REFCACHE builds still use it. Results of T-2149 and the first builds are the only 10.0 results of the new base and are historical. Three traps (a build-name swap alone would give VOID results): (1) the harness abtest.py of the positives worktree hard-codes LD_LIBRARY_PATH to core-10.0 and has no STRATA_ROCM_ROOT (same failure as the VOID hlscreen102 of 2026-12-03): the box script harn102 patches abtest.py in both worktrees (backup, undo, anchors must match once); (2) the stock preset family carries STRATA_HIPBLASLT_TUNING = the 100401 table: on 10.2 that gives 'version mismatch' and the arm runs WITHOUT a table (-23..-31% prefill): the patch empties a wrong-key table env on 10.2; tables: stock 32 rows, positives and dev 73 rows (key 100500): a prefill gain in the stock-vs-ours trio is partly a TABLE effect; (3) the tpscreen stage mapped its parity result to the 10.0 ctest result and its verdict parser read nothing (T-2154). Proof per start: 'tuning enabled (N rows ... version 100500)', 'ROCM_ROOT ... core-10.2', RT_PROOF over /proc maps (a library outside core-10.2 or any 'version mismatch' line = VOID, rc 7). Q2_0, Qwen3.6 and the Inkling engine had never run on 10.2 before 2026-12-05.
 
-### QUEUE and order (box clock 09:28, 66 pending lines; the waiter takes the first stage without a done marker)
+#### QUEUE and order (box clock 09:28, 66 pending lines; the waiter takes the first stage without a done marker)
 
 Running or next: nbtl-q20-speed (Q2_0 ECAP confirm, n=4, T-2159) then nbtlpark, nbkvw-c-q6, nbkvw-c-orn (rerun after the preset fix), the memfix stage and nbtrio-iq2xs (rerun, T-2151). Then the Inkling verification of positives-v0227: nbposinkbin, nbpos-ink-unpark, nbposinksmoke (parity at 3000 / 12000 / 32768: exact arms DEC_FUSE 1,2,4,8,16,31 must equal the reference tokens and ctx hash; near arms GQA_SHARED and DEC_SPLITS 8/16 need >= 60/64 common prefix; the profile combination), nbposinkscreen (plain 32K decode: fuse31 within +-5%, profile >= +3%, MUDDY if the control drifts > 5%), nbpos-ink-park. Then the dev-v0227 screens: nbkn-screen, nbs1-q36fl and the other nbs1-* stages (q36res, r9, r14, recqsa, record, recscan, swapclk, combine, ecapmr, pwr, reccopy, ink), nbq36pf27-orn / -qw, nbcl-* (adapt, hsa, health, pass), nbtrnscreen (speed screen of the tail switches), nbgdn-iq2 / -iq3, nbb4-screen (b4-trace after it), nbmp-minp, nbink-unpark, nbinkfast-screen / -kl, nbinkq8-screen / -kl, nbink-park. Last: the flag-tuning program nbft-* (25 stages: IQ2_XS d1/p1/p2/p3/l1, IQ3_S generated winners, Qwen3.6 and Ornith slices, stack and profile stages, Inkling ink-p1/d1, Qwen4 q4-d1/p1/p2). NOT queued yet: nbtest for dev27 (the stage would overwrite the result file that tpscreen reads: needs a variant), the draft-conf sweep, EXL3, further Qwen4 stages, the build-flag variants (installed LAST when wanted). ESTIMATES only: the pos27 group and the first dev27 stages are done; the remaining queue is about 20-25 h of box time (UNVERIFIED).
 
-### Owner decisions of 2026-12-04 / 12-05 (taken)
+#### Owner decisions of 2026-12-04 / 12-05 (taken)
 
 1. 12-04 15:00 'Split out, also that part for hipblast and work that isn't going in the positives needs to reach the new dev': the non-positive Inkling members (GFX11_FAST, KV_INT8, DF2_KV_COST, VERIFY_ECAP, DEC_FUSE bit 32, SYNC_H2D, ROUTE_TRACE) were split out of positives; hipBLASLt T2/T3/T5 and all other non-positive work go to dev-v0227.
 2. 12-05 answers: dev-v0227 base = final positives + Inkling; merge dev24 into it; EXCLUDED = duplicates of positives (4c5da38c0, 8c787ec23, table data 39af64475, iq3-all 7a11b712c superseded) and dm-quant; WBUDGET (marked REJECTED, default off) and dm-disp STAY in dev; tl-iq2-tgh / tl-iq3-tgh redone on the new build; kvw-* stages redirected to the positives build; tpscreen on a ROCm 10.2 build of positives-v0227; a separate agent wrote the new-base box package and the redirect shim; the cutoff screen = run the --lean MTP spec-min-p AND build the --draft-conf sweep for the DFlash2 stack; EXL3 microbenchmark = no preference = HOLD; Inkling profile final yes: ask AFTER the box proof; tx-inkq8 goes into dev for screening.
@@ -872,19 +1195,19 @@ Running or next: nbtl-q20-speed (Q2_0 ECAP confirm, n=4, T-2159) then nbtlpark, 
 9. 12-05 09:20: the flag program installed with all groups; risky arms allowed (HSA_ENABLE_INTERRUPT=0, the --draft auto pair, lossy winners also on IQ3_S and the stack); raise the memlock limit (done, T-2160).
 10. 12-05 09:40: 'Document and update all the files and test data' (this commit).
 
-### Owner decisions OPEN
+#### Owner decisions OPEN
 
 (a) promote positives-v0227 into `positives` and `main` after the box proof of the Inkling code and the trio (the owner's final yes, also for the near-equivalent Inkling profile; bar of the profile screen is >= +3% plain decode, interpretation of '3 from 2%' to re-ask); (b) the Q2_0 ECAP rows are mixed: confirm needs n >= 4 (running, T-2159); (c) whether fp16 K/V becomes a profile default for Qwen3.6 (lossy: text diverges at 32K/64K, T-2155); (d) which gate counts for the tail switches: tail4 PASSES the task gate on both packs (T-2157, T-2158) but was REJECTED by the token-forcing gate on IQ3_S (T-2147); (e) the ECAP lowered gate lost 3-4.7 pts of task success (T-2157, T-2158): lossy default or not; (f) whether ppl_gate.py takes the version of tx-b7-verify (default taken); (g) review of the other local dev24-iq3-* branches (not pushed: clean 4325e4038, ctl 7a11b712c, fork 7984fdec4, gpu d5c872d1d, j2 399fcf1a2, place a7430b065, q4 0ce921040, swap 2b760314d, iq3 c725ee3b2: their content is carried by dev24-iq3-all according to the nothing-left-behind check, the branches themselves are local only); (h) Qwen4 further stages (stock-only baseline, extra trace stages) and PLE locking now that memlock is raised; (i) the stage-script defects to fix before reruns (tpscreen verdict mapping, nbtest cvec_parity timeout, the s1 proof regex for the q36 engine); (j) the question whether `-march=znver3` style E1 build variants may be installed at all (expectation flat, T-2167).
 
-### Branch map 2026-12-05 (origin heads) and branches carried by dev-v0227
+#### Branch map 2026-12-05 (origin heads) and branches carried by dev-v0227
 
 Lines: `main` b92b3cc6d, `positives` 2f64dca91, `dev` 39af64475 (old v0.2.23-lineage work line until the dev cutover), `positives-v0227` 3378b8aac (the final positives line), `dev-v0227` 53b4f222c (everything coded, default off, the future `dev`), `pr-pancake-v0224` cf10a5e92 (never touch), `dev24` 617b9f709, `dev24-iq3-all` 925fbd047, `dev24-iq3-cpu` 7ce4efc8d (all carried by dev-v0227), `ink-all` a28e4c0e5, `promo-1205` 7eb061879 (redundant, kept), 145 archive tags. Carried by dev-v0227 (nothing-left-behind check: register names 0 missing, 920 added files 0 missing, tree diff vs positives 0 unexplained paths, 29 residual added lines = deliberate hand-resolution rewrites): dev24 (merge 1563c9444), hipBLASLt (hipb-tuner T4, hipb-health T3, hipb-namekey T2, fixes, hipb-autotune T5, HC_WN4, GRWN kit, specs 1090-1120), Inkling non-positives (patch 0003), tx-inkq8, tx-inkfast, dm-policy, tx-tailrenorm, tx-b3-switchclass, tx-b4-telemetry, tx-b7-verify, av-leads, dm-disp, tx-q36prefill, tx-q36kv, q20-audit and q20-r2 (WBUDGET, REJECTED, default off), tx-q3k, tx-k-r12, tx-k-r15, dev24-iq3-cpu and the rest of dev24-iq3-all (RESIDENT_DUP/THP, ADAPT_PLACE, CPU_IQ3S_MULTIROW, SPARE, PIN_TOPO, POOL_IDLE_LOG, GPU_NT_LOADS, RESIDENT_CLEAN, PROFILE_PRIOR, CPU_Q4REPACK, GPU_GLOBAL_WEIGHTS/DPP/MOE_WAVES, hip_compat). NOT carried (excluded, confirmed): 4c5da38c0, 8c787ec23, 39af64475, 7a11b712c, dm-quant 757b2138d; also left out: tx-wbg e4957e06c (box gate scripts only) and the local branch tx-k-box 5e2ee550f (a convenience integration of R12 + R15). The tx-inkprofile setup change was NOT cherry-picked (its hook sits in the wrong function, see lessons).
 
-### Cleanup plan (owner yes given for 'everything not in the final model' once carried; nothing deleted yet)
+#### Cleanup plan (owner yes given for 'everything not in the final model' once carried; nothing deleted yet)
 
 Procedure: (1) wait until dev-v0227 is box-verified (build done, trio and screens read) and all agents have finished; (2) for each topic branch (tx-*, dm-*, hipb-*, ink-*, dev24*, docs-1204 / 1204b, pos-promote1-3, pos-readme, q20-audit / q20-r2, slim, setup-pancake24, main24, dev-analysis, promo-1205, av-leads, tx-wbg) check with git merge-base --is-ancestor or the left-behind map that it is carried; else KEEP and list it; push an annotated tag archive/<name>-2026-12-05 first; then delete the remote branch with a normal push --delete, never force; (3) NEVER touch main, positives, dev (until the cutover), dev-v0227, positives-v0227, pr-pancake-v0224, upstream; (4) worktrees: remove only if clean and the branch is pushed or archived; (5) update this branch map in the same commit; (6) report the exact list to the owner before executing.
 
-### HOW TO CONTINUE (runbook; box work only from the Linux box side, PC side is docs and code)
+#### HOW TO CONTINUE (runbook; box work only from the Linux box side, PC side is docs and code)
 
 - The waiter takes the first stage line of the stage list without a done marker; a stage ends with END or FAIL and a result code in the run log; markers are state/<stage>.done and .failed. A failed marker is RENAMED with the cause as suffix (never deleted) so the waiter reruns the stage in file order. Never touch the stage list by hand: use the queue scripts, each with a backup of the stage list, atomic write, --dry-run, --undo and a required --expect-last (re-read the tail first): nbq (first install, old pending lines are MOVED to the held list, not deleted), dev27_queue (second install, 37 lines), to102 (ROCm 10.2 conversion, rewrote 42 lines and inserted 4 stages), ft_queue (flag program, 25 lines), pr2_queue (Inkling verification, 5 lines), q4_queue (Qwen4, 5 lines, relocated after nbtlpark), bfq (build-flag variants, not installed). Backups sit next to the stage list as stages.txt.bak-<name>; undo = the script's --undo.
 - Memfix stage rule: big copy, hash or park stages refill the page cache and fragment memory; put a memfix stage (drop_caches 3 + compact_memory 1, through the existing NOPASSWD tee grant, no password) before any engine stage that follows one. Markers renamed, not deleted; partial jsonl files are moved aside by nb_trio.sh (never deleted).
@@ -893,7 +1216,7 @@ Procedure: (1) wait until dev-v0227 is box-verified (build done, trio and screen
 - Box paths and facts: work dir is the pancake-box leads-test tree on the nvme; models on the nvme and the HDD archive (archive-pancake); the Q2_0 shard is parked on the HDD by symlink and returned for its stages (hash-checked); floors: nvme 25 GiB free, HDD keep 30 GiB; memlock is now unlimited for new sessions (re-check after any host_tune run); sudo only through the existing NOPASSWD tee grant.
 - New packages (box only, not archived in git; specs are under bench/specs, results under bench/results): nb (new-base make, test, trio, tpscreen, kvw, tl stages), nb102 (10.2 conversion), kn (kernel screen R12/R15), gdn (GDN chunked screens), b4 (telemetry), mp (min-p cutoff), cheapleads (cl), s1 (screens), q36pf, q36kv, tailgate (tl), tablepromo, trn (tail speed screen), inkling/q8t, pr2 (Inkling verification), q4 (Qwen4), ft (flag program), hl (hipBLASLt and ops helpers). Box-only spec files whose number collides with a git spec are archived in bench/results/2026-12-05-specs-numclash (ten files); two older package copies of specs 1190 and 1500 differ from the box copies in bench/specs (the box copy was archived).
 
-### Corrections to earlier statements (written down)
+#### Corrections to earlier statements (written down)
 
 1. The stage list statement 'nbtest = 10.2' of the first queue was wrong: nbtest ran on ROCm 10.0 (owner moved the tests to 10.2 afterwards, no 10.2 ctest exists).
 2. 'Qwen4 = our Qwen3.6' (earlier assumption) is WRONG: Qwen4-35B-A3B is a new architecture (T-2164); the PLE shard size 11,520,226,288 B belongs to the owner's own file, the Unsloth shard is 11,520,258,240 B.
@@ -904,11 +1227,11 @@ Procedure: (1) wait until dev-v0227 is box-verified (build done, trio and screen
 7. The ECAP-ranked, AF3 and AF7 ideas are KILLED offline (T-2162); the drafter probability is overconfident.
 8. T-2142 said dev-v0227 was 'NOT built on the box yet': it builds (T-2148).
 
-## dev-v0227 created 2026-12-05 (everything default-off, on upstream v0.2.27 + positives; NOT built on the box yet)
+### dev-v0227 created 2026-12-05 (everything default-off, on upstream v0.2.27 + positives; NOT built on the box yet)
 
 Branch `dev-v0227` (our fork) = the final positives line (`positives-v0227`, Inkling positives only) + the dev body (dev24 merged: 16 conflict files resolved by hand) + the non-positive Inkling members (patch 0003, specs 1201-1204) + hipBLASLt T2/T3/T4/T5 + HC_WN4/GRWN kit + dm-policy / tailrenorm / dm-disp / B3 / B4 / B7 / av-leads + q36 prefill / q36 kv profile + Q3_K audit and exact mode (WBUDGET kept, REJECTED, default off) + R12 / R15 + IQ3_S resident/PLACE/MULTIROW + inkq8 / inkfast. Every addition is default off; nothing was compiled for GPU or run on the box; host tests and the settings-register check pass on the PC. Results above this line are unchanged history. The source-sha to new-sha table and the nothing-left-behind report are kept in the PC scratchpad (newdev/dev27-map.md, newdev/LEFT-BEHIND.md). The ledger row is T-2142; T-2140 stays the Inkling row of positives (the q36 prefill row of tx-q36prefill was renumbered T-2141).
 
-### positives-v0227 status paragraph (head 3378b8aac before the merge; the verified product line on upstream v0.2.27)
+#### positives-v0227 status paragraph (head 3378b8aac before the merge; the verified product line on upstream v0.2.27)
 
 `positives-v0227` = `positives` 2f64dca91 + upstream tag v0.2.27 (117c554a8, merge-base v0.2.24) + the verified Inkling positives (STRATA_INK_DEC_FUSE bits 1-16, STRATA_INK_GQA_SHARED, STRATA_INK_DEC_SPLITS, opt-in profile pancake-inkling-longctx) + README, doc_check baseline and docs fixes (code identical to be191c5ba, the box build). The non-positive Inkling members (GFX11_FAST, KV_INT8, DF2_KV_COST, VERIFY_ECAP, DEC_FUSE bit 32, SYNC_H2D, ROUTE_TRACE) are NOT here; they live on dev-v0227. Ledger ids T-2141 and T-2142 belong to rows that exist on dev-v0227 only; the rows below keep the ids they have there.
 
@@ -916,11 +1239,11 @@ VERIFIED / MEASURED on this line (box, RX 7900 XT, ledger rows): builds of stock
 
 NOT VERIFIED: the stock-vs-positives no-regression trio is MUDDY on IQ3_S (T-2150: no regression found, no gain proven) and has no result on IQ2_XS yet (void attempts, 2026-12-05); the Inkling code of this line has no box parity smoke yet (stages nbposinksmoke and nbposinkscreen are queued: exact arms must equal the reference tokens and ctx hash at 3000 / 12000 / 32768, the profile screen bar is >= +3% plain decode); no ctest ran on ROCm 10.2; all earlier README numbers were measured on v0.2.24. Promotion into `positives` and `main` waits for the box proof and the owner's final yes (rule 14); nothing was pushed to them. Raw data: bench/results/2026-12-05-trio, -tpscreen, -kvw, -tl-gates, -builds-tests.
 
-## STATUS 2026-12-04 MORNING (verified vs candidate, branch status, promotion pipeline, owner decisions, queue)
+### STATUS 2026-12-04 MORNING (verified vs candidate, branch status, promotion pipeline, owner decisions, queue)
 
 **Docs pass of 2026-12-04 (box clock about 08:15; ledger T-2110 .. T-2139; the older afternoon block below is kept for the record).** Every row cited here is in TEST_LEDGER.md. MEASURED = a box run with a ledger row; CODED = on a branch, not run on a GPU; NOT RUN = scheduled or written only. NOTHING in this pass is a promotion: `positives` and `main` get docs only (equal trees, AGENTS.md rule 14); every item marked CANDIDATE below needs its confirm run and gate first. Items that exist only on `dev` or on a branch are marked 'dev only' / 'branch only': `positives` carries none of that code.
 
-### VERIFIED vs CANDIDATE (state 2026-12-04 08:15 box clock; n and ledger id per line)
+#### VERIFIED vs CANDIDATE (state 2026-12-04 08:15 box clock; n and ledger id per line)
 
 | item | where the code is | what is MEASURED | status |
 |---|---|---|---|
@@ -939,7 +1262,7 @@ NOT VERIFIED: the stock-vs-positives no-regression trio is MUDDY on IQ3_S (T-215
 | `STRATA_ROUTE_TAIL_SKIP` (Avalon tail skip, lossy) | dev (env arm, default 0; presence on positives not checked) | NOT RUN on the v0.2.24 arena stack; old-line rows only (T-205, T-298 mismatch +0.836 pt, T-645) | NOT RUN: arms are in dm-policy spec 1401 (queued as dmscreen) and in the av-leads specs; kill < +2% or forcing mismatch > 0.5 pt; the owner should settle the lossy tail-skip question |
 | Avalon (freriadoc/Avalon) | external, never built or run | author numbers only (T-2138) | RESEARCH: mostly Strata code on a llama.cpp base; equal-quant parity in the owner's own issue run (108.5 vs 106.5 decode); reproduction deferred by the owner |
 
-### BRANCH STATUS of the code-only work (CODED, default off, no GPU run unless a ledger row says so; none is in `positives` / `main`; none is in `dev` yet)
+#### BRANCH STATUS of the code-only work (CODED, default off, no GPU run unless a ledger row says so; none is in `positives` / `main`; none is in `dev` yet)
 
 | branch | head | what | state |
 |---|---|---|---|
@@ -955,15 +1278,15 @@ NOT VERIFIED: the stock-vs-positives no-regression trio is MUDDY on IQ3_S (T-215
 
 Shared hunks to merge by hand when these branches enter `dev` (CRLF): generate.cpp (dm-policy, tx-b3, tx-b4), the settings register, SETTINGS.md, `conversation_disk_env.def`, gemm.cu (dm-disp vs the hipBLASLt code).
 
-### PROMOTION PIPELINE STATE (rule 14)
+#### PROMOTION PIPELINE STATE (rule 14)
 
 (a) DONE 2026-12-03: the optimised `positives` tree is on `main` (equal trees). (b) The box screens of the coded flags ran as programs (IQ3_S, hipBLASLt, Q2_0, Inkling, transfer + architecture). (c) NOTHING new has passed both gates, so NOTHING is promoted in this pass. Candidates by program, each with what is missing: Inkling GQA_SHARED and GFX11_FAST (parity + KL gate; branch `ink-all` must enter `dev` first); q36 `--kv` default (confirm + gate); WBUDGET / ECAP caps on IQ2_XS and IQ3_S (speed measured; Q2_0 direction only) (gates: token forcing + task gate; only the ECAP arm on Q2_0 is queued); GDN chunked prefill (clean confirm); the hipBLASLt T3 / T5 protective features (owner decision from 2026-12-03). The promotion of code to `positives` goes by cherry-pick of the positive flag group only (never a wholesale merge of `dev`).
 
-### OWNER DECISIONS OPEN (transfer + architecture plan D1-D7 and the carried ones)
+#### OWNER DECISIONS OPEN (transfer + architecture plan D1-D7 and the carried ones)
 
 D1 downloads: TAKEN (owner 2026-12-03 23:05, HDD only): Qwen3.6 UD-Q6_K_XL (32.6 GB) and Ornith Q4_K_M (21.7 GB) downloaded and hash-verified 05:23 / 05:32 box clock; optional Q8_0 / Ornith Q6_K and the Avalon 89 GiB option are NOT approved (Avalon: owner said no run for now). D2 base branch for phase B and the `dev` / `positives` divergence (cost guard and the arena profile only on `positives`; WBUDGET / Q3K only on `q20-r2`; hipBLASLt autotune only on `dev`): OPEN. D3 position of block 2: moot (it was queued at the end). D4 release of the gate stages (token forcing, task gate, history gate per arm set; tfa gate stages need `state-tfa/<stage>.go`): OPEN, only the Q2_0 ECAP gates are queued. D5 start of phase B coding: B3, B4, B7 coded (owner order 'transferables then architecture'); B1, B2, B5, B6 NOT started. D6 defaults / promotion of anything lossy: unchanged (both gates + owner). D7 the Qwen decode census `tfa-e1` (about 30 min GPU, rocprofv3): not written, approval open. CARRIED / NEW: settle the lossy tail-skip question; GQA_SHARED and GFX11_FAST as Inkling defaults (after parity + gate); merge order of the tx-*, dm-*, av-leads and ink-all branches into `dev`; hybrid-pack stages dmsens + dmhyb (2.9 h, never run on the engine); is Q2_0 wanted (T-2121: 127-132 short, flat in context, but 2.7x the KL of IQ2_XS) and the WBUDGET gate; re-park the Q2_0 shard; the earlier D3 / D6 of the hipBLASLt program; delete by hand the empty folders C:\c and repos\pancake-decode.
 
-### QUEUE ORDER ON THE BOX NOW (box clock about 08:15 on 2026-12-04; the waiter takes the first stage without a `state/<name>.done` marker; 26 failed markers, waiter alive 1 d, nvme about 70 GB free, HDD about 150 GB free)
+#### QUEUE ORDER ON THE BOX NOW (box clock about 08:15 on 2026-12-04; the waiter takes the first stage without a `state/<name>.done` marker; 26 failed markers, waiter alive 1 d, nvme about 70 GB free, HDD about 150 GB free)
 
 | order | stage | what it decides |
 |---|---|---|
@@ -979,7 +1302,7 @@ DONE since the last pass: the whole Inkling chain (inkbase .. inkhttpall2, T-211
 
 Not queued and obsolete are listed in the older block below; the afternoon state of 2026-12-03 follows unchanged for the record.
 
-### STATUS 2026-12-03 AFTERNOON (older, kept for the record: heads, what is live, what runs) AND PROGRAMS AND SCHEDULE
+#### STATUS 2026-12-03 AFTERNOON (older, kept for the record: heads, what is live, what runs) AND PROGRAMS AND SCHEDULE
 
 **Heads at the time of writing (verify with `git fetch; git rev-parse origin/dev origin/positives origin/main`):** `dev` carries the hipBLASLt T2 / T3 / T4 / T5 code since the merge b9cd0f074 (hipb-autotune, which contains hipb-all 6dd7319e4, on top of the docs head ac622bd0e; default off; docs commits follow it); `positives` and `main` keep the code of 83e33689e (equal trees; every later commit there is docs only: backup tags `archive/positives-backup-2026-12-03d / -e / -f` and `archive/main-backup-2026-12-03d / -e / -f` hold the heads before each docs pass). The hipB code is NOT on positives or main: default off, no speed gain; promoting T3 (report / strict) and T5 (startup autotune), both protective features, is an owner decision. Upstream PR Niko1221/Strata#7676 (branch `pr-pancake-v0224`, 75 commits) is open, no maintainer reply on record.
 
@@ -987,7 +1310,7 @@ Not queued and obsolete are listed in the older block below; the afternoon state
 
 **The box (RX 7900 XT, 5950X, 63.6 GB RAM, free disk about 63 GB after the Inkling download) runs the waiter queue; the PC side is code and docs only.** At the time of writing (about 20:00 box clock): the hipBLASLt program step is COMPLETE (T-2090 .. T-2101), `iq3async2` finished (T-2089: async NOT promoted), the Inkling stages inkbuild / inkdl / inkcheck are done and `inkbase` (the stock Inkling native baseline) is RUNNING since 19:56:32; everything after it is scheduled (QUEUE ORDER ON THE BOX below). NO RESULT of inkbase or any later Inkling or Q2_0 stage is in the docs: they are listed as scheduled (T-2109).
 
-### PROGRAMS AND SCHEDULE (as of 2026-12-03; each: goal, status, next step)
+#### PROGRAMS AND SCHEDULE (as of 2026-12-03; each: goal, status, next step)
 
 | program | goal | status | next step |
 |---|---|---|---|
@@ -1008,7 +1331,7 @@ Not queued and obsolete are listed in the older block below; the afternoon state
 
 **Power cap:** raising the cap from 257 W to 270 / 290 W gave NO gain (T-2067; decode equal within noise, prefill flat); the cap stays 257 W. The sustained prefill clock is 2.4 GHz at the cap (clk613 control).
 
-### QUEUE ORDER ON THE BOX (HISTORICAL, as of 2026-12-03 evening; superseded by 'QUEUE ORDER ON THE BOX NOW' above; `stages.txt` in the leads-test dir is NOT in this repo; the waiter takes the first stage without a `state/<name>.done` marker)
+#### QUEUE ORDER ON THE BOX (HISTORICAL, as of 2026-12-03 evening; superseded by 'QUEUE ORDER ON THE BOX NOW' above; `stages.txt` in the leads-test dir is NOT in this repo; the waiter takes the first stage without a `state/<name>.done` marker)
 
 | # | stage | spec / script | what it decides |
 |---|---|---|---|
@@ -1034,7 +1357,7 @@ Not queued and obsolete are listed in the older block below; the afternoon state
 
 Not queued (written only): Q2_0 gates `qgq20`, `tgq20`, `tgq20h`; Q2_0 kernel spec 1302 (stage q20kern, needs a build-p24 rebuilt from q20-audit / q20-r2) and q20r2trace / q20r2ecap (spec 1303; need the shard back and a build of q20-r2: no make stage exists yet); `hlautoqg` (the autotune KL gate, needs an owner go-file like hlqg); the deferred tuner stages are DONE (hltune-a2, hltune-b2); the optional `--with-sq15` and `--with-qwenvk` Inkling extras; a merge of ink-fuse + ink-cap + ink-r2 into one branch. Obsolete: the v0.2.23-era tail (tune1 .. s621, 101 lines) is parked in `stages-tail-obsolete-0203.txt` on the box.
 
-### HOW TO CONTINUE (runbook for a fresh session; box = dan@192.168.100.82, dir `/home/dan/clone-of-d/pancake-box/leads-test`, called `$D`)
+#### HOW TO CONTINUE (runbook for a fresh session; box = dan@192.168.100.82, dir `/home/dan/clone-of-d/pancake-box/leads-test`, called `$D`)
 
 1. **The waiter.** `leads-run.v3.sh` in `$D` runs the stages of `stages.txt` one after another. Format of a line: `name|quiet_min|command` (`$D` is expanded by the queue scripts). Markers: `state/<name>.done` (finished or deliberately skipped: create it to stop a rerun), `state/<name>.failed`, `state/<name>.go` for guarded stages; results go to `results/<name>.*`; the log is `run.log` and `run.out`; a file `LEADS_PAUSE` pauses the waiter (create it before editing the queue, remove it after). The stage rc is not trusted: read the result files. Restart after a reboot (waiter dead): `setsid -f nohup sh ./leads-run.v3.sh >> run.out 2>&1 < /dev/null`. Back up `stages.txt` before every edit (`stages.txt.bak-<tag>`). Check `/sys/block/nvme0n1/queue/read_ahead_kb` = 128 and `/etc/sysctl.d/90-pancake.conf` (os_tune install done 2026-12-03).
 2. **Rules that cost runs when broken.** (a) No gate words in ANY box command line, including directory names and grep patterns: the waiter's busy pattern matches command lines containing the lowercase engine name followed by a dash or `serve`, the bench / test / build tool names and the harness script names (see AGENTS.md); it then 'interrupts' the running stage, and its group kill does NOT always work here (the stage keeps running as an orphan: create its `state/<name>.done` so it is not rerun). Use bracketed regexes (`[t]ask_gate`) in process greps and scp'd scripts for edits. (b) Never `pkill -f`; kill by PID. (c) All box work is a waiter stage (children of the waiter count as 'mine'); never run Inkling downloads / builds / runs by hand while a stage runs. (d) sudo only through stdin and never recorded anywhere (the owner granted it for box tuning; no password in any file). (e) Disk floor 25 GB free (the Inkling scripts use 30 / 33 GB); conversation-cache runs use up to a quarter of the free disk: pass `--conversation-spill-mib 2048`. (f) Regime check: judge FAST rows only (cold 32K prefill >= 1780-2000 tok/s on the IQ2_XS stack); slow-disk starts and starts with foreign CPU > 10% are discarded; the box has the file indexer masked and chrome killed (owner asked the desktop not be used during runs). (g) LF line endings in box scripts; tar syncs must reset mtimes.
@@ -1044,7 +1367,7 @@ Not queued (written only): Q2_0 gates `qgq20`, `tgq20`, `tgq20h`; Q2_0 kernel sp
 6. **Branches, worktrees and bundles.** ON ORIGIN (pushed 2026-12-03): `hipb-namekey` 970470b72 (T2), `hipb-health` 811d2a769 (T3), `hipb-tuner` 80b571243 (T4), `hipb-all` 6dd7319e4 (T2 + T3 + T4 + the CMake HIP fix), `hipb-autotune` b9cd0f074 (T5 on hipb-all; MERGED into `dev` as a fast-forward, no conflicts), `ink-fuse` a0e7ee983 (on ink-port1 3912ec74a, which it published), `ink-cap` 3dd3696d0, `ink-r2` 9720f6e22, `q20-audit` 38dc5b0f0 (on dev ac622bd0e), `q20-r2` 5e1541b0d; none of the ink-* / q20-* branches is in dev (unverified on the box). Worktrees under `C:\Users\iancu\repos\`: hb-namekey, hb-health, hb-tuner, hb-all, hb-auto, hb-dev (the merge worktree), ink-fuse, ink-cap, ink-r2, q20-code, q20-r2, pancake-docs12 (dev docs), pancake-docs12p (positives / main docs). STILL LOCAL-ONLY (unpushed; the PC session scratchpads hold the bundles, and `C:\Users\iancu\backups\pancake-v0223-branches-2026-12-03\` holds the cleanup bundles): `setup3-iq3` (c9148af28 + 72e17f200, promoted by cherry-pick into pos-final), `setup4-auto` (8314fc6e4; bundle setup4/setup4-auto.bundle), `sim-moves` (0436b275e), `dev24-iq3-ctl` (7a11b712c), `-swap` (2b760314d), `-place` (a7430b065), `-cpu` (7ce4efc8d), `-j2` (399fcf1a2), `-fork` (7984fdec4), `-clean` (4325e4038), `-q4` (0ce921040), `-gpu` (d5c872d1d), `dev24-iq3-all` (925fbd047; bundle dev24-iq3all.bundle, also on the box), `dev24` (617b9f709), `port/v0224` (ac2797d7d), `ink-port1-box` (a36a9ceea; bundle ink-port1-box.bundle, prerequisite ac2797d7d), and local docs branches (`dev-docs9`, `dev-kb`, `dev-prep`, `dev-recover`, `dev-tune3 .. dev-tune5`, `dev-docs4 .. dev-docs8`). Bundles of the new branches: hipb-all / hipb-autotune on the box as `$D/hipb-all.bundle` and `$D/hipb-autotune.bundle`; ink-fuse, ink-cap, ink-r2 as bundles in `$D/inkling/` (fetched by the make stages). Restore from a bundle: `git fetch <bundle> <ref>:<ref>`.
 7. **Second-pass cleanup results and leftovers:** T-2074. Kept on purpose: box dirs referenced by pending stages (build-coder3 + coderwt3 for s506par, conswt for cctest, build-pos / poswt, p24wt, build-p24, d24wt, mrgwt, setup3wt), about 78 `stages.txt.bak-*` files and about 1.8 GB of dev / pos bundles (report-only candidates).
 
-## WHERE IS WHAT (branch map, 2026-12-02 night: DECISION to move `main` and `positives` to the Strata v0.2.24 base; the v0.2.23 heads below are the line BEFORE the cutover; real heads = `git rev-parse origin/dev`, `origin/positives`, `origin/main`)
+### WHERE IS WHAT (branch map, 2026-12-02 night: DECISION to move `main` and `positives` to the Strata v0.2.24 base; the v0.2.23 heads below are the line BEFORE the cutover; real heads = `git rev-parse origin/dev`, `origin/positives`, `origin/main`)
 
 **DECISION (owner, 2026-12-02 evening): `main` and `positives` are moved to the Strata v0.2.24 base (`port/v0224` + our tuning).** Owner order: "I want the performance port for 2.24 to be put and the documents updated for main (the README must be the pancake one): update all the docs, readme, tests; I want to switch to 0.2.24 in main with our tuning for now". `dev` stays on the v0.2.23 lineage until the dev cutover (`dev24`, below). Cutover technique: no force, no history rewrite. A new branch `main24` = one commit on top of `port/v0224` (ac2797d7d) with the new tree (the port tree + these documents + the rewritten `README.md`); then ONE merge commit per line built with `git commit-tree` whose tree is the new tree and whose parents are the old line head and `main24` (`main` = parents `origin/main` + `main24`, `positives` = parents `origin/positives` + `main24`), so each push is a normal fast-forward and the old history stays reachable; archive tag `archive/main-backup-2026-12-02h` on the old `origin/main` first. **EXECUTED 2026-12-02 night (owner: go):** `origin/main` = 2dcf8674e (merge of 508bc028c + `main24`), `origin/positives` = 804611077 (merge of 686626f6a + `main24`), both with tree 6f1735e81, `origin/main24` = c05dfff3a; backup tag `archive/main-backup-2026-12-02h` -> 508bc028c. All normal fast-forward pushes, no force. The push token has no `workflow` scope, so the published `main24` tree keeps `.github/workflows` exactly as `origin/main` had it (the port's upstream v0.2.24 workflow files are NOT on origin); everything else is the port tree + documents (the local first version of `main24` 783cb3ed2 was rejected for that reason and is not published).
 
@@ -1087,7 +1410,7 @@ Owner exclusions that hold on `dev` (reasons in the Port tracker): the `strata-p
 
 PC tooling note: OpenViking is installed on the PC as an extra search layer over the agent memory (the file memory stays the source of truth; local `bge-small-zh` embedding, VLM through 9Router `coding-fast`, MCP `http://127.0.0.1:1933/mcp`, not a service). It holds no fork knowledge; the three documents do.
 
-## PLAN: NEXT STEPS (numbered; status as of 2026-12-02 evening; the box runs the queue, the PC side is docs and code only)
+### PLAN: NEXT STEPS (numbered; status as of 2026-12-02 evening; the box runs the queue, the PC side is docs and code only)
 
 | # | step | owner | status |
 |---|---|---|---|
@@ -1112,7 +1435,7 @@ PC tooling note: OpenViking is installed on the PC as an extra search layer over
 | 18 | Owner items: per-request ECAP review (cache key by mode, `setup4-auto`); sudo / disk items (the power A/B (T-2067) found no gain at 270 / 290 W, so the cap stays 257 W; a Q4 pack test needs disk, now moot after the Q4 repack no-go T-2051); upstream PR slices S1-S7 (T-2065, PR #7676 stays the umbrella) | owner | pending |
 | 19 | `dev24-iq3-*` clean-up before any dev promotion: fix the test bug of `native_expert_parity_new_q2_0_iq4_nl`, rename `ggml_exact` in the Q4 repack code (`no_ggml_symbols`), investigate `hip_prefill_fused_iq_h11p_parity` (T-2056) | PC session | open |
 
-### Dev plan after the v0.2.24 cutover (owner 2026-12-02 night; what continues on `dev`; status as of the night)
+#### Dev plan after the v0.2.24 cutover (owner 2026-12-02 night; what continues on `dev`; status as of the night)
 
 | area | item | status |
 |---|---|---|
@@ -1138,7 +1461,7 @@ PC tooling note: OpenViking is installed on the PC as an extra search layer over
 
 **Harness and box lessons of 2026-12-02 (T-1944 .. T-1967):** (1) judge FAST rows only; the harness PROMOTE / drop lines are untrusted whenever a base start was slow (s951, cpk1, cpk1c, s537 were all misread by the harness). (2) The x22 micro-bench refuses itself through its `busy()` pgrep pattern (T-1955): it matches an engine that is still shutting down and probably the status ssh lines; run it by hand on an idle box. (3) Guarded stages need `state/NAME.go` markers; a stage that exits non-zero is `.failed` for good. (4) A failed build makes the waiter mark the FOLLOWING stages `.failed`: touch `LEADS_PAUSE` first, fix, clear the `.failed` files (T-1925, T-1957). (5) Foreign CPU (chrome, localsearch) muddies rows (T-1953, T-1962); the noisy tasks were killed (T-1967). (6) The model's text is not deterministic (T-1962: base-late differs from base): text identity cannot judge exactness, only parity ctests can. (7) A dual-mode arm that asks for `--lookup-max-t 12` ran lookup 8 until the clamp fix (T-1965): read the proof lines. (8) The merged `dev` ctest is the check for the port merges: 8 new failures were test-harness bugs of the merges (T-1958 .. T-1960).
 
-### Pending stage queue (nothing below has a result; every arm is default off; box stages.txt is not in this repo)
+#### Pending stage queue (nothing below has a result; every arm is default off; box stages.txt is not in this repo)
 
 The arm of a switch is the switch set to 1 unless a value is shown; the fragment named in the last column has the exact parameters and the proof line to look for. A lossy arm also gets `quality_gate.py` and `task_gate.py`.
 
@@ -1157,9 +1480,8 @@ The arm of a switch is the switch set to 1 unless a value is shown; the fragment
 | j (the three machinery pieces and their users) | `s_untested_j_pool_preread` `STRATA_POOL_PREREAD`; `_rumination` (config `rumination_entropy`, `rumination_close`, `entropy_below`); `_bandit` `STRATA_BANDIT` (+ `_EXACT`, `_EPOCH`, `_SKIP`, `_RULE`, `_DECAY`, `_SEED`, `_TYPE`, `_LOG`, `_MARGIN`); `_bandit_correct` `STRATA_BANDIT_CORRECT`; `_think_probe` `STRATA_THINK_PROBE`; `_turn_margins` `STRATA_TURN_MARGINS`; `_shadow_miss_w` `STRATA_SHADOW_MISS_W` | j.md |
 
 Night update: the stages ctxgate, tune3, sr1040, l3pf1041, pleio, pciefrac, mrgmake4 / mrgtests4, clk613, pwr257a, m102*, a102n, p24*, tune24, cmp24 and wsplit have RUN since this state line was written (ledger T-1989 .. T-2008, evening results table above); diet1044 is running (T-2009). Box queue state (2026-12-02 15:30, updated): tune3 RUNNING (spec 1023, no result yet, not in the ledger); then dualwc2, sr1040, l3pf1041, pleio, pciefrac, then tune1, the dry gates, m974c, x22, dprobe, m980 .., FINAL, the guarded gates. DONE since the afternoon: bwkit / bwkit-an (T-1986) and gpuprof2 (T-1987), raw not archived yet. Earlier state (2026-12-02 afternoon): DONE with a row: devbuild, devctest, sc1, the s753 family, s522, s512 / s512c, s525 / s525c, s523, s524b, s610, s950, gpuprof (T-1925 .. T-1941), posmake, postests, s951, cpk1, cpk1c, s537, s537c, s504, s500, r501f, x16test, mrgmake, mrgtests, mrgmake2 / mrgtests2, m974, tune1d, tune2 (T-1944 .. T-1963), pos2make / pos2tests / pos2k / pos2n, benchpos0 / benchmrg / pos2bench / pos3bench, pos4make / pos4tests, attrib64 / attrib64b, dualwc, bandit, stockmake (T-1969 .. T-1980), cmp1 / cmp2 (T-1982 / T-1983, single runs, raw stdout not archived). x22 REFUSED (T-1955), left failed. RUNNING / PENDING in this order: mrgmake3 (build with the lookup fix 100966a39) and mrgtests3 (`ctest -R draft_route_test|lookup_default_test`), tune3 (spec 1023), dualwc2 (spec 1024 arms warmup + stack-dual with a real lookup-12), tune1 (spec 1020 on the positives build), the dry gate runs (qg1020dry, tg1020dry, qg1020ddry, tg1020ddry), stocksmoke, the architecture stages bwkit / bwkit-an / gpuprof2 (queued before mrgmake3) and sr1040 / l3pf1041 / pleio / pciefrac (after tune3; T-1985), m974c (rerun of the MUDDY dual size-prior arm), dprobe (install-time MTP probe), m980 .. m1000 (22 screens of the new `dev` flags), `s_recover_*`, `s_untested_*`, FINAL (3 reps, 4 cases, gates on the lossy arms); guarded gate stages qg1020, tg1020, qg1020d, tg1020d last (they wait for `state/NAME.go` markers). The integration code (T-1942) has run only through the merged-dev build and ctest (T-1957 .. T-1960), not in any speed screen yet.
-<!-- TOP-END -->
 
-## INKLING PROGRAM (Inkling 2 Mini on the 7900 XT; self-contained; status 2026-12-04: MEASURED, see the status block at the top; ledger T-2076, T-2077, T-2083, T-2084, T-2110 .. T-2119)
+### INKLING PROGRAM (Inkling 2 Mini on the 7900 XT; self-contained; status 2026-12-04: MEASURED, see the status block at the top; ledger T-2076, T-2077, T-2083, T-2084, T-2110 .. T-2119)
 
 **Inkling line ported onto v0.2.27 (2026-12-04).** Inkling line ported onto v0.2.27 (branch `positives-v0227` = `positives-v0227` + the verified Inkling positives only: STRATA_INK_DEC_FUSE bits 1-16 (=31, exact), STRATA_INK_GQA_SHARED (+ _SPLITS, _CHUNK), STRATA_INK_DEC_SPLITS (+ _MIN_CTX) and the opt-in `--profile pancake-inkling-longctx`, from ink-all a28e4c0e5 and tx-inkprofile 3be977497): NOT YET VERIFIED ON THE BOX; the engine differs from the earlier verified a28e4c0e5 build, so the box must re-prove parity. Owner decision 2026-12-04: the non-positive members (GFX11_FAST/_CHUNK, KV_INT8, DF2_KV_COST, VERIFY_ECAP, DEC_FUSE bit 32, SYNC_H2D, ROUTE_TRACE) are split out of this branch into a separate patch for the new dev. Every switch stays default off; upstream v0.2.27 behaviour (elastic K/V pool, VRAM guard, cold expert passes) is the default. PC checks only: settings_register --check, host tests ink_hip_cap/combo/port1/promote_policy, python unittests, doc_check.
 
@@ -1187,7 +1509,7 @@ Night update: the stages ctxgate, tune3, sr1040, l3pf1041, pleio, pciefrac, mrgm
 
 **Round 2 and the new branches (2026-12-03 evening; ledger T-2102 .. T-2104; ALL default off, NONE run on a GPU, NONE in dev yet).** `ink-fuse` (a0e7ee983 on ink-port1): `STRATA_INK_DEC_FUSE` bit set 1 / 2 / 4 / 8 / 16 (QKV + ShortConv weights multi-input -72, ShortConv pair -48, split-KV reduce by the last-arriving block -48, router gate + top-8 -48, AttnRes mix absorbed -24; all bits -240 launches per token, about 26% of about 927, counted from the code). `ink-cap` (3dd3696d0): `STRATA_INK_VERIFY_ECAP` (lossy), `STRATA_INK_GQA_SHARED` (+ splits / chunk), `STRATA_INK_KV_INT8` (lossy), `STRATA_INK_DF2_KV_COST`, with the verify-read model (T-2103). `ink-r2` (9720f6e22 on ink-fuse): `STRATA_INK_ROUTE_TRACE` (the routing-trace logger the box needs for real simulation, with `ink_route_trace.py`), DEC_FUSE bit 32 (down-projection + reduce + ShortConv + residual in one launch; kill rule: below 1.5% decode at short context in an interleaved A/B), the Infinity-Cache prefetch probe `ink_mall_probe` (decision rule in the file header; the engine switch is NOT written). Round-2 finding: the looped core has NO cheap exact win (cross-loop caching, wavefront scheduling, two-loop self-speculation and KV sharing all rejected with models; the synthetic simulator uses SYNTHETIC routing: wait for real traces); the largest byte lever not coded is the dense BF16 trunk (about 64% of bytes per token; a Q8_G32 trunk or lossless exponent coding); open questions: the metric (agent turns may be dominated by prefill) and single-stream serving. FINDING about the baseline launch flags: setup writes `--vram-experts-gb 8.06` (SQ-10) / `11.49` (SQ-15) while our baseline scripts use `9.81` / `13.42` (from file size, wrongly commented as the planner's values); both caps exceed the expert size so residency is probably unaffected: add a read-only check to inkcheck (the engine log must not say 'did not fit'); the planner in this tree keeps SQ-10 / SQ-15 all resident with FP16 KV on 20 GiB, so the third-party spill is NOT reproduced by the planner. Box state: inkbuild (5 s: the binary was already present), inkdl (about 4.8 min, about 11.7 GB, free disk 74 -> 63 GB) and inkcheck (self-check ok) are DONE; `inkbase` RUNNING. Gate rules for the new stages: parity = token md5 and the md5 of the [HASH] lines equal to the first base run (with the proof line present); keep an arm of the cap family only if greedy agreement >= the floor (stock twice) - 2 points, task pass within 0.05 and a speed gain in the real-prompt HTTP bench; a window-forcing KL harness for the cap is NOT written (the Qwen token-forcing gate does not exercise it). The three branches share hunks in `ink_hip_backend.hip.cpp`, `ink_hip_common.hip.h` and `ink_hip_ops.hip.h` and have NOT been merged: a merge agent is needed before combined tests.
 
-## Q2_0 PROGRAM (GSQ-RCO Q2_0 pack of Qwen3.8-Flash-Next; self-contained; status 2026-12-04: MEASURED, see the status block at the top; ledger T-2085, T-2074, T-2120 .. T-2127)
+### Q2_0 PROGRAM (GSQ-RCO Q2_0 pack of Qwen3.8-Flash-Next; self-contained; status 2026-12-04: MEASURED, see the status block at the top; ledger T-2085, T-2074, T-2120 .. T-2127)
 
 **Status update 2026-12-04 (supersedes the 'queued' wording of this section).** Done: q20r2make, q20ret, q20r2compat2 (T-2120), q20base (T-2121), q20flags (T-2122), q20kern (T-2123), q20r2ecap + q20r2trace (T-2124), tfa-a1 (T-2125), tfa-l2 (T-2126), tfa-d1 (T-2127). Not done (tfa-b1, T-2134, ran IQ2_XS: no clean Q2_0 ECAP / WBUDGET run exists): the Q2_0 gates (queued after tfa-h1: ECAP arm only), the WBUDGET gate, a `pancake-q20` profile (nothing is positive and gated). The shard is parked on the HDD again between windows.
 
@@ -1211,7 +1533,7 @@ Night update: the stages ctxgate, tune3, sr1040, l3pf1041, pleio, pciefrac, mrgm
 
 **Open decisions (owner).** (1) Re-park the shard on the HDD after the program: RECOMMENDED unless a `pancake-q20` profile ships. (2) Run the ECAP gates before any ECAP default on Q2_0 (ungated ECAP failed token forcing on IQ2_XS: T-311 +0.951 pt [0.639, 1.321]; the lowered gate passed both gates on IQ2_XS: T-1889, T-1896; no such gate exists for Q2_0). (3) Trim spec 1301 after the iq2flags / iq3flags results (kept untrimmed, with the overlap arm). Stop rule in the specs: an arena arm with a 'resident RAM mode' log line is a wrong-mode run.
 
-## hipBLASLt TABLE PROGRAM (priority 0 after IQ3_S; owner 2026-12-03; planner agent a6d0d798 PLAN, sections A-I, summarised here; status: PROGRAM STEP COMPLETE at 20:00 box clock; code T2 / T3 / T4 / T5 merged into dev (default off); ledger T-2075, T-2079 .. T-2081, T-2087, T-2090 .. T-2101, T-2032, T-2033)
+### hipBLASLt TABLE PROGRAM (priority 0 after IQ3_S; owner 2026-12-03; planner agent a6d0d798 PLAN, sections A-I, summarised here; status: PROGRAM STEP COMPLETE at 20:00 box clock; code T2 / T3 / T4 / T5 merged into dev (default off); ledger T-2075, T-2079 .. T-2081, T-2087, T-2090 .. T-2101, T-2032, T-2033)
 
 **OUTCOME (2026-12-03, program step complete; everything below this paragraph is the plan as written, the outcomes override its expectations).**
 - **T1 measured (T-2090, T-2091, T-2092):** on ROCm 10.0 the tuned table is worth +30% (64K) / +35% (100K) prefill over the hipblasGemmEx fallback and +18% / +19% over hipBLASLt's own heuristic; on ROCm 10.2 (valid run through the d24wt harness) +31% / +36% and +17% / +21%; ROCm 10.2 equals 10.0 (table 2547 vs 2550 at 64K, 3039 vs 2980 at 100K): no prefill gain from 10.2, the retuned table is what recovers it; the plan's cost model (heuristic -18%) was met; upstream #6378 (a table costs 25%) is refuted on our box. The heuristic returns ONE solution for every shape (1046 on 10.0, 981 on 10.2: the slowest candidate in all 73 cases), the table picks the 96x96x32 tile.
@@ -1256,18 +1578,18 @@ Labels used by the plan: [M] measured by us (raw seen), [S] sourced (vendor / pa
 
 **H. Owner decisions D1-D8 (state 2026-12-03 20:00).** D1 queue insertion: APPROVED and applied (group 1, 2 and 3 all ran). D2 building build-d24-102: DONE (hl102make rc 0, 2 min 43 s). D3 policy (user presets loud only, bench specs strict): OPEN (recommended yes; REPORT costs about 7 s cold). D4 T9 not before G2: CONFIRMED by the standing owner rule; G2 not met (not judgeable). D5 Qwen3.6 / Ornith table work: OPEN (is a pack available on the box?). D6 release the guarded KL gate (`$D/state/hlqg.go`): OPEN. D7 code lands on dev (default off), only verified tables / presets reach positives: DONE (merged into dev as b9cd0f074; nothing on positives). D8 coding agents T2 / T3 / T4 before T1 results: DONE; T5 coded after the T2 / T3 interfaces and verified.
 
-## Other programs of 2026-12-03 in one place (pointers)
+### Other programs of 2026-12-03 in one place (pointers)
 
 - **Hybrid / per-request mode** (design note summarised in T-2065; local branch `setup4-auto`): levels (a) build, (b) install `--profile auto [--allow-lossy]` rules-only plus the measured probe `auto_probe.py` (on `setup4-auto`) (candidate only if every fast row beats stock by > 5% and by more than stock's spread; < -3% = LOSE; MUDDY = stock), (c) run: arena -> resident fallback exists, an OOM supervisor and first-start proof canary are proposed, not built, (d) upstream slices S1-S7, (e) dual instance: NO (66-80 GiB RAM needed vs 63.6 GB), (f) per-request ECAP key `ecap=<n>|off` honoured only with `STRATA_REQUEST_ECAP=1` (server field `strata.mode`), with the open cache-contamination risk. Correction recorded there: the exact members give no speed gain (pancake-exact equals stock within noise); the large gains need the lossy ECAP or the IQ3_S arena recipe.
 - **Move-strategy simulator** (T-2064; LOCAL `sim-moves`): policy table, calibration (1,419 real windows: window ms = GPU ms by rows + 44.5 us per distinct CPU expert, rmse 1.8 ms), conclusions as in the programs table; no code beyond what the box already tested.
 - **Landscape** (T-2078): see the programs table.
 
 
-## IQ3_S program, ROCm 10.2 conclusions and weak spots by model/quant (2026-12-03; ledger T-2027 .. T-2067; raw in `bench/results/2026-12-03-box/`)
+### IQ3_S program, ROCm 10.2 conclusions and weak spots by model/quant (2026-12-03; ledger T-2027 .. T-2067; raw in `bench/results/2026-12-03-box/`)
 
 **Status line (2026-12-03 07:30): the program is FINISHED and triaged.** All screens ran (T-2044 .. T-2058), the winners are promoted (T-2066), the box is idle. Winners: (1) the arena + overlap recipe (`STRATA_RAM_KEEP_GIB=2`, `STRATA_ADAPT_OVERLAP=1`, 58G scope cap), shipped as the opt-in `pancake-iq3` profile; (2) the cost guard (`STRATA_ADAPT_COST_GUARD`), in `positives`. Everything else is closed with its ledger id (table below). Words: MEASURED = a ledger row of ours; ESTIMATE = arithmetic or a paper number; the harness PROMOTE / drop lines are NOT used when a base start was slow (box regime note above).
 
-### IQ3_S program
+#### IQ3_S program
 
 | step | result | ledger | status |
 |---|---|---|---|
@@ -1292,7 +1614,7 @@ Labels used by the plan: [M] measured by us (raw seen), [S] sourced (vendor / pa
 
 **Pending (this program):** (1) ECAP quality / task gates on v0.2.24 before ECAP joins any default (setup default stays `pancake-exact`, T-2026), and the IQ3_S gates ran 2026-12-03 (exact arena passed, T-2069); a SECOND pair of the exact arena before `pancake-iq3` is more than experimental; (2) a SECOND exact guard pair on the positives binary (T-2058 is one noisy pair); (3) the box smoke of the profile itself, stage `setupiq3`: DONE, n=1 (T-2068; mixed memory tiers, a second same-tier run is still open); (4) sudo / disk: `os_tune.sh` is installed (T-2060), `--hugepages` is the wrong size for the IQ3_S arena, the power A/B is done and flat (T-2067), a Q4 pack test needs disk (moot after T-2051); (5) per-request ECAP review (`setup4-auto`: the fast / exact cache-mode risk, T-2065); (6) upstream PR slices S1-S7 (S1 swap-budget clock fix, S2 cost guard, S3 ADAPT_SWAPS_AUTO, S4 PROMPT_TAIL, S5 ADAPT_KMISS, S6 tuned-flags file, S7 IQ3_S arena note; PR #7676 stays the umbrella; T-2065); (7) `dev24-iq3-*` clean-up (T-2056).
 
-### Weak spots by model/quant (what is weak on OUR box, evidence, status)
+#### Weak spots by model/quant (what is weak on OUR box, evidence, status)
 
 Status tags: solved / coded not box-tested / open / owner action. ESTIMATE labels mark arithmetic or paper numbers; everything else is a ledger row.
 
@@ -1341,7 +1663,7 @@ Status tags: solved / coded not box-tested / open / owner action. ESTIMATE label
 
 **Q4 and above (not testable on this box; documented limit):** a Q4_K pack of this model is about 61 GiB (ESTIMATE; the IQ3_S pack is 46.84 GiB at about 3.2 bits per weight on average); with 63.6 GB RAM the resident copy plus the 13 GiB GPU cache plus the OS and PLE leave no headroom, so only a mostly-disk mode would run and the arena (33 GiB locked) cannot hold it; Q5 and above are out of reach; 27 GB of disk is free (floor 25), so even a second pack does not fit without removing an old build. Status: owner action (disk) before any Q4 test; no evidence of ours.
 
-## Box results of 2026-12-02 on `dev` (ledger T-1925 .. T-1941 and T-1944 .. T-1983; raw output in `bench/results/2026-12-02-box/`, numbers verified against raw data (bench/results/2026-12-02-box); RX 7900 XT, fast-regime rows judged, harness verdict lines NOT trusted when a base start was slow)
+### Box results of 2026-12-02 on `dev` (ledger T-1925 .. T-1941 and T-1944 .. T-1983; raw output in `bench/results/2026-12-02-box/`, numbers verified against raw data (bench/results/2026-12-02-box); RX 7900 XT, fast-regime rows judged, harness verdict lines NOT trusted when a base start was slow)
 
 Build tested: `dev` c82218c9d (the pre-integration head) plus the box-side fix 92a238419. The integration of the `dev-port-*` branches (T-1942) came after and has not run on a GPU.
 
@@ -1388,7 +1710,7 @@ Build tested: `dev` c82218c9d (the pre-integration head) plus the box-side fix 9
 
 Code of the dropped switches stays on `dev` until the owner reviews it (AGENTS.md rule 10: no removal without a real verdict AND owner review; the owner may now order it).
 
-### Architecture review 2026-12-02 (analysis T-1984 in the morning; bandwidth kit T-1986 and decode census T-1987 measured later the same day; queued tests T-1985)
+#### Architecture review 2026-12-02 (analysis T-1984 in the morning; bandwidth kit T-1986 and decode census T-1987 measured later the same day; queued tests T-1985)
 
 Offline reading of the ledger and the code, owner order 2026-12-02. Inference unless a ledger row is named; the tables and the Reading paragraph below are the morning analysis (T-1984), the measurements are in 'Measured later the same day'.
 
@@ -1409,7 +1731,7 @@ Reading: edit is AT its CPU-free bound; residual headroom about 20-30% on longde
 
 CORRECTION (resolved the same day by T-1986): the "33 GB/s CPU bound" (T-250, T-538, T-540) was measured on the Ryzen 7 5700G, not on the 5950X. The kit has now run on the 5950X: the DRAM read ceiling is 48.0 GB/s (94% of 51.2 theoretical), so 33 GB/s is NOT the bound on this box.
 
-#### Measured later the same day (T-1986 bandwidth kit, T-1987 decode census; raw not archived yet, box results/bwkit, results/gpuprof2)
+##### Measured later the same day (T-1986 bandwidth kit, T-1987 decode census; raw not archived yet, box results/bwkit, results/gpuprof2)
 
 | quantity | measured on the 5950X + 7900 XT | row |
 |---|---|---|
@@ -1424,7 +1746,7 @@ Reading (measured, with the inference marked): (1) host DRAM is NOT the CPU pool
 
 Ranked next steps (updated after the measurements; supersedes the morning ranking): (1) spec 1040 `STRATA_POOL_STATIC_ROWS` (static row partition, sr1040) and spec 1041 `STRATA_L3_PF` (l3pf1041): PRIORITY, they attack pool efficiency; (2) PLE / IO threads (spec 1042, pleio); (3) `--pcie-frac` after ECAP (spec 1043, pciefrac); (4) tune3 and the ctx-gate acceptance (running / queued ahead because of the box queue order); (5) re-run gpuprof2 with the fixed analyzer for a usable kernel table, and read the p1-stock control; (6) dense Q5 / Q6 (lossy, high effort). Dropped from the ranking: a DRAM-bandwidth fix (the wall is 48 GB/s and not reached), more GPU kernel work (the GPU is idle about half of the wall). Not worth doing now: more VRAM tricks, tier policy, CPU kernel variants, more drafters before the acceptance is confirmed, caps beyond ECAP, PLE row cache variants. Queued stages: sr1040, l3pf1041, pleio, pciefrac (after tune3), specs 1040-1043, files in `bench/results/2026-12-02-arch/`: queued, NOT RUN (T-1985).
 
-### Standing results table after the box runs of 2026-12-02 (fast-regime rows; every number is in the ledger row named)
+#### Standing results table after the box runs of 2026-12-02 (fast-regime rows; every number is in the ledger row named)
 
 | class | switch | evidence | state |
 |---|---|---|---|
@@ -1439,7 +1761,7 @@ Ranked next steps (updated after the measurements; supersedes the morning rankin
 
 `STRATA_DF2_GEMM_NCOLS` and `STRATA_SWAP_BUDGET_CLOCK` exist ONLY on `dev`, not in `positives` or `main` (`STRATA_ADAPT_KMISS` was promoted, T-1974): to ship them they must be cherry-picked onto `positives` after they pass (rule 14 promotion, owner decision; GEMM_NCOLS is excluded as flat, T-1971). The candidate preset `configs/pancake/flashnext-iq2_xs-v0223-tuned-hip.json` is NOT wired.
 
-### Box results of 2026-12-02, evening (ledger T-1989 .. T-2009; analysis rows T-2010 .. T-2016; queued rows T-2017 .. T-2023; fast-regime rows; raw not archived yet, numbers copied from the box notes)
+#### Box results of 2026-12-02, evening (ledger T-1989 .. T-2009; analysis rows T-2010 .. T-2016; queued rows T-2017 .. T-2023; fast-regime rows; raw not archived yet, numbers copied from the box notes)
 
 | stage | what | result | decision | row |
 |---|---|---|---|---|
@@ -1461,7 +1783,7 @@ Ranked next steps (updated after the measurements; supersedes the morning rankin
 
 Analysis rows (no box run): prefill study T-2010, GPUOpen / AITER read T-2011, switch audit T-2012, capacity / residency simulation T-2013, expert redundancy T-2014 (negative), RAM / PLE analysis T-2015, disk note T-2016.
 
-### Owner decisions and findings of 2026-12-02 (afternoon)
+#### Owner decisions and findings of 2026-12-02 (afternoon)
 
 | # | decision / finding | row |
 |---|---|---|
@@ -1482,7 +1804,7 @@ Analysis rows (no box run): prefill study T-2010, GPUOpen / AITER read T-2011, s
 | 15 | the card is POWER-CAPPED at 257 W (clock held at about 2.4 GHz under load): a 290 W A/B was run on 2026-12-03: flat, cap stays 257 W (T-2067) | T-1996, T-1997 |
 | 16 | negative findings that close ideas: expert redundancy (no delta coding, T-2014), two experts per slot (1.146 bpw, T-2013), wave quantization (T-2010), XLDS (LDS limit), static pool rows (T-1991), L3 prefetch (T-1992) | rows named |
 
-## Untested switches consolidated into dev (owner order 2026-12-02; branch `dev-untested`, ledger T-1915 .. T-1924)
+### Untested switches consolidated into dev (owner order 2026-12-02; branch `dev-untested`, ledger T-1915 .. T-1924)
 
 The code AND the knowledge of every UNTESTED pancake switch (verdict `untested` in `bench/results/2026-12-02-untested-consolidation/missing-names-table.tsv`, upstream Strata-rdna3 snapshot 0e2d9f2b7 names ignored) is on `dev` as default-off switches with their host test and settings-register entry (`terminal/data/settings-register.json`, `docs/SETTINGS.md`). BAD, MUDDY and scaffolding names and the six first-screen-not-confirmed ones (already on dev at 3de3089ac) were NOT ported. Nothing here has run on a GPU.
 
@@ -1501,11 +1823,11 @@ The code AND the knowledge of every UNTESTED pancake switch (verdict `untested` 
 
 **Queue (docs only; the box stages.txt is not in this repo, the box was not touched):** after the last `s_recover_*` stage (`s_recover_cdiv`) and before FINAL add, in this order, `s_untested_class`, `s_untested_census`, `s_untested_hipblaslt`, `s_untested_park`, `s_untested_typing`, `s_untested_snapdisk`, `s_untested_residency`, `s_untested_rewarm` (and `s_untested_pfcopy` only once the PF_AHEAD stager exists). Each stage = base + the arms of its ledger row, fast-regime rows only (`--regime-all --regime-prefill-min 2000 --regime-retries 3`), 2 reps, base drift judged, proof line first (none = INERT); a lossy arm (`SNAP_STATE_F16_DISK`, `HIPBLASLT_HEURISTIC_COUNT`) gets `quality_gate.py`. `s_untested_hipblaslt` and `s_untested_rewarm` also need the ROCm 10.2 build (their code was never compiled on the PC: the 6.2 SDK has no hipBLASLt, and generate.cpp was not compiled).
 
-## Port tracker (2026-12-02, keep in step with WHERE IS WHAT; every row = one switch name)
+### Port tracker (2026-12-02, keep in step with WHERE IS WHAT; every row = one switch name)
 
 Status words: ON DEV = code on branch `dev` (commit named); PORTED = code on `dev-untested`, pushed to `dev` (fast-forward) with this commit; NOT PORTED = code stays where the last columns say; NO CODE = idea only (LEADS.md).
 
-### Port tracker, promotions to `positives` and `main` (2026-12-03, rule 14; ledger T-2066; one row per flag group)
+#### Port tracker, promotions to `positives` and `main` (2026-12-03, rule 14; ledger T-2066; one row per flag group)
 
 | group | switch names | source | PROMOTED to `positives` / `main` | NOT promoted (verdict, ledger id) |
 |---|---|---|---|---|
@@ -1513,7 +1835,7 @@ Status words: ON DEV = code on branch `dev` (commit named); PORTED = code on `de
 | `pancake-iq3` profile | `--profile pancake-iq3` = EXACT arena recipe since 2026-12-03 (`terminal/strata_control/pancake_profile.py`, `terminal/setup.py`, `run-pancake-v0224.sh iq3`, preset `flashnext-iq3_s-v0224-pancake-iq3-hip.json`; env `STRATA_RAM_KEEP_GIB=2`, `STRATA_ADAPT_OVERLAP=1`, no ECAP) and `--profile pancake-iq3-ecap` (lossy; `run-pancake-v0224.sh iq3-ecap`, preset `...-pancake-iq3-ecap-hip.json`; adds `STRATA_VERIFY_ECAP=0`, `_MIN_ROWS=5`) | `setup3-iq3` c9148af28 + 72e17f200 | YES, opt-in, EXPERIMENTAL (exact: gates passed; ecap: lossy-small) (T-2035, T-2036, T-2047, T-2054, T-2069; 53 setup profile tests; the profile smoke on the box ran once, n=1, T-2068) | `--profile auto` + per-request ECAP (`setup4-auto`, T-2065): NOT promoted |
 | other IQ3_S leads | `STRATA_RESIDENT_DUP*`, `STRATA_RESIDENT_THP`, `STRATA_RESIDENT_COMMIT_*`, `STRATA_ADAPT_PLACE`, `STRATA_PLACE_*`, `STRATA_RESIDENT_SPARE*`, `STRATA_RESIDENT_CLEAN*`, `STRATA_PROFILE_PRIOR`, `STRATA_CPU_PIN_TOPO`, `STRATA_GPU_NT_LOADS`, `STRATA_GPU_GLOBAL_WEIGHTS`, `STRATA_GPU_DPP_SHFL`, `STRATA_GPU_MOE_WAVES`, `STRATA_CPU_Q4REPACK`, `STRATA_POOL_IDLE_LOG` | `dev24-iq3-*` (LOCAL) | NO | tested, no gain or slower: T-2045 .. T-2055 (verdicts in 'IQ3_S program'); kept as local default-off code until the owner reviews (rule 10, owner 2026-12-01) |
 
-### Port tracker by group (integration of the `dev-port-*` branches into `dev`, 2026-12-02; ledger T-1942; one row per group, per-name rows are in the fragment files under `bench/results/2026-12-02-untested-consolidation/fragments/`)
+#### Port tracker by group (integration of the `dev-port-*` branches into `dev`, 2026-12-02; ledger T-1942; one row per group, per-name rows are in the fragment files under `bench/results/2026-12-02-untested-consolidation/fragments/`)
 
 Rules applied (owner, 2026-12-02): bring every coded and UNTESTED-on-our-box name into `dev` default off; a name with a non-positive result of ours (BAD, MUDDY, DROP, flat, closed) is NOT ported and stays as its ledger row + verdict + archive tag; positives go to `positives` only after verification (AGENTS.md rules 9, 10, 13). Nothing was run on a GPU; every group passed a real CPU-only configure and a real HIP gfx1100 configure (ROCm 6.2 clang), and the touched objects compile except the baseline ROCm 6.2 errors that unmodified `dev` has too (DPP wavefront shift, `hip_unsloth_wmma` arity, `__ldg`, `hipblasGemmStridedBatchedEx`, `s_waitcnt` arity).
 
@@ -1538,9 +1860,9 @@ Rules applied (owner, 2026-12-02): bring every coded and UNTESTED-on-our-box nam
 
 Cross-cutting facts: (1) `STRATA_HIP_LDS_SYNC` and the SER family are NOT on `dev` even though groups b and b3 ported them. (2) Names that still have no call site are rule header + host test only; their stage is not queued until a call site exists. (3) Python-only variables (THINKING_POLICY, TRAILING_REMINDER, idle_sleep_s, PREFILL_TYPING, CLASS_PROFILE_*) have no settings-register row because the register scans engine reads. (4) The `strata-poly` engine and the llama MMQ kernels are owner-level exclusions, not a verdict on the ideas; the evidence rows are T-376, T-786, T-787, T-794, T-867 and T-609, T-630, T-571.
 
-### Port tracker part 1: recovered, untested and not-ported names (first consolidation, T-1915 .. T-1924)
+#### Port tracker part 1: recovered, untested and not-ported names (first consolidation, T-1915 .. T-1924)
 
-### Recovered NOT CONFIRMED (dev, 2026-12-02) and the untested ones ported now
+#### Recovered NOT CONFIRMED (dev, 2026-12-02) and the untested ones ported now
 
 | switch | status | branch where code is now | origin branch + commit | test row / stage |
 |---|---|---|---|---|
@@ -1560,7 +1882,7 @@ Cross-cutting facts: (1) `STRATA_HIP_LDS_SYNC` and the SER family are NOT on `de
 | `STRATA_PF_COPY_BATCH` | PORTED as host rule (`pf_copy_batch_rule.hpp` + test); engine side BLOCKED: needs the PF_AHEAD stager, absent from dev; tool `prompt_rows.py` ported | `dev` (rule only); engine side `origin` only | old line `484fcdb77` (`archive/gate-attribution-2026-11-28-2026-11-28` and others) | T-744, T-745, T-1622, T-1924 / `s_untested_pfcopy` (blocked) |
 | `STRATA_TUNE_MIN_EFFECT` | NOT PORTED (sub-knob of the BAD STRATA_TUNE_PAIRED) | `origin` only | `port/v0223-leads-g3` 0fc63d7af | T-1491, T-1924 |
 
-### Names that are not ported: verdict and where the code still lives (from `missing-names-table.tsv`; pancake names only, upstream-snapshot names ignored)
+#### Names that are not ported: verdict and where the code still lives (from `missing-names-table.tsv`; pancake names only, upstream-snapshot names ignored)
 
 | switch | verdict | status | on dev | origin branch + commit | ledger rows | note |
 |---|---|---|---|---|---|---|
@@ -1669,7 +1991,7 @@ Cross-cutting facts: (1) `STRATA_HIP_LDS_SYNC` and the SER family are NOT on `de
 | `STRATA_VMM` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads (also engines-survey) | - | fixture string in serve/test_status_page.py |
 | `STRATA_WINDOW_CANARY` | scaffolding | NOT PORTED: scaffolding | - | origin/port/v0223-leads 2e6306075 (also engines-survey) | T-1604 | debug switch, PORTED only |
 
-### Old branches that remain on origin and what each still uniquely holds (`origin-branches.tsv`: head, commits not in `dev` on 2026-12-02)
+#### Old branches that remain on origin and what each still uniquely holds (`origin-branches.tsv`: head, commits not in `dev` on 2026-12-02)
 
 | branch | head | not in dev | uniquely holds |
 |---|---|---|---|
@@ -1712,7 +2034,7 @@ Cross-cutting facts: (1) `STRATA_HIP_LDS_SYNC` and the SER family are NOT on `de
 | `origin/updated-strata-rdna3` | 2dc49b9b0 | 35 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
 | `origin/updated-strata-v0.2.17` | dc4312973 | 12 | per the branch inventory below: code is on `positives` or `dev` (or tool-only); only docs, results and its own box-run commits are unique |
 
-### Other branches and tags (owner widening 2026-12-02: every coded, untested switch; each name screened against that branch's own docs and the ledger)
+#### Other branches and tags (owner widening 2026-12-02: every coded, untested switch; each name screened against that branch's own docs and the ledger)
 
 Method: STRATA_ names present in a branch's engine / serve / tools tree but not on `dev` (`git grep`), minus the upstream snapshot 0e2d9f2b7, then the branch's own README-PANCAKE.md / MOD_PLAN.md / TEST_LEDGER.md / docs read for each. Result:
 
@@ -1731,7 +2053,7 @@ Also NOT PORTED and out by the owner's rule: `STRATA_TUNE_MIN_EFFECT` (parent `S
 
 Archive tags: `bench/results/2026-12-02-untested-consolidation/archive-tags.tsv` lists all 120 `archive/*` tags with their commits (every branch above has `archive/<branch>-2026-12-01` or `-2026-11-28`; the old-line lead branches `lead/*`, `integration/*` and `lead-fix/*` are reachable only through these tags). No branch was deleted by this consolidation.
 
-## Branch inventory (68 origin branches on 2026-12-02; table by `python tools/pancake/branch_cleanup.py inventory`, rows in `bench/results/2026-12-02-branch-cleanup/branches.tsv`)
+### Branch inventory (68 origin branches on 2026-12-02; table by `python tools/pancake/branch_cleanup.py inventory`, rows in `bench/results/2026-12-02-branch-cleanup/branches.tsv`)
 
 | branch | head | verdict | reason |
 |---|---|---|---|
@@ -1757,18 +2079,18 @@ Tags: 61 archive tags exist on origin, `python tools/pancake/branch_cleanup.py v
 **Branches after cleanup: STATUS 2026-12-02 evening: the old-line branches (dev-prep, port/rdna3-decode, main-backup-2026-11-20 and the 26 lead / integration branches) and `NetworkPancake` are DELETED from origin after tagging (121 `archive/*` tags on origin; first written as 157); the kept branches are listed in WHERE IS WHAT.** Nothing else is deleted: the `dev-port-*` branches and the remaining `port/v0223-*`, `updated-strata*` and `slim` branches go only with the owner's explicit yes (AGENTS.md rules 9 and 12). The rows below show the inventory as it was before the deletion.
 
 
-# pancake-strata: plan
+### pancake-strata: plan
 
 A performance fork of [Strata](https://github.com/Niko1221/Strata) for single-user agent serving on one home box.
 This file says what is true now, what runs next and what is waiting for a decision. Consolidated on 2026-11-15 from
 the old 3,984-line plan and about 200 side documents, after an item-by-item audit against the code, presets, specs and
 result archives.
 
-## Findings 2026-11-30 / 12-01 (consolidated on branch `dev-prep`, owner order 2026-12-01; refreshed when the coordinator asks)
+### Findings 2026-11-30 / 12-01 (consolidated on branch `dev-prep`, owner order 2026-12-01; refreshed when the coordinator asks)
 
 Every number below has a ledger id; a number without an id is not stated. Items the box agents reported but that have no ledger row yet are marked ROW PENDING and carry no number.
 
-### 1. Positive and merged (branch `port/v0223-consolidated`, all default off, unset = plain v0.2.23)
+#### 1. Positive and merged (branch `port/v0223-consolidated`, all default off, unset = plain v0.2.23)
 
 | switch | result | ledger |
 |---|---|---|
@@ -1779,7 +2101,7 @@ Every number below has a ledger id; a number without an id is not stated. Items 
 | `STRATA_CACHE_DIVERGE=1024` | more reuse, but net time within noise and nothing on top of MSG_CKPT_TAIL | T-1729, T-1747 |
 | `--mtp-draft-vocab` + `terminal/data/draft_vocab_en_code.bin` | MTP-only; positive against an MTP control in two runs; does not beat the stock DFlash2 preset | T-1720, T-1722 |
 
-### 2. Final comparison of the consolidated build against plain v0.2.23 (specs 600 / 601, q600g, r600r, r603)
+#### 2. Final comparison of the consolidated build against plain v0.2.23 (specs 600 / 601, q600g, r600r, r603)
 
 - Unset consolidated equals plain: short -0.7 +-8.6 %, edit +0.5 +-5.3 %, long64k prompt -0.8 +-1.2 %, longdec32k decode -0.2 +-6.6 % (T-1746). The X16-free build 1d6c0aeec on a slower box run: edit -2.0 +-5.3 %, longdec32k -3.3 +-4.2 %, prompt rates equal (T-1752).
 - Honest speed claim: the gain is on the edit case only. PROMPT_TAIL + W64 alone edit +4.2 +-3.6 %; all-on edit +10.4 +-9.1 % (82.1 against 74.4 tok/s); short, long64k prompt and longdec32k show no difference above noise (T-1746). Multi-turn: MSG_CKPT_TAIL cuts the prompt time of reusing requests (T-1747).
@@ -1787,22 +2109,22 @@ Every number below has a ledger id; a number without an id is not stated. Items 
 - Exactness of the all-on arm (GR_DOWN_PF=2 + PROMPT_TAIL + W64 + ADAPT_SWAPS_AUTO) against plain: gate PASS, difference +0.069 pt, 90 % interval [-0.080, +0.225] pt (T-1748). MSG_CKPT_TAIL text identity is not decidable (T-1750); `terminal/tools/msg_ckpt_check.py` is the teacher-forced check (T-1751, run pending).
 - ctest on gfx1100: the consolidated build passes the parity tests of the exact positives; X16 hung its host test and was removed (T-1744, T-1745, T-1749).
 
-### 3. First request after an engine start, and the prefill history
+#### 3. First request after an engine start, and the prefill history
 
 - First pass of an engine start: the first long64k prompt reads about 15 % slower than passes 2-3 and the first edit decodes about 20 % slower, with or without a pre-read pack (T-1755). Pre-reading the pack does not keep it resident: the engine start evicts it (T-1755, T-1006). The GPU expert tier adapts during the first requests; `STRATA_STARTUP_WARM` and a learned profile are the screens (spec 617; no result yet).
 - Prefill history (read-only, T-1903): on the same box and pack the old `updated` arm (v0.2.16 plus the fork flags) reads a cold 64K prompt at 2950-3131 tok/s and 100K at 3016-3071, stock v0.2.23 and the consolidated build at 2650-2690 (64K) and 2336-2366 (100K); the old build is 13 % faster per token at 32K-64K and 23 % at 100K (time fit from three points per build). The regression hunt (`STRATA_PREFILL_RESTORE`, hipBLASLt table and heuristic, spec 610-620) is coded, not measured (T-1902, T-1770).
 - Decode-window time split (GPU wait, CPU experts per case, tokens per window): the coordinator's analysis, ROW PENDING (no figures here until the row exists).
 - Platform audit (DDR4 speed and ranks, PCIe 4.0 x16, ReBAR, THP, power limit): reported by the box session, ROW PENDING; the read-only memory check is lead E4 of LEADS.md Part Z3.
 
-### 4. Engines survey (LEADS.md Part Z3, web survey, nothing run): mistakes to avoid, short
+#### 4. Engines survey (LEADS.md Part Z3, web survey, nothing run): mistakes to avoid, short
 
 Speculative verify touches more experts (can be slower than plain decode); a naive LRU expert cache can lose (needs a hit-rate gate); low-accuracy prefetch thrashes the link; a fixed 32-token offload threshold is too low over a slow link; repacking on load can hurt hybrid runs (byte-parity ctest first); HIP graphs with growing shapes lose the gain at depth; hybrid GDN state cannot be rolled back (replay from a checkpoint); KV quantization has a retrieval cliff (k8v4 cost 26 % prompt rate here, T-1740); expert skipping and substitution lose quality (T-961); paper numbers use weak baselines, only our paired screens count; batch-level designs do not carry over to one user; mmap/NUMA tricks and a splitted verify batch (double weight reads) do not help a bandwidth-bound CPU side. The ranked ideas E1-E8 are in LEADS.md Part Z3.3; specs 540-542 are written, not run.
 
-### 5. Closed leads of this period (ledger ids)
+#### 5. Closed leads of this period (ledger ids)
 
 BAD or flat or INERT: STRATA_POOL_ADAPTIVE_SPIN (T-1739), STRATA_SKIP_UNUSED_ACTQ flat (T-1739), `--kv k8v4` (T-1740), STRATA_SCORES_THREAD INERT end to end though 3.7-4.6x faster as a kernel (T-1741, T-1742; static reading T-1743 unconfirmed), STRATA_CPU_REDUCE_MISS (X16) hangs on gfx1100 (T-1744, T-1745; a fix that compiles and passes on CUDA is unconfirmed, T-1760), pack pre-read (T-1755), STRATA_DRAFT_AHEAD flat (T-1720), park bounce / nofill flat, class policy INERT (T-1729), the other lead-test screens of 2026-11-29/30 (T-1662 .. T-1727, see LEADS.md and the ledger). Coded, not measured: STRATA_SWAP_BUDGET_CLOCK (T-1756), STRATA_SPEC_ADAPT (T-1757), STRATA_DF2_GEMM_NCOLS / DF2_RING_F16 / DF2_TOPK_REG / DF2_SELQ_REUSE (T-1761, T-1762, T-1901), STRATA_AUX_CU_MASK (T-1772), STRATA_IQ_SILU_VEXP, STRATA_IQ2XS_SCTAB / GUPAIR (T-1774, T-1906, T-1907), STRATA_ADAPT_KMISS (T-1775), STRATA_HIP_VOPD / EXTRA_FLAGS (T-1771).
 
-### 6. Decisions waiting for the owner
+#### 6. Decisions waiting for the owner
 
 1. Preset: which positives go into the daily presets (PROMPT_TAIL + W64 and MSG_CKPT_TAIL are the candidates; ADAPT_SWAPS_AUTO and GR_DOWN_PF=2 have no gain above noise in the final comparison, T-1746), after the long64k decode rescreen of the all-on arm (T-1746, T-1753).
 2. Merge of the speed, prefill and CPU-kernel branches: each switch needs its box screen first; none has a measurement (T-1756 .. T-1907).
@@ -1810,7 +2132,7 @@ BAD or flat or INERT: STRATA_POOL_ADAPTIVE_SPIN (T-1739), STRATA_SKIP_UNUSED_ACT
 4. The branch plan (one `dev` branch plus `main`, archive tags before any deletion): see the ledger-merge tool `tools/pancake/ledger_merge.py` and the notes of this branch.
 5. Whether X16 gets a second try on HIP (the unconfirmed fix of T-1760) or stays closed.
 
-### 7. Update 2026-12-02 (box results through T-1889, PC rows after that)
+#### 7. Update 2026-12-02 (box results through T-1889, PC rows after that)
 
 Positive and kept in `positives` (default off unless said), each with the rows that decide it:
 
@@ -1826,7 +2148,7 @@ Measured, no code to ship: request path (the Python server is under 1 % of a reu
 
 Coded but without a box verdict (live on `dev`, not on `positives`): PLE_EARLY (T-1837), SPEC_ADAPT, SWAP_BUDGET_CLOCK, DF2 micro-cuts / GEMM_NCOLS / RING_F16, hybrid prefix, KTUNE (T-1908), CPU kernels (T-1906, T-1907), KMISS, X16 retest, X23, Y1, X22, PREFILL_RESTORE and the hipBLASLt knobs (T-1902), AUX_CU_MASK, POOL_STATIC_ROWS, AUX_CPUS (T-1820), OLDARM_RESTORE (T-1871), CACHE_DIVERGE (flat, T-1747: kept on `dev`, owner reviews).
 
-## Positives verification (generated by `python tools/pancake/positives_check.py --md`; the raw rows are in `bench/results/2026-12-02-positives-check/`)
+### Positives verification (generated by `python tools/pancake/positives_check.py --md`; the raw rows are in `bench/results/2026-12-02-positives-check/`)
 
 | positive finding | ledger ids | verdict | names checked | in positives | source |
 |---|---|---|---|---|---|
@@ -1858,11 +2180,11 @@ Companion files:
 - `bench/specs/` (A/B specs), `bench/results/` and `pancake-docs/research/bench/results-*/` (raw evidence),
   `configs/pancake/` (presets), `tools/pancake/` (measurement suite).
 
-## 2026-12-01 state of play and resume runbook
+### 2026-12-01 state of play and resume runbook
 
 Written 2026-12-01 ~21:00 because the owner restarts the box. Docs only; the box is paused (`LEADS_PAUSE`, the coordinator's) and untouched from the PC. Ledger ids T-1873 .. T-1889 and T-1896 are the box results of the day (T-1890 .. T-1895 belong to other branches; T-1758 .. T-1780, T-1864, T-1865 are the earlier screens of the same day). Verdicts are judged from clean fast-regime rows (cold 32K prefill >= 1780 p/s; stock preset about 2100 p/s); a screen is MUDDY when an arm has fewer than 2 fast rows; the harness verdict line is not trusted when the base drifts.
 
-### (1) Results table of the day
+#### (1) Results table of the day
 
 | Lead / switch | Verdict | Numbers (fast regime) | Gates | Ledger |
 |---|---|---|---|---|
@@ -1884,24 +2206,24 @@ Written 2026-12-01 ~21:00 because the owner restarts the box. Docs only; the box
 | Speed-branch switches (s522 SPEC_ADAPT, s512 SWAP_BUDGET_CLOCK, s525 DF2_RING_F16, s523 DF2_GEMM_NCOLS, s524b --dflash-mtp-prefix) | NOT YET TESTED (queued in CORE on the dev build) | | | none yet |
 | Recovered NOT CONFIRMED switches: STRATA_QSA_SPLIT_GRID=168 (s_recover_qsa), STRATA_DECODE_ORDER_SMALL=1 and STRATA_DECODE_COPY_BATCH=1 (s_recover_decode), STRATA_VERIFY_SHARED_SCAN=1 (s_recover_shared), STRATA_CACHE_DIVERGE=1024 (s_recover_cdiv) | RECOVERED into `dev` 2026-12-02, pending retest (first screens positive, rescreens equal their controls: T-1665, T-1674, T-1677; CACHE_DIVERGE positive on the replay T-1729, superseded by MSG_CKPT_TAIL T-1747) | | | T-1909 .. T-1914 |
 
-### (2) Findings
+#### (2) Findings
 
 - PLE gather: per-layer-embedding rows are read from the 28.8 GB ple gguf by direct 4 KiB reads; 25% of the prompt pass on new text, 76 to 93% in the disk-stall outliers (3 of 29 requests); a follow-up read costs a fixed 1.4 to 1.6 s; resume costs 2 to 164 ms (T-1884). The queued s753 / s753b (STRATA_PLE_EARLY) test this on the dev build.
 - Slow regime and slow pack loads are the data disk's two modes (about 0.45 against 0.95 GiB/s; ntfs3, Kingston SNVS2000G, Gen3 x4 slot at the time); no link to compaction, THP, CPU boost, cache residency or read-ahead; THP was requested in 140 of 150 starts, so no verdict on huge pages; cost about 27 min over the queue; cold single-stream read about 0.5 GB/s; investigation closed (T-1873, T-1778). Disk housekeeping: T-1885.
 - Harness: judge by the regime canary (`--regime-all --regime-prefill-min 1780 --regime-retries 2 --regime-pause 10`), 2 redo attempts per arm, never the harness verdict line when the base drifts. Waiter v3 gaps are about 10 s between stages.
 - The MTP drafter is a workload choice, not a default (T-1878).
 
-### (3) Owner decisions
+#### (3) Owner decisions
 
 `main` takes positives only; a lossy POSITIVE with both gates passed may be the default; Inkling stays (REMIND 2026-12-02 / 12-03); no tags, no deletes and no `main` push until every positive is verified ported; MTP stays OFF by default and the install-time probe is `port/v0223-drafter-probe` (a32f134d5, drafter_probe.py in tools/pancake of that branch, tested without `--apply`).
 
-### (4) Branches and heads
+#### (4) Branches and heads
 
 - `dev` = the box test tree (consolidation agent, about 41 picks). Current head cd200a1a206aa1758ff5f0e5b6dd890495fa6f6b, verified by a real CPU-only configure and a real HIP gfx1100 configure on the PC (ROCm 6.2 SDK clang); the devbuild head check must read cd200a1. The earlier dev heads a0882a5 and aedfc19 are BAD (the CMake HIP block hollowed by the merge prune, then an extra `endif()`): never build them.
 - `slim` (v0.2.23 plus the keep list): in progress; origin/slim eccaa310f is BAD (the older dev_merge.py removed the guarded target hit_cpu_order_parity and left stray `endif()`s): use only a slim head the consolidation agent reports with configure outputs (rebuild in progress). `port/v0223-dev-review`: the review table.
 - Feature branches (heads known at this time): `port/v0223-leads` (this branch), `-speed` (128c8c405), `-prefill`, `-cpukern`, `-bandwidth`, `-pipeline` 4c2167861, `-defer` 824a91071, `-oldwins` 2c6f2fc5a, `-kernel-tuning` f131b75f8, `-parallel` c2993e0ff, `-product-audit` 55577de44, `-harness` 69d3cba1c, `-drafter-probe` a32f134d5. Re-read each head with `git ls-remote` before use.
 
-### (5) Resume runbook after the box reboot
+#### (5) Resume runbook after the box reboot
 
 Survives on disk: the build dirs (build-cons2, build-pip, build-coder and others), `state/` markers, `stages.txt` (CORE / FINAL / TAIL / PARKED), `results/`, the bundles (`dev.bundle`, `dp.bundle`, `pf.bundle`, ...), `specs-extra/`, worktrees. Does NOT survive: the waiter process, any engine or sampler, runtime settings.
 
@@ -1911,7 +2233,7 @@ Survives on disk: the build dirs (build-cons2, build-pip, build-coder and others
    (3a) Queue addition 2026-12-02 (docs only; the box stages.txt is not in this repo and the box was not touched): after the last CORE stage and before FINAL add `s_recover_qsa`, `s_recover_decode`, `s_recover_shared`, `s_recover_cdiv` (arms and env: ledger T-1910 .. T-1914; each stage = base + one plus arm, edit + longdec32k, `--regime-all --regime-prefill-min 2000 --regime-retries 3`, 2 reps; `s_recover_decode` runs its two arms as two base + plus pairs; `s_recover_cdiv` uses the replay spec 440c). Needs the `dev` head that carries them (dev-recover).
 4. Triage rules per stage: proof line first (none = INERT); clean fast-regime rows; one verdict line per screen to the coordinator; ledger row, LEADS line and plan note in one `push.sh` commit, verified by `git ls-remote`; a lossy POSITIVE gets `quality_gate.py` (+ `task_gate.py`); next ledger id after fetching all branches (T-1897 or higher; T-1890 .. T-1895 are taken).
 
-### (6) Lessons and traps
+#### (6) Lessons and traps
 
 - No gate words (abtest, replay_turns, ctest, quality_gate, task_gate, ninja, strata --serve, build.sh, ...) in any ssh, bash or watcher line: the waiter's busy pattern (PAT in `leads-run.v3.sh`) sees them, and a watcher with a gate word killed the running stage and left orphans (kill by pid, or mark `state/NAME.done`). Use neutral wrapper scripts; never `pkill -f` in an ssh line.
 - A guarded stage (qg / tg) runs as a no-op when its marker file is missing (qg700 / tg700 did once): create the marker first.
@@ -1919,14 +2241,14 @@ Survives on disk: the build dirs (build-cons2, build-pip, build-coder and others
 - PC checks are CUDA-only and cannot catch HIP-configuration CMake errors: configure on the box first.
 - The sudo password is never recorded or typed; no sudoers or sysctl experiments by the test agent; the coordinator makes root changes.
 
-### (7) Open items
+#### (7) Open items
 
 - devbuild (head cd200a1), devctest and sc1 on it; a corrected slim head with configure outputs.
 - Speed-branch switches untested (s522, s512, s525, s523, s524b); s753 / s753b PLE_EARLY; the install-time drafter probe run (dprobe: can the preset renderer's hard-coded `/home/dan` data paths run on the box).
 - Decide ECAP default-on and the deferral default after the final comparison; MTP stays opt-in.
 - REMIND 2026-12-02 / 12-03: Inkling.
 
-## 1. Goal, box and models
+### 1. Goal, box and models
 
 Fastest single-user agent serving (long growing prompts, tool calls) with output identical to plain decoding unless a
 flag says it is lossy. Speed = decode tok/s (new text and code edits), prompt tok/s at 4K/16K/32K, and time to the
@@ -1947,7 +2269,7 @@ tok/s. Reference points: stock Strata 54.5 vs ours 75.5 on the 3060 (T-216); Str
 on this card (T-009); window budget short 24.8 ms = 15.9 GPU / 5.2 CPU / 2.2 other, edit 37.4 ms = 15.8 / 17.4 / 2.5 + 1.7 sync;
 decode profile top kernels combine_cpu 25.8%, wait_flag 14.8%, rdna_kq 9.0%, expdec_gu 6.8% (spec 40 profile).
 
-### Trend goal (proposed 2026-11-16, targets not claims; owner confirms in D12)
+#### Trend goal (proposed 2026-11-16, targets not claims; owner confirms in D12)
 
 One number set, measured the same way every week: spec `bench/specs/115-trend-weekly.json` (the daily preset against
 itself: the base arm is the week's trend point, the base-again arm is that week's noise floor), confirm settings, one
@@ -1970,7 +2292,7 @@ all policy: the ECAP row gate (edit +41.7%, T-588), the router lookahead (+10%, 
 T-194). Trend rule: R&D time goes first to the track whose budget share is largest; a track is stopped after its
 tier-0 (offline) step if the replay shows < 3% of window time to win.
 
-## PRIORITY 1: port the KEPT changes to upstream v0.2.23 (owner order 2026-11-27, multiple agents; T-1182)
+### PRIORITY 1: port the KEPT changes to upstream v0.2.23 (owner order 2026-11-27, multiple agents; T-1182)
 
 Inventory by six read-only agents (T-1182): the findings that drive the work are in this section.
 
@@ -2005,7 +2327,7 @@ UPDATE 2026-11-28 05:20 (T-1199): DQ_FAST: parity PASS, A/B INCONCLUSIVE (long1k
 
 Already upstream (no code): RDNA_Q6K and the GR_RDNA family (on by default on gfx1100), POOL_FUSE_PHASES as POOL_DEP for IQ2_XS, PREFILL_EQUAL_TAIL equivalent, #6776 fix. Excluded: src/poly, src/qwen35 changes, about 95% of the kernel diff and about 447 switches (never kept), the conversation disk tier, box chains and simulators. Open for the owner: PSI_GUARD (default-on, never A/B'd), PIN_PARK_TOKENS. Known risks: v0.2.23 turns on new gfx1100 defaults (LFUSE, ATTN_MERGE_V2, HIP_FAST_DEC, IQ2_XS em0=8), so every old gain is re-measured; a clean auto-merge is unsafe (duplicate Q6K dispatch); ECAP's 9-row gate never opens without --lookup-max-t (read from code); T-1032 / T-1180 gate cause still open.
 
-### PC session box jobs and leads (2026-11-28 00:00)
+#### PC session box jobs and leads (2026-11-28 00:00)
 
 Written by the PC session, which queued box jobs before this block existed. Nothing below runs without the port session knowing.
 
@@ -2022,7 +2344,7 @@ Port session answer (2026-11-28 04:30, T-1194): read. Agreed: one engine at a ti
 PORT STATUS (2026-11-28 08:50, T-1200..T-1204): screens of specs 300-304 done. No winner yet: most screens had a slow first base (drift up to +36%), and the tool marks even an identical base repeat PROMOTE. Running or queued: DQ_FAST with 5 reps (spec 305), then the rescreen (spec 307; slow starts are redone, `--regime-all`) and screens of the port-preset flags never screened one by one (specs 308, 309). Port preset flags in question: `--pcie-frac 0` + `STRATA_PCIE_OFF` (looked worse) and MTP drafting (no gain over upstream's DFlash2 in the first screen). `--lookup-max-t 12` does not run with DFlash2 (T-1203).
 PORT STATUS (2026-11-28 09:05, T-1205): DQ_FAST meets the speed bar on the 5-rep rerun (long1k +10.7% +-1.1, long3k +10.4% +-9.1, no case below -3%); adoption waits for the quality gate. Spec 307 started 09:01.
 
-### v0.2.23 pancake line: ported flags and numbers (2026-11-29)
+#### v0.2.23 pancake line: ported flags and numbers (2026-11-29)
 
 Owner order 2026-11-29: "port what was ok to 0.2.23 pancake". Branch `port/v0223-ok` = `port/v0223` plus only the flags whose box screens were OK; `port/v0223` and `port/v0223-leads` are untouched. Every flag is default off: unset = plain v0.2.23 (TEST_LEDGER.md T-1684).
 
@@ -2035,7 +2357,7 @@ Not ported (no OK verdict): STRATA_TUNE_PAIRED (muddy, T-1666), STRATA_PCOPY_RES
 
 Final comparison still to run on the box (TEST_LEDGER.md T-1685, spec 450): stock v0.2.23 against `port/v0223-ok` with the flags on (arms ok-tail, ok-swaps, ok-all), plus a quality-gate / drift check against the plain v0.2.23 binary (T-1673) for the exact claim, and the engine log lines `STRATA_PROMPT_TAIL: N-token prompt ...` (applied) against `skipped (...)` before reading any speed number.
 
-### v0.2.23 consolidation: every positive result in one branch (owner order 2026-12-01)
+#### v0.2.23 consolidation: every positive result in one branch (owner order 2026-12-01)
 
 BRANCH: `port/v0223-consolidated` = `port/v0223` (d21e2af11) plus the positive results of the lead test, one commit per switch, cherry-picked or path-limited from `port/v0223-ok`, `port/v0223-leads` and `port/v0223-leads-coder`. Every switch is default off: unset = plain v0.2.23. No default and no preset was changed (the preset is decided in a later phase after the final comparison). `port/v0223-leads` stays the lead-test line and keeps every other lead.
 
@@ -2057,7 +2379,7 @@ CPU KERNELS (owner order 2026-12-01, branch `port/v0223-cpukern`, off port/v0223
 Left out on purpose: every lead with a BAD, flat, INERT or muddy verdict on the box (screens s350-s383, s400-s443, rescreens, census: LEADS.md and the lead-test ledger of `port/v0223-leads`), among them `STRATA_TUNE_PAIRED`, `STRATA_VERIFY_SHARED_SCAN`, `STRATA_QSA_SPLIT_GRID`, `STRATA_ATTN_SPLIT_OCC`, `STRATA_DECODE_ORDER_SMALL`, `STRATA_DECODE_COPY_BATCH`, `STRATA_VERIFY_GEMV_CHAINS`, `STRATA_ATTN_KV_PREFETCH`, `STRATA_SWAP_GRACE`, `STRATA_COUNT_KEPT`, `STRATA_PREFILL_NO_TAIL_CHUNK`, the aux CU switches, `STRATA_PROMO_CHUNK`, `--adapt-async`, `STRATA_MTP_SLOTS`, `STRATA_PF_PREFETCH`, `STRATA_PF_DEQSIDE`, `STRATA_TOPK_SPLIT`, `STRATA_SELECT_LONG`, `STRATA_VERIFY_PICK` / `STRATA_DRAFT_PICK`, `STRATA_ATTN_MERGE_U`, `STRATA_ATTN_CHUNK_WIDTH`, `STRATA_DENSE_ARENA` (flat, saves 87 MiB), `STRATA_PARK_BOUNCE` / `STRATA_PARK_NOFILL` (flat), `STRATA_CLASS_POLICY` (INERT), `STRATA_DRAFT_AHEAD` (flat), `STRATA_DF2_VITERBI`, `STRATA_MTP_KV_FP16`, `STRATA_MTP_HEAD_HOST`, `STRATA_PARSE_CACHE` / `STRATA_PLE_ADMIT_GATHER` / `STRATA_TURN_TIMING`, all lossy F32 / FP16 switches (`STRATA_SAMPLER_F32`, `STRATA_ROUTER_F32`, `STRATA_REDUCE_F32`, `STRATA_SNAP_STATE_F16`, `STRATA_PROMPT_NL_NORMALIZE`, `STRATA_NO_PCIE_PASS`), and `STRATA_RESIDENT_THP` / `STRATA_FS_TAKE_BLOCK` (no positive verdict on file; they stay on `port/v0223-leads`). Not taken either: the FP-rounding and upstream-bug fix commits of the lead line (not part of this order; a separate decision), `abtest.py` with the served-path census (large, for the lead test), the HIP ctest variants of leads that are out.
 
 Next steps (not done here): the box builds this branch (commands in the ledger row of the consolidated build), runs the ctests, then spec 440c (r440c) for the two cache switches, spec 426b for `STRATA_GR_DOWN_PF`, spec 441b for the draft vocabulary; the preset decision comes after the final comparison.
-### PC lead port onto v0.2.23 (branch `port/v0223-leads`, 2026-11-28; owner order of 28 Nov, written by the PC session)
+#### PC lead port onto v0.2.23 (branch `port/v0223-leads`, 2026-11-28; owner order of 28 Nov, written by the PC session)
 
 BRANCH: `port/v0223-leads`, forked from `port/v0223` db5306ed8 (the box session's local head of 2026-11-28 10:12; copied to the PC by `git bundle`, nothing of the box checkout was touched; no hook was skipped). Merge it into `port/v0223` with a normal merge: it only ADDS files and small default-off hooks (no preset, no tuned-flags file, no default changes: unset = plain v0.2.23). Ledger rows T-1215..T-1223 (taken after the highest id on origin, T-1214; renumber mine on merge, not yours). Settings register: the six new switch names are spliced into `terminal/data/settings-register.json` without regenerating it (the generator churns about 900 lines of git metadata on the base). Specs 350-353 and 359 (new style: stock base, one arm per flag, a base start every 2 arms) replace the old-line specs; 260 / 261 / 276 are the build and bench specs.
 
@@ -2115,7 +2437,7 @@ BOX TESTS NEEDED (nothing was run on the box; the box was busy and its checkout,
 8. Tools to run once: `host_mem_probe.c` (B90: memory speed of the 5950X box), `turn_multistate.py` on the served turn log (B35 / B36), `exl3_kld_check.py` (XL1, needs the EXL3 files), `kernel_resources.py --census` / `--repeat 2` on the hot kernels, the rocprof chains `prof-t11.v1.sh`, `trace-t12.v1.sh`, `att-t13.v1.sh`.
 If the owner wants more of the old leads, in the order I would do them: U3 census (so arms can be marked INERT), O9 with its split kernel, U2 (mechanical), S12 after the MTP decision.
 
-### PC lead port G7 onto v0.2.23 (branch `port/v0223-leads-g7`, forked from `port/v0223-leads` 9539ac380, 2026-11-29; owner order: LEADS.md Part X leads and bug fixes of the fork scan of 2026-11-28 (run 8); cut 0.2%)
+#### PC lead port G7 onto v0.2.23 (branch `port/v0223-leads-g7`, forked from `port/v0223-leads` 9539ac380, 2026-11-29; owner order: LEADS.md Part X leads and bug fixes of the fork scan of 2026-11-28 (run 8); cut 0.2%)
 
 Ledger T-1625..T-1646 (taken above every id on every origin branch at commit time; renumber mine on merge, not the others). Specs 440-443, stock v0.2.23 base, one arm per flag, a base start every 2 arms, cases short / edit / long64k / longdec64k as spec 306 / 350. New switch names are spliced by hand into `terminal/data/settings-register.json`. Authors are credited in README section 9. Nothing was run on the box or on a gfx1100 card (the box was not touched); tests are host (MSVC), nvcc 12.8 on the GTX 1660 Ti (sm_75) and gfx1100 compile-only (ROCm 10.2, tools/pancake/hipc_check.py style syntax checks).
 
@@ -2123,11 +2445,11 @@ Leads, all default off (unset = plain v0.2.23): X8 STRATA_MSG_CKPT_TAIL=N (spec 
 
 Box tests needed: ctest on one build of this branch: window_evict_test, batch_window_rows_test, message_cut_test, resident_thp_test, draft_ahead_test, cache_diverge_test, dense_arena_test, pcie_pass_test, q36_hybrid_fit_test (cpu); conversation_snapshot_test (+ _park_nofill, _park_bounce, needs STRATA_BUILD_CONVERSATION_TESTS=ON), file_expert_source_test, hip_prefill_gr_write_norm_parity, native_moe_gated_test and the qsa parity tests (gfx1100: the two FP-contraction fixes change their ISA); then specs 440-443 in the flag protocol (441 needs the MTP head; 443 needs the quality gate when HIGH).
 
-### PC lead port G1 onto v0.2.23 (branch `port/v0223-leads-g1`, forked from `port/v0223-leads` 1611f9b1a, 2026-11-28; owner order, cut 0.2%)
+#### PC lead port G1 onto v0.2.23 (branch `port/v0223-leads-g1`, forked from `port/v0223-leads` 1611f9b1a, 2026-11-28; owner order, cut 0.2%)
 
 Kernel-side leads that were below the earlier cut or conflicted, now ported by hand, all default-off (unset = plain v0.2.23; default gfx1100 ISA identical to the base for the kernel files, by tools/pancake/isa_default_check.py): U2 STRATA_REDUCE_F32 (lossy), U8 STRATA_ATTN_KV_PREFETCH (build option + switch), U7 STRATA_VERIFY_GEMV_CHAINS, U9 STRATA_WINDOW_CANARY, U3 served-path census (STRATA_DISPATCH_SERVED), Q1 STRATA_PREFILL_TYPING, T2/T3/T4 hipBLASLt policy switches, S8 STRATA_SWAP_BUDGET_RESIDENCY, Q4 STRATA_SWAP_GRACE / STRATA_COUNT_KEPT; S10 only as a host rule (engine wiring open, see T-1610). Ledger rows T-1601..T-1610 (renumbered at merge from T-1400..T-1409). Specs 364-368 (364 census, 365 U7, 366 U8, 367 Q4, 368 U2). Settings register: names spliced by hand. Not ported by this group: none of G1 was dropped for size; S10 wiring and the old POOL / O9 / S12 items stay as in the block above. Box tests needed: ctest rdna_chains_parity (gfx1100), qsa_kv_prefetch_parity in a build with -DSTRATA_ATTN_KV_PREFETCH=ON, then the specs above in the flag protocol; census first (ABTEST_DISPATCH_REPORT=1) so U2 and other arms can be marked INERT.
 
-### PC lead port G4 onto v0.2.23 (branch `port/v0223-leads-g4`, forked from `port/v0223-leads` 9539ac380, 2026-11-29; owner order, cut 0.2%)
+#### PC lead port G4 onto v0.2.23 (branch `port/v0223-leads-g4`, forked from `port/v0223-leads` 9539ac380, 2026-11-29; owner order, cut 0.2%)
 
 Every lead of Part W (36 REMAINING) and Part V not yet on this line, priced at the Part W estimate. Coded, all default off (unset = plain v0.2.23): T17 STRATA_AUX_CU_RESERVE / STRATA_AUX_CU_MASK (0.2%, HIP, T-1611, spec 380), B12 / A7 STRATA_PROMO_CHUNK (0.3%, T-1612, spec 381), L1 STRATA_LOOKUP_COPYLANE (no Part W number; Part V row 20, T-1613, spec 382), L2 STRATA_PROMPT_NL_NORMALIZE (lossy, T-1614, spec 383). Not coded: T-1615 (B140 is already absent from the native window path, H / L8, XL7, S3, Q3, L4 need a redesign or a kernel project; T14 is an owner action: root `pp_power_profile_mode` COMPUTE profile, 1 h A B B A on the box). Below 0.2% (listed only): B45 0.1, B100 0.1, F keep-alive 0.02, F hipStreamWaitValue32 0.1, I3 0.0, L9 fold merge 0.13, L11 0.15, N2 0.1, O10 -0.3, Q11 0.1. Unknown (no number, no code): A STAGE_MEMO, B35, B36, B70, B75, H serboox, T1. Specs 380-383, one arm per flag, base start every 2 arms. Box tests needed: ctest cu_mask_test, promo_chunk_test, copy_lane_test (cpu); then the four specs in the flag protocol (381 and 382 first read the control arm).
 
@@ -2154,7 +2476,7 @@ BOX LEAD TEST PAUSED 2026-11-30 18:57 (PC session, owner order: tests paused unt
 
 BOX LEAD TEST PROGRESS 12 (PC session, 2026-12-01 12:30): consolidated build 1d6c0aeec (X16 reverted): ctest 19 of 19 pass (T-1749), q600g exactness gate of all-on vs plain PASS (T-1748: +0.069 pt, 90% [-0.080, +0.225]), s600 final comparison (T-1746: PROMPT_TAIL+W64 edit +4.2%, all-on edit +10.4%, GR_DOWN_PF=2 and ADAPT_SWAPS_AUTO no gain above noise), replay r600r (T-1747: STRATA_MSG_CKPT_TAIL=4096 -37% prompt time of reusing requests, text identity not decidable, T-1750), s601 sanity (T-1752), DFlash2 block / min-p / draft-conf sweep s520 (T-1776): BAD, every arm inside the base noise (plateau confirmed). Pack residency A/B stopped after 3 starts (T-1755): the engine start evicts a warmed pack (T-1006 repeated), first long64k pass about 15% slower. Queue and branches: box stages.txt copy in bench/results/2026-11-29-leads-test/stages-*.txt.
 
-### PC lead port onto v0.2.23, group G2 (engine / decode-side leads; branch `port/v0223-leads-g2`, 2026-11-28; owner order of 28 Nov, cut now 0.2%)
+#### PC lead port onto v0.2.23, group G2 (engine / decode-side leads; branch `port/v0223-leads-g2`, 2026-11-28; owner order of 28 Nov, cut now 0.2%)
 
 BRANCH: `port/v0223-leads-g2`, forked from `port/v0223-leads` 1611f9b1a and rebased onto bf6319d7a (the consolidation session's head at the end of the work); only this branch was pushed. Merge it into `port/v0223-leads` with a normal merge: default-off switches only (unset = plain v0.2.23). Ledger rows were T-1430..T-1438 in a reserved block and were renumbered at merge to T-1495..T-1503; specs were 360-363 (provisional) and were renumbered at merge to 370-373 (360-362 are taken by the prefill ablate specs on port/rdna3-decode) (new style: stock base, one arm per flag, a base start every 2 arms); the settings register has the eight new names spliced in by hand.
 
@@ -2172,7 +2494,7 @@ BRANCH: `port/v0223-leads-g2`, forked from `port/v0223-leads` 1611f9b1a and reba
 
 BOX TESTS NEEDED (nothing run on the box): ctest on a box build: `qsa_split_test`, `qsa_merge_daily_parity_split_grid`, `qsa_merge_daily_parity_split_occ`, `copy_batch_test`, `decode_order_test`, `mtp_head_host_test`, `spec_block_test`, `spec_block_dev_test`, `gdn_state_f16_test`, `prefill_plan_test` (the first three need the device and print exit 77 without one; they must PASS on gfx1100). Then by the flag testing protocol: specs 370 and 371 (exact), 372 (exact rounding aside), 363 (lossy: a HIGH arm needs quality_gate.py PASS against plain v0.2.23). Before spec 373's block-verify arm, write the GPU check of `spec_block_verify_kernel` against `spec_block_dev::run_serial`.
 
-### PC lead port G6 onto v0.2.23 (branch `port/v0223-leads-g6`, forked from `port/v0223-leads` 9539ac380, 2026-11-28; owner order: code the Part X leads, then screen them per flag on the box)
+#### PC lead port G6 onto v0.2.23 (branch `port/v0223-leads-g6`, forked from `port/v0223-leads` 9539ac380, 2026-11-28; owner order: code the Part X leads, then screen them per flag on the box)
 
 The ten Part X leads of LEADS.md (fork scan run 8 of 2026-11-28) assigned to this group, each checked against v0.2.23's code first. All coded as default-off switches (unset = plain v0.2.23; the register entries are spliced by hand into `terminal/data/settings-register.json`); every fork author's repository is MIT like ours, credited in README section "pancake-strata credits" (tka3220, destroyor, unimatrix099, bsorensen110, havok2-htwo, Andgihat). Ledger rows T-1647..T-1659. Specs 420-428: stock v0.2.23 base, one arm per flag, a base start every 2 arms, at most 8 arms, cases short / edit / long64k / longdec64k as spec 350; 427 is the only lossy one.
 
@@ -2197,11 +2519,11 @@ RENAMES / ADAPTATIONS: `STRATA_ATTN_CHUNK` -> `STRATA_ATTN_CHUNK_WIDTH` (v0.2.23
 
 BOX TESTS NEEDED (nothing run on the box): ctest `qsa_scores_gfx1100_dec`, `qsa_scores_gfx1100_dec_fuse`, `qsa_scores_gfx1100_topk_split` (HIP only, bitwise), `gdn_parity_ab_lds`, `gr_parity_down_pf2`, `gr_parity_down_pf3`, `verify_parity`, `qsa_topk_parity_wide_scan1`, `qsa_topk_parity_wide_scan2`, `qsa_merge_daily_parity_merge_u4`, `_merge_u8`, `_chunk128_ref` then `_chunk128` (the two need `STRATA_ATTN_V3` unset on gfx1100), `batch_rows_parity_lanecell_batch`, `dflash2_select_test`, `dflash2_select_viterbi`, `prefill_expert_rank_test`, `gemm_dequant_side_parity` (with `STRATA_PF_DEQSIDE=1`), then specs 420 to 428 by the flag testing protocol (screen run 1, HIGH >= 2% any case, rescreen run 2, two-run verdict). 427 needs `quality_gate.py` for a HIGH arm. 424 needs the MTP head. Run the census (`ABTEST_DISPATCH_REPORT=1`) beside 426 to mark the lane-cell batch arm INERT.
 
-### Fork scan run 9 (2026-11-29, T-1661): LEADS.md Part Y
+#### Fork scan run 9 (2026-11-29, T-1661): LEADS.md Part Y
 
 Incremental update after run 8: 24 new commits in 8 forks, 5 leads (Y1-Y5), none coded. Check first, no box needed: Y2 (does our decode timer include the conversation park; a cache-on decode number may under-report) and Y1 (are the snapshot restore buffers pageable). Then Y3 (log only) and Y4 (one prefill-chunk / ctx sweep on the box). Y5 closed. The Part X leads X5, X8, X10-X14, X16-X18, X21-X23 are still not assigned.
 
-### v0.2.23 expert deferral port (owner order 2026-12-01, `port/v0223-defer`)
+#### v0.2.23 expert deferral port (owner order 2026-12-01, `port/v0223-defer`)
 
 `STRATA_VERIFY_DEFER_CPU=1` (default off, LOSSY) is ported onto v0.2.23 by hand (the old verify.cpp had diverged). A decode window's layer l combines without the CPU's expert rows and goes on; layer l+1 runs its mixer, then waits for layer l's rows and adds them to the residual before its FFN-side read (record_window `late_add`, kernels `defer_add_rows`, `fill_zero`, `copy_rows_by_weight`). The old line's arms (T-222, spec 01-deferral): `defer` = `STRATA_VERIFY_DEFER_CPU=1` with `_BELOW` 0.1 (heavy rows, weight >= 0.1, stay on time; the pool runs them first and raises a partial flag) edit +15.8 %, short -1.9 % n.s.; `defer-top2` (`STRATA_VERIFY_DEFER_CPU_TOP=2`, KTransformers' rank guard) edit +20.1 %, short -6.9 %. Later runs of the same switch on other builds did not repeat the gain: T-260 (IQ2_XS, removing it -0.9 % overall, code -7.2 %, prose -3.2 %), T-261 (Q2_0, removing it +8.9 %), T-802 (spec 120: edit +0.4 %, short -9.7 %). The follow-ons: `_BELOW` and `_TOP` were part of the T-222 arms; `_FOLD` (one pool pass) and `_AUTO` (lookup windows only, not built, not run on the old line) were not; `_AUTO` is NOT ported (it needs the serve loop in generate.cpp, 8 files).
 
@@ -2210,7 +2532,7 @@ Incremental update after run 8: 24 new commits in 8 forks, 5 leads (Y1-Y5), none
 - Tests run (T-1862, T-1863): CUDA sm_75 `defer_fold_parity` PASS (kernel vs host reference 4.8e-07, deferred vs not deferred 8.4e-07, finite check, stale-row copy, rank rule), `defer_rank_test` PASS, gfx1100 digests of `verify_kernels.cu` identical for the 75 kernels of the base. NOT run: any engine window (no model on the PC), HIP build of the host code.
 - BOX PLAN (ENGINE REBUILD, HIP gfx1100, tests ON): (1) build `strata` and `defer_fold_parity`, `defer_rank_test`; `ctest -R "defer_"`; (2) spec 703 (finite check, short, `STRATA_VERIFY_DEFER_CHECK=1`, default split and `_BELOW=1`): read the engine log for NON-FINITE lines, and that the text is not garbage; (3) screen: spec 700 (`plus-defer` = the T-222 arm, with `STRATA_DECODE_TIMING=1` in every arm), then 701 (`_BELOW` 1 and 0.3), 702 (`_TOP=2`, `_FOLD` 1 and 2), each with `proof_check.py`; (4) a quality gate (`quality_gate.py` token forcing against base) for any arm that is HIGH before it ships. Decision 17.1 (deferral OFF) stands until then.
 
-### Prefill regression hunt (owner order 2026-12-01, project priority 2): where the cold prompt rate went
+#### Prefill regression hunt (owner order 2026-12-01, project priority 2): where the cold prompt rate went
 
 BRANCH `port/v0223-prefill` = `port/v0223-consolidated` plus default-off switches only (T-1902). HISTORY (T-1903): on this box, same card, 5950X / PCIe 4.0, same pack, same cold unique-prefix prompts, the old `updated` arm (v0.2.16 + the fork's 50 env keys) read 64K at 2950-3130 tok/s and 100K at 3016-3071 (T-1030, T-1028); stock v0.2.23 and the consolidated build read 64K at 2650-2690 and 100K at 2336-2366. The old number is REAL and comparable (-13% at 64K, -23% at 100K today); PCIe 3.0 numbers (5700G: 64K 1980 / 2402) are not comparable. The 11-27 `updated-exact` arm (without the lossy prompt set) read 64K 2329-2352, 100K 2219-2245: the gap to today's build is carried by what the old preset set and the v0.2.23 stock preset does not (it sets only `STRATA_HIPBLASLT_TUNING`).
 
@@ -2229,7 +2551,7 @@ COMPILER-FLAG BUILDS (T-1771; spec 542 of the engines-survey branch rides on the
 BOX PLAN, value order (every spec is a single-run screen, floor `--regime-all --regime-prefill-min 2000 --regime-pause 60`, ABTEST_PREREAD=2; ids in T-1905): (0) build `port/v0223-prefill` for HIP: `ROCM=/opt/rocm/core-10.0 TESTS=1 bash tools/pancake/build_updated.sh <worktree> <leads-test>/build-prefill` then `cmake --build <leads-test>/build-prefill --target prefill_restore_test arch_defaults_test` and run both ctests, and the same with `ROCM=/opt/rocm/core-10.2` into `build-prefill-r102` (3.5 min a build); (1) spec 610 (bundle 1 / 2 against base: the one run that says whether the old preset's prompt set is where the 13-23% went); (2) spec 613 (phase table, keep the engine logs; also read the `hipBLASLt tuning enabled` line); (3) specs 611 and 612 (per-flag arms) only if 610 is positive; (4) specs 616 and 617 (STARTUP_WARM, profiles, 4 starts, first-pass columns and ms per window; 617 needs the learned-profile stage first); (5) spec 615 after `sh ./tune-hipblaslt.v1.sh` (tools/pancake/box_chains/; ROCM, BUILD, OUT, EXPECT_VER, TOKENS, MODE parameters; 15 shapes of the 45-row table x T 8192 / 16384 / 32768 = 45 cases; writes tune100/gfx1100-hipblaslt-100401.txt, header version checked); (6) spec 614 after the 10.2 build and `ROCM=/opt/rocm/core-10.2 BUILD=$LT/build-prefill-r102 OUT=$LT/tune102 EXPECT_VER=100500 MODE=full sh ./tune-hipblaslt.v1.sh` (the table must be made on 10.2 itself; the 34-row 100500 file in tools/hip is an XTX nightly table). s503 (chunk sweep) stays first among the prefill items already queued. PROFILE STAGE (script written, T-1773, not run): `sh tools/pancake/box_chains/gpu-profile-cleanexit.v1.sh` (idle box; LT, EXE, ROCM, OUT, PMC, PMC_LIST parameters) runs `rocprofv3 --kernel-trace --stats --output-format csv -- python3 profile_driver.py`: one engine started by hand with the GEN stdin protocol of force_check.py, one cold ~64K prompt, one cold ~32K prompt with 128 decode tokens, then `QUIT` on stdin so the engine exits by itself and rocprofv3 writes its CSV (the harness kill-by-signal is why the first trace produced none); `analyze_kernel_trace.py` prints per phase (prefill64k, prefill32k, decode32k) the top 20 kernels by total time with share, launches and mean us, the GPU busy time, the gap (wall minus busy) and the gaps between the kernels of the main queue; `PMC=1` adds a second pass with counters (SQ_WAVES, SQ_BUSY_CYCLES, GRBM_GUI_ACTIVE) only for the ones `rocprofv3-avail list --pmc` names on gfx1100. The shares replace the inferred model above. HOST SETTINGS FOR THE OWNER (root, not done, not mine): `echo 5 | sudo tee /sys/class/drm/card1/device/pp_power_profile_mode` (COMPUTE, index 5; card1 is the 7900 XT on the box), `sudo amd-smi set --power-cap 290` (allowed 231-290 W, now 257), record `amd-smi static --limit` before and after, revert with `echo 0 | sudo tee .../pp_power_profile_mode` and the old cap (LEADS.md T14).
 
 
-### Product health 2026-12-01 (owner order; PC session, branch `port/v0223-product-audit`; map and evidence: LEADS.md Part Z; WIP: the box kit has not run)
+#### Product health 2026-12-01 (owner order; PC session, branch `port/v0223-product-audit`; map and evidence: LEADS.md Part Z; WIP: the box kit has not run)
 
 Ranked by severity x likelihood x effort (H / M / L; effort = cost of the fix). `unconfirmed static analysis` = read from code, not reproduced. A fix labelled DEFECT FIX changes behaviour on purpose (a bug); OPTIMISATION is default off and output-identical.
 
@@ -2255,7 +2577,7 @@ Ranked by severity x likelihood x effort (H / M / L; effort = cost of the fix). 
 
 Measurements shipped for the rows above: `tools/pancake/comm_kit` (hop_gpu.cu, hop_pipe.py, hop_token.py, host_probe.sh), box order in LEADS.md Part Z Z8. Spec 800 is the placement screen. The first box numbers decide rows 2, 5, 6 and the graph-launch share (Part Z Z2: 8 to 14 % of a window if the 2.8 us per node note holds).
 
-### Old wins hunt (owner order 2026-12-01): where an older build measured faster than v0.2.23 (T-1870 .. T-1872)
+#### Old wins hunt (owner order 2026-12-01): where an older build measured faster than v0.2.23 (T-1870 .. T-1872)
 
 BRANCH `port/v0223-oldwins` = `port/v0223-consolidated` plus one default-off switch (`STRATA_OLDARM_RESTORE`) and specs 960-962. COMPARISON, same box (5950X, PCIe 4.0, RX 7900 XT), same case definition (abtest.py), MEASURED rows only (T-1030 final race, T-1193, T-1688, T-1691): decode tok/s short / edit / longdec32k / longdec64k, prompt tok/s of the 64K and 100K reads.
 
@@ -2276,7 +2598,7 @@ SWITCH ADDED (default off, T-1870): `STRATA_OLDARM_RESTORE=1` (EXCHANGE_ROTATE, 
 
 **Dual drafter (owner question 2026-12-01; branch `port/v0223-dual-drafter`; LEADS Part AB, T-1900; STATUS 2026-12-02: ran on the box, KEPT by owner decision, default off; plain base m974 no gain T-1961, on the ECAP stack dual-learn ties DFlash2 T-1963, lookup clamp fixed T-1965, tune3 / dualwc2 / m974c pending):** `--draft auto` (both drafters resident, a request picks one) already exists in the engine and was never tested here; spec 974 runs it (STRATA_DRAFT_DUAL=1, rule `route`) against DFlash2 alone and the MTP alone on short / edit / longdec32k / longdec64k; the dual arm must be at least the better of the two on each case and the log must show `draft route:` lines; read the expert cache slots of each arm (both drafters take VRAM).
 
-## 2. Rules
+### 2. Rules
 
 Measurement (the full text is in AGENTS.md "Measurement rules"):
 1. Paired A B B A runs, run 1 discarded, quiet machine (`abtest.py` waits and refuses beside a running server). Bar:
@@ -2358,7 +2680,7 @@ Test tiers (`abtest.py --tier`; answer each item at the cheapest tier that can):
 - No gain: at most 2-3 attempts. Read the `decode timing` line + `gpu_profile.py`; check the path acts (log line) and is
   not masked; tune with `tools/pancake/sweep.py`; then keep, opt-in or remove.
 
-## 3. What the daily preset runs (fast-hip), with the evidence
+### 3. What the daily preset runs (fast-hip), with the evidence
 
 | part | setting | evidence |
 |---|---|---|
@@ -2397,7 +2719,7 @@ fused paths process-wide (so A35 / ROUTER_FUSE "no-op under deferral" no longer 
 follows `--max-context`; CPU share binds only for deltas <= ~400 tokens; PARK_REWIND helps only when admission is the
 miss.
 
-## 4. Decisions waiting for the owner (measured; the data is in)
+### 4. Decisions waiting for the owner (measured; the data is in)
 
 | # | decision | data | what is missing |
 |---|---|---|---|
@@ -2415,7 +2737,7 @@ miss.
 | D12 | trend targets (section 1 "Trend goal") and the R&D order (section 6 items 19-25) | proposed 2026-11-16 from the window budget and the ledger; first trend run = spec 115 | OPEN on purpose (owner 2026-11-16: the targets are proposals, not set in stone: "maybe we reach them"); the first trend run ran 2026-11-17 (spec 115, T-822, section 1 table); the next weekly run is not queued |
 | D11 | open owner questions found in the box logs: ANSWERED 2026-11-16 | caveman-proxy: CLOSED, resolved (box check 2026-11-16: `~/.claude/settings.json` holds only the A41 hook, no caveman hook, no caveman-proxy process; `caveman-mcp` is an MCP entry of `~/.claude.json` and opencode started only with those clients). A15 rule: KEEP the code (evicts the shortest tool-pending entry by tokens); rebuild to the design rule only if the agent replay of T-638 shows evictions hurting. A20 rumination entropy: KEEP OFF (1.84 ms/token host cost, ~17% slower thinking, T-529; not of interest for now). `pancake.service` stays NOT enabled at boot (owner, 2026-11-16: the earlier reading stands). Service binds 127.0.0.1: stays local (no API key; use an SSH tunnel if a second machine is needed). Qwen3.8-27B IQ3_XXS GGUF (10.44 GB, arch `qwen35`, not loadable by the native engine): DELETED from the box D partition 2026-11-16 by owner decision (download again if wanted; no plan item). the CUDA-header item went with the closing of D11 | CLOSED by the owner 2026-11-16 (D11 closed) |
 
-## 5. Run next: coded, never measured (GPU queue, in this order)
+### 5. Run next: coded, never measured (GPU queue, in this order)
 
 **Request-path pipeline (owner question 2026-12-01; branch `port/v0223-pipeline`; analysis LEADS.md Part AA, T-1830..T-1833; CODED, NOT RUN on the box):** spec 750 (multi-turn replay, 3 reps, metric `ttft_s` of the reusing turns and total prompt time). Run first the arm `plus-req-timeline` alone and join the logs with `tools/pancake/req_timeline.py`: it gives the missing columns and decides whether capturing the park while idle (LEADS Part AA item 2, 42 to 80 ms per request, not coded) can work (`idle_wait`). Spec 751 (fixed cost of a short follow-up turn, LEADS Part AA.5, T-1834) turns on STRATA_PREFILL_TIMING beside the timeline to split the 1.4 to 1.6 s fixed part of a prompt pass. Spec 752 (follow-up reads of 64 to 3,000 tokens against the walk floor `STRATA_PREFILL_STREAM_MIN` and `--short-read`; STRATA_SWITCH_POINT is inert on HIP; LEADS Part AA.6, T-1836) measures where the cutover should sit. Specs 753 / 753b (STRATA_PLE_EARLY and `--ple-row-cache 11000000` against the PLE rows of a follow-up read and the cold 32K prefill; LEADS Part AA.7, T-1837) test the box finding that the PLE gguf is read from disk. Then the arms `plus-tcp-nodelay`, `plus-gen-line-cache`, `base-adapt` / `plus-idle-adapt-drain` and the never-tested upstream `--conversation-cache-swap-block-mib 64` (`plus-swap-block-64`).
 
@@ -2727,7 +3049,7 @@ miss.
 
 **KERNEL TUNING step 1 (owner order 2026-12-01, branch `port/v0223-kernel-tuning`, T-1908 compile-only, NOT RUN on the box):** two opt-in switches, default code byte-identical (separate lean kernels): `STRATA_KTUNE_TOPK=1` (QSA register top-k, 32-bit indices: PER 33 0 spills / 118 VGPR / occupancy 12, PER 66 still 29 VGPR spills but 120 B scratch against 364 B; same ids) and `STRATA_KTUNE_SCORES=1` (multi block scores without the rows struct: 0 scratch against 48 B; same bits); screens: specs 950 (long64k, long100k prompt rate) and 951 (edit, longdec32k, longdec64k decode), base / plus / base-late. Not changed on purpose: `native_w11_kernel` / `native_h11p_kernel` (their VGPR caps are already switchable, and from clang 22 the cap gave wrong results on gfx1100, #1180 in the source), `prompt_attn_wmma_kernel` (TRIM / RPF variants exist), `gdn_chunk_fwd_kernel` (grid of 4 x HV CTAs: occupancy is not its limit).
 
-## 6. Code to write (ranked by expected value on this box; details and sources in LEADS.md)
+### 6. Code to write (ranked by expected value on this box; details and sources in LEADS.md)
 
 | # | item | expected | exact/lossy |
 |---|---|---|---|
@@ -2796,7 +3118,7 @@ Not packages any more (their parts are separate items above or in LEADS.md): 63 
 built; became A45), 66 agent-turn pipeline, 68 miss-cost speculation, 69 memory arbiter, 72 GPU-floor package; 94
 typed flag registry, 95 split `generate.cpp main()` (hygiene, no speed).
 
-## 7. Defects and stale claims found by the 2026-11-15 audit
+### 7. Defects and stale claims found by the 2026-11-15 audit
 
 Code:
 - FIXED 2026-11-15 (T-575): the FK-28 dead hook (`Prefill::set_usage`, `usage_`, its count loop) is deleted; the feature
@@ -2886,7 +3208,7 @@ cited in the old plan were squashed into 3d3eef53e.
 Branches: every `origin/feat/*`, `work/*`, `dev/*`, `exp/*` branch, `optimize-kernel-hip` and `origin/main` (PR #1 by
 xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests) are in this line.
 
-## 8. Parked (hardware or scope)
+### 8. Parked (hardware or scope)
 
 - RTX 3060 / CUDA sm_86 only, STILL PARKED (a GTX 1660 Ti is sm_75 with 6 GB and 13.9 GB RAM; reasons in section 5 item 14):
   Speedy sm_86 presets and `HC_Q8=1` (+5.5-6% on 3080s; keep `HC_Q8=0` on HIP; the switch acts in `strata`, which needs a ~33 GiB
@@ -2904,7 +3226,7 @@ xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests)
   "not planned"; MiniMax maybe 5-15 tok/s with a 29 GB deficit, not started); nasone32 EXL3 (format not portable; its
   HIP kernel patterns are a lead); Cactus; ISTA coder (needs 29.6 GB resident); sleep-in-place (basalt 64167ba73).
 
-## 9. Do not repeat (measured and dropped; numbers in TEST_LEDGER.md)
+### 9. Do not repeat (measured and dropped; numbers in TEST_LEDGER.md)
 
 - Confirm replay 162 (T-941, 5 reps, 2026-11-18): `STRATA_WARMUP_REPLAY` and `STRATA_TOOL_IDLE_PREWARM` give no gain (+15.8% and +0.6% prompt time) and lose a parked conversation in 3 and 2 of 5 reps; the 3-rep results of spec 110 that pointed faster were noise. Reopen only with a new idea for the same lever.
 - Route-budget / stand-in family (quality gate 210, T-961, 2026-11-18): `standin`, `route-budget-auto`, `route-budget` are REJECTed by the quality gate (top-1 agreement 92.0-93.2%, 637-751 differences, 356-388 of them near-ties only). Their edit gains do not count; do not queue them again or build on them without a new, less lossy form.
@@ -2963,7 +3285,7 @@ xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests)
 
 - Do-not-repeat additions 2026-12-01 (numbers in the ledger rows named): pre-reading the model pack before an engine start (the pinned arena evicts it again, T-1755, T-1006); a power profile change (measured twice on 2026-12-05 / 06: no lever, T-2186, T-2201; the 'ROW PENDING' of 2026-12-01 is resolved); `--kv k8v4` (-26 % prompt rate at 64K, T-1740); the X16 bounded host spin `STRATA_CPU_REDUCE_MISS` on HIP (its host test hangs on gfx1100, T-1744, T-1745; the unconfirmed fix of T-1760 needs a gfx1100 run first); the thread block scorer `STRATA_SCORES_THREAD` in the engine (exact, 3.7-4.6x faster as a kernel, but INERT on the prompt path, T-1741, T-1742, T-1743); `STRATA_POOL_ADAPTIVE_SPIN` (short +6.8 % but edit -6.9 %, T-1739); `STRATA_DRAFT_AHEAD` (flat, T-1720); `STRATA_PARK_BOUNCE` / `STRATA_PARK_NOFILL` (flat, T-1729); a text-identity check for exactness of any cache switch (two starts of the same build already differ in 13-16 of 29 replies, T-1750).
 
-## 10. Architecture facts worth knowing before touching the code
+### 10. Architecture facts worth knowing before touching the code
 
 - Chunk plan: the serve loop cuts at root_at (first `<|im_start|>` after token 0 if >= `--prompt-cache-root` 2048; a
   smaller system prompt is re-read on purpose, ~0.3 s), turn_at (last `<|im_start|>`) and n-1; `CACHE_MESSAGE` /
@@ -3076,7 +3398,7 @@ xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests)
   **F16 PROMPT PATH FOR strata-poly, 2026-11-17 (T-842..T-844, owner's own PC, noisy): NOT PORTED, NO VALUE.** Question: does the 7900 XT's STRATA_PF_F16 idea (expert prompt matmuls on f16 matrix cores) give strata-poly a gain on the 1660 Ti? The poly prompt MoE (engine.cpp `moe_rows`) already runs every expert through llama.cpp's int8 MMQ; current prompt speed (`tools/pancake/bench_win_prompt.py`, new) 44 / 101 / 132 tok/s at 500 / 1000 / 1800 tokens (sd 6 / 22 / 11; 500 tokens take about as long as 1800: a per-batch PCIe staging and CPU cost dominates); nsys: routed experts are about 54% of the GPU kernel time (IQ2_XXS 36%, IQ3_XXS 17%), dense Q5_K/Q6_K 28%, host-to-device staging copies 9.2 s per 2 requests. Premise fails on the hardware: TU116 (GTX 16 series) has no tensor cores and the f16 `wmma` path measures 1.59 TFLOPS against 6.9 TOPS for the int8 `wmma` path MMQ already uses (4.4x slower), so an f16 expert kernel cannot beat it; the best case (an infinitely fast expert kernel) would save about 40% of the wall. On a card with real f16 matrix cores and more VRAM (fewer staged experts) the question reopens; here it stays closed. Unconfirmed static analysis + profile, no f16 kernel was written, no switch added.
   **STRATA-POLY PROMPT STAGING, 2026-11-17 (T-849, T-850, T-899, T-900): `stage_ahead` DEFAULT CHANGED 1024 -> 128 (engine.hpp, `--stage-ahead 1024` restores the old).** Calls of fewer than 1024 tokens (every 500-1000 token prompt) used to route first and copy only the routed experts with nothing copied ahead; poly already had the copy-ahead (second stream, pinned double buffers), the default just kept it off below 1024. Decision rule (owner): keep 128 only if logits parity passes and the gain is clear at 500 / 1000 with no loss at 1800: parity PASSES bit for bit (poly_stage_ahead_parity_test, one engine, 500 / 1000 / 1800 tokens, T-899), steady prompt speed 500 tokens 77 -> 144 tok/s, 1000 tokens 105 -> 206, 1800 tokens 184 -> 196 (no loss), every 128 rep above every 1024 rep at 500 / 1000 (T-900, owner's PC at 55-100% CPU). `--stage-next` adds nothing (T-849). Open: two loads of the same model in one process can give different logits (up to 0.5) with the same setting, which is why greedy ids differ between runs (not stage_ahead; cause not found, suspect the load-time expert cache); the first request of each new prompt size is 2-4x slower in both arms (cold 500 / 1000 requests not better with 128); thresholds below 128 and `--stage-mib` untested; the 7900 XT / 3060 presets were tuned separately (T-092) and a preset that sets `--stage-ahead` is unaffected.
 
-## 11. Where things are
+### 11. Where things are
 
 - Plan: this file. Tests: TEST_LEDGER.md. Leads: LEADS.md. Agent and build rules: AGENTS.md. Measured results for
   readers: README section 2; switch census: README section 6; credits: README section 9; quants: `docs/QUANTS.md`.
@@ -3099,47 +3421,3 @@ xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests)
   5. `./run-pancake.sh` (8080; `http://localhost:8080/v1`, model `qwen3.8-flash-next-iq2_xs`); check `/`, `/status` or
      `/pancake`, and `serve/web/monitor.html`.
   6. Before measuring: restore checks + `ctest -L gpu` (baseline 122/125, T-346; latest 133/134, T-367).
-
-## 12. MAIN DELIVERY MANIFEST 0.2.27
-
-What is in the tree that goes to `main` (owner scope 2026-12-08: the tested positives and opt-ins, the tuning and the documents; no measured negatives, nothing that has not passed at least a screening test). Single source: `terminal/data/main-manifest.json`; this table is rendered from it by `tools/pancake/apply_screen_verdicts.py --render`; the guard test `terminal/tests/terminal/test_main_manifest.py` (ctest `main_manifest_test`) fails when a lossy registered switch is not default off with evidence, when a tier member is not registered or has no ledger reference, when an excluded name is in a tier, and (with `STRATA_MANIFEST_FINAL=1`) when an item is still SCREEN-PENDING. Dev-only switches (269 registered on dev-v0227, no screening evidence) are not in main.
-
-Defaults that change with this delivery: the Qwen4 nofp8 build default on gfx1100/1101/1102 q4_lite (exact within noise, owner-approved) and nothing else; every lossy switch is default off; the install tier default is `exact`; no preset changes beyond the rc (L11 stays in its 3 presets by the earlier owner order).
-
-Entangled code (stated plainly): the Inkling extras KV_INT8, VERIFY_ECAP, DF2_KV_COST, SYNC_H2D and ROUTE_TRACE live in one commit (05d86247a) together with the GFX11_FAST bundle and cannot be reverted alone; the Q8 trunk is the base of the five FAST sub-switches; only LOOKUP (2209a8498) is a clean single commit. The drop mechanism (`tools/pancake/apply_screen_verdicts.sh VERDICT_FILE`) reverts the clean ones and lists the entangled ones for hand excision.
-
-<!-- MANIFEST:BEGIN (generated by tools/pancake/apply_screen_verdicts.py --render from terminal/data/main-manifest.json) -->
-
-| item | switch / file | class | default | screening evidence (ledger) | verdict | screen verdict (box) | in main | reason |
-|---|---|---|---|---|---|---|---|---|
-| Install tiers: data file, resolver, conflict validator, wizard, setup --install-tier / --tune, tests | --install-tier, --tune, STRATA_INSTALL_TIER, STRATA_TIER_BUILD_OPTS | exact (default tier) | exact (no block written on an unmeasured GPU) | T-2302 T-2326 | PASS | - | yes | host tests test_install_tiers.py (38) and ctest install_tiers_test; members carry their own evidence |
-| Qwen4 tuned hipBLASLt table (101 rows) | STRATA_HIPBLASLT_TUNING (tier file member) | exact | off unless the tier is chosen; file skipped when absent | T-2288 T-2315 | PASS | - | yes (file copied from the box before the push) | q4dhlt +31.5% / +30.6% prefill, text within the null (5 vs 5 of 25); sha256 5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59 |
-| Qwen4 nofp8 build default on gfx1100/1101/1102 q4_lite (KV fp8 code not compiled) | -DSTRATA_KV_FP8_BUILD=AUTO/ON/OFF | exact within noise | DEFAULT CHANGE: AUTO = not compiled on gfx11 q4_lite | T-2305 T-2316 | PASS | - | yes | short +22.4%, edit +27.3% on the dev head after c95efebaa; owner-approved |
-| Qwen4 --prefill 8192 (tier member only, not a global default) | --prefill 8192 | exact | tier exact only | T-2306 | PASS | - | yes (tier member) | +39.0% +-1.0% at 64K, exact |
-| IQ2_XS GDN_CHUNKED gate | STRATA_GDN_CHUNKED | class A / LOSSY-SMALL per register | as the rc | T-2310 | PASS | - | yes (already in the rc) | gate PASS class A |
-| Qwen3.6 FA_FAST | STRATA_Q36_FA_FAST | exact | off | T-2314 | PASS | - | yes (already in the rc) | +1.8% / +3.0%, exact against the plain flash kernel; Balanced + Max tier member |
-| Qwen3.6 FA stack (ATT_GROUPED, FA, FA_HEAVY_FIRST) | STRATA_Q36_ATT_GROUPED, STRATA_Q36_FA, STRATA_Q36_FA_HEAVY_FIRST | LOSSY-SMALL | off | T-2268 T-2321 | PASS-OPTIN | - | yes (already in the rc) | +25.3% / +60.8% prefill, KL 0.0022 |
-| Dense MMQ (restored llama.cpp ggml-cuda MMQ kernels, HIP only) | -DSTRATA_MMQ=ON, STRATA_DENSE_MMQ | LOSSY | off (build option OFF and switch off) | T-2312 T-2313 T-2321 | PASS-OPTIN | - | yes | +31.6% / +17.7% prefill, KL 0.0029; FA + dense +78.1% / +111.0%, task gate PASS; Max tier member needs the build option |
-| Qwen3.6 fused int8 WMMA prompt experts W11 | STRATA_Q36_FUSED_W11 | LOSSY-SMALL | off | T-2290 T-2307 | PASS-OPTIN | - | yes | +7.3% / +4.4% prefill, KL 0.0018 |
-| Qwen4 hcdown and gdnchunk | STRATA_PF_HCDOWN, STRATA_GDN_CHUNKED | LOSSY-SMALL | off (gdnchunk per the rc preset) | T-2306 T-2317 | PASS-OPTIN | - | yes (already in the rc) | hcdown +11.7% / +14.7%, gdnchunk +2.4% / +2.8% |
-| Inkling FAST bundle + five sub-switches | STRATA_INK_GFX11_FAST, STRATA_INK_FAST_CHUNK, STRATA_INK_FAST_ATTN_SWA, STRATA_INK_FAST_ATTN_GLOBAL, STRATA_INK_FAST_LOOPCTRL, STRATA_INK_FAST_FLUSH | LOSSY-SMALL | off | T-2118 T-2318 | PASS-OPTIN | - | yes | prefill +68.7 / +81.9 / +87.4% n=3, KL 0.00235 |
-| Inkling GQA_SHARED, DEC_FUSE bits 1-16 (=31), DEC_SPLITS | STRATA_INK_GQA_SHARED, STRATA_INK_DEC_FUSE, STRATA_INK_DEC_SPLITS | NEAR / E0 | off | T-2278 T-2245 T-2117 | PASS-OPTIN | - | yes (already in the rc) | GQA_SHARED +20.2% decode at 32K (screen n=1); DEC_FUSE=31 +5.0% / +4.3% exact |
-| Inkling MOE_I8 | STRATA_HIP_MOE_I8 | LOSSY-SMALL | off | T-2276 T-2311 | PASS-OPTIN | - | yes (already in the rc) | +7.0% / +6.1% prefill n=3 |
-| Inkling Q8 trunk / _WO / Q8_UNEMBED | STRATA_INK_Q8_TRUNK, STRATA_INK_Q8_TRUNK_WO, STRATA_INK_Q8_UNEMBED | LOSSY | off | T-2304 T-2166 | FLAT-KEPT-AS-OPTIN | - | yes (default-off, labelled screened: borderline) | q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304); kept because the FAST sub-switch code is built on top of it (not separable) |
-| Inkling KV_INT8 | STRATA_INK_KV_INT8 | LOSSY | off | T-2119 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE |
-| Inkling VERIFY_ECAP | STRATA_INK_VERIFY_ECAP | LOSSY | off | T-2119 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT |
-| Inkling DF2_KV_COST | STRATA_INK_DF2_KV_COST | exact (window cost model) | off | T-2119 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE |
-| Inkling SYNC_H2D | STRATA_INK_SYNC_H2D | exact (correctness hedge) | off | T-2118 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2118 had the arm; no gain recorded in the ledger row |
-| Inkling ROUTE_TRACE (+ tools/pancake/ink_route_trace.py) | STRATA_INK_ROUTE_TRACE | exact (instrument) | off | T-2117 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | T-2117 trace arm about -1% (instrument cost); not a speed switch |
-| Inkling prompt LOOKUP / LOOKUP_MAX (+ specs 1940-1943, box_queue ikh27, ink_lookup_sim.py) | STRATA_INK_LOOKUP, STRATA_INK_LOOKUP_MAX | E1 (speculative, verified) | off | T-2228 | SCREEN-PENDING | PENDING (box, tonight) | yes, SCREEN PENDING (box tonight) | coded and host-tested (T-2228); no box screen yet |
-| rc lossy verify and requant switches (unchanged by this delivery) | STRATA_VERIFY_ECAP, STRATA_VERIFY_ECAP_MIN_ROWS, STRATA_VERIFY_DEFER_CPU, STRATA_VERIFY_DEFER_CPU_BELOW, STRATA_VERIFY_DEFER_CPU_FOLD, STRATA_VERIFY_DEFER_CPU_TOP | LOSSY / LOSSY-SMALL (as the register says) | as the rc (off, or in the rc presets as before) | T-222 T-223 T-269 T-270 T-271 | PASS-OPTIN | - | yes (already in the rc) | in the v0.2.27 rc as before; screened and confirmed in the 0.2.2x programs |
-| rc Qwen3.6 lossy opt-ins (unchanged) | STRATA_Q36_PF_GROUPED, STRATA_Q36_REQUANT_DOWN | LOSSY / LOSSY-SMALL (as the register says) | as the rc (off, or in the rc presets as before) | T-2269 T-1713 | PASS-OPTIN | - | yes (already in the rc) | in the rc as before |
-| Qwen3.6 re-tuned hipBLASLt table (q36fd) | gfx1100-hipblaslt-100500-q36fd | exact | - | T-2319 | NEGATIVE | - | no | no gain (T-2319): never shipped |
-| Qwen4 min-p / PLE variants / K != 3 | (none shipped) | - | - | T-2286 | NEGATIVE | - | no | measured negatives / flat: not carried, not in any tier |
-| Inkling chunk size / cpusplit0 / pcie / TOPUP_MOE | STRATA_INK_TOPUP_MOE, STRATA_INK_TOPUP_MAXB, STRATA_PCIE_OFF | - | off | T-2276 T-2277 T-2278 | NEGATIVE | - | no (switches exist in rc code as research; excluded from every tier) | topup -0.0%: DROP; others flat |
-| Expert MMQ pieces | STRATA_HY4_FLASH_MOE_MMQ | - | - | T-2221 T-2291 T-2297 | NEGATIVE | - | no | not carried |
-| L11 additions beyond the rc | (rc keeps L11 in 3 presets by the earlier owner order) | - | - | T-2308 | NEGATIVE | - | no (nothing added) | +1.6% +-5.6% end to end: NOT CONFIRMED; no new L11 code or preset |
-| hrows256 and rq as tier members | STRATA_RDNA_Q6K, hrows256 | - | off | T-2209 T-2299 | NEGATIVE | - | no (not tier members) | not confirmed (T-2309) |
-| Dev-only switches (269 registered on dev-v0227 that are not in this tree) | 269 names | - | - | T-2326 | NEGATIVE | - | no | no screening evidence: not in main |
-
-<!-- MANIFEST:END -->

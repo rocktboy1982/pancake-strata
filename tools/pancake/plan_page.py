@@ -30,7 +30,7 @@ def cells(line):
 def sections(md):
     out, cur, buf = {}, None, []
     for line in md.split('\n'):
-        m = re.match(r'^## (\d+)\. (.*)', line)
+        m = re.match(r'^### (\d+)\. (.*)', line)   # MOD_PLAN.md 2026-12-08: the old numbered plan sections sit under '## 7. HISTORY', one level down
         if m:
             if cur:
                 out[cur] = buf
