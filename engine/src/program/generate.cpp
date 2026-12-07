@@ -5271,10 +5271,17 @@ int main(int argc, char** argv) {
     strata::core::qsa_set_kv_int8(o.kv == "int8" || o.kv == "fp8");
 #else
     if (o.kv != "fp16" && o.kv != "int8" && o.kv != "q4_0" && o.kv != "k8v4") {
-        std::fprintf(stderr, "strata generate: --kv must be fp16, int8, q4_0 or k8v4\n");
+        std::fprintf(stderr, "strata generate: --kv must be fp16, int8, q4_0 or k8v4%s\n",
+#if defined(STRATA_KV_FP8_OFF)
+                     o.kv == "fp8" ? " (--kv fp8 is not compiled into this build: cmake -DSTRATA_KV_FP8_BUILD=ON adds it; the default leaves it out of the q4_lite build for gfx1100/1101/1102)" :
+#endif
+                     "");
         return 2;
     }
     strata::core::qsa_set_kv_int8(o.kv == "int8");
+#endif
+#if defined(STRATA_KV_FP8_OFF)
+    std::fprintf(stderr, "strata generate: kv fp8 route off in this build (RDNA3 has no FP8 matrix cores; cmake -DSTRATA_KV_FP8_BUILD=ON compiles it in)\n");
 #endif
     strata::core::qsa_set_kv_q4(o.kv == "q4_0");   // PR #21: 4-bit codes after a Hadamard rotation (kv_q4.hpp)
     // STRATA_KV_ROT=1: INT8 K/V through the Hadamard rotation --kv q4_0 already uses. Opt-in: first-token KL to
