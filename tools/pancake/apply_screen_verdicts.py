@@ -138,6 +138,49 @@ def merge3_text(base, ours, theirs):
     return "".join(out)
 
 
+def merge3_text(base, ours, theirs):
+    """Three-way merge of one conflict hunk: line edits of both sides that do not touch the same base lines are both applied; edits that touch the
+    same base lines are merged word by word (both sides' removals applied); None when both sides changed the same words differently."""
+    import difflib
+    lb, lo, lt = (x.splitlines(keepends=True) for x in (base, ours, theirs))
+
+    def edits(x, side):
+        return [(i1, i2, x[j1:j2], side) for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, lb, x, autojunk=False).get_opcodes() if tag != "equal"]
+    allx = sorted(edits(lo, 0) + edits(lt, 1), key=lambda e: (e[0], e[1]))
+    clusters = []
+    for e in allx:
+        if clusters and (e[0] < clusters[-1]["end"] or (e[0] == clusters[-1]["end"] and (e[0] == e[1] or clusters[-1]["end"] == clusters[-1]["start"]))):
+            clusters[-1]["end"] = max(clusters[-1]["end"], e[1])
+            clusters[-1]["e"].append(e)
+        else:
+            clusters.append({"start": e[0], "end": e[1], "e": [e]})
+    out, pos = [], 0
+    for c in clusters:
+        out += lb[pos:c["start"]]
+        sides = {}
+        for side in (0, 1):
+            es = [e for e in c["e"] if e[3] == side]
+            txt, p = [], c["start"]
+            for i1, i2, rep, _ in es:
+                txt += lb[p:i1] + rep
+                p = i2
+            txt += lb[p:c["end"]]
+            sides[side] = "".join(txt)
+        bt = "".join(lb[c["start"]:c["end"]])
+        if sides[0] == bt:
+            out.append(sides[1])
+        elif sides[1] == bt or sides[0] == sides[1]:
+            out.append(sides[0])
+        else:
+            w = merge3_words(bt, sides[0], sides[1])
+            if w is None:
+                return None
+            out.append(w)
+        pos = c["end"]
+    out += lb[pos:]
+    return "".join(out)
+
+
 def resolve_conflicts(path):
     """Resolve the diff3 conflict hunks of one source file by word-level merge; True when no hunk is left."""
     git("checkout", "--conflict=diff3", "--", path)
