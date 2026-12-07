@@ -204,7 +204,155 @@ HOW TO RESUME IN A NEW SESSION (5 lines): (1) read AGENTS.md (the 'Session start
 ### 12. THE RULE-CHECK SLIPS OF 2026-12-07 AND THE OWNER'S STANDING RULES
 
 - Slips found when AGENTS.md and the memory were re-read (T-2259): dev-v0227 was pushed without the real CPU-only + HIP gfx1100 configures (now satisfied, T-2258); a NEW branch (release/v0227-rc1) was pushed without asking (owner: keep it; no more new branches without asking); the tested-flat switches FA_LAZY and GPU_POWER_PROFILE came into dev through the merge (owner: keep on dev for now, default off, decide at the final cleanup); CPU work on the box beside measured stages (only ls / cat / tail / scp then); L11 enabled in the rc on the owner's order without an end-to-end verdict.
-- Standing rules (summary of the memory feedback files): DECISION-GRADE TESTING (one screen + one confirm + one quality check per feature, KEEP-CANDIDATE >= +5% / prefill >= +10% and no case worse than -3%, no retesting); CHECK THE BACKLOG FIRST (dedupe gate, say the row ids first); KEEP QUEUED STAGES (nbft-q4-p2, nbft-q4-p1, pfnoise-ft-q4, nbq36pf27-orn run; report caveats with results); NO REMOVAL WITHOUT TEST AND OWNER REVIEW (dev keeps every coded flag until tested and reviewed; tested non-positives are not ported to positives); ASK INTERACTIVELY (every decision as a clickable question, never a prose list); BRANCH SPRAWL (one task one branch, one worktree per agent, nothing deleted without the owner); POSITIVES ONLY ON MAIN (main and positives get verified winners only, by the promotion procedure; lossy defaults need both gates); SCREEN FIRST, GATES SECOND; ONE FOLLOW-UP TEST PER FEATURE; PUSH AND DOCS AFTER EACH STEP; THREE DOCS ONLY (MOD_PLAN.md, TEST_LEDGER.md, LEADS.md, plus README.md and the generated plan.html; never another document in any folder).
+- Standing rules (summary of the memory feedback files): DECISION-GRADE TESTING (one screen + one confirm + one quality check per feature, KEEP-CANDIDATE >= +5% / prefill >= +2% (the prefill bar was +10% until the owner order of 2026-12-07 11:20, see 'POSITIVES TO PORT' below) and no case worse than -3%, no retesting); CHECK THE BACKLOG FIRST (dedupe gate, say the row ids first); KEEP QUEUED STAGES (nbft-q4-p2, nbft-q4-p1, pfnoise-ft-q4, nbq36pf27-orn run; report caveats with results); NO REMOVAL WITHOUT TEST AND OWNER REVIEW (dev keeps every coded flag until tested and reviewed; tested non-positives are not ported to positives); ASK INTERACTIVELY (every decision as a clickable question, never a prose list); BRANCH SPRAWL (one task one branch, one worktree per agent, nothing deleted without the owner); POSITIVES ONLY ON MAIN (main and positives get verified winners only, by the promotion procedure; lossy defaults need both gates); SCREEN FIRST, GATES SECOND; ONE FOLLOW-UP TEST PER FEATURE; PUSH AND DOCS AFTER EACH STEP; THREE DOCS ONLY (MOD_PLAN.md, TEST_LEDGER.md, LEADS.md, plus README.md and the generated plan.html; never another document in any folder).
+
+## POSITIVES TO PORT (rule 2026-12-07: prefill >= +2%; owner order 2026-12-07 11:20 EET; re-judgement of every result of 2026-12-05 .. 2026-12-07; ledger T-2275)
+
+Owner order: 'I dont want the rule prefill of +10%, it needs to be from 2%, so analyse the findings from yesterday and today based on this and update the positives to be ported.' AGENTS.md rule 15a now reads: KEEP-CANDIDATE if the best case is >= +5% DECODE or >= +2% PREFILL, no case worse than -3%, and the gain exceeds the measured noise floor of that case; BORDERLINE = best prefill gain 1.5-2%; then ONE confirm (n=3) and, if lossy, ONE quality check; exact winners one parity run; the owner decides lossy opt-ins. **ASSUMPTION (stated again here): I read the order as changing ONLY the prefill bar; the decode bar stays +5%.** The owner has not confirmed that reading. Nothing in this block is a promotion, nothing was queued on the box, the rc branch was not touched. MEASURED = a box run; every number below is from the ledger rows named or, for the verdicts of 2026-12-07 05:35 .. 11:25 EET, from the state log of that day (these verdicts have NO ledger row of their own yet: the numbers are quoted here and in T-2275; raw files are box only, `results/<stage>.*`, not archived).
+
+### How the rule was read (defaults; every one is an open question for the owner)
+
+1. Which prefill: the bar is applied to the BEST prefill case (cold long-context prompt rate: 3K / 16K / 32K / 64K tokens, whichever the screen has). A short-prompt prefill case counts for the +2% bar too if the screen has one, but every case of every kind (short prompt prefill, decode after a long read, short decode) also falls under the -3% bound.
+2. Noise floor: gain > the measured floor of that case. The harness cut is max(0.20%, 2 x floor); I use it. Floors: Qwen3.6 prefill between-start 0.38% (64K seeded 0.15%), decode within-start 2.6% / between-start 1.1%; Qwen4 long3k 0.31%, long64k 0.09%, short 1.81% (T pfnoise-ft-q4c, n=2 starts); Inkling stock repeats within 0.05% prefill; Ornith 32K prefill 82.1-83.5 (+-1.7%); IQ2_XS decode floors are 1-3% (edit 1.21%, short 1.01%, block mode). A case with no floor and n=1 is NEEDS-DATA, not KEEP.
+3. n=1 screens: a screen at n=1 can produce a KEEP-CANDIDATE (that is what a screen is for) but never a port; the confirm (n=3) comes first.
+4. The new bar makes small prefill gains cheap to chase only when they are exact or config-only; a LOSSY item with +2..+7% prefill still costs a confirm AND a quality check, so the list below is ordered by gain x certainty, not by who passed the bar.
+
+### Re-judged table (everything with a measured result 2026-12-05 .. 2026-12-07)
+
+Class: E0 = bit-exact by construction or proof, E1 = may move the last bit, LOSSY = changes output (evidence in the cell). Old verdict = the verdict under the +10% prefill rule. Code: P = positives-v0227, RC = release/v0227-rc1 (3c6ccfbc5), DEV = dev-v0227 only, ORA = oracle v0.2.15 build only (no Strata source).
+
+**A. FLIPPED by the new bar (DROP / below the bar -> KEEP-CANDIDATE, or NEEDS-DATA)**
+
+| # | functionality, switch | class | best case / worst case (n, interval) | floor | old -> NEW | code | next step |
+|---|---|---|---|---|---|---|---|
+| A1 | Qwen3.6 fused int8 WMMA prompt experts, `STRATA_Q36_FUSED_W11=1` | LOSSY (int8 activations; kernel bitwise vs dp4a: mqpar2 PASS 0 of 135168 bits differ; layer parity Q4_K/Q5_K, Q4_K/Q6_K, Q5_K/Q6_K PASS; Q6_K+Q8_0 pairs uncovered = fall back; vs FP16 not proven) | long32k prefill 1115.0 tok/s +7.4%, long64k 671.1 +4.6%; worst short decode -0.4%; n=1 per arm, interval nan (mqs1950b, build-mq27w-102; microbench x3.4-5.4 vs the grouped path, mqbench) | Qwen3.6 prefill 0.38% | DROP (below +10%, my 05:55 reading) -> **KEEP-CANDIDATE** | DEV only (port/v0227-mmq 6801de1ee + 6c59ecf5a: 6 files, +78 lines for the switch; not in P / RC) | confirm n=3 (spec 1952 exists, HELD) + ONE quality check; then hunk port |
+| A2 | Inkling int8 WMMA MoE prefill, `STRATA_HIP_MOE_I8=1` (RDNA4 default, forced on RDNA3) | class UNKNOWN (int8 MoE WMMA; never parity-tested on gfx1100): treat as lossy-small until the smoke | prefill 4096 1631.1 vs 1525.0 = +7.0%, 32768 1292.7 vs 1218.9 = +6.1%; decode flat (60.6 / 45.6 all arms); n=1 per arm, stock repeated 1525.0 / 1524.4 and 1218.9 / 1218.2 / 1218.4 (nbft-ink-p1) | 0.05% | DROP (below +10%) -> **KEEP-CANDIDATE** | upstream switch, already in P, RC and DEV (`ink_hip_backend.hip.cpp:1376`, register entry); NO engine port | confirm n=3 + Inkling smoke (tokens, ctx_hash, HTTP text, KL) as one quality check; then ONE profile member |
+| A3 | Qwen4 GDN chunked prefill, `STRATA_GDN_CHUNKED=1` (arm gdnchunk) | E1 (FP16 bits change; Qwen4 text not compared) | long64k prefill 1722.6 vs 1678.9 = +2.6% (pfnoise-ft-q4c mean 1675.4: +2.8%); worst case short +0.0%; the long3k +7.7% is NOT a gain (base long3k 1274.1 was a 6.5% low outlier: the arms at 1346-1372 sit at the usual 1362); n=1 per arm (nbft-q4-p2n) | long64k 0.09% | DROP (below +10%; long3k +7.7% was a base outlier) -> **KEEP-CANDIDATE on long64k only** | switch in P / RC / DEV (default off) | confirm n=3 (own base) + ONE quality check (the arm is the same FP16 chunk numerics as T-2207) |
+| A4 | Flash-Next IQ2_XS GDN chunked prefill, `STRATA_GDN_CHUNKED=1` | E1 (FP16 / bits change; text not compared) | long64k prefill 2411.8 vs 2296.8 = +5.0% (+5.3% vs mean of base and base-late); edit prefill +0.7%; decode flat; n=3 per arm, nulls -0.6% / -0.2% (T-2207, nbgdn-iq2) | nulls <= 0.6% | DROP (below +10%, 'small repeatable') -> **KEEP-CANDIDATE** (the confirm is already inside the screen: n=3 with late nulls) | switch in P / RC (code present, default off, in no profile) | ONE quality check (token forcing); the held IQ3_S stage nbgdn-iq3 now qualifies by T-2207 but IQ3_S was negative before (T-2073, T-2133) |
+| A5 | Qwen3.6 expert MMQ (oracle v0.2.15 llama.cpp MMQ experts vs no-MMQ) | LOSSY (int8 activations) | mmq15 vs nommq15: nommq15 long32k -4.4%, long64k -2.7% (so expert MMQ is worth +4.6% / +2.8% over no-MMQ), short +5.1%; n=1; the nommq15 arm is INERT (missing proof regex `prompt experts on (the native grouped kernels ...)`): its data is kept, not trusted (mqs1951b) | n/a | DROP (below +10%) -> **NEEDS-DATA** (inert arm); NOT a separate port | ORA only (T-1942: llama.cpp MMQ kernels are out of the tree) | no stage: A1 (our own expert kernel) is the way to this gain; the same +3..7% |
+| A6 | Qwen3.6 FA_FAST (E0 flash-attention fast path on top of the FA stack), `STRATA_Q36_FA_FAST=1` | E0 (text identical, T-2202) | long64k prefill +1.9%, long32k +1.0% (n=1, pf27fa); decode not affected | Qwen3.6 prefill 0.15 .. 0.38% | KILLED (+1.0 / +1.9% < 3%); owner shipped it default-off 12-07 -> **BORDERLINE (1.5-2%)** | in RC (registered, default off; the rc kernel is not the box-tested one, AK4) | isolated n=3 measurement on the rc build (exact: parity + a confirm); enable only if the interval is above +2% |
+
+**B. UNCHANGED KEEP-CANDIDATES (above the bar before and now)**
+
+| # | functionality, switch | class | best case / worst case | old -> NEW | code | next step |
+|---|---|---|---|---|---|---|
+| B1 | Dense MMQ (oracle v0.2.15 `STRATA_DENSE_MMQ=1`, llama.cpp MMQ int8 dense projections) | LOSSY (int8 activations; text differs; first divergence at token 96 / 24 on long16k / long32k vs 10 for the lossy KV references) | n=3 confirm (mqs1951c): long32k prefill +32.8% +-0.4%, long64k +17.9% +-0.3%, short decode -1.7% +-1.1%; one-run (pf27cmpm): long16k x1.46, long32k x1.33, decode x0.970 / x1.051, KL step failed (n/a) | KEEP-CANDIDATE -> KEEP (confirmed) | ORA only; DEV has only the notice (the kernels were deleted by 3e26b4e15: 128 files, -34,510 lines) | OWNER DECISION (T-1942): restore llama.cpp MMQ, or build our own dense int8 route; KL fix of the v0.2.15 step; additivity with the FA stack unmeasured |
+| B2 | Qwen4 prefill chunk 8192, `--prefill 8192` | E0 expected (chunk size only; UNVERIFIED) | long64k prefill 2331.1 vs 1672.4 = +39.4%; short -0.1%, long3k -0.2%; n=1 (nbft-q4-p1n) | KEEP-CANDIDATE -> same | config only (upstream flag) | confirm n=3 + parity once |
+| B3 | Qwen4 HC down projection, `STRATA_PF_HCDOWN=1` | UNKNOWN (placement-type; UNVERIFIED) | long3k +11.4% (1498.3), long64k +14.5% (1914.5); short -0.1%; n=1 | KEEP-CANDIDATE -> same | config only (upstream env) | confirm n=3 + ONE quality check |
+| B4 | Qwen4 build without `STRATA_KV_FP8` ('nofp8') | E0 expected (the define only compiles the fp8 KV code; UNVERIFIED) | short decode +18.8%, edit +28.7%, long3k prefill +0.3% (flat); n=3 per arm, SD 0.4-1.4% (q4dfp8) | KEEP-CANDIDATE -> **KEEP (confirmed, decode)** | define in `engine/cmake/strata_geometry.cmake:61`, all non-default geometries; no source change needed for a build option | parity run once; OWNER DECISION: default for gfx11 q4_lite |
+| B5 | Qwen3.6 FA stack (`ATT_GROUPED` + `FA` + `FA_HEAVY_FIRST`) | LOSSY-small (KL 0.002196 vs 0.0009-0.0010) | prefill x1.15 (16K) / x1.26 (32K), 64K +60.4% vs the clean base, decode x0.997 (T-2268, T-2203, T-2215) | KEEP -> same (owner: lossy opt-in) | RC (default off) | task gate before any default-on |
+| B6 | Ornith PF_GROUPED / REQUANT_DOWN + FA | LOSSY-small (KL 0.0082 / 0.0058) | prefill x14.0 / x18.8 at 16K, decode after the read x0.919 / x0.881 (-8.1% / -11.9%), 24 short prompts prefill median 0.695 [0.548, 1.321] for PF_GROUPED (T-2269) | **DROP by the rule on the -3% bound** (unchanged by the new prefill bar), shipped as lossy opt-ins by OWNER OVERRIDE 12-07 04:55 | RC (default off) | 100-task gate (rule 11) before any default-on; the printout's 'KEEP-CANDIDATE' FINAL line is a label bug |
+| B7 | Qwen3.6 / Ornith KV width `--kv fp16 / fp8(int8)` | LOSSY (KL 1e-3 Qwen3.6; Ornith 2.3e-3 / 7.8e-3) | decode +30 .. +230% (Qwen3.6 Q4 32K / 64K +41.6 / +155.5% fp16, n=3; Q6 100K +72.9 / +216%); prefill unchanged | KEEP (decode) -> same | flag upstream; profile 4294b3b7f DEV only | owner O5 (Qwen3.6 only; Ornith 'clearly lossy') |
+| B8 | IQ2_XS tail skip `STRATA_ROUTE_TAIL_SKIP=4/7`, `STRATA_ROUTE_TAIL_RENORM=1` | LOSSY by construction | edit decode +28.55% (tail4), short +12.36% (n block K=4); gates: token forcing tail7 PASS, tail4 INCONCLUSIVE (upper +0.579 vs margin 0.5), task gate tail4 / tail4r PASS (T-2206, T-2231, T-2232) | KEEP-CANDIDATE -> same | code in P / RC; profile not written | OWNER picks the variant; write the profile |
+| B9 | Q2_0 ECAP / ECAP1 (`STRATA_VERIFY_ECAP=0` / `=1`) | LOSSY opt-in, all three gates PASS | edit decode +27.6% / +13.7% (n=4), short and 64K flat (T-2171, T-2189, T-2190, T-2196) | KEEP-CANDIDATE -> same | switch in P / RC; presets only on DEV | profile `pancake-q20` to be written (owner O3) |
+| B10 | Inkling decode profile (GQA_SHARED, DEC_SPLITS=16, DEC_FUSE=31) | DEC_FUSE exact (T-2245); GQA / SPLITS near (HTTP text agreement 48% / 85%) | 32K decode: profile +25.3% (n=2, T-2246); gqa-ref +20.2% at 32K, +2.2% at 4K; fuse31 +5.0% (4K) / +4.3% (32K) (nbft-ink-d1) | KEEP-CANDIDATE -> same | P and RC (`pancake-inkling-longctx`) | near-class text is the owner's call |
+| B11 | L11 raw-buffer weight loads `STRATA_HIP_RAW_BUFFER_WEIGHTS=2` | E0 (parity 340 / 340 bitwise) | microbench best +9.4% (IQ4_XS nc4); end-to-end UNMEASURED; rcsm-iq2xs edit +9.2% / short +1.9% (n=2, attribution unverified), rcsm-iq3s -1.6% / -2.4% MUDDY | microbench KEEP; enabled in 3 presets by owner order -> **NEEDS-DATA (end-to-end)** | RC (enabled =2 in 3 presets) | e2e screen spec 1902 (arms warmup, rq, rb1, rb2) |
+| B12 | hipBLASLt 73-row table, ECAP IQ2_XS profile, IQ3_S resident arena, PROMPT_TAIL, COST_GUARD | as in the rc census | table +21% prefill at 64K (T-2154) | unchanged | P / RC | none |
+
+**C. NEW DECODE POSITIVES THE OLD PASS NEVER LISTED (not a rule change; found while re-reading; decode bar +5%)**
+
+| # | functionality | class | best case / worst case | floor | verdict | code | next step |
+|---|---|---|---|---|---|---|---|
+| C1 | Qwen3.6 `--max-context 81920` (arm ctx82k; 105 resident experts vs 73) | exact placement (text identity untested) | short decode +14.6% (136.2 vs 118.9), 32K decode +17.4% (54.1 vs 46.1), long64k prefill -0.0%; n=1 (nbs1-q36res2, T-2216; kv16-ctx82k +49.9% 32K is the known lossy KV) | seeded 32K decode 2.96%, short 0.39% | KEEP-CANDIDATE (screen n=1; the pf_verdict printed PROMOTE; T-2216 left it unjudged); a trade: 82K context instead of 131K | config only (existing CLI) | confirm n=3 with text identity |
+| C2 | Qwen3.6 `--hybrid-rows 256` (hrows256) | E0 placement (UNVERIFIED) | 32K decode +7.2% (ft-q36-d1b), +8.4% (ft-q36-d1); short +0.3 / +0.5%, edit -1.0 / -0.8%; n=1 per run, two runs agree | none for this pack | **NEEDS-DATA** (no pack floor; harness UNJUDGED) | config only | fold into the C1 confirm as an arm |
+| C3 | Kernel R12 / Q6_K row kernel `STRATA_RDNA_Q6K=1` (arm rq) | E0 by design (UNVERIFIED) | short +6.2%, edit +6.2% decode (n=1, no floor; the unroll arms rq-unr4 / rq-unr8 CONTAMINATED -40.8 .. -3%) (T-2208) | none | **NEEDS-DATA** | DEV | e2e screen spec 1902 decides rq and L11 together |
+
+**D. DROP, flat or NEEDS-DATA with no change from the old verdict (nothing here reaches +2% prefill or +5% decode with a trusted base)**
+
+| item | numbers | verdict (same as before unless said) | rows |
+|---|---|---|---|
+| Qwen3.6 prompt chunk 4096 / 1024 | +1.0% / +1.2% long32k / 64K (tim-c4096); chunk1024 -2.7% | DROP (below the 1.5% line) | T-2203, T-2210 |
+| Qwen3.6 FA_LAZY=8 (lossy) | +0.5% / +0.9%, text different | DROP (stays on DEV by owner) | T-2202 |
+| Qwen3.6 PF_GROUPED on Q4 | +0.4% vs late base (order effect) | DROP | T-2144 |
+| Qwen3.6 mtp3 / mtp4 | edit +10.2 / +14.7%, short +8.1% (mtp3) but 32K decode -5.4% / -12.9% | DROP (breaks -3%) | T-2216 |
+| Qwen3.6 mtp1, cpu8, cpu24, hrows64, ckpt2k / 8k, pswaps0 / 512 | mtp1 edit -9.8%; pswaps512 -32% short; others within +-4% | DROP | T-2210, T-2216 |
+| Qwen4 hcregion; hlt-rows (placeholder table, inert); pf1024 / pf2048; hcq8 | long64k -0.2% / -0.3%, long3k +5.8% / +5.6% = base outlier; pf1024 long64k -56.9%; pf2048 -33.4%; hcq8 short -3.0% | DROP (the +5.6 / +5.8% long3k are the 1274.1 low base) | nbft-q4-p2n, nbft-q4-p1n |
+| Qwen4 fastdec0, hcsplit0 (injected base 102.7 vs own base 106.2) | fastdec0 short -3.7%; hcsplit0 short +3.4% vs injected, +0.0% vs own | NEEDS-DATA (base mismatch; the old nbft-q4-d1r picks q4dspec K=3 later) | nbft-q4-d1rn |
+| Inkling topup / topup1k; prefill chunk 1024 / 4096 / 8192; cpusplit0, pcie0, pcie50, gqa-c64, gqa-s32 | all within +-0.3% except gqa-s32 +0.8 / +1.1% decode | DROP | nbft-ink-p1, nbs1-ink, nbft-ink-d1 |
+| Inkling GFX11_FAST (5 sub-switches) and Q8 trunk | old ROCm 10.0 binary: prefill +61 / +73 / +80 / +87% (4K .. 118K, n=2, T-2118), KL 1.7e-3 .. 2.4e-3, tokens diverge; the 12-07 screens were VOID by construction (sha record path mismatch) | **NEEDS-DATA, KEEP-CANDIDATE on the old number** (huge prefill gain; lossy; screens requeued as nbinkfast-screen2 / nbinkq8-screen2) | T-2118, state log 11:20 |
+| IQ2_XS flag block (hsa-int0, kmiss8k, swaps8k, kvhold, gupair, sctab, EVENT_WAIT, PA vfrag / kcvt, PREFILL_LEND_PCT 70 / 100, vexp, ECAP_MAX_CTX 8k, ECAP_MIN_ROWS 3 / 4, SUFFIX_DRAFT, QSA_SPLIT_GRID, DECODE_ORDER_SMALL, VERIFY_SHARED_SCAN, SWAP_BUDGET_CLOCK, COMBINE_CPU, DECODE_COPY_BATCH, swap block) | 64K prefill: pa-kcvt +0.3%, pa-ref -0.1%, lend70 -1.8%, lend100 -10.7%, pa-vfrag -20.8%; every decode 'PROMOTE' was a slow late base (12.6 - 33% order effect) | DROP / no effect (no prefill >= +2%, no trusted decode >= +5%) | T-2174 .. T-2185, T-2209, T-2211 |
+| IQ2_XS lookup-8 + suffix-6 | edit +32.7% vs the early base, +6% vs base-late (order effect +24.7%) | NEEDS-DATA (one A B B A confirm only if the owner wants it) | T-2175 |
+| Q2_0 expert profile (spec 1922); Q2_0 wide lookup 8 / 12 | edit +4.3% (late base +3.8%); ecap-l8 edit -0.4%, ecap-l12 -2.8% | DROP (the expert profile has one owner-ordered confirm pending) | T-2198, T-2199 |
+| GPU power profile COMPUTE | ABBA 1 +7.6 .. +13.3% (unstable A arm); ABBA 2 +0.9 .. +2.5% (inside noise), cold 32K prompt -3.0% | DROP (code stays on DEV) | T-2186, T-2201 |
+| hipBLASLt autotune; iu4 WMMA probes | autotune -25.9% (T-2127); iu4 162.9 TOPS = 2x iu8, probe GEMM 19-38 TOPS, no engine route | DROP / hardware fact | T-2205 |
+| Memory policy P1 / P2 (huge-page pool) | P1 undone, no verdict; P2 incompatible with capped.sh and the gate path | NEEDS-DATA / PARKED | T-2234, T-2248 |
+| Qwen4 q4dnan (NaN containment) | 5 arms clean (0 non-finite, 0 fatal; n=1 per arm) | robustness, no speed claim | state log 06:45 |
+| IQ3_S flag slice, IQ2_XS stack screen | inert arms / order effect | NO RESULT | T-2209, T-2211 |
+
+### The ordered list: POSITIVES TO PORT (gain x certainty)
+
+Default switch rule (owner): a LOSSY item is never default-on without both gates (rule 11); every item below ships default OFF unless it says otherwise. Targets: rc = release/v0227-rc1, P = positives-v0227, dev = dev-v0227.
+
+| rank | item | target | class | default | evidence | remaining tests (one confirm + one quality check) | port effort and files | conflicts, owner flag |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Qwen4 nofp8 (B4) | rc as a build option, dev first | E0 expected | owner decides: default for gfx11 q4_lite, else opt-in | q4dfp8 n=3: short +18.8%, edit +28.7% | parity once (stock vs nofp8: text + KL) | `engine/cmake/strata_geometry.cmake:61` (one `add_compile_definitions(STRATA_KV_FP8=1)`) behind an option; a Qwen4 config / install note | OWNER DECISION: engine default for gfx11; `--kv fp8` is lost in that build |
+| 2 | Dense MMQ (B1) | dev (own kernel) or ORA restore | LOSSY | off | mqs1951c n=3 +32.8% / +17.9%; pf27cmpm x1.46 / x1.33 | KL fix + one quality check (no Qwen3.6 task gate has run; T-2268 used the one-run KL comparison) | restoring llama.cpp MMQ = revert of 3e26b4e15 (128 files, 26 conflict files) + tools/check_no_mmq.py; or a new own dense int8 route (new kernel work) | **OWNER DECISION: re-decision of T-1942**; additivity with the FA stack and W11 unmeasured |
+| 3 | Qwen3.6 KV width profile (B7) | rc (profile hunk) | LOSSY | off | decode +30 .. +230% n=3, KL / needle / greedy raw | none for Qwen3.6 (gates done); Ornith task gate not run | `pancake_profile.py` + 1 preset json (commit 4294b3b7f, dev) | owner O5: Qwen3.6 only; Ornith documented 'clearly lossy' |
+| 4 | IQ2_XS tail4 (B8) | rc (profile hunk) | LOSSY | off | edit +28.55%, short +12.36%; task gate PASS; token forcing INCONCLUSIVE | none queued; owner picks tail4 / tail4r / tail7 | profile entry + 1 preset json; code already in P / rc | OWNER picks the variant (tail4 upper +0.579 vs 0.5) |
+| 5 | Q2_0 ECAP profile (B9) | rc (profile hunk) | LOSSY | off | edit +27.6% / +13.7% n=4, 3 gates PASS | none | 2 preset jsons + a profile table hunk (profile not yet written) | owner O3 (Q2_0 not decided; IQ2_XS only so far) |
+| 6 | Qwen4 pf8192 + hcdown (B2, B3) | config (dev, then a Qwen4 preset) | E0 / UNKNOWN | off | +39.4% 64K; +11.4 / +14.5% | confirm n=3 (own base) + one quality check (text / KL: the Qwen4 KL tool does not exist in the harness, UNVERIFIED) | none (upstream flag and env) | none |
+| 7 | Qwen3.6 max-context 82K + hybrid-rows 256 (C1, C2) | config | exact placement | off | +14.6% short, +17.4% / +7.2% 32K decode, n=1 | confirm n=3 with text identity | none | context cap 82K trade |
+| 8 | Qwen3.6 W11 fused experts (A1) | dev -> rc by hunk | LOSSY | off | +7.4% / +4.6% n=1; parity PASS | confirm n=3 (spec 1952) + one-run quality comparison | `fused_tile_rule.hpp` +9, `moe_fused_iq.cu` +14, `moe_fused_iq_q36.cu` +12 / -5, `q36_engine.cu` +5, test, register; the rc's `q36_engine.cu` already carries +422 lines (hunk-level port, low risk) | W11 (experts) vs FA stack (attention) vs dense MMQ (dense projections) touch different GEMMs, so they may add up: UNMEASURED, so no profile may combine them until the confirm has the arm fa + w11 |
+| 9 | Inkling moei8 (A2) | rc profile member (P already has the switch) | lossy-small UNKNOWN | off | +7.0% / +6.1% prefill | confirm n=3 + smoke (tokens, ctx_hash, text, KL) | none in the engine; `pancake_profile.py` INK_ENV + docs | the Inkling profile is decode-only today; adding a prefill member changes its description |
+| 10 | Flash-Next IQ2_XS GDN_CHUNKED (A4) | rc (preset hunk) | E1 | off | +5.0% 64K prefill n=3 | one quality check (token forcing) | code in P / rc; a preset json | IQ3_S and Q2_0 were negative before |
+| 11 | Qwen4 GDN chunked (A3) | config | E1 | off | +2.6% 64K | confirm n=3 + quality | none | none |
+| 12 | L11 end-to-end (B11), rq kernel (C3) | already in rc / dev | E0 | enabled =2 in 3 presets (owner order) | microbench +9.4%; e2e unmeasured | e2e screen spec 1902 | none | the owner enabled L11 without an e2e verdict (T-2257) |
+| 13 | FA_FAST (A6) | in rc, default off | E0 | off | +1.0 / +1.9% | isolated n=3 + parity | none | BORDERLINE |
+| 14 | Inkling GFX11_FAST / Q8 trunk | dev | lossy | off | old +61 .. +87% prefill (ROCm 10.0) | the requeued screens, then KL pairs | none | NEEDS-DATA until the screens run |
+
+### Owner decisions flagged (each is one AskUserQuestion)
+
+1. Confirm the rule reading: only the prefill bar changed (decode stays +5%), the +2% bar applies to the best prefill case, the -3% bound applies to every case (this keeps the Ornith routes DROP-by-rule with the owner override).
+2. T-1942: restore llama.cpp MMQ (dense), or an own dense int8 kernel, or leave it (B1; +18 .. +33% prefill on Qwen3.6, lossy).
+3. Qwen4 nofp8: make it the engine default for gfx11 q4_lite (B4; +19% / +29% decode; E0 expected, parity first).
+4. Lossy opt-ins to ship in profiles: tail variant (B8), Q2_0 ECAP profile (B9), Qwen3.6 KV width (B7), W11 and Inkling moei8 after their confirms (A1, A2).
+5. Run the confirms of the list (estimates below); and whether C1 (82K context) is acceptable as a product trade.
+
+### Confirm and quality stages proposed (ESTIMATES from similar stages; NOT queued; the queue is not touched)
+
+| proposed stage | pack and build | arms, n | estimate | basis |
+|---|---|---|---|---|
+| mqs1952w11 (+ pf27cmpw) | Qwen3.6 UD-Q4_K_XL, build-mq27w-102; arms q36-def, q36-w11, q36-fa, q36-fa-w11, n=3 (spec 1952 has two arms: the FA arms are an edit); pf27cmpw = one-run quality (KL, text) | 12 starts | about 42 min + about 6 min | mqs1950b 7 min for 2 starts; pf27cmpq2 5.5 min |
+| nbq4c1 | Qwen4-35B-A3B, `--regime-load-min 0.1`; arms base, pf8192, hcdown, gdnchunk, n=3, cases short, long3k, long64k | 12 starts | about 45 min | nbft-q4-p1n 21.6 min, nbft-q4-p2n 13.6 min |
+| q4dfp8par | Qwen4, stock vs nofp8 binaries, one-run text + KL | 2 arms | about 8 min | pf27cmp stages 5-13 min |
+| nbs1-q36res3 | Qwen3.6; arms base, ctx82k, hrows256, ctx82k + hrows256, n=3, text identity | 12 starts | about 55 min | s1q36res (20-25 min for 5 starts) |
+| nbinkm8c (+ unpark / park) | Inkling-2-Mini; arms stock, moei8, n=3, prefill 4K / 32K, then the smoke for moei8 | 6 starts + 3 smoke arms | about 25 min + 3 min | nbft-ink-p1 7.9 min; nbposinksmoke 35 min for 17 arms; unpark 1.8 min |
+| nbgdnqg-iq2 | Flash-Next IQ2_XS token forcing, arms ref, gdn (+ a second ref as null) | 3 arms | about 30 min | nbtrnqg 40-60 min for 5 arms |
+| nbfafast3 | Qwen3.6, rc build; arms fa, fa-fast, n=3, 32K / 64K prefill + text identity | 6 starts | about 21 min | pf27fa 17 min for 5 starts |
+| nbkn-e2e (spec 1902) | arms warmup, rq, rb1, rb2, n=3 | 12 starts | about 35 min | nbkn-screen 16 min at n=1 |
+| pf27cmpm2 | oracle build, dense MMQ KL fix (`--kv fp16` both arms) | 2 arms | about 6 min, only after owner decision 2 | pf27cmpm 4.6 min |
+
+Total about 4.5 h of box time if all run (ESTIMATE, not measured; the stages can share builds; none depends on another except pf27cmpw after mqs1952w11).
+
+### Release candidate view: what rc 3c6ccfbc5 contains versus this list
+
+| item | in the rc? | what the rc has | needs porting into the rc? |
+|---|---|---|---|
+| six q36 switches (PF_GROUPED, REQUANT_DOWN, ATT_GROUPED, FA, FA_HEAVY_FIRST, FA_FAST) | yes | registered, default off, lossy-small notes | no (FA_FAST: isolated measurement open) |
+| L11 `STRATA_HIP_RAW_BUFFER_WEIGHTS=2` | yes | enabled in pancake-exact, pancake, pancake-iq3 | no; e2e unmeasured |
+| IQ3_S ECAP profile | removed | -- | no |
+| Inkling profile (GQA_SHARED, DEC_SPLITS, DEC_FUSE) | yes (P) | decode only | moei8 as a prefill member after A2's confirm |
+| GDN_CHUNKED code | yes (P), in no profile | default off | IQ2_XS preset after A4's quality check |
+| IQ2_XS tail switches, RENORM | yes (code) | no profile | tail profile (rank 4): profile hunk only |
+| Q2_0 ECAP | switch yes | no preset, no profile | rank 5: 2 preset jsons + profile hunk |
+| KV width | flag yes (upstream) | no pancake-q36 profile | rank 3: profile hunk |
+| W11 fused experts | NO | -- | rank 8: ~78-line hunk port + confirm first |
+| Dense MMQ | NO | notice line only | owner decision first |
+| Qwen4 nofp8 / pf8192 / hcdown / gdnchunk | NO | no Qwen4 config | ranks 1, 6, 11: build option + a config |
+| ctx82k, hrows256 | NO | -- | rank 7: config only |
+
+Anything that touches compiled code (nofp8 build option, W11) means a new rc build and ctest; profile and preset hunks do not (JSON and Python only, the rc's register and tests run on the PC). Do not edit the rc before the owner's decisions above.
+
+### Corrections of earlier DROP / below-bar verdicts that flip (written down, 2026-12-07 11:30)
+
+1. 'W11 +7.4% / +4.6% is BELOW the bar, recommendation DROP' (state log 05:55, 06:05): superseded, KEEP-CANDIDATE (A1).
+2. 'moei8 +7.0% / +6.1% is BELOW the bar' (state log 10:25): superseded (A2).
+3. 'Qwen4 gdnchunk +2.6% below +10%, NONE of the three is a keep-candidate' (state log 08:20): superseded for long64k (A3); the long3k +7.7% remains a base outlier.
+4. 'GDN_CHUNKED IQ2_XS below an interesting size' (T-2207 verdict column, AI-list): superseded (A4).
+5. 'FA_FAST KILLED below the 3% line' (T-2202): FA_FAST is BORDERLINE under the 1.5-2% band (A6), already shipped default-off by the owner.
+6. 'Expert-MMQ part is worth only +3-4%' (state log 06:45): that arm was INERT; read as NEEDS-DATA, not as a measured +3-4% (A5).
+7. 'Ornith routes are KEEP' (summary line of this window): by the rule they are DROP on the -3% bound (decode after the read -8.1% / -11.9%, short prompts slower); they ship by owner override only (B6).
+
 
 ## STATUS 2026-12-07 NIGHT (verdicts of the release set rchost2 .. rcreceipt4, the owner decisions of 04:55, the reclassification of PF_GROUPED, the HDD incident, ftval4 / ftval5, the 1660 research; ledger T-2262 .. T-2274; this block adds to and CORRECTS the EVENING block below it and the runbook section 'HOW TO USE THE BOX' above it)
 
