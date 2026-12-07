@@ -440,6 +440,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_Q36_FA_FAST` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_FA_HEAVY_FIRST` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_FIXED_SLOTS` | on / off | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
+| `STRATA_Q36_FUSED_W11` | on / off | AMD | - |
 | `STRATA_Q36_MTP_SAMPLED` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_FIXED` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAPS` | number | NVIDIA and AMD | - |

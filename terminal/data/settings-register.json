@@ -57031,6 +57031,36 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q36_FUSED_W11",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/moe_fused_iq.cu",
+     "line": 3254,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "",
+   "note": "off unless 1 (port/v0227-mmq): the Qwen3.6 engine on an RDNA3 / RDNA3.5 card (gfx1100-gfx1151) runs the layers of UD-Q4_K_XL (Q4_K / Q5_K gate/up with Q5_K / Q6_K down) and the i-quant gate/up pairs with an IQ4_NL / Q2_0 down on Strata's own fused int8 WMMA prompt kernels (native_w11_kernel, v_wmma_i32_16x16x16_iu8, gfx11 fragments; the kernels exist for gfx11 and gfx12 and gfx12 already routes them) instead of the int8 dp4a kernels. Needs STRATA_PF_FUSED on (a build without MMQ sets 1). Activations and H are rounded to int8 per 32 values: class LOSSY against the FP16 path, E1-class arithmetic against the int8 dp4a path (other float accumulation order); needs the box parity stage and the quality gate. Start-up line from the engine names it.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "LOSSY",
+   "exactness_evidence": "UNKNOWN: int8 activation rounding (per 32 values) and H rounding as the other fused int8 kernels; not run on gfx11 at this shape (box stage mqpar)"
+  },
+  {
    "name": "STRATA_Q36_KEEP_PACKED",
    "backends": [
     "cuda-hip"
