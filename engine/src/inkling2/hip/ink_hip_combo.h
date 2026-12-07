@@ -1,5 +1,5 @@
 // engine/src/inkling2/hip/ink_hip_combo.h
-// ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, KV_INT8, VERIFY_ECAP, DF2_KV_COST),
+// ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, VERIFY_ECAP, DF2_KV_COST),
 // ink-port1 (DEC_SPLITS) and ink-r2 (ROUTE_TRACE).  Pure host logic, no HIP calls: host test tests/core/ink_hip_combo_test.cpp.
 //
 // The backend uses the predicates below for its branch conditions, so the test checks the code that runs, not a copy of it.
@@ -11,10 +11,9 @@
 //     Split4      the shipped 4-split kernels
 //   => DEC_FUSE bit 4 and GQA_SHARED never run on the same visit: bit 4 keeps the sliding-window visits (40 of 48) and the global visits of B = 2..4.
 //   attention of a verify window (forward_tree_verify): GQA_SHARED for 2..16 rows on global visits, else the shipped kernels (DEC_FUSE never touches it).
-//   DEC_FUSE bit 2 needs the FP16 KV layout (the fused kernel has no FP8 store): KV_INT8 forces the FP8 layout, so bit 2 is cleared at start.
 //   VERIFY_ECAP acts in forward_tree_verify only; DEC_FUSE and ROUTE_TRACE act in forward_batch_chunk only: no overlap.
 //   ink-fast: STRATA_INK_GFX11_FAST=1 is the five bits of STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (port1::kFastAll); the bundle takes the
-//   Strix Halo state of the engine, which refuses GQA_SHARED / KV_INT8 / VERIFY_ECAP (their proof lines vanish).  The sub-switches alone leave those three allowed.
+//   Strix Halo state of the engine, which refuses GQA_SHARED / VERIFY_ECAP (their proof lines vanish).  The sub-switches alone leave those two allowed.
 //   Every active fast bit prints its exactness class on the 'combination:' lines; the result is bit-exact only with FLUSH alone.
 //   ROUTE_TRACE reads tk_i after the router (fused or not), before the MoE: the final top-8 for every DEC_FUSE router bit; not the tree verify.
 // MIT License - Copyright (c) 2026 Strata contributors
@@ -66,7 +65,6 @@ inline DecAttn decode_attn_path(bool gqa, bool geom_ok, unsigned fuse, int dec_s
 struct Switches {
     unsigned fuse = 0;       // STRATA_INK_DEC_FUSE (after the ticket-buffer fallback)
     bool gqa = false;        // GQA_SHARED accepted
-    bool kv_int8 = false;    // KV_INT8 accepted
     int dec_splits = 4;
     int ecap = -1;           // VERIFY_ECAP accepted, -1 off
     double kv_cost = 0.0;
@@ -85,10 +83,6 @@ struct Resolved {
 inline Resolved resolve(const Switches& s) {
     Resolved r;
     r.fuse = s.fuse & p1::kFuseAll;
-    if (s.kv_int8 && (r.fuse & p1::kFuseKvSconv) != 0) {
-        r.fuse &= ~p1::kFuseKvSconv;
-        r.lines.push_back("combination rule: STRATA_INK_KV_INT8=1 forces the FP8-layout KV pool, the fused ShortConv + KV-store kernel of STRATA_INK_DEC_FUSE bit 2 has no FP8 store: bit 2 is off");
-    }
     if (s.gqa && (r.fuse & p1::kFuseAttn) != 0)
         r.lines.push_back("combination rule: STRATA_INK_GQA_SHARED=1 replaces the split-KV part + reduce on the global visits of a one-token step and of 2..16-row verify windows: "
                           "STRATA_INK_DEC_FUSE bit 4 is not used there and stays on for the sliding-window visits and the global visits of 2..4-row batches");
@@ -96,8 +90,6 @@ inline Resolved resolve(const Switches& s) {
         r.lines.push_back("combination rule: STRATA_INK_GQA_SHARED=1 wins over STRATA_INK_DEC_SPLITS on a one-token step (global visits); DEC_SPLITS stays for 2..4-row batches");
     if (s.dec_splits > 4 && (r.fuse & p1::kFuseAttn) != 0)
         r.lines.push_back("combination rule: STRATA_INK_DEC_SPLITS>4 wins over STRATA_INK_DEC_FUSE bit 4 on the global visits (bit 4 stays on the sliding-window visits)");
-    if (s.kv_int8 && s.gqa)
-        r.lines.push_back("combination rule: STRATA_INK_GQA_SHARED + STRATA_INK_KV_INT8: the shared-K/V kernels decode the int8 pool (same decoder as the other readers)");
     if (s.trace && (r.fuse & (p1::kFuseRouter | p1::kFuseRouterMix)) != 0)
         r.lines.push_back("combination rule: STRATA_INK_ROUTE_TRACE with STRATA_INK_DEC_FUSE bits 8/16: the trace is read after the fused router (final top-8 of every visit)");
     if (s.ecap >= 0 && r.fuse != 0)
@@ -115,14 +107,14 @@ inline Resolved resolve(const Switches& s) {
         }
         if (s.fast_bundle)
             r.lines.push_back("combination rule: STRATA_INK_GFX11_FAST=1 is the five STRATA_INK_FAST_* bits together (" + std::to_string(s.fast) +
-                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED, STRATA_INK_KV_INT8 and STRATA_INK_VERIFY_ECAP are refused (off); "
+                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED and STRATA_INK_VERIFY_ECAP are refused (off); "
                               "the STRATA_INK_FAST_* switches written one by one leave them allowed");
         if ((s.fast & (p1::kFastAttnSwa | p1::kFastAttnGlobal)) != 0 && s.dec_splits > 4)
             r.lines.push_back("combination rule: STRATA_INK_FAST_ATTN_* acts on prefill batches of >= 64 rows only; STRATA_INK_DEC_SPLITS acts on one-token steps (no overlap)");
         if ((s.fast & p1::kFastLoopCtrl) != 0 && (r.fuse & (p1::kFuseQkv | p1::kFuseKvSconv | p1::kFuseAttn | p1::kFuseRouter | p1::kFuseRouterMix | p1::kFuseMoeTail)) != 0)
             r.lines.push_back("combination rule: STRATA_INK_FAST_LOOPCTRL fuses the loop controllers before the attention; STRATA_INK_DEC_FUSE fuses the launches after them (both can be on)");
     }
-    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed || !p1::fast_bits_exact(s.fast));
+    r.bit_exact = !(s.gqa || s.ecap >= 0 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed || !p1::fast_bits_exact(s.fast));
     r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits and the FLUSH bit, if any)" : "NO (a lossy, reordering or unverified switch is on: compare by greedy agreement / KL, not by hash)"));
     return r;
 }

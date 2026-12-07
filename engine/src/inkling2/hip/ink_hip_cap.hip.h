@@ -2,9 +2,7 @@
 // Device kernels of the ink-cap switches (all default off; the host rules and the geometry are in ink_hip_cap.h, unit-tested on the host):
 //   k4_verify_ecap            STRATA_INK_VERIFY_ECAP=<n>   (LOSSY)  verify-window expert cap, applied to the router's top-k of a tree-verify window
 //   k3_gqa_shared_part/_reduce STRATA_INK_GQA_SHARED=1      (not bit-exact: reduction order)  shared-K/V split-KV attention of the global visits
-// The KV int8 switch (STRATA_INK_KV_INT8) is not a kernel of its own: it changes the codec inside e4m3fn_x4_to_f32 (ink_hip_common.hip.h) and in
-// k3_kv_paged_store<true> (ink_hip_ops.hip.h), so every attention kernel that reads the FP8-layout pool reads int8 when it is on.
-// No kernel here is launched unless its switch is on; none of the existing kernels is changed except through g_ink_kv_int8 (one uniform branch).
+// No kernel here is launched unless its switch is on.
 #pragma once
 
 #include "ink_hip_cap.h"
@@ -50,7 +48,7 @@ __global__ void __launch_bounds__(32) k4_verify_ecap(
 // dedupes them.  Here the per-key arithmetic of one (row, head) query is the one of k3_flash_splitkv_part_dyn (same dot order, same online softmax, same
 // 8-wave merge); only the split boundaries (cap::gqa_split_range: whole 64-token pages, ceil(len / chunk) splits capped at n_cfg) differ from the shipped
 // 4 splits, so the result is NOT bit-exact to the shipped kernel and is deterministic run to run (fixed merge order).
-// KV_MODE 0 = FP16 pool, 1 = FP8-layout pool (e4m3, or int8 when STRATA_INK_KV_INT8=1: decoded by e4m3fn_x4_to_f32).
+// KV_MODE 0 = FP16 pool, 1 = FP8-layout pool (e4m3, decoded by e4m3fn_x4_to_f32).
 // Grid (n_kv_heads, ceil(M / R), n_cfg + (tmeta ? 1 : 0)), block 256.  Partials [M, n_q_heads, n_cfg + 1, 130] (128 values, running max, running sum).
 // Requires n_q_heads == 3 * n_kv_heads, head_dim 128 (the host checks).
 template <int KV_MODE, int R>
