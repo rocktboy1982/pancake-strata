@@ -771,7 +771,7 @@ public:
         (void)opts;
         const char* arch = mem_info_.arch_name;
         const bool gfx11 = strata::inkling2::port1::gfx11_fast_arch(arch);
-        // ink-fast: a Strix Halo state that only carries STRATA_INK_FAST_<NAME> sub-switches does not stop GQA_SHARED / KV_INT8 / VERIFY_ECAP; the bundle (STRATA_INK_GFX11_FAST=1) does, as before
+        // ink-fast: a Strix Halo state that only carries STRATA_INK_FAST_<NAME> sub-switches does not stop GQA_SHARED / VERIFY_ECAP; the bundle (STRATA_INK_GFX11_FAST=1) does, as before
         const bool other_set = (r9700_ != nullptr) || (halo_ != nullptr && !halo_->cfg.gfx11_subset_only());
         const char* ec_txt = std::getenv("STRATA_INK_VERIFY_ECAP");
         const int ec = cap::verify_ecap_parse(ec_txt);
@@ -797,33 +797,10 @@ public:
                                      "deterministic run to run\n", 1, gqa_splits_, gqa_chunk_);
             }
         }
-        if (cap::flag_on(std::getenv("STRATA_INK_KV_INT8"))) {
-            if (!gfx11 || other_set) {
-                std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1 is taken on the generic gfx1100..gfx1103 path only (not with the R9700 or Strix Halo sets): off\n");
-            } else {
-                kv_int8_ = true;
-                const KvDtype kv_prev = default_kv_dtype_;
-                default_kv_dtype_ = KvDtype::FP8_E4M3;   // the 1-byte pool with a float scale per token and per K / V; the codec is int8 (g_ink_kv_int8)
-                const int one = 1;
-                if (hipMemcpyToSymbol(HIP_SYMBOL(strata::inkling2::hip::g_ink_kv_int8), &one, sizeof(int)) != hipSuccess) {
-                    kv_int8_ = false;
-                    default_kv_dtype_ = kv_prev;
-                    std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1: could not set the device flag: off\n");
-                } else {
-                    std::fprintf(stderr, "[ink-hip] STRATA_INK_KV_INT8=1 (changes the output): K/V of every visit are stored as signed int8 codes with one float scale per token "
-                                         "and per K / V (scale = max|x| / 127 over the token's 8 heads x 128 values, round to nearest), dequantised when read; 16 KiB per token over the 8 "
-                                         "global visits instead of 32 KiB; replaces --kv fp16 / auto\n");
-                }
-            }
-        }
-        df2_kv_cost_ = cap::kv_cost_parse(std::getenv("STRATA_INK_DF2_KV_COST"));
-        if (df2_kv_cost_ > 0.0)
-            std::fprintf(stderr, "[ink-hip] STRATA_INK_DF2_KV_COST=%g: the DFlash 2 window model adds %g x (position / 32768) x (1 + %.2f x (rows - 1)) plain steps of verify attention "
-                                 "(only the window size changes; verify still decides every token)\n", df2_kv_cost_, df2_kv_cost_, gqa_shared_ ? cap::kSharedRowSlope : 1.0);
         // ink-all: the rules for combining the ink-fuse / ink-cap / ink-port1 / ink-r2 switches (ink_hip_combo.h); enforced here (bits that cannot run are cleared)
         // and per visit by the shared branch predicates (combo::gqa_decode_visit / gqa_verify_visit / fuse_attn_decode).
         strata::inkling2::combo::Switches cs;
-        cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.kv_int8 = kv_int8_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_; cs.kv_cost = df2_kv_cost_;
+        cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_;
         cs.trace = strata::inkling2::port1::route_trace_on(std::getenv("STRATA_INK_ROUTE_TRACE"));
         cs.q8_trunk = strata::inkling2::q8t::trunk_requested(std::getenv("STRATA_INK_Q8_TRUNK"));
         cs.q8_unembed = strata::inkling2::q8t::unembed_requested(std::getenv("STRATA_INK_Q8_UNEMBED"));
@@ -831,7 +808,7 @@ public:
         cs.fast_bundle = halo_ && halo_->cfg.gfx11_bundle;
         const auto cr = strata::inkling2::combo::resolve(cs);
         dec_fuse_ = cr.fuse;
-        if (cs.fuse != 0 || cs.gqa || cs.kv_int8 || cs.ecap >= 0 || cs.dec_splits > 4 || cs.trace || cs.q8_trunk || cs.q8_unembed || cs.fast != 0)
+        if (cs.fuse != 0 || cs.gqa || cs.ecap >= 0 || cs.dec_splits > 4 || cs.trace || cs.q8_trunk || cs.q8_unembed || cs.fast != 0)
             for (const auto& ln : cr.lines) std::fprintf(stderr, "[ink-hip] %s\n", ln.c_str());
     }
 
@@ -4044,7 +4021,7 @@ public:
             if (mb < 3 && df2_plain_ <= 0.0) continue;
             const double e_tok = pref_p[mb - 1];
             const double exp_frac = 1.0 - std::pow(15.0 / 16.0, (double)mb);
-            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac + cap::kv_cost_term(mb, anchor_pos, df2_kv_cost_, gqa_shared_));   // STRATA_INK_DF2_KV_COST: 0 when off
+            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac);
             if (mb < 3) rate *= df2_plain_;
             if (rate > best_rate) { best_rate = rate; best_m = mb; }
         }
@@ -15690,8 +15667,6 @@ private:
     bool gqa_shared_ = false;            // STRATA_INK_GQA_SHARED=1: shared-K/V split-KV attention of the global visits (decode B=1, tree verify)
     int gqa_splits_ = 16;                // STRATA_INK_GQA_SPLITS
     int gqa_chunk_ = 256;                // STRATA_INK_GQA_CHUNK
-    bool kv_int8_ = false;               // STRATA_INK_KV_INT8=1 (LOSSY): the FP8-layout pool holds int8 + per-token scales
-    double df2_kv_cost_ = 0.0;           // STRATA_INK_DF2_KV_COST=x: long-context term of the DFlash 2 window model
     GpuBuffer sc_gqa_part_;
     bool gqa_geom_ok() const { return c_.n_head == 3 * c_.n_kv && c_.head_dim == 128; }
     int dec_splits_ = 4;                 // STRATA_INK_DEC_SPLITS (8 / 16 / 32; 4 = shipped): KV splits of the one-token decode attention on the global visits
