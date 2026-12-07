@@ -20,7 +20,6 @@
 #include "ink_hip_tree.hip.h"
 #include "ink_hip_cap.hip.h"
 #include "ink_hip_combo.h"
-#include "ink_hip_q8trunk.h"
 #include "ink_hip_moe_topup.hip.h"
 #include "ink_hip_blaslt.hpp"
 #include "ink_hip_hybrid.hpp"
@@ -793,13 +792,11 @@ public:
         // and per visit by the shared branch predicates (combo::gqa_decode_visit / gqa_verify_visit / fuse_attn_decode).
         strata::inkling2::combo::Switches cs;
         cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.dec_splits = dec_splits_; cs.kv_cost = df2_kv_cost_;
-        cs.q8_trunk = strata::inkling2::q8t::trunk_requested(std::getenv("STRATA_INK_Q8_TRUNK"));
-        cs.q8_unembed = strata::inkling2::q8t::unembed_requested(std::getenv("STRATA_INK_Q8_UNEMBED"));
         cs.fast = halo_ ? halo_->cfg.fast_bits : 0u;                 // ink-fast: the gfx11 fast bits that are on (0 on every other path)
         cs.fast_bundle = halo_ && halo_->cfg.gfx11_bundle;
         const auto cr = strata::inkling2::combo::resolve(cs);
         dec_fuse_ = cr.fuse;
-        if (cs.fuse != 0 || cs.gqa || cs.dec_splits > 4 || cs.q8_trunk || cs.q8_unembed || cs.fast != 0)
+        if (cs.fuse != 0 || cs.gqa || cs.dec_splits > 4 || cs.fast != 0)
             for (const auto& ln : cr.lines) std::fprintf(stderr, "[ink-hip] %s\n", ln.c_str());
     }
 
@@ -1354,33 +1351,6 @@ public:
                     // compact GGUF trunk (GSQ-RCO files): the 0.9 GB embedding table stays in pinned mapped host RAM, a lookup reads one 4.6 KB row over PCIe
                     if (!hip_ok(alloc_gpu_buffer(pt.buf, ti.bytes, true, true), "alloc host embed", err)) return false;
                     std::memcpy(pt.buf.host_ptr, sec1.data() + ti.off, ti.bytes);
-                } else if (name == unemb_k && strata::inkling2::q8t::unembed_requested(std::getenv("STRATA_INK_Q8_UNEMBED"))) {
-                    // ink-q8 (LOSSY): a BF16 / F16 / F32 unembedding becomes the engine's Q8_ROW wire format ([rows] fp32 scales, then [rows, cols] int8) before the upload; every unembedding kernel already
-                    // reads fmt 100.  A block-quantised (<= 8 bit) unembedding is left alone: Q8_ROW would be larger.  Row at a time on the host: no 1.8 GB float copy.
-                    const size_t rows = static_cast<size_t>(ti.rows()), cols = static_cast<size_t>(ti.cols());
-                    const bool conv = strata::inkling2::q8t::unembed_convertible(ti.fmt) && rows > 0 && cols > 0 && rows * cols == static_cast<size_t>(ti.numel()) &&
-                                      ti.bytes == rows * cols * static_cast<size_t>(strata::inkling2::q8t::src_bytes_per_weight(ti.fmt));
-                    if (conv) {
-                        std::vector<uint8_t> wire(strata::inkling2::q8t::q8row_bytes(rows, cols));
-                        int8_t* qd = reinterpret_cast<int8_t*>(wire.data() + rows * sizeof(float));
-                        std::vector<float> rowf(cols);
-                        const uint8_t* src = sec1.data() + ti.off;
-                        for (size_t r = 0; r < rows; ++r) {
-                            if (ti.fmt == F_F32) std::memcpy(rowf.data(), src + r * cols * 4, cols * 4);
-                            else if (ti.fmt == F_BF16) { const uint16_t* hp = reinterpret_cast<const uint16_t*>(src) + r * cols; for (size_t c = 0; c < cols; ++c) rowf[c] = ink2::bf16_to_f32(hp[c]); }
-                            else { const uint16_t* hp = reinterpret_cast<const uint16_t*>(src) + r * cols; for (size_t c = 0; c < cols; ++c) rowf[c] = ink2::fp16_to_f32(hp[c]); }
-                            float sc = 1.0f;
-                            strata::inkling2::q8t::q8row_quant_row(rowf.data(), static_cast<int>(cols), qd + r * cols, &sc);
-                            std::memcpy(wire.data() + r * sizeof(float), &sc, sizeof(float));
-                        }
-                        if (!upload_raw(pt.buf, wire.data(), wire.size(), err)) return false;
-                        pt.info.fmt = F_Q8ROW;
-                        pt.info.bytes = wire.size();
-                        std::fprintf(stderr, "[ink-hip] %s\n", strata::inkling2::q8t::unembed_line(true, ti.fmt, rows, cols, ti.bytes / 1048576.0, wire.size() / 1048576.0).c_str());
-                    } else {
-                        if (!upload_raw(pt.buf, sec1.data() + ti.off, ti.bytes, err)) return false;
-                        std::fprintf(stderr, "[ink-hip] %s\n", strata::inkling2::q8t::unembed_line(false, ti.fmt, rows, cols, 0.0, 0.0).c_str());
-                    }
                 } else if (!upload_raw(pt.buf, sec1.data() + ti.off, ti.bytes, err)) return false;
                 packed_trunk_[name] = pt;
             } else if (is_large_2d_matmul(name, ti)) {
@@ -3206,8 +3176,6 @@ public:
                 const int tot_qkvrg = 2 * q_dim + r_dim + 2 * kv_dim;
                 halo_->q8_qkvrg.resize(c_.n_phys);
                 halo_->q8_wo.resize(c_.n_phys);
-                // ink-q8: STRATA_INK_Q8_TRUNK_WO=0 keeps wo on the fused BF16 path (the Q8 wo costs two extra launches per one-token visit: activation quantiser + separate ShortConv)
-                const bool q8t_wo_on = !halo_->cfg.q8t_rows || strata::inkling2::q8t::wo_enabled(std::getenv("STRATA_INK_Q8_TRUNK_WO"));
                 for (int il = 0; il < c_.n_phys; ++il) {
                     if (trunk_qkvrg_[il].dev_ptr != nullptr &&
                         trunk_qkvrg_[il].bytes == static_cast<size_t>(tot_qkvrg) * D * sizeof(uint16_t)) {
@@ -3224,7 +3192,7 @@ public:
                         } else { qm.release(); (void)hipGetLastError(); }
                     }
                     const std::string wo_k = "model.llm.layers." + std::to_string(il) + ".attn.wo_ud.weight";
-                    if (q8t_wo_on && trunk_bf16_.count(wo_k) > 0 && (q_dim & 31) == 0 &&
+                    if (trunk_bf16_.count(wo_k) > 0 && (q_dim & 31) == 0 &&
                         trunk_bf16_[wo_k].bytes == static_cast<size_t>(D) * q_dim * sizeof(uint16_t)) {
                         auto& qm = halo_->q8_wo[il];
                         if (alloc_gpu_buffer(qm.d_q8, static_cast<size_t>(D) * q_dim, mem_info_.is_uma) == hipSuccess &&
@@ -3241,19 +3209,6 @@ public:
                 }
             }
             if (!hip_ok(hipStreamSynchronize(stream_), "halo init transcode sync", err)) return false;
-            if (halo_->cfg.q8t_rows) {
-                int n_qkv = 0, n_wo = 0;
-                double q8_b = 0.0, bf_b = 0.0;
-                for (int il = 0; il < c_.n_phys; ++il) {
-                    if (il < static_cast<int>(halo_->q8_qkvrg.size()) && halo_->q8_qkvrg[il].ready) { ++n_qkv; q8_b += halo_->q8_qkvrg[il].d_q8.bytes + halo_->q8_qkvrg[il].d_sc.bytes; bf_b += trunk_qkvrg_[il].bytes; }
-                    if (il < static_cast<int>(halo_->q8_wo.size()) && halo_->q8_wo[il].ready) { ++n_wo; q8_b += halo_->q8_wo[il].d_q8.bytes + halo_->q8_wo[il].d_sc.bytes; bf_b += static_cast<double>(c_.hidden) * c_.n_head * c_.head_dim * 2.0; }
-                }
-                std::fprintf(stderr, "[ink-halo] %s; qkv+r+gate Q8 on %d layers, wo Q8 on %d layers (STRATA_INK_Q8_TRUNK_WO=%d)\n",
-                             strata::inkling2::q8t::trunk_line(std::min(n_qkv, n_wo > 0 ? n_wo : n_qkv), c_.n_phys, q8_b / 1048576.0, bf_b / 1048576.0).c_str(), n_qkv, n_wo,
-                             strata::inkling2::q8t::wo_enabled(std::getenv("STRATA_INK_Q8_TRUNK_WO")) ? 1 : 0);
-                if (n_qkv == 0)
-                    std::fprintf(stderr, "[ink-halo] STRATA_INK_Q8_TRUNK=1: no layer got a Q8 copy (not enough VRAM or an unexpected matrix shape): the run is the stock BF16 run\n");
-            }
         }
         return true;
     }
@@ -8964,7 +8919,7 @@ private:
                                            ip < static_cast<int>(r9700_->q8_qkvrg.size()) && r9700_->q8_qkvrg[ip].ready);
             const bool use_halo_sf4_qkv = (!use_r9700_q8_qkv && halo_ && halo_->sf4_trunk_ready && !exact_rows_ && B <= 16 &&
                                            ip < static_cast<int>(halo_->sf4_qkvrg.size()) && halo_->sf4_qkvrg[ip].ready);
-            const bool use_halo_q8_qkv = (!use_r9700_q8_qkv && !use_halo_sf4_qkv && halo_ && halo_->cfg.trunk_q8 && (!exact_rows_ || halo_->cfg.q8t_rows) && B <= 16 &&
+            const bool use_halo_q8_qkv = (!use_r9700_q8_qkv && !use_halo_sf4_qkv && halo_ && halo_->cfg.trunk_q8 && !exact_rows_ && B <= 16 &&
                                           ip < static_cast<int>(halo_->q8_qkvrg.size()) && halo_->q8_qkvrg[ip].ready);
             if (use_r9700_q8_qkv) {
                 launch_r9700_q8_qkvrg(ip, p, B, has_msgs || !is_swa, is_swa,
@@ -10017,7 +9972,7 @@ private:
                                           ip < static_cast<int>(r9700_->q8_wo.size()) && r9700_->q8_wo[ip].ready);
             const bool use_halo_sf4_wo = (!use_r9700_q8_wo && halo_ && halo_->sf4_trunk_ready && !exact_rows_ && B <= 16 &&
                                           ip < static_cast<int>(halo_->sf4_wo.size()) && halo_->sf4_wo[ip].ready);
-            const bool use_halo_q8_wo = (!use_r9700_q8_wo && !use_halo_sf4_wo && halo_ && halo_->cfg.trunk_q8 && (!exact_rows_ || halo_->cfg.q8t_rows) && B <= 16 &&
+            const bool use_halo_q8_wo = (!use_r9700_q8_wo && !use_halo_sf4_wo && halo_ && halo_->cfg.trunk_q8 && !exact_rows_ && B <= 16 &&
                                          ip < static_cast<int>(halo_->q8_wo.size()) && halo_->q8_wo[ip].ready);
             const bool r9700_any_quant_aout = (r9700_quant_aout || r9700_pf_quant_aout);
             if (use_r9700_q8_wo && B < 256 && all_distinct_slots && rec_slot < 0) {
@@ -12436,7 +12391,7 @@ private:
                                            ip < static_cast<int>(r9700_->q8_qkvrg.size()) && r9700_->q8_qkvrg[ip].ready);
             const bool use_halo_sf4_qkv = (!use_r9700_q8_qkv && halo_ && halo_->sf4_trunk_ready && !exact_rows_ && B <= 16 &&
                                            ip < static_cast<int>(halo_->sf4_qkvrg.size()) && halo_->sf4_qkvrg[ip].ready);
-            const bool use_halo_q8_qkv = (!use_r9700_q8_qkv && !use_halo_sf4_qkv && halo_ && halo_->cfg.trunk_q8 && (!exact_rows_ || halo_->cfg.q8t_rows) && B <= 16 &&
+            const bool use_halo_q8_qkv = (!use_r9700_q8_qkv && !use_halo_sf4_qkv && halo_ && halo_->cfg.trunk_q8 && !exact_rows_ && B <= 16 &&
                                           ip < static_cast<int>(halo_->q8_qkvrg.size()) && halo_->q8_qkvrg[ip].ready);
             if (use_r9700_q8_qkv) {
                 launch_r9700_q8_qkvrg(ip, p, B, has_msgs || !is_swa, is_swa,
