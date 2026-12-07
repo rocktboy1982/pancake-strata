@@ -8,7 +8,6 @@
 //   STRATA_INK_GQA_SHARED=1      (default off, NOT bit-exact: reduction order)  one K/V read for the 3 query heads of a GQA group (and, in a verify window,
 //                                for up to 4 rows): split-KV decode / tree-verify attention of the GLOBAL visits.
 //   STRATA_INK_GQA_SPLITS=N      max KV splits of that kernel (4..32, default 16);  STRATA_INK_GQA_CHUNK=T  tokens per split (64..8192, default 256).
-//   STRATA_INK_KV_INT8=1         (LOSSY, default off)  the FP8-layout KV pool holds int8 + one float scale per token and per K / V instead of e4m3.
 //
 // No code of any fork is used.  Papers the ideas come from: MoE-Spec arXiv 2602.16052 (per-layer expert budget in the verify window, lossy), EVICT arXiv 2605.00342
 // (draft-tree truncation by a profiled verify cost, lossless), flash decoding (split-KV with a log-sum-exp merge).
@@ -128,21 +127,6 @@ constexpr KeyRange gqa_split_range(int len, int n_eff, int sp) noexcept {
     const int beg = sp * c;
     const int e = beg + c;
     return KeyRange{beg < len ? beg : len, e < len ? e : len};
-}
-
-// ---- STRATA_INK_KV_INT8: reference quantiser (the device kernel does the same arithmetic) -----------------------------------------------------------
-// One scale per token and per K / V: scale = max|x| / 127 over the token's n_kv * head_dim values (1.0 when max|x| <= 1e-12), q = clamp(rint(x / scale), -127, 127),
-// x' = q * scale.  The scale lives in the existing per-token float array of the FP8 layout (k_scales / v_scales), the codes in the 1-byte pool.
-inline float kv_int8_scale(const float* x, int n) noexcept {
-    float mx = 0.0f;
-    for (int i = 0; i < n; ++i) { const float a = std::fabs(x[i]); if (a > mx) mx = a; }
-    return (mx > 1e-12f) ? mx * (1.0f / 127.0f) : 1.0f;
-}
-inline int8_t kv_int8_code(float x, float inv_scale) noexcept {
-    float q = std::nearbyint(x * inv_scale);
-    if (q > 127.0f) q = 127.0f;
-    if (q < -127.0f) q = -127.0f;
-    return static_cast<int8_t>(q);
 }
 
 }  // namespace strata::inkling2::cap
