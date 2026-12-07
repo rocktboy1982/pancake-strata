@@ -1,6 +1,6 @@
 # pancake-strata
 
-<p align="center"><img src="docs/media/pancake-strata-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup, and a number cruncher" width="900"></p>
+<p align="center"><img src="docs/media/pancake-strata-banner.svg" alt="Pancake Strata: a stack of pancakes next to an adding machine showing the 64K prefill speed" width="900"></p>
 
 **A performance fork of [Strata](https://github.com/Niko1221/Strata) for running large mixture-of-experts language models on one consumer GPU with a lot of system RAM. Optimised and measured on AMD RDNA 3.**
 
@@ -122,11 +122,11 @@ Everything here was measured on one box against Strata itself, on the same box w
 
 | model / pack | how | reference arm | result | measured quality cost | source |
 |---|---|---|---|---|---|
-| Qwen4 full stack (nofp8 + table + pf8192 + `STRATA_PF_HCDOWN=1`) | all four | stock build | short decode +22.4%; prefill +32.2% (3K), +83.6% (64K); with `STRATA_GDN_CHUNKED=1`: +37.1% / +92.7% | text differs more than the null (7 vs 4 of 25 requests); no KL tool for Qwen4. The exact stack without hcdown is NOT measured (card nbq4x1 proposed, not queued) | nbq4s1, nbq4t1 |
+| Qwen4 full stack (nofp8 + table + pf8192 + `STRATA_PF_HCDOWN=1`) | all four | stock build | short decode +22.4%; prefill +32.2% (3K), +83.6% (64K); with `STRATA_GDN_CHUNKED=1`: +37.1% / +92.7% | text differs more than the null (7 vs 4 of 25 requests); no KL tool for Qwen4. The exact stack without hcdown is NOT measured as one arm (it is an arm of the queued all-in chain, nbai-q4); the Qwen4 task gate tg31b is running | nbq4s1, nbq4t1; T-2317 |
 | Qwen4 `STRATA_PF_HCDOWN=1`, `STRATA_GDN_CHUNKED=1` (each alone) | switch | stock build | hcdown prefill +11.7% (3K) / +14.7% (64K); gdnchunk +2.4% / +2.8%; 16K prefill +15.6% / +2.5% (one start) | each **lossy-small**: text differs in 6 of 25 (hcdown) and 5 of 25 (gdnchunk) requests against a null of 2 of 25 (one start per arm) | nbq4c1, nbq4g1 |
 | Qwen3.6 dense MMQ (`-DSTRATA_MMQ=ON` build, `STRATA_DENSE_MMQ=1`) | build option + switch | switch unset | prefill +31.6% (32K), +17.7% (64K) | KL 0.0029, top-1 96.9% (n=1 run); 32K text diverges at token 0; text differs in 11 of 26 requests (null 0 of 26); decode after the 32K read +0.3% +-5.8% at n=3 (no loss resolved; the -4.9% of one start was noise) | nbmq-dense-confirm, pf27cmpd3, nbdense-dec, nbfdkl2 |
 | Qwen3.6 FA stack (`ATT_GROUPED` + `FA` + `FA_HEAVY_FIRST`) | three switches | switch unset | prefill +25.3% (32K), +60.8% (64K); short decode +6.2% +-2.5% (117.1 tok/s, drafts accepted 0.76) | KL 0.0022 (n=1 run); text diverges at token 68 (16K) / 0 (32K); differs in 7 of 26 requests (null 0 of 26) | nbmq-dense-confirm; T-2268; nbfdkl2 |
-| Qwen3.6 FA + dense | both | switch unset | prefill +78.1% (32K), +111.0% (64K) | KL 0.0034 (about 3.4x the KV-width opt-in); the KLs do not compound (0.0034 vs 0.0051 sum); differs in 10 of 26 requests | nbmq-dense-confirm, nbfdkl, nbfdkl2 |
+| Qwen3.6 FA + dense | both | switch unset | prefill +78.1% (32K), +111.0% (64K) | KL 0.0034 (about 3.4x the KV-width opt-in); the KLs do not compound (0.0034 vs 0.0051 sum); differs in 10 of 26 requests. **Task gate tg31a: PASS** (code-edit tasks, 100 tasks x 3 reps per arm: 60.0% vs the base 59.3%, +0.7 pts, 95% interval [-1.7, +3.0], base run twice: null +0.0): not detectably worse than 5 pts on this task type, never proof of equal | nbmq-dense-confirm, nbfdkl, nbfdkl2, tg31a; T-2312, T-2313, T-2321 |
 | Qwen3.6 W11 fused experts (`STRATA_Q36_FUSED_W11=1`) | switch | switch unset | prefill +7.3% (32K), +4.4% (64K); decode flat | **NOT exact:** KL 0.0018, top-1 95.4% (n=1 run); 5 of 24 prompts diverge | mqs1952w11, pf27cmpw3 |
 | Inkling-2-Mini FAST bundle (`STRATA_INK_GFX11_FAST=1`) | switch | stock arm | prefill 1524.4 -> 2572.2 (+68.7%, 4K), 1218.3 -> 2216.1 (+81.9%, 32K), 1019.8 -> 1911.3 (+87.4%, 64K); decode +1.9% / -0.9% / -0.8% (n=3, spreads 0.02-0.36%) | **NOT bit-exact:** KL 0.00235, top-1 96.9%, dNLL -0.011 (class FAIL of the near-class KL gate); the smoke text differs (3K diverges after 1 token) | nbinkfast-conf2, nbinkfast-kl2, nbinkfast-sm2 |
 | Inkling `STRATA_HIP_MOE_I8=1` | switch | stock arm | prefill +7.0% (4K), +6.1% (32K) | smoke differs (3K text diverges at the first token) | nbinkm8c2 |
@@ -146,6 +146,8 @@ Everything here was measured on one box against Strata itself, on the same box w
 | Qwen4 speculative draft K, min-p, PLE placement | K=3 is best (K=2 -3.9% short, -9.9% edit; K=4 +0.6% / -2.6%); min-p no signal (one start per arm); PLE mmap -1.8% / ram flat | q4dspec, q4dminp, q4dple |
 | Inkling prefill chunk size; Q8 trunk | chunk 8192 / 4096 / 1024 flat to 0.3%; Q8 trunk +7.3% inside a wide spread (q8qkv +5.9% at 32K only) | T-2277; nbinkq8-screen2 |
 | Qwen3.6 expert-MMQ part | never measured (the arm was inert; the expert MMQ code is dead in dev) | T-2291, T-2297 |
+| Dense MMQ on Flash-Next IQ2_XS (`STRATA_DENSE_MMQ=1`, `-DSTRATA_MMQ=ON` build) | the switch applied (census: 111 dense GEMM calls per run served) and gave no gain: 10K prefill -1.85%, 32K prefill -1.97% (n=2, noisy: reference spreads 20-39%); short decode -14% unresolved (spread 44%). The dense weights are small (about 1.4 GiB in the Q2_0 pack); **dropped** | nbmmq-iq2; T-2322 |
+| Dense MMQ on Qwen4 | **inert, not measured:** the dense arm was identical to the exact arm (the MMQ lines never printed). Cause read from the code: on gfx11 the padded-GEMM branch runs before the MMQ hook for Q8_0 / Q5_K tensors; the screen `nbmmq-q4b` with a `STRATA_PF_PAD=0` control arm is queued (expected gain 0 to +3%, ESTIMATE) | nbmmq-q4; T-2323 |
 | Qwen3.6 decode after the 32K read with dense / FA | no loss at n=3 (dense +0.3% +-5.8%, FA -1.3% +-4.6%, FA + dense -1.6% +-3.8%); the -4.9% of an earlier one-start run was noise. A -5% loss cannot be excluded for FA + dense | nbdense-dec |
 
 **What this does not show.** *Default-safe* means exact or text within the measured run-to-run null, with no case worse than -3%; it does not mean proven bit-identical. Every comparison above is against Strata v0.2.27 on this box (the three Flash-Next profile rows are on the v0.2.24 base or against our own stack, as labelled): nothing here is compared with llama.cpp or any other engine (third-party comparison: not measured). The lossy rows have a KL or text measure only; the end-to-end task gate is still missing for the Qwen3.6, Qwen4 and Inkling stacks (a token-forcing gate cannot be built for Qwen3.6, which has no `STRATA_LOGPOS`), and Qwen4 has no KL tool. Text checks are one start per arm. Written 2026-12-07 from the box verdicts of T-2276 .. T-2301 and the stages named in the rows; other boxes, quants and PCIe generations are not covered. The earlier, longer tables are kept in the [appendix](#development-history-and-full-measured-tables).
@@ -312,7 +314,7 @@ How quality is measured:
 3. **Token-forcing gate** (`tools/pancake/quality_gate.py`): feeds the reference tokens and compares the probabilities; margin 0.5 pt, noise about 0.02 pt; class A = no measurable loss.
 4. **Task gate** (`tools/pancake/task_gate.py`): task success on a fixed task set; 90-100 tasks, so its resolution is coarse (a 5-point margin): it shows "no measurable loss", not proof, and a reference that scores 90/90 sits at a ceiling that cannot show a small loss.
 
-**What we cannot show yet.** No end-to-end task accuracy exists for the lossy Qwen3.6, Qwen4 and Inkling stacks: the task gates `tg31a` (Qwen3.6; its probe passes: the reference scores 0.550 of 20 tasks, so the gate has power), `tg31b` (Qwen4) and `tg31c` (Inkling) are queued or running on the box, with no result yet. A token-forcing gate cannot be built for Qwen3.6 (no `STRATA_LOGPOS`), and Qwen4 has no KL tool. Until those land, the tier table's Balanced and Max rows are `provisional`, and the quality column is the KL or text measure only.
+**What we cannot show yet.** No end-to-end task accuracy exists for the lossy Qwen3.6, Qwen4 and Inkling stacks: the task gate `tg31a` has run for Qwen3.6 FA + dense and PASSED (60.0% vs 59.3%, +0.7 pts [-1.7, +3.0], 100 tasks x 3 reps, code-edit tasks only; T-2321); `tg31b` (Qwen4) is running and `tg31c` (Inkling) is queued on the box, with no result yet. A token-forcing gate cannot be built for Qwen3.6 (no `STRATA_LOGPOS`), and Qwen4 has no KL tool. Until those land, the tier table's Balanced and Max rows are `provisional`, and the quality column is the KL or text measure only.
 
 ## How we measure
 
@@ -326,6 +328,7 @@ Short list; the full table with numbers is Table 3 in [How fast is it compared t
 - Qwen3.6 re-tuned hipBLASLt table: +0.0% prefill, text identical (nbq36tab).
 - Qwen3.6 hybrid rows and RDNA Q6K: +0.7% / +0.9% at n=3 (nbs1-q36res3).
 - Qwen4 speculative K=2 / K=4, min-p, PLE placement: no gain.
+- Dense MMQ on Flash-Next IQ2_XS: applied, no gain (-1.85% / -1.97% prefill, n=2; T-2322). Dense MMQ on Qwen4: inert, not yet measured (T-2323).
 - Inkling prefill chunk size and Q8 trunk: flat.
 - GPU power profile COMPUTE: no lever (T-2186, T-2201); Flash-Next ECAP lookup windows: killed (T-2198, T-2199).
 
@@ -346,7 +349,7 @@ Only these documents are maintained (AGENTS.md rules 1-3):
 ## Status and roadmap
 
 - **Done:** the work line `dev-v0227` carries everything coded (default off) on upstream v0.2.27; the verified positives are on `positives-v0227`; the release candidate `release/v0227-rc1` passed the box verification (host tests, no-regression receipt accepted by the owner, T-2262 .. T-2267). The install tiers, the wizard and the data file are on `dev-v0227`.
-- **In flight:** an all-in integrated build and its box tests (many flags together per engine), the push of the verified set to `positives-v0227`, and the task gates `tg31a` / `tg31b` / `tg31c` for the lossy stacks. The Qwen4 exact stack as one measured arm (card `nbq4x1`) is proposed, not queued.
+- **In flight:** an all-in integrated build and its box tests (many flags together per engine), the push of the verified set to `positives-v0227`, and the task gates for the lossy stacks (`tg31a` PASSED for Qwen3.6 FA + dense, `tg31b` / `tg31c` pending). The Qwen4 exact stack as one measured arm is part of the queued all-in chain (`nbai-q4`).
 - **Waiting for the owner:** the release itself (the final yes), and the tier status words moving from `provisional` to `measured` once the gates land.
 - **Not planned:** a comparison with llama.cpp or other engines, CUDA speed work, the expert MMQ path, a search for more exact speed-ups on Qwen3.6 and Inkling (owner decision 2026-12-07), and tests on Strata-rdna3 (paused).
 
