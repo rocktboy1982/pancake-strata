@@ -12,7 +12,7 @@ Qwen3.6-35B-A3B; see README §8 and `docs/MODELS.md`.
 
 1. Read this file (the fork part above the second `# AGENTS.md` header; the part below it is upstream's contributor text, kept unchanged).
 2. Read the owner's memory index `MEMORY.md` (folder `C:\Users\iancu\.claude\projects\C--Users-iancu\memory\`): its first line is the short authoritative current state (`project-current-state-2026-12-07.md`); the tail of the state log `pancake-leads-test-state-2026-11-29.md` holds the dated events and owner decisions.
-3. `git fetch origin`, then read the newest `STATUS` block at the top of `MOD_PLAN.md` (verdict table, owner decisions, branch map, open items) and its section titled `HOW TO USE THE BOX` (the box runbook; verify the heading exists on `origin/dev-v0227` before you cite it: it is added by the docs pass of 2026-12-07).
+3. `git fetch origin`, then read section `0. STATE NOW` of `MOD_PLAN.md` (branches, what is verified, what runs, the open owner checklist; since 2026-12-08 the older `STATUS` blocks are under section 7 HISTORY) and its section `5. HOW TO USE THE BOX (runbook)` (the box runbook, heading `HOW TO USE THE BOX (runbook, 2026-12-07)` inside it; verify the heading exists on `origin/dev-v0227` before you cite it: it is added by the docs pass of 2026-12-07).
 4. Check the real heads with `git ls-remote origin` (heads in docs go stale), and the box with `ls` / `cat` / `scp` only while a measured stage runs (rule 15, Box operations).
 5. Run the dedupe gate (rule 15b) before taking on any lead; say the row ids you found first.
 6. Before any push, branch, tag, worktree or box action apply rules 9, 12, 16 and the Box operations list; ask the owner with `AskUserQuestion` for every decision (rule 16).
