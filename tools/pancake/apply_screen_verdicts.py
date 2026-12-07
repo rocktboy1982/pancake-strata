@@ -259,9 +259,36 @@ def main():
                 sys.exit(f"bad line: {ln}")
         todo.append((iid, v, text.strip()))
     stopped = False
+    # canonical order (the order the excision commits were tested in) and the pre-resolved group commits of the three Inkling cap extras
+    order = ["inkkvint8", "inkecap", "inkkvcost", "inksync", "inktrace", "inkq8", "inklookup"]
+    todo.sort(key=lambda x: order.index(x[0]) if x[0] in order else 99)
+    neg = [i for i, v, _ in todo if v == "NEGATIVE" and ids[i]["in_main"].startswith("yes")]
+    cap = [i for i in ("inkkvint8", "inkecap", "inkkvcost") if i in neg]
+    gtag = {frozenset(("inkkvint8", "inkecap", "inkkvcost")): "inkkvint8+inkecap+inkkvcost", frozenset(("inkkvint8", "inkecap")): "inkkvint8+inkecap",
+            frozenset(("inkecap", "inkkvcost")): "inkecap+inkkvcost", frozenset(("inkkvcost", "inkkvint8")): "inkkvcost+inkkvint8"}.get(frozenset(cap))
+    gcommit = None
+    if gtag:
+        for scope in (["--branches=ex-*"], [a.excise_branch]):
+            r = git("log", *scope, "--format=%H", "-1", "--extended-regexp", f"--grep=^[[]excise {gtag}[]]")
+            if r.stdout.strip():
+                gcommit = r.stdout.strip()
+                break
+        print(f"group commit [{gtag}]: {gcommit[:9] if gcommit else 'NOT FOUND (single commits are tried, conflicts are merged word by word)'} for {' '.join(cap)}")
+    group_applied = False
     for iid, v, text in todo:
         it = ids[iid]
         print(f"{iid}: {it['verdict']} -> {v}")
+        if gcommit and iid in cap:
+            if not group_applied:
+                group_applied = True
+                if a.execute:
+                    if not cherry_pick(gcommit, iid):
+                        stopped = True
+                        break
+                    git("commit", "-q", "-m", f"[excised {gtag}] removed after the box screen ({text or 'NEGATIVE'})" + TRAILERS)
+            if a.execute:
+                it["verdict"], it["in_main"], it["screen_verdict"] = v, "no (excised after the box screen)", f"{v} {text}".strip()
+            continue
         if v == "NEGATIVE" and it["in_main"].startswith("yes"):
             c = excision_commit(a.excise_branch, iid)
             if c:
