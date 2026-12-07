@@ -1,6 +1,6 @@
 // engine/src/inkling2/hip/ink_hip_combo.h
 // ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, KV_INT8, DF2_KV_COST),
-// ink-port1 (DEC_SPLITS) and ink-r2 (ROUTE_TRACE).  Pure host logic, no HIP calls: host test tests/core/ink_hip_combo_test.cpp.
+// ink-port1 (DEC_SPLITS) and ink-r2.  Pure host logic, no HIP calls: host test tests/core/ink_hip_combo_test.cpp.
 //
 // The backend uses the predicates below for its branch conditions, so the test checks the code that runs, not a copy of it.
 //
@@ -15,7 +15,6 @@
 //   ink-fast: STRATA_INK_GFX11_FAST=1 is the five bits of STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH} together (port1::kFastAll); the bundle takes the
 //   Strix Halo state of the engine, which refuses GQA_SHARED / KV_INT8 (their proof lines vanish).  The sub-switches alone leave those allowed.
 //   Every active fast bit prints its exactness class on the 'combination:' lines; the result is bit-exact only with FLUSH alone.
-//   ROUTE_TRACE reads tk_i after the router (fused or not), before the MoE: the final top-8 for every DEC_FUSE router bit; not the tree verify.
 // MIT License - Copyright (c) 2026 Strata contributors
 #pragma once
 
@@ -68,7 +67,6 @@ struct Switches {
     bool kv_int8 = false;    // KV_INT8 accepted
     int dec_splits = 4;
     double kv_cost = 0.0;
-    bool trace = false;
     bool q8_trunk = false;   // STRATA_INK_Q8_TRUNK requested (ink-q8; LOSSY; the device gate may still refuse it)
     bool q8_unembed = false; // STRATA_INK_Q8_UNEMBED requested (ink-q8; LOSSY; a file whose unembedding is already <= 8 bit is left alone)
     unsigned fast = 0;       // port1::kFast* bits that are on (STRATA_INK_FAST_<NAME>, or all five for STRATA_INK_GFX11_FAST=1)
@@ -96,8 +94,6 @@ inline Resolved resolve(const Switches& s) {
         r.lines.push_back("combination rule: STRATA_INK_DEC_SPLITS>4 wins over STRATA_INK_DEC_FUSE bit 4 on the global visits (bit 4 stays on the sliding-window visits)");
     if (s.kv_int8 && s.gqa)
         r.lines.push_back("combination rule: STRATA_INK_GQA_SHARED + STRATA_INK_KV_INT8: the shared-K/V kernels decode the int8 pool (same decoder as the other readers)");
-    if (s.trace && (r.fuse & (p1::kFuseRouter | p1::kFuseRouterMix)) != 0)
-        r.lines.push_back("combination rule: STRATA_INK_ROUTE_TRACE with STRATA_INK_DEC_FUSE bits 8/16: the trace is read after the fused router (final top-8 of every visit)");
     if (s.q8_trunk && (r.fuse & p1::kFuseQkv) != 0)
         r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK=1 (LOSSY) takes the QKV projection of every one-token / <= 16-row visit that has a Q8 copy: STRATA_INK_DEC_FUSE bit 1 is not reached there "
                           "(it stays for prefill-size batches, which keep BF16)");
