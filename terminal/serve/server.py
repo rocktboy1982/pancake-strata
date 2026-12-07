@@ -4468,6 +4468,15 @@ def pre26_metal_defaults(env: dict, cfg: dict, *, platform_name: str | None = No
     return added
 
 
+_TIER_SAID: set = set()
+
+
+def _tier_say_once(line: str) -> None:
+    if line not in _TIER_SAID:
+        _TIER_SAID.add(line)
+        print(line, flush=True)
+
+
 def child_env(cfg: dict, *, offline: bool = False) -> dict:
     """The engine's environment: the CUDA libraries setup installed (pip's nvidia packages, or the toolkit that
     compiled it) first on the library search path."""
@@ -4490,6 +4499,12 @@ def child_env(cfg: dict, *, offline: bool = False) -> dict:
         env["CUDA_VISIBLE_DEVICES"] = ",".join(str(i) for i in ordered_gpus(cfg))
     for k, v in (cfg.get("env") or {}).items():      # engine settings the config carries (AMD: the GEMM tuning table)
         env[str(k)] = str(v)
+    if cfg.get("install_tier") or os.environ.get("STRATA_INSTALL_TIER"):   # the install tier's env members (strata_control/install_tiers.py): the person's own environment / "env" win
+        try:
+            from strata_control import install_tiers as _install_tiers
+            _install_tiers.runtime_env(cfg, env, os.environ, say=_tier_say_once)
+        except ImportError:
+            pass
     # #6497: honor an explicit CPU thread cap (`--pool-workers N` or `threads`) in OpenMP/BLAS runtimes too unless
     # the user already set OMP_NUM_THREADS explicitly.
     pw = _configured_pool_workers(cfg)
