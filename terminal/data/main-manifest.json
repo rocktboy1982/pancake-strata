@@ -373,12 +373,12 @@
     "T-2118"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2118 had the arm; no gain recorded in the ledger row",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise sync]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inktrace",
@@ -412,14 +412,14 @@
     "T-2228"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "coded and host-tested (T-2228); no box screen yet",
    "source": "2209a8498",
    "revert_commits": [
     "2209a8498"
    ],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inklookup]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "rc-verify",

@@ -21796,7 +21796,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 1168,
+     "line": 1154,
      "backend": "cuda-hip",
      "fn": "getenv"
     },
@@ -24734,13 +24734,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 601,
+     "line": 588,
      "backend": "cuda-hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 601,
+     "line": 588,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -25916,74 +25916,6 @@
    "retired_in": ""
   },
   {
-   "name": "STRATA_INK_LOOKUP",
-   "backends": [
-    "cuda-hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/ink_serve.h",
-     "line": 583,
-     "backend": "cuda-hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "string",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [
-    "README.md:511"
-   ],
-   "first_commit": "2209a84982",
-   "first_date": "2026-12-07",
-   "since": null,
-   "last_commit": "2209a84982",
-   "last_date": "2026-12-07",
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling serve loop (all backends, single-stream drafting block), prompt-lookup drafts, default off, port/v0227-inkling. N = the n-gram length (1 = 4, 2..16 as given): when the last N tokens of the request's history (prompt + generated) occurred before, the tokens that followed the most recent earlier occurrence are the draft (up to STRATA_INK_LOOKUP_MAX, default 6) and the neural drafter (DFlash 2, about 3.4 ms a call) is NOT called that step; no match = the neural drafter exactly as before. Works with the drafter off (lookup-only). Every token is still verified by the target (greedy: the target's own token; sampled: the same rejection test as the neural drafts), so the output is the same as without drafting except for the verify-window kernel shape (the last-bit class of every drafter window). Two consecutive lookup windows with no accepted draft token pause the lookup for 16 steps. Prints one startup line and one '[ink-lookup] ...' counter line at exit. Host-tested (ink_lookup_test), compile-checked only: not run on a GPU. Estimate for copy-heavy edits only (ESTIMATE, no measurement): +0..+15% decode; prose 0. Kill rule: spec 1940.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
-   "name": "STRATA_INK_LOOKUP_MAX",
-   "backends": [
-    "cuda-hip"
-   ],
-   "reads": [
-    {
-     "file": "engine/src/inkling2/ink_serve.h",
-     "line": 583,
-     "backend": "cuda-hip",
-     "fn": "getenv"
-    }
-   ],
-   "parse": "flag",
-   "default_state": null,
-   "code_default": null,
-   "engine_sets": [],
-   "engine_defaults": [],
-   "launch_files": [],
-   "launch_sets": [],
-   "launch_reads": [],
-   "doc_mentions": [],
-   "first_commit": "2209a84982",
-   "first_date": "2026-12-07",
-   "since": null,
-   "last_commit": "2209a84982",
-   "last_date": "2026-12-07",
-   "status": "opt-in",
-   "owner": "inkling2",
-   "note": "Inkling serve loop, with STRATA_INK_LOOKUP: the most draft tokens a lookup window may carry, 1..7 (default 6; a window of K+1 rows reads more experts: ink-cap model 1.56x a plain step at 5 rows, ESTIMATE). Anything else keeps 6. No effect without STRATA_INK_LOOKUP.",
-   "retire_after": "",
-   "retired_in": ""
-  },
-  {
    "name": "STRATA_INK_M1_DNPF",
    "backends": [
     "cuda-hip"
@@ -26465,13 +26397,13 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 563,
+     "line": 561,
      "backend": "cuda-hip",
      "fn": "getenv"
     },
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 563,
+     "line": 561,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -27344,7 +27276,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 579,
+     "line": 577,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -27377,7 +27309,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 576,
+     "line": 574,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -27443,7 +27375,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 564,
+     "line": 562,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -27476,7 +27408,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 569,
+     "line": 567,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -27509,7 +27441,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 1685,
+     "line": 1650,
      "backend": "cuda-hip",
      "fn": "getenv"
     },
@@ -30674,7 +30606,7 @@
    "reads": [
     {
      "file": "engine/src/inkling2/ink_serve.h",
-     "line": 593,
+     "line": 580,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
