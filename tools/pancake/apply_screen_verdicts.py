@@ -269,7 +269,7 @@ def main():
     gcommit = None
     if gtag:
         for scope in (["--branches=ex-*"], [a.excise_branch]):
-            r = git("log", *scope, "--format=%H", "-1", "--extended-regexp", f"--grep=^[[]excise {gtag}[]]")
+            r = git("log", *scope, "--format=%H", "-1", "--extended-regexp", f"--grep=^[[]excise {gtag.replace(chr(43), chr(91) + chr(43) + chr(93))}[]]")
             if r.stdout.strip():
                 gcommit = r.stdout.strip()
                 break
