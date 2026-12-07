@@ -27,13 +27,18 @@ constexpr int GC_KP = gdn_ckc::kKP;      // FP16 k / q row pitch (= GW_KP)
 constexpr int GC_KTP = gdn_ckc::kKTP;    // FP16 k^T row pitch
 constexpr int GC_TPP = gdn_ckc::kTPP;    // FP16 T / P row pitch
 static_assert(GC_KP == GW_KP && GW_NW == gdn_ckc::kNw && GW_VPK == HV / HK, "constants of the chunk-16 kernels");
-static_assert(S == gdn_ckc::kS && HK == gdn_ckc::kHK && HV == gdn_ckc::kHV && C == gdn_ckc::kC, "shapes");
+// The shapes (S, HK, HV, C) are checked inside the kernels below, which are templates on a dummy Tag: the body of a template that is never
+// instantiated is not asserted.  A build whose compiled geometry has other shapes (q4_lite: HV 32) never instantiates them (the launcher and the
+// route in kernels.cu are guarded by gdn_ckc::shapes_ok) and keeps the chunk-16 kernels.  For the matching geometry (Flash-Next, q4_deep) the
+// instantiation Tag 0 is the old text.
 
 // A block per (key head, chunk) and a wave per value head of the key head.  T then P of the chunk (32 x 32 FP16 each, row-major, T
 // lower triangular, the blocks above the diagonal zero) at tp[(chunk * HV + value head) * 2048].
+template <int Tag>
 __global__ void __launch_bounds__(32 * GW_VPK) gdn_wmma_ck_prep_kernel(const float* __restrict__ h, const float* __restrict__ gate,
                                                                         const float* __restrict__ beta, _Float16* __restrict__ tp,
                                                                         int64_t T) {
+    static_assert(Tag >= 0 && gdn_ckc::shapes_ok(S, HK, HV, C), "shapes (the engine's compiled geometry: gdn_wmma_ck.hpp)");
     __shared__ float sa[GW_VPK][GC_CK * GC_CK], sg[GW_VPK][GC_CK], sb[GW_VPK][GC_CK];
     const int qh = blockIdx.x, ch = blockIdx.y, w = threadIdx.x >> 5, l = threadIdx.x & 31, c = l & 15, hi = l >> 4;
     const int vh = qh + w * HK;
@@ -166,11 +171,13 @@ __device__ __forceinline__ void gc_load_z(float (&zr)[GC_NT][8], const float* __
 // of c (sk, sq, skt, sv, stp: only the compute of c reads them); `so` is written after barrier (2) of c and read after barrier (1) of c + 1
 // (the next write is after barrier (2) of c + 1); `sn` has two buffers (written in chunk c, read after barrier (1) of c + 1, while chunk
 // c + 1's sums go to the other).
+template <int Tag>
 __global__ void __launch_bounds__(GW_NW * 32) gdn_wmma_ck_scan_kernel(float* __restrict__ state, const float* __restrict__ h,
                                                                        const float* __restrict__ gate, const float* __restrict__ beta,
                                                                        const float* __restrict__ z, const float* __restrict__ gamma,
                                                                        const unsigned* __restrict__ tp, float eps,
                                                                        uint16_t* __restrict__ y16, int64_t T, int64_t ld16) {
+    static_assert(Tag >= 0 && gdn_ckc::shapes_ok(S, HK, HV, C), "shapes (the engine's compiled geometry: gdn_wmma_ck.hpp)");
     __shared__ __attribute__((aligned(16))) _Float16 sk[GC_CK * GC_KP], sq[GC_CK * GC_KP], skt[S * GC_KTP], stp[2 * GC_CK * GC_TPP], sv[GC_CK * S];
     __shared__ __attribute__((aligned(16))) float so[GC_CK * S], sn[2][GC_CK * GW_NW];
     __shared__ float sg[GC_CK], sb[GC_CK], sgam[S];
@@ -346,9 +353,11 @@ __global__ void __launch_bounds__(GW_NW * 32) gdn_wmma_ck_scan_kernel(float* __r
 // (T x 6144 floats) and holds T and P: 3 KB a token.
 static void gdn_rec_wmma_ck(float* state, const float* h, const float* gate, const float* beta, const float* z, const float* gamma, float eps,
                             float* y, uint16_t* y16, int64_t T, cudaStream_t s, int64_t ld16) {
-    const int64_t nch = (T + GC_CK - 1) / GC_CK;
-    _Float16* tp = reinterpret_cast<_Float16*>(y);
-    ++g_gdn_ck_launches;
-    gdn_wmma_ck_prep_kernel<<<dim3(HK, (unsigned) nch), 32 * GW_VPK, 0, s>>>(h, gate, beta, tp, T);
-    gdn_wmma_ck_scan_kernel<<<HV, GW_NW * 32, 0, s>>>(state, h, gate, beta, z, gamma, reinterpret_cast<const unsigned*>(tp), eps, y16, T, ld16);
+    if constexpr (gdn_ckc::shapes_ok(S, HK, HV, C)) {   // (another geometry: the kernels are not instantiated; the route never gets here)
+        const int64_t nch = (T + GC_CK - 1) / GC_CK;
+        _Float16* tp = reinterpret_cast<_Float16*>(y);
+        ++g_gdn_ck_launches;
+        gdn_wmma_ck_prep_kernel<0><<<dim3(HK, (unsigned) nch), 32 * GW_VPK, 0, s>>>(h, gate, beta, tp, T);
+        gdn_wmma_ck_scan_kernel<0><<<HV, GW_NW * 32, 0, s>>>(state, h, gate, beta, z, gamma, reinterpret_cast<const unsigned*>(tp), eps, y16, T, ld16);
+    }
 }

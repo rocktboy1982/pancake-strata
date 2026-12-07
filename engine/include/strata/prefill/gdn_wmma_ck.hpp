@@ -26,6 +26,10 @@ namespace strata::prefill::gdn_ck {
 constexpr int kS = 128;              // head dim (keys and values)
 constexpr int kHK = 16, kHV = 48;    // key heads, value heads
 constexpr int kC = 10240;            // conv channels a token row: q (HK*S), k (HK*S), v (HV*S)
+// The kernels are written for exactly these shapes (S, HK, HV, C of the engine's compiled geometry, core/geometry.hpp).  A geometry with other
+// shapes (q4_lite: HV 32, C 8192; q4_big / q4_mid: HV 64) is not compiled with them and never routes to them: the chunk-16 kernels (or the
+// sequential recurrence) stay its path.  Flash-Next and q4_deep (HV 48) match.
+constexpr bool shapes_ok(int64_t s, int64_t hk, int64_t hv, int64_t c) { return s == kS && hk == kHK && hv == kHV && c == kC; }
 
 // ---- the chunk -----------------------------------------------------------------------------------------------------------------
 constexpr int kCk = 32;              // tokens a chunk
@@ -67,9 +71,10 @@ constexpr int tp_off(int i) { return (i >> 1) * (kCk * kTPP) + (i & 1) * 16 * kT
 
 // ---- routing: a pure rule, so the host test can show that the default path never reaches the new kernels ----------------------
 // env_ck: STRATA_GDN_WMMA_PREFILL (-1 unset or empty, else its number); chunked_env: STRATA_GDN_CHUNKED (-1 unset).  Only gfx11 (wave32
-// WMMA with the replicated-row fragment layout) takes the kernels; gfx12 keeps its own.  An explicit STRATA_GDN_CHUNKED=0 wins.
-inline bool route(int env_ck, int chunked_env, bool gfx11, int64_t T, int64_t ld16) {
-    return env_ck >= 1 && chunked_env != 0 && gfx11 && T >= 64 && ld16 % 8 == 0;
+// WMMA with the replicated-row fragment layout) takes the kernels; gfx12 keeps its own.  An explicit STRATA_GDN_CHUNKED=0 wins.  shapes:
+// shapes_ok of the compiled geometry (false: the kernels do not exist in this build).
+inline bool route(int env_ck, int chunked_env, bool gfx11, int64_t T, int64_t ld16, bool shapes = true) {
+    return shapes && env_ck >= 1 && chunked_env != 0 && gfx11 && T >= 64 && ld16 % 8 == 0;
 }
 inline int parse_env(const char* e) { return e == nullptr || e[0] == '\0' ? -1 : std::atoi(e); }
 

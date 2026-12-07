@@ -2384,8 +2384,15 @@ bool gdn_rec_wmma(float* state, const float* h, const float* gate, const float* 
     }
     if (!gfx11 && !gfx12) return false;
     {   // STRATA_GDN_WMMA_PREFILL=1 (default off, gfx11 only): the chunk-32 kernels (gdn_wmma_ck.inc); unset or 0 never gets here
-        static const int ck_env = strata::prefill::gdn_ck::parse_env(std::getenv("STRATA_GDN_WMMA_PREFILL"));
-        if (strata::prefill::gdn_ck::route(ck_env, gdn_chunked_env(), gfx11, T, ld16)) {
+        constexpr bool ck_shapes = strata::prefill::gdn_ck::shapes_ok(S, HK, HV, C);   // the compiled geometry is the one the kernels are written for
+        static const int ck_env = [] {
+            const int e = strata::prefill::gdn_ck::parse_env(std::getenv("STRATA_GDN_WMMA_PREFILL"));
+            if (e >= 1 && !ck_shapes)
+                std::fprintf(stderr, "strata: STRATA_GDN_WMMA_PREFILL=%d: not available for this geometry (the chunk-32 scan is built for HV %d, this build has HV %d): the path that STRATA_GDN_CHUNKED selects is used\n",
+                             e, strata::prefill::gdn_ck::kHV, (int) HV);
+            return e;
+        }();
+        if (strata::prefill::gdn_ck::route(ck_env, gdn_chunked_env(), gfx11, T, ld16, ck_shapes)) {
             gdn_rec_wmma_ck(state, h, gate, beta, z, gamma, eps, y, y16, T, s, ld16);
             return true;
         }

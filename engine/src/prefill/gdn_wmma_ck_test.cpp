@@ -39,6 +39,15 @@ static void test_routing() {
     CHECK(route(1, 1, true, 64, 6144));
     CHECK(!route(1, 1, true, 4096, 6145));     // the output rows are stored 16 bytes at a time
     CHECK(route(1, 1, true, 4096, 6152));
+    // the compiled geometry: the kernels exist for the Flash-Next / q4_deep shapes only
+    CHECK(shapes_ok(128, 16, 48, 10240));      // flash_next, q4_deep
+    CHECK(!shapes_ok(128, 16, 32, 8192));      // q4_lite
+    CHECK(!shapes_ok(128, 16, 64, 12288));     // q4_big, q4_mid
+    CHECK(!shapes_ok(128, 8, 48, 10240));
+    CHECK(!shapes_ok(64, 16, 48, 10240));
+    CHECK(!route(1, 1, true, 4096, 6144, false));   // the shapes of another geometry: never routed, whatever the switches say
+    CHECK(route(1, 1, true, 4096, 6144, true));
+    CHECK(route(1, 1, true, 4096, 6144) == route(1, 1, true, 4096, 6144, true));   // the default argument is the old rule
 }
 
 static void test_index_math() {
