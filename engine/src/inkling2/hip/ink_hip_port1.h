@@ -211,29 +211,4 @@ constexpr bool qkv_layout_ok(int q_dim, int r_dim, int kv_dim) noexcept {
     return (q_dim & 7) == 0 && (r_dim & 7) == 0 && (kv_dim & 7) == 0;
 }
 
-// ---- STRATA_INK_ROUTE_TRACE (ink-r2): expert routing trace of the decode / small-window forward, default off -------------------------------------
-// The device keeps int16 ids [row][visit][8] (-1 = not written / dropped); the host appends one text line per row per forward call:
-//   "R <seq> <kind> <B> <row> <pos> <tok> <ids of visit 0>|<ids of visit 1>|..."   ids comma separated, top_k per visit.
-// <kind> is dec (B == 1) or win (2..16 rows).  The header line (once per file) gives the visit -> layer map so loops can be told apart.
-inline constexpr int kRouteTraceMaxRows = 16, kRouteTraceTopK = 8;
-constexpr size_t route_trace_index(int row, int visit, int n_visits, int k) noexcept {
-    return (static_cast<size_t>(row) * static_cast<size_t>(n_visits) + static_cast<size_t>(visit)) * kRouteTraceTopK + static_cast<size_t>(k);
-}
-inline bool route_trace_on(const char* path) noexcept { return path != nullptr && path[0] != '\0'; }
-inline std::string route_trace_header(int n_visits, int top_k, int n_experts, const int* visit_layer) {
-    std::string s = "# ink-route-trace v1 n_visits=" + std::to_string(n_visits) + " top_k=" + std::to_string(top_k) + " n_experts=" + std::to_string(n_experts) + " visit_layer=";
-    for (int v = 0; v < n_visits; ++v) { if (v) s += ','; s += std::to_string(visit_layer ? visit_layer[v] : -1); }
-    s += '\n';
-    return s;
-}
-inline std::string route_trace_line(long seq, const char* kind, int B, int row, int pos, int tok, const int16_t* ids, int n_visits, int top_k) {
-    std::string s = "R " + std::to_string(seq) + " " + kind + " " + std::to_string(B) + " " + std::to_string(row) + " " + std::to_string(pos) + " " + std::to_string(tok) + " ";
-    for (int v = 0; v < n_visits; ++v) {
-        if (v) s += '|';
-        for (int k = 0; k < top_k; ++k) { if (k) s += ','; s += std::to_string(ids[route_trace_index(row, v, n_visits, k)]); }
-    }
-    s += '\n';
-    return s;
-}
-
 }  // namespace strata::inkling2::port1

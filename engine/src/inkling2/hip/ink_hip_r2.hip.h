@@ -1,5 +1,5 @@
 // engine/src/inkling2/hip/ink_hip_r2.hip.h
-// ink-r2 (default off): device code of STRATA_INK_DEC_FUSE bit 32 and STRATA_INK_ROUTE_TRACE.  Host logic: ink_hip_port1.h (unit test ink_hip_port1_test).
+// ink-r2 (default off): device code of STRATA_INK_DEC_FUSE bit 32.  Host logic: ink_hip_port1.h (unit test ink_hip_port1_test).
 //
 // k_moe_direct_w2_par_tail (DEC_FUSE bit 32) = k_moe_direct_w2_par + k_moe_reduce_sconv_add (the decode MoE tail of the generic path: w2 of the top_k
 // experts, the weighted reduce in expert order 0..top_k-1 with fmaf, the 4-tap MLP ShortConv with contraction off, the bf16 history shift, the residual add).
@@ -259,14 +259,6 @@ __global__ void __launch_bounds__(256) k_moe_direct_w2_par_tail(
         const int d = blockIdx.x * 8 + static_cast<int>(threadIdx.x);
         if (d < D) moe_tail_column(y_part, topk_weights, static_w, slot_ids, hist_pool, cur, b, d, top_k, D);
     }
-}
-
-// STRATA_INK_ROUTE_TRACE: copies the final top-k expert ids of one visit into the int16 trace buffer [row][visit][8].  Grid 1, Block 128 (B <= 16, top_k <= 8).
-__global__ void __launch_bounds__(128) k_route_trace(const int32_t* __restrict__ tk_i, int16_t* __restrict__ buf, int B, int top_k, int visit, int n_visits) {
-    const int i = threadIdx.x;
-    if (i >= B * top_k) return;
-    const int row = i / top_k, k = i - row * top_k;
-    buf[port1::route_trace_index(row, visit, n_visits, k)] = static_cast<int16_t>(tk_i[i]);
 }
 
 }  // namespace strata::inkling2::hip
