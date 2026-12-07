@@ -805,14 +805,13 @@ public:
         // and per visit by the shared branch predicates (combo::gqa_decode_visit / gqa_verify_visit / fuse_attn_decode).
         strata::inkling2::combo::Switches cs;
         cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_; cs.kv_cost = df2_kv_cost_;
-        cs.trace = strata::inkling2::port1::route_trace_on(std::getenv("STRATA_INK_ROUTE_TRACE"));
         cs.q8_trunk = strata::inkling2::q8t::trunk_requested(std::getenv("STRATA_INK_Q8_TRUNK"));
         cs.q8_unembed = strata::inkling2::q8t::unembed_requested(std::getenv("STRATA_INK_Q8_UNEMBED"));
         cs.fast = halo_ ? halo_->cfg.fast_bits : 0u;                 // ink-fast: the gfx11 fast bits that are on (0 on every other path)
         cs.fast_bundle = halo_ && halo_->cfg.gfx11_bundle;
         const auto cr = strata::inkling2::combo::resolve(cs);
         dec_fuse_ = cr.fuse;
-        if (cs.fuse != 0 || cs.gqa || cs.ecap >= 0 || cs.dec_splits > 4 || cs.trace || cs.q8_trunk || cs.q8_unembed || cs.fast != 0)
+        if (cs.fuse != 0 || cs.gqa || cs.ecap >= 0 || cs.dec_splits > 4 || cs.q8_trunk || cs.q8_unembed || cs.fast != 0)
             for (const auto& ln : cr.lines) std::fprintf(stderr, "[ink-hip] %s\n", ln.c_str());
     }
 
@@ -1321,20 +1320,6 @@ public:
         if (const char* ev = std::getenv("STRATA_INK_EXACT_ROWS")) exact_verify_enabled_ = !(ev[0] == '0');
         if (const char* ev = std::getenv("STRATA_INK_HASH"); ev && ev[0] == '1') {
             dbg_hash_on_ = alloc_gpu_buffer(d_dbg_hash_, static_cast<size_t>(kTreeMaxM) * kDbgSlots * 8, mem_info_.is_uma) == hipSuccess;
-        }
-        if (const char* rt = std::getenv("STRATA_INK_ROUTE_TRACE"); strata::inkling2::port1::route_trace_on(rt)) {
-            const size_t rt_bytes = static_cast<size_t>(strata::inkling2::port1::kRouteTraceMaxRows) * static_cast<size_t>(c_.n_visits) * strata::inkling2::port1::kRouteTraceTopK * sizeof(int16_t);
-            route_trace_fp_ = std::fopen(rt, "ab");
-            if (route_trace_fp_ != nullptr && alloc_gpu_buffer(d_route_trace_, rt_bytes, mem_info_.is_uma) == hipSuccess && c_.top_k <= strata::inkling2::port1::kRouteTraceTopK) {
-                route_trace_visit_layer_.assign(static_cast<size_t>(c_.n_visits), -1);
-                std::fprintf(stderr, "[ink-hip] STRATA_INK_ROUTE_TRACE=%s: the final top-%d expert ids of every visit are appended as text (one line per row of every one-token step and of every "
-                                     "window of <= %d rows; not the tree verify, not prefill chunks of more rows; generic gfx11 path); costs one launch per visit and a stream sync per step; "
-                                     "no effect on the output\n", rt, c_.top_k, strata::inkling2::port1::kRouteTraceMaxRows);
-            } else {
-                if (route_trace_fp_ != nullptr) { std::fclose(route_trace_fp_); route_trace_fp_ = nullptr; }
-                free_gpu_buffer(d_route_trace_);
-                std::fprintf(stderr, "[ink-hip] STRATA_INK_ROUTE_TRACE: the trace file or buffer could not be opened (top_k %d), trace off\n", c_.top_k);
-            }
         }
         // Initialize dynamic hipBLASLt Tensile runner (RDNA3/3.5/4; cleanly falls back on RDNA2 or missing DLL/SO)
         (void)blaslt_.init(mem_info_.is_uma, mem_info_.gen);
@@ -8038,8 +8023,6 @@ private:
     bool forward_batch_chunk(const StepBatch& batch, float* logits_out, TapCapture* taps_out, std::string& err,
                              CandRows* cand_out = nullptr, int32_t* argmax_out_host = nullptr) {
         const int B = batch.n_tokens;
-        const bool rt_active = route_trace_begin(B);   // STRATA_INK_ROUTE_TRACE (off: false, nothing issued)
-        struct RouteTraceEnd { HipBackend* s; const StepBatch& bt; bool on; ~RouteTraceEnd() { if (on) s->route_trace_end(bt); } } rt_end_guard{this, batch, rt_active};
         r9700_fp8_now_ = !r9700_ || r9700_fp8_rows_ok(batch);
         r9700_taps_fp8_now_ = r9700_ && r9700_taps_fp8_rows_ok(batch);
         const int D = c_.hidden;
@@ -10329,11 +10312,6 @@ private:
                 } else {
                     k4_moe_router_topk<<<B, 128, 0, stream_>>>(rlog, f32_ptr(p + ".mlp.gate.bias"), tk_i, tk_w, B, c_.top_k, c_.route_scale, tail_a);
                 }
-            }
-
-            if (route_trace_fp_ != nullptr && rt_active && visit < c_.n_visits) {   // STRATA_INK_ROUTE_TRACE: the final ids of this visit
-                k_route_trace<<<1, 128, 0, stream_>>>(tk_i, reinterpret_cast<int16_t*>(d_route_trace_.dev_ptr), B, c_.top_k, visit, c_.n_visits);
-                route_trace_visit_layer_[static_cast<size_t>(visit)] = ip;
             }
 
             // MoE Expert Execution:
@@ -15551,7 +15529,7 @@ private:
         free_gpu_buffer(sc_q_); free_gpu_buffer(sc_k_raw_); free_gpu_buffer(sc_v_raw_); free_gpu_buffer(sc_k_conv_);
         free_gpu_buffer(sc_v_conv_); free_gpu_buffer(sc_r_raw_); free_gpu_buffer(sc_rel_bias_);
         free_gpu_buffer(sc_sinks_); free_gpu_buffer(sc_gate_a_); free_gpu_buffer(sc_k_dyn_); free_gpu_buffer(sc_v_dyn_);
-        free_gpu_buffer(d_fuse_tickets_); free_gpu_buffer(d_route_trace_); if (route_trace_fp_ != nullptr) { std::fclose(route_trace_fp_); route_trace_fp_ = nullptr; } free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_gqa_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
+        free_gpu_buffer(d_fuse_tickets_); free_gpu_buffer(sc_attn_out_); free_gpu_buffer(sc_splitkv_part_); free_gpu_buffer(sc_gqa_part_); free_gpu_buffer(sc_o_proj_); free_gpu_buffer(sc_a_sconv_);
         free_gpu_buffer(sc_mlp_in_); free_gpu_buffer(sc_mlp_f16_); free_gpu_buffer(sc_r_logits_);
         free_gpu_buffer(sc_topk_ids_); free_gpu_buffer(sc_topk_w_); free_gpu_buffer(sc_moe_act_);
         free_gpu_buffer(sc_moe_gu_); free_gpu_buffer(sc_moe_ye_); free_gpu_buffer(sc_moe_out_); free_gpu_buffer(sc_m_sconv_);
@@ -15610,37 +15588,6 @@ private:
     bool exact_verify_enabled_ = true;
     // #6671 diagnostics (STRATA_INK_HASH=1): per row hashes of cur before the MoE (slot 4v), mlpin (4v+1), the router logits (4v+3),
     // cur at the end of the visit (4v+2) and the final norm (192), printed as [HASH] lines by dbg_hash_print.
-    // STRATA_INK_ROUTE_TRACE (ink-r2): expert routing trace, default off
-    FILE* route_trace_fp_ = nullptr;
-    GpuBuffer d_route_trace_;
-    std::vector<int> route_trace_visit_layer_;
-    long route_trace_seq_ = 0;
-    bool route_trace_header_done_ = false;
-    bool route_trace_begin(int B) {
-        if (route_trace_fp_ == nullptr || r9700_ || B < 1 || B > strata::inkling2::port1::kRouteTraceMaxRows) return false;
-        hipStreamCaptureStatus cap = hipStreamCaptureStatusNone;
-        if (hipStreamIsCapturing(stream_, &cap) != hipSuccess || cap != hipStreamCaptureStatusNone) return false;
-        const size_t rt_bytes = static_cast<size_t>(strata::inkling2::port1::kRouteTraceMaxRows) * static_cast<size_t>(c_.n_visits) * strata::inkling2::port1::kRouteTraceTopK * sizeof(int16_t);
-        return hipMemsetAsync(d_route_trace_.dev_ptr, 0xFF, rt_bytes, stream_) == hipSuccess;   // every id -1 until a visit writes it
-    }
-    void route_trace_end(const StepBatch& batch) {
-        const int B = batch.n_tokens;
-        if (route_trace_fp_ == nullptr || B < 1 || B > strata::inkling2::port1::kRouteTraceMaxRows) return;
-        (void)hipStreamSynchronize(stream_);
-        std::vector<int16_t> h(static_cast<size_t>(strata::inkling2::port1::kRouteTraceMaxRows) * static_cast<size_t>(c_.n_visits) * strata::inkling2::port1::kRouteTraceTopK);
-        if (hipMemcpy(h.data(), d_route_trace_.dev_ptr, h.size() * sizeof(int16_t), hipMemcpyDeviceToHost) != hipSuccess) return;
-        if (!route_trace_header_done_) {
-            const std::string hd = strata::inkling2::port1::route_trace_header(c_.n_visits, c_.top_k, c_.n_experts, route_trace_visit_layer_.data());
-            std::fwrite(hd.data(), 1, hd.size(), route_trace_fp_);
-            route_trace_header_done_ = true;
-        }
-        for (int r = 0; r < B; ++r) {
-            const std::string ln = strata::inkling2::port1::route_trace_line(route_trace_seq_, B == 1 ? "dec" : "win", B, r, batch.pos[r], batch.token_ids[r], h.data(), c_.n_visits, c_.top_k);
-            std::fwrite(ln.data(), 1, ln.size(), route_trace_fp_);
-        }
-        ++route_trace_seq_;
-        std::fflush(route_trace_fp_);
-    }
     bool dbg_hash_on_ = false;
     GpuBuffer d_dbg_hash_;
     static constexpr int kDbgSlots = 208;

@@ -360,19 +360,6 @@ int main() {
         for (int d = 0; d < D; ++d) CHECK(cov[d] == 1);
     }
 
-    {   // ink-r2 route trace text format
-        CHECK(!route_trace_on(nullptr) && !route_trace_on("") && route_trace_on("t.txt"));
-        CHECK(route_trace_index(0, 0, 48, 0) == 0 && route_trace_index(0, 1, 48, 0) == 8 && route_trace_index(1, 0, 48, 0) == 48 * 8);
-        const int vl[3] = {0, 6, 7};
-        CHECK(route_trace_header(3, 8, 128, vl) == "# ink-route-trace v1 n_visits=3 top_k=8 n_experts=128 visit_layer=0,6,7\n");
-        std::vector<int16_t> ids(2 * 3 * 8, -1);
-        for (int v = 0; v < 3; ++v) for (int k = 0; k < 8; ++k) ids[route_trace_index(1, v, 3, k)] = static_cast<int16_t>(v * 10 + k);
-        const std::string ln = route_trace_line(7, "win", 2, 1, 100, 5, ids.data(), 3, 8);
-        CHECK(ln == "R 7 win 2 1 100 5 0,1,2,3,4,5,6,7|10,11,12,13,14,15,16,17|20,21,22,23,24,25,26,27\n");
-        const std::string l0 = route_trace_line(8, "win", 2, 0, 99, 4, ids.data(), 3, 8);
-        CHECK(l0.find("-1,-1") != std::string::npos);
-    }
-
     {   // fused ShortConv: the K / V head blocks (h, tid < head_dim) cover the kv_dim channels exactly once, and head = c / (C / n_heads) = h
         const int n_kv = 8, head_dim = 128, C = n_kv * head_dim;
         std::vector<int> hits(C, 0);
