@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -120 1280 640" width="1280" height="640" role="img" aria-labelledby="t d">
+  <title id="t">Pancake Strata</title>
+  <desc id="d">A stack of pancakes next to a number-crunching adding machine whose display shows 1356.4 tokens per second, the Qwen3.6 64K prefill speed of the max tier against 642.8 for stock Strata.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#171d2b"/>
+      <stop offset="1" stop-color="#0d1118"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6c15a"/>
+      <stop offset="1" stop-color="#e59a2e"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d98a22"/>
+      <stop offset="1" stop-color="#b8691a"/>
+    </linearGradient>
+    <linearGradient id="syrup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a3f10"/>
+      <stop offset="1" stop-color="#5e2a0a"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#394258"/>
+      <stop offset="1" stop-color="#252c3d"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+    <g id="cake">
+      <path d="M-150 0V30A150 36 0 0 0 150 30V0Z" fill="url(#side)"/>
+      <path d="M-150 14A150 36 0 0 0 150 14" fill="none" stroke="#8f4f12" stroke-opacity="0.55" stroke-width="2"/>
+      <ellipse cx="0" cy="0" rx="150" ry="36" fill="url(#top)"/>
+      <ellipse cx="0" cy="-2" rx="118" ry="26" fill="none" stroke="#ffe3a0" stroke-opacity="0.35" stroke-width="3"/>
+    </g>
+  </defs>
+
+  <rect x="0" y="-120" width="1280" height="640" fill="url(#bg)"/>
+  <rect x="0" y="-120" width="1280" height="640" fill="url(#grid)"/>
+  <rect width="1280" height="400" rx="24" fill="url(#bg)" opacity="0"/>
+  <rect width="1280" height="400" rx="24" fill="url(#grid)"/>
+
+  <!-- steam made of digits -->
+  <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="20" fill="#9fb4ff" text-anchor="middle">
+    <text x="190" y="150" opacity="0.50">0 1</text>
+    <text x="236" y="118" opacity="0.38">1 0 1</text>
+    <text x="206" y="84" opacity="0.28">6 4</text>
+    <text x="262" y="58" opacity="0.20">1 3 5</text>
+    <text x="170" y="52" opacity="0.16">tok/s</text>
+  </g>
+
+  <!-- pancake stack (strata): bottom to top -->
+  <ellipse cx="230" cy="356" rx="170" ry="22" fill="#000" opacity="0.35"/>
+  <use href="#cake" x="230" y="306"/>
+  <use href="#cake" x="230" y="282"/>
+  <use href="#cake" x="230" y="258"/>
+  <use href="#cake" x="230" y="234"/>
+  <use href="#cake" x="230" y="210"/>
+  <!-- syrup on the top face -->
+  <path d="M100 206C100 176 150 168 232 168C312 168 362 176 360 208C360 222 346 224 340 214C336 240 326 240 322 214C310 216 300 218 292 208C288 250 276 250 272 206C246 214 220 214 190 208C184 232 172 232 168 210C150 214 128 222 118 214C110 226 100 222 100 206Z" fill="url(#syrup)"/>
+  <ellipse cx="205" cy="190" rx="40" ry="8" fill="#ffffff" opacity="0.10"/>
+  <!-- butter pat -->
+  <g transform="translate(232 186)">
+    <path d="M-34 -2L-24 -22H24L34 -2V14L24 22H-24L-34 14Z" fill="#ffe28a"/>
+    <path d="M-34 -2L-24 -22H24L34 -2L24 6H-24Z" fill="#fff3b8"/>
+  </g>
+
+  <!-- title block -->
+  <g font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="440" y="108" font-size="54" font-weight="800" fill="#f2f4fa" letter-spacing="-1">Pancake Strata</text>
+    <text x="442" y="146" font-size="18" fill="#b9c2d6">Large mixture-of-experts models on one consumer GPU.</text>
+    <text x="442" y="172" font-size="15" fill="#8f9bb3">A faster fork of Strata, optimised for AMD RDNA 3.</text>
+  </g>
+  <g font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600">
+    <rect x="442" y="204" width="274" height="32" rx="16" fill="#12362b" stroke="#35c79f" stroke-opacity="0.7"/>
+    <text x="460" y="225" fill="#6fe6bf">+22% decode  ·  Qwen4  ·  exact</text>
+    <rect x="442" y="246" width="338" height="32" rx="16" fill="#3a2a12" stroke="#e3a847" stroke-opacity="0.7"/>
+    <text x="460" y="267" fill="#f0c36f">+111% prefill at 64K  ·  Qwen3.6  ·  max tier</text>
+    <rect x="442" y="288" width="300" height="32" rx="16" fill="#1b2340" stroke="#7f9cf5" stroke-opacity="0.7"/>
+    <text x="460" y="309" fill="#a9bcff">3 install tiers: exact · balanced · max</text>
+  </g>
+
+  <!-- number cruncher: adding machine -->
+  <g transform="translate(44 0)">
+    <!-- paper tape -->
+    <path d="M944 24H1148V92H944Z" fill="#f4f1ea"/>
+    <path d="M944 92l8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6V92Z" fill="#f4f1ea"/>
+    <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" fill="#3b4150">
+      <text x="956" y="44">stock      642.8</text>
+      <text x="956" y="62">max       1356.4</text>
+      <text x="956" y="80" font-weight="700" fill="#0f7a54">+111.0 %</text>
+    </g>
+    <!-- body -->
+    <rect x="920" y="92" width="272" height="276" rx="22" fill="url(#body)" stroke="#4a5570" stroke-width="2"/>
+    <rect x="932" y="100" width="248" height="10" rx="5" fill="#ffffff" opacity="0.07"/>
+    <!-- display -->
+    <rect x="940" y="118" width="232" height="72" rx="10" fill="#07140f" stroke="#1f3d30" stroke-width="2"/>
+    <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">
+      <text x="952" y="137" font-size="11" fill="#4fb98a">PREFILL 64K  tok/s</text>
+      <text x="1162" y="178" font-size="40" font-weight="700" fill="#7dffb4" text-anchor="end">1356.4</text>
+    </g>
+    <!-- keys -->
+    <g fill="#434f69">
+      <rect x="940" y="206" width="52" height="32" rx="7"/><rect x="998" y="206" width="52" height="32" rx="7"/><rect x="1056" y="206" width="52" height="32" rx="7"/>
+      <rect x="940" y="244" width="52" height="32" rx="7"/><rect x="998" y="244" width="52" height="32" rx="7"/><rect x="1056" y="244" width="52" height="32" rx="7"/>
+      <rect x="940" y="282" width="52" height="32" rx="7"/><rect x="998" y="282" width="52" height="32" rx="7"/><rect x="1056" y="282" width="52" height="32" rx="7"/>
+      <rect x="940" y="320" width="52" height="32" rx="7"/><rect x="998" y="320" width="52" height="32" rx="7"/><rect x="1056" y="320" width="52" height="32" rx="7"/>
+    </g>
+    <g fill="#e3a847">
+      <rect x="1114" y="206" width="58" height="32" rx="7"/><rect x="1114" y="244" width="58" height="32" rx="7"/>
+      <rect x="1114" y="282" width="58" height="32" rx="7"/>
+    </g>
+    <rect x="1114" y="320" width="58" height="32" rx="7" fill="#35c79f"/>
+    <g font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8ecf6" text-anchor="middle">
+      <text x="966" y="228">7</text><text x="1024" y="228">8</text><text x="1082" y="228">9</text>
+      <text x="966" y="266">4</text><text x="1024" y="266">5</text><text x="1082" y="266">6</text>
+      <text x="966" y="304">1</text><text x="1024" y="304">2</text><text x="1082" y="304">3</text>
+      <text x="966" y="342">0</text><text x="1024" y="342">.</text><text x="1082" y="342">%</text>
+    </g>
+    <g font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="800" fill="#241a05" text-anchor="middle">
+      <text x="1143" y="229">×</text><text x="1143" y="267">−</text><text x="1143" y="305">+</text>
+    </g>
+    <text x="1143" y="343" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="800" fill="#052a1f" text-anchor="middle">=</text>
+  </g>
+
+  <!-- footnote -->
+  <text x="442" y="372" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#6f7b94">Measured on an RX 7900 XT against upstream Strata v0.2.27. Max tier is a lossy opt-in.</text>
+</svg>

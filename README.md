@@ -1,6 +1,6 @@
 # pancake-strata
 
-<p align="center"><img src="docs/media/pancake-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup" width="720"></p>
+<p align="center"><img src="docs/media/pancake-strata-banner.svg" alt="pancake-strata: a stack of pancakes with butter and syrup, and a number cruncher" width="900"></p>
 
 **A performance fork of [Strata](https://github.com/Niko1221/Strata) for running large mixture-of-experts language models on one consumer GPU with a lot of system RAM. Optimised and measured on AMD RDNA 3.**
 
