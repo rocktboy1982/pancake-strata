@@ -108,18 +108,78 @@ def excision_commit(branch, iid):
     return None
 
 
+TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
+
+
+def merge3_text(base, ours, theirs):
+    """Word-level three-way merge of one conflict hunk; None when both sides changed the same words differently."""
+    import difflib
+    b, o, t = (TOKEN.findall(x) for x in (base, ours, theirs))
+
+    def edits(x):
+        return [(i1, i2, x[j1:j2]) for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, b, x, autojunk=False).get_opcodes() if tag != "equal"]
+    allx = sorted(edits(o) + edits(t), key=lambda e: (e[0], e[1]))
+    merged = []                          # overlapping pure deletions of both sides are united; any other overlap is a real conflict
+    for i1, i2, r in allx:
+        if merged and i1 < merged[-1][1]:
+            j1, j2, q = merged[-1]
+            if (j1, j2, q) == (i1, i2, r):
+                continue                 # the same edit made on both sides
+            if not r and not q:
+                merged[-1] = (j1, max(j2, i2), q)
+                continue
+            return None
+        merged.append((i1, i2, r))
+    out, pos = [], 0
+    for i1, i2, r in merged:
+        out += b[pos:i1] + r
+        pos = i2
+    out += b[pos:]
+    return "".join(out)
+
+
+def resolve_conflicts(path):
+    """Resolve the diff3 conflict hunks of one source file by word-level merge; True when no hunk is left."""
+    git("checkout", "--conflict=diff3", "--", path)
+    f = ROOT / path
+    raw = f.read_bytes().decode("utf-8")
+    crlf = "\r\n" in raw
+    txt = raw.replace("\r\n", "\n")
+    pat = re.compile(r"<<<<<<< [^\n]*\n(.*?)\|\|\|\|\|\|\| [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
+    left = []
+
+    def rep(m):
+        r = merge3_text(m.group(2), m.group(1), m.group(3))
+        if r is None:
+            left.append(m.group(0)[:200])
+            return m.group(0)
+        return r
+    txt = pat.sub(rep, txt)
+    if crlf:
+        txt = txt.replace("\n", "\r\n")
+    f.write_bytes(txt.encode("utf-8"))
+    if left:
+        print(f"  unresolved hunk(s) in {path}: {len(left)}")
+        return False
+    git("add", "--", path)
+    return True
+
+
 def cherry_pick(commit, iid):
     r = git("cherry-pick", "--no-commit", commit)
     if r.returncode == 0:
         return True
     unmerged = [x for x in git("diff", "--name-only", "--diff-filter=U").stdout.split() if x]
-    bad = [x for x in unmerged if x not in GENERATED]
+    bad = []
+    for x in unmerged:
+        if x in GENERATED:                  # generated: keep the current side, regenerate afterwards
+            git("checkout", "--ours", "--", x)
+            git("add", "--", x)
+        elif not resolve_conflicts(x):
+            bad.append(x)
     if bad:
-        print(f"  CONFLICT in non-generated file(s): {' '.join(bad)} - resolve by hand (git status), then re-run for the remaining items; or `git cherry-pick --abort`")
+        print(f"  CONFLICT in non-generated file(s): {' '.join(bad)} - resolve by hand (git status; the markers are diff3 style), then re-run for the remaining items; or `git cherry-pick --abort`")
         return False
-    for x in unmerged:                      # generated: keep the current side, regenerate afterwards
-        git("checkout", "--ours", "--", x)
-        git("add", "--", x)
     return True
 
 
