@@ -125,9 +125,9 @@ node_modules/
 /terminal/.venv-build/
 /.venv-build/
 
-# run-pancake-v0223.sh: the rendered preset and the port preset's turn log
+# the removed run-pancake-v0223.sh: the rendered preset and the port preset's turn log
 /pancake-v0223-*.json
-# run-pancake-v0224.sh: the rendered preset
+# the removed run-pancake-v0224.sh: the rendered preset
 /pancake-v0224-*.json
 /pancake-turns.jsonl
 # scratch folder of local audit scripts (never committed)
