@@ -816,14 +816,10 @@ public:
                 }
             }
         }
-        df2_kv_cost_ = cap::kv_cost_parse(std::getenv("STRATA_INK_DF2_KV_COST"));
-        if (df2_kv_cost_ > 0.0)
-            std::fprintf(stderr, "[ink-hip] STRATA_INK_DF2_KV_COST=%g: the DFlash 2 window model adds %g x (position / 32768) x (1 + %.2f x (rows - 1)) plain steps of verify attention "
-                                 "(only the window size changes; verify still decides every token)\n", df2_kv_cost_, df2_kv_cost_, gqa_shared_ ? cap::kSharedRowSlope : 1.0);
         // ink-all: the rules for combining the ink-fuse / ink-cap / ink-port1 / ink-r2 switches (ink_hip_combo.h); enforced here (bits that cannot run are cleared)
         // and per visit by the shared branch predicates (combo::gqa_decode_visit / gqa_verify_visit / fuse_attn_decode).
         strata::inkling2::combo::Switches cs;
-        cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.kv_int8 = kv_int8_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_; cs.kv_cost = df2_kv_cost_;
+        cs.fuse = dec_fuse_; cs.gqa = gqa_shared_; cs.kv_int8 = kv_int8_; cs.dec_splits = dec_splits_; cs.ecap = verify_ecap_;
         cs.trace = strata::inkling2::port1::route_trace_on(std::getenv("STRATA_INK_ROUTE_TRACE"));
         cs.q8_trunk = strata::inkling2::q8t::trunk_requested(std::getenv("STRATA_INK_Q8_TRUNK"));
         cs.q8_unembed = strata::inkling2::q8t::unembed_requested(std::getenv("STRATA_INK_Q8_UNEMBED"));
@@ -4044,7 +4040,7 @@ public:
             if (mb < 3 && df2_plain_ <= 0.0) continue;
             const double e_tok = pref_p[mb - 1];
             const double exp_frac = 1.0 - std::pow(15.0 / 16.0, (double)mb);
-            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac + cap::kv_cost_term(mb, anchor_pos, df2_kv_cost_, gqa_shared_));   // STRATA_INK_DF2_KV_COST: 0 when off
+            double rate = e_tok / (1.0 + df2_ratio_ * exp_frac);
             if (mb < 3) rate *= df2_plain_;
             if (rate > best_rate) { best_rate = rate; best_m = mb; }
         }
@@ -15691,7 +15687,6 @@ private:
     int gqa_splits_ = 16;                // STRATA_INK_GQA_SPLITS
     int gqa_chunk_ = 256;                // STRATA_INK_GQA_CHUNK
     bool kv_int8_ = false;               // STRATA_INK_KV_INT8=1 (LOSSY): the FP8-layout pool holds int8 + per-token scales
-    double df2_kv_cost_ = 0.0;           // STRATA_INK_DF2_KV_COST=x: long-context term of the DFlash 2 window model
     GpuBuffer sc_gqa_part_;
     bool gqa_geom_ok() const { return c_.n_head == 3 * c_.n_kv && c_.head_dim == 128; }
     int dec_splits_ = 4;                 // STRATA_INK_DEC_SPLITS (8 / 16 / 32; 4 = shipped): KV splits of the one-token decode attention on the global visits

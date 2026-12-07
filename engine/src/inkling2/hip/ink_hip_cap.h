@@ -9,7 +9,6 @@
 //                                for up to 4 rows): split-KV decode / tree-verify attention of the GLOBAL visits.
 //   STRATA_INK_GQA_SPLITS=N      max KV splits of that kernel (4..32, default 16);  STRATA_INK_GQA_CHUNK=T  tokens per split (64..8192, default 256).
 //   STRATA_INK_KV_INT8=1         (LOSSY, default off)  the FP8-layout KV pool holds int8 + one float scale per token and per K / V instead of e4m3.
-//   STRATA_INK_DF2_KV_COST=x     (default off; changes only the window size)  long-context term of the DFlash 2 window cost model (the shipped model has none).
 //
 // No code of any fork is used.  Papers the ideas come from: MoE-Spec arXiv 2602.16052 (per-layer expert budget in the verify window, lossy), EVICT arXiv 2605.00342
 // (draft-tree truncation by a profiled verify cost, lossless), flash decoding (split-KV with a log-sum-exp merge).
@@ -144,41 +143,6 @@ inline int8_t kv_int8_code(float x, float inv_scale) noexcept {
     if (q > 127.0f) q = 127.0f;
     if (q < -127.0f) q = -127.0f;
     return static_cast<int8_t>(q);
-}
-
-// ---- STRATA_INK_DF2_KV_COST: long-context term of the window cost model --------------------------------------------------------------------------------
-// The shipped model (ink_hip_backend df2_draft): rate(mb) = E[tokens](mb) / (1 + ratio * (1 - (15/16)^mb)), cost in units of one plain step; it has no term for
-// the verify attention, which on the generic gfx1100 path (k3_flash_swa_gqa_tree, grid (n_head, rows), no key split) walks the whole committed prefix once PER
-// ROW.  The added term, in plain-step units: kvc * (pos / 32768) * (1 + slope * (mb - 1)), where kvc is what reading the 32K-deep global KV once costs
-// relative to a plain step (the third-party SQ-10 curve gives about 6.4 ms of 11.8 ms = 0.54 per 32K; a parameter to be fitted on the box, not a measurement
-// of ours) and slope = 1 when every row re-reads the prefix (shipped tree kernel), smaller with STRATA_INK_GQA_SHARED=1 (kSharedRowSlope: a guess).
-inline constexpr double kSharedRowSlope = 0.25;
-inline double kv_cost_parse(const char* v) noexcept {
-    if (v == nullptr || v[0] == '\0') return 0.0;
-    char* end = nullptr;
-    const double x = std::strtod(v, &end);
-    if (end == v || *end != '\0' || !(x > 0.0) || x > 100.0) return 0.0;
-    return x;
-}
-inline double kv_cost_term(int mb, int pos, double kvc, bool shared) noexcept {
-    if (kvc <= 0.0 || mb < 1 || pos <= 0) return 0.0;
-    const double slope = shared ? kSharedRowSlope : 1.0;
-    return kvc * (static_cast<double>(pos) / 32768.0) * (1.0 + slope * (mb - 1));
-}
-
-// The window size the (extended) model picks: mb in [mb_lo, want] maximising pref_p[mb - 1] / (1 + ratio * (1 - (15/16)^mb) + kv term).  Same loop as df2_draft.
-inline int pick_window(const double* pref_p, int want, int mb_lo, double ratio, double plain_mul, int pos, double kvc, bool shared) noexcept {
-    int best = want < 3 ? want : 3;
-    double best_rate = -1.0;
-    for (int mb = 1; mb <= want; ++mb) {
-        if (mb < mb_lo && plain_mul <= 0.0) continue;
-        const double e_tok = pref_p[mb - 1];
-        const double exp_frac = 1.0 - std::pow(15.0 / 16.0, static_cast<double>(mb));
-        double rate = e_tok / (1.0 + ratio * exp_frac + kv_cost_term(mb, pos, kvc, shared));
-        if (mb < mb_lo) rate *= plain_mul;
-        if (rate > best_rate) { best_rate = rate; best = mb; }
-    }
-    return best;
 }
 
 }  // namespace strata::inkling2::cap
