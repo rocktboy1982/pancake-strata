@@ -103,7 +103,7 @@ inline Resolved resolve(const Switches& s) {
         }
         if (s.fast_bundle)
             r.lines.push_back("combination rule: STRATA_INK_GFX11_FAST=1 is the five STRATA_INK_FAST_* bits together (" + std::to_string(s.fast) +
-                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED and STRATA_INK_KV_INT8 are refused (off); "
+                              ") and takes the Strix Halo state of the engine: STRATA_INK_GQA_SHARED is refused (off); "
                               "the STRATA_INK_FAST_* switches written one by one leave them allowed");
         if ((s.fast & (p1::kFastAttnSwa | p1::kFastAttnGlobal)) != 0 && s.dec_splits > 4)
             r.lines.push_back("combination rule: STRATA_INK_FAST_ATTN_* acts on prefill batches of >= 64 rows only; STRATA_INK_DEC_SPLITS acts on one-token steps (no overlap)");

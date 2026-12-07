@@ -142,7 +142,7 @@ void test_fast() {
         int n_fast = 0; for (const auto& l : r.lines) if (l.find("combination: STRATA_INK_FAST_") != std::string::npos) ++n_fast;
         CHECK(n_fast == 5);
         CHECK(has(r, "is the five STRATA_INK_FAST_* bits together (31)"));
-        CHECK(has(r, "GQA_SHARED and STRATA_INK_KV_INT8 are refused"));
+        CHECK(has(r, "GQA_SHARED is refused"));
         CHECK(!r.bit_exact);
         // the same five bits written one by one: the same five lines and the same exactness, without the bundle rule line
         Switches t; t.fast = p1::kFastAll;
