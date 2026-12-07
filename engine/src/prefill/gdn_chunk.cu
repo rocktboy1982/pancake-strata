@@ -535,6 +535,8 @@ int gdn_chunk_cc() {
 
 }  // namespace
 
+int gdn_chunk_smem_bytes() { return KKT_SMEM_BYTES; }
+
 bool gdn_chunk_available() {
 #if defined(__HIPCC__) || !defined(STRATA_EXPERIMENTAL_SM60)
     return false;  // the chunked path is compiled and dispatched only in the Volta experimental build
