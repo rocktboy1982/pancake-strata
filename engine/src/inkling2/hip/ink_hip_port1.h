@@ -1,7 +1,6 @@
 // engine/src/inkling2/hip/ink_hip_port1.h
 // Pure host/device logic of the ink-port1 switches (no HIP calls, no globals): host unit test tests/core/ink_hip_port1_test.cpp.
 //
-//   STRATA_INK_SYNC_H2D=1      synchronous copies for the tiny pageable batch descriptors (default off)
 //   STRATA_INK_DEC_SPLITS=N    N KV splits (8, 16 or 32; 4 = shipped) for the one-token decode attention of the GLOBAL visits (default off)
 //   STRATA_INK_DEC_SPLITS_MIN_CTX=P   the split count applies from position P on (default 8192)
 //   STRATA_INK_DEC_FUSE=<0..31> bit set of exact decode launch-reduction fusions (ink-fuse; default 0 = shipped path)
