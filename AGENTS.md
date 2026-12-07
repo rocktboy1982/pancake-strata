@@ -365,6 +365,7 @@ T-1003). These rules came out of that. Each flag is judged on its own numbers.
 - Switch census and exact/lossy status: README §6. Presets: `configs/pancake/*.json` keep the `<REPO>`,
   `<STRATA_DATA>` and `<MODELS>` placeholders. `run-pancake.sh [model] [fast|exact|turbo]` renders them and defaults
   to the owner's `/home/dan/...` paths, so set `STRATA_DATA` and `MODELS` on another machine.
+- Install tiers (`--install-tier exact|balanced|max`, `--tune none|small|large`, `STRATA_INSTALL_TIER`): ONE data file `terminal/data/install-tiers.json` holds every tier member per engine and GPU arch (gfx1100 measured; every other GPU gets today's defaults) with its evidence and status; move a switch between tiers only there, only with a ledger row, and run `python -m pytest terminal/tests/terminal/test_install_tiers.py` (conflict table, requires, gains need a reference value). Code: `terminal/strata_control/install_tiers.py`, hook `apply_install_tier` in `terminal/setup.py`.
 - Model-pack recommendation policy: ISTA-DASLab -> Unsloth -> Gyro -> others, only a pack that fits the model and
   card; honor an explicit user choice.
 - When adopting code or an idea from another project, add the credit in README §9 in the same commit (fork, commit,
