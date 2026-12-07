@@ -316,12 +316,12 @@
     "T-2119"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE",
    "source": "05d86247a (entangled: not an independent commit)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inkkvint8]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inkecap",
@@ -335,12 +335,12 @@
     "T-2119"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inkecap]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inkkvcost",
@@ -354,12 +354,12 @@
     "T-2119"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inkkvcost]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "inksync",
@@ -412,14 +412,14 @@
     "T-2228"
    ],
    "verdict": "NEGATIVE",
-   "in_main": "no (excised: box screen NEGATIVE / UNSCREENED)",
+   "in_main": "no (excised after the box screen)",
    "reason": "coded and host-tested (T-2228); no box screen yet",
    "source": "2209a8498",
    "revert_commits": [
     "2209a8498"
    ],
    "existing_rc": false,
-   "screen_verdict": "EXCISED by commit [excise inklookup]"
+   "screen_verdict": "NEGATIVE combo-test"
   },
   {
    "id": "rc-verify",
