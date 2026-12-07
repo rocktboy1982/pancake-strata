@@ -111,7 +111,7 @@ def excision_commit(branch, iid):
 TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
 
 
-def merge3_text(base, ours, theirs):
+def merge3_words(base, ours, theirs):
     """Word-level three-way merge of one conflict hunk; None when both sides changed the same words differently."""
     import difflib
     b, o, t = (TOKEN.findall(x) for x in (base, ours, theirs))
