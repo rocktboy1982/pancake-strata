@@ -102,7 +102,7 @@
        "path": "terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt",
        "package_path": "tuning/gfx1100-hipblaslt-100500-q4.txt",
        "needs_hipblaslt": 100500,
-       "note": "tuned hipBLASLt table, 101 rows (box file results/q4d/gfx1100-hipblaslt-100500-q4.txt); the file is not in the repo yet: until it ships the member is skipped and the startup line says so"
+       "note": "tuned hipBLASLt table, 101 rows (box file results/q4d/gfx1100-hipblaslt-100500-q4.txt); the file ships in the repo (terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt, sha256 5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59); where it is absent the member is skipped and the startup line says so"
       }
      ],
      "evidence": [
