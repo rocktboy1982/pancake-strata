@@ -56,6 +56,8 @@ struct Switches {
     int ecap = -1;           // VERIFY_ECAP accepted, -1 off
     double kv_cost = 0.0;
     bool trace = false;
+    bool q8_trunk = false;   // STRATA_INK_Q8_TRUNK requested (ink-q8; LOSSY; the device gate may still refuse it)
+    bool q8_unembed = false; // STRATA_INK_Q8_UNEMBED requested (ink-q8; LOSSY; a file whose unembedding is already <= 8 bit is left alone)
 };
 struct Resolved {
     unsigned fuse = 0;                 // the bit set that stays active
@@ -83,7 +85,13 @@ inline Resolved resolve(const Switches& s) {
         r.lines.push_back("combination rule: STRATA_INK_ROUTE_TRACE with STRATA_INK_DEC_FUSE bits 8/16: the trace is read after the fused router (final top-8 of every visit)");
     if (s.ecap >= 0 && r.fuse != 0)
         r.lines.push_back("combination rule: STRATA_INK_VERIFY_ECAP acts in the DFlash 2 verify window only; STRATA_INK_DEC_FUSE acts in the one-token / small-batch step only (no overlap)");
-    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4);
+    if (s.q8_trunk && (r.fuse & p1::kFuseQkv) != 0)
+        r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK=1 (LOSSY) takes the QKV projection of every one-token / <= 16-row visit that has a Q8 copy: STRATA_INK_DEC_FUSE bit 1 is not reached there "
+                          "(it stays for prefill-size batches, which keep BF16)");
+    if (s.q8_trunk || s.q8_unembed)
+        r.lines.push_back("combination rule: STRATA_INK_Q8_TRUNK / STRATA_INK_Q8_UNEMBED (LOSSY weight quantisation; Q8_TRUNK=" + std::string(s.q8_trunk ? "1" : "0") + ", Q8_UNEMBED=" + std::string(s.q8_unembed ? "1" : "0") +
+                          "): the output changes slightly; verify windows use the same Q8 weights as one-token steps (row-independent kernels)");
+    r.bit_exact = !(s.gqa || s.kv_int8 || s.ecap >= 0 || s.dec_splits > 4 || s.q8_trunk || s.q8_unembed);
     r.lines.push_back(std::string("combination: bit-exact against the stock build = ") + (r.bit_exact ? "yes (only exact DEC_FUSE bits, if any)" : "NO (a lossy or reordering switch is on: compare by greedy agreement, not by hash)"));
     return r;
 }

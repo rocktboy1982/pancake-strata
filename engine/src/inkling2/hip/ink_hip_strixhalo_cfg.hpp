@@ -17,6 +17,7 @@
 #include <cstring>
 
 #include "ink_hip_port1.h"
+#include "ink_hip_q8trunk.h"
 #include "strata/hip_uma_guard.hpp"
 
 namespace strata::inkling2::hip {
@@ -26,6 +27,8 @@ struct StrixHaloCfg {
     bool exact_mode = false;     // STRATA_INK_STRIXHALO_EXACT=1 -> forces ALL lossy paths OFF (bit-exact to OFF)
     bool gfx11_fast = false;     // STRATA_INK_GFX11_FAST=1 on gfx1100..gfx1103: the release default set (fused SWA prefill, fused loop controllers, chunk) on a card that is not a Strix Halo
     bool default_set = false;    // STRATA_INK_STRIXHALO unset: the release default for a verified gfx1151 (fused SWA prefill attention only); =1 is the full FAST set, =0 turns everything off
+    bool fused_ctrl = true;      // the fused loop controllers (B <= 16) run whenever this state exists; false ONLY for STRATA_INK_Q8_TRUNK=1 alone (ink-q8), so that switch changes nothing but the trunk weights
+    bool q8t_rows = false;       // STRATA_INK_Q8_TRUNK=1 (ink-q8, gfx1100..gfx1103): the Q8_G32 kernels are row-independent, so verify windows that run in exact-rows mode read the Q8 copy as well
 
     // Lossless / exact-safe workstreams (enabled in both Exact and Fast modes unless overridden)
     bool slab_arena = false;     // WS1: 256 MiB UmaSlabArena spanning carveout hipMalloc + WDDM mapped slabs
@@ -189,6 +192,34 @@ inline bool verify_gfx11_fast_device(int dev) noexcept {
     return pass;
 }
 
+inline bool q8t_env_requested() noexcept {
+    static const bool req = q8t::trunk_requested(std::getenv("STRATA_INK_Q8_TRUNK"));
+    return req;
+}
+
+// STRATA_INK_Q8_TRUNK=1 (ink-q8): same card rule as STRATA_INK_GFX11_FAST (pure rule q8t::trunk_arch_ok, host unit test), own cache slot and message.
+inline std::atomic<int8_t>& q8t_gate_slot(int dev) noexcept {
+    static std::atomic<int8_t> slots[16]{};
+    return slots[dev & 15];
+}
+
+inline bool verify_q8t_device(int dev) noexcept {
+    if (dev < 0 || dev >= 16) return false;
+    const int8_t cached = q8t_gate_slot(dev).load(std::memory_order_acquire);
+    if (cached != 0) return cached > 0;
+    hipDeviceProp_t dp{};
+    bool pass = false;
+    if (hipGetDeviceProperties(&dp, dev) == hipSuccess) {
+        pass = q8t::trunk_arch_ok(dp.gcnArchName, dp.integrated != 0, false);
+        if (!pass) {
+            std::fprintf(stderr, "[ink-hip] STRATA_INK_Q8_TRUNK=1 ignored on GPU %d (%s, arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103 (gfx1151 and gfx1201 have their own Q8 trunk); running baseline\n",
+                         dev, dp.name, dp.gcnArchName, dp.integrated);
+        }
+    }
+    q8t_gate_slot(dev).store(pass ? 1 : -1, std::memory_order_release);
+    return pass;
+}
+
 }  // namespace detail
 
 // Query Strix Halo opt-in configuration for a specific HIP ordinal `dev` (0..15).
@@ -197,6 +228,7 @@ inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int pe
     StrixHaloCfg cfg{};
     // STRATA_INK_GFX11_FAST=1: the Strix Halo release default set on a gfx110x card (not on gfx1151, which keeps its own gate; never with the two-GPU split).
     // Fused SWA prefill attention + fused loop controllers + the chunk below.  Not bit-exact to the shipped prefill attention (fp16 WMMA flash kernel).
+    const bool want_q8t = !ep2_active && detail::q8t_env_requested() && detail::verify_q8t_device(dev);
     if (!ep2_active && detail::gfx11_fast_env_requested() && detail::verify_gfx11_fast_device(dev)) {
         cfg.enabled = true;
         cfg.gfx11_fast = true;
@@ -204,6 +236,17 @@ inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int pe
         cfg.wddm_flush_stride = -1;      // leave the shipped flush stride alone
         cfg.swa_fused = true;
         cfg.prefill_chunk = port1::gfx11_fast_chunk(std::getenv("STRATA_INK_GFX11_CHUNK"));
+        if (want_q8t) { cfg.trunk_q8 = true; cfg.q8t_rows = true; }   // ink-q8 on top of the fast set (the trunk is the only lossy part the fast set did not have)
+        return cfg;
+    }
+    // STRATA_INK_Q8_TRUNK=1 alone (ink-q8): this state exists only to carry the Q8_G32 trunk; every other part of it stays at the stock choice
+    if (want_q8t) {
+        cfg.enabled = true;
+        cfg.default_set = true;
+        cfg.wddm_flush_stride = -1;
+        cfg.fused_ctrl = false;
+        cfg.trunk_q8 = true;
+        cfg.q8t_rows = true;
         return cfg;
     }
     if (!detail::master_env_requested()) return cfg;

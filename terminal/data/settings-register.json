@@ -27198,6 +27198,123 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_INK_Q8_TRUNK",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 629,
+     "backend": "hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_strixhalo_cfg.hpp",
+     "line": 196,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-q8 (default off; LOSSY, not bit-exact). 1 = on a discrete gfx1100 / gfx1101 / gfx1102 or gfx1103 card the dense attention matrices (qkv+r+gate and wo of every layer) are also held as Q8_G32 (int8, one fp16 scale per 32 weights, 1.0625 byte per weight; +650 MiB of VRAM next to the BF16 copy) and every forward pass of 16 rows or fewer (one-token steps, verify windows, a short prompt tail) reads them with the activations quantised to Q8_G32 per row (W8A8, dot4); larger prefill batches keep BF16. Reuses the Strix Halo Q8_G32 trunk kernels, which are switched on for these cards; nothing else of the Strix Halo set changes (the fused loop controllers stay off unless STRATA_INK_GFX11_FAST=1). Only the exact value 1 turns it on. Startup line: STRATA_INK_Q8_TRUNK=1 (LOSSY: ...). Third-party figure on a Strix Halo (not measured on gfx1100): verify-width KLD 0.007 prose / 0.006 code.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_Q8_TRUNK_WO",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 2991,
+     "backend": "hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 3034,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-q8 (default on, read only while STRATA_INK_Q8_TRUNK=1). 0 = keep the output projection wo on the fused BF16 decode kernel (one launch with the ShortConv) while the QKV projection runs Q8; the Q8 wo needs two more launches per one-token visit (activation quantiser, separate ShortConv). Anything else (unset, empty, 1) builds the Q8 wo too. No effect without STRATA_INK_Q8_TRUNK=1.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_INK_Q8_UNEMBED",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 630,
+     "backend": "hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/inkling2/hip/ink_hip_backend.hip.cpp",
+     "line": 1191,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling HIP engine, ink-q8 (default off; LOSSY, not bit-exact). 1 = a BF16 / F16 / F32 unembedding (LM head, 201024 x 2304) is re-quantised at load to the engine's Q8_ROW format (one fp32 scale per row plus int8; every unembedding kernel already reads it) before the upload: half the bytes of a BF16 table. An unembedding that is already held at 8 bit or less (Q8_ROW, SF4, S*_K, MX8) is left alone, because Q8_ROW would be larger. The startup line says which happened: STRATA_INK_Q8_UNEMBED=1 (LOSSY): ... Only the exact value 1 turns it on.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_INK_QUEST_DECODE_BLKS",
    "backends": [
     "sycl"
