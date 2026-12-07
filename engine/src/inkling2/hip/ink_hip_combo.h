@@ -1,5 +1,5 @@
 // engine/src/inkling2/hip/ink_hip_combo.h
-// ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, DF2_KV_COST),
+// ink-all: the rules for combining the Inkling switches of ink-fuse (STRATA_INK_DEC_FUSE), ink-cap (GQA_SHARED, ),
 // ink-port1 (DEC_SPLITS) and ink-r2 (ROUTE_TRACE).  Pure host logic, no HIP calls: host test tests/core/ink_hip_combo_test.cpp.
 //
 // The backend uses the predicates below for its branch conditions, so the test checks the code that runs, not a copy of it.
@@ -65,7 +65,6 @@ struct Switches {
     unsigned fuse = 0;       // STRATA_INK_DEC_FUSE (after the ticket-buffer fallback)
     bool gqa = false;        // GQA_SHARED accepted
     int dec_splits = 4;
-    double kv_cost = 0.0;
     bool trace = false;
     bool q8_trunk = false;   // STRATA_INK_Q8_TRUNK requested (ink-q8; LOSSY; the device gate may still refuse it)
     bool q8_unembed = false; // STRATA_INK_Q8_UNEMBED requested (ink-q8; LOSSY; a file whose unembedding is already <= 8 bit is left alone)
