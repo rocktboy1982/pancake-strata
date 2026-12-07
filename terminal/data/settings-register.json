@@ -25713,6 +25713,76 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_INK_LOOKUP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/ink_serve.h",
+     "line": 583,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-06",
+   "since": "",
+   "last_commit": "",
+   "last_date": "2026-12-06",
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling serve loop (all backends, single-stream drafting block), prompt-lookup drafts, default off, port/v0227-inkling. N = the n-gram length (1 = 4, 2..16 as given): when the last N tokens of the request's history (prompt + generated) occurred before, the tokens that followed the most recent earlier occurrence are the draft (up to STRATA_INK_LOOKUP_MAX, default 6) and the neural drafter (DFlash 2, about 3.4 ms a call) is NOT called that step; no match = the neural drafter exactly as before. Works with the drafter off (lookup-only). Every token is still verified by the target (greedy: the target's own token; sampled: the same rejection test as the neural drafts), so the output is the same as without drafting except for the verify-window kernel shape (the last-bit class of every drafter window). Two consecutive lookup windows with no accepted draft token pause the lookup for 16 steps. Prints one startup line and one '[ink-lookup] ...' counter line at exit. Host-tested (ink_lookup_test), compile-checked only: not run on a GPU. Estimate for copy-heavy edits only (ESTIMATE, no measurement): +0..+15% decode; prose 0. Kill rule: spec 1940.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "speculative-verified: draft tokens only propose, the target verifies every token; differs from drafting off only by the verify-window kernel shape (same class as the DFlash 2 windows); host test ink_lookup_test; GPU parity not run (spec 1940)"
+  },
+  {
+   "name": "STRATA_INK_LOOKUP_MAX",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/inkling2/ink_serve.h",
+     "line": 583,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-06",
+   "since": "",
+   "last_commit": "",
+   "last_date": "2026-12-06",
+   "status": "opt-in",
+   "owner": "inkling2",
+   "note": "Inkling serve loop, with STRATA_INK_LOOKUP: the most draft tokens a lookup window may carry, 1..7 (default 6; a window of K+1 rows reads more experts: ink-cap model 1.56x a plain step at 5 rows, ESTIMATE). Anything else keeps 6. No effect without STRATA_INK_LOOKUP.",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "E1",
+   "exactness_evidence": "window size only; verify decides every token"
+  },
+  {
    "name": "STRATA_INK_M1_DNPF",
    "backends": [
     "cuda-hip"

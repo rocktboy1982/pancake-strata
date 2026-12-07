@@ -1,0 +1,86 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "INKLING TWO CONCURRENT STREAMS (owner order 2026-12-06; no code, a measurement). The engine already takes --parallel N: with two active requests the single-stream drafting block is skipped (n_active == 1 is required, ink_serve.h) and the step is a plain two-row decode batch, so the trunk (about 53-61% of the bytes per token, T-2166 ESTIMATE) is read once for both streams. Question: aggregate decode tok/s of 2 simultaneous requests against 1 request with the DFlash 2 drafter (the daily stack) and against the plain single stream, and the per-stream rate. MODEL (ESTIMATE, no measurement): 2-row plain step 1.2-1.4x a one-row step (experts mostly distinct, trunk shared) => aggregate 1.4-1.7x plain, i.e. about 100-120 tok/s at short context against 83-88 with the drafter alone, per stream 50-60 (-35% for each stream). Useful only for parallel subagents; a single interactive stream loses. Arms: single (parallel 1, one client, drafter on), conc2 (parallel 2, two simultaneous bench_ink.py clients with different request ids, drafter on but inactive while both run), single-late (drift control). Launcher ikh_conc.sh (stage ikhconc), points edit and 4096, gen 256, 3 reps. Read: sum of the two clients' decode tok/s while both stream (the stage reports the overlap window), and each client's own rate.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": false,
+ "cases": [
+  "edit",
+  "long4k"
+ ],
+ "reps": 3,
+ "predict": null,
+ "proof": {
+  "single": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+"
+  ],
+  "conc2": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+"
+  ],
+  "single-late": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+"
+  ]
+ },
+ "stop": [
+  "a client that finished before the other started streaming (no overlap) is not a concurrent run: the stage records the overlap seconds and the verdict ignores rows with less than 70% overlap",
+  "KILL (as a throughput claim): conc2 aggregate below 1.25x single-with-drafter on edit: the lead is closed with the number",
+  "stock/late drift above 5%: ORDER EFFECT",
+  "any HIP error line, 'busy' replies from the engine (all parallel slots active) or a hang: stop"
+ ],
+ "arms": {
+  "single": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/bin/ink-dev27.bin",
+   "env": {},
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "dflash2",
+    "parallel": 1
+   }
+  },
+  "conc2": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/bin/ink-dev27.bin",
+   "env": {},
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "dflash2",
+    "parallel": 2
+   }
+  },
+  "single-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/bin/ink-dev27.bin",
+   "env": {},
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "dflash2",
+    "parallel": 1
+   }
+  }
+ }
+}
