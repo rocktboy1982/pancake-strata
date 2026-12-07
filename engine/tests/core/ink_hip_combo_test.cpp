@@ -107,9 +107,9 @@ void test_resolve() {
         CHECK(r.fuse == f && !r.bit_exact);
         CHECK(has(r, "bit 4 is not used there") == ((f & p1::kFuseAttn) != 0));
     }
-    // every lossy / reordering switch flips bit_exact; ROUTE_TRACE, DF2_KV_COST and DEC_FUSE do not
+    // every lossy / reordering switch flips bit_exact; ROUTE_TRACE and DEC_FUSE do not
     { Switches s; s.dec_splits = 8; CHECK(!resolve(s).bit_exact); }
-    { Switches s; s.trace = true; s.kv_cost = 0.5; s.fuse = 63; CHECK(resolve(s).bit_exact); }
+    { Switches s; s.trace = true; s.fuse = 63; CHECK(resolve(s).bit_exact); }
     // rule lines
     { Switches s; s.gqa = true; s.dec_splits = 16; CHECK(has(resolve(s), "wins over STRATA_INK_DEC_SPLITS")); }
     { Switches s; s.fuse = 4; s.dec_splits = 16; CHECK(has(resolve(s), "DEC_SPLITS>4 wins over STRATA_INK_DEC_FUSE bit 4")); }
