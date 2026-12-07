@@ -46,7 +46,7 @@ S = {
     "not_measured": "optimised for AMD RDNA 3; nothing measured on {gpu}: only Exact is offered (it changes nothing here)",
     "lossy": "LOSSY: text differs from the default in some prompts ({kl}){text}",
     "startup": "tier: {tier} ({scope}): {n} switches applied: {names}; lossy members: {lossy}{kl}",
-    "startup_exact": "tier: exact (ours): {n} speed-ups, answers match upstream within noise",
+    "startup_exact": "tier: exact (ours): {n} speed-ups{prof}, answers match upstream within noise",
     "startup_none": "tier: {tier}: nothing applies to this GPU / model ({why}); the defaults are used",
     "kept_explicit": "{name} was set explicitly and is kept (the tier does not override it)",
     "skip_build": "{name} skipped: the binary was not built with {opt}",
@@ -94,7 +94,12 @@ def validate(data: dict) -> list[str]:
                 bad.append(f"{ek}: unknown tier {t}")
                 continue
             env = {k: str(x) for k, x in (v.get("env") or {}).items()}
-            bad += conflict_pairs(env, conflicts, f"{ek}/{t}")
+            bad += conflict_pairs(env, conflicts, f"{ek}/{t}", v.get("args") or [])
+            if v.get("profile") and v["profile"] in (e.get("dropped_members") or []):
+                bad.append(f"{ek}/{t}: profile {v['profile']} is a dropped member and must never be offered")
+            for dm in e.get("dropped_members") or []:
+                if dm in env or dm in (v.get("args") or []):
+                    bad.append(f"{ek}/{t}: {dm} is a dropped member")
             for r in requires:
                 m = r["member"]
                 if m in env and _set(env[m]):
@@ -113,10 +118,19 @@ def validate(data: dict) -> list[str]:
     return bad
 
 
-def conflict_pairs(env: dict[str, str], conflicts: Iterable[dict], where: str = "") -> list[str]:
+#: names whose mere presence means "on", whatever the value: STRATA_VERIFY_ECAP=0 is the strongest cap (cap 0), not "off"
+PRESENT_MEANS_ON = frozenset({"STRATA_VERIFY_ECAP"})
+
+
+def conflict_pairs(env: dict[str, str], conflicts: Iterable[dict], where: str = "", args: Iterable[str] = ()) -> list[str]:
     out = []
+    names = {str(a) for a in args if str(a).startswith("--")}
+
+    def on(n: str) -> bool:
+        return (n in env and (str(env[n]).strip() != "" if n in PRESENT_MEANS_ON else _set(env[n]))) or n in names
     for c in conflicts:
-        if _set(env.get(c["a"], "")) and _set(env.get(c["b"], "")):
+        a_on, b_on = on(c["a"]), on(c["b"])
+        if a_on and b_on:
             out.append(f"{where}: {c['a']} x {c['b']} conflict: {c.get('why', '')}")
     return out
 
@@ -166,6 +180,11 @@ class Resolution:
     thin_note: str = ""
     offer_notes: list[str] = field(default_factory=list)
     build_missing: list[str] = field(default_factory=list)
+    cfg_keys: dict[str, str] = field(default_factory=dict)
+    profile: str | None = None
+    quality_evidence: str = ""
+    gates_stand_in: bool = False
+    alternatives: list[str] = field(default_factory=list)
 
     def n_switches(self) -> int:
         return len(self.env) + len([a for a in self.args if a.startswith("--")])
@@ -173,13 +192,14 @@ class Resolution:
     def block(self) -> dict:
         """What setup writes into the run config ("install_tier")."""
         return {"tier": self.tier, "engine": self.engine, "arch": self.arch, "env": dict(self.env), "args": list(self.args),
-                "lossy": list(self.lossy), "status": self.status, "skipped": list(self.skipped)}
+                "lossy": list(self.lossy), "status": self.status, "skipped": list(self.skipped),
+                "cfg_keys": dict(self.cfg_keys), "profile": self.profile}
 
     def startup_line(self) -> str:
         if not self.applies:
             return S["startup_none"].format(tier=self.tier, why=self.why_not or "no data")
         if self.tier == "exact" and not self.lossy:
-            return S["startup_exact"].format(n=self.n_switches())
+            return S["startup_exact"].format(n=self.n_switches() + len(self.cfg_keys), prof=(f" + profile {self.profile}" if self.profile else ""))
         kl = f" (measured KL {self.kl:g} against the default)" if self.kl is not None else " (no KL tool for this engine yet)"
         return S["startup"].format(tier=self.tier, scope=f"{self.arch}, {self.engine}", n=self.n_switches(),
                                    names=", ".join([*self.env, *[a for a in self.args if a.startswith('--')]]) or "none",
@@ -214,7 +234,7 @@ def _opt_name(opt: str) -> str:
 
 def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, backend: str, *, multi: bool = False,
             features: set[str] | None = None, explicit_env: Iterable[str] = (), explicit_args: Iterable[str] = (),
-            roots: Iterable[Path] = (), hipblaslt_version: int | None = None) -> Resolution:
+            roots: Iterable[Path] = (), hipblaslt_version: int | None = None, profiles_available: Iterable[str] | None = None) -> Resolution:
     """The members of `tier` for this install.  Pure: nothing is read except the table files under `roots` (to see that they exist)."""
     tier = (tier or DEFAULT_TIER).lower()
     res = Resolution(tier=tier, arch=norm_arch(arch))
@@ -234,6 +254,9 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
     res.applies = True
     t = eng["tiers"][tier]
     res.status, res.kl, res.kl_note, res.text_note = t.get("status", ""), t.get("kl"), t.get("kl_note", ""), t.get("text_note", "")
+    res.quality_evidence = eng.get("quality_evidence", "") if t.get("kl") is None else ""
+    res.gates_stand_in = bool(eng.get("balanced_rule") == "gates-stand-in")
+    res.alternatives = list(t.get("alternatives", []))
     res.gains_note = t.get("gains_note", "")
     res.offer_notes = list(t.get("offer_notes", []))
     res.thin_note = eng.get("exact_note", "") if tier == "exact" else ""
@@ -242,9 +265,21 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
     exp_env, exp_args = set(explicit_env), {a for a in explicit_args}
     lossy = set(t.get("lossy_members") or [])
     needs = {r["member"]: r for r in (data.get("requires") or [])}
+    conflicts = data.get("conflicts") or []
+
+    def clash(k: str) -> str | None:
+        for c in conflicts:
+            other = c["b"] if c["a"] == k else (c["a"] if c["b"] == k else None)
+            if other and (other in exp_env or other in exp_args):
+                return other
+        return None
     for k, v in (t.get("env") or {}).items():
         if k in exp_env:
             res.kept.append(S["kept_explicit"].format(name=k))
+            continue
+        other = clash(k)
+        if other:
+            res.skipped.append(f"{k} skipped: it conflicts with {other}, which is set explicitly (or by a profile you chose)")
             continue
         r = needs.get(k)
         if r and r.get("needs_build") and _opt_name(r["needs_build"]) not in feats:
@@ -267,6 +302,19 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
         else:
             res.args += a[i:j]
         i = j
+    for ck, cv in (t.get("cfg_keys") or {}).items():
+        res.cfg_keys[ck] = str(cv)
+    if t.get("profile"):
+        if profiles_available is None:
+            try:
+                from strata_control import pancake_profile as _pp
+                profiles_available = _pp.PROFILES
+            except ImportError:
+                profiles_available = ()
+        if t["profile"] in set(profiles_available) and t["profile"] not in (eng.get("dropped_members") or []):
+            res.profile = t["profile"]
+        else:
+            res.skipped.append(f"profile {t['profile']} skipped: " + str(t.get("profile_pending_note") or "not available in this tree"))
     for f in t.get("files") or []:
         if f["env"] in exp_env:
             res.kept.append(S["kept_explicit"].format(name=f["env"]))
@@ -288,9 +336,19 @@ def apply_to_cfg(cfg: dict, res: Resolution) -> dict:
     """Write the resolution into a run config (in place): the engine options go into "args" (an option already there is replaced, the person's own
     options are never in `res.args`), the env switches into the "install_tier" block that the server applies at a start (so the person's own
     environment and "env" still win).  A config of the exact tier on an unlisted GPU gets no block at all (byte for byte as before)."""
-    cfg.pop("install_tier", None)
-    if not res.applies or not (res.env or res.args or res.lossy):
+    old = cfg.pop("install_tier", None)
+    if isinstance(old, dict):                          # what an earlier tier wrote into the config itself goes first (only at the value it wrote)
+        for k, v in (old.get("cfg_keys") or {}).items():
+            if str(cfg.get(k)) == str(v):
+                cfg.pop(k, None)
+    if not res.applies or not (res.env or res.args or res.lossy or res.cfg_keys or res.profile):
         return cfg
+    for k, v in list(res.cfg_keys.items()):
+        if k in cfg:
+            res.kept.append(S["kept_explicit"].format(name=k))
+            del res.cfg_keys[k]
+        else:
+            cfg[k] = v
     args = [str(x) for x in cfg.get("args") or []]
     i, add = 0, res.args
     groups: list[list[str]] = []
@@ -368,7 +426,7 @@ def tok_s(ref: dict, metric: str, pct: float | None) -> str:
     if pct is None:
         return "n/m"
     if base is None:
-        return f"{pct:+.1f}% (stock speed n/m)"
+        return f"{pct:+.1f}% (vs {ref['gains_vs']})" if ref.get("gains_vs") else f"{pct:+.1f}% (stock speed n/m)"
     return f"{base:g} -> {base * (1 + pct / 100):.1f} tok/s ({pct:+.1f}%)"
 
 
@@ -394,6 +452,10 @@ def tier_card(data: dict, res: Resolution, gpu: str = "") -> list[str]:
             lines.append(f"  {m}: {tok_s(res.reference, m, p)}")
     else:
         lines.append("  speed: n/m (no measured gain for the tier as a whole)")
+    if res.quality_evidence:
+        lines.append("  quality evidence: " + res.quality_evidence)
+    for a in res.alternatives:
+        lines.append("  alternative (does not add): " + a)
     if res.gains_note:
         lines.append("  (" + res.gains_note + ")")
     if res.thin_note:
@@ -536,7 +598,7 @@ def small_tune_plan(machine: dict, *, tuner: Path | None, shapes_file: Path | No
 METRICS_LARGE = ("decode_short", "prefill_32k", "prefill_64k")
 
 
-def recommend(measured: dict[str, dict], *, allow_lossy: bool = False, kl_max: float = 0.0025, min_decode_pct: float = 5.0,
+def recommend(measured: dict[str, dict], *, allow_lossy: bool = False, gates_stand_in: bool = False, kl_max: float = 0.0025, min_decode_pct: float = 5.0,
               min_prefill_pct: float = 2.0) -> tuple[str, list[str]]:
     """The tier for THIS machine from measured numbers (pure).  `measured[tier]` = {"decode_gain_pct", "prefill_gain_pct", "kl", "task_gate"}
     (gains against the stock default measured on this PC; None = not measured).  Rules (owner): exact is always
@@ -551,9 +613,9 @@ def recommend(measured: dict[str, dict], *, allow_lossy: bool = False, kl_max: f
     b = measured.get("balanced")
     if b is None:
         why.append("balanced: not measured")
-    elif b.get("kl") is None:
+    elif b.get("kl") is None and not (gates_stand_in and b.get("gates_pass") and fast(b)):
         why.append("balanced: no KL number, not recommended")
-    elif b["kl"] > kl_max:
+    elif b.get("kl") is not None and b["kl"] > kl_max:
         why.append(f"balanced: KL {b['kl']:g} > {kl_max:g}")
     elif str(b.get("task_gate", "")).upper() == "REJECT":
         why.append("balanced: task gate REJECT")
@@ -561,7 +623,7 @@ def recommend(measured: dict[str, dict], *, allow_lossy: bool = False, kl_max: f
         why.append("balanced: gain below the floor (5% decode or 2% prefill)")
     else:
         best = "balanced"
-        why.append("balanced: KL and gain within the rules")
+        why.append("balanced: KL and gain within the rules" if b.get("kl") is not None else "balanced: passing gates stand in for the KL (no KL tool for this engine), gain within the rules")
     m = measured.get("max")
     if m is None:
         why.append("max: not measured")
@@ -650,9 +712,10 @@ def large_tune(data: dict, machine: dict, model_name: str | None, *, state_path:
             q = quality(t) if quality else {}
             measured[t] = {"decode_gain_pct": gain(t, [w for w in workloads if w.startswith("decode")]),
                            "prefill_gain_pct": gain(t, [w for w in workloads if w.startswith("prefill")]),
-                           "kl": q.get("kl"), "task_gate": q.get("task_gate")}
+                           "kl": q.get("kl"), "task_gate": q.get("task_gate"), "gates_pass": q.get("gates_pass")}
     null = [abs((mean("stock-null", w) / mean("stock", w) - 1) * 100) for w in workloads if mean("stock", w) and mean("stock-null", w)]
-    best, why = recommend(measured, allow_lossy=allow_lossy)
+    hit = match_engine(data, model_name)
+    best, why = recommend(measured, allow_lossy=allow_lossy, gates_stand_in=bool(hit and hit[1].get("balanced_rule") == "gates-stand-in"))
     rep = [f"measured on this PC ({machine.get('gpu')}), n={repeats}; stock-vs-stock null {max(null):.1f}%" if null else "no null measured"]
     for t, m in measured.items():
         rep.append(f"{t}: decode {_p(m['decode_gain_pct'])}, prefill {_p(m['prefill_gain_pct'])}, KL {m['kl'] if m['kl'] is not None else 'n/m'}")

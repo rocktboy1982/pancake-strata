@@ -72,6 +72,7 @@ def test_resolution_per_engine():
     assert b.env["STRATA_Q36_FA"] == "1" and b.env["STRATA_Q36_FUSED_W11"] == "1" and "STRATA_DENSE_MMQ" not in b.env
     assert b.lossy and b.kl == 0.0022 and b.status == "provisional"
     assert res("flashnext-iq2xs", "exact").env == {"STRATA_GDN_CHUNKED": "1"}
+    assert res("inkling", "exact").env == {"STRATA_INK_DEC_FUSE": "31"}
     assert res("inkling", "balanced").env["STRATA_INK_GQA_SHARED"] == "1"
     m = res("inkling", "max")
     assert m.env["STRATA_INK_GFX11_FAST"] == "1" and "STRATA_INK_GQA_SHARED" not in m.env
@@ -196,7 +197,7 @@ def test_wizard_balanced_small_yes():
 
 def test_wizard_defaults_numbers_and_bad_input():
     plan = T.wizard(D, MACH, scripted(["", "", ""]), lambda s: None, model_name=NAMES["inkling"])
-    assert plan["tier"] == "exact" and plan["tune"] == "none" and plan["env"] == {}
+    assert plan["tier"] == "exact" and plan["tune"] == "none" and plan["env"] == {"STRATA_INK_DEC_FUSE": "31"}
     plan = T.wizard(D, MACH, scripted(["nonsense", "3", "2", "y"]), lambda s: None, model_name=NAMES["inkling"])   # 3 = max, 2 = small; "y" is not a choice -> default yes
     assert plan["tier"] == "max" and plan["tune"] == "small"
     assert T.wizard(D, MACH, scripted(["max", "none", "no"]), lambda s: None, model_name=NAMES["inkling"]) is None
@@ -323,14 +324,103 @@ def test_setup_hook_end_to_end(monkeypatch):
     setup.TIER_ARGS.clear()
 
 
-def test_packs_are_in_the_data_and_pending_ones_apply_nothing():
-    for key, prefix in (("flashnext-iq2xs", "iq2_xs"), ("flashnext-iq3s", "iq3_s"), ("flashnext-q20", "q2_0")):
-        assert prefix in D["engines"][key]["model_match"]["prefix"]
-    for key in ("flashnext-iq3s", "flashnext-q20"):
-        for t in T.TIERS:
-            r = res(key, t)
-            assert r.applies and r.status == "pending-data" and not r.env and not r.args
-    assert "ECAP" in D["engines"]["flashnext-iq3s"]["exact_note"] and "MUDDY" in D["engines"]["flashnext-iq3s"]["exact_note"]
+def test_pack_detection_from_the_model_name():
+    for name, key in (("qwen3.8-flash-next-iq2_xs", "flashnext-iq2xs"), ("qwen3.8-flash-next-iq3_s", "flashnext-iq3s"),
+                      ("qwen3.8-flash-next-q2_0", "flashnext-q20"), ("qwen3.8-flash-next-iq3_xxs", None), ("swift-1.5-q2_0", None)):
+        hit = T.match_engine(D, name)
+        assert (hit[0] if hit else None) == key
+
+
+def test_iq2_xs_tiers():
+    assert res("flashnext-iq2xs", "exact").env == {"STRATA_GDN_CHUNKED": "1"} and res("flashnext-iq2xs", "exact").cfg_keys == {"hipblaslt_table": "on"}
+    assert res("flashnext-iq2xs", "exact", profiles_available=["pancake-exact"]).profile == "pancake-exact"
+    assert res("flashnext-iq2xs", "balanced").env["STRATA_ROUTE_TAIL_SKIP"] == "7"
+    m = res("flashnext-iq2xs", "max")
+    assert m.env["STRATA_ROUTE_TAIL_SKIP"] == "4" and "STRATA_VERIFY_ECAP" not in m.env and m.lossy == ["STRATA_ROUTE_TAIL_SKIP"]
+    assert any("ALTERNATIVE" in t or "alternative" in t for t in m.alternatives + [m.text_note])
+    assert m.reference["tok_s"]["short"] == 125.7 and m.kl is None and "not KL" in m.quality_evidence
+    assert "lookup" not in json.dumps(D["engines"]["flashnext-iq2xs"]["tiers"]).lower()          # lookup-8 + suffix-6 is not offered
+    assert "GDN_CHUNKED" in " ".join(D["engines"]["flashnext-iq2xs"]["notes"]) and "LOSSY" in " ".join(D["engines"]["flashnext-iq2xs"]["notes"])
+
+
+def test_ecap_chosen_by_the_person_blocks_the_tail_skip():
+    r = res("flashnext-iq2xs", "max", explicit_env={"STRATA_VERIFY_ECAP"})             # setup --profile pancake wrote ECAP
+    assert "STRATA_ROUTE_TAIL_SKIP" not in r.env and any("conflicts with STRATA_VERIFY_ECAP" in s for s in r.skipped)
+    bad = copy.deepcopy(D)
+    bad["engines"]["flashnext-iq2xs"]["tiers"]["max"]["env"]["STRATA_VERIFY_ECAP"] = "0"
+    assert any("STRATA_VERIFY_ECAP x STRATA_ROUTE_TAIL_SKIP" in p for p in T.validate(bad))
+    bad = copy.deepcopy(D)
+    bad["engines"]["flashnext-iq2xs"]["tiers"]["max"]["env"]["STRATA_ROUTE_TAIL_RENORM"] = "1"
+    bad["engines"]["flashnext-iq2xs"]["tiers"]["max"]["env"]["STRATA_VERIFY_ECAP"] = "0"
+    assert any("TAIL_RENORM" in p for p in T.validate(bad))
+    bad = copy.deepcopy(D)
+    bad["engines"]["flashnext-q20"]["tiers"]["max"]["env"]["STRATA_VERIFY_ECAP"] = "0"
+    bad["engines"]["flashnext-q20"]["tiers"]["max"]["args"] = ["--lookup-max-t", "12"]
+    assert any("--lookup-max-t" in p for p in T.validate(bad))
+
+
+def test_iq3_s_never_offers_ecap():
+    e = D["engines"]["flashnext-iq3s"]
+    assert "pancake-iq3-ecap" in e["dropped_members"]
+    for t in T.TIERS:
+        tv = e["tiers"][t]
+        assert tv["profile"] == "pancake-iq3" and "STRATA_VERIFY_ECAP" not in tv["env"] and not tv["lossy"]
+        r = res("flashnext-iq3s", t, profiles_available=["pancake-iq3", "pancake-iq3-ecap"])
+        assert r.profile == "pancake-iq3" and "ecap" not in json.dumps(r.block()).lower().replace("pancake-iq3", "")
+        assert r.reference["gains_vs"].startswith("OUR resident stack") and r.gains_pct["p32k"] == -9.0
+        assert "62 GB" in " ".join(r.offer_notes)
+    assert "-9%" in "\n".join(T.tier_card(D, res("flashnext-iq3s", "exact")) + [e["tiers"]["exact"]["gains_note"]]) or "p32k" in "\n".join(T.tier_card(D, res("flashnext-iq3s", "exact")))
+    bad = copy.deepcopy(D)
+    bad["engines"]["flashnext-iq3s"]["tiers"]["max"]["profile"] = "pancake-iq3-ecap"
+    assert any("dropped member" in p for p in T.validate(bad))
+    bad = copy.deepcopy(D)
+    bad["engines"]["flashnext-iq3s"]["tiers"]["max"]["env"]["STRATA_VERIFY_ECAP"] = "0"
+    assert any("dropped member" in p for p in T.validate(bad))
+    card = "\n".join(T.tier_card(D, res("flashnext-iq3s", "exact")))
+    assert "stock speed n/m" not in card and "OUR resident stack" in card
+
+
+def test_q2_0_skips_the_unwritten_profile():
+    r = res("flashnext-q20", "exact")
+    assert r.cfg_keys == {"hipblaslt_table": "on"} and r.gains_pct == {} and r.profile is None
+    for t in ("balanced", "max"):
+        r = res("flashnext-q20", t, profiles_available=["pancake-exact"])
+        assert r.profile is None and r.env == {} and any("pending owner O3" in s for s in r.skipped)
+        assert D["engines"]["flashnext-q20"]["tiers"][t]["pending_members"]["STRATA_VERIFY_ECAP"] == {"balanced": "1", "max": "0"}[t]
+    assert res("flashnext-q20", "max", profiles_available=["pancake-q20"]).profile == "pancake-q20"
+    assert res("flashnext-q20", "max").reference["tok_s"] == {"short": 127.2, "edit": 150.6, "dec64k": 90.5}
+
+
+def test_cfg_keys_are_written_and_taken_out_again():
+    cfg = {"args": [], "env": {}}
+    T.apply_to_cfg(cfg, res("flashnext-iq2xs", "exact"))
+    assert cfg["hipblaslt_table"] == "on" and cfg["install_tier"]["cfg_keys"] == {"hipblaslt_table": "on"}
+    T.apply_to_cfg(cfg, res("flashnext-iq2xs", "exact", arch="gfx1030"))
+    assert "hipblaslt_table" not in cfg and "install_tier" not in cfg
+    mine = {"args": [], "env": {}, "hipblaslt_table": "off"}
+    T.apply_to_cfg(mine, res("flashnext-iq2xs", "exact"))                              # the person's own value is kept
+    assert mine["hipblaslt_table"] == "off"
+
+
+def test_gates_stand_in_for_the_missing_kl():
+    b = {"decode_gain_pct": 6.0, "prefill_gain_pct": None, "kl": None, "gates_pass": True}
+    assert T.recommend({"balanced": b})[0] == "exact"
+    best, why = T.recommend({"balanced": b}, gates_stand_in=True)
+    assert best == "balanced" and "gates stand in" in " ".join(why)
+    assert T.recommend({"balanced": {**b, "gates_pass": False}}, gates_stand_in=True)[0] == "exact"
+    assert D["engines"]["flashnext-iq2xs"]["balanced_rule"] == "gates-stand-in"
+
+
+def test_wizard_says_quality_evidence_is_gates_not_kl():
+    out = []
+    T.wizard(D, MACH, scripted(["", "", ""]), out.append, model_name=NAMES["flashnext-iq2xs"])
+    assert any("quality evidence = token-forcing / task gates, not KL" in line for line in out)
+
+
+def test_inkling_exact_holds_dec_fuse_31():
+    t = D["engines"]["inkling"]["tiers"]
+    assert t["exact"]["env"] == {"STRATA_INK_DEC_FUSE": "31"} and t["exact"]["member_class"] == {"STRATA_INK_DEC_FUSE": "exact"}
+    assert t["balanced"]["env"]["STRATA_INK_DEC_FUSE"] == "31" and t["max"]["env"]["STRATA_INK_DEC_FUSE"] == "31"
 
 
 def test_ingest_packs_layout_and_conflict_validation():
@@ -359,7 +449,7 @@ def test_owner_placements_2026_12_07():
             assert "STRATA_DENSE_MMQ" not in t["env"]
     r = res("qwen36", "max")
     assert r.build_missing == ["-DSTRATA_MMQ=ON"] and any("largest KL" in n for n in r.offer_notes)
-    assert D["engines"]["qwen36"]["exact_tier_depth"] == "thin" and D["engines"]["inkling"]["exact_tier_depth"] == "thin"
+    assert D["engines"]["qwen36"]["exact_tier_depth"] == "thin" and D["engines"]["inkling"]["exact_tier_depth"] == "has-members"
 
 
 def test_wizard_offers_the_mmq_build():
