@@ -99,10 +99,12 @@ def regenerate():
 
 
 def excision_commit(branch, iid):
+    """The standalone excision commit of an item: searched on the branches ex-* (one commit each, based on the candidate) first, then on `branch`."""
     for tag in TAGS.get(iid, (iid,)):
-        r = git("log", branch, "--format=%H", "-1", "--extended-regexp", f"--grep=^\\[excise {tag}\\]")
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip()
+        for scope in (["--branches=ex-*"], [branch]):
+            r = git("log", *scope, "--format=%H", "-1", "--extended-regexp", f"--grep=^[[]excise {tag}[]]")
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip()
     return None
 
 
