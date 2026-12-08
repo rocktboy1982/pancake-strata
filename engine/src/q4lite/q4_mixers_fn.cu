@@ -41,7 +41,11 @@ public:
         maxn_ = std::max(opt.max_tokens, kGdnVerifyMax);
         max_ctx_ = (opt.max_ctx + 3) / 4 * 4;
         D_ = c.D;
-        if (!attn_set_kv_format(opt.kv_format)) { err = "unknown --kv format"; return false; }
+        if (!attn_set_kv_format(opt.kv_format)) { err = "unknown --kv format"
+#if defined(STRATA_KV_FP8_OFF)
+                                                     " (--kv fp8 is not compiled into this build: cmake -DSTRATA_KV_FP8_BUILD=ON; RDNA3 has no FP8 matrix cores)"
+#endif
+                                                     ; return false; }
         if (!attn_global_init(as_, max_ctx_, err)) return false;
         global_ = true;
         const int nl = c.n_layers;
