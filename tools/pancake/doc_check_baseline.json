@@ -85,10 +85,8 @@
   "engine/include/strata/core/oldarm_restore.hpp",
   "engine/include/strata/core/xr_reduce.hpp",
   "engine/include/strata/kernels/cpu/pool_spin.hpp",
-  "engine/include/strata/kernels/q36_requant.hpp",
   "engine/include/strata/prefill/pf_copy_batch_rule.hpp",
   "engine/include/strata/spec/accept_ctl.hpp",
-  "engine/include/strata/spec/copy_lane.hpp",
   "engine/src/kernels/gemv_variant_bench.cpp",
   "engine/src/spec/spec_adapt_replay.cpp",
   "gate-dev/turbo-hip.json",
@@ -277,7 +275,6 @@
   "tools/pancake/box_chains/x22-gemv-microbench.v1.sh",
   "tools/pancake/cache_learn.py",
   "tools/pancake/chain_time.py",
-  "tools/pancake/drafter_probe.py",
   "tools/pancake/fit_lookahead.py",
   "tools/pancake/head_bound.py",
   "tools/pancake/head_cluster.py",
@@ -324,9 +321,5 @@
   "tools/pancake/win_cuda_queue_plan.json",
   "tools/pancake/window_policy.py",
   "tools/replay_cache_policy.py"
- ],
- "specs": [
-  "024",
-  "025"
  ]
 }
