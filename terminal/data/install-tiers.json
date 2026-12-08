@@ -677,6 +677,11 @@
        "switch": "STRATA_INK_DEC_FUSE=31",
        "numbers": "exact; +5.0% / +4.3% decode",
        "ledger": "T-2278, T-2245"
+      },
+      {
+       "switch": "task gate tg31c",
+       "numbers": "task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added",
+       "ledger": "T-2346"
       }
      ],
      "summary": "exact + GQA_SHARED + DEC_FUSE=31 (decode focus)",
@@ -723,6 +728,11 @@
        "switch": "STRATA_INK_DEC_FUSE=31",
        "numbers": "exact; +5.0% / +4.3% decode",
        "ledger": "T-2278"
+      },
+      {
+       "switch": "task gate tg31c",
+       "numbers": "task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added",
+       "ledger": "T-2346"
       }
      ],
      "summary": "GFX11_FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; no GQA_SHARED: the engine refuses it)",

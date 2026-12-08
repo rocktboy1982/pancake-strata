@@ -292,7 +292,8 @@ var ENGINES = {
     "members": [
      "exact + GQA_SHARED + DEC_FUSE=31 (decode focus)",
      "STRATA_INK_GQA_SHARED=1: KL 4.4e-4, +20.2% decode at 32K, +2.2% at 4K (screen n=1) (T-2278)",
-     "STRATA_INK_DEC_FUSE=31: exact; +5.0% / +4.3% decode (T-2278, T-2245)"
+     "STRATA_INK_DEC_FUSE=31: exact; +5.0% / +4.3% decode (T-2278, T-2245)",
+     "task gate tg31c: task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added (T-2346)"
     ],
     "quality": "KL 0.00044 against the default. decode focus: +20.2% decode at 32K (screen n=1)",
     "kl": 0.00044,
@@ -310,7 +311,8 @@ var ENGINES = {
      "GFX11_FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; no GQA_SHARED: the engine refuses it)",
      "STRATA_INK_GFX11_FAST=1: +68.7% / +81.9% / +87.4% prefill; KL 0.00235 (nbinkfast stages)",
      "STRATA_HIP_MOE_I8=1: +7.0% (4K) / +6.1% (32K) prefill; smoke text differs (T-2276)",
-     "STRATA_INK_DEC_FUSE=31: exact; +5.0% / +4.3% decode (T-2278)"
+     "STRATA_INK_DEC_FUSE=31: exact; +5.0% / +4.3% decode (T-2278)",
+     "task gate tg31c: task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added (T-2346)"
     ],
     "quality": "KL 0.00235 against the default. prefill focus: +68.7% / +81.9% / +87.4% prefill",
     "kl": 0.00235,
