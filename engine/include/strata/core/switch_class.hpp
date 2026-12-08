@@ -79,7 +79,6 @@ inline constexpr Entry kCatalog[] = {
     {"STRATA_BANDIT_CORRECT", Exact::UNKNOWN, Rule::Flag, nullptr, "STRATA_BANDIT"},
     {"STRATA_BANDIT_EXACT", Exact::UNKNOWN, Rule::Count, nullptr, "STRATA_BANDIT"},
     {"STRATA_BANDIT_LOG", Exact::E0, Rule::Flag, nullptr, "STRATA_BANDIT"},
-    {"STRATA_DF2_GEMM_NCOLS", Exact::E0, Rule::OneOf, "1", nullptr},
     {"STRATA_DRAFT_ROUTE_MTP_MIN", Exact::UNKNOWN, Rule::Count, nullptr, nullptr},
     {"STRATA_EXP9_DOWN", Exact::E0, Rule::NonEmpty, nullptr, "STRATA_EXP_MODE"},
     {"STRATA_EXP_MODE", Exact::UNKNOWN, Rule::Count, nullptr, nullptr},
