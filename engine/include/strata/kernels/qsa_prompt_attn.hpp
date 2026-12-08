@@ -51,6 +51,9 @@ bool qsa_decode_attn_split(const float* q, const QsaAttnPools& pools, const int3
                            void* stream);
 /// Tests: the int8-KV kernel on INT8 tensor cores (1), v2 (0), or as STRATA_PROMPT_ATTN_IMMA says (-1).
 void qsa_prompt_attn_set_imma(int on);
+/// Tests (HIP gfx11 matrix-core prompt kernel): the STRATA_PA_VFRAG (bit 0) / STRATA_PA_KCVT (bit 1) fragment variants as a mask 0..3, or the
+/// environment (-1).  Exact variants: the output bits must equal mask 0's (hip_prompt_attn_wmma asserts it).  No effect off HIP.
+void qsa_prompt_attn_set_frag(int mask);
 /// HIP: STRATA_HIP_WMMA asks for the matrix-core prompt attention (=1 or =auto) and this device is a gfx11 / gfx12 matrix-core part
 /// that has not switched it off after a failed launch.  The prompt path's 96-slot expert ring follows it.  False off HIP.
 bool qsa_prompt_attn_matrix_cores_requested();

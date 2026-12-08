@@ -184,9 +184,14 @@ int native_expert_expdec();
 /// block and down_iq4_nl) keeps the current value.
 /// `down` (STRATA_EXPDEC_DOWN, default 1 on gfx12 for Q2_0 down and 0 elsewhere; STRATA_EXPDEC_DOWN=0/1 overrides):
 /// EXPDEC for the down too; `down_iq4_nl` (STRATA_EXPDEC_D20, default 0) remains opt-in everywhere.
+/// `sign_fast` (STRATA_IQ_SIGN_FAST, MOD_PLAN F12, default off): the gate/up kernels' IQ2_XXS / IQ2_XS / IQ2_S grid
+/// signs without the byte compare + subtract, bitwise the same outputs.  0 = off, 1 = all three formats, any other
+/// value a mask of ggml type ids (bit 16 / 17 / 22; other bits ignored), < 0 keeps the current value.  The getter
+/// returns the mask in force (0 when off), so a saved value restores exactly.
 struct NativeExpertExpdecParams {
     int gu_rows_per_lane = 0, down_rows_per_lane = 0, gu_min_blocks_per_sm = 0, down_iq4_nl = -1, down = -1;
     int gu_rows_per_block = -1, down_rows_per_block = -1, min_blocks = 0;
+    int sign_fast = -1;
 };
 void native_expert_set_expdec_params(const NativeExpertExpdecParams& p);
 NativeExpertExpdecParams native_expert_expdec_params();
@@ -202,5 +207,13 @@ bool gemm_iq_f16_grouped(int ty, const void* W, size_t expert_bytes, int n_out, 
                          const int32_t* bounds, int n_experts, int max_rows, float* Y, int ldy, void* stream);
 void iq_set_old_kernels(bool old);
 bool iq_old_kernels();
+/// STRATA_GPU_NT_LOADS for a test: -1 the environment (the default), 0 / 1 force the IQ3_S gate/up weight loads plain / non-temporal (HIP builds; a no-op elsewhere).
+void gpu_nt_loads_set(int v);
+/// STRATA_GPU_GLOBAL_WEIGHTS / STRATA_GPU_DPP_SHFL / STRATA_GPU_MOE_WAVES for a test: each -1 the environment (the default); gw / dpp 0 / 1 force the global-address-space weight
+/// loads / the DPP lane-xor reductions of the mode-8 gate/up and LDS down kernels off / on; waves 0 none, 12 twelve waves per execution unit (HIP builds; a no-op elsewhere).
+/// Every setting is bit-exact against the default kernels.
+void gpu_moe_variants_set(int gw, int dpp, int waves);
+/// Mode-8 gate/up + LDS down launches that took a variant kernel so far (0 where none exists), for the parity test.
+long long gpu_moe_variant_launches();
 
 }  // namespace strata::kernels

@@ -10824,6 +10824,8 @@ def install_own_path(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     kv = a.kv if a.kv in ("fp32", "fp16", "fp8", "fp4") else None   # q36's own --kv widths; Flash-Next's int8/q4_0/k8v4 do not apply here
     if a.kv and kv is None:
         warn(f"--kv {a.kv} is a Flash-Next memory format: {fam['title']} takes fp32, fp16, fp8 or fp4 - kept at its default (fp32)")
+    if getattr(a, "profile", None) == pancake_profile.Q36:          # explicit opt-in only; no profile (and --profile stock) writes the config as always
+        kv = pancake_profile.apply_q36_kv(kv, hip=bool(hip), say=ok, warn=warn, arch=gpu.get("arch"), family=family, multi=bool(multi) and peer_gpu is None)
     folder = Path(a.gguf_dir) if a.gguf_dir else Path(a.models_dir) / tag
     published = fam["file"].format(q=model)           # the published file's name: its pinned size and SHA-256
     gguf = folder / published
@@ -14846,6 +14848,9 @@ def main() -> int:
                          "pancake-inkling-longctx is opt-in only (never the default), Inkling-2-Mini on HIP gfx1100..gfx1103: STRATA_INK_GQA_SHARED=1, "
                          "STRATA_INK_DEC_SPLITS=16, STRATA_INK_DEC_FUSE=31 and nothing else; near-equivalent, NOT bit-exact: decode +3%% at 32K, +12.5%% at 64K, "
                          "+14%% at 118K with the DFlash 2 drafter (edit / 4K -1..-3%%), mean KL vs stock logits 1.4e-4..7e-4, top-1 flips 0-3 of 128 rows. "
+                         "pancake-q36 is opt-in only (never the default), Qwen3.6-35B-A3B / Ornith-1.5 (the q36 engine) on one HIP gfx1100 card: --kv fp16 and nothing "
+                         "else (an explicit --kv is kept); measured on Qwen3.6 UD-Q4_K_XL only: decode at 32K +36%% (one repeat), text identical to fp32 on the short "
+                         "cases, 64K prefill unchanged; long-context quality not yet gated. "
                          "pancake-q20 / pancake-q20-max are LOSSY opt-ins for the Q2_0 pack on one gfx1100 card (HIP; the tiers balanced / max apply them): "
                          "STRATA_VERIFY_ECAP=1 / STRATA_VERIFY_ECAP=0 + MIN_ROWS 5 (one switch, two caps); edit-style prompts only (edit decode +13.7%% / +27.6%%), "
                          "measured on an earlier build; an explicit STRATA_VERIFY_ECAP of yours wins. "
@@ -15926,14 +15931,6 @@ def main() -> int:
             f"{'START-HERE.bat' if WIN else './setup.sh'} --calibrate tries again")
     if a.no_start:
         return 0
-    # offered only when someone answers (--yes asks nothing), default no (owner 2026-12-01: the MTP drafter stays off by default; a new system may
-    # measure it): tools/pancake/drafter_probe.py starts the engine three times (~10-15 min), asks what the computer is mostly used for and writes
-    # "drafting" (and --lookup-max-t 12) into THIS run config only when MTP wins by its table; present only in a checkout that has the harness
-    _probe = ROOT.parent / "tools" / "pancake" / "drafter_probe.py"
-    if not a.yes and sys.stdin.isatty() and _probe.is_file() and ask(
-            "Test whether the MTP drafter helps on this computer? It measures a code edit and a long document twice (about 10-15 minutes, "
-            "a rough test) and sets the drafter in this run config from the result; the default stays DFlash 2", ["y", "n"], "n", a.yes) == "y":
-        subprocess.call([sys.executable, str(_probe), "--config", str(cfg_path), "--port", str(port), "--apply"])
     # offered only when someone answers (--yes asks nothing), default no; the benchmark starts its own server and stops it
     if not a.yes and sys.stdin.isatty() and ask(
             "Run a quick benchmark now? It measures this install for about 10 minutes and writes a report you can share "

@@ -7,6 +7,7 @@
 #include "strata/kernels/cpu/expert.hpp"
 #include "strata/kernels/cpu/iq_avx512.hpp"
 #include "strata/kernels/cpu/iq_avx2.hpp"
+#include "strata/kernels/cpu/iq3s_q4.hpp"
 #include "strata/kernels/cpu/iq_avx1.hpp"
 #include "strata/kernels/cpu/kq_avx2.hpp"
 #include "strata/kernels/cpu/kq_avx512.hpp"
@@ -655,6 +656,15 @@ void native_gu_rows_impl(const NativeFmt& f, const uint8_t* blob, const void* co
         iq256_gu_rows_exact_one(f.gu_type, blob, f.gu_row, f.up_off, (int) f.n_embd, act[0], ff[0], r0, r1);
         return;
     }
+    // STRATA_CPU_IQ3S_MULTIROW=2 (default off; iq_avx2_rows.inl mr_*): ONE token of an IQ3_S / IQ3_XXS expert on the decode-once scratch kernel in ggml's
+    // float order, where ggml-cpu's AVX2 dot is the one the exact rows copy (the same guard as STRATA_CPU_IQ_ALL_EXACT1 above), so the rows are ggml's bit for
+    // bit, as they are with ggml's dot.  =1 leaves a lone token on ggml's dot and takes only the groups (below).
+    static const int mr_mode = (avx2 && !cpu_avx512_ok()) ? iq3s_mr_mode() : 0;
+    if (mr_mode == 2 && nt == 1 && nt < native_gu_mt_min(f.gu_type) && f.tail_off == 0 && iq3s_mr_supported(f.gu_type) && flavour_avx2() &&
+        !flavour_avx512()) {
+        iq3s_mr_gu_rows(true, f.gu_type, blob, f.gu_row, f.up_off, (int) f.n_embd, act, 1, ff, r0, r1);
+        return;
+    }
     // 0.2.5 (AVX-512 CPUs where a gather is cheap: Intel Sapphire Rapids and later): ONE token of an IQ3_XXS / IQ3_S expert on the
     // 512-bit exact rows, ggml-cpu's single-token AVX2 dot bit for bit with the grid words gathered: 1.3x ggml's dot on a Xeon 8468
     // (x512_bench), the same output.  Where the multi-token rule (#152) already sends one token to the multi-token kernel
@@ -670,7 +680,12 @@ void native_gu_rows_impl(const NativeFmt& f, const uint8_t* blob, const void* co
             const int c1 = std::min(r1, c0 + 64);
             iq512x_rows(f.gu_type, blob + (size_t) c0 * f.gu_row, f.gu_row, n1, act, 1, gp, 0, c1 - c0);
             iq512x_rows(f.gu_type, blob + f.up_off + (size_t) c0 * f.gu_row, f.gu_row, n1, act, 1, up, 0, c1 - c0);
-            for (int r = c0; r < c1; ++r) ff[0][r] = (g[r - c0] / (1.f + std::exp(-g[r - c0]))) * u[r - c0];
+            static const bool vec_swiglu = swiglu_vec_enabled() && cpu_avx2_ok();   // STRATA_POOL_MICRO_SWIGLU
+            if (vec_swiglu) {
+                swiglu_mul_avx2(g, u, ff[0] + c0, c1 - c0);
+            } else {
+                for (int r = c0; r < c1; ++r) ff[0][r] = (g[r - c0] / (1.f + std::exp(-g[r - c0]))) * u[r - c0];
+            }
         }
         return;
     }
@@ -758,6 +773,11 @@ void native_gu_rows_impl(const NativeFmt& f, const uint8_t* blob, const void* co
         } else {
             if (avx512 && iq512_supported(f.gu_type)) {
                 iq512_gu_rows(f.gu_type, blob, f.gu_row, f.up_off, (int) f.n_embd, act, nt, ff, r0, r1);
+                return;
+            }
+            // STRATA_CPU_IQ3S_MULTIROW=1|2: the groups of tokens the AVX-2 multi-token rows serve, on the decode-once scratch kernel (the same bits as iq256_gu_rows)
+            if (mr_mode >= 1 && nt <= 8 && f.tail_off == 0 && iq3s_mr_supported(f.gu_type)) {
+                iq3s_mr_gu_rows(false, f.gu_type, blob, f.gu_row, f.up_off, (int) f.n_embd, act, nt, ff, r0, r1);
                 return;
             }
             if (avx2 && iq256_supported(f.gu_type)) {
@@ -983,6 +1003,21 @@ void native_gu_rows_invariant(const NativeFmt& f, const uint8_t* blob, const voi
 void native_down_rows_invariant(const NativeFmt& f, const uint8_t* blob, const void* const* hq, int nt,
                                 float* const* out, int r0, int r1) {
     native_down_rows_impl<NativeArithmetic::WindowInvariant>(f, blob, hq, nt, out, r0, r1);
+}
+
+// STRATA_CPU_Q4REPACK (iq3s_q4.hpp): the gate/up rows of an IQ3_S expert from its Q4-like side copy.  Taken only where the bits are the ones native_gu_rows gives:
+// the AVX-2 kernel's CPU (no AVX-512), the default arithmetic (WindowInvariant keeps its one-token rows for any window), up to kIq3sQ4MaxTokens tokens, and for a
+// lone token that ggml-cpu's dot would run (below the #152 rule) only where ggml-cpu's AVX2 dot is the exact order (the STRATA_CPU_IQ_ALL_EXACT1 guard).
+bool native_gu_rows_q4(const NativeFmt& f, const uint8_t* q4, const void* const* act, int nt, float* const* ff, int r0, int r1, NativeArithmetic arith) {
+    if (q4 == nullptr || arith != NativeArithmetic::Default || nt < 1 || nt > kIq3sQ4MaxTokens || r1 <= r0 || f.gu_type != 21 || !iq3s_q4_fmt_ok(f)) return false;
+    static const bool on = iq3s_q4_enabled();
+    if (!on) return false;
+    const bool ggml_order = nt == 1 && nt < native_gu_mt_min(f.gu_type);
+    static const bool ggml_exact = flavour_avx2() && !flavour_avx512();
+    if (ggml_order && !ggml_exact) return false;
+    iq3s_q4_gu_rows(ggml_order, f, q4, act, nt, ff, r0, r1);
+    iq3s_q4_count(nt, (uint64_t) (r1 - r0) * 2u * (uint64_t) (f.n_embd / 256), ggml_order);
+    return true;
 }
 
 }  // namespace strata::kernels::cpu

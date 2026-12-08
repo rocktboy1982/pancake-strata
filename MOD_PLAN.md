@@ -3481,3 +3481,92 @@ xxxliqu1dxxx and its 3 commits, merged as 8aeff515b, 15 of 15 status-page tests)
   5. `./run-pancake.sh` (8080; `http://localhost:8080/v1`, model `qwen3.8-flash-next-iq2_xs`); check `/`, `/status` or
      `/pancake`, and `serve/web/monitor.html`.
   6. Before measuring: restore checks + `ctest -L gpu` (baseline 122/125, T-346; latest 133/134, T-367).
+
+### 7.x Dev-line text superseded by the delivery (kept by the dev-sync merge, 2026-12-08)
+
+Source: the text of `origin/dev-v0227` 421755305 (the consolidation of 2026-12-07 night) that the delivered docs of `main` / `positives-v0227` (ee71f527b / 5a18259a6) replaced.  Kept verbatim as HISTORY: it is the pre-delivery state (branch heads, "running now", STRICT scope text, pre-final-pass statuses).  The sections above are the CURRENT truth; where a line below differs from them, the section above wins.  Nothing here is a plan item.
+
+**Block 1 (dev-v0227 421755305):**
+
+## 0. STATE NOW (box clock 2026-12-07 about 23:45; the box clock = local EET after the reboot of 2026-12-07; the state log's '12-08 hh:mm' headers from 00:00 on ran 3-4 h ahead of the real clock, T-2329)
+
+**Block 2 (dev-v0227 421755305):**
+
+**Branches (origin, read with `git ls-remote origin` at 2026-12-07 23:50; the dev head is moved by this docs pass and by other agents):**
+- `origin/dev-v0227`: the work line (everything coded, default off; 269 dev-only switches, see LEADS.md 'Lead register'); head `5f1798e51` before this consolidation (T-2330).
+- `origin/positives-v0227` `38228fb10`: the verified positives on upstream v0.2.27; advances to the delivery candidate only at the delivery (section 3).
+- `origin/main` `b92b3cc6d` and `origin/positives` `2f64dca91`: STILL the v0.2.24 line with equal trees (`c894595e0`) until the delivery; main = positives only (equal trees, standing rule).
+- `origin/release/v0227-rc1` `3c6ccfbc5`: THE release candidate branch of 2026-12-07 (box-verified head `4cf97b940`, plus a text-only delta of register notes, see 'STATUS 2026-12-07 NIGHT').
+- Local, NOT PUSHED: `ip31-local` `a944907d6` (= rc 3c6ccfbc5 + 12 commits: dense MMQ, W11, q4_lite nofp8, the Inkling series, register notes; conflict matrix and flag inventory in T-2326); `rel41-local` (the DELIVERY CANDIDATE: ip31 + the tier work + README / chooser + the Qwen4 table step + the strict-scope trimming; worktree repos\rel41, bundle and release_push.sh not executed). Backup tags that exist: `backup/dev-v0227-pre-consolidation-20261207`, `backup/rc1-168f48919`. Tags planned for the delivery: see section 3.
+
+**Block 3 (dev-v0227 421755305):**
+
+**Verified on the box (MEASURED, ROCm 10.2, RX 7900 XT; details in section 2):**
+- Release candidate 4cf97b940: builds, rchost2 433 tests with only the stock-known failures, no regression found on the default paths (rcnr-q36, rcnr-orn2; IQ2_XS ok; IQ3_S MUDDY inside -3%; Q2_0 not run); receipt accepted by the owner (T-2262 .. T-2267).
+- Qwen3.6: dense MMQ CONFIRMED and lossy (KL 0.0029), W11 confirmed and lossy-small (KL 0.0018), FA stack lossy-small (KL 0.0022), FA + dense stack KL 0.0034 with the task gate PASS (tg31a, T-2321), FA_FAST exact and confirmed (+1.8% / +3.0%), ctx82k keep-candidate; the re-tuned hipBLASLt table gave no gain (dropped).
+- Qwen4-35B-A3B: tuned table + `--prefill 8192` exact (+31% / +39%), nofp8 default on gfx11 confirmed, hcdown and gdnchunk lossy-small keep-candidates, the stack +22.4% decode / +37.1% (3K) / +92.7% (64K) prefill (T-2317).
+- Inkling-2-Mini: FAST bundle CONFIRMED n=3 (+68.7 / +81.9 / +87.4% prefill; KL 0.00235; not bit-exact), MOE_I8 keep-candidate (smoke differs), DEC_FUSE=31 exact (+5.0% / +4.3% decode), GQA_SHARED +20.2% decode at 32K (screen n=1).
+- Flash-Next: IQ2_XS dense MMQ NO GAIN (T-2322); GDN_CHUNKED gate class A (T-2310); IQ3_S ECAP profile dropped; Q2_0 ECAP profile pending owner O3.
+
+**Block 4 (dev-v0227 421755305):**
+
+**Running on the box now (box clock 23:45):** tg31b (the Qwen4 task gate, since 22:49, ends about 00:40 ESTIMATE). Pending order after the 2026-12-08 reorder: see section 4. Not yet run, results will land in the ledger by the final pass: tg31b, nbmmq-q4b (Qwen4 dense MMQ screen with the PF_PAD=0 control), the Inkling extras screen block ix1 (being installed), the all-in cards, tg31c.
+
+**Block 5 (dev-v0227 421755305):**
+
+**Delivered when:** the owner ordered the code on MAIN by 09:00 EET 2026-12-08 (STRICT scope, section 3). Plan (ESTIMATE): candidate report about 00:15; box verification of the candidate head overnight; this consolidation pushed to dev by about 02:30; the candidate takes its docs from `origin/dev-v0227` at about 07:30; the final docs pass (verification results) before the release step at about 07:30-08:15; release step only if every check passed, else HOLD and report.
+
+**Block 6 (dev-v0227 421755305):**
+
+**Owner checklist open (no credential in this list):**
+1. Delivery go / hold after the verification report (section 3). 2. The lossy opt-ins ship as REGISTERED DEFAULT-OFF switches with their numbers (dense MMQ KL 0.0029; W11 0.0018; FA stack 0.0022; FA + dense 0.0034; Qwen4 hcdown + gdnchunk; Inkling FAST bundle 0.00235; MOE_I8; GQA_SHARED; ctx82k = 82K instead of 131K context). 3. Inkling near-class profile (tg31c has not run). 4. L11 stays enabled in three shipped presets without an end-to-end gain (T-2308): keep or revert. 5. The Qwen4 tuned table (101 rows, box file) must be copied into terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt (not in the repo yet) and committed (the Exact / Balanced / Max Qwen4 members skip it until then). 6. Q2_0 profile `pancake-q20` (owner O3); the IQ2_XS tail variant (tail7 Balanced / tail4 Max as in the tier file); IQ2_XS lookup-8 + suffix-6 confirm not run. 7. Driver adoption (T-2294), Windows chkdsk, fstab nofail for the HDD, local-gateway key rotation, SETTINGS.md drift, 13 benign secret-keyword files. 8. The GitHub Social preview image (docs/media/pancake-strata-social-preview.png) is uploaded by hand in the repository settings. 9. Whether the 8 CPU ctest failures and 20 HIP failed targets of the ROCm 6.2 baseline are accepted as baseline (T-2326).
+
+**Block 7 (dev-v0227 421755305):**
+
+Stock reference (tok/s): decode short 110.2 (mqs1952w11), decode 32K 47.2 (nbdense-dec), prefill 32K 1040.7 and 64K 642.8 (nbmq-dense-confirm). Tiers: Exact = the defaults (THIN: nothing proven faster AND exact); Balanced = ATT_GROUPED + FA + FA_HEAVY_FIRST + FA_FAST + FUSED_W11 (the three together UNVERIFIED as one arm; the all-in card nbai-q36 measures it); Max = Balanced + DENSE_MMQ (build `-DSTRATA_MMQ=ON`) + `--max-context 81920`.
+
+**Block 8 (dev-v0227 421755305):**
+
+Stock reference (tok/s, nbq4s1): decode short 100.2, edit 135.6, prefill 3K 1338.7, prefill 64K 1675.2 (older rows give 101.6 / 135.6 / 1359.1 / 1673.4: different stages, kept in 'CORRECTIONS'). Tiers: Exact = `--prefill 8192` + the tuned table (member skipped until the 101-row file ships) + the nofp8 build default; Balanced = + PF_HCDOWN; Max = + GDN_CHUNKED. The stack as ONE exact arm is measured only inside nbai-q4 (pending). No KL tool exists for this engine: quality evidence = text vs null.
+
+**Block 9 (dev-v0227 421755305):**
+
+| Qwen4 stack (nofp8 + table + 8192 + hcdown [+ gdnchunk]) | the rows above | lossy-small | off | short decode +22.4%, 3K +32.2%, 64K +83.6% (hcdown); +37.1% / +92.7% with gdnchunk (n=3) | stack text differs 7 of 25 vs null 4; task gate tg31b RUNNING | KEEP-OPTIN; task gate SCREEN-PENDING | T-2317 |
+| Dense MMQ | `STRATA_DENSE_MMQ=1` + `-DSTRATA_MMQ=ON` | lossy | off | INERT in nbmmq-q4 (identical to the control, rc 7): the padded GEMM branch runs before the MMQ hook for Q8_0 / Q5_K tensors on gfx11; expected +0 to +3% (ESTIMATE) | n/a | SCREEN-PENDING (nbmmq-q4b: exactq / nopad / dense) | T-2322, T-2323 |
+
+**Block 10 (dev-v0227 421755305):**
+
+Stock reference (tok/s, nbinkfast-conf2): prefill 4K 1524.4, 32K 1218.3, 64K 1019.8; decode 4K 58.6, 32K 45.6, 64K 36.2. Tiers: Exact = `STRATA_INK_DEC_FUSE=31`; Balanced = + `STRATA_INK_GQA_SHARED=1` (decode focus); Max = FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; the engine REFUSES GQA_SHARED, KV_INT8 and VERIFY_ECAP together with the bundle: use the five sub-switches for the combined arm C). The Inkling task gate tg31c has not run.
+
+**Block 11 (dev-v0227 421755305):**
+
+| FAST bundle (five sub-switches) | `STRATA_INK_GFX11_FAST=1` = `STRATA_INK_FAST_{CHUNK,ATTN_SWA,ATTN_GLOBAL,LOOPCTRL,FLUSH}` | lossy-small (NOT bit-exact: correction) | off | prefill +68.7% / +81.9% / +87.4% (4K / 32K / 64K, n=3); decode +1.9% / -0.9% / -0.8%; the bundle is not the sum of its members | KL 0.00235, top-1 96.88%, dNLL -0.0114; smoke text DIFFERS | KEEP-OPTIN (M); task gate tg31c SCREEN-PENDING | T-2118, T-2304, T-2318 |
+
+**Block 12 (dev-v0227 421755305):**
+
+| Extras: KV_INT8, VERIFY_ECAP, SYNC_H2D, DF2_KV_COST, ROUTE_TRACE (+ tool), LOOKUP / LOOKUP_MAX | `STRATA_INK_KV_INT8`, `STRATA_INK_VERIFY_ECAP`, `STRATA_INK_SYNC_H2D`, `STRATA_INK_DF2_KV_COST`, `STRATA_INK_ROUTE_TRACE`, `STRATA_INK_LOOKUP` | mixed (ECAP / KV_INT8 lossy; LOOKUP E1) | off | not measured | screen block ix1 runs tonight (results file inkx1-verdicts.txt) | SCREEN-PENDING | T-2326 |
+
+**Block 13 (dev-v0227 421755305):**
+
+| GDN chunked prefill | `STRATA_GDN_CHUNKED=1` | exact (gate class A; the register still says LOSSY, KL 0.0025 on an R9700: kept visible) | off | prefill 64K +5.0% (n=3, nulls -0.6% / -0.2%) | token forcing class A -0.027 pt [-0.220, +0.184] | KEEP-EXACT (E) | T-2207, T-2310 |
+
+**Block 14 (dev-v0227 421755305):**
+
+| L11 raw-buffer loads | `STRATA_HIP_RAW_BUFFER_WEIGHTS=2` (enabled in 3 presets by owner order) | exact (parity 340 / 340 bitwise) | on in 3 presets | 32K decode +1.6% +-5.6% (screen +6.9% n=1) | n/a | NOT-CONFIRMED end to end | T-2253, T-2263, T-2308 |
+
+**Block 15 (dev-v0227 421755305):**
+
+Stock reference (positives-v0227 default arm, n=4, T-2171): short 127.2 +-0.4, edit 150.6 +-7.6, decode 64K 90.5 +-6.2; other sessions put the reference about 20% apart (percentages are valid inside one session). No stock-tree run (rc NR_q20 not run, T-2267). Tiers: Exact = defaults + the 73-row table (no gain claimed); Balanced = ECAP cap 1; Max = ECAP cap 0 (one switch; both via the profile `pancake-q20`, NOT written yet: owner O3).
+
+**Block 16 (dev-v0227 421755305):**
+
+**The candidate.** Local branch `rel41-local` (worktree repos\rel41; NOT pushed; its builder takes the docs from `origin/dev-v0227` at about 07:30): `ip31-local` a944907d6 (= rc 3c6ccfbc5 + dense MMQ restore and glue, the CMake `-DSTRATA_MMQ=ON` option, the guards, W11, q4_lite nofp8, the Inkling series, register notes) + the tier work (install-tiers data file, module, wiring, wizard, tune-ups, chooser generator) + the README redo and generated chooser + the licence / provenance checks + the Qwen4 table copy step (the 101-row file exists only on the box). It ships a thin bundle and `release_push.sh` (not executed until the release step).
+
+**Block 17 (dev-v0227 421755305):**
+
+**STRICT SCOPE RULE (owner, binding).** Only items that PASSED AT LEAST A SCREENING TEST and are not measured negatives. INCLUDED: the FAST bundle + its five sub-switches (n=3), GQA_SHARED (screen), DEC_FUSE / DEC_SPLITS, MOE_I8 (n=3), the Qwen4 table (copy step), dense MMQ, W11, the FA stack, FA_FAST, hcdown, gdnchunk, ctx82k (a profile), the tiers, the tuning tables that passed, all documents. EXCLUDED: the Qwen3.6 re-tuned table, Qwen4 min-p / PLE / K != 3, Inkling chunk / cpusplit0 / pcie / TOPUP_MOE, the expert-MMQ pieces, L11 additions (L11 stays enabled in the three presets exactly as the rc has it), hrows256 / rq as members. The Inkling extras that had no screen (KV_INT8, VERIFY_ECAP, SYNC_H2D, DF2_KV_COST, ROUTE_TRACE, LOOKUP / LOOKUP_MAX) are SCREENED tonight (owner correction 'screen those, don't drop'); each is its own revertable commit in the candidate and the screen verdict decides: PASS or FLAT keep as registered default-off, NEGATIVE or BROKEN revert (the candidate's `apply_screen_verdicts.sh` reverts exactly those commits, re-runs the fast host checks and regenerates the manifest verdict column; the new guard test reads the same list). The Q8 trunk (borderline, T-2304) stays default-off and only in as a dependency of a verified item. Statements about switches that are NOT in the delivered tree are marked 'dev line only' in the docs.
+
+**Block 18 (dev-v0227 421755305):**
+
+_Filled by the delivery candidate (item | switch / file | class | default | screening evidence | verdict | in main | reason)._
+

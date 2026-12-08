@@ -741,7 +741,7 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
         native_q8_1_interleave(x_q8_1, nw.q8_1_il, (int) n_embd, n_tok, stream);
         native_mmvq_il(nw.gate_type, nw.gate_data, x_q8_1, nw.q8_1_il, gate, (int) n_embd, (int) n_ff, n_tok, stream);
         native_mmvq_il(nw.up_type, nw.up_data, x_q8_1, nw.q8_1_il, up, (int) n_embd, (int) n_ff, n_tok, stream);
-    } else if (!(pair && nw.gate_type == nw.up_type &&
+    } else if (!((pair || (nw.gate_type == 11 && rdna_q3k_fuse_enabled())) && nw.gate_type == nw.up_type &&
                  native_mmvq_pair(nw.gate_type, nw.gate_data, nw.up_data, x_q8_1, gate, up, (int) n_embd, (int) n_ff,
                                   n_tok, stream))) {
         native_mmvq(nw.gate_type, nw.gate_data, x_q8_1, gate, (int) n_embd, (int) n_ff, n_tok, stream);
@@ -891,6 +891,10 @@ void shared_expert(const uint8_t* x_q8_0, const uint8_t* x_q8k, const uint16_t* 
             native_quantize_q8_1(x_f32, native->q8_1, (int) n_embd, 1, stream);
             x_q8_1 = native->q8_1;
         }
+        // STRATA_RDNA_Q3K_FUSE=1: gate and up (both Q3_K) in one launch, bitwise the two calls; false (nothing launched) otherwise
+        if (native_gate && native_up && native->gate_type == 11 && native->up_type == 11 &&
+            native_mmvq_pair(11, native->gate_data, native->up_data, x_q8_1, gate, up, (int) n_embd, (int) n_ff, 1, stream)) {
+        } else {
         if (native_gate)
             native_mmvq(native->gate_type, native->gate_data, x_q8_1, gate, (int) n_embd, (int) n_ff, 1, stream);
         else
@@ -899,6 +903,7 @@ void shared_expert(const uint8_t* x_q8_0, const uint8_t* x_q8k, const uint16_t* 
             native_mmvq(native->up_type, native->up_data, x_q8_1, up, (int) n_embd, (int) n_ff, 1, stream);
         else
             gemv(up_form, up_codes, up_scales, up_off, x_q8_0, x_q8k, up, n_embd, n_ff);
+        }
     }
 
     // down: (n_ff) -> (n_embd), and THE INTERMEDIATE IS QUANTIZED TO THE DOWN WEIGHT'S OWN CONTRACT - which is
@@ -964,6 +969,10 @@ void shared_expert(const uint8_t* x_q8_0, const uint8_t* x_q8k, const uint16_t* 
         native_quantize_q8_1(x_f32, native->q8_1, (int) n_embd, 1, stream);
         x_q8_1 = native->q8_1;
     }
+    // STRATA_RDNA_Q3K_FUSE=1: gate and up (both Q3_K) in one launch, bitwise the two calls; false (nothing launched) otherwise
+    if (native_gate && native_up && native->gate_type == 11 && native->up_type == 11 &&
+        native_mmvq_pair(11, native->gate_data, native->up_data, x_q8_1, gate, up, (int) n_embd, (int) n_ff, 1, stream)) {
+    } else {
     if (native_gate)
         native_mmvq(native->gate_type, native->gate_data, x_q8_1, gate, (int) n_embd, (int) n_ff, 1, stream);
     else
@@ -972,6 +981,7 @@ void shared_expert(const uint8_t* x_q8_0, const uint8_t* x_q8k, const uint16_t* 
         native_mmvq(native->up_type, native->up_data, x_q8_1, up, (int) n_embd, (int) n_ff, 1, stream);
     else
         gemv(up_form, up_codes, up_scales, up_off, x_q8_0, x_q8k, up, n_embd, n_ff);
+    }
     if (native_projection && native_down && fused_swiglu_q81_enabled()) {
         native_swiglu_quantize_q8_1(gate, up, native->q8_1, (int) n_ff, 1, stream);
         native_mmvq(native->down_type, native->down_data, native->q8_1, out, (int) n_ff, (int) n_embd, 1, stream);

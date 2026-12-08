@@ -12,6 +12,7 @@
 #include "strata/kernels/gdn_pairing.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/prefill/gdn_chunk.hpp"
+#include "q4_limits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -673,13 +674,22 @@ bool gdn_run(const GdnShape& s, const GdnWeights& w, const GdnState& st, GdnScra
     static const bool no_chunk = std::getenv("STRATA_Q4_HIP_NO_CHUNK") != nullptr;
     const int T64 = no_chunk ? 0 : N / 64 * 64;
 #else
-    // Pascal (sm_60 / sm_61) cannot give prefill/gdn_chunk.cu its dynamic shared memory (> 48 KB per block: "gdn_chunk kkt: invalid argument"): below compute capability 7 every token goes through the
+    // Pascal (sm_60 / sm_61) and Turing (sm_75: 64 KiB opt-in max) cannot give prefill/gdn_chunk.cu its dynamic shared memory ("gdn_chunk kkt: invalid argument"): below compute capability 7, or when the card's opt-in maximum is under the kernel's need, every token goes through the
     // window kernels, as on HIP.  STRATA_Q4_NO_CHUNK=1 forces that path on any card (A/B)
     static const bool no_chunk = [] {
         if (std::getenv("STRATA_Q4_NO_CHUNK") != nullptr) return true;
         int dev = 0, major = 0;
-        if (cudaGetDevice(&dev) == cudaSuccess && cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess) return major < 7;
-        return false;
+        if (cudaGetDevice(&dev) != cudaSuccess) return false;
+        if (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess && major < 7) return true;
+        // the kernel's dynamic shared memory (66048 B at this geometry) against the card's opt-in maximum per block (sm_75 Turing: 65536 B, so a prompt of 64+ tokens failed with
+        // "gdn_chunk kkt: invalid argument"; sm_70 96 KiB, sm_80 163 KiB, sm_86 / sm_89 99 KiB, sm_90 227 KiB fit)
+        int optin = 0;
+        if (cudaDeviceGetAttribute(&optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev) != cudaSuccess) { (void) cudaGetLastError(); return false; }
+        const int need = strata::prefill::gdn_chunk_smem_bytes();
+        if (strata::q4lite::gdn_chunk_smem_fits(need, optin)) return false;
+        std::printf("gdn_chunk disabled: needs %d B of shared memory, device allows %d B\n", need, optin);
+        std::fflush(stdout);
+        return true;
     }();
     const int T64 = no_chunk ? 0 : N / 64 * 64;
 #endif

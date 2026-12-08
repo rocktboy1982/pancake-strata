@@ -453,6 +453,61 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
             std::printf("          gpu decode-once vs per-entry kernels: %s\n", same ? "bitwise equal" : "MISMATCH");
             if (!same) ++failures;
         }
+        if (f.gu_type == 21) {   // STRATA_GPU_NT_LOADS (code lead G, G2): the IQ3_S gate/up weights read non-temporal against plain: loads only, so the same bits
+            std::vector<float> out_v[2];
+            for (int v = 0; v < 2; ++v) {
+                out_v[v].assign(got_g.size(), 0.f);
+                strata::kernels::gpu_nt_loads_set(v);
+                cudaMemset(dout, 0xFF, got_g.size() * 4);
+                strata::kernels::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, dout, s);
+                cudaStreamSynchronize(s);
+                cudaMemcpy(out_v[v].data(), dout, out_v[v].size() * 4, cudaMemcpyDeviceToHost);
+            }
+            strata::kernels::gpu_nt_loads_set(-1);
+            const bool same = std::memcmp(out_v[0].data(), out_v[1].data(), out_v[0].size() * 4) == 0 &&
+                              std::memcmp(out_v[0].data(), got_g.data(), got_g.size() * 4) == 0;
+            std::printf("          gpu non-temporal weight loads vs plain loads (IQ3_S gate/up): %s\n", same ? "bitwise equal" : "MISMATCH");
+            if (!same) ++failures;
+        }
+        {   // code lead J: STRATA_GPU_GLOBAL_WEIGHTS / STRATA_GPU_DPP_SHFL / STRATA_GPU_MOE_WAVES: the mode-8 gate/up and LDS down kernels with the global-address-space weight
+            // loads, the DPP lane reductions and the 12-waves launch bounds (each alone and together), each against the default kernels bit for bit: loads, moves and
+            // register allocation only.  The reference is the run with every variant forced off, so the _env test (a switch set in the environment) is checked against it too.
+            // On a gfx11 device the mode-8 kernels must have taken the variants (the launch counter), elsewhere the run is a no-op comparison and says so.
+            struct Var { int gw, dpp, w; const char* name; };
+            const Var vars[] = {{1, 0, 0, "global weights"}, {0, 1, 0, "dpp shuffles"}, {0, 0, 12, "12 waves"}, {1, 1, 0, "global+dpp"}, {1, 1, 12, "global+dpp+12 waves"}};
+            std::vector<float> out_ref(got_g.size()), out_var(got_g.size());
+            strata::kernels::gpu_moe_variants_set(0, 0, 0);
+            cudaMemset(dout, 0xFF, got_g.size() * 4);
+            strata::kernels::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, dout, s);
+            cudaStreamSynchronize(s);
+            cudaMemcpy(out_ref.data(), dout, out_ref.size() * 4, cudaMemcpyDeviceToHost);
+            bool all_same = std::memcmp(out_ref.data(), got_g.data(), got_g.size() * 4) == 0;   // the environment's run (switch on in the _env tests) is the default's bits
+            const long long l0 = strata::kernels::gpu_moe_variant_launches();
+            for (const Var& v : vars) {
+                strata::kernels::gpu_moe_variants_set(v.gw, v.dpp, v.w);
+                cudaMemset(dout, 0xFF, got_g.size() * 4);
+                strata::kernels::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, dout, s);
+                cudaStreamSynchronize(s);
+                cudaMemcpy(out_var.data(), dout, out_var.size() * 4, cudaMemcpyDeviceToHost);
+                const bool same = std::memcmp(out_var.data(), out_ref.data(), out_ref.size() * 4) == 0;
+                if (!same) std::printf("          gpu mode-8 variant '%s' differs from the default kernels\n", v.name);
+                all_same = all_same && same;
+            }
+            strata::kernels::gpu_moe_variants_set(-1, -1, -1);
+            const long long ran = strata::kernels::gpu_moe_variant_launches() - l0;
+            cudaDeviceProp pr{};
+            cudaGetDeviceProperties(&pr, 0);
+            const bool gfx11 = std::strncmp(pr.gcnArchName, "gfx11", 5) == 0;
+            std::printf("          gpu mode-8 variants (global weights, dpp shuffles, 12 waves) vs default kernels: %s (%lld variant launches on %s)\n",
+                        all_same ? "bitwise equal" : "MISMATCH", ran, pr.gcnArchName);
+            if (!all_same) ++failures;
+            const bool eligible = (f.gu_type == 16 || f.gu_type == 17 || f.gu_type == 18 || f.gu_type == 21 || f.gu_type == 22 || f.gu_type == 23 || f.gu_type == 29) ||
+                                  (f.d_type == 18 || f.d_type == 20 || f.d_type == 21 || f.d_type == 23 || f.d_type == 42);
+            if (gfx11 && eligible && ran == 0) {
+                std::printf("          the mode-8 variant kernels never ran on a gfx11 device  FAIL\n");
+                ++failures;
+            }
+        }
         {   // (d) the GPU dequantizers (prompt path: iq_dequant_f32/_f16; embedding: iq_embed_rows) against to_float
             float* dq = nullptr;
             uint16_t* dh = nullptr;
