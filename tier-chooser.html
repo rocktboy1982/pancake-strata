@@ -427,7 +427,7 @@ var ENGINES = {
   "name": "Flash-Next Q2_0",
   "note": "RX 7900 XT (gfx1100), ROCm 10.2, Linux box (per-pack data pending)",
   "model": "qwen3.8-flash-next-q2_0",
-  "exactNote": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
+  "exactNote": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP profiles (pancake-q20, pancake-q20-max) are written and offered in the balanced / max tiers; the IQ2_XS lookup-8+suffix-6 option is owner-pending: provisional once ingested.",
   "tiers": {
    "exact": {
     "metrics": {},
@@ -445,29 +445,29 @@ var ENGINES = {
     "metrics": {
      "edit": 13.7
     },
-    "together": true,
+    "together": false,
     "members": [
-     "exact + ECAP1 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "exact + ECAP cap 1 via the profile pancake-q20 (lossy, default-off opt-in member; edit-style prompts only)",
      "STRATA_VERIFY_ECAP=1: edit +13.7 +-1.7 se (T-2171 n=4); task 87/90 vs 87/90 PASS (T-2189); history 188 vs 191 -1.0 [-4.0,+1.7] PASS (T-2190); token forcing class B small +0.182 [+0.041,+0.332] PASS (T-2196) (T-2171, T-2189, T-2190, T-2196)"
     ],
     "quality": "Text differs from the default; see the evidence.",
     "kl": null,
     "status": "provisional",
-    "statusNote": "gains are measured; NOT applied until the profile exists"
+    "statusNote": "gains are measured on edit-style prompts only (short and 64K decode flat); measured on an earlier build (4-6 Dec), not re-run on the final head"
    },
    "max": {
     "metrics": {
      "edit": 27.6
     },
-    "together": true,
+    "together": false,
     "members": [
-     "exact + ECAP cap 0 via the profile pancake-q20 (not written yet: pending owner O3)",
-     "STRATA_VERIFY_ECAP=0 + MIN_ROWS 5: edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 open (T-2171, T-2197)"
+     "exact + ECAP cap 0 (+ MIN_ROWS 5) via the profile pancake-q20-max (lossy, default-off opt-in member; edit-style prompts only)",
+     "STRATA_VERIFY_ECAP=0 + MIN_ROWS 5: edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 decided 2026-12-08: balanced = cap 1, max = cap 0 (T-2171, T-2197)"
     ],
     "quality": "Text differs from the default; see the evidence.",
     "kl": null,
     "status": "provisional",
-    "statusNote": "gains are measured; NOT applied until the profile exists"
+    "statusNote": "gains are measured on edit-style prompts only (short and 64K decode flat); measured on an earlier build (4-6 Dec), not re-run on the final head"
    }
   }
  }

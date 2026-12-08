@@ -27,6 +27,17 @@ preset is a change of the profile and nothing is written twice.
   STRATA_INK_DEC_FUSE=31 and nothing else; HIP, one card, gfx1100..gfx1103.  Near-equivalent, NOT bit-exact (see INK_DESCRIPTION).
   `--profile stock` or a re-run without the profile takes the three entries out again.
 
+* `pancake-q20` / `pancake-q20-max` - the Q2_0 pack, explicit opt-in only (never the default), applied by the install tiers `balanced` /
+  `max` of the engine `flashnext-q20` (terminal/data/install-tiers.json) or by `--profile`: HIP, one gfx1100 card, Qwen3.8-Flash-Next
+  (`qwen3.8-flash-next-q2_0`).  They are the two caps of ONE switch, so exclusive: `pancake-q20` = `STRATA_VERIFY_ECAP=1`,
+  `pancake-q20-max` = `STRATA_VERIFY_ECAP=0` + `STRATA_VERIFY_ECAP_MIN_ROWS=5`.  Both are LOSSY (default off, the output differs from
+  stock) and gain on edit-style prompts only (T-2171, gates T-2189, T-2190, T-2196, T-2197); measured on an earlier build, not re-run on
+  the final head.  They add env entries only: the pack and engine options are the ones setup wrote.  The same switch was dropped for
+  IQ3_S (history gate -4.7 pts, T-2158), so these profiles never act on another pack.  An explicit user value for
+  `STRATA_VERIFY_ECAP` (environment or run config) wins: the profile then writes neither ECAP entry.  Presets:
+  `flashnext-q2_0-v0227-pancake-q20-hip.json` / `flashnext-q2_0-v0227-pancake-q20-max-hip.json` (no Q2_0 preset existed; the members
+  are the arms of the measured spec 1500 stage, ledger T-2171).
+
 Only the HIP backend is touched (the settings are engine-wide, but only measured on gfx1100); another backend gets one warning
 and the stock config.  `STRATA_TUNED_FLAGS` / `--no-tuned-flags` belong to the server's per-hardware file
 (strata_control/tuned_flags.py) and are not changed here.
@@ -37,10 +48,13 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 INK = "pancake-inkling-longctx"   # explicit opt-in only, Inkling-2-Mini (HIP, gfx1100..gfx1103): never the default (see apply_inkling())
-PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", INK)
+Q20 = "pancake-q20"            # explicit opt-in only (tier balanced of the Q2_0 pack): STRATA_VERIFY_ECAP=1
+Q20_MAX = "pancake-q20-max"    # explicit opt-in only (tier max of the Q2_0 pack): STRATA_VERIFY_ECAP=0 + MIN_ROWS 5; the alternative of Q20 (one switch, two caps)
+Q20_PROFILES = (Q20, Q20_MAX)
+PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", INK, Q20, Q20_MAX)
 IQ3 = "pancake-iq3"            # explicit opt-in only: never the default (see apply()); since 2026-12-03 the EXACT arena recipe
 IQ3_PROFILES = (IQ3,)
 DEFAULT = "pancake-exact"    # the fork default; only where it applies (see applies())
@@ -50,7 +64,15 @@ MEASURED = {"arch": "gfx1100", "family": "qwen", "model": "IQ2_XS"}
 STOCK_PRESET = "flashnext-iq2_xs-v0223-stock-hip.json"
 PRESETS = {"pancake-exact": "flashnext-iq2_xs-v0224-pancake-exact-hip.json",
            "pancake": "flashnext-iq2_xs-v0224-pancake-hip.json",
-           "pancake-iq3": "flashnext-iq3_s-v0224-pancake-iq3-hip.json"}
+           "pancake-iq3": "flashnext-iq3_s-v0224-pancake-iq3-hip.json",
+           Q20: "flashnext-q2_0-v0227-pancake-q20-hip.json",
+           Q20_MAX: "flashnext-q2_0-v0227-pancake-q20-max-hip.json"}
+#: the Q2_0 profiles: the one context they were measured in (spec 1500, T-2171: Q2_0 pack, one RX 7900 XT / gfx1100, HIP, positives-v0227)
+Q20_MEASURED = {"arch": "gfx1100", "family": "qwen", "model": "Q2_0"}
+Q20_ECAP = "STRATA_VERIFY_ECAP"
+Q20_LOSSY_NOTE = ("lossy: STRATA_VERIFY_ECAP caps the experts of speculative-window draft rows, default off; the text differs from stock; "
+                  "gains on edit-style prompts only (short and 64K decode flat); measured on an earlier build, not re-run on the final head "
+                  "(TEST_LEDGER.md T-2171, T-2189, T-2190, T-2196, T-2197)")
 #: pancake-iq3: the one context it was measured in (specs 1121-1123, Qwen3.8-Flash-Next IQ3_S, RX 7900 XT / gfx1100, HIP, Linux)
 IQ3_MEASURED = {"arch": "gfx1100", "family": "qwen", "model": "IQ3_S"}
 IQ3_CAP = "58G"                # the scope memory cap of the arena arm (tools/pancake/capped.sh: CAP=58G; its default is 54G)
@@ -109,7 +131,7 @@ def split_args(args: list[str]) -> list[list[str]]:
 def delta(profile: str, root: Path) -> tuple[dict[str, str], list[list[str]]]:
     """(env entries, option groups) the profile's preset has beyond the stock preset."""
     d = preset_dir(root)
-    stock, prof = _load(d / STOCK_PRESET), _load(d / PRESETS[profile])
+    stock, prof = ({} if profile in Q20_PROFILES else _load(d / STOCK_PRESET)), _load(d / PRESETS[profile])   # the Q2_0 presets hold their own members only (setup wrote the pack)
     senv = stock.get("env") or {}
     env = {k: str(v) for k, v in (prof.get("env") or {}).items() if str(senv.get(k)) != str(v)}
     have = {g[0] for g in split_args(stock.get("args") or [])}
@@ -120,6 +142,41 @@ def delta(profile: str, root: Path) -> tuple[dict[str, str], list[list[str]]]:
 def applies(*, hip: bool, arch: Any = None, family: Any = None, model: Any = None, multi: Any = None) -> bool:
     """True when the install is the one the presets were measured on: HIP, gfx1100, one card, Flash-Next (qwen) IQ2_XS."""
     return bool(hip) and not multi and str(arch or "").split(":")[0].lower() == MEASURED["arch"]         and family == MEASURED["family"] and str(model or "").upper() == MEASURED["model"]
+
+
+def applies_q20(*, hip: bool, arch: Any = None, family: Any = None, model: Any = None, multi: Any = None) -> bool:
+    """True when the install is the one the Q2_0 profiles were measured on: HIP, gfx1100, one card, Flash-Next (qwen) Q2_0."""
+    return bool(hip) and not multi and str(arch or "").split(":")[0].lower() == Q20_MEASURED["arch"] \
+        and family == Q20_MEASURED["family"] and str(model or "").upper() == Q20_MEASURED["model"]
+
+
+def _apply_q20(cfg: dict[str, Any], root: Path, profile: str, *, hip: bool, say: Callable[[str], None], warn: Callable[[str], None],
+               arch: Any, family: Any, model: Any, multi: Any, explicit_env: Iterable[str]) -> dict[str, Any]:
+    """`pancake-q20` / `pancake-q20-max` (explicit only): the preset's env entries on a Q2_0 / gfx1100 / HIP config.  Not applicable here: one
+    warning and the config untouched (the same switch is not allowed on another pack: IQ3_S history gate, T-2158)."""
+    if not applies_q20(hip=hip, arch=arch, family=family, model=model, multi=multi):
+        warn(f"--profile {profile}: measured only on HIP, one gfx1100 card, Qwen3.8-Flash-Next Q2_0 (edit-style prompts); this install is "
+             "another, the stock config is kept")
+        return cfg
+    try:
+        env, groups = delta(profile, root)
+    except (OSError, ValueError, KeyError) as e:
+        warn(f"--profile {profile}: the preset {PRESETS[profile]} could not be read ({e}); the stock config is kept")
+        return cfg
+    if Q20_ECAP in {str(k) for k in explicit_env}:      # the person's own cap wins: neither the cap nor its MIN_ROWS companion is written
+        warn(f"--profile {profile}: {Q20_ECAP} was set explicitly and is kept (the profile does not override it)")
+        return cfg
+    for other in Q20_PROFILES:                          # the two caps are alternatives of one switch: the other one's entries (at its own values) go out
+        if other != profile:
+            try:
+                oenv = delta(other, root)[0]
+            except (OSError, ValueError, KeyError):
+                continue
+            cfg["env"] = {k: v for k, v in (cfg.get("env") or {}).items() if k in env or str(oenv.get(k)) != str(v)}
+    _merge(cfg, env, groups)
+    say(f"profile {profile} (opt-in, LOSSY): " + ", ".join(f"{k}={v}" for k, v in env.items()) + "; --profile stock (or a re-run without the profile) undoes it")
+    warn(Q20_LOSSY_NOTE)
+    return cfg
 
 
 def _merge(cfg: dict[str, Any], env: dict[str, str], groups: list[list[str]]) -> None:
@@ -228,7 +285,7 @@ def drop_inkling_env(old_env: dict[str, Any]) -> set[str]:
 
 def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, say: Callable[[str], None] = print,
           warn: Callable[[str], None] = print, arch: Any = None, family: Any = None, model: Any = None,
-          multi: Any = None, ram: Any = None, linux: bool = True) -> dict[str, Any]:
+          multi: Any = None, ram: Any = None, linux: bool = True, explicit_env: Iterable[str] = ()) -> dict[str, Any]:
     """`cfg` with the profile applied (in place).  `stock`, an unknown name or a non-HIP config is left exactly as it is.
     `profile` None or "" is the DEFAULT (pancake-exact): it acts only where applies() holds, and is silent everywhere else, so
     every other setup is unchanged.  An explicit profile name acts on any HIP install (and warns on another backend)."""
@@ -243,8 +300,14 @@ def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, sa
             return cfg
         profile = DEFAULT
     if profile not in PRESETS:
-        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-inkling-longctx): the stock config is kept")
+        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-inkling-longctx, pancake-q20, pancake-q20-max): the stock config is kept")
         return cfg
+    if profile in Q20_PROFILES:                        # explicit only (the Q2_0 tiers or --profile): never the implicit default above
+        if not hip:
+            warn(f"--profile {profile}: measured on the HIP backend (RX 7900 XT) only; this install is not HIP, the stock config is kept")
+            return cfg
+        return _apply_q20(cfg, root, profile, hip=hip, say=say, warn=warn, arch=arch, family=family, model=model, multi=multi,
+                          explicit_env=explicit_env)
     if profile in IQ3_PROFILES:                        # explicit only: the implicit default above is always pancake-exact
         if not hip:
             warn(f"--profile {profile}: measured on the HIP backend (RX 7900 XT) only; this install is not HIP, the stock config is kept")

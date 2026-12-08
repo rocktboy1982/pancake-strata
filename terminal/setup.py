@@ -8037,7 +8037,7 @@ def apply_install_tier(cfg: dict) -> None:
     if res.profile and not TIER_ARGS.get("profile"):    # a tier that is a profile (pancake-exact / pancake-iq3): the existing profile code applies it; an explicit --profile wins
         mdl = str(cfg.get("model_name") or "").rsplit("flash-next-", 1)[-1].upper()
         pancake_profile.apply(cfg, res.profile, ROOT, hip=machine["backend"] == "hip", say=ok, warn=warn, arch=machine["arch"], family="qwen",
-                              model=mdl, multi=machine["multi"], ram=ram_gb(), linux=not WIN)
+                              model=mdl, multi=machine["multi"], ram=ram_gb(), linux=not WIN, explicit_env=explicit_env)
     if res.applies and (asked or interactive or cfg.get("install_tier")):
         ok(res.startup_line())
         if res.lossy:
@@ -13890,6 +13890,9 @@ def main() -> int:
                          "pancake-inkling-longctx is opt-in only (never the default), Inkling-2-Mini on HIP gfx1100..gfx1103: STRATA_INK_GQA_SHARED=1, "
                          "STRATA_INK_DEC_SPLITS=16, STRATA_INK_DEC_FUSE=31 and nothing else; near-equivalent, NOT bit-exact: decode +3%% at 32K, +12.5%% at 64K, "
                          "+14%% at 118K with the DFlash 2 drafter (edit / 4K -1..-3%%), mean KL vs stock logits 1.4e-4..7e-4, top-1 flips 0-3 of 128 rows. "
+                         "pancake-q20 / pancake-q20-max are LOSSY opt-ins for the Q2_0 pack on one gfx1100 card (HIP; the tiers balanced / max apply them): "
+                         "STRATA_VERIFY_ECAP=1 / STRATA_VERIFY_ECAP=0 + MIN_ROWS 5 (one switch, two caps); edit-style prompts only (edit decode +13.7%% / +27.6%%), "
+                         "measured on an earlier build; an explicit STRATA_VERIFY_ECAP of yours wins. "
                          "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")
     ap.add_argument("--build", action="store_true", help="compile the engine instead of using the ready-made one")
     ap.add_argument("--source", choices=SOURCES, default=None,

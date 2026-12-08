@@ -952,7 +952,7 @@
     "note": "other sessions' references differ by about 20% (106.2 / 135.9 in T-2197/T-2199): percentages are valid inside one session only"
    },
    "exact_tier_depth": "pending-data",
-   "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
+   "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP profiles (pancake-q20, pancake-q20-max) are written and offered in the balanced / max tiers; the IQ2_XS lookup-8+suffix-6 option is owner-pending: provisional once ingested.",
    "plan_model_name": "qwen3.8-flash-next-q2_0",
    "tiers": {
     "exact": {
@@ -997,18 +997,17 @@
        "ledger": "T-2171, T-2189, T-2190, T-2196"
       }
      ],
-     "summary": "exact + ECAP1 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "summary": "exact + ECAP cap 1 via the profile pancake-q20 (lossy, default-off opt-in member; edit-style prompts only)",
      "gains_pct": {
       "edit": 13.7
      },
-     "gains_note": "gains are measured; NOT applied until the profile exists",
+     "gains_note": "gains are measured on edit-style prompts only (short and 64K decode flat); measured on an earlier build (4-6 Dec), not re-run on the final head",
      "member_class": {},
      "cfg_keys": {
       "hipblaslt_table": "on"
      },
      "profile": "pancake-q20",
-     "profile_pending_note": "profile pending owner O3 (not written yet): the ECAP member is not applied",
-     "pending_members": {
+     "profile_members": {
       "STRATA_VERIFY_ECAP": "1"
      }
     },
@@ -1026,23 +1025,23 @@
      "evidence": [
       {
        "switch": "STRATA_VERIFY_ECAP=0 + MIN_ROWS 5",
-       "numbers": "edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 open",
+       "numbers": "edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 decided 2026-12-08: balanced = cap 1, max = cap 0",
        "ledger": "T-2171, T-2197"
       }
      ],
-     "summary": "exact + ECAP cap 0 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "summary": "exact + ECAP cap 0 (+ MIN_ROWS 5) via the profile pancake-q20-max (lossy, default-off opt-in member; edit-style prompts only)",
      "gains_pct": {
       "edit": 27.6
      },
-     "gains_note": "gains are measured; NOT applied until the profile exists",
+     "gains_note": "gains are measured on edit-style prompts only (short and 64K decode flat); measured on an earlier build (4-6 Dec), not re-run on the final head",
      "member_class": {},
      "cfg_keys": {
       "hipblaslt_table": "on"
      },
-     "profile": "pancake-q20",
-     "profile_pending_note": "profile pending owner O3 (not written yet): the ECAP member is not applied",
-     "pending_members": {
-      "STRATA_VERIFY_ECAP": "0"
+     "profile": "pancake-q20-max",
+     "profile_members": {
+      "STRATA_VERIFY_ECAP": "0",
+      "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
      }
     }
    },
@@ -1056,7 +1055,7 @@
     "STRATA_VERIFY_ECAP_WBUDGET (no gate, register: rejected on IQ3_S)"
    ],
    "notes": [
-    "The profile pancake-q20 is NOT written yet (profile pending owner decision O3): balanced and max members are described but NOT applied until it exists.",
+    "The profiles pancake-q20 (balanced, STRATA_VERIFY_ECAP=1) and pancake-q20-max (max, STRATA_VERIFY_ECAP=0 + STRATA_VERIFY_ECAP_MIN_ROWS=5) are written (configs/pancake/flashnext-q2_0-v0227-pancake-q20*-hip.json) and applied by the tier on the Q2_0 pack, HIP, gfx1100 only (owner decision O3, 2026-12-08). Both members are LOSSY and default off (the exact tier never has them); the startup line prints the LOSSY notice. Caveat: edit-style prompts only; measured on an earlier build; not re-run on the final head.",
     "Balanced = ECAP cap 1 and max = ECAP cap 0 are two values of ONE switch (STRATA_VERIFY_ECAP): exclusive. The assignment of cap 1 to balanced is a judgment: cap 0 passes the same three gates."
    ]
   }

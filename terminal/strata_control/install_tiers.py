@@ -313,6 +313,9 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
                 profiles_available = ()
         if t["profile"] in set(profiles_available) and t["profile"] not in (eng.get("dropped_members") or []):
             res.profile = t["profile"]
+            for m in (t.get("profile_members") or {}):      # what the profile writes (it is applied by setup, not here): its lossy members are announced like env ones
+                if m in lossy and m not in exp_env and m not in res.lossy:
+                    res.lossy.append(m)
         else:
             res.skipped.append(f"profile {t['profile']} skipped: " + str(t.get("profile_pending_note") or "not available in this tree"))
     for f in t.get("files") or []:
