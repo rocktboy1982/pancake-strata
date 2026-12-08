@@ -6,7 +6,9 @@
 
 [What is Pancake](#what-is-pancake) | [Pick your tier](#pick-your-tier) | [How fast](#how-fast-is-it-compared-to-strata) | [Install](#install) | [Hardware and models](#supported-hardware-and-models) | [Build](#build-from-source) | [Quality](#quality-what-exact-and-lossy-mean) | [Documents](#project-documents) | [Licence](#licence-provenance-and-third-party-notices) | [Interactive tier chooser](tier-chooser.html)
 
-Status: DELIVERED 2026-12-08: `main` and `positives-v0227` carry the Pancake release built on upstream Strata v0.2.27 (equal trees; heads in [Status and roadmap](#status-and-roadmap)). The work line is `dev-v0227` (everything coded, default off). The old `positives` branch is still the v0.2.24 line. Every number in this file is labelled MEASURED, SCREEN (one or two starts, not a result by itself), ESTIMATE, THIRD-PARTY or UNVERIFIED, and every measured number has a row in [TEST_LEDGER.md](TEST_LEDGER.md).
+Status: MOVED 2026-12-08 to upstream Strata **v0.2.29**: `main` and `positives-v0229` carry the Pancake release on the v0.2.29 base (equal trees); the v0.2.27 release stays as `positives-v0227` and the backup tags. Checked on v0.2.29 on an RX 7900 XT with Qwen4 (q4_lite): the box test suite passes, our recipe on the v0.2.29 build is a tie with ours on v0.2.27 (-0.02% to +0.32%), the shipped hipBLASLt table is unchanged by a re-tune, and plain upstream v0.2.29 is slower than ours (decode -6% short, -7% edit; prefill -24% at 3K, -45% at 64K). NOT re-measured on v0.2.29: Qwen3.6, Inkling and Flash-Next; their numbers below were taken on the v0.2.27 engine. The work line is `dev-v0227` until development moves to v0.2.29. The old `positives` branch is still the v0.2.24 line. Every number in this file is labelled MEASURED, SCREEN (one or two starts, not a result by itself), ESTIMATE, THIRD-PARTY or UNVERIFIED, and every measured number has a row in [TEST_LEDGER.md](TEST_LEDGER.md).
+
+Base: this tree is upstream Strata **v0.2.29** (tag v0.2.29, app 0.2.29) plus our positives, ported with `tools/pancake/carry_port.py` (conflict rule: keep the faster of theirs and ours, decided by paired box measurement). Every measured number on this page except the Qwen4 v0.2.29 checks in the status line was taken on v0.2.27 and has not been re-measured on v0.2.29.
 
 ## What is Pancake
 
@@ -997,7 +999,7 @@ CUDA: `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86-real` (never HIP an
 
 ## 7. Install and run (from upstream)
 
-Kept from the upstream front page (Strata v0.2.27; installers `Strata-0.2.27-windows-x64-setup.exe`, `Strata-0.2.27-linux-x86_64.AppImage`, `Strata-0.2.27-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
+Kept from the upstream front page (Strata v0.2.29; installers `Strata-0.2.29-windows-x64-setup.exe`, `Strata-0.2.29-linux-x86_64.AppImage`, `Strata-0.2.28-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
 
 - **Desktop app:** [download Strata for Windows, Linux or Mac](https://github.com/Niko1221/Strata/releases/latest), install, choose a model, chat. On first start the app downloads the engine for your graphics card. [Installer help](docs/INSTALL.md#the-app).
 - **Terminal app:** install, then run `strata launch` (follow the prompts to download and start a model); `strata connect` shows setup for Claude Code, Codex CLI, OpenCode, Hermes Agent, OpenClaw and others (OpenAI- and Anthropic-compatible APIs). [Terminal guide](docs/TERMINAL_LAUNCH.md).
