@@ -733,6 +733,7 @@ Only these exist (`AGENTS.md`); the same files are on `main` and `positives` (ba
 | path | content |
 |---|---|
 | `README.md` | this file (front page); `README-PANCAKE.md` is a 3-line stub that points here |
+| `README-7900XTX.md` | the performance fork of AlligatorDan (Strata-7900XTX, MIT) whose engine work this line carries since the `perf-v0229` merge: his own front page, kept as he wrote it (an allowed exception to the three-document rule, a third-party document) |
 | `AGENTS.md` | rules: documentation rules, test protocol, branch model |
 | `MOD_PLAN.md` | status, owner decisions, GPU queue, do-not-repeat, architecture facts; section 5 'HOW TO USE THE BOX' = the Linux-box runbook (access, waiter, queue, reading results, release steps) |
 | `TEST_LEDGER.md` | every test, `T-nnn` (rows to T-2301) |
