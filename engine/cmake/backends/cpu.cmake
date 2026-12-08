@@ -556,6 +556,13 @@ macro(strata_cpu_native_experts)
     set_property(SOURCE src/kernels/cpu/iq_avx2.cpp APPEND PROPERTY COMPILE_DEFINITIONS STRATA_CPU_UNROLL_HINTS=1)
     message(STATUS "STRATA_CPU_UNROLL_HINTS: ON (iq_avx2.cpp)")
   endif()
+  # -DSTRATA_CPU_GRID_GPR=ON (default OFF; KB run 12, qwertie/Strataq b5060a89f5): the IQ3_S / IQ2_S grid indices of iq_avx2.cpp through two general registers
+  # instead of a stack store and eight 16-bit loads.  The same integers, the same bits: iq_rows_hash --write with the option OFF, --check with it ON.
+  option(STRATA_CPU_GRID_GPR "IQ3_S / IQ2_S AVX2 expert rows: grid indices through two general registers (bit-identical; default OFF until screened)" OFF)
+  if(STRATA_CPU_GRID_GPR)
+    set_property(SOURCE src/kernels/cpu/iq_avx2.cpp APPEND PROPERTY COMPILE_DEFINITIONS STRATA_CPU_GRID_GPR=1)
+    message(STATUS "STRATA_CPU_GRID_GPR: ON (iq_avx2.cpp)")
+  endif()
   if(STRATA_ISA_FLOOR STREQUAL "avx")
     target_compile_definitions(strata_kernels_cpu PRIVATE STRATA_ISA_FLOOR_AVX=1)
   elseif(STRATA_ISA_FLOOR STREQUAL "none")
@@ -655,6 +662,9 @@ macro(strata_cpu_native_experts)
   # STRATA_CPU_UNROLL_HINTS: a hash per (rows function, type, variant, tokens, row range) of the AVX-2 i-quant rows; --write with the option OFF, --check with it ON
   add_executable(iq_unroll_exact src/kernels/cpu/iq_unroll_exact.cpp)
   target_link_libraries(iq_unroll_exact PRIVATE strata_kernels_cpu)
+  # STRATA_CPU_GRID_GPR: a hash per (rows function, type, variant, tokens, row range) of the AVX-2 i-quant rows; --write with the option OFF, --check with it ON
+  add_executable(iq_rows_hash src/kernels/cpu/iq_rows_hash.cpp)
+  target_link_libraries(iq_rows_hash PRIVATE strata_kernels_cpu)
   # the 512-bit i-quant rows against ggml-cpu's dot: the exact rows bit for bit at 1-4 tokens, the engine's multi-token rows to float
   # rounding, with the grid lookups as scalar loads and as gathers (SKIP without AVX-512)
   add_executable(iq512_gather_parity src/kernels/cpu/iq512_gather_parity.cpp)
