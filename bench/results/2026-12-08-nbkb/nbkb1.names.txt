@@ -1,0 +1,8 @@
+KEPT    STRATA_SH_STREAM=1  binary_hits=1  register=default|[auto] on by default for some GPU architectures only (gfx1151 src/core/arch_defaults.cpp:88=1); opt-in elsewhere; the variable overrides it
+KEPT    STRATA_SIDE_MIXER=2  binary_hits=1  register=default|[auto] on by default for some GPU architectures only (sm_86 src/core/nv_defaults.cpp:34=2; sm_60 src/core/nv_defaults.cpp:47=2; sm_121 src/core/nv_defaults.cpp:76=2); opt-in elsewhere; the variable overrides it
+KEPT    STRATA_HIP_QUEUE_PRIME=nn  binary_hits=3  register=rollback|[reviewed] HIP queue priming became default on R9700 Linux in 0.2.1; variable forces or sets it. [docs/release-notes-0.2.1.md:46]
+KEPT    STRATA_EXP_MODE=8  binary_hits=1  register=opt-in|[reviewed] Users run STRATA_EXP_MODE=8 on sm_75; mode 4 measured slower; documented tuning mode. [_issues_dump/2197.md:564]
+KEPT    STRATA_VERIFY_QDEDUP=1  binary_hits=1  register=research|[reviewed] Opt-in decode variant tried at -0.3%; no not-shipped verdict, undocumented. [notes-143-intel.md:66]
+KEPT    STRATA_GR_Q8_DOWN_MODE=1  binary_hits=1  register=opt-in|PR #6529: Volta sm_70 fused_gr Q8_0 down-projection kernel mode
+KEPT    STRATA_GR_Q8_PFS=0  binary_hits=2  register=default|[auto] on by default for some GPU architectures only (gfx12 src/core/arch_defaults.cpp:60=1; gfx1151 (Windows) src/core/arch_defaults.cpp:103=1); opt-in elsewhere; the variable overrides it
+KEPT    STRATA_QFUSE_HC_LOCAL=0  binary_hits=1  register=rollback|[reviewed] =0 is the atomic tail of the previous HC kernel; local block-owned kernel is new path (0.1.43). [notes-143-amdk.md:102]
