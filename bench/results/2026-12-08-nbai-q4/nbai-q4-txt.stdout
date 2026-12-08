@@ -1,0 +1,25 @@
+[pf_cmp 01:25:16] exact: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T01:25:16 prev_run_s=NA gap_s=NA rd_sect=6019028776 wr_sect=136964464 io_ticks_ms=3757856 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=402572 mlocked_kb=112 memavail_kb=60747352 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-08T01:28:19 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 01:28:26] exact: long16k: prefill 3060.0 tok/s (16347 read, 0 reused), decode 113.9 tok/s, 6 s
+[pf_cmp 01:29:08] base: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T01:29:08 prev_run_s=227 gap_s=232 rd_sect=6019049712 wr_sect=136965208 io_ticks_ms=3758075 d_rd_sect=20936 d_wr_sect=744 d_io_ticks_ms=219 cached_kb=32569352 mlocked_kb=112 memavail_kb=60552628 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T01:31:08 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 01:31:19] base: long16k: prefill 1687.8 tok/s (16347 read, 0 reused), decode 89.3 tok/s, 11 s
+[pf_cmp 01:32:12] baseb: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T01:32:12 prev_run_s=179 gap_s=184 rd_sect=6019110344 wr_sect=136965688 io_ticks_ms=3758136 d_rd_sect=60632 d_wr_sect=480 d_io_ticks_ms=61 cached_kb=32605304 mlocked_kb=112 memavail_kb=60456968 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T01:34:12 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 01:34:23] baseb: long16k: prefill 1691.7 tok/s (16347 read, 0 reused), decode 89.3 tok/s, 11 s
+== NQ1207 Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine) exact stack (LEAN): exact reply-text parity vs base (greedy, 25 requests, one engine start per arm), null arm baseb
+exact vs base: 18 of 25 requests identical; differing: long16k@char135, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char230, bug-tools-iq-pack-needs-bf16-2@char317, impl-tools-check-isa-guard-judge@char144
+baseb vs base: 25 of 25 requests identical; differing: none
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with base; INFORMATION: the speed verdict is the confirm stage)
+base: 25 replies ok, decode tokens 3017, weighted prompt rate 356 tok/s (1.000x of base), long reads long16k 1688 tok/s
+exact: 25 replies ok, decode tokens 3001, weighted prompt rate 472 tok/s (1.324x of base), long reads long16k 3060 tok/s
+baseb: 25 replies ok, decode tokens 3017, weighted prompt rate 358 tok/s (1.003x of base), long reads long16k 1692 tok/s
+NQ_VERDICT exact MORE-THAN-NULL: differs in 7 of 25 requests, the null (baseb) in 0 of 25

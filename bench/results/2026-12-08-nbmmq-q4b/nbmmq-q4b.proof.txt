@@ -1,0 +1,7 @@
+MM_PROOF exactq exactq-r0-a0.engine.log: ok
+MM_PROOF exactq exactq-r1-a0.engine.log: ok
+MM_PROOF nopad nopad-r0-a0.engine.log: ok
+MM_PROOF nopad nopad-r1-a0.engine.log: ok
+MM_PROOF dense dense-r0-a0.engine.log: ok
+MM_PROOF dense dense-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

@@ -1,0 +1,7 @@
+tl-iq2-tgh ref: 191/300 = 63.7% (Wilson 95% [58.1, 68.9])
+tl-iq2-tgh ecap: INCONCLUSIVE success 182/300 = 60.7%, diff -3.0 pts, 95% interval [-7.0, +0.7] (INCONCLUSIVE, margin 5 pts), s/success 4.3, task flips (>= 40 pts) 5
+tl-iq2-tgh tail7: PASS success 194/300 = 64.7%, diff +1.0 pts, 95% interval [-1.7, +3.7] (PASS, margin 5 pts), s/success 4.2, task flips (>= 40 pts) 2
+tl-iq2-tgh tail4: PASS success 191/300 = 63.7%, diff +0.0 pts, 95% interval [-2.7, +2.7] (PASS, margin 5 pts), s/success 3.8, task flips (>= 40 pts) 2
+tl-iq2-tgh GATE ecap: INCONCLUSIVE
+tl-iq2-tgh GATE tail7: PASS
+tl-iq2-tgh GATE tail4: PASS

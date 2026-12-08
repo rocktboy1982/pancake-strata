@@ -1,0 +1,1 @@
+53b4f222cd1 test_prompt_normalize: patch the class render (the raw render now reads self.hy4 etc. of upstream 0.2.27)
