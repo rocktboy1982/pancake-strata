@@ -11450,6 +11450,76 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DQ_Q8_PADLD",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/dequant_bf16.cu",
+     "line": 398,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "KB run 12 / upstream PR #8430 (open, not merged): 1 lets the Q8_0 dequant kernel write a padded destination matrix (ld != cols, STRATA_PF_PAD's) instead of falling back to the per-group kernel; the same values. Ported to dev-v0229 2026-12-08 for completeness; screened: no effect (T-2370).",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "register note: the PR author claims the same values; never proved here (T-2370: screened, no effect, DROP)"
+  },
+  {
+   "name": "STRATA_DQ_Q8_VEC",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/dequant_bf16.cu",
+     "line": 399,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "KB run 12 / upstream PR #8430 (open, not merged): 1 makes the HIP packed Q8_0 to FP16 kernel convert eight int8 with v_perm plus packed FP16 add and multiply and store one 16-byte vector; claimed bit-identical by the PR author, GPU-untested here. Ported to dev-v0229 2026-12-08 for completeness; screened: no effect (T-2370).",
+   "retire_after": "",
+   "retired_in": "",
+   "exactness": "UNKNOWN",
+   "exactness_evidence": "register note: bit-identical claimed by the PR author, GPU-untested here (T-2370: screened, no effect, DROP)"
+  },
+  {
    "name": "STRATA_DRAFT_COSTS_LEARN",
    "backends": [
     "cuda-hip"
