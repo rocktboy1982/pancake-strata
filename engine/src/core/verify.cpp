@@ -3928,6 +3928,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 if (!sg_ready)
                 bf16_gemv_fp32_mmvf_multi(mixed_ + tb * N, N, (const uint16_t*) w_router->data, logits_ + tb * NE, NE, N,
                                           NE, n, cs);
+#if !defined(STRATA_GPU_METAL)
+                const bool rows_on_host = rfast && bf16_router_xpub_used();   // (declared here: the q4 build's `else` below would scope it away)
+#endif
 #ifdef STRATA_Q4_OPT
                 if (NE == 256) {   // qwen4-opt: top-8 on the logits; with every expert resident the plan rides in the same launch
                     static const bool route_w64_on = [] {
@@ -3947,7 +3950,6 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 } else
 #endif
 #if !defined(STRATA_GPU_METAL)
-                const bool rows_on_host = rfast && bf16_router_xpub_used();
                 if (rfast)
                     native_router_top10_publish_fast(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, n,
                                                      rows_on_host ? nullptr : xm, (int64_t) n * N, m_x_ + tb * N,
