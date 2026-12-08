@@ -1,0 +1,15 @@
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T04:45:59 prev_run_s=NA gap_s=NA rd_sect=90608661436 wr_sect=1306182728 io_ticks_ms=61998239 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=56508628 mlocked_kb=0 memavail_kb=59784804 nvme_temp_c=42 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-05T04:49:08 loaded 16.25 GiB at 0.17 GiB/s rate=0.17
+rep 0 mtp3                 short 118.1 short 124.0  foreign CPU 1% [('kworker/u133:6-KFD IH', 1), ('systemd', 0), ('rcu_preempt', 0)]  gpu 2987/1249 MHz 58C 246W gtt 266M cpu 3511MHz 55C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  mtp3                    121.0 +-  37.5  (n=2)
+                              drafts accepted 0.76
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)

@@ -1,0 +1,11 @@
+nbmake-rc27-102|30|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_make.sh
+rchost|30|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_tests.sh
+nbmemfix-rc1|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+rcnr-iq2xs|10|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_run.sh nr iq2xs
+nbmemfix-rc2|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+rcnr-iq3s|10|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_run.sh nr iq3s
+nbmemfix-rc3|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+rcnr-q36|10|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_run.sh nr q36
+nbmemfix-rc4|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+rcnr-orn|10|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_run.sh nr orn
+rcreceipt|1|sh /home/dan/clone-of-d/pancake-box/leads-test/rc/rc_receipt.sh

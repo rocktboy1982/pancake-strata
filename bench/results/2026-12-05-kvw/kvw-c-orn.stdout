@@ -1,0 +1,13 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case longdec100k: 320073 chars, sha1 de7aa27b48cb, target 100000 tokens (a unique run line is prepended to every request)
+Traceback (most recent call last):
+  File "/home/dan/clone-of-d/pancake-box/leads-test/pos27wt/tools/pancake/abtest.py", line 2181, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/dan/clone-of-d/pancake-box/leads-test/pos27wt/tools/pancake/abtest.py", line 2087, in main
+    cfg = make_config(base, spec["arms"][arm], cfg_path)
+  File "/home/dan/clone-of-d/pancake-box/leads-test/pos27wt/tools/pancake/abtest.py", line 432, in make_config
+    c = json.loads(render_preset(open(base, encoding="utf-8").read()))
+                                 ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/dan/clone-of-d/pancake-box/leads-test/pos27wt/configs/pancake/qwen36-ud-q4_k_xl-q36-box.json'
+SPEED_DONE rc=1 prefill-min=200 soft-stop=5400

@@ -1,0 +1,9 @@
+== ABBA of the GPU power profile (A = level high profile index 0 as found; B = manual + COMPUTE)
+  edit         A 172.9 (A1 184.7, A2 161.1) B 186.0 (B1 186.1, B2 185.9)  B vs A +7.6%  spreads A1/A2 12.8% B1/B2 0.1%  ORDER EFFECT
+  edit         cold prompt tok/s A 490 B 504 (+2.9%)
+  longdec32k   A 62.4 (A1 58.8, A2 65.9) B 70.4 (B1 81.4, B2 59.4)  B vs A +12.9%  spreads A1/A2 12.1% B1/B2 27.0%  ORDER EFFECT
+  longdec32k   cold prompt tok/s A 2252 B 2272 (+0.9%)
+  short        A 112.2 (A1 122.8, A2 101.7) B 127.2 (B1 125.8, B2 128.7)  B vs A +13.3%  spreads A1/A2 17.2% B1/B2 2.3%  ORDER EFFECT
+  short        cold prompt tok/s A 60 B 62 (+3.5%)
+VERDICT (proposed): POSITIVE
+clock summaries: s1pwrA1-clock-summary.txt, s1pwrA2-clock-summary.txt, s1pwrB1-clock-summary.txt, s1pwrB2-clock-summary.txt

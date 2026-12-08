@@ -1,0 +1,20 @@
+[strata] 2026-12-06 04:36:16 engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata --serve --native /home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --max-context 131072 --mtp 2 --conversation-cache-mib 10496
+strata-q36: ignoring --conversation-cache-mib 10496 (not an option of this engine)
+strata-q36: /home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf: 753 tensors (layout checked), 4.40 GiB on the GPU in 0.9 s (the routed experts are placed after the engine's buffers)
+strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel (k_attn_fa2_wmma: STRATA_Q36_FA_FAST / STRATA_Q36_FA_LAZY) (FP16-level lossy)
+strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first
+strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ (int8)
+prefill gemm: hipBLASLt table status=exact key=gfx1100-hipblaslt-100500
+prefill gemm: hipBLASLt tuning enabled (73 rows, gfx1100, version 100500)
+strata-q36: GDN checkpoints: 4 per session x 62.82 MiB pinned host (251.28 MiB in all for 1) every 4096 tokens; 30 GDN layers, conv 98304 B + S 2097152 B + hlast 8192 B each
+strata-q36: context 131072 cells, prompt chunk 2048, MTP block loaded, K / V cache --kv fp32 (4.00 KiB per token, per attention layer), 7.21 GiB of VRAM free
+strata-q36: hybrid experts: 73 of 256 per layer in VRAM (5.35 GiB), all 18.75 GiB in pinned host memory, the rest of a batch of <= 128 rows on 16 CPU threads, bigger prompt chunks streamed (1.10 GiB staging); 10.9 s
+strata-q36: prefill timing (STRATA_Q36_PREFILL_TIMING=1): 2048 tokens in 1 chunks, 1295 ms (1582.0 tok/s): gdn 717 ms (55.4%), attention 150 ms (11.5%), routing 16 ms (1.2%), expert-stream wait 2 ms (0.1%), experts 284 ms (21.9%), shared expert 72 ms (5.6%), cpu pool 0 ms (0.0%), rest 55 ms (4.3%)
+strata-q36: prefill timing (STRATA_Q36_PREFILL_TIMING=1): 9 tokens in 1 chunks, 187 ms (48.1 tok/s): gdn 27 ms (14.5%), attention 8 ms (4.4%), routing 2 ms (1.0%), expert-stream wait 0 ms (0.0%), experts 9 ms (4.7%), shared expert 10 ms (5.2%), cpu pool 128 ms (68.2%), rest 4 ms (2.0%)
+strata-q36: warmed up in 1.5 s (one prompt chunk, a decode step, a speculative step)
+strata-q36: prefill timing (STRATA_Q36_PREFILL_TIMING=1): 29 tokens in 1 chunks, 180 ms (160.7 tok/s): gdn 28 ms (15.5%), attention 8 ms (4.6%), routing 2 ms (1.1%), expert-stream wait 0 ms (0.0%), experts 10 ms (5.5%), shared expert 10 ms (5.5%), cpu pool 115 ms (63.9%), rest 7 ms (3.9%)
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 356 ms (81.4 tok/s), 512 generated in 5692 ms (89.9 tok/s), drafts accepted 302 of 420 (length), 1 ckpt
+strata-q36: prefill timing (STRATA_Q36_PREFILL_TIMING=1): 31410 tokens in 16 chunks, 23671 ms (1326.9 tok/s): gdn 8676 ms (36.7%), attention 7324 ms (30.9%), routing 241 ms (1.0%), expert-stream wait 86 ms (0.4%), experts 5041 ms (21.3%), shared expert 1110 ms (4.7%), cpu pool 4 ms (0.0%), rest 1188 ms (5.0%)
+strata serve: session 0: prompt 31410 tokens = 0 reused + 31410 read in 23939 ms (1312.1 tok/s), 32 generated in 588 ms (54.4 tok/s), drafts accepted 20 of 24 (length), 4 ckpt
+strata-q36: prefill timing (STRATA_Q36_PREFILL_TIMING=1): 65198 tokens in 32 chunks, 61952 ms (1052.4 tok/s): gdn 17977 ms (29.0%), attention 27033 ms (43.6%), routing 497 ms (0.8%), expert-stream wait 51 ms (0.1%), experts 10439 ms (16.9%), shared expert 2294 ms (3.7%), cpu pool 9 ms (0.0%), rest 3652 ms (5.9%)
+strata serve: session 0: prompt 65198 tokens = 0 reused + 65198 read in 62111 ms (1049.7 tok/s), 32 generated in 1562 ms (20.5 tok/s), drafts accepted 20 of 24 (length), 4 ckpt

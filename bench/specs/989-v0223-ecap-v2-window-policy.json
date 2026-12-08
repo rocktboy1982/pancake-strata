@@ -1,0 +1,63 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "ECAP v2 and the window policy (b3, wired on dev, UNTESTED on this tree; LOSSY: quality_gate.py AND task_gate.py on a winner; arm values copied from the old specs 139 and 141). plus-ecap-rows3 = STRATA_VERIFY_ECAP_ROWS=-1,-1,0 (per-row caps of the verify window) with STRATA_VERIFY_ECAP_MIN_ROWS=4 and STRATA_VERIFY_ECAP_MAX_ROWS=5; plus-ecap-rows5 = ROWS=-1,-1,-1,-1,0 with MIN_ROWS=6; plus-ecap-minp05 = STRATA_VERIFY_ECAP_MINP=0.5 (confidence gate from the MTP draft probability board) with MIN_ROWS=4; plus-window-policy = STRATA_WINDOW_POLICY=4,1,1 (N,margin,cap) with MIN_ROWS=2. The proven positive of 2026-12-02 (T-1927: STRATA_VERIFY_ECAP=0 + MIN_ROWS=5, edit +45%) is NOT an arm here: it is the reference. The arms are screened against the plain preset (no scalar ECAP). Cases edit, longdec32k. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-ecap-rows3": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP_ROWS": "-1,-1,0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "4",
+    "STRATA_VERIFY_ECAP_MAX_ROWS": "5"
+   }
+  },
+  "plus-ecap-rows5": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP_ROWS": "-1,-1,-1,-1,0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "6"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-ecap-minp05": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP_MINP": "0.5",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "4"
+   }
+  },
+  "plus-window-policy": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_WINDOW_POLICY": "4,1,1",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "2"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

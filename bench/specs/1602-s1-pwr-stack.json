@@ -1,0 +1,61 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "STAGE-1 SCREEN R11 carrier (PC-written 2026-12-04, NOT RUN): ONE arm, the daily IQ2_XS stack of spec 1081 on build-d24, run four times by s1_pwr.sh in the order A B B A where A = the box state as found (performance level 'high', profile BOOTUP_DEFAULT) and B = level 'manual' + profile COMPUTE (index read from pp_power_profile_mode, never hard-coded). The profile change needs root: the stage refuses cleanly (rc 6) when the root helper is not installed (see README: s1_grant.sh). Confound, stated: level 'manual' is part of B (a profile write needs it); if B wins a follow-up arm C = manual + BOOTUP_DEFAULT separates the two. Exact (host setting). ESTIMATE 4 x 6-7 min + switches = 30-35 min.",
+ "proof": {
+  "stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "stop": [
+  "a plus arm whose proof line count is 0 is INERT for that arm (not a result)",
+  "base-late differs from base by more than 5% on a case: ORDER EFFECT, judge against the mean of the base arms only",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

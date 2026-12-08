@@ -1,0 +1,49 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    111.6 sd   37.1  values 85.4, 137.8
+  edit        plus-qsa-split-grid-168  decode n=2 mean    107.7 sd   35.2  values 82.8, 132.6
+  edit        base-m1                  decode n=2 mean    113.4 sd   39.2  values 85.7, 141.1
+  edit        plus-qsa-split-grid-168-r decode n=2 mean    111.7 sd   43.4  values 81.0, 142.4
+  edit        base-late                decode n=2 mean    111.8 sd   37.5  values 85.3, 138.4
+  longdec32k  base                     decode n=1 mean     66.4 sd    nan  values 66.4
+  longdec32k  plus-qsa-split-grid-168  decode n=1 mean     64.2 sd    nan  values 64.2
+  longdec32k  base-m1                  decode n=1 mean     65.0 sd    nan  values 65.0
+  longdec32k  plus-qsa-split-grid-168-r decode n=1 mean     63.6 sd    nan  values 63.6
+  longdec32k  base-late                decode n=1 mean     63.7 sd    nan  values 63.7
+
+== arm vs MEAN of the control arms ['base', 'base-m1', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 111.6, base-m1 113.4, base-late 111.8  -> base 112.3, control spread 1.6%
+  edit        plus-qsa-split-grid-168  vs controls   -4.1%  (vs base alone -3.5%, n=2)  -> NEGATIVE
+  edit        plus-qsa-split-grid-168-r vs controls   -0.5%  (vs base alone +0.1%, n=2)  -> FLAT
+  edit        PAIR plus-qsa-split-grid-168-r vs plus-qsa-split-grid-168 +3.7%  (consistent)
+  longdec32k  controls base 66.4, base-m1 65.0, base-late 63.7  -> base 65.0, control spread 4.2%
+  longdec32k  plus-qsa-split-grid-168  vs controls   -1.3%  (vs base alone -3.3%, n=1)  -> FLAT
+  longdec32k  plus-qsa-split-grid-168-r vs controls   -2.2%  (vs base alone -4.2%, n=1)  -> NEGATIVE
+  longdec32k  PAIR plus-qsa-split-grid-168-r vs plus-qsa-split-grid-168 -0.9%  (consistent)
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 1506 load 0.49 slow=True discarded=True
+  warmup                   rep 0 attempt 1: prefill 2393 load 0.97 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 2177 load 0.97 slow=False discarded=False
+  plus-qsa-split-grid-168  rep 0 attempt 0: prefill 2372 load 0.96 slow=False discarded=False
+  base-m1                  rep 0 attempt 0: prefill 2369 load 0.97 slow=False discarded=False
+  plus-qsa-split-grid-168-r rep 0 attempt 0: prefill 2388 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 2389 load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 2386 load 0.97 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-m1-r0-a0.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  plus-qsa-split-grid-168-r-r0-a0.engine.log: PROOF OK
+  plus-qsa-split-grid-168-r0-a0.engine.log: PROOF OK
+  NOTE plus-qsa-split-grid-168: no engine proof line exists for this switch; guard = the env name is in the binary and in the arm; the control spread (base vs base-m1 vs base-late) is the null
+  NOTE plus-qsa-split-grid-168-r: same
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-qsa-split-grid-168  text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+  edit        base-m1                  text IDENTICAL to base
+  edit        plus-qsa-split-grid-168-r text IDENTICAL to base
+  edit        base-late                text IDENTICAL to base
+
+S1 proof=ok order=ok

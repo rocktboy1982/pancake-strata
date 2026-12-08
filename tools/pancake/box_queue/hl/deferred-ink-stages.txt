@@ -1,0 +1,11 @@
+inkfuseparity|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_fuse_parity.sh
+inkfusebench|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_fuse_bench.sh
+inkcapmake|1|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/cap/ink_cap_make.sh
+inkcapbench|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/cap/ink_cap_bench.sh
+inkcaphttp|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/cap/ink_cap_http.sh
+inkcapgate|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/cap/ink_cap_gate.sh
+inkr2make|1|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_r2_make.sh
+inkr2parity|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_r2_parity.sh
+inkr2trace|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_r2_trace.sh
+inkr2mall|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_mall_probe.sh
+inkr2bench|5|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/ink_r2_bench.sh

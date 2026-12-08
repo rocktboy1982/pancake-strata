@@ -1,0 +1,8 @@
+case           key                  stock       pos       dev stock-late  n(stock)
+edit           decode_tps           111.1     +1.4%     +1.5%     +3.1%         2
+edit           prompt_tps           477.7    +10.7%     +9.1%    -27.0%         2 MUDDY
+longdec32k     decode_tps            69.6     -4.6%     -0.7%    -11.2%         1 MUDDY
+longdec32k     prompt_tps          1870.9    +27.6%    +17.7%     -8.8%         1 MUDDY
+short          decode_tps           125.7     -7.6%     -9.7%    -14.7%         2 REGRESS(pos) REGRESS(dev) MUDDY
+short          prompt_tps           100.5    -26.2%    -14.4%    -25.1%         2 REGRESS(pos) REGRESS(dev) MUDDY
+TRIO_VERDICT REGRESS

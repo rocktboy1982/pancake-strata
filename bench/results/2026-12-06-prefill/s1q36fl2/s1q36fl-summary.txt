@@ -1,0 +1,50 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       base                     decode n=1 mean    117.4 sd    nan  values 117.4
+  short       fa                       decode n=1 mean    119.1 sd    nan  values 119.1
+  short       dense-mmq                decode n=1 mean    119.0 sd    nan  values 119.0
+  long64k     base                     prompt n=1 mean    588.1 sd    nan  values 588.1
+  long64k     fa                       prompt n=1 mean   1028.1 sd    nan  values 1028.1
+  long64k     dense-mmq                prompt n=1 mean    640.6 sd    nan  values 640.6
+  longdec32k  base                     decode n=1 mean     47.7 sd    nan  values 47.7
+  longdec32k  fa                       decode n=1 mean     47.8 sd    nan  values 47.8
+  longdec32k  dense-mmq                decode n=1 mean     45.4 sd    nan  values 45.4
+
+== arm vs MEAN of the control arms ['base'] (percent); control spread = max-min of the control means
+  short       controls base 117.4  -> base 117.4, control spread 0.0%
+  short       fa                       vs controls   +1.4%  (vs base alone +1.4%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  short       dense-mmq                vs controls   +1.4%  (vs base alone +1.4%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  long64k     controls base 588.1  -> base 588.1, control spread 0.0%
+  long64k     fa                       vs controls  +74.8%  (vs base alone +74.8%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  long64k     dense-mmq                vs controls   +8.9%  (vs base alone +8.9%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  longdec32k  controls base 47.7  -> base 47.7, control spread 0.0%
+  longdec32k  fa                       vs controls   +0.2%  (vs base alone +0.2%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  longdec32k  dense-mmq                vs controls   -4.8%  (vs base alone -4.8%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+
+== regime canary (every attempt)
+  base                     rep 0 attempt 0: prefill 588 load None slow=False discarded=False
+  fa                       rep 0 attempt 0: prefill 1028 load None slow=False discarded=False
+  dense-mmq                rep 0 attempt 0: prefill 641 load None slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-r0-a0.engine.log: PROOF OK
+  dense-mmq-r0-a0.engine.log: PROOF FAIL: missing /prefill gemm: dense MMQ on \(STRATA_DENSE_MMQ=1\)/
+  fa-r0-a0.engine.log: PROOF OK
+
+== extracted engine-log values per arm (last of each log; max for counters)
+  experts_resident           base                     [73.0]
+  experts_resident           fa                       [73.0]
+  experts_resident           dense-mmq                [73.0]
+  ctx                        base                     [131072.0]
+  ctx                        fa                       [131072.0]
+  ctx                        dense-mmq                [131072.0]
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  short       fa                       text DIFFERENT to base
+  short       dense-mmq                text IDENTICAL to base
+
+S1 PROOF PROBLEM in 1 item(s): ['dense-mmq-r0-a0.engine.log']: those arms are INERT / unproven / missing, NOT results
+S1 proof=PROBLEM order=ok
+== LEAN VERDICT (pf_verdict.py, pack s1-q36q4, screen1; PROMOTE needs gain > max(0.2%, 2 x floor) and no case <= -3%)
+pf_verdict: pack s1-q36q4 mode screen1 base base cut 0.20% mult 2; floors: long64k 0.15%  longdec32k 2.96%  short 0.39%
+VERDICT dense-mmq MIXED best long64k +8.93% (needs > 0.30% = max(0.20, 2 x floor 0.15)) worst longdec32k -4.82%  | long64k+8.9% longdec32k-4.8% short+1.4%
+VERDICT fa PROMOTE best long64k +74.82% (needs > 0.30% = max(0.20, 2 x floor 0.15)) worst longdec32k +0.21%  | long64k+74.8% longdec32k+0.2% short+1.4%

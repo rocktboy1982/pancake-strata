@@ -1,0 +1,11 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       90  96.7% [90.7,  98.9]     100.0%          0.9s      1.0s
+                       time-AUC 0.613 (horizon 3 s; success within 25% / 50% / 75% / 100% of it: 24.4% / 77.8% / 95.6% / 96.7%)
+                       by kind: code_edit 100% (n=40)  tool_call 91% (n=35)  qa 100% (n=15)
+ecap                      90  97.8% [92.3,  99.4]     100.0%          0.9s      0.8s  success  +1.1 pts [ -2.2,  +6.7] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.665 (horizon 3 s; success within 25% / 50% / 75% / 100% of it: 27.8% / 90.0% / 97.8% / 97.8%)  vs base +0.052 [+0.022, +0.094]
+                       by kind: code_edit 100% (n=40)  tool_call 94% (n=35)  qa 100% (n=15)
+ecap1                     90  96.7% [90.7,  98.9]     100.0%          0.8s      0.9s  success  +0.0 pts [ -3.3,  +3.3] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.651 (horizon 3 s; success within 25% / 50% / 75% / 100% of it: 26.7% / 88.9% / 96.7% / 96.7%)  vs base +0.038 [+0.010, +0.072]
+                       by kind: code_edit 100% (n=40)  tool_call 91% (n=35)  qa 100% (n=15)
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks and repetitions

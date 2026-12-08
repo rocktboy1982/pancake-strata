@@ -1,0 +1,55 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean     87.9 sd   35.8  values 62.6, 113.2
+  edit        plus-suffix-draft-6      decode n=2 mean    108.7 sd   32.5  values 85.7, 131.7
+  edit        plus-lookup-8-suffix-6   decode n=2 mean    116.6 sd   36.5  values 90.8, 142.4
+  edit        base-late                decode n=2 mean    111.2 sd   37.6  values 84.6, 137.8
+  short       base                     decode n=2 mean     90.7 sd   17.0  values 78.6, 102.7
+  short       plus-suffix-draft-6      decode n=2 mean     98.8 sd    5.2  values 95.1, 102.4
+  short       plus-lookup-8-suffix-6   decode n=2 mean    102.3 sd   17.7  values 89.8, 114.9
+  short       base-late                decode n=2 mean    101.2 sd   11.5  values 93.1, 109.3
+
+== arm vs MEAN of the control arms ['base', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 87.9, base-late 111.2  -> base 99.6, control spread 23.4%  ORDER EFFECT (> 5%)
+  edit        plus-suffix-draft-6      vs controls   +9.2%  (vs base alone +23.7%, n=2)  -> FLAT
+  edit        plus-lookup-8-suffix-6   vs controls  +17.1%  (vs base alone +32.7%, n=2)  -> FLAT
+  short       controls base 90.7, base-late 101.2  -> base 95.9, control spread 11.0%  ORDER EFFECT (> 5%)
+  short       plus-suffix-draft-6      vs controls   +2.9%  (vs base alone +8.9%, n=2)  -> FLAT
+  short       plus-lookup-8-suffix-6   vs controls   +6.7%  (vs base alone +12.9%, n=2)  -> FLAT
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill None load 1.02 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill None load 0.84 slow=False discarded=False
+  plus-suffix-draft-6      rep 0 attempt 0: prefill None load 0.42 slow=True discarded=True
+  plus-suffix-draft-6      rep 0 attempt 1: prefill None load 0.96 slow=False discarded=False
+  plus-lookup-8-suffix-6   rep 0 attempt 0: prefill None load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill None load 0.45 slow=True discarded=True
+  base-late                rep 0 attempt 1: prefill None load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 2: prefill None load 0.96 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-late-r0-a2.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  plus-lookup-8-suffix-6-r0-a0.engine.log: PROOF OK
+  plus-suffix-draft-6-r0-a0.engine.log: PROOF OK
+  plus-suffix-draft-6-r0-a1.engine.log: PROOF OK
+  NOTE plus-suffix-draft-6: no engine line exists for --suffix-draft; binary-symbol + arm-args guard only
+  NOTE plus-lookup-8-suffix-6: same (lookup is clamped to 8 under DFlash2 anyway)
+
+== extracted engine-log values per arm (last of each log; max for counters)
+  windows                    base                     [178.0]
+  windows                    plus-suffix-draft-6      [195.0, 201.0]
+  windows                    plus-lookup-8-suffix-6   [192.0]
+  windows                    base-late                [186.0, 187.0, 190.0]
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-suffix-draft-6      text IDENTICAL to base
+  edit        plus-lookup-8-suffix-6   text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+  edit        base-late                text IDENTICAL to base
+  short       plus-suffix-draft-6      text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+  short       plus-lookup-8-suffix-6   text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+  short       base-late                text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+
+S1 ORDER EFFECT: the control arms differ by more than 5% on a case: judge nothing from that case without the control spread
+S1 proof=ok order=AFFECTED

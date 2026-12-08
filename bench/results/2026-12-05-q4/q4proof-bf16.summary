@@ -1,0 +1,16 @@
+ENGINE_STARTED exe=/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata args=--pack /mnt/hdd1/archive-pancake/models-new/qwen4-35b-a3b/pack-UD-IQ4_XS --native /mnt/hdd1/archive-pancake/models-new/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf --native-dense-gguf /mnt/hdd1/archive-pancake/models-new/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf --ple-gguf /mnt/hdd1/archive-pancake/models-new/qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /mnt/hdd1/archive-pancake/
+REQUEST prompt=40 read_tps=217.8 generated=512 decode_tps=100.9 drafts_accepted=278 offered=347
+REQUEST prompt=40 read_tps=235.1 generated=512 decode_tps=118.1 drafts_accepted=268 offered=362
+REQUEST prompt=40 read_tps=236.1 generated=512 decode_tps=124.0 drafts_accepted=282 offered=364
+PLE_LINE strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulim
+PLE_LINE strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+PLE_LINE strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 64.3 s
+MTP_LINE [strata] 2026-12-05 04:46:01 engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve --pack /mnt/hdd1/archive-pancake/models-new/qwen4-35b-a3b/pack-UD-IQ4_XS --native /mnt/hdd1/archive-pancake/models-new/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf --native-dense-gguf /mnt/h
+MTP_LINE strata mtp: draft layer loaded (native Q8_0/Q8_0), 976 MiB of VRAM (experts 816, dense 66), files read in 4.74 s (186 MiB/s)
+CENSUS_LINE strata generate: expert cache auto: 14.45 GiB free, 512 MiB reserved (+4 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8628 slots
+CENSUS_LINE strata generate: expert cache 8627 slots, 13.69 GiB of VRAM; policy is
+CENSUS_LINE strata serve: after the expert cache was written 772 MiB were free; 62 MiB were taken since (priced: 4 MiB of draft head and buffers + 256 MiB for the rest), 58 MiB of it for the rest
+CENSUS_LINE strata serve: decode expert cache hit rate: 97.0% (180206 hits / 185863 lookups); 57 more read by the GPU over PCIe or from another GPU (0.0% of all 185920 routed)
+CENSUS_LINE strata serve: decode expert cache hit rate: 99.2% (192289 hits / 193913 lookups); 7 more read by the GPU over PCIe or from another GPU (0.0% of all 193920 routed)
+CENSUS_LINE strata serve: decode expert cache hit rate: 99.3% (188800 hits / 190079 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 190080 routed)
+Q4PROOF_RESULT PASS rc=0 label=strong accepted=828 offered=1073 lookup_counters=48 ple_lines=3 ple_direct_on_hdd=no

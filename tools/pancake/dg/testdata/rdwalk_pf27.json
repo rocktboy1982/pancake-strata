@@ -1,0 +1,359 @@
+{
+ "dirs": {
+  "gates-iq3s": {
+   "bytes": 722463,
+   "n": 6,
+   "texts": {
+    "iq3s-gate-spec.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\n/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-arena-ecap.log\n/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-arena-exact.log\n/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-ecap-res.log\n/home/dan/clone-of-d/pancake-box/leads-test/results/iq3s-gates/engine-ref.log\nbuild-p24\n",
+    "qg_iq3s.sh": "$D/build-p24/strata.\n$D/gates-iq3s\n$D/p24wt\n$D/results\n$D/results/qgiq3s\n/home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh\nbuild-p24\nenv-p24.sh\np24wt\n",
+    "stage-lines-iq3s-gates.txt": "/home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/qg_iq3s.sh\n/home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/tg_iq3s.sh\n",
+    "tg_iq3s.sh": "$D/gates-iq3s\n$D/results\n$D/results/tgiq3s\n/home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh\nenv-p24.sh\n"
+   },
+   "token": true
+  },
+  "hl": {
+   "bytes": 43669522,
+   "n": 2054,
+   "texts": {},
+   "token": true
+  },
+  "hl/ft": {
+   "bytes": 118495,
+   "n": 13,
+   "texts": {
+    "bs_store.py": "$D/results/baselines\n$D/state\n/opt/rocm/core-10.0\n",
+    "bs_store_test.sh": "/opt/rocm/core-10.0\n",
+    "dg_run.py": "/opt/rocm/core-10.0\n",
+    "mem_policy.sh": "/home/dan/clone-of-d/pancake-box/leads-test/hl/ftcp/mem_policy.saved\n",
+    "packplan.py": "$D/hl/reorder_queue.py\n$D/state\n",
+    "refcache.py": "/home/dan/clone-of-d/pancake-box/leads-test/refcache\n"
+   },
+   "token": true
+  },
+  "hl/ftcp": {
+   "bytes": 2421936,
+   "n": 63,
+   "texts": {
+    "abtest.py.cur": "/opt/rocm/core-10.0\n",
+    "ft_ft_ink_run.sh": "$D/bin/ink-dev27.bin\n$D/ft\n$D/ft/ft_ink_run.sh\n$D/inkling/chain2/ink_chain_common.sh\n$D/nb/rd_run.sh\n$D/results\n",
+    "ft_ft_run.sh": "$D/build-dev27-102/strata\n$D/build-q4l-102/strata\n$D/dev27wt\n$D/env-dev27-102.sh\n$D/ft\n$D/ft/ft_run.sh\n$D/nb/rd_run.sh\n$D/p24wt\n$D/pf\nbuild-q36pf\nenv-dev27-102.sh\np24wt\n",
+    "ft_ft_stack.sh": "$D/build-dev27-102/strata\n$D/ft\n$D/results\n",
+    "gp_gp_dry.sh": "$D/gp/gp_queue.py\n$D/rd\n$D/results/gp-dry.txt\nbuild-dm\nbuild-p24\nbuild-q20\n",
+    "gp_gp_queue.py": "env-pos27-102.sh\n",
+    "ls_trn_wbg_gp_ft.txt": "/home/dan/clone-of-d/pancake-box/leads-test/ft\n/home/dan/clone-of-d/pancake-box/leads-test/gp\n/home/dan/clone-of-d/pancake-box/leads-test/trn\n/home/dan/clone-of-d/pancake-box/leads-test/wbg\n",
+    "pf_install_speedup.py": "$D/ft/ft_plan.py\n$D/ft/ft_run.sh\n$D/nb102/nb_trio_sum.py\n$D/pf/install_speedup.py\n$D/pf/lean\n",
+    "pf_pf_noise.sh": "$D/dev27wt\n$D/results\n",
+    "pf_pf_stage.py": "env-TAG.sh\n",
+    "pf_screen_lean.sh": "$D/pf\n$D/results\n",
+    "src_ecap.txt": "$D/build-dm\n$D/build-ink\n$D/build-q20\n$D/gates-iq3s\n$D/hipb-all.bundle\n$D/hipb-autotune.bundle\n$D/hl\n$D/inkling\n$D/inkling/cap\n$D/inkwt\n$D/llama-vk\n$D/q20\n$D/q20/q20ret.sh\n$D/q20wt\n$D/state/hlqg.go\n$D/wt\n/home/dan/clone-of-d/pancake-box/leads-test/plain-v0223\n/home/dan/clone-of-d/pancake-box/leads-test/results/ctest-hip-register.log\n/home/dan/clone-of-d/pancake-box/leads-test/results/ctest-leads4.log\n/opt/rocm/core-10.0\nbuild-d24\nbuild-d24-102\nbuild-dm\nbuild-p24\nbuild-p24-102\nbuild-q20\nd24wt\nenv-hl102d.sh\nenv-mrg102.sh\nenv-p24.sh\np24wt\nq20wt\n",
+    "src_server_keys.txt": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/knob_trial.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/logit_bias.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/request_mode.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/request_policy.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/server.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/server_parts/http_api.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_domain_classify.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_grammar.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_hy4_serve_e2e.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_inkling_slot_routing.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_intel_serve_sampling_keys.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_ling32_dialect.py\n/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/serve/test_model_card_sampling.py\n",
+    "trn_trn_make.sh": "$D/build-p24\n$D/build-p24/CMakeCache.txt\n$D/build-trn\n$D/build-trn.\n$D/build-trn/strata.\n$D/build4.sh\n$D/results\n$D/results/trnmake.txt\n$D/trn\n$D/trn/trn-thin.bundle\n$D/trnwt\n$D/wt\n$D/wt/.git\n/opt/rocm/core-10.0\nbuild-d24\nbuild-dm\nbuild-p24\nbuild-q20\nbuild-trn\nd24wt\ndmwt\np24wt\nq20wt\ntrnmake.rc\ntrnwt\n",
+    "trn_trn_queue.py": "build-trn\ntrnmake.rc\n",
+    "trn_trn_run.sh": "$D/build-trn/strata\n$D/gates-iq3s/repo-history.json\n$D/p24wt/bench/quality/set-v2.json\n$D/p24wt/bench/tasks/default.json\n$D/pf\n$D/results\n$D/results/trn\n$D/trnwt\n$D/trnwt.\n/home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh\nbuild-trn\nenv-p24.sh\np24wt\ntrnmake.rc\ntrnwt\n",
+    "wbg_wbg_common.sh": "$D/build-q20/strata\n$D/results\n$D/wbg\nbuild-q20\nenv-p24.sh\np24wt\n",
+    "wbg_wbg_qg.sh": "$D/build-q20\n$D/p24wt\n$D/results/wbg-\n/home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh\nbuild-q20\nenv-p24.sh\np24wt\n",
+    "wbg_wbg_spec.py": "build-q20\n",
+    "wbg_wbg_summary.py": "build-q20\n",
+    "wbg_wbg_tg.sh": "$D/gates-iq3s/repo-history.json\n$D/results/wbg-\n/home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh\nbuild-q20\nenv-p24.sh\n"
+   },
+   "token": true
+  },
+  "nb102x": {
+   "bytes": 16466,
+   "n": 1,
+   "texts": {
+    "rd_run.sh": "$D/bin\n$D/bin/ink-\n$D/bin/ink-TAG.bin\n$D/build-\n$D/env-\n$D/nb102\n$D/rd\n$D/results\n$D/results/nb\n$D/results/rd-old\nenv-TAG.sh\n"
+   },
+   "token": false
+  },
+  "pf27": {
+   "bytes": 146858,
+   "n": 14,
+   "texts": {
+    "pf27_cmp.sh": "$D/build-pf27-102/strata\n$D/env-pf27-102.sh\n$D/gates-iq3s/repo-history.json\n$D/hl/ft\n$D/hl/ft/refcache.py\n$D/nb102x/rd_run.sh\n$D/pf27\n$D/pf27/pf27_cmp.sh\n$D/q36kv\n$D/q36kv/q36kv_gate.py\n$D/results\nenv-pf27-102.sh\n",
+    "pf27_gate.sh": "$D/build-pf27-102/strata\n$D/env-pf27-102.sh\n$D/gates-iq3s/repo-history.json\n$D/nb102x/rd_run.sh\n$D/pf27\n$D/pf27/pf27_gate.sh\n$D/pf27wt/bench/corpus/src\n$D/pf27wt/terminal/tools\n$D/q36kv\n$D/q36kv/q36kv_gate.py\n$D/results\nenv-pf27-102.sh\n",
+    "pf27_run.sh": "$D/build-pf27-102/strata\n$D/env-pf27-102.sh\n$D/mrgwt/bench/results/2026-12-02-arch/screenp.sh\n$D/results\nenv-dev27-102.sh\nenv-pf27-102.sh\n",
+    "specs/1913-pf27-ornith-confirm-32k.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n",
+    "specs/1914-pf27-ornith-confirm-64k.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\nbuild-q36pf\n",
+    "specs/1915-pf27-q36-fa-confirm.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\nbuild-d24\n",
+    "specs/1916-pf27-cmp-ornith.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n",
+    "specs/1916-pf27-cmp-ornith.json.bak-regex1207": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n",
+    "specs/1917-pf27-cmp-q36.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n",
+    "specs/1917-pf27-cmp-q36.json.bak-regex1207": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n"
+   },
+   "token": true
+  },
+  "pf27cmp": {
+   "bytes": 101048,
+   "n": 8,
+   "texts": {
+    "ft/bs_store.py": "$D/results/baselines\n$D/state\n/opt/rocm/core-10.0\n",
+    "ft/refcache.py": "/home/dan/clone-of-d/pancake-box/leads-test/refcache\n",
+    "pf27_cmp.sh": "$D/build-pf27-102/strata\n$D/env-pf27-102.sh\n$D/gates-iq3s/repo-history.json\n$D/nb102x/rd_run.sh\n$D/pf27cmp\n$D/pf27cmp/pf27_cmp.sh\n$D/q36kv\n$D/q36kv/q36kv_gate.py\n$D/results\nenv-pf27-102.sh\n",
+    "specs/1916-pf27-cmp-ornith.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n",
+    "specs/1917-pf27-cmp-q36.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata\n"
+   },
+   "token": true
+  },
+  "q20build": {
+   "bytes": 81460,
+   "n": 17,
+   "texts": {
+    "1302-q20-kernels.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\nbuild-q20\n",
+    "1303-q20r2-ecap.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\nbuild-q20\n",
+    "q20_gguf_venv.sh": "$D/d24wt\n$D/mrgwt\n$D/p24wt\n$D/q20wt\n$D/results\n$D/tmp-gguf-venv\n$D/wt\nd24wt\np24wt\nq20wt\n",
+    "q20r2_compat2.py": "$D/tmp-gguf-venv\n$D/tmp-gguf-venv/bin/python\n",
+    "q20r2make.sh": "$D/build-p24\n$D/build-p24/CMakeCache.txt\n$D/build-q20\n$D/build-q20.\n$D/build-q20/strata.\n$D/build4.sh\n$D/q20build\n$D/q20build/q20-r2.bundle\n$D/q20wt\n$D/results\n$D/results/q20r2make.txt\n$D/wt\n$D/wt/.git\n/opt/rocm/core-10.0\nbuild-d24\nbuild-p24\nbuild-q20\nd24wt\np24wt\nq20r2make.rc\nq20wt\n",
+    "q20r2trace.sh": "$D/build-q20/strata\n$D/env-p24.sh\n$D/q20build/1303-q20r2-ecap.json\n$D/q20build/q20r2_conv_trace.py\n$D/q20build/q20r2_trace_cfg.py\n$D/q20build/trace\n$D/q20build/trace/q20.stwt\n$D/q20r2\n$D/q20r2/pancake-q20-trace.json\n$D/q20wt\n$D/results\n$D/state-q20/ret.ok\nbuild-p24\nbuild-q20\nenv-p24.sh\nq20r2make.rc\nq20wt\n",
+    "queue_q20build.py": "$D/q20build\n",
+    "stage_lines_q20build.txt": "$D/build-q20\n$D/build-q20/strata\n$D/env-p24.sh\n$D/mrgwt/bench/results/2026-12-02-arch/screenp.sh\n$D/p24wt/bench/specs\n$D/q20build\n$D/q20build/1302-q20-kernels.json\n$D/q20build/1303-q20r2-ecap.json\n$D/q20build/compat2.out\n$D/q20build/q20_gguf_venv.sh\n$D/q20build/q20r2_compat2.py\n$D/q20build/q20r2make.sh\n$D/q20build/q20r2trace.sh\n$D/results/q20gguf-tools.txt\n$D/results/q20r2make.rc\n$D/state-q20/ret.ok\n$D/tmp-gguf-venv/bin/python\nbuild-p24\nbuild-q20\nenv-p24.sh\np24wt\nq20r2make.rc\n",
+    "trace/cfg.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/strata-iq2_xs.log\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt\n/opt/rocm/core-10.0\nbuild-q20\nq20wt\n",
+    "trace/q20.engine.log": "/home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.stwt\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\nq20wt\n"
+   },
+   "token": true
+  },
+  "q20build/trace": {
+   "bytes": 23837,
+   "n": 5,
+   "texts": {
+    "cfg.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/strata-iq2_xs.log\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt\n/opt/rocm/core-10.0\nbuild-q20\nq20wt\n",
+    "q20.engine.log": "/home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.stwt\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\nq20wt\n"
+   },
+   "token": true
+  },
+  "q20r2": {
+   "bytes": 16057,
+   "n": 7,
+   "texts": {
+    "1303-q20r2-ecap.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "q20r2_compat_insert.sh": "$D/q20r2/q20r2_compat.py\n$D/stages.txt\n$D/stages.txt.bak-q20r2compat\n",
+    "q20r2_trace.sh": "$D/env-p24.sh\n$D/p24wt\n$D/q20r2/pancake-q20-trace.json\n$D/q20r2/trace\n$D/q20r2/trace/q20.stwt\n$D/state-q20/ret.ok\nenv-p24.sh\np24wt\n",
+    "stage_lines_q20r2.txt": "$D/env-p24.sh\n$D/mrgwt/bench/results/2026-12-02-arch/screenp.sh\n$D/p24wt/bench/specs\n$D/q20r2\n$D/q20r2/1303-q20r2-ecap.json\n$D/q20r2/compat.out\n$D/q20r2/q20r2_compat.py\n$D/q20r2/q20r2_trace.sh\n$D/state-q20/ret.ok\nbuild-p24\nenv-p24.sh\np24wt\n"
+   },
+   "token": true
+  },
+  "q36kv": {
+   "bytes": 44246,
+   "n": 11,
+   "texts": {
+    "kv_gate.sh": "$D/env-p24.sh\n$D/p24wt\n$D/p24wt/bench/corpus/src\n$D/p24wt/terminal/tools\nenv-p24.sh\np24wt\n",
+    "kv_gate_lean.sh": "$D/env-p24.sh\n$D/p24wt\n$D/p24wt/bench/corpus/src\n$D/p24wt/terminal/tools\nenv-p24.sh\np24wt\n",
+    "kv_speed.sh": "$D/env-p24.sh\n$D/p24wt\n$D/p24wt/bench/specs\nenv-p24.sh\np24wt\n",
+    "q36kv_common.sh": "$D/build-p24/strata\n$D/q36kv\n$D/results\n/home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_common.sh\nbuild-p24\n",
+    "specs/1470-q36kv-screen-q4.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1471-q36kv-conf-q4.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1472-q36kv-conf-q6.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1473-q36kv-conf-orn-l32.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\nbuild-q36pf\n",
+    "specs/1473-q36kv-conf-orn.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n"
+   },
+   "token": true
+  },
+  "state-q20": {
+   "bytes": 94,
+   "n": 3,
+   "texts": {},
+   "token": false
+  },
+  "state-tfa": {
+   "bytes": 28,
+   "n": 5,
+   "texts": {},
+   "token": false
+  },
+  "tfa": {
+   "bytes": 120607,
+   "n": 28,
+   "texts": {
+    "qwen36-ud-q4_k_xl-q36-box.json": "/opt/rocm/core-10.0\n",
+    "specs/1450-tfa-a1-q20-arena-exact.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1451-tfa-b1-iq2xs-ecap-vs-wbudget.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\nbuild-q20\n",
+    "specs/1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\nbuild-q20\n",
+    "specs/1453-tfa-d1-q20-hipblaslt-selection.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata\n/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/cache-notab\n/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/none/gfx1100-hipblaslt-100500.txt\n/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt\nd24wt\nenv-hl102d.sh\n",
+    "specs/1454-tfa-l1-chunk-gdn-iq2xs.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1455-tfa-l2-chunk-gdn-q20.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1456-tfa-c1-iq2xs-resident-costguard.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1460-tfa-q36-base-q4kxl.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1461-tfa-q36-base-q6kxl.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1462-tfa-ornith-base-q4km.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "specs/1463-tfa-f1-q36-kv-width.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata\nbuild-p24\n",
+    "tfa_common.sh": "$D/results\n$D/state-tfa\n$D/tfa\n",
+    "tfa_d1_prep.sh": "$D/build-hb-at-102/strata\n$D/d24wt/bench/specs/1175-hl-t5-startup-autotune.json\n$D/tfa-at/cache-notab\n$D/tfa-at/cache-notab.old-\n$D/tfa-at/none\n$D/tfa-at/none/gfx1100-hipblaslt-100500.txt\n$D/tune102p/gfx1100-hipblaslt-100500.txt\nd24wt\n",
+    "tfa_gate.sh": "$D/build-q20/strata\n$D/env-p24.sh\n$D/gates-iq3s/repo-history.json\n$D/results\nbuild-q20\nenv-p24.sh\nq20r2make.rc\n",
+    "tfa_h1.sh": "$D/build-q20/strata\n$D/env-p24.sh\n$D/q20build\n$D/q20wt\n$D/tfa/trace-iq3/iq3.stwt\nbuild-q20\nenv-p24.sh\nq20r2make.rc\nq20wt\n",
+    "tfa_pre.sh": "$D/build-hb-at-102/strata\n$D/build-p24/strata\n$D/build-q20/strata\n$D/state-q20/ret.ok\nbuild-p24\nbuild-q20\n",
+    "tfa_q36prep.sh": "$D/build-p24/strata\n$D/p24wt/configs/pancake\nbuild-p24\np24wt\n",
+    "tfa_queue.py": "$D/tfa\nd24wt\nenv-hl102d.sh\nenv-p24.sh\np24wt\nq20r2make.rc\n",
+    "trace-iq3/cfg.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/strata-iq2_xs.log\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt\n/opt/rocm/core-10.0\nbuild-q20\nq20wt\n",
+    "trace-iq3/iq3.engine.log": "/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\n/home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.stwt\nq20wt\n"
+   },
+   "token": true
+  },
+  "tfa-at": {
+   "bytes": 3473,
+   "n": 1,
+   "texts": {},
+   "token": false
+  },
+  "tfa-at/cache-notab": {
+   "bytes": 3473,
+   "n": 1,
+   "texts": {},
+   "token": false
+  },
+  "tfa-at/none": {
+   "bytes": 0,
+   "n": 0,
+   "texts": {},
+   "token": false
+  },
+  "tfa/trace-iq3": {
+   "bytes": 27148,
+   "n": 5,
+   "texts": {
+    "cfg.json": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/strata-iq2_xs.log\n/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt\n/opt/rocm/core-10.0\nbuild-q20\nq20wt\n",
+    "iq3.engine.log": "/home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin\n/home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.stwt\nq20wt\n"
+   },
+   "token": true
+  },
+  "tmp-gguf-venv": {
+   "bytes": 5629435,
+   "n": 479,
+   "texts": {
+    "bin/activate": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n",
+    "bin/activate.csh": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n",
+    "bin/activate.fish": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n",
+    "bin/gguf-convert-endian": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "bin/gguf-dump": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "bin/gguf-editor-gui": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "bin/gguf-new-metadata": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "bin/gguf-set-metadata": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "bin/pip": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python3\n",
+    "bin/pip3": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python3\n",
+    "bin/pip3.14": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python3\n",
+    "pyvenv.cfg": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n"
+   },
+   "token": false
+  },
+  "tmp-gguf-venv/bin": {
+   "bytes": 16691,
+   "n": 16,
+   "texts": {
+    "activate": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n",
+    "activate.csh": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n",
+    "activate.fish": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv\n",
+    "gguf-convert-endian": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "gguf-dump": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "gguf-editor-gui": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "gguf-new-metadata": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "gguf-set-metadata": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python\n",
+    "pip": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python3\n",
+    "pip3": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python3\n",
+    "pip3.14": "/home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin/python3\n"
+   },
+   "token": false
+  },
+  "tune102p": {
+   "bytes": 53488,
+   "n": 6,
+   "texts": {},
+   "token": false
+  }
+ },
+ "envs": {
+  "pf27-102": "# nb_env.sh generated 2026-12-06 03:14:23 for build-pf27-102 from env-hl102d.sh (text substitution only; nb102 variant)\n# env-hl102.sh: 10.2 libs + build-pf27-102 (made by hl_fix102.sh)\n# Made by text substitution: build-mrg->build-p24, mrgwt->p24wt (= env-p24.sh), then core-10.0->core-10.2 and build-p24->build-pf27-102.  On the box it can be regenerated from env-p24.sh with:\n#   sed -e 's#core-10[.]0#core-10.2#g' -e 's#build-p24#build-pf27-102#g' $D/env-p24.sh > $D/env-p24-102.sh   (env-p24.sh has no other 10.0 / build-p24 text)\n# Install: $D/env-p24-102.sh (beside env-p24.sh, which is NOT touched).  Source it only for jobs that must run on 10.2 as a whole (ctest of build-pf27-102, tune_hipblaslt).\n# The mixed 10.0 / 10.2 screens (specs 1110, 1111) are sourced from env-p24.sh: their 10.2 arms get STRATA_ROCM_ROOT / ROCM_PATH from the arm env (tools/pancake/abtest.py; the port's abtest.py needs the patch abtest-rocm-root-p24.patch first).\n# sourced by every stage\nexport PATH=/opt/rocm/core-10.2/bin:$PATH LD_LIBRARY_PATH=/opt/rocm/core-10.2/lib ROCM_PATH=/opt/rocm/core-10.2 HIP_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1\nexport STRATA_ROCM_ROOT=/opt/rocm/core-10.2 INK_ROCM=/opt/rocm/core-10.2   # nb102: the harness (STRATA_ROCM_ROOT) and the Inkling scripts (INK_ROCM) must not fall back to core-10.0\ncase \"$LD_LIBRARY_PATH\" in /opt/rocm/core-10.2/lib*) ;; *) echo \"ERROR: env-pf27-102.sh without core-10.2 on LD_LIBRARY_PATH\"; exit 1;; esac"
+ },
+ "expect": {
+  "new": {
+   "copied": [
+    "gates-iq3s",
+    "pf27cmp",
+    "q20build",
+    "q20build/trace",
+    "q20r2",
+    "q36kv",
+    "tfa",
+    "tfa/trace-iq3"
+   ],
+   "kept": [
+    "nb102x",
+    "state-q20",
+    "state-tfa",
+    "tfa-at",
+    "tfa-at/cache-notab",
+    "tfa-at/none",
+    "tmp-gguf-venv",
+    "tmp-gguf-venv/bin",
+    "tune102p"
+   ],
+   "refused": []
+  },
+  "old": {
+   "copied": [
+    "gates-iq3s",
+    "hl/ft",
+    "hl/ftcp",
+    "pf27",
+    "q36kv"
+   ],
+   "kept": [
+    "nb102x"
+   ],
+   "refused": [
+    {
+     "bytes": 43669522,
+     "dir": "hl",
+     "n": 2054,
+     "via": "$D/hl/reorder_queue.py named by hl/ft/packplan.py"
+    }
+   ]
+  }
+ },
+ "kinds": {
+  "build4.sh": "file",
+  "gates-iq3s": "dir",
+  "gates-iq3s/qg_iq3s.sh": "file",
+  "gates-iq3s/repo-history.json": "file",
+  "gates-iq3s/tg_iq3s.sh": "file",
+  "hl/ft": "dir",
+  "hl/ft/refcache.py": "file",
+  "hl/ftcp": "dir",
+  "hl/reorder_queue.py": "file",
+  "nb102x/rd_run.sh": "file",
+  "pf27": "dir",
+  "pf27/pf27_cmp.sh": "file",
+  "pf27/pf27_gate.sh": "file",
+  "pf27cmp": "dir",
+  "pf27cmp/pf27_cmp.sh": "file",
+  "q20build": "dir",
+  "q20build/1302-q20-kernels.json": "file",
+  "q20build/1303-q20r2-ecap.json": "file",
+  "q20build/compat2.out": "file",
+  "q20build/q20-r2.bundle": "file",
+  "q20build/q20_gguf_venv.sh": "file",
+  "q20build/q20r2_compat2.py": "file",
+  "q20build/q20r2_conv_trace.py": "file",
+  "q20build/q20r2_trace_cfg.py": "file",
+  "q20build/q20r2make.sh": "file",
+  "q20build/q20r2trace.sh": "file",
+  "q20build/trace": "dir",
+  "q20build/trace/q20.stwt": "file",
+  "q20r2": "dir",
+  "q20r2/1303-q20r2-ecap.json": "file",
+  "q20r2/compat.out": "file",
+  "q20r2/q20r2_compat.py": "file",
+  "q20r2/q20r2_trace.sh": "file",
+  "q36kv": "dir",
+  "q36kv/q36kv_gate.py": "file",
+  "state-q20/ret.ok": "file",
+  "state-tfa": "dir",
+  "tfa": "dir",
+  "tfa-at": "dir",
+  "tfa-at/cache-notab": "dir",
+  "tfa-at/none": "dir",
+  "tfa/tfa_common.sh": "file",
+  "tfa/trace-iq3/iq3.stwt": "file",
+  "tmp-gguf-venv": "dir",
+  "tmp-gguf-venv/bin/python": "file",
+  "tune102p/gfx1100-hipblaslt-100500.txt": "file"
+ }
+}

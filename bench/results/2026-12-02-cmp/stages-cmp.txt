@@ -1,0 +1,18 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-cmp, NOT RUN)
+#
+# STOCK v0.2.23 AGAINST THE PANCAKE POSITIVES BUILD, 1 to 1, very short (owner 2026-12-02). Reading guide: README-cmp.txt in this folder.
+# Prerequisites on the box, in this order (nothing here touches poswt / build-pos / the box's other worktrees):
+#   1. $D/stock.bundle (made on the PC, README-cmp.txt step 1) copied to $D = /home/dan/clone-of-d/pancake-box/leads-test
+#   2. the box scripts of this folder copied to $D: stock_make.sh stock_tests.sh env-stock.sh cmp_report.py (LF files: tar xmf, or scp; never CRLF)
+#   3. the two specs copied into the POSITIVES worktree so env-pos.sh's `screen` finds them (abtest runs from poswt for both arms; the arms name their
+#      binaries by absolute path): bench/specs/1010-v0223-stock-vs-pancake-short.json and bench/specs/1011-v0223-stock-vs-pancake-exact-short.json
+#      -> $D/poswt/bench/specs/   (tar xmf so the mtimes are fresh; they are untracked there)
+# Order: stockmake (build, about 15-25 min), stocksmoke (seconds), cmp1 (about 12-15 min), cmp2 (optional exact-only companion, about 12-15 min).
+# `screen NAME SPEC` is used, not screen1: the spec lists its own arms (no arm is called base, so screen1's "base + plus arms" selection must not be assumed).
+# Result: $D/results/cmp1.jsonl + cmp1.stdout + the folder cmp1/ (engine logs); then:  python3 $D/cmp_report.py $D/results/cmp1.jsonl
+# Judge fast-regime rows only, drift between each arm and its -late repeat (cmp_report.py prints the verdict); MUDDY = run the stage again once.
+#
+stockmake|1|sh /home/dan/clone-of-d/pancake-box/leads-test/stock_make.sh > /home/dan/clone-of-d/pancake-box/leads-test/results/stockmake.stdout 2>&1
+stocksmoke|1|sh /home/dan/clone-of-d/pancake-box/leads-test/stock_tests.sh > /home/dan/clone-of-d/pancake-box/leads-test/results/stocksmoke.stdout 2>&1
+cmp1|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-pos.sh && screen cmp1 1010-v0223-stock-vs-pancake-short
+cmp2|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-pos.sh && screen cmp2 1011-v0223-stock-vs-pancake-exact-short

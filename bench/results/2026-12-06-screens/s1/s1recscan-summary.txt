@@ -1,0 +1,49 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    111.3 sd   35.7  values 86.1, 136.6
+  edit        plus-verify-shared-scan  decode n=2 mean    113.0 sd   41.7  values 83.5, 142.5
+  edit        base-m1                  decode n=2 mean    110.7 sd   38.8  values 83.2, 138.1
+  edit        plus-verify-shared-scan-r decode n=2 mean    110.7 sd   39.2  values 82.9, 138.4
+  edit        base-late                decode n=2 mean    111.3 sd   38.4  values 84.2, 138.5
+  longdec32k  base                     decode n=1 mean     65.4 sd    nan  values 65.4
+  longdec32k  plus-verify-shared-scan  decode n=1 mean     67.2 sd    nan  values 67.2
+  longdec32k  base-m1                  decode n=1 mean     65.9 sd    nan  values 65.9
+  longdec32k  plus-verify-shared-scan-r decode n=1 mean     67.8 sd    nan  values 67.8
+  longdec32k  base-late                decode n=1 mean     55.4 sd    nan  values 55.4
+
+== arm vs MEAN of the control arms ['base', 'base-m1', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 111.3, base-m1 110.7, base-late 111.3  -> base 111.1, control spread 0.6%
+  edit        plus-verify-shared-scan  vs controls   +1.7%  (vs base alone +1.5%, n=2)  -> FLAT
+  edit        plus-verify-shared-scan-r vs controls   -0.4%  (vs base alone -0.6%, n=2)  -> FLAT
+  edit        PAIR plus-verify-shared-scan-r vs plus-verify-shared-scan -2.1%  (consistent)
+  longdec32k  controls base 65.4, base-m1 65.9, base-late 55.4  -> base 62.2, control spread 16.9%  ORDER EFFECT (> 5%)
+  longdec32k  plus-verify-shared-scan  vs controls   +8.0%  (vs base alone +2.8%, n=1)  -> FLAT
+  longdec32k  plus-verify-shared-scan-r vs controls   +8.9%  (vs base alone +3.7%, n=1)  -> FLAT
+  longdec32k  PAIR plus-verify-shared-scan-r vs plus-verify-shared-scan +0.9%  (consistent)
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2352 load 1.01 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 2323 load 0.97 slow=False discarded=False
+  plus-verify-shared-scan  rep 0 attempt 0: prefill 2372 load 0.97 slow=False discarded=False
+  base-m1                  rep 0 attempt 0: prefill 2278 load 0.98 slow=False discarded=False
+  plus-verify-shared-scan-r rep 0 attempt 0: prefill 2378 load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 2395 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 2392 load 0.97 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-m1-r0-a0.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  plus-verify-shared-scan-r-r0-a0.engine.log: PROOF OK
+  plus-verify-shared-scan-r0-a0.engine.log: PROOF OK
+  NOTE plus-verify-shared-scan: no engine proof line exists for this switch; guard = the env name is in the binary and in the arm; the control spread (base vs base-m1 vs base-late) is the null
+  NOTE plus-verify-shared-scan-r: same
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-verify-shared-scan  text IDENTICAL to base
+  edit        base-m1                  text IDENTICAL to base
+  edit        plus-verify-shared-scan-r text IDENTICAL to base
+  edit        base-late                text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+
+S1 ORDER EFFECT: the control arms differ by more than 5% on a case: judge nothing from that case without the control spread
+S1 proof=ok order=AFFECTED

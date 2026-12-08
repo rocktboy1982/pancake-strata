@@ -1,0 +1,4 @@
+pf_verdict: pack kn-iq2xs mode screen1 base ref cut 0.20% mult 2; floors: edit none  long64k none  short none
+VERDICT rq UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit+6.2% long64k+0.1% short+6.2%
+VERDICT rq-unr4 UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit-40.8% long64k-25.3% short-15.0%
+VERDICT rq-unr8 UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit-6.2% long64k-3.4% short-8.4%

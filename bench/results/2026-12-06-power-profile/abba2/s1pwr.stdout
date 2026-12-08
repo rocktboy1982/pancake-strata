@@ -1,0 +1,10 @@
+== ABBA of the GPU power profile (A = level high profile index 0 as found; B = manual + COMPUTE)
+  edit         A 160.9 (A1 160.8, A2 161.1) B 163.3 (B1 161.6, B2 165.0)  B vs A +1.5%  spreads A1/A2 0.2% B1/B2 2.1%
+  edit         cold prompt tok/s A 485 B 493 (+1.7%)
+  longdec32k   A 66.8 (A1 69.7, A2 63.9) B 68.5 (B1 69.1, B2 67.9)  B vs A +2.5%  spreads A1/A2 8.3% B1/B2 1.7%  ORDER EFFECT
+  longdec32k   cold prompt tok/s A 2117 B 2054 (-3.0%)
+  short        A 103.8 (A1 103.2, A2 104.3) B 104.8 (B1 104.2, B2 105.3)  B vs A +0.9%  spreads A1/A2 1.1% B1/B2 1.1%
+  short        cold prompt tok/s A 56 B 58 (+2.8%)
+VERDICT (proposed): NEGATIVE  (prefill loss)
+clock summaries: s1pwrA1-clock-summary.txt, s1pwrA2-clock-summary.txt, s1pwrB1-clock-summary.txt, s1pwrB2-clock-summary.txt
+S1_DONE label=s1pwr rc=0 restored=yes

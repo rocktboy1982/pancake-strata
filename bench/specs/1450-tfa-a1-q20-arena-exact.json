@@ -1,0 +1,168 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "note": "TRANSFER T-A on Q2_0 (prep, NOT RUN): exact arena + overlap recipe of the IQ3_S profile, tested on the third Qwen3.8 quant. Build: build-p24 (positives). Arms: stock (no env), exact stack (spec 1300 q20-exact), +ADAPT_OVERLAP=1, +RAM_KEEP_GIB=2 (the IQ3_S profile members). Q2_0 is arena by default, so the expected effect is small; the question is whether the exact stack's edit deficit vs stock (spec 1300) is an overlap/placement issue. Exact class: all arms are E1 (text may differ run to run, rule 6: judge by parity ctests, not text identity). Estimate ~25-30 min (spec 1300: 6 arms x 5 cases took 23 min, MEASURED 22:25-22:48 on 2026-12-03). NOT RUN.",
+ "proof": {
+  "q20-exact": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits"
+  ],
+  "q20-exact-overlap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "adaptive overlap \\(STRATA_ADAPT_OVERLAP=0 turns it off\\)"
+  ],
+  "q20-exact-keep2-overlap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "adaptive overlap \\(STRATA_ADAPT_OVERLAP=0 turns it off\\)"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result",
+  "'resident RAM mode' in the engine log of an arm that is meant to be arena (the arena did not engage): INERT",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under the case limit on the controls)",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "q20-exact-keep2-overlap with an OOM kill of the engine: stop that arm, do not repeat without the owner (arena 31.6 GiB + RAM_KEEP 2 on a 60 GB box is far inside the limit: an OOM means the box state changed)",
+  "q20-stock differs from the q20-stock row of spec 1300 by more than 8% on short or edit: box state changed, judge nothing against 1300 numbers"
+ ],
+ "predict": [
+  {
+   "arm": "q20-exact-overlap",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 12.0,
+   "why": "DERIVED, not measured: the Q2_0 pack (31.64 GiB arena) is already in the arena regime like IQ2_XS, where the adaptive overlap added +1..3% (ledger T-1776.. 'ECAP adaptive overlap'); the +60..130% of IQ3_S came from leaving the resident regime, which Q2_0 never was"
+  },
+  {
+   "arm": "q20-exact-overlap",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 20.0,
+   "why": "MEASURED single start in q20flags (in progress 2026-12-03): q20-overlap 64K decode 112.9 and 100K 119.5 vs q20-stack 97.0 / 103.6 (+16% / +15%); one start each: a lead, not a result"
+  },
+  {
+   "arm": "q20-exact",
+   "case": "edit",
+   "lo": -25.0,
+   "hi": 5.0,
+   "why": "MEASURED in spec 1300: q20-exact edit was 114.6/122.0 against stock 136.9/158.3 (-17..-23%); this arm tests whether the overlap repairs it"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-exact-overlap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "q20-exact-keep2-overlap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

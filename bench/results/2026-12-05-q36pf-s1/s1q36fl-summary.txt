@@ -1,0 +1,57 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       base                     decode n=2 mean    129.6 sd    2.1  values 128.1, 131.1
+  short       fa                       decode n=2 mean    126.9 sd    4.7  values 130.2, 123.6
+  short       dense-mmq                decode n=2 mean    130.5 sd    2.4  values 128.8, 132.2
+  short       base-late                decode n=2 mean    129.9 sd    2.2  values 128.4, 131.5
+  long64k     base                     prompt n=1 mean    759.6 sd    nan  values 759.6
+  long64k     fa                       prompt n=1 mean   1186.1 sd    nan  values 1186.1
+  long64k     dense-mmq                prompt n=1 mean    758.0 sd    nan  values 758.0
+  long64k     base-late                prompt n=1 mean    759.5 sd    nan  values 759.5
+  longdec32k  base                     decode n=1 mean     47.4 sd    nan  values 47.4
+  longdec32k  fa                       decode n=1 mean     46.6 sd    nan  values 46.6
+  longdec32k  dense-mmq                decode n=1 mean     45.7 sd    nan  values 45.7
+  longdec32k  base-late                decode n=1 mean     45.6 sd    nan  values 45.6
+
+== arm vs MEAN of the control arms ['base', 'base-late'] (percent); control spread = max-min of the control means
+  short       controls base 129.6, base-late 129.9  -> base 129.8, control spread 0.3%
+  short       fa                       vs controls   -2.2%  (vs base alone -2.1%, n=2)  -> NEGATIVE
+  short       dense-mmq                vs controls   +0.6%  (vs base alone +0.7%, n=2)  -> FLAT
+  long64k     controls base 759.6, base-late 759.5  -> base 759.5, control spread 0.0%
+  long64k     fa                       vs controls  +56.2%  (vs base alone +56.1%, n=1)  -> POSITIVE
+  long64k     dense-mmq                vs controls   -0.2%  (vs base alone -0.2%, n=1)  -> FLAT
+  longdec32k  controls base 47.4, base-late 45.6  -> base 46.5, control spread 3.9%
+  longdec32k  fa                       vs controls   +0.2%  (vs base alone -1.7%, n=1)  -> FLAT
+  longdec32k  dense-mmq                vs controls   -1.7%  (vs base alone -3.6%, n=1)  -> FLAT
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 761 load None slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 760 load None slow=False discarded=False
+  fa                       rep 0 attempt 0: prefill 1186 load None slow=False discarded=False
+  dense-mmq                rep 0 attempt 0: prefill 758 load None slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 759 load None slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 760 load None slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF FAIL: missing /strata-q36: tier/
+  base-late-r0-a1.engine.log: PROOF FAIL: missing /strata-q36: tier/
+  base-r0-a0.engine.log: PROOF FAIL: missing /strata-q36: tier/
+  dense-mmq-r0-a0.engine.log: PROOF FAIL: missing /strata-q36: tier/; missing /prefill gemm: dense MMQ on \(STRATA_DENSE_MMQ=1\)/
+  fa-r0-a0.engine.log: PROOF FAIL: missing /strata-q36: tier/
+
+== extracted engine-log values per arm (last of each log; max for counters)
+  experts_resident           base                     [74.0]
+  experts_resident           fa                       [74.0]
+  experts_resident           dense-mmq                [74.0]
+  experts_resident           base-late                [74.0, 74.0]
+  ctx                        base                     [131072.0]
+  ctx                        fa                       [131072.0]
+  ctx                        dense-mmq                [131072.0]
+  ctx                        base-late                [131072.0, 131072.0]
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  short       fa                       text DIFFERENT to base
+  short       dense-mmq                text IDENTICAL to base
+  short       base-late                text IDENTICAL to base
+
+S1 PROOF PROBLEM in 5 item(s): ['base-late-r0-a0.engine.log', 'base-late-r0-a1.engine.log', 'base-r0-a0.engine.log', 'dense-mmq-r0-a0.engine.log', 'fa-r0-a0.engine.log']: those arms are INERT / unproven / missing, NOT results
+S1 proof=PROBLEM order=ok

@@ -1,0 +1,65 @@
+{
+ "base": "configs/pancake/qwen4-ud-iq4_xs-q4l-box.json",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long32k"
+ ],
+ "note": "Q4H PLE RESIDENCY AND THE 31K READ (PC-written 2026-12-06, NOT RUN, NOT queued). Hypothesis (UNVERIFIED, from T-2153 raw rows): the same 31,421-token prompt reads at 2,124-2,147 tok/s in clean starts but at 3,831-4,085 tok/s in the reads redone after a non-finite event, which dropped the conversation cache (the 11.7 GiB auto-sized cache) and left the unlocked PLE table (memlock was 8 MiB) in the page cache; so the PLE rows of a long prompt may be paged in from the HDD where the table lives. Arms: dflt = the engine policy (--ple-io ram: mlock; the memlock limit is unlimited since 2026-12-05); mmapwarm = --ple-io mmap + STRATA_PLE_WARM=1 (a sequential background read of the mapped, unlocked table; coded, never measured as a cold-start effect: T-750 / T-923 INCONCLUSIVE, specs 151, 996, 1090 never run). Cases short, edit, long32k (a cold 31K read after the edit case has filled the conversation cache), PLE timing in the engine log (STRATA_PREFILL_TIMING=1, stock). Prediction: if the hypothesis holds the locked arm reads 31K at >= 3,500 tok/s and the clean-start rate of T-2153 (2.1K) is the unlocked state; if both arms read ~2.1K the anomaly is not PLE. DEDUPE: stage q4dple (queued) runs dflt / mmap / ram on short, edit, long3k (decode-weighted); this spec adds the 31K read and the WARM arm and is DEFERRED until q4dple's PLE state lines are read (if dflt is not locked or lock was given back, this spec is void). It is the D6 item of the Qwen4 deep-dive (cold vs repeated read), held by the one-follow-up rule: owner decides. EXACTNESS: E0 (same bytes, only where the rows come from). Kill: both arms within 5% of each other on long32k.",
+ "proof": {
+  "dflt": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "mmapwarm": [
+   "strata serve: prompt [0-9]+ tokens",
+   "STRATA_PLE_WARM: reading [0-9.]+ GiB of the PLE shard in the background"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement (the arm is UNSTABLE); report the counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "the engine log must show the build-q4x-102 binary of branch port/v0227-qwen4 (stage q4xmk USABLE line) and ROCm 10.2 libraries; a stock v0.2.27 binary makes every arm VOID (the new switches are not in it)",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "predict": [
+  {
+   "arm": "dflt",
+   "case": "long32k",
+   "lo": 3500.0,
+   "hi": 4500.0,
+   "why": "HYPOTHESIS from the redone-read rows of T-2153 (3.8-4.1K tok/s); not measured on a locked table; unit tok/s of the prompt read, not a ratio"
+  }
+ ],
+ "arms": {
+  "dflt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "env": {
+    "STRATA_PREFILL_TIMING": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "mmapwarm": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4x-102/strata",
+   "env": {
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_PLE_WARM": "1"
+   },
+   "args": {
+    "--mtp-max-t": "3",
+    "--ple-io": "mmap"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ }
+}

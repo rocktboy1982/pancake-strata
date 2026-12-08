@@ -1,0 +1,220 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "DUAL-MODE POLICY ON A MIXED TRACE (spec 1400, written by branch dm-policy, NOT RUN). Build: build-dm (stage dmmake) = origin/dev 48e50a926 + the per-request ECAP key (STRATA_REQUEST_ECAP) + serve/request_policy.py. Harness: tools/pancake/replay_turns.py --synthetic dualwc, run from the dm worktree $D/dmwt (its terminal/serve has the policy; p24wt's does not), the built-in mixed plan: warm-up, cold edit + 5 warm edits, short chat cold/warm, cold 3K + follow-up, cold 32K + follow-up (256 tokens per turn, greedy, thinking off). Arms: fix-exact = exact stack (stock tokens, no ECAP); fix-ecap = the daily stack's start-up ECAP lowered gate (cap 0, MIN_ROWS 5) for EVERY request; pol-default = exact stack + STRATA_REQUEST_ECAP=1 + STRATA_REQUEST_POLICY=1: class table tool=exact long=exact edit=fast chat=exact, the class decided per request by the server (serve/request_policy.py); pol-nockpt = the same with ckpt=0 on fast requests (open risk: lossy K/V in the conversation cache); fix-exact-late repeats fix-exact (drift). WHAT DECIDES: per turn class (replay rows, key `case`): policy edit turns should equal fix-ecap (the policy reproduces the ECAP speed where it is allowed) and policy short / long turns should equal fix-exact (they are held exact): a class gap under 5% is inside the drift (fix-exact vs fix-exact-late), not a verdict. The policy cannot beat fix-ecap on SPEED (ECAP is faster in every class measured, T-2007); its claim is Pareto: speed near fix-ecap on edit turns with exact tokens on the other classes (tool calls are not in this plan: stage dmtg covers them). The per-turn class the server chose is in the engine log (`per-request ecap=0` = fast, `=-1` = exact): the stage summary counts them per arm. A class mislabel (the heuristic prompt_kind may call the 'hash map in Python' chat an edit) is part of the result, not a bug to hide. Lossy (ECAP): text may differ between arms; not a verdict (flag protocol); quality evidence = stage dmqg / dmtg. ESTIMATE (NOT measured) 6 starts x 8-14 min = 50-85 min.",
+ "replay": {
+  "synthetic": "dualwc",
+  "reps": 1,
+  "arms": [
+   "warmup",
+   "fix-exact",
+   "fix-ecap",
+   "pol-default",
+   "pol-nockpt",
+   "fix-exact-late"
+  ],
+  "proof": {
+   "fix-exact": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+   ],
+   "fix-ecap": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+   ],
+   "pol-default": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_REQUEST_ECAP=1 \\(LOSSY per request",
+    "strata serve: per-request ecap=0 \\(-1 off\\) -> windows capped at 0",
+    "strata serve: per-request ecap=-1 \\(-1 off\\)"
+   ],
+   "pol-nockpt": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+    "STRATA_REQUEST_ECAP=1 \\(LOSSY per request",
+    "strata serve: per-request ecap=0 \\(-1 off\\) -> windows capped at 0",
+    "strata serve: per-request ecap=-1 \\(-1 off\\)"
+   ],
+   "fix-exact-late": [
+    "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+    "STRATA_PROMPT_TAIL: \\d+-token prompt",
+    "STRATA_ADAPT_KMISS=2,4: the tier admits",
+    "strata dflash2: STRATA_DF2_GEMM_NCOLS=1"
+   ]
+  },
+  "stop": [
+   "a policy arm whose engine log has no `per-request ecap=` line is INERT (the engine did not start with STRATA_REQUEST_ECAP=1 or the server did not send the key): not a result",
+   "pol-default with `per-request ecap=0` on EVERY turn or on none: the class rule is not discriminating, read the class counts first",
+   "fix-exact vs fix-exact-late differ by more than 5% on a class: drift, no verdict for that class",
+   "'resident RAM mode' / slow-regime start: redo that arm (retry, never average)"
+  ]
+ },
+ "stop": [
+  "a policy arm whose engine log has no `per-request ecap=` line is INERT: not a result",
+  "fix-exact vs fix-exact-late differ by more than 5% on a class: drift, no verdict for that class"
+ ],
+ "predict": [
+  {
+   "arm": "fix-ecap",
+   "case": "edit",
+   "lo": 20.0,
+   "hi": 130.0,
+   "why": "DERIVED from T-2007 (edit +92% cold / +40% warm vs the exact stack on IQ2_XS); warm-edit mean of the replay"
+  },
+  {
+   "arm": "pol-default",
+   "case": "edit",
+   "lo": 20.0,
+   "hi": 130.0,
+   "why": "DERIVED: the policy sends the same cap on edit turns, so it should match fix-ecap within the 5% drift"
+  },
+  {
+   "arm": "pol-default",
+   "case": "short",
+   "lo": -6.0,
+   "hi": 6.0,
+   "why": "DERIVED: chat turns are held exact, so ~0 against fix-exact"
+  },
+  {
+   "arm": "pol-default",
+   "case": "longdec32k",
+   "lo": -6.0,
+   "hi": 6.0,
+   "why": "DERIVED: the 32K turns are class long = exact, so ~0 against fix-exact"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1400-warmup.log"
+   }
+  },
+  "fix-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1400-fix-exact.log"
+   }
+  },
+  "fix-ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1400-fix-ecap.log"
+   }
+  },
+  "pol-default": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_REQUEST_ECAP": "1",
+    "STRATA_REQUEST_POLICY": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1400-pol-default.log"
+   }
+  },
+  "pol-nockpt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_REQUEST_ECAP": "1",
+    "STRATA_REQUEST_POLICY": "edit=fast,nockpt=1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1400-pol-nockpt.log"
+   }
+  },
+  "fix-exact-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/dm-logs/1400-fix-exact-late.log"
+   }
+  }
+ }
+}

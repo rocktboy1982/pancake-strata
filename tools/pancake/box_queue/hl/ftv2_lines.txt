@@ -1,0 +1,2 @@
+nbmemfix-ftv2|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+ftval2|5|RD_STAGE=ftval2 RD_LABEL=ftval1 sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/rd_run.sh build-dev27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/ftval/ftval_run.sh

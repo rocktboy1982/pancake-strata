@@ -1,0 +1,4 @@
+device 0 gfx1100, rowbytes 640, descriptor word3 0x31004000
+set 40.0 MiB:  flat ok 1207 GB/s  global ok 1211 GB/s  nt ok 652 GB/s  rawbuf ok 1222 GB/s  rawslc ok 1227 GB/s
+set 640.0 MiB:  flat ok 732 GB/s  global ok 732 GB/s  nt ok 753 GB/s  rawbuf ok 731 GB/s  rawslc ok 749 GB/s
+raw_buffer: PARITY PASS

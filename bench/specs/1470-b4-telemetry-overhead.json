@@ -1,0 +1,171 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "B4 built-in telemetry overhead A/B (PROPOSAL, NOT RUN, nothing queued): same build (a build of branch tx-b4-telemetry in a NEW dir build-b4), STRATA_TELEMETRY off vs on, IQ2_XS arena recipe of spec 1451 'ref'. Class E0 (observe only). Acceptance: decode tok/s of 'on' within the same-shape noise floor (3.7%, MEASURED) of 'off' on short/edit/longdec32k; 'on' proves 'strata telemetry: req=' lines and the switch line; hit / pcie of the telemetry line match the 'decode expert cache hit rate' line (tools/pancake/telemetry_parse.py crosscheck); cpu_exposed within 3 points of DECODE_TIMING (same run); 'on-trace' adds STRATA_WINDOW_TRACE + _TIMING (wtrace.py --union-hist / --cpu-critical on the file: A-K decision input). Estimate ~30 min for 5 arms (ESTIMATE from spec 1451: 7 arms ~35 min).",
+ "proof": {
+  "off": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online"
+  ],
+  "on": [
+   "strata telemetry: req=\\d+ tokens=\\d+ windows=\\d+",
+   "strata switch: STRATA_TELEMETRY acted"
+  ],
+  "on-trace": [
+   "strata telemetry: req=\\d+ tokens=\\d+ windows=\\d+",
+   "window records carry the host timing"
+  ],
+  "off-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result",
+  "'strata telemetry: no verify-window routing was recorded' in an 'on' arm = the verify-window path did not report: INERT for the union / critical numbers, report as a bug",
+  "'resident RAM mode' in the engine log of an arm that is meant to be arena: INERT",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a verdict next to an off / off-late drift above 5% is unconfirmed (ORDER EFFECT)",
+  "binary missing or built from a branch other than tx-b4-telemetry (engine log version line): void"
+ ],
+ "predict": [
+  {
+   "arm": "on",
+   "case": "edit",
+   "lo": -3.7,
+   "hi": 3.7,
+   "why": "ESTIMATE: one relaxed add per event and one pass over <= 160 ints per layer (~48 layers x ~100 windows/s); no sync, no launch; the noise floor of same-shape decode is 3.7% (MEASURED)"
+  },
+  {
+   "arm": "on",
+   "case": "longdec32k",
+   "lo": -3.7,
+   "hi": 3.7,
+   "why": "ESTIMATE, same reasoning"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-b4/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  },
+  "off": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-b4/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  },
+  "on": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-b4/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_TELEMETRY": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  },
+  "on-trace": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-b4/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_TELEMETRY": "1",
+    "STRATA_WINDOW_TRACE": "/home/dan/clone-of-d/pancake-box/leads-test/b4/trace-ontrace.stwt",
+    "STRATA_WINDOW_TRACE_TIMING": "1",
+    "STRATA_WINDOW_TRACE_MAX_MB": "256"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  },
+  "off-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-b4/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  }
+ }
+}

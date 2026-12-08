@@ -1,0 +1,53 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Native expert layouts of F14 (e3, UNTESTED, never run on a GPU: gpu_rewrite_parity_test 4 M rows bitwise on the host): plus-exp-mode-9 = STRATA_EXP_MODE=9 (per-FORMAT layout); plus-exp-mode-9-down = STRATA_EXP_MODE=9 + STRATA_EXP9_DOWN=42:10 (the Q2_0 down on 4 lanes, native_down_q2_sub4_kernel; spec 21 arm exp9-down4; it only acts if the daily experts' down type is 42 (Q2_0), else it equals plain exp-mode-9); plus-exp-mode-10 = STRATA_EXP_MODE=10 (the same sub4 down selected directly). Exact (bitwise by the host proof). Cases short, edit. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-exp-mode-9": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_EXP_MODE": "9"
+   }
+  },
+  "plus-exp-mode-9-down": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_EXP_MODE": "9",
+    "STRATA_EXP9_DOWN": "42:10"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-exp-mode-10": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_EXP_MODE": "10"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "PLE PAGE-CACHE TEST (RAM tiering report 2026-12-02; cheap test, no code). The PLE table is a separate gguf (--ple-gguf, shard 2 of the IQ2_XS model, 26.8 GiB / 28.8 GB IQ4_NL, 90-byte rows). The preset's default reader is --ple-io direct (O_DIRECT, STRATA_IO_THREADS=16 pread pool): the table never enters RAM or the file cache, so every PLE row is an SSD read (PLE is 25-50 percent of a prompt pass, T-1884; stalls of 10-27 s in 3 of 29 requests; R9700 box: PLE block direct 845 ms / mmap 451 / resident 132 ms, prompt +22.5 percent, LEADS.md). The page cache is the cheap middle tier; question: does it pay on this 64 GB box (MemAvailable min 16.5-19 GiB while the engine runs, so it cannot hold all 26.8 GiB beside a 33-40 GiB engine)? Arms: base (direct, default); ple-mmap (--ple-io mmap alone: the table is read through the page cache on demand, no warm); ple-mmap-warm (--ple-io mmap + STRATA_PLE_WARM=1: the engine warms the mapped unlocked table AT PLE OPEN, BEFORE the arena fill, so the arena growth evicts it, T-1755: expected to do little, it is the control for the next arm); ple-mmap-postready (--ple-io mmap + env PLE_POSTREADY_WARM=1, an env key nothing in the engine reads: the arm marker the watcher bench/results/2026-12-02-arch/ple_postready_warm.sh looks for in the arm's config; the watcher reads the PLE gguf with dd, nice 19 / ionice idle, AFTER the server answers, i.e. when the arena is already filled; the replay harness has no after-ready hook, so the stage runs the watcher in the background around the replay; WITHOUT the watcher this arm is identical to ple-mmap: check results/pleram-warm.txt for 'warm start' / 'warm end' lines, else the arm is INERT); base-late (drift control). Order base, ple-mmap, ple-mmap-warm, ple-mmap-postready, base-late; one run per arm, so a delta under the base / base-late drift is noise. Every arm: STRATA_PREFILL_TIMING=1 (host line 'PLE N ms' of 'strata prefill timing: host: ...', the PLE share of each prompt pass) and STRATA_REQ_TIMELINE=1 (one 'strata timeline: engine req=N' line per request; read with tools/pancake/req_timeline.py: prompt0_to_pdone per turn), exactly as spec 1042. Plan: the followups plan of spec 753 / 1042 (one conversation, a 9000-token first turn then follow-up reads of about 1536, 64, 512, 3000, 128, 1024, 256 tokens, 2 s apart, 32 new tokens; each follow-up reads new PLE rows). Metrics: per turn prompt0_to_pdone / ttft_s and the PLE ms; the residency of the table per arm from the fincore probe (bench/results/2026-12-02-arch/ple_fincore.sh, before / during / after); the replay's own min_avail_gib / peak_rss_gib per arm (a mmap arm that drives MemAvailable down toward 0 is the risk: the page cache is reclaimable, but the arena is pinned so the cache is what gets squeezed). Exact (same bytes in every arm; the PLE reader changes only where the rows come from). Disk side: run beside iostat_during.sh (spec 1042 does the same). Expectation: ple-mmap faster only if enough of the table stays cached between turns; MemAvailable min of 16.5-19 GiB against a 26.8 GiB table means the cache cannot hold all of it, and the first pass over cold rows reads the SSD as direct does; ple-mmap-postready is the arm with the best chance (warm AFTER the arena). Written by the PC session 2026-12-02 (branch dev-ple), NOT RUN; run by stage pleram of bench/results/2026-12-02-arch/stages-ple.txt.",
+ "lossy": false,
+ "cases": [
+  "short"
+ ],
+ "reps": 1,
+ "replay": {
+  "synthetic": "followups",
+  "reps": 1,
+  "arms": [
+   "base",
+   "ple-mmap",
+   "ple-mmap-warm",
+   "ple-mmap-postready",
+   "base-late"
+  ],
+  "proof": {
+   "base": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ],
+   "ple-mmap": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ],
+   "ple-mmap-warm": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup",
+    "STRATA_PLE_WARM: reading [0-9.]+ GiB of the PLE shard in the background"
+   ],
+   "ple-mmap-postready": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ],
+   "base-late": [
+    "strata timeline: engine req=\\d+",
+    "strata prefill timing: host: chunk setup"
+   ]
+  }
+ },
+ "arms": {
+  "base": {
+   "env": {
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_REQ_TIMELINE": "1"
+   }
+  },
+  "ple-mmap": {
+   "env": {
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_REQ_TIMELINE": "1"
+   },
+   "args": {
+    "--ple-io": "mmap"
+   }
+  },
+  "ple-mmap-warm": {
+   "env": {
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_REQ_TIMELINE": "1",
+    "STRATA_PLE_WARM": "1"
+   },
+   "args": {
+    "--ple-io": "mmap"
+   }
+  },
+  "ple-mmap-postready": {
+   "env": {
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_REQ_TIMELINE": "1",
+    "PLE_POSTREADY_WARM": "1"
+   },
+   "args": {
+    "--ple-io": "mmap"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_PREFILL_TIMING": "1",
+    "STRATA_REQ_TIMELINE": "1"
+   }
+  }
+ }
+}

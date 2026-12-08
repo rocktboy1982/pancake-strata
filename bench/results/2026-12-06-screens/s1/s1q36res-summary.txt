@@ -1,0 +1,54 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       base                     decode n=1 mean    118.9 sd    nan  values 118.9
+  short       ctx82k                   decode n=1 mean    136.2 sd    nan  values 136.2
+  short       kv16-ctx82k              decode n=1 mean    155.9 sd    nan  values 155.9
+  long64k     base                     prompt n=1 mean    641.0 sd    nan  values 641.0
+  long64k     ctx82k                   prompt n=1 mean    640.8 sd    nan  values 640.8
+  long64k     kv16-ctx82k              prompt n=1 mean    636.9 sd    nan  values 636.9
+  longdec32k  base                     decode n=1 mean     46.1 sd    nan  values 46.1
+  longdec32k  ctx82k                   decode n=1 mean     54.1 sd    nan  values 54.1
+  longdec32k  kv16-ctx82k              decode n=1 mean     69.1 sd    nan  values 69.1
+
+== arm vs MEAN of the control arms ['base'] (percent); control spread = max-min of the control means
+  short       controls base 118.9  -> base 118.9, control spread 0.0%
+  short       ctx82k                   vs controls  +14.6%  (vs base alone +14.6%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  short       kv16-ctx82k              vs controls  +31.1%  (vs base alone +31.1%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  long64k     controls base 641.0  -> base 641.0, control spread 0.0%
+  long64k     ctx82k                   vs controls   -0.0%  (vs base alone -0.0%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  long64k     kv16-ctx82k              vs controls   -0.6%  (vs base alone -0.6%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  longdec32k  controls base 46.1  -> base 46.1, control spread 0.0%
+  longdec32k  ctx82k                   vs controls  +17.4%  (vs base alone +17.4%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  longdec32k  kv16-ctx82k              vs controls  +49.9%  (vs base alone +49.9%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+
+== regime canary (every attempt)
+  base                     rep 0 attempt 0: prefill 641 load None slow=False discarded=False
+  ctx82k                   rep 0 attempt 0: prefill 641 load None slow=False discarded=False
+  kv16-ctx82k              rep 0 attempt 0: prefill 637 load None slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-r0-a0.engine.log: PROOF OK
+  ctx82k-r0-a0.engine.log: PROOF OK
+  kv16-ctx82k-r0-a0.engine.log: PROOF OK
+
+== extracted engine-log values per arm (last of each log; max for counters)
+  experts_resident           base                     [73.0]
+  experts_resident           ctx82k                   [105.0]
+  experts_resident           kv16-ctx82k              [129.0]
+  gib_free_before_placement  base                     [7.24]
+  gib_free_before_placement  ctx82k                   [9.58]
+  gib_free_before_placement  kv16-ctx82k              [11.3]
+  ctx                        base                     [131072.0]
+  ctx                        ctx82k                   [81920.0]
+  ctx                        kv16-ctx82k              [81920.0]
+  ok: experts_resident of ctx82k = 105 differs from base = 73 (+32)
+  ok: experts_resident of kv16-ctx82k = 129 differs from ctx82k = 105 (+24)
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  short       ctx82k                   text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+  short       kv16-ctx82k              text DIFFERENT to base   <-- an EXACT switch changed the text: investigate (placement noise can also do it on a lossy stack)
+
+S1 proof=ok order=ok
+== LEAN VERDICT (pf_verdict.py, pack s1-q36q4, screen1; PROMOTE needs gain > max(0.2%, 2 x floor) and no case <= -3%)
+pf_verdict: pack s1-q36q4 mode screen1 base base cut 0.20% mult 2; floors: long64k 0.15%  longdec32k 2.96%  short 0.39%
+VERDICT ctx82k PROMOTE best short +14.55% (needs > 0.77% = max(0.20, 2 x floor 0.39)) worst long64k -0.03%  | long64k-0.0% longdec32k+17.4% short+14.6%
+VERDICT kv16-ctx82k NEEDS-BLOCK best longdec32k +49.89% (needs > 5.92% = max(0.20, 2 x floor 2.96)) worst long64k -0.64%  | long64k-0.6% longdec32k+49.9% short+31.1%

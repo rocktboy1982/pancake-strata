@@ -1,0 +1,228 @@
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.97 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s (0.19 GiB/s; was 0% cached)
+PREREAD native_experts.txt 0.00 0.0 s (0.02 GiB/s; was 0% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 39.1 s (0.93 GiB/s; was 28% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T04:54:30 prev_run_s=NA gap_s=NA rd_sect=114084138532 wr_sect=2634496952 io_ticks_ms=78634211 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=60987348 mlocked_kb=0 memavail_kb=61178744 nvme_temp_c=55 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T04:55:36 loaded 33.02 GiB at 0.79 GiB/s rate=0.79
+rep 0 ref                  short 62.4 edit 80.2 short 73.9 edit 84.5 short 67.8 edit 79.4 short 26.0 edit 104.5  foreign CPU 4% [('kcompactd0', 7), ('kworker/1:1-mm_percpu_wq', 4), ('kworker/18:1+events_freezable', 3)]  gpu 1992/1249 MHz 57C 114W gtt 41M cpu 2794MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ref: SLOW box state (cold 64K prefill None, pack load 0.79 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 161 s run
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.6 s (1.12 GiB/s; was 11% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T04:58:21 prev_run_s=161 gap_s=231 rd_sect=114233546620 wr_sect=2635034864 io_ticks_ms=78724044 d_rd_sect=149408088 d_wr_sect=537912 d_io_ticks_ms=89833 cached_kb=55568296 mlocked_kb=0 memavail_kb=61016472 nvme_temp_c=60 compact_stall_d=9
+STARTLOAD 2026-12-06T04:59:15 loaded 33.02 GiB at 1.09 GiB/s rate=1.09
+rep 0 ref                  short 96.7 edit 112.0 short 94.5 edit 110.1 short 85.6 edit 111.4 short 89.9 edit 109.4  foreign CPU 4% [('kcompactd0', 10), ('sh', 1), ('kworker/16:0-mm_percpu_wq', 1)]  gpu 2035/1249 MHz 57C 140W gtt 41M cpu 3466MHz 62C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED ref: first start prefill None / load 0.79 GiB/s (paused 04:57:11), second start prefill None / load 1.09 GiB/s
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.93 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 33.1 s (1.10 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:00:57 prev_run_s=115 gap_s=156 rd_sect=114383046356 wr_sect=2635572512 io_ticks_ms=78775059 d_rd_sect=149499736 d_wr_sect=537648 d_io_ticks_ms=51015 cached_kb=55561608 mlocked_kb=0 memavail_kb=61064648 nvme_temp_c=61 compact_stall_d=1
+STARTLOAD 2026-12-06T05:01:50 loaded 33.02 GiB at 1.10 GiB/s rate=1.10
+rep 0 tail7                short 108.5 edit 119.2 short 93.4 edit 121.7 short 88.7 edit 124.8 short 93.8 edit 125.8  foreign CPU 4% [('kcompactd0', 4), ('sh', 4), ('kworker/22:0-events', 1)]  gpu 2020/1249 MHz 59C 139W gtt 41M cpu 3300MHz 61C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.9 s (1.11 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:03:31 prev_run_s=114 gap_s=154 rd_sect=114532674052 wr_sect=2636110312 io_ticks_ms=78825726 d_rd_sect=149627696 d_wr_sect=537800 d_io_ticks_ms=50667 cached_kb=55570116 mlocked_kb=0 memavail_kb=61059316 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T05:04:25 loaded 33.02 GiB at 1.08 GiB/s rate=1.08
+rep 0 tail7r               short 105.9 edit 118.5 short 90.0 edit 123.8 short 90.8 edit 122.9 short 94.6 edit 122.1  foreign CPU 4% [('kcompactd0', 5), ('sh', 3), ('kswapd0', 1)]  gpu 1881/1249 MHz 58C 138W gtt 41M cpu 3510MHz 62C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.4 s (1.13 GiB/s; was 11% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:06:05 prev_run_s=114 gap_s=154 rd_sect=114682007596 wr_sect=2636648440 io_ticks_ms=78875711 d_rd_sect=149333544 d_wr_sect=538128 d_io_ticks_ms=49985 cached_kb=55561712 mlocked_kb=0 memavail_kb=61055416 nvme_temp_c=62 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T05:07:28 loaded 33.02 GiB at 0.55 GiB/s rate=0.55
+rep 0 tail4                short 99.9 edit 132.2 short 103.1 edit 139.0 short 86.0 edit 102.8 short 25.9 edit 142.2  foreign CPU 4% [('kcompactd0', 5), ('kworker/10:1-mm_percpu_wq', 1), ('kworker/1:1-mm_percpu_wq', 1)]  gpu 2024/1249 MHz 58C 130W gtt 41M cpu 3230MHz 62C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE tail4: SLOW box state (cold 64K prefill None, pack load 0.55 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 160 s run
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.9 s (1.11 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:09:55 prev_run_s=160 gap_s=230 rd_sect=114831582476 wr_sect=2637186392 io_ticks_ms=78977963 d_rd_sect=149574880 d_wr_sect=537952 d_io_ticks_ms=102252 cached_kb=55569756 mlocked_kb=0 memavail_kb=61086720 nvme_temp_c=61 compact_stall_d=2
+STARTLOAD 2026-12-06T05:10:48 loaded 33.02 GiB at 1.09 GiB/s rate=1.09
+rep 0 tail4                short 102.1 edit 139.3 short 106.9 edit 142.5 short 99.2 edit 143.8 short 105.3 edit 142.3  foreign CPU 5% [('kworker/0:0-events', 5), ('kworker/2:1-mm_percpu_wq', 2), ('kworker/u133:6-KFD IH', 2)]  gpu 1926/1249 MHz 57C 146W gtt 41M cpu 3334MHz 60C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED tail4: first start prefill None / load 0.55 GiB/s (paused 05:08:45), second start prefill None / load 1.09 GiB/s
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.7 s (1.12 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:12:23 prev_run_s=107 gap_s=147 rd_sect=114981080300 wr_sect=2637724096 io_ticks_ms=79028224 d_rd_sect=149497824 d_wr_sect=537704 d_io_ticks_ms=50261 cached_kb=55561944 mlocked_kb=0 memavail_kb=61024316 nvme_temp_c=62 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T05:13:40 loaded 33.02 GiB at 0.61 GiB/s rate=0.61
+rep 0 tail4r               short 85.7 edit 97.1 short 80.4 edit 104.1 short 104.0 edit 106.5 short 25.9 edit 144.0  foreign CPU 4% [('kcompactd0', 3), ('kworker/17:2-events_freezable', 3), ('sh', 2)]  gpu 2046/1249 MHz 59C 127W gtt 41M cpu 3134MHz 63C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE tail4r: SLOW box state (cold 64K prefill None, pack load 0.61 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 160 s run
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.9 s (1.11 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:16:13 prev_run_s=160 gap_s=230 rd_sect=115130632132 wr_sect=2638261944 io_ticks_ms=79128892 d_rd_sect=149551832 d_wr_sect=537848 d_io_ticks_ms=100668 cached_kb=55570108 mlocked_kb=0 memavail_kb=61046884 nvme_temp_c=60 compact_stall_d=1
+STARTLOAD 2026-12-06T05:17:06 loaded 33.02 GiB at 1.10 GiB/s rate=1.10
+rep 0 tail4r               short 108.4 edit 138.5 short 104.7 edit 139.9 short 100.1 edit 144.3 short 104.6 edit 140.0  foreign CPU 4% [('kcompactd0', 4), ('sh', 4), ('kworker/u133:3-KFD IH', 2)]  gpu 1921/1249 MHz 57C 145W gtt 41M cpu 3441MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED tail4r: first start prefill None / load 0.61 GiB/s (paused 05:15:03), second start prefill None / load 1.1 GiB/s
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.6 s (1.12 GiB/s; was 11% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:18:40 prev_run_s=108 gap_s=148 rd_sect=115280065436 wr_sect=2638799552 io_ticks_ms=79178881 d_rd_sect=149433304 d_wr_sect=537608 d_io_ticks_ms=49989 cached_kb=55562216 mlocked_kb=0 memavail_kb=61045896 nvme_temp_c=61 compact_stall_d=2
+STARTLOAD 2026-12-06T05:19:33 loaded 33.02 GiB at 1.08 GiB/s rate=1.08
+rep 1 tail4r               short 108.6 edit 134.5 short 105.8 edit 141.3 short 97.0 edit 145.3 short 105.1 edit 142.9  foreign CPU 4% [('python3', 4), ('kcompactd0', 3), ('kworker/u133:2-KFD IH', 1)]  gpu 1984/1249 MHz 58C 148W gtt 41M cpu 3466MHz 61C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 48.0 s (0.76 GiB/s; was 11% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:21:25 prev_run_s=108 gap_s=165 rd_sect=115429472252 wr_sect=2639337280 io_ticks_ms=79246488 d_rd_sect=149406816 d_wr_sect=537728 d_io_ticks_ms=67607 cached_kb=55570568 mlocked_kb=0 memavail_kb=61037052 nvme_temp_c=63 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T05:23:03 loaded 33.02 GiB at 0.49 GiB/s rate=0.49
+rep 1 tail4                short 71.5 edit 134.1 short 89.5 edit 137.9 short 66.9 edit 110.8 short 17.8 edit 143.7  foreign CPU 3% [('kcompactd0', 5), ('sh', 2), ('kworker/0:3-events_freezable', 1)]  gpu 2054/1249 MHz 58C 122W gtt 41M cpu 2898MHz 64C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE tail4: SLOW box state (cold 64K prefill None, pack load 0.49 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 186 s run
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 3.4 s (0.42 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 37.9 s (0.96 GiB/s; was 11% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:25:49 prev_run_s=186 gap_s=263 rd_sect=115578886884 wr_sect=2639875336 io_ticks_ms=79383094 d_rd_sect=149414632 d_wr_sect=538056 d_io_ticks_ms=136606 cached_kb=55562708 mlocked_kb=0 memavail_kb=61049220 nvme_temp_c=63 compact_stall_d=0
+STARTLOAD 2026-12-06T05:26:42 loaded 33.02 GiB at 1.08 GiB/s rate=1.08
+rep 1 tail4                short 107.1 edit 135.2 short 112.3 edit 140.7 short 90.7 edit 142.0 short 102.1 edit 145.7  foreign CPU 5% [('kcompactd0', 5), ('sh', 2), ('kworker/16:1-events_freezable', 1)]  gpu 2010/1249 MHz 58C 151W gtt 41M cpu 3436MHz 62C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED tail4: first start prefill None / load 0.49 GiB/s (paused 05:24:31), second start prefill None / load 1.08 GiB/s
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.7 s (1.12 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:28:16 prev_run_s=107 gap_s=147 rd_sect=115728474380 wr_sect=2640413000 io_ticks_ms=79433802 d_rd_sect=149587496 d_wr_sect=537664 d_io_ticks_ms=50708 cached_kb=55570792 mlocked_kb=0 memavail_kb=61041448 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T05:29:09 loaded 33.02 GiB at 1.09 GiB/s rate=1.09
+rep 1 tail7r               short 100.8 edit 114.2 short 93.3 edit 120.6 short 91.5 edit 121.6 short 89.5 edit 120.2  foreign CPU 4% [('kcompactd0', 4), ('sh', 1), ('kworker/18:0-events', 1)]  gpu 1907/1249 MHz 58C 136W gtt 41M cpu 3487MHz 61C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.8 s (1.11 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:30:50 prev_run_s=114 gap_s=154 rd_sect=115877989348 wr_sect=2640950784 io_ticks_ms=79484096 d_rd_sect=149514968 d_wr_sect=537784 d_io_ticks_ms=50294 cached_kb=55562936 mlocked_kb=0 memavail_kb=61031984 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T05:31:44 loaded 33.02 GiB at 1.07 GiB/s rate=1.07
+rep 1 tail7                short 100.9 edit 120.1 short 102.5 edit 122.3 short 88.5 edit 124.4 short 87.0 edit 122.8  foreign CPU 4% [('kcompactd0', 9), ('kworker/17:2-mm_percpu_wq', 2), ('sh', 2)]  gpu 1931/1249 MHz 58C 133W gtt 41M cpu 3165MHz 61C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.9 s (1.11 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:33:25 prev_run_s=115 gap_s=155 rd_sect=116027609372 wr_sect=2641488472 io_ticks_ms=79535072 d_rd_sect=149620024 d_wr_sect=537688 d_io_ticks_ms=50976 cached_kb=55570984 mlocked_kb=0 memavail_kb=61047868 nvme_temp_c=61 compact_stall_d=2
+STARTLOAD 2026-12-06T05:34:19 loaded 33.02 GiB at 1.08 GiB/s rate=1.08
+rep 1 ref                  short 102.4 edit 105.7 short 95.3 edit 110.8 short 83.8 edit 111.2 short 86.7 edit 109.6  foreign CPU 4% [('kcompactd0', 5), ('sh', 2), ('kswapd0', 1)]  gpu 1959/1249 MHz 58C 139W gtt 41M cpu 3517MHz 63C igpu 0%/vcn 0% fclk 0
+
+outlier rule robust: 4 slow starts left out (more than 8.75% below the arm's reference start on a case; a robust run repeats them), 1 passes dropped (|x - median| > 3.5 x max(1.4826 MAD, 2.5% of the median) within arm, case and request slot, >= 3 values; the pass goes whole)
+  ref                  rep 0 attempt 0 slow start (means): short 57.5, edit 87.2
+  tail4                rep 0 attempt 0 slow start (means): short 78.7, edit 129.0
+  tail4r               rep 0 attempt 0 slow start (means): short 74.0, edit 112.9
+  tail4                rep 1 attempt 0 slow start (means): short 61.4, edit 131.6
+  tail7r               rep 0 attempt 0 pass 0: short 105.9 outside [80.5, 104.3], edit 118.5
+
+block of 4 passes per start: intervals widened by sqrt(design effect 2.35) (1 + (passes - 1) x 0.45, the start-shared share of the noise)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  ref                      91.9 +-   8.2  (n=8)
+                              drafts accepted 0.82
+  short  tail7                    95.4 +-   9.9  (n=8)   vs ref:  +3.9% +-  6.2%  -> no difference
+                              drafts accepted 0.84
+  short  tail7r                   92.9 +-   5.6  (n=7)   vs ref:  +1.9% +-  7.0%  -> no difference
+                              drafts accepted 0.85
+  short  tail4                   103.2 +-   8.2  (n=8)   vs ref: +12.4% +-  6.9%  -> better
+                              drafts accepted 0.82
+  short  tail4r                  104.3 +-   5.1  (n=8)   vs ref: +13.5% +-  5.1%  -> better
+                              drafts accepted 0.85
+  edit   ref                     110.0 +-   2.5  (n=8)
+                              drafts accepted 0.93
+  edit   tail7                   122.6 +-   2.9  (n=8)   vs ref: +11.5% +-  3.1%  -> better
+                              drafts accepted 0.93
+  edit   tail7r                  120.8 +-   4.5  (n=7)   vs ref: +10.0% +-  2.3%  -> better
+                              drafts accepted 0.92
+  edit   tail4                   141.4 +-   4.0  (n=8)   vs ref: +28.6% +-  3.1%  -> better
+                              drafts accepted 0.93
+  edit   tail4r                  140.8 +-   4.4  (n=8)   vs ref: +28.0% +-  3.0%  -> better
+                              drafts accepted 0.93
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  tail7                DIFFERENT text -> lossy or placement-dependent: quality gate
+  tail7r               DIFFERENT text -> lossy or placement-dependent: quality gate
+  tail4                DIFFERENT text -> lossy or placement-dependent: quality gate
+  tail4r               DIFFERENT text -> lossy or placement-dependent: quality gate
+SCREEN_DONE rc=0 prefill-min=1000 lean=block
+pf_verdict: pack trn-iq2xs mode block base ref cut 0.20% mult 2; floors: edit 1.21%  short 1.01%
+VERDICT tail4 PROMOTE best edit +28.55% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +12.36%  | edit+28.6% short+12.4%
+VERDICT tail4r PROMOTE best edit +28.00% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +13.53%  | edit+28.0% short+13.5%
+VERDICT tail7 PROMOTE best edit +11.46% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +3.86%  | edit+11.5% short+3.9%
+VERDICT tail7r PROMOTE best edit +9.51% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +2.93%  | edit+9.5% short+2.9%
+TRN_DONE trnscreen rc=0 proof=ok arms=ref,tail7,tail7r,tail4,tail4r lean=4

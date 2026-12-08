@@ -1,0 +1,4 @@
+nbposinkbin|2|sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/pr2_inkbin.sh
+nbpos-ink-unpark|1|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/cmb/ink_cmb_unpark.sh
+nbposinksmoke|10|sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/pr2_smoke.sh
+nbposinkscreen|10|sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/pr2_screen.sh

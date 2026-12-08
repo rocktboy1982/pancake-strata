@@ -1,0 +1,90 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Stock upstream Strata v0.2.24 (tag tree, build-p24s, tests OFF) against our port of positives onto v0.2.24 (branch port/v0224, build-p24), same box, same preset file, same server.py (the p24wt checkout's) for every arm: only the engine binary and env differ. Arms: stock24 (no env), port-default (the port with NO env: must equal stock24 in text and speed: validates that the default path is upstream's), port-exact (PROMPT_TAIL=1 W=64, GR_DOWN_PF=2: exact), port-ecap (exact + the lossy ECAP lowered gate STRATA_VERIFY_ECAP=0 MIN_ROWS=5), port-stack (ECAP + SWAPS_AUTO + PROMPT_TAIL + KMISS 2,4 with --adapt-every 1 --adapt-swaps 32: the daily stack minus the dev-only DF2 NCOLS), late repeats of port-ecap and stock24 (drift). Cases short, edit, long3k, longdec32k. Judge fast-regime rows only. NOT RUN (written 2026-12-02 by the coordinator). Same design as specs 1010/1011 (stock v0.2.23 against positives, T-1982/T-1983).",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "proof": {
+  "port-exact": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "port-ecap": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "port-ecap-late": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "port-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24s/strata"
+  },
+  "stock24": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24s/strata"
+  },
+  "port-default": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata"
+  },
+  "port-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_GR_DOWN_PF": "2"
+   }
+  },
+  "port-ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_GR_DOWN_PF": "2",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "port-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "port-ecap-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_GR_DOWN_PF": "2",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "stock24-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24s/strata"
+  }
+ }
+}

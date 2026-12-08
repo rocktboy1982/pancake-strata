@@ -1,0 +1,84 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:33:44 prev_run_s=NA gap_s=NA rd_sect=111508951284 wr_sect=2623304712 io_ticks_ms=77319523 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=18313768 mlocked_kb=0 memavail_kb=61219196 nvme_temp_c=53 compact_stall_d=NA
+STARTLOAD 2026-12-06T02:34:34 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 113.3 short 112.9 edit 156.2 edit 169.6 longdec32k 73.1/1278p 31408t  foreign CPU 2% [('sh', 4), ('kworker/u128:1-dm_vblank_control_workqueue', 1), ('rcu_preempt', 0)]  gpu 2007/1249 MHz 58C 170W gtt 41M cpu 2987MHz 60C igpu 0%/vcn 0% fclk 0
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 29% [('kcompactd0', 24), ('kworker/0:0-events', 4), ('kworker/u128:2-dm_vblank_control_workqueue', 0)], reclaim 24.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:35:40 prev_run_s=106 gap_s=116 rd_sect=111585356724 wr_sect=2623305448 io_ticks_ms=77353175 d_rd_sect=76405440 d_wr_sect=736 d_io_ticks_ms=33652 cached_kb=18313852 mlocked_kb=0 memavail_kb=61200896 nvme_temp_c=56 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T02:37:12 loaded 31.64 GiB at 0.49 GiB/s rate=0.49
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap                 short 89.1 short 104.9 edit 159.9 edit 170.3 longdec32k 47.4/1025p 31408t  foreign CPU 2% [('sh', 3), ('python3', 1), ('systemd', 0)]  gpu 1837/1249 MHz 59C 155W gtt 41M cpu 2828MHz 60C igpu 0%/vcn 0% fclk 0
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 11% [('kcompactd0', 8), ('sh', 1), ('kworker/u128:2-dm_vblank_control_workqueue', 1)], reclaim 8.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:38:28 prev_run_s=158 gap_s=168 rd_sect=111661789052 wr_sect=2623306512 io_ticks_ms=77432234 d_rd_sect=76432328 d_wr_sect=1064 d_io_ticks_ms=79059 cached_kb=18309416 mlocked_kb=0 memavail_kb=61181648 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-06T02:39:18 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap-l8              short 109.3 short 113.7 edit 161.9 edit 168.2 longdec32k 76.3/1394p 31408t  foreign CPU 2% [('sh', 2), ('kworker/u133:3-KFD IH', 1), ('systemd', 0)]  gpu 1816/1249 MHz 61C 160W gtt 41M cpu 2967MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:40:20 prev_run_s=104 gap_s=111 rd_sect=111738208604 wr_sect=2623308000 io_ticks_ms=77466432 d_rd_sect=76419552 d_wr_sect=1488 d_io_ticks_ms=34198 cached_kb=18314372 mlocked_kb=0 memavail_kb=61205708 nvme_temp_c=60 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T02:41:52 loaded 31.64 GiB at 0.48 GiB/s rate=0.48
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap-l12             short 90.7 short 83.7 edit 156.5 edit 165.7 longdec32k 69.1/982p 31408t  foreign CPU 2% [('sh', 2), ('ksoftirqd/17', 0), ('dbus-daemon', 0)]  gpu 1846/1249 MHz 60C 160W gtt 41M cpu 3080MHz 64C igpu 0%/vcn 0% fclk 0
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 35% [('kcompactd0', 29), ('kworker/4:2-events', 4), ('sh', 1)], reclaim 29.2%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:43:08 prev_run_s=158 gap_s=168 rd_sect=111814650028 wr_sect=2623309088 io_ticks_ms=77549331 d_rd_sect=76441424 d_wr_sect=1088 d_io_ticks_ms=82899 cached_kb=18296996 mlocked_kb=0 memavail_kb=61165264 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-06T02:44:03 loaded 31.64 GiB at 1.00 GiB/s rate=1.00
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ref-l12              short 106.9 short 111.6 edit 136.5 edit 152.5 longdec32k 76.5/1536p 31408t  foreign CPU 3% [('sh', 2), ('kworker/u133:0-KFD IH', 1), ('rcu_preempt', 0)]  gpu 1936/1249 MHz 60C 167W gtt 41M cpu 3074MHz 61C igpu 0%/vcn 0% fclk 0
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 33% [('kcompactd0', 27), ('kworker/0:0-mm_percpu_wq', 4), ('sh', 1)], reclaim 27.4%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T02:45:07 prev_run_s=109 gap_s=119 rd_sect=111891075964 wr_sect=2623309976 io_ticks_ms=77583749 d_rd_sect=76425936 d_wr_sect=888 d_io_ticks_ms=34418 cached_kb=18311976 mlocked_kb=0 memavail_kb=61187068 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-06T02:45:56 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap-late            short 104.8 short 110.0 edit 160.7 edit 170.9 longdec32k 75.7/1538p 31408t  foreign CPU 2% [('sh', 2), ('python3', 1), ('rcu_preempt', 0)]  gpu 1956/1249 MHz 61C 168W gtt 41M cpu 3161MHz 61C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  ecap                     97.0 +- 100.4  (n=2)
+                              drafts accepted 0.83
+  short  ecap-l8                 111.5 +-  28.0  (n=2)   vs ecap: +14.9% +- 74.7%  -> no difference
+                              drafts accepted 0.85
+  short  ecap-l12                 87.2 +-  44.5  (n=2)   vs ecap: -10.1% +- 149.4%  -> no difference
+                              drafts accepted 0.83
+  short  ref-l12                 109.2 +-  29.9  (n=2)   vs ecap: +12.6% +- 72.7%  -> no difference
+                              drafts accepted 0.84
+  short  ecap-late               107.4 +-  33.0  (n=2)   vs ecap: +10.7% +- 69.4%  -> no difference
+                              drafts accepted 0.86
+  edit   ecap                    165.1 +-  66.1  (n=2)
+                              drafts accepted 0.93
+  edit   ecap-l8                 165.1 +-  40.0  (n=2)   vs ecap:  -0.0% +- 15.8%  -> no difference
+                              drafts accepted 0.93
+  edit   ecap-l12                161.1 +-  58.5  (n=2)   vs ecap:  -2.4% +-  4.6%  -> no difference
+                              drafts accepted 0.95
+  edit   ref-l12                 144.5 +- 101.7  (n=2)   vs ecap: -12.5% +- 21.6%  -> no difference
+                              drafts accepted 0.94
+  edit   ecap-late               165.8 +-  64.8  (n=2)   vs ecap:  +0.4% +-  0.8%  -> no difference
+                              drafts accepted 0.93
+  longdec32k ecap                     47.4 +-   nan  (n=1)
+  longdec32k ecap-l8                  76.3 +-   nan  (n=1)   vs ecap: +61.0% +-  nan%  -> no difference
+  longdec32k ecap-l12                 69.1 +-   nan  (n=1)   vs ecap: +45.8% +-  nan%  -> no difference
+  longdec32k ref-l12                  76.5 +-   nan  (n=1)   vs ecap: +61.4% +-  nan%  -> no difference
+  longdec32k ecap-late                75.7 +-   nan  (n=1)   vs ecap: +59.7% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  ecap-l8              DIFFERENT text -> lossy or placement-dependent: quality gate
+  ecap-l12             DIFFERENT text -> lossy or placement-dependent: quality gate
+  ref-l12              DIFFERENT text -> lossy or placement-dependent: quality gate
+  ecap-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  ecap-l8              short +14.9%  edit -0.0%  longdec32k +61.0%  -> PROMOTE to confirm
+  ecap-l12             short -10.1%  edit -2.4%  longdec32k +45.8%  -> drop
+  ref-l12              short +12.6%  edit -12.5%  longdec32k +61.4%  -> drop
+  ecap-late            short +10.7%  edit +0.4%  longdec32k +59.7%  -> PROMOTE to confirm

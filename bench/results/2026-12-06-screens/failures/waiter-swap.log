@@ -1,0 +1,9 @@
+2026-12-05 09:10:53 START ulimit -l here: unlimited
+2026-12-05 09:12:30 START ulimit -l here: unlimited
+2026-12-05 09:14:26 old waiter pid=3751924 limits: Max locked memory         8388608              8388608              bytes     
+2026-12-05 09:14:32 new waiter pid=1221195 limits: Max locked memory         unlimited            unlimited            bytes     
+2026-12-05 09:14:32 pause removed; last run.log: 2026-12-05 09:14:25 FAIL nbtrio-iq2xs rc=2 (see /home/dan/clone-of-d/pancake-box/leads-test/out/nbtrio-iq2xs.log); next stages go on 2026-12-05 09:14:29 RUN-BEGIN pid 1221195 (waits for a quiet box, QUIET_S=15 s, poll 5 s; pause file LEADS_PAUSE, cancel file LEADS_CANCEL) 
+2026-12-05 11:08:54 [swap-v4] START stage='<next boundary>' ulimit -l here: unlimited; last run.log event: 2026-12-05 10:58:01 START nbkvw-c-q6
+2026-12-05 12:05:26 [swap-v4] old waiter pid=1221195 limits: Max locked memory         unlimited            unlimited            bytes     
+2026-12-05 12:05:27 [swap-v4] new waiter v4 pid=2273084 limits: Max locked memory         unlimited            unlimited            bytes     
+2026-12-05 12:05:27 [swap-v4] pause removed (had before: 0); last run.log: 2026-12-05 12:05:24 END nbkvw-c-q6 rc=0 2026-12-05 12:05:27 RUN-BEGIN pid 2273084 (waits for a quiet box, QUIET_S=5 s, poll 2 s; pause file LEADS_PAUSE, cancel file LEADS_CANCEL) waiter v4 

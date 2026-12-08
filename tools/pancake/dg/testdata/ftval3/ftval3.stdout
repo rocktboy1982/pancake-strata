@@ -1,0 +1,43 @@
+no-warmup-arm: the spec's 'warmup' arm is not run
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T14:08:24 prev_run_s=NA gap_s=NA rd_sect=125090112044 wr_sect=2771096864 io_ticks_ms=84961350 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=40970080 mlocked_kb=0 memavail_kb=60638684 nvme_temp_c=49 compact_stall_d=NA
+STARTLOAD 2026-12-06T14:09:19 loaded 33.02 GiB at 1.00 GiB/s rate=1.00
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 37.1 s (0.98 GiB/s; stopped; waited 13.7 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base                 short 92.8 short 101.2 edit 105.4 edit 123.9 longdec32k 67.0/2113p 31410t  foreign CPU 5% [('sh', 9), ('kworker/u128:1-sdma0', 1), ('rcu_preempt', 0)]  gpu 1886/1249 MHz 66C 155W gtt 45M cpu 2989MHz 67C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T14:10:17 prev_run_s=108 gap_s=113 rd_sect=125176248484 wr_sect=2771098408 io_ticks_ms=84992473 d_rd_sect=86136440 d_wr_sect=1544 d_io_ticks_ms=31123 cached_kb=19894112 mlocked_kb=0 memavail_kb=61033696 nvme_temp_c=59 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T14:11:46 loaded 33.02 GiB at 0.48 GiB/s rate=0.48
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 72.1 s (0.50 GiB/s; stopped; waited 13.5 s for the arena)
+SLOW-KEPT ecap-ref: pack load 0.48 GiB/s < 0.8, the start is kept and flagged slow_load (anchor/base arm ecap-ref holds 0 of 1 kept start(s): never aborted below the floor)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 ecap-ref             short 99.9 short 98.2 edit 114.1 edit 132.5 longdec32k 49.8/1538p 31410t  foreign CPU 5% [('sh', 6), ('kworker/u133:0-KFD IH', 1), ('dbus-daemon', 1)]  gpu 1787/1249 MHz 63C 147W gtt 45M cpu 3173MHz 65C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 149 s run
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T14:13:12 prev_run_s=149 gap_s=176 rd_sect=125261153620 wr_sect=2771099736 io_ticks_ms=85069653 d_rd_sect=84905136 d_wr_sect=1328 d_io_ticks_ms=77180 cached_kb=19906680 mlocked_kb=0 memavail_kb=61010380 nvme_temp_c=58 compact_stall_d=3
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T14:14:54 loaded 33.02 GiB at 0.44 GiB/s rate=0.44
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.36 78.5 s (0.46 GiB/s; stopped; waited 19.5 s for the arena)
+SLOW-KEPT base-late: pack load 0.44 GiB/s < 0.8, the start is kept and flagged slow_load (anchor/base arm base-late holds 0 of 1 kept start(s): never aborted below the floor)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 base-late            short 98.6 short 96.9 edit 89.1 edit 115.9 longdec32k 64.7/1465p 31410t  foreign CPU 5% [('kcompactd0', 6), ('sh', 2), ('kworker/u128:1-dm_vblank_control_workqueue', 1)]  gpu 1954/1249 MHz 61C 158W gtt 45M cpu 3152MHz 66C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 165 s run
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T14:16:24 prev_run_s=165 gap_s=191 rd_sect=125346105476 wr_sect=2771101088 io_ticks_ms=85158376 d_rd_sect=84951856 d_wr_sect=1352 d_io_ticks_ms=88723 cached_kb=19919908 mlocked_kb=0 memavail_kb=60987764 nvme_temp_c=61 compact_stall_d=2
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T14:18:06 loaded 33.02 GiB at 0.43 GiB/s rate=0.43
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 80.5 s (0.45 GiB/s; stopped; waited 16.7 s for the arena)
+EARLY-ABORT base-late: pack load 0.43 GiB/s < 0.8 (confirmed slow load 0.43 < 0.8 GiB/s after 77 s): engine stopped, this start is NOT MEASURED and is redone
+rep 0 base-late: FAILED (slow load: early abort (load rate below the limit))
+NOT-MEASURED base-late slow load: early abort (load rate below the limit)
+EARLY-REDO base-late: redo 1/1 after 5 s
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T14:18:19 prev_run_s=105 gap_s=115 rd_sect=125428932156 wr_sect=2771104248 io_ticks_ms=85224816 d_rd_sect=82826680 d_wr_sect=3160 d_io_ticks_ms=66440 cached_kb=20694420 mlocked_kb=0 memavail_kb=60891836 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T14:19:15 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.28 39.0 s (0.93 GiB/s; stopped; waited 13.6 s for the arena)

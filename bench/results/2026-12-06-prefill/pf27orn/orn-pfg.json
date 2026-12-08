@@ -1,0 +1,28 @@
+{
+ "note": "Qwen3.6-35B-A3B UD-Q4_K_XL on the q36 engine path (the path is chosen by the GGUF, arch qwen35moe). Derived from configs/pancake/qwen36-ud-q4_k_xl-q36.json (commit cbc2b91f6, 2026-11) for the BOX harness: exe and --native are overridden per arm by the transfer specs 1410-1412. Prep file of the transfer program (tfa), NOT RUN.",
+ "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+ "args": [
+  "--native",
+  "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+  "--max-context",
+  "131072",
+  "--mtp",
+  "2"
+ ],
+ "cwd": "/home/dan/clone-of-d/pancake-box/leads-test/pf27wt",
+ "tokenizer": "/home/dan/clone-of-d/Strata-data/packs/qwen36-ud-q4_k_xl/tokenizer",
+ "model_name": "ornith-1.5-35b-a3b",
+ "arch": "qwen35moe",
+ "log": "/home/dan/clone-of-d/pancake-box/leads-test/pf27wt/pancake-qwen36-q36.log",
+ "lib_dirs": [
+  "/opt/rocm/core-10.2/lib"
+ ],
+ "port": 8080,
+ "gpu": 0,
+ "gpus_asked": true,
+ "env": {
+  "STRATA_DECODE_TIMING": "1",
+  "STRATA_Q36_PREFILL_TIMING": "1",
+  "STRATA_Q36_PF_GROUPED": "1"
+ }
+}

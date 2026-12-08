@@ -1,0 +1,36 @@
+trace: 3425 positions x 48 layers x k=10, 941 windows
+window rows histogram (rows: windows): {1: 143, 2: 80, 3: 96, 4: 438, 5: 22, 6: 162}
+requests: 9, positions per request: [412, 584, 489, 51, 432, 504, 340, 71, 542]
+
+HIT RATE (share of routed entries served by a resident expert), 10909 slots of 24576 (44.4%):
+  profile(given)                           0.8633
+  own, global rank, IN-SAMPLE              0.8633
+  own, per-layer uniform, IN-SAMPLE        0.8571
+  own, leave-one-request-out               0.7756
+  own, first half -> second half           0.7572
+  per request, given profile: ['code 0.779', 'prose 0.880', 'code 0.889', 'tool 0.767', 'prose 0.834', 'code 0.904', 'code 0.849', 'tool 0.799', 'code 0.899']
+
+UNION per layer of M consecutive positions (real / uniform formula E(1-(1-k/E)^M)); distinct NON-resident (given or own profile):
+  M= 1  union  10.00  uniform  10.00  ratio 1.000   non-resident   1.37
+  M= 2  union  16.62  uniform  19.80  ratio 0.839   non-resident   2.50
+  M= 3  union  22.23  uniform  29.42  ratio 0.756   non-resident   3.55
+  M= 4  union  27.26  uniform  38.84  ratio 0.702   non-resident   4.54
+  M= 6  union  36.22  uniform  57.15  ratio 0.634   non-resident   6.43
+  M= 8  union  44.04  uniform  74.74  ratio 0.589   non-resident   8.18
+  M=12  union  57.86  uniform 107.91  ratio 0.536   non-resident  11.50
+
+REAL WINDOWS (as recorded): per layer distinct experts / non-resident per window of m rows
+  m= 1  windows  143  union  10.00 (uniform  10.00)  non-resident   1.07
+  m= 2  windows   80  union  15.96 (uniform  19.80)  non-resident   1.82
+  m= 3  windows   96  union  20.79 (uniform  29.42)  non-resident   2.69
+  m= 4  windows  438  union  27.15 (uniform  38.84)  non-resident   4.00
+  m= 5  windows   22  union  35.73 (uniform  48.08)  non-resident   9.42
+  m= 6  windows  162  union  38.59 (uniform  57.15)  non-resident   8.42
+
+TEMPORAL REUSE (share of a position's experts routed by the previous B positions; uniform = 1-(1-k/E)^B):
+  B=1  0.3379   uniform 0.0195
+  B=2  0.4368   uniform 0.0387
+  B=4  0.5380   uniform 0.0759
+  top  2000 (layer, expert) pairs cover 0.350 of the routed entries (in-sample)
+  top  6000 (layer, expert) pairs cover 0.660 of the routed entries (in-sample)
+  top 10909 (layer, expert) pairs cover 0.863 of the routed entries (in-sample)

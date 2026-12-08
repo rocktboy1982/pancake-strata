@@ -1,0 +1,3 @@
+pf_verdict: pack s1-q36q4 mode screen1 base base cut 0.20% mult 2; floors: long64k 0.15%  longdec32k 2.96%  short 0.39%
+VERDICT dense-mmq MIXED best long64k +8.93% (needs > 0.30% = max(0.20, 2 x floor 0.15)) worst longdec32k -4.82%  | long64k+8.9% longdec32k-4.8% short+1.4%
+VERDICT fa PROMOTE best long64k +74.82% (needs > 0.30% = max(0.20, 2 x floor 0.15)) worst longdec32k +0.21%  | long64k+74.8% longdec32k+0.2% short+1.4%

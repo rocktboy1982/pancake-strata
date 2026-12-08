@@ -1,0 +1,37 @@
+nbmake-dev27|30|sh /home/dan/clone-of-d/pancake-box/leads-test/nb/nb_make.sh dev27
+nbmake-dev27-102|30|sh /home/dan/clone-of-d/pancake-box/leads-test/nb/nb_make.sh dev27 102
+nbink-dev27|1|sh /home/dan/clone-of-d/pancake-box/leads-test/nb/nb_inkbin.sh dev27
+nbtrio-iq2xs|5|sh /home/dan/clone-of-d/pancake-box/leads-test/nb/nb_trio.sh iq2xs
+nbtrio-iq3s|5|sh /home/dan/clone-of-d/pancake-box/leads-test/nb/nb_trio.sh iq3s
+nbkn-screen|5|RD_STAGE=nbkn-screen RD_LABEL=knscreen sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/kn/kn_run.sh screen
+nbs1-q36fl|5|RD_STAGE=nbs1-q36fl RD_LABEL=s1q36fl sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1q36fl
+nbs1-q36res|5|RD_STAGE=nbs1-q36res RD_LABEL=s1q36res sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1q36res
+nbq36pf27-orn|5|RD_STAGE=nbq36pf27-orn RD_LABEL=q36pf27-orn RD_SUBST='q36pf-scr-orn=q36pf27-orn;q36pf-scr-qw=q36pf27-qw' sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 'sh /home/dan/clone-of-d/pancake-box/leads-test/q36pf/q36pf_pre.sh q36pf-scr-orn nvme25 built hddlink:ornith-Q4_K_M && cp /home/dan/clone-of-d/pancake-box/leads-test/q36pf/1470-q36pf-screen-ornith.json /home/dan/clone-of-d/pancake-box/leads-test/p24wt/bench/specs/ && sh /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_q36prep.sh && . /home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q36pf-scr-orn 1470-q36pf-screen-ornith 100'
+nbq36pf27-qw|5|RD_STAGE=nbq36pf27-qw RD_LABEL=q36pf27-qw RD_SUBST='q36pf-scr-orn=q36pf27-orn;q36pf-scr-qw=q36pf27-qw' sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 'sh /home/dan/clone-of-d/pancake-box/leads-test/q36pf/q36pf_pre.sh q36pf-scr-qw nvme25 built nvmemodel && cp /home/dan/clone-of-d/pancake-box/leads-test/q36pf/1471-q36pf-screen-qwen.json /home/dan/clone-of-d/pancake-box/leads-test/p24wt/bench/specs/ && sh /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_q36prep.sh && . /home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q36pf-scr-qw 1471-q36pf-screen-qwen 200'
+nbcl-adapt|1|RD_STAGE=nbcl-adapt RD_LABEL=adapt-scr sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/cheapleads/cl_run.sh adapt-scr
+nbcl-hsa|1|RD_STAGE=nbcl-hsa RD_LABEL=hsa-scr sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/cheapleads/cl_run.sh hsa-scr
+nbcl-health|1|RD_STAGE=nbcl-health RD_LABEL=health-scr sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/cheapleads/cl_run.sh health-scr
+nbcl-pass|1|RD_STAGE=nbcl-pass RD_LABEL=pass-scr sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/cheapleads/cl_run.sh pass-scr
+nbs1-r9|1|RD_STAGE=nbs1-r9 RD_LABEL=s1r9 sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1r9
+nbs1-r14|1|RD_STAGE=nbs1-r14 RD_LABEL=s1r14 sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_r14.sh
+nbs1-recqsa|1|RD_STAGE=nbs1-recqsa RD_LABEL=s1recqsa sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1recqsa
+nbs1-record|1|RD_STAGE=nbs1-record RD_LABEL=s1record sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1record
+nbs1-recscan|1|RD_STAGE=nbs1-recscan RD_LABEL=s1recscan sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1recscan
+nbs1-swapclk|1|RD_STAGE=nbs1-swapclk RD_LABEL=s1swapclk sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1swapclk
+nbs1-combine|1|RD_STAGE=nbs1-combine RD_LABEL=s1combine sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1combine
+nbs1-ecapmr|1|RD_STAGE=nbs1-ecapmr RD_LABEL=s1ecapmr sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1ecapmr
+nbs1-pwr|10|RD_STAGE=nbs1-pwr RD_LABEL=s1pwr sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_pwr.sh
+nbtrnscreen|5|RD_STAGE=nbtrnscreen RD_LABEL=trnscreen sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/trn/trn_run.sh screen
+nbgdn-iq2|5|RD_STAGE=nbgdn-iq2 RD_LABEL=gdnscr-iq2 sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/gdn/gdn_screen.sh iq2xs
+nbgdn-iq3|5|RD_STAGE=nbgdn-iq3 RD_LABEL=gdnscr-iq3 sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/gdn/gdn_screen.sh iq3s
+nbb4-screen|5|RD_STAGE=nbb4-screen RD_LABEL=b4screen sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/b4/b4_screen.sh screen
+nbmp-minp|5|RD_STAGE=nbmp-minp RD_LABEL=mpminp sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 'MP_LEAN=1 sh /home/dan/clone-of-d/pancake-box/leads-test/mp/mp_speed.sh'
+nbs1-reccopy|1|RD_STAGE=nbs1-reccopy RD_LABEL=s1reccopy sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_run.sh s1reccopy
+nbink-unpark|1|sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/cmb/ink_cmb_unpark.sh
+nbs1-ink|5|RD_STAGE=nbs1-ink RD_LABEL=s1ink sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/s1/s1_ink.sh
+nbinkfast-screen|5|RD_STAGE=nbinkfast-screen RD_LABEL=inkfastscreen sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/fast/ink_fast_screen.sh
+nbinkfast-kl|5|RD_STAGE=nbinkfast-kl RD_LABEL=inkfastkl sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/fast/ink_fast_kl.sh
+nbinkq8-screen|10|RD_STAGE=nbinkq8-screen RD_LABEL=inkq8screen sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/q8t/ink_q8t_screen.sh
+nbinkq8-kl|5|RD_STAGE=nbinkq8-kl RD_LABEL=inkq8kl sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/inkling/q8t/ink_q8t_kl.sh
+nbink-park|1|HDDPARK_REUSE=1 sh /home/dan/clone-of-d/pancake-box/leads-test/dualmode/dm_ikpark.sh
+nbb4-trace|5|RD_STAGE=nbb4-trace RD_LABEL=b4trace sh /home/dan/clone-of-d/pancake-box/leads-test/nb/rd_run.sh build-dev27 sh /home/dan/clone-of-d/pancake-box/leads-test/b4/b4_screen.sh trace

@@ -1,0 +1,160 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "edit",
+  "long64k"
+ ],
+ "note": "GDN_CHUNKED CLEAN CONFIRM SCREEN on IQ3_S ARENA (CAP=58G, RAM_KEEP 2, ADAPT_OVERLAP 1) (PC 2026-12-04, NOT RUN; confirm tier run by gdn/gdn_screen.sh). Question: does STRATA_GDN_CHUNKED=1 (default off on gfx11; the chunked WMMA gated-delta-net scan, FP16 operands: NOT bit-exact by the source comment, class lossy-small) raise PREFILL at 64K reproducibly? Earlier rows, all n=1: 64K prefill IQ2_XS +5.8% (tfa-l1, T-2133; earlier +3.9% / +1.5%), Q2_0 +9..+12% (tfa-l2, T-2126; earlier -3.2% in q20flags T-2122), IQ3_S arena -12.7% (T-2073, noisy, no new run); decode at 32K -3.1% / -1.8%. ONE binary (build-dm) for every arm; base = switch UNSET (as in all earlier runs), gdn = STRATA_GDN_CHUNKED=1 only. Confirm tier: A B B A rounds (odd rounds reversed), 3 independent engine starts per arm, every case once per start, regime canary on every start (cold 64K prefill floor from the stage). Arms warmup, base, gdn, base-late (no gdn-late: arena starts are slower); cases short, edit, long64k only (no 32K decode row on IQ3_S). ESTIMATE (not measured): 10 starts x 3-4 min = 35-45 min.",
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "base": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "gdn": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "base-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ]
+ },
+ "stop": [
+  "gdn arm: the served-path counter pf.gdn.rec.wmma_chunked must be > 0 in its dispatch report (STRATA_DISPATCH_REPORT, ABTEST_DISPATCH_REPORT=1) and 0 in every base arm; there is NO engine log line for the chunked scan on gfx11 (checked: tfa-l1 gdn-chunked log == default log). A gdn start with counter 0 = INERT; a base start with counter > 0 = VOID (the scan is already on by default in this build)",
+  "'resident RAM mode' in the engine log of an arm that is meant to be arena (IQ3_S): INERT",
+  "base vs base-late differ by more than 5% on the long64k PREFILL column: ORDER EFFECT, judge only against the mean of both",
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a result with n < 3 fast starts in an arm is not a verdict",
+  "texts: the harness hashes short / edit replies per start; the run is noisy on its own (earlier same-arm starts gave different hashes), so identity is judged as 'gdn hashes fall inside the set of base hashes' (gdn_sum.py), never from one pair"
+ ],
+ "predict": [
+  {
+   "arm": "gdn",
+   "case": "long64k",
+   "lo": -4.0,
+   "hi": 12.0,
+   "metric": "pct",
+   "why": "ESTIMATE from the n=1 rows: IQ2_XS +5.8 / +3.9 / +1.5, Q2_0 +9..+12 / -3.2, IQ3_S -12.7 (noisy); the kernel replaces gdn_rec_cols (a prompt kernel: it cannot move decode)"
+  },
+  {
+   "arm": "gdn",
+   "case": "short",
+   "lo": -3.7,
+   "hi": 3.7,
+   "metric": "pct",
+   "why": "ESTIMATE: decode of a short prompt is untouched by a prompt kernel; same-shape noise floor 3.7% (MEASURED earlier)"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "gdn": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--conversation-spill-mib": "2048"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  }
+ }
+}

@@ -1,0 +1,80 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": false,
+ "reps": 3,
+ "cases": [
+  "short",
+  "longdec32k"
+ ],
+ "note": "LEAN2 VARIANT of spec 1473 (PC-written 2026-12-05): the longdec100k case is dropped. Reason (arithmetic on MEASURED numbers, UNVERIFIED on this spec): Ornith cold prefill is 72.3-73.6 tok/s at 64K (q36pf-scr-orn.jsonl, build-q36pf) and 169.6 tok/s in the older tfa-ornq4 run: a cold 100K read costs 100000/170 = 9.8 min (best case) to 100000/73 = 23 min per start, x 9 starts (3 arms x reps 3, A B B A) = 1.5-3.4 h of 100K reads alone, against the 5400 s soft stop of the stage. Same arms, proof lines and --kv widths as 1473. ORIGINAL NOTE: KV WIDTH SPEED (CONFIRM, Ornith-1.5 Q4_K_M, short control + 32K + 100K). q36 engine K/V width: default fp32 vs --kv fp16 vs --kv fp8 (fp8 = int8 with one float scale per (KV head, cell); attention accumulates in fp32). 3 reps per arm in A B B A order (confirm tier, no early stop), cases decode tok/s after a cold long read. ESTIMATE ~70 min (9 starts x ~8 min, HDD cold loads ~3 min). Quality is NOT judged here (q36kv gate stages). WRITTEN ONLY, NOT RUN.",
+ "stop": [
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "no strata-q36 line in the engine log = the file was not read by the q36 path: VOID",
+  "more than two slow-regime redos in a row: stop and read the box",
+  "a long case that fails on one arm only (OOM / refusal): read the engine log, do not average over it"
+ ],
+ "proof": {
+  "kvdef": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "kv16": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "kv8": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ]
+ },
+ "arms": {
+  "kvdef": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "kv16": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--kv": "fp16"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "kv8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--kv": "fp8"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  }
+ }
+}

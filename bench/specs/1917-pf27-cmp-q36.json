@@ -1,0 +1,116 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "PF27 ONE-RUN COMPARISON, Qwen3.6 UD-Q4_K_XL FA stack (ATT_GROUPED + FA + FA_HEAVY_FIRST). Same design as 1916; long32k on both arms (cheap here). Arms = the arms of spec 1915. Replaces the held stages pf27cfq / pf27tgq.",
+ "proof": {
+  "q36-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "q36-fa": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel( \\(k_attn_fa2_wmma[^)]*\\))? \\(FP16-level lossy\\)",
+   "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "stop": [
+  "more than one slow-regime start per arm after the single redo: the arm is flagged SLOW and the verdict is NEEDS-MORE (speed void)",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict for that arm (the stage checks every start's own log)",
+  "an arm whose engine log shows a proof line of ANOTHER arm is contaminated: VOID",
+  "the engine log must show the build-pf27-102 library version and the 73-row hipBLASLt table line; the watchdog (live) ends the stage rc 7 otherwise"
+ ],
+ "arms": {
+  "q36-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q36-fa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ },
+ "cmp": {
+  "model": "q36",
+  "model_label": "Qwen3.6-35B-A3B UD-Q4_K_XL (q36 engine)",
+  "ref_arm": "q36-def",
+  "order": [
+   "q36-fa",
+   "q36-def"
+  ],
+  "n_prompts": 24,
+  "longs": {
+   "long16k": 16000,
+   "long32k": 32000
+  },
+  "long32k_on_default": true,
+  "floors": {
+   "q36-def": 400,
+   "q36-fa": 400
+  },
+  "kl_arms": {
+   "q36-fa": "fa"
+  },
+  "kl_arm_list": "def,fa",
+  "rates": {
+   "q36-def": {
+    "load_s": 100,
+    "short_pps": 500,
+    "long_pps": 1000,
+    "dps": 115
+   },
+   "q36-fa": {
+    "load_s": 100,
+    "short_pps": 600,
+    "long_pps": 1500,
+    "dps": 115
+   }
+  },
+  "known_refs": {
+   "text": {
+    "lo": 10,
+    "hi": 10,
+    "what": "Qwen3.6 Q6 KV fp16 width at 32K (gp-kvg-q6): the greedy text diverges at token 10 of 128 (10/128; int8 also 10/128; 64K fp16 21/128)"
+   },
+   "kl": {
+    "mean": 0.001004,
+    "lo": 0.000886,
+    "what": "Qwen3.6 Q4 fp16 KV width vs fp32 KV, teacher-forced (gp-kvl-q4): 4096 tokens mean KL 0.001004 top-1 1.0000; 16000 tokens 0.000886 / 0.9692"
+   }
+  },
+  "null_evidence": "base-late repeats of the default are text-identical and within 0.1% on prefill (nbs1-q36fl2, pf27tim), between-start prefill spread 0.38% on a healthy box (FASTTEST step 1), fp32 repeat KL exactly 0 (gp-kvl-q4); no repeat of the default arm is run here"
+ }
+}

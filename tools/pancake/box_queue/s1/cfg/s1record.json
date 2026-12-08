@@ -1,0 +1,28 @@
+{
+ "label": "s1record",
+ "ref": "base",
+ "late": "base-late",
+ "mid": "base-m1",
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-decode-order-small",
+  "base-m1",
+  "plus-decode-order-small-r",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {
+  "plus-decode-order-small": "no engine proof line exists for this switch; guard = the env name is in the binary and in the arm; the control spread (base vs base-m1 vs base-late) is the null",
+  "plus-decode-order-small-r": "same"
+ },
+ "extract": [],
+ "texts": "same_expected",
+ "pair": [
+  "plus-decode-order-small",
+  "plus-decode-order-small-r"
+ ]
+}

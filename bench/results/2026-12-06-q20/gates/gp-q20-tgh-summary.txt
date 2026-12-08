@@ -1,0 +1,5 @@
+gp-q20-tgh ref: 191/300 = 63.7% (Wilson 95% [58.1, 68.9])
+gp-q20-tgh ecap: PASS success 190/300 = 63.3%, diff -0.3 pts, 95% interval [-3.7, +3.0] (PASS, margin 5 pts), s/success 3.9, task flips (>= 40 pts) 3
+gp-q20-tgh ecap1: PASS success 188/300 = 62.7%, diff -1.0 pts, 95% interval [-4.0, +1.7] (PASS, margin 5 pts), s/success 3.9, task flips (>= 40 pts) 2
+gp-q20-tgh GATE ecap: PASS
+gp-q20-tgh GATE ecap1: PASS

@@ -1,0 +1,91 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "ROUND 2 PLACEHOLDER of the tune stack (PC session 2026-12-02, branch dev-tune, NOT RUN, no plus arms yet). Fill it only after round 1 (spec 1020) has a verdict and the screens m980 .. m1000 (bench/results/2026-12-02-screens/stages-new.txt on origin/dev) have winners. The base of this spec is the STACK of round 1 (arm base-stack = the plus-all env and args of spec 1020, or the stack that survived its bisect); each winner is appended as ONE arm `plus-<flag>` on top of it, exact flags first, lossy ones after, each with its own proof line; base-stack-late is the drift arm. Procedure, order and stopping rule: bench/results/2026-12-02-tune/README-tune.txt. Cases: short, edit, longdec32k (add a prompt case for prompt-side winners: long3k or long32k).",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "proof": {
+  "base-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ],
+  "base-stack-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "base-stack",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "the base of round 2 is the round-1 stack: it must agree with it; plus arms are added below"
+  }
+ ],
+ "stop": [
+  "stop adding when a flag shows below 0.2 percent or the stack regresses (README-tune.txt)"
+ ],
+ "arms": {
+  "warmup": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "base-stack": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  },
+  "base-stack-late": {
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   }
+  }
+ }
+}

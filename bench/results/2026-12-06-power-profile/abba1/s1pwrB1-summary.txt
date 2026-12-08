@@ -1,0 +1,21 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       stack                    decode n=2 mean    125.8 sd    6.6  values 130.4, 121.1
+  edit        stack                    decode n=2 mean    186.1 sd    8.8  values 179.9, 192.3
+  longdec32k  stack                    decode n=1 mean     81.4 sd    nan  values 81.4
+
+== arm vs MEAN of the control arms ['stack'] (percent); control spread = max-min of the control means
+  short       controls stack 125.8  -> base 125.8, control spread 0.0%
+  edit        controls stack 186.1  -> base 186.1, control spread 0.0%
+  longdec32k  controls stack 81.4  -> base 81.4, control spread 0.0%
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 1611 load 0.47 slow=True discarded=True
+  warmup                   rep 0 attempt 1: prefill 2309 load 0.96 slow=False discarded=False
+  stack                    rep 0 attempt 0: prefill 2346 load 0.96 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  stack-r0-a0.engine.log: PROOF OK
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+
+S1 proof=ok order=ok

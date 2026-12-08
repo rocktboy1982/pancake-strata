@@ -1,0 +1,39 @@
+# name|quiet_min|command   (box stages format of leads-run.v1.sh, same as stages-arch.txt; add lines, never edit finished ones; PC session 2026-12-02, branch dev-ple, NOT RUN)
+#
+# RAM TIERING TESTS (2026-12-02): (A) the PLE page-cache replay (spec 1090), (B) the IQ3_S speed / memory screen (spec 1091).  Install: tar xmf the dev-ple files into $LT/mrgwt/ (mtimes reset):
+#   bench/specs/1090-v0223-ple-pagecache-replay.json  bench/specs/1091-v0223-iq3s-vs-iq2s.json  configs/pancake/flashnext-iq3_s-v0223-stock-hip.json (reference preset, the spec's arms do the same swaps)
+#   bench/results/2026-12-02-arch/{ple_fincore.sh, ple_postready_warm.sh, iostat_during.sh, screenp.sh, stages-ple.txt}      then copy the stage lines below into the box stages.txt.
+# Build = the merged dev build (build-mrg, env-mrg.sh), stock preset flashnext-iq2_xs-v0223-stock-hip.json, no stack env (these tests measure a reader and a quant, not the stack).
+#
+# FACTS USED (read from the tree, nothing measured by this session):
+#   PLE table = shard 2 of the IQ2_XS model: /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf (preset arg --ple-gguf; 26.8 GiB / 28.8 GB IQ4_NL).
+#   Default PLE reader = --ple-io direct (O_DIRECT, STRATA_IO_THREADS pread pool, engine/src/platform/direct_file.cpp); mmap and ram use the page cache; STRATA_PLE_WARM=1 runs at PLE open, BEFORE the arena fill (T-1755).
+#   The replay harness has NO after-ready hook (abtest.start_server returns at 'ready: http', the first request follows at once), hence ple_postready_warm.sh run in the background around the replay.
+#
+# ORDER (box one job at a time; each is independent; owner decides the priority):
+#   1. pleram   (about 1 h: 5 server starts, each loads the model; cheap, no build, no code)
+#   2. iq3chk   (seconds, read-only: shard names, free disk, existing packs)  ->  3. iq3pack (about 30 s, 1.5 GB)  ->  4. iq3s (about 1.5-2 h: 5 starts; the IQ3_S arms load 50 GB of experts)
+#   Never run pleram or iq3s beside another job, a build or the pancake.service engine: both measure RAM behaviour (MemAvailable), the page cache and the disk.
+#
+# WHAT EACH ANSWERS:
+#  pleram  Does the page cache pay for the PLE table on this 64 GB box?  Per arm (base direct / ple-mmap / ple-mmap-warm / ple-mmap-postready / base-late): prompt0_to_pdone and ttft per follow-up turn (tools/pancake/req_timeline.py,
+#          replay.jsonl), the PLE ms of 'strata prefill timing: host:', replay min_avail_gib / peak_rss_gib, the table's residency (results/pleram-fincore.txt: fincore + meminfo before, every 15 s during, after),
+#          the disk trace (results/pleram-iostat.txt), the warm log (results/pleram-warm.txt: 'warm start' / 'warm end after N s' for the postready arm ONLY; no such lines = that arm ran as plain ple-mmap = INERT).
+#          Read first: is the table still resident after the arena fill (fincore 'during' lines of the mmap arms); if the mmap arms reach MemAvailable near 0, say so (the risk).
+#  iq3chk  Which files are on the box.  iq3pack builds the pack dir for the IQ3_S gguf (the existing packs are iq2_xs, q2_0, qwen36-ud-q4_k_xl only).
+#  iq3s    tok/s per case (short, edit, longdec32k) of IQ3_S against IQ2_XS on this box, and the tier / budget the engine used (harness fields tier, keep_gib; engine log 'resident RAM mode: N GiB of experts in RAM').
+#          Quality is NOT measured (the KLD table of docs/QUANTS.md is for another model on another box); speed and memory only.
+#
+# Stage lines:
+pleram|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && R=$D/results && A=$D/mrgwt/bench/results/2026-12-02-arch && PLE=/home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf && mkdir -p $R && sh $A/ple_fincore.sh $PLE $R/pleram-fincore.txt before ; (sh $A/iostat_during.sh $R/pleram-iostat.txt 2 &) ; (sh $A/ple_fincore.sh $PLE $R/pleram-fincore.txt during 15 &) ; (sh $A/ple_postready_warm.sh $R/pleram-warm.txt $PLE 8080 &) ; sleep 2; replay pleram 1090-v0223-ple-pagecache-replay --arms base,ple-mmap,ple-mmap-warm,ple-mmap-postready,base-late; for f in pleram-iostat.txt pleram-fincore.txt pleram-warm.txt; do kill $(cat $R/$f.pid) 2>/dev/null; done; sh $A/ple_fincore.sh $PLE $R/pleram-fincore.txt after; true
+iq3chk|1|SD=/home/dan/clone-of-d/Strata-data; { ls -l $SD/models/IQ3_S $SD/models/IQ2_XS $SD/packs; df -h $SD | tail -1; ls $SD/packs/iq2_xs; head -3 $SD/packs/iq2_xs/native_experts.txt; } > /home/dan/clone-of-d/pancake-box/leads-test/results/iq3chk.txt 2>&1; true
+iq3pack|2|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && SD=/home/dan/clone-of-d/Strata-data && G=$(ls $SD/models/IQ3_S/*00001-of-*.gguf | head -1) && [ -n "$G" ] && [ ! -e $SD/packs/iq3_s/native_experts.txt ] && [ "$(df -BG --output=avail $SD | tail -1 | tr -dc 0-9)" -ge 28 ] && mkdir -p $SD/packs/iq3_s && { $ABTEST_PYTHON -c 'import numpy' 2>/dev/null && PY=$ABTEST_PYTHON || PY=python3; $PY $D/mrgwt/terminal/tools/iq_pack.py --gguf $G --out $SD/packs/iq3_s > $D/results/iq3pack.log 2>&1; rc=$?; echo "IQ3PACK_DONE rc=$rc" >> $D/results/iq3pack.log; ls -l $SD/packs/iq3_s >> $D/results/iq3pack.log 2>&1; [ $rc = 0 ]; }
+iq3s|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && [ -s /home/dan/clone-of-d/Strata-data/packs/iq3_s/native_experts.txt ] && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp iq3s 1091-v0223-iq3s-vs-iq2s 1000
+#
+# NOTES for the box session (not stage lines):
+#  - iq3pack: NO --experts-bin (it would write a 50 GB copy of the experts; the engine reads them in place from the gguf through native_experts.txt). NO --base (hard links on NTFS). If the packer stops with a message
+#    about --compat-bf16 (small Q8_0 projections, as for Unsloth's files), the ISTA GSQ-RCO file is not stored like the IQ2_XS one: add --compat-bf16 to the stage line and say so in the ledger row. The shard names in
+#    spec 1091 / the preset (...-IQ3_S-00001-of-00002.gguf, ...-00002-of-00002.gguf) follow the IQ2_XS names: compare with results/iq3chk.txt before running iq3s.
+#  - pleram arm env PLE_POSTREADY_WARM=1 is only a marker read by the watcher from the arm's config; the engine ignores it. The watcher reads the file with dd (nice 19, ionice idle) AFTER the server answers, so
+#    it runs beside the first requests: the early turns of that arm include the warm's disk read; judge the arm from turn 2 on and by fincore, never turn 0 alone.
+#  - iq3s: the capped.sh scope has MemoryMax 54G (CAP) and waits for 48 GiB available before a start: if the IQ3_S arm is killed (OOM of the scope) raise CAP for this stage only (CAP=60G exported before screenp) and say so.

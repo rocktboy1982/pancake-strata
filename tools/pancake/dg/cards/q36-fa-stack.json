@@ -1,0 +1,208 @@
+{
+ "schema": "card/1",
+ "id": "q36-fa-stack",
+ "title": "Qwen3.6 UD-Q4_K_XL flash-attention prompt stack: STRATA_Q36_ATT_GROUPED + STRATA_Q36_FA + STRATA_Q36_FA_HEAVY_FIRST (FP16-level, lossy)",
+ "class": "lossy",
+ "model": {
+  "name": "qwen3.6-35b-a3b",
+  "kind": "q36",
+  "pack": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+  "quant": "UD-Q4_K_XL",
+  "on_hdd_ok": false
+ },
+ "engine": {
+  "build": "build-pf27-102",
+  "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+  "ref": "port/v0227-prefill@e3398fdb5",
+  "rocm_root": "/opt/rocm/core-10.2",
+  "hipblaslt_key": "100500",
+  "src_dirs": [
+   "/home/dan/clone-of-d/pancake-box/leads-test/pf27wt/engine"
+  ]
+ },
+ "arms": [
+  {
+   "name": "def",
+   "role": "base",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long32k": 1035.9,
+     "long64k": 641.3
+    },
+    "decode_tps": 114.5,
+    "source": "MEASURED: pf27tim default 32K 1035.9 / 64K 641.3 (state log 2026-12-06 10:25); decode short 114.5 (s1q36res2 base, n=2, +-56.6)"
+   }
+  },
+  {
+   "name": "fa",
+   "role": "candidate",
+   "start_env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1"
+   },
+   "start_args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "request": {},
+   "proof": [
+    "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+    "STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+    "STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first"
+   ],
+   "expect": {
+    "prefill_by_case": {
+     "long32k": 1312.1,
+     "long64k": 1049.7
+    },
+    "decode_tps": 117.8,
+    "source": "MEASURED: pf27tim tim-fa 32K 1312.1 / 64K 1049.7 (n=1); decode short +3.0% n.s. over 114.4 (s1q36fl2) = 117.8 (ESTIMATE of the point)"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "short",
+   "metric": "decode_tps",
+   "prompt_tokens": 29,
+   "gen_tokens": 512,
+   "passes": 3
+  },
+  {
+   "name": "long32k",
+   "metric": "prompt_tps",
+   "prompt_tokens": 31409,
+   "gen_tokens": 256,
+   "passes": 1
+  },
+  {
+   "name": "long64k",
+   "metric": "prompt_tps",
+   "prompt_tokens": 65197,
+   "gen_tokens": 32,
+   "passes": 1,
+   "regime_floor_tps": 400.0
+  }
+ ],
+ "decision": {
+  "rule": "owner-2026-12-06",
+  "base": "def",
+  "keep_pct": 5,
+  "keep_pct_prefill": 10,
+  "floor_pct": -3,
+  "interval": "lower>0",
+  "starts": 2,
+  "late_base": false
+ },
+ "kill": [
+  {
+   "text": "fa below +3% cold prefill at long32k and long64k: no lever (spec 1915 kill line, pf27fa FA_FAST/FA_LAZY8 were dropped at +1.0/+1.9%)",
+   "arm": "fa",
+   "case": "long64k"
+  },
+  {
+   "text": "an fa engine log showing a proof line of the default arm, or def showing an fa line: contaminated start, VOID",
+   "arm": "fa"
+  },
+  {
+   "text": "def cold 64K prefill below 400 tok/s (the runner regime floor; 62% of the measured 641.3): slow box state, the start is redone once",
+   "arm": "def",
+   "case": "long64k"
+  }
+ ],
+ "quality": {
+  "kind": "one-run-cmp",
+  "tool": "pf_cmp",
+  "spec": "1917-pf27-cmp-q36",
+  "cached_reference": true,
+  "minutes": 12.0,
+  "minutes_source": "ESTIMATE: one start per arm + 24 prompts + long32k/64k reads (spec 1917; replaces pf27cfq + pf27tgq)",
+  "task_gate_only_if_needs_more": true
+ },
+ "baseline": {
+  "use_store": true,
+  "key_fields": {
+   "exe_sha1": "<from the exe at run time>",
+   "pack": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+   "runtime": "/opt/rocm/core-10.2",
+   "case": "long64k",
+   "arm": "def"
+  },
+  "canary": "canary-v1"
+ },
+ "estimate": {
+  "minutes": 24.0,
+  "basis": "computed from the arms' expect.* rates (2 starts per arm) + 12 min quality (ESTIMATE)"
+ },
+ "preflight": {
+  "harness_tree": "pf27wt",
+  "env_file": "env-dev27-102.sh",
+  "preset": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+  "reach": [
+   "nb102x/rd_run.sh"
+  ],
+  "log_samples": {
+   "def": "pf27tim/tim-r0-a0.engine.log",
+   "fa": "pf27tim/tim-fa-r0-a0.engine.log"
+  },
+  "post_check": [
+   {
+    "kind": "file",
+    "path": "results/dg/q36-fa-stack.json",
+    "written_by": "dg/dg2.py"
+   }
+  ],
+  "storage": {
+   "files": [
+    {
+     "path": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+     "hdd_ok": false
+    },
+    {
+     "path": "/home/dan/clone-of-d/pancake-box/leads-test/build-pf27-102/strata",
+     "hdd_ok": false
+    }
+   ],
+   "nvme_floor_gib": 25
+  },
+  "results": {
+   "labels": [
+    "dg-q36-fa-stack"
+   ],
+   "dir": "results",
+   "move_aside": true
+  },
+  "stage": {
+   "shim": "rd102-failfast",
+   "runner": "nb102x/rd_run.sh"
+  },
+  "regime": {
+   "measured_default": {
+    "long64k": 641.3
+   }
+  }
+ },
+ "sources": [
+  "spec 1915-pf27-q36-fa-confirm",
+  "spec 1917-pf27-cmp-q36",
+  "pf27tim (T-2146 era)",
+  "nbs1-q36fl2 (dev27 binary, +74.8% at 64K)"
+ ],
+ "notes": "UNVERIFIED: the env file of the pf27 runner (card assumes env-dev27-102.sh for ABTEST_PYTHON / STRATA_ROCM_ROOT). The proof regex of spec 1915 for the fa arm ends 'flash kernel \\(FP16-level lossy\\)' but the engine prints 'flash kernel (k_attn_fa2_wmma: ...) (FP16-level lossy)': stale, would flag a working arm INERT; this card carries the corrected regex (MEASURED against pf27tim/tim-fa engine log)."
+}

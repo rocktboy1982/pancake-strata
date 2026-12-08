@@ -1,0 +1,38 @@
+py102: tools/pancake/quality_gate.py: 2 x core-10.0 -> core-10.2 in memory
+  WARNING: only 2 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+generating 48 continuations with ref ...
+complete set: /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg/set.filled.json (48 requests (0 without continuation), prompts 321 / 1474 / 64155 tokens (min / median / max), 9250 scored tokens; kinds agent 4, code 4, deep32k 4, deep64k 2, docs 4, edit-ctx 6, edit-short 6, english 4, first 4, multilingual 4, toolres 6); commit it as the set
+  WARNING: only 15 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ref (a) ...
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ref (b) ...
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ecap ...
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ecap1 ...
+ecap                     PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.854%, 106 differences, 98 near-ties (margin <= 0.75): FAIL
+ecap1                    PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.768%, 114 differences, 105 near-ties (margin <= 0.75): FAIL
+gp-q20-qg ecap: PASS (rate PASS, events PASS) diff -0.038 pt, 90% interval [-0.194, +0.111], mismatch 1.146% vs ref [1.222, 1.146]%, large-margin events 0 vs [1, 0] (p 1.0), 9250 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg ecap1: PASS (rate PASS, events PASS) diff +0.049 pt, 90% interval [-0.125, +0.226], mismatch 1.232% vs ref [1.222, 1.146]%, large-margin events 0 vs [1, 0] (p 1.0), 9250 tokens, class A NO LOSS BEYOND NOISE
+gp-q20-qg noise: the two ref scorings differ by 0.076 pt (1.222% / 1.146%)
+gp-q20-qg GATE ecap: PASS
+gp-q20-qg GATE ecap1: PASS
+ref [ref-a.tsv.engine.log]: PROOF OK
+ref [ref-b.tsv.engine.log]: PROOF OK
+ecap [ecap.tsv.engine.log]: PROOF OK
+ecap1 [ecap1.tsv.engine.log]: PROOF OK
+WBGQG_DONE rc=0 proof=ok pack=q20 mode=fill arms=ref,ecap,ecap1

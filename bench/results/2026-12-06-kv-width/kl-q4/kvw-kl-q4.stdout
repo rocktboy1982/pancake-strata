@@ -1,0 +1,15 @@
+[kl 4096] fp32b: mean KL 0.000000 top-1 1.0000 -> REF
+[kl 4096] fp16: mean KL 0.001004 top-1 1.0000 -> PASS
+[kl 4096] fp8: mean KL 0.001667 top-1 1.0000 -> PASS
+[kl 16000] fp32b: mean KL 0.000000 top-1 1.0000 -> REF
+[kl 16000] fp16: mean KL 0.000886 top-1 0.9692 -> FAIL
+[kl 16000] fp8: mean KL 0.001518 top-1 0.9692 -> FAIL
+== summary ==
+kl 4096 fp32b: mean 0.000000 top-1 1.0000 REF
+kl 4096 fp16: mean 0.001004 top-1 1.0000 PASS
+kl 4096 fp8: mean 0.001667 top-1 1.0000 PASS
+kl 16000 fp32b: mean 0.000000 top-1 1.0000 REF
+kl 16000 fp16: mean 0.000886 top-1 0.9692 FAIL
+kl 16000 fp8: mean 0.001518 top-1 0.9692 FAIL
+VERDICT FAIL 16000:fp16,16000:fp8
+GATE_DONE rc=0

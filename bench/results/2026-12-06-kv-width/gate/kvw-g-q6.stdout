@@ -1,0 +1,48 @@
+[fp32] agree 10000: 128 tokens in 10 s
+[fp32] agree 32768: 128 tokens in 35 s
+[fp32] agree 65536: 128 tokens in 103 s
+[fp32] needle 32768@0.1#0: HIT (31 s)
+[fp32] needle 32768@0.5#0: HIT (31 s)
+[fp32] needle 32768@0.9#0: HIT (31 s)
+[fp32] needle 32768@0.1#1: HIT (31 s)
+[fp32] needle 32768@0.5#1: HIT (31 s)
+[fp32] needle 32768@0.9#1: HIT (32 s)
+[fp32] needle 65536@0.1#0: HIT (98 s)
+[fp32] needle 65536@0.5#0: HIT (97 s)
+[fp32] needle 65536@0.9#0: HIT (97 s)
+[fp16] agree 10000: 128 tokens in 10 s
+[fp16] agree 32768: 128 tokens in 35 s
+[fp16] agree 65536: 128 tokens in 102 s
+[fp16] needle 32768@0.1#0: HIT (31 s)
+[fp16] needle 32768@0.5#0: HIT (31 s)
+[fp16] needle 32768@0.9#0: HIT (31 s)
+[fp16] needle 32768@0.1#1: HIT (31 s)
+[fp16] needle 32768@0.5#1: HIT (32 s)
+[fp16] needle 32768@0.9#1: HIT (32 s)
+[fp16] needle 65536@0.1#0: HIT (97 s)
+[fp16] needle 65536@0.5#0: HIT (96 s)
+[fp16] needle 65536@0.9#0: HIT (96 s)
+[fp8] agree 10000: 128 tokens in 10 s
+[fp8] agree 32768: 128 tokens in 34 s
+[fp8] agree 65536: 128 tokens in 100 s
+[fp8] needle 32768@0.1#0: HIT (31 s)
+[fp8] needle 32768@0.5#0: HIT (31 s)
+[fp8] needle 32768@0.9#0: HIT (31 s)
+[fp8] needle 32768@0.1#1: HIT (31 s)
+[fp8] needle 32768@0.5#1: HIT (31 s)
+[fp8] needle 32768@0.9#1: HIT (31 s)
+[fp8] needle 65536@0.1#0: HIT (96 s)
+[fp8] needle 65536@0.5#0: HIT (96 s)
+[fp8] needle 65536@0.9#0: HIT (97 s)
+[fp32b] agree 10000: 128 tokens in 10 s
+[fp32b] agree 32768: 128 tokens in 35 s
+[fp32b] agree 65536: 128 tokens in 103 s
+== summary ==
+agreement 10000: fp16 equal-prefix 128/128; fp8 equal-prefix 128/128; fp32b equal-prefix 128/128
+agreement 32768: fp16 equal-prefix 10/128 (diverges at 10); fp8 equal-prefix 10/128 (diverges at 10); fp32b equal-prefix 128/128
+agreement 65536: fp16 equal-prefix 21/128 (diverges at 21); fp8 equal-prefix 122/128 (diverges at 122); fp32b equal-prefix 128/128
+needle fp32: 9/9 REF
+needle fp16: 9/9 PASS
+needle fp8: 9/9 PASS
+VERDICT no FAIL (read the rows: PASS/VOID/REF)
+GATE_DONE rc=0

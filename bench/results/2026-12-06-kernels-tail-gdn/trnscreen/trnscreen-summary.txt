@@ -1,0 +1,72 @@
+ref [1600-ref.log]: PROOF OK  (last counters: tail experts -, renorm rows -)
+tail7 [1600-tail7.log]: PROOF OK  (last counters: tail experts 100580, renorm rows -)
+tail7r [1600-tail7r.log]: PROOF OK  (last counters: tail experts 102276, renorm rows 86817)
+tail4 [1600-tail4.log]: PROOF OK  (last counters: tail experts 177892, renorm rows -)
+tail4r [1600-tail4r.log]: PROOF OK  (last counters: tail experts 176646, renorm rows 124286)
+--- last 60 lines of the abtest stdout (speed table: read the per-case rows vs ref and the ref / ref-late null) ---
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:30:50 prev_run_s=114 gap_s=154 rd_sect=115877989348 wr_sect=2640950784 io_ticks_ms=79484096 d_rd_sect=149514968 d_wr_sect=537784 d_io_ticks_ms=50294 cached_kb=55562936 mlocked_kb=0 memavail_kb=61031984 nvme_temp_c=61 compact_stall_d=0
+STARTLOAD 2026-12-06T05:31:44 loaded 33.02 GiB at 1.07 GiB/s rate=1.07
+rep 1 tail7                short 100.9 edit 120.1 short 102.5 edit 122.3 short 88.5 edit 124.4 short 87.0 edit 122.8  foreign CPU 4% [('kcompactd0', 9), ('kworker/17:2-mm_percpu_wq', 2), ('sh', 2)]  gpu 1931/1249 MHz 58C 133W gtt 41M cpu 3165MHz 61C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD native_experts.txt 0.00 0.0 s: skipped, 100% of 0.00 GiB already cached
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 32.9 s (1.11 GiB/s; was 10% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 5 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T05:33:25 prev_run_s=115 gap_s=155 rd_sect=116027609372 wr_sect=2641488472 io_ticks_ms=79535072 d_rd_sect=149620024 d_wr_sect=537688 d_io_ticks_ms=50976 cached_kb=55570984 mlocked_kb=0 memavail_kb=61047868 nvme_temp_c=61 compact_stall_d=2
+STARTLOAD 2026-12-06T05:34:19 loaded 33.02 GiB at 1.08 GiB/s rate=1.08
+rep 1 ref                  short 102.4 edit 105.7 short 95.3 edit 110.8 short 83.8 edit 111.2 short 86.7 edit 109.6  foreign CPU 4% [('kcompactd0', 5), ('sh', 2), ('kswapd0', 1)]  gpu 1959/1249 MHz 58C 139W gtt 41M cpu 3517MHz 63C igpu 0%/vcn 0% fclk 0
+
+outlier rule robust: 4 slow starts left out (more than 8.75% below the arm's reference start on a case; a robust run repeats them), 1 passes dropped (|x - median| > 3.5 x max(1.4826 MAD, 2.5% of the median) within arm, case and request slot, >= 3 values; the pass goes whole)
+  ref                  rep 0 attempt 0 slow start (means): short 57.5, edit 87.2
+  tail4                rep 0 attempt 0 slow start (means): short 78.7, edit 129.0
+  tail4r               rep 0 attempt 0 slow start (means): short 74.0, edit 112.9
+  tail4                rep 1 attempt 0 slow start (means): short 61.4, edit 131.6
+  tail7r               rep 0 attempt 0 pass 0: short 105.9 outside [80.5, 104.3], edit 118.5
+
+block of 4 passes per start: intervals widened by sqrt(design effect 2.35) (1 + (passes - 1) x 0.45, the start-shared share of the noise)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  ref                      91.9 +-   8.2  (n=8)
+                              drafts accepted 0.82
+  short  tail7                    95.4 +-   9.9  (n=8)   vs ref:  +3.9% +-  6.2%  -> no difference
+                              drafts accepted 0.84
+  short  tail7r                   92.9 +-   5.6  (n=7)   vs ref:  +1.9% +-  7.0%  -> no difference
+                              drafts accepted 0.85
+  short  tail4                   103.2 +-   8.2  (n=8)   vs ref: +12.4% +-  6.9%  -> better
+                              drafts accepted 0.82
+  short  tail4r                  104.3 +-   5.1  (n=8)   vs ref: +13.5% +-  5.1%  -> better
+                              drafts accepted 0.85
+  edit   ref                     110.0 +-   2.5  (n=8)
+                              drafts accepted 0.93
+  edit   tail7                   122.6 +-   2.9  (n=8)   vs ref: +11.5% +-  3.1%  -> better
+                              drafts accepted 0.93
+  edit   tail7r                  120.8 +-   4.5  (n=7)   vs ref: +10.0% +-  2.3%  -> better
+                              drafts accepted 0.92
+  edit   tail4                   141.4 +-   4.0  (n=8)   vs ref: +28.6% +-  3.1%  -> better
+                              drafts accepted 0.93
+  edit   tail4r                  140.8 +-   4.4  (n=8)   vs ref: +28.0% +-  3.0%  -> better
+                              drafts accepted 0.93
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  tail7                DIFFERENT text -> lossy or placement-dependent: quality gate
+  tail7r               DIFFERENT text -> lossy or placement-dependent: quality gate
+  tail4                DIFFERENT text -> lossy or placement-dependent: quality gate
+  tail4r               DIFFERENT text -> lossy or placement-dependent: quality gate
+SCREEN_DONE rc=0 prefill-min=1000 lean=block
+pf_verdict: pack trn-iq2xs mode block base ref cut 0.20% mult 2; floors: edit 1.21%  short 1.01%
+VERDICT tail4 PROMOTE best edit +28.55% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +12.36%  | edit+28.6% short+12.4%
+VERDICT tail4r PROMOTE best edit +28.00% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +13.53%  | edit+28.0% short+13.5%
+VERDICT tail7 PROMOTE best edit +11.46% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +3.86%  | edit+11.5% short+3.9%
+VERDICT tail7r PROMOTE best edit +9.51% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +2.93%  | edit+9.5% short+2.9%
+---- LEAN VERDICT (pf_verdict.py, pack trn-iq2xs; arm vs ref only: tailNr vs tailN is read from the table above) ----
+pf_verdict: pack trn-iq2xs mode block base ref cut 0.20% mult 2; floors: edit 1.21%  short 1.01%
+VERDICT tail4 PROMOTE best edit +28.55% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +12.36%  | edit+28.6% short+12.4%
+VERDICT tail4r PROMOTE best edit +28.00% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +13.53%  | edit+28.0% short+13.5%
+VERDICT tail7 PROMOTE best edit +11.46% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +3.86%  | edit+11.5% short+3.9%
+VERDICT tail7r PROMOTE best edit +9.51% (needs > 2.42% = max(0.20, 2 x floor 1.21)) worst short +2.93%  | edit+9.5% short+2.9%

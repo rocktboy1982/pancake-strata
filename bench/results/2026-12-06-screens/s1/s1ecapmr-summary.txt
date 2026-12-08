@@ -1,0 +1,53 @@
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  edit        base                     decode n=2 mean    188.6 sd   27.5  values 169.2, 208.1
+  edit        plus-minrows4            decode n=2 mean    184.6 sd   13.2  values 175.2, 193.9
+  edit        plus-minrows3            decode n=2 mean    187.5 sd    8.5  values 181.5, 193.5
+  edit        base-late                decode n=2 mean    182.9 sd   14.4  values 172.7, 193.1
+  longdec32k  base                     decode n=1 mean     76.9 sd    nan  values 76.9
+  longdec32k  plus-minrows4            decode n=1 mean     81.4 sd    nan  values 81.4
+  longdec32k  plus-minrows3            decode n=1 mean     80.7 sd    nan  values 80.7
+  longdec32k  base-late                decode n=1 mean     80.9 sd    nan  values 80.9
+
+== arm vs MEAN of the control arms ['base', 'base-late'] (percent); control spread = max-min of the control means
+  edit        controls base 188.6, base-late 182.9  -> base 185.8, control spread 3.1%
+  edit        plus-minrows4            vs controls   -0.7%  (vs base alone -2.2%, n=2)  -> FLAT
+  edit        plus-minrows3            vs controls   +0.9%  (vs base alone -0.6%, n=2)  -> FLAT
+  longdec32k  controls base 76.9, base-late 80.9  -> base 78.9, control spread 5.1%  ORDER EFFECT (> 5%)
+  longdec32k  plus-minrows4            vs controls   +3.2%  (vs base alone +5.9%, n=1)  -> FLAT
+  longdec32k  plus-minrows3            vs controls   +2.3%  (vs base alone +4.9%, n=1)  -> FLAT
+
+== regime canary (every attempt)
+  warmup                   rep 0 attempt 0: prefill 2372 load 1.02 slow=False discarded=False
+  base                     rep 0 attempt 0: prefill 2384 load 0.96 slow=False discarded=False
+  plus-minrows4            rep 0 attempt 0: prefill 1509 load 0.69 slow=True discarded=True
+  plus-minrows4            rep 0 attempt 1: prefill 1695 load 0.43 slow=True discarded=True
+  plus-minrows4            rep 0 attempt 2: prefill 1519 load 0.46 slow=True discarded=False
+  plus-minrows3            rep 0 attempt 0: prefill 2291 load 0.97 slow=False discarded=False
+  base-late                rep 0 attempt 0: prefill 2356 load 0.96 slow=False discarded=False
+  base-late                rep 0 attempt 1: prefill 2376 load 0.97 slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-late-r0-a0.engine.log: PROOF OK
+  base-late-r0-a1.engine.log: PROOF OK
+  base-r0-a0.engine.log: PROOF OK
+  plus-minrows3-r0-a0.engine.log: PROOF OK
+  plus-minrows4-r0-a0.engine.log: PROOF OK
+  plus-minrows4-r0-a1.engine.log: PROOF OK
+  plus-minrows4-r0-a2.engine.log: PROOF OK
+
+== extracted engine-log values per arm (last of each log; max for counters)
+  ecap_skipped               base                     [69949.0]
+  ecap_skipped               plus-minrows4            [61190.0, 63034.0, 62026.0]
+  ecap_skipped               plus-minrows3            [66740.0]
+  ecap_skipped               base-late                [56911.0, 69397.0]
+  ok: ecap_skipped of plus-minrows3 = 66740 > plus-minrows4 = 62026
+  INERT: ecap_skipped of plus-minrows4 (62026) is not larger than base (69949)
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  edit        plus-minrows4            text IDENTICAL to base
+  edit        plus-minrows3            text IDENTICAL to base
+  edit        base-late                text IDENTICAL to base
+
+S1 PROOF PROBLEM in 1 item(s): ['inert:plus-minrows4']: those arms are INERT / unproven / missing, NOT results
+S1 ORDER EFFECT: the control arms differ by more than 5% on a case: judge nothing from that case without the control spread
+S1 proof=PROBLEM order=AFFECTED

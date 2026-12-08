@@ -1,0 +1,4 @@
+nbmemfix-tlg1|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+nbtrnqg|1|TRN_ENVFILE=/home/dan/clone-of-d/pancake-box/leads-test/env-dev27-102.sh TRN_ARMS=ref,tail7,tail7r,tail4,tail4r RD_STAGE=nbtrnqg RD_LABEL=trnqg sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/rd_run.sh build-dev27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/trn/trn_run.sh qg
+nbmemfix-tlg2|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+nbtrntg|1|TRN_ENVFILE=/home/dan/clone-of-d/pancake-box/leads-test/env-dev27-102.sh TRN_ARMS=ref,tail4,tail4r,tail7r RD_STAGE=nbtrntg RD_LABEL=trntg sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/rd_run.sh build-dev27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/trn/trn_run.sh tg

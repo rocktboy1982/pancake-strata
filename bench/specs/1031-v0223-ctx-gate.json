@@ -1,0 +1,130 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "longdec64k",
+  "longdec32k",
+  "edit"
+ ],
+ "note": "CONTEXT-LENGTH GATE of the daily stack (owner 2026-12-02: do NOT drop any stack member; mitigate the 64K long-decode loss by switching a member OFF per request by context length, no restart). Spec 1030 attributes the loss (stack with DFlash2 only: longdec64k 75.9 vs base 83.1, -9%, while edit +117%/+33% and longdec32k +18%); this spec tests the generic mechanism of engine/include/strata/core/ctx_gate.hpp (branch dev-ctxgate), independent of which member 1030 blames. Arms: plus-all = full stack, no gate (same as 1030's plus-all); plus-all-gate-all = plus-all + STRATA_STACK_LONG_CTX=49152 (every member with a gate switched off from position 49152: ECAP, adaptive swaps auto climb, k-miss, prompt tail); plus-all-gate-ecap / -swaps / -kmiss = ONLY STRATA_VERIFY_ECAP_MAX_CTX / STRATA_ADAPT_SWAPS_AUTO_MAX_CTX / STRATA_ADAPT_KMISS_MAX_CTX = 49152. Cases longdec64k (starts above 49152: the gate acts), longdec32k and edit (stay below it: the gate must NOT change them). Read: (1) PROOF lines in the engine log: 'strata ctx-gate: ECAP off from ctx 49152, ...' at start and 'strata ctx-gate: <member> gated off n windows' per request (n > 0 on longdec64k, none on longdec32k / edit); (2) longdec32k and edit tok/s of every gate arm == plus-all within noise (the gate leaves short contexts alone); (3) longdec64k: which gate arm moves toward base (83.1); gate-all is the combined answer. If gate-all restores ~83 on longdec64k and keeps edit/longdec32k, the hybrid ships (default STRATA_STACK_LONG_CTX=49152 in the stack launch); if a single member explains it, gate only that one. LOSSY (ECAP): no text comparison. Fast rows only; each arm is one start (~3 min).",
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-all": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-all-gate-all": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_STACK_LONG_CTX": "49152"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-all-gate-ecap": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP_MAX_CTX": "49152"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-all-gate-swaps": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ADAPT_SWAPS_AUTO_MAX_CTX": "49152"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "plus-all-gate-kmiss": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ADAPT_KMISS_MAX_CTX": "49152"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-all-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

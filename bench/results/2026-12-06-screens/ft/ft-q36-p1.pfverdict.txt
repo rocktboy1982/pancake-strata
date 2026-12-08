@@ -1,0 +1,7 @@
+pf_verdict: pack ft-q36q4 mode screen1 base base cut 0.20% mult 2; floors: edit none  long64k none  short none
+VERDICT chunk1024 UNJUDGED (no noise floor for pack ft-q36q4: run pf_noise.sh first) gains edit-0.4% long64k-2.7% short+8.6%
+VERDICT chunk4096 UNJUDGED (no noise floor for pack ft-q36q4: run pf_noise.sh first) gains edit-17.1% long64k+1.2% short-1.8%
+VERDICT ckpt2k UNJUDGED (no noise floor for pack ft-q36q4: run pf_noise.sh first) gains edit+0.6% long64k-0.0% short-0.2%
+VERDICT ckpt8k UNJUDGED (no noise floor for pack ft-q36q4: run pf_noise.sh first) gains edit-1.2% long64k+0.1% short-1.1%
+VERDICT pswaps0 UNJUDGED (no noise floor for pack ft-q36q4: run pf_noise.sh first) gains edit-0.4% long64k+0.0% short-0.8%
+VERDICT pswaps512 UNJUDGED (no noise floor for pack ft-q36q4: run pf_noise.sh first) gains edit-23.3% long64k+0.1% short-31.3%

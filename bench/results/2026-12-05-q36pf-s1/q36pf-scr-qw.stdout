@@ -1,0 +1,48 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T00:16:09 prev_run_s=NA gap_s=NA rd_sect=89428052236 wr_sect=1197178320 io_ticks_ms=61019378 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=34836396 mlocked_kb=0 memavail_kb=61152676 nvme_temp_c=43 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T00:17:16 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 4.02 25.3 s (0.16 GiB/s; stopped; waited 40.1 s for the arena)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 140.3 short 135.6 long64k 20.4/718p 65198t  foreign CPU 7% [('kcompactd0', 30), ('kworker/16:1-mm_percpu_wq', 21), ('kworker/16:2-events', 15)]  gpu 2464/1235 MHz 75C 243W gtt 53M cpu 2115MHz 61C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 180 s run
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T00:19:34 prev_run_s=180 gap_s=205 rd_sect=89468935204 wr_sect=1197178952 io_ticks_ms=61065317 d_rd_sect=40882968 d_wr_sect=632 d_io_ticks_ms=45939 cached_kb=37949308 mlocked_kb=0 memavail_kb=61171368 nvme_temp_c=45 compact_stall_d=43
+STARTLOAD 2026-12-05T00:19:54 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 qw-def               short 140.8 short 136.4 long64k 18.8/694p 65198t  foreign CPU 25% [('xdelta3', 94), ('kswapd0', 92), ('kworker/5:2-events_freezable', 32)]  gpu 2364/1235 MHz 77C 236W gtt 53M cpu 2182MHz 73C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 135 s run
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T00:22:15 prev_run_s=135 gap_s=160 rd_sect=89472454428 wr_sect=1197179400 io_ticks_ms=61069611 d_rd_sect=3519224 d_wr_sect=448 d_io_ticks_ms=4294 cached_kb=34098424 mlocked_kb=0 memavail_kb=61160560 nvme_temp_c=44 compact_stall_d=210
+STARTLOAD 2026-12-05T00:22:35 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 qw-pfg               short 140.6 short 135.7 long64k 20.3/763p 65198t  foreign CPU 0% [('migration/12', 0), ('migration/13', 0), ('polkitd', 0)]  gpu 2528/1234 MHz 79C 251W gtt 53M cpu 2124MHz 64C igpu 0%/vcn 0% fclk 0
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-05T00:24:26 prev_run_s=126 gap_s=131 rd_sect=89473448108 wr_sect=1197179816 io_ticks_ms=61072953 d_rd_sect=993680 d_wr_sect=416 d_io_ticks_ms=3342 cached_kb=34613536 mlocked_kb=0 memavail_kb=61147364 nvme_temp_c=45 compact_stall_d=0
+STARTLOAD 2026-12-05T00:24:42 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 140.4 short 135.8 long64k 19.0/760p 65198t  foreign CPU 0% [('snapd', 1), ('systemd', 0), ('rcu_preempt', 0)]  gpu 2528/1249 MHz 82C 252W gtt 53M cpu 2062MHz 66C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  qw-def                  138.6 +-  28.0  (n=2)
+                              drafts accepted 0.73
+  short  qw-pfg                  138.1 +-  31.1  (n=2)   vs qw-def:  -0.3% +-  2.3%  -> no difference
+                              drafts accepted 0.73
+  short  base-late               138.1 +-  29.2  (n=2)   vs qw-def:  -0.4% +-  0.9%  -> no difference
+                              drafts accepted 0.73
+  long64k qw-def                  694.1 +-   nan  (n=1)
+  long64k qw-pfg                  762.6 +-   nan  (n=1)   vs qw-def:  +9.9% +-  nan%  -> no difference
+  long64k base-late               759.8 +-   nan  (n=1)   vs qw-def:  +9.5% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  qw-pfg               identical on every case -> exact
+  base-late            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short -0.4%  long64k +9.5%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  qw-pfg               short -0.1%  long64k +4.9%  -> PROMOTE to confirm
+SCREEN_DONE rc=0 prefill-min=200

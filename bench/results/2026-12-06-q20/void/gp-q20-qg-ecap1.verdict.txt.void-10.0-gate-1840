@@ -1,0 +1,28 @@
+{
+ "requests": 48,
+ "tokens_cand": 9102,
+ "tokens_stock_arms": [
+  9102,
+  9102
+ ],
+ "delta": 1.625,
+ "mismatch_rate_stock_arms_pct": [
+  1.34,
+  1.198
+ ],
+ "mismatch_rate_cand_pct": 1.373,
+ "diff_pts": 0.104,
+ "diff_ci90_pts": [
+  -0.006,
+  0.231
+ ],
+ "rate_rule": "PASS",
+ "events_cand": 1,
+ "events_stock_arms": [
+  1,
+  1
+ ],
+ "events_p": 0.7037,
+ "event_rule": "PASS",
+ "verdict": "PASS"
+}

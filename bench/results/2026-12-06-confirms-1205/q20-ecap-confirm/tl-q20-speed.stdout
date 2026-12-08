@@ -1,0 +1,412 @@
+case longdec64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:22:57 prev_run_s=NA gap_s=NA rd_sect=92859713124 wr_sect=2018293480 io_ticks_ms=64625217 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=163680 mlocked_kb=0 memavail_kb=61440180 nvme_temp_c=62 compact_stall_d=NA
+STARTLOAD 2026-12-05T09:23:40 loaded 31.64 GiB at 1.14 GiB/s rate=1.14
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 31.3 s (1.12 GiB/s; stopped; waited 9.6 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 126.8 edit 151.7 longdec64k 91.8/2064p 65197t  foreign CPU 3% [('kcompactd0', 2), ('kworker/0:0-events', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 1)]  gpu 2444/1124 MHz 70C 238W gtt 41M cpu 2612MHz 58C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:24:36 prev_run_s=94 gap_s=99 rd_sect=92941916132 wr_sect=2018296640 io_ticks_ms=64656828 d_rd_sect=82203008 d_wr_sect=3160 d_io_ticks_ms=31611 cached_kb=20026964 mlocked_kb=0 memavail_kb=61312684 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T09:25:21 loaded 31.64 GiB at 1.09 GiB/s rate=1.09
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.83 32.2 s (1.08 GiB/s; stopped; waited 8.8 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ref                  short 127.1 edit 154.3 longdec64k 93.6/2067p 65197t  foreign CPU 3% [('sh', 3), ('dbus-daemon', 1), ('kworker/u133:12-KFD IH', 1)]  gpu 2444/1160 MHz 72C 234W gtt 41M cpu 2628MHz 60C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:26:17 prev_run_s=96 gap_s=101 rd_sect=93023928644 wr_sect=2018297368 io_ticks_ms=64689358 d_rd_sect=82012512 d_wr_sect=728 d_io_ticks_ms=32530 cached_kb=21807412 mlocked_kb=0 memavail_kb=61391688 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-05T09:27:02 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.88 31.9 s (1.09 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ecap                 short 127.5 edit 194.4 longdec64k 95.0/2070p 65197t  foreign CPU 2% [('sh', 4), ('kworker/u128:0-dm_vblank_control_workqueue', 1), ('ksoftirqd/18', 0)]  gpu 2388/1072 MHz 72C 235W gtt 41M cpu 2654MHz 61C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:27:58 prev_run_s=96 gap_s=101 rd_sect=93105913204 wr_sect=2018298240 io_ticks_ms=64722067 d_rd_sect=81984560 d_wr_sect=872 d_io_ticks_ms=32709 cached_kb=21826748 mlocked_kb=0 memavail_kb=61390052 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-05T09:28:43 loaded 31.64 GiB at 1.10 GiB/s rate=1.10
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 31.9 s (1.09 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ecap1                short 126.4 edit 170.5 longdec64k 96.6/2067p 65197t  foreign CPU 3% [('snapd', 4), ('sh', 4), ('ksoftirqd/23', 0)]  gpu 2415/1160 MHz 72C 238W gtt 41M cpu 2744MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:29:39 prev_run_s=96 gap_s=101 rd_sect=93187811980 wr_sect=2018299576 io_ticks_ms=64754619 d_rd_sect=81898776 d_wr_sect=1336 d_io_ticks_ms=32552 cached_kb=21818280 mlocked_kb=0 memavail_kb=61390028 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T09:30:26 loaded 31.64 GiB at 1.03 GiB/s rate=1.03
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 33.8 s (1.03 GiB/s; stopped; waited 8.8 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ref-late             short 128.5 edit 154.9 longdec64k 92.1/2068p 65197t  foreign CPU 3% [('sh', 5), ('kworker/u133:14-KFD IH', 1), ('systemd', 1)]  gpu 2453/1160 MHz 72C 237W gtt 41M cpu 2909MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:31:23 prev_run_s=98 gap_s=103 rd_sect=93269960396 wr_sect=2018305080 io_ticks_ms=64789042 d_rd_sect=82148416 d_wr_sect=5504 d_io_ticks_ms=34423 cached_kb=21703576 mlocked_kb=0 memavail_kb=61301048 nvme_temp_c=58 compact_stall_d=1
+STARTLOAD 2026-12-05T09:32:08 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 31.9 s (1.10 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 ecap-late            short 137.5 edit 195.8 longdec64k 92.7/2069p 65197t  foreign CPU 3% [('kcompactd0', 2), ('kworker/2:2-events_freezable', 2), ('systemd', 0)]  gpu 2442/1153 MHz 72C 241W gtt 41M cpu 2612MHz 63C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:33:03 prev_run_s=96 gap_s=101 rd_sect=93351879700 wr_sect=2018311680 io_ticks_ms=64821727 d_rd_sect=81919304 d_wr_sect=6600 d_io_ticks_ms=32685 cached_kb=21587052 mlocked_kb=0 memavail_kb=61328656 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T09:33:48 loaded 31.64 GiB at 1.08 GiB/s rate=1.08
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.0 s (1.09 GiB/s; stopped; waited 8.8 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 ecap-late            short 127.3 edit 197.0 longdec64k 91.8/2066p 65197t  foreign CPU 2% [('kworker/1:1-events', 3), ('kcompactd0', 2), ('kworker/u128:2-dm_vblank_control_workqueue', 1)]  gpu 2357/1072 MHz 72C 231W gtt 41M cpu 2724MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:34:44 prev_run_s=96 gap_s=101 rd_sect=93433910420 wr_sect=2018312560 io_ticks_ms=64854371 d_rd_sect=82030720 d_wr_sect=880 d_io_ticks_ms=32644 cached_kb=21615512 mlocked_kb=0 memavail_kb=61333560 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T09:35:29 loaded 31.64 GiB at 1.09 GiB/s rate=1.09
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 31.9 s (1.10 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 ref-late             short 128.0 edit 152.1 longdec64k 93.7/2068p 65197t  foreign CPU 3% [('sh', 4), ('kworker/u133:14-KFD IH', 1), ('ksoftirqd/1', 0)]  gpu 2436/1160 MHz 72C 235W gtt 41M cpu 2766MHz 63C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:36:25 prev_run_s=96 gap_s=101 rd_sect=93515839700 wr_sect=2018313472 io_ticks_ms=64886903 d_rd_sect=81929280 d_wr_sect=912 d_io_ticks_ms=32532 cached_kb=21606368 mlocked_kb=0 memavail_kb=61341924 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-05T09:37:11 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.86 32.9 s (1.06 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 ecap1                short 129.8 edit 171.1 longdec64k 93.1/2069p 65197t  foreign CPU 2% [('sh', 4), ('kworker/u133:3-KFD IH', 1), ('systemd', 0)]  gpu 2420/1099 MHz 73C 228W gtt 41M cpu 2597MHz 63C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:38:08 prev_run_s=97 gap_s=102 rd_sect=93597840588 wr_sect=2018314344 io_ticks_ms=64919793 d_rd_sect=82000888 d_wr_sect=872 d_io_ticks_ms=32890 cached_kb=21594756 mlocked_kb=0 memavail_kb=61356160 nvme_temp_c=62 compact_stall_d=1
+STARTLOAD 2026-12-05T09:38:54 loaded 31.64 GiB at 1.09 GiB/s rate=1.09
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.88 32.6 s (1.07 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 ecap                 short 125.9 edit 193.2 longdec64k 91.6/2065p 65198t  foreign CPU 2% [('kcompactd0', 3), ('kworker/17:1-events', 1), ('kworker/u133:14-KFD IH', 1)]  gpu 2420/1124 MHz 72C 240W gtt 41M cpu 2554MHz 65C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:39:50 prev_run_s=97 gap_s=102 rd_sect=93679859396 wr_sect=2018315216 io_ticks_ms=64952124 d_rd_sect=82018808 d_wr_sect=872 d_io_ticks_ms=32331 cached_kb=21561844 mlocked_kb=0 memavail_kb=61336568 nvme_temp_c=59 compact_stall_d=1
+STARTLOAD 2026-12-05T09:40:36 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.84 32.8 s (1.06 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 ref                  short 126.8 edit 143.6 longdec64k 92.6/2071p 65198t  foreign CPU 2% [('sh', 4), ('kworker/u133:4-KFD IH', 1), ('migration/14', 0)]  gpu 2439/1160 MHz 73C 237W gtt 41M cpu 2757MHz 64C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:41:32 prev_run_s=98 gap_s=103 rd_sect=93761724820 wr_sect=2018316120 io_ticks_ms=64985580 d_rd_sect=81865424 d_wr_sect=904 d_io_ticks_ms=33456 cached_kb=21735988 mlocked_kb=0 memavail_kb=61352616 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-05T09:42:18 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.9 s (1.06 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 warmup               short 128.1 edit 156.2 longdec64k 86.2/2066p 65198t  foreign CPU 2% [('kcompactd0', 3), ('kworker/1:2-events_freezable', 2), ('kworker/u128:2-dm_vblank_control_workqueue', 0)]  gpu 2472/1160 MHz 73C 233W gtt 41M cpu 2594MHz 63C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:43:14 prev_run_s=97 gap_s=102 rd_sect=93843754580 wr_sect=2018316976 io_ticks_ms=65023872 d_rd_sect=82029760 d_wr_sect=856 d_io_ticks_ms=38292 cached_kb=21481776 mlocked_kb=0 memavail_kb=61336456 nvme_temp_c=60 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 67.0 s (0.52 GiB/s; eof; waited 12.7 s for the arena)
+STARTLOAD 2026-12-05T09:44:42 loaded 31.64 GiB at 0.47 GiB/s rate=0.47
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 warmup               short 97.7 edit 147.0 longdec64k 63.8/1598p 65198t  foreign CPU 3% [('sh', 4), ('kworker/u133:15-KFD IH', 1), ('kworker/u128:2+dm_vblank_control_workqueue', 1)]  gpu 2576/1072 MHz 71C 231W gtt 41M cpu 2667MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE warmup: SLOW box state (cold 64K prefill 1598, pack load 0.47 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 153 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:46:25 prev_run_s=153 gap_s=190 rd_sect=93925758932 wr_sect=2018318216 io_ticks_ms=65115209 d_rd_sect=82004352 d_wr_sect=1240 d_io_ticks_ms=91337 cached_kb=21556280 mlocked_kb=0 memavail_kb=61342032 nvme_temp_c=57 compact_stall_d=1
+STARTLOAD 2026-12-05T09:47:11 loaded 31.64 GiB at 1.06 GiB/s rate=1.06
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.8 s (1.07 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 warmup               short 127.4 edit 151.9 longdec64k 91.2/2065p 65198t  foreign CPU 2% [('kcompactd0', 2), ('sh', 1), ('kworker/u133:15-KFD IH', 1)]  gpu 2444/1160 MHz 72C 236W gtt 41M cpu 2678MHz 62C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED warmup: first start prefill 1598 / load 0.47 GiB/s (paused 09:45:49), second start prefill 2065 / load 1.06 GiB/s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:48:07 prev_run_s=97 gap_s=102 rd_sect=94007780908 wr_sect=2018318848 io_ticks_ms=65148500 d_rd_sect=82021976 d_wr_sect=632 d_io_ticks_ms=33291 cached_kb=21580924 mlocked_kb=0 memavail_kb=61320220 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-05T09:48:53 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.9 s (1.06 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ref                  short 127.4 edit 152.2 longdec64k 84.9/1777p 65198t  foreign CPU 2% [('sh', 3), ('kworker/u133:4-KFD IH', 1), ('rcu_preempt', 0)]  gpu 2584/1143 MHz 72C 250W gtt 41M cpu 2890MHz 64C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:49:57 prev_run_s=103 gap_s=110 rd_sect=94089812428 wr_sect=2018319744 io_ticks_ms=65194968 d_rd_sect=82031520 d_wr_sect=896 d_io_ticks_ms=46468 cached_kb=21708352 mlocked_kb=0 memavail_kb=61326368 nvme_temp_c=57 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 67.9 s (0.52 GiB/s; eof; waited 13.6 s for the arena)
+STARTLOAD 2026-12-05T09:51:27 loaded 31.64 GiB at 0.46 GiB/s rate=0.46
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap                 short 100.7 edit 188.5 longdec64k 65.3/1511p 65198t  foreign CPU 2% [('kcompactd0', 3), ('sh', 1), ('kworker/1:3-events', 1)]  gpu 2418/1011 MHz 71C 226W gtt 41M cpu 2758MHz 60C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ecap: SLOW box state (cold 64K prefill 1511, pack load 0.46 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 154 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:53:06 prev_run_s=154 gap_s=189 rd_sect=94171738916 wr_sect=2018321048 io_ticks_ms=65288511 d_rd_sect=81926488 d_wr_sect=1304 d_io_ticks_ms=93543 cached_kb=21488668 mlocked_kb=0 memavail_kb=61361692 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-05T09:53:52 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 32.8 s (1.07 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap                 short 137.6 edit 197.6 longdec64k 62.7/1778p 65198t  foreign CPU 2% [('kcompactd0', 2), ('sh', 2), ('kworker/15:2-events', 0)]  gpu 2476/1160 MHz 71C 237W gtt 41M cpu 2953MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED ecap: first start prefill 1511 / load 0.46 GiB/s (paused 09:52:31), second start prefill 1778 / load 1.07 GiB/s
+rep 2 ecap: slow start (more than 8.75% below the arm's other starts): run again
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:54:57 prev_run_s=104 gap_s=110 rd_sect=94253740084 wr_sect=2018321864 io_ticks_ms=65335390 d_rd_sect=82001168 d_wr_sect=816 d_io_ticks_ms=46879 cached_kb=21730668 mlocked_kb=0 memavail_kb=61342232 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 67.1 s (0.52 GiB/s; eof; waited 11.6 s for the arena)
+STARTLOAD 2026-12-05T09:56:24 loaded 31.64 GiB at 0.47 GiB/s rate=0.47
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap                 short 120.3 edit 184.9 longdec64k 84.9/1473p 65198t  foreign CPU 3% [('sh', 2), ('kworker/u133:15-KFD IH', 1), ('kworker/28:0-mm_percpu_wq', 0)]  gpu 2547/1249 MHz 70C 250W gtt 41M cpu 2613MHz 60C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ecap: SLOW box state (cold 64K prefill 1473, pack load 0.47 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 153 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T09:58:08 prev_run_s=153 gap_s=191 rd_sect=94335744828 wr_sect=2018322976 io_ticks_ms=65428587 d_rd_sect=82004744 d_wr_sect=1112 d_io_ticks_ms=93197 cached_kb=21506396 mlocked_kb=0 memavail_kb=61363312 nvme_temp_c=56 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 69.8 s (0.50 GiB/s; eof; waited 13.2 s for the arena)
+STARTLOAD 2026-12-05T09:59:42 loaded 31.64 GiB at 0.45 GiB/s rate=0.45
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap                 short 124.4 edit 179.9 longdec64k 91.9/1630p 65198t  foreign CPU 2% [('sh', 3), ('kswapd0', 2), ('kworker/u128:0-dm_vblank_control_workqueue', 1)]  gpu 2329/1160 MHz 71C 231W gtt 41M cpu 2723MHz 59C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ecap: SLOW box state (cold 64K prefill 1630, pack load 0.45 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 154 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:01:18 prev_run_s=154 gap_s=190 rd_sect=94417760748 wr_sect=2018324144 io_ticks_ms=65521703 d_rd_sect=82015920 d_wr_sect=1168 d_io_ticks_ms=93116 cached_kb=21632772 mlocked_kb=0 memavail_kb=61354940 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-05T10:02:04 loaded 31.64 GiB at 1.06 GiB/s rate=1.06
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.84 32.8 s (1.06 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap                 short 127.3 edit 195.3 longdec64k 89.1/2070p 65198t  foreign CPU 2% [('sh', 4), ('migration/9', 0), ('systemd-journal', 0)]  gpu 2396/1072 MHz 72C 236W gtt 41M cpu 2621MHz 60C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED ecap: first start prefill 1473 / load 0.47 GiB/s (paused 09:57:31), second start prefill 2070 / load 1.06 GiB/s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:03:02 prev_run_s=98 gap_s=104 rd_sect=94499608060 wr_sect=2018325016 io_ticks_ms=65561760 d_rd_sect=81847312 d_wr_sect=872 d_io_ticks_ms=40057 cached_kb=21645064 mlocked_kb=0 memavail_kb=61333384 nvme_temp_c=57 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 67.5 s (0.52 GiB/s; eof; waited 13.5 s for the arena)
+STARTLOAD 2026-12-05T10:04:33 loaded 31.64 GiB at 0.47 GiB/s rate=0.47
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap1                short 120.4 edit 175.0 longdec64k 92.8/1467p 65198t  foreign CPU 2% [('sh', 3), ('kcompactd0', 1), ('rcu_preempt', 0)]  gpu 2390/1072 MHz 70C 229W gtt 41M cpu 2668MHz 60C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ecap1: SLOW box state (cold 64K prefill 1467, pack load 0.47 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 156 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:06:15 prev_run_s=156 gap_s=192 rd_sect=94581696628 wr_sect=2018326216 io_ticks_ms=65655154 d_rd_sect=82088568 d_wr_sect=1200 d_io_ticks_ms=93394 cached_kb=21705000 mlocked_kb=0 memavail_kb=61347000 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-05T10:07:01 loaded 31.64 GiB at 1.06 GiB/s rate=1.06
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 32.9 s (1.06 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap1                short 129.5 edit 176.5 longdec64k 95.0/2066p 65198t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2426/1160 MHz 72C 238W gtt 41M cpu 2477MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED ecap1: first start prefill 1467 / load 0.47 GiB/s (paused 10:05:39), second start prefill 2066 / load 1.06 GiB/s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:07:57 prev_run_s=97 gap_s=102 rd_sect=94663577548 wr_sect=2018327032 io_ticks_ms=65688166 d_rd_sect=81880920 d_wr_sect=816 d_io_ticks_ms=33012 cached_kb=21743068 mlocked_kb=0 memavail_kb=61377256 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T10:08:43 loaded 31.64 GiB at 1.07 GiB/s rate=1.07
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.9 s (1.06 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ref-late             short 128.0 edit 151.1 longdec64k 83.8/1683p 65198t  foreign CPU 2% [('sh', 4), ('rcu_preempt', 0), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2458/1160 MHz 71C 237W gtt 41M cpu 2874MHz 61C igpu 0%/vcn 0% fclk 0
+rep 2 ref-late: slow start (more than 8.75% below the arm's other starts): run again
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:09:48 prev_run_s=104 gap_s=111 rd_sect=94745609828 wr_sect=2018328072 io_ticks_ms=65739174 d_rd_sect=82032280 d_wr_sect=1040 d_io_ticks_ms=51008 cached_kb=21690652 mlocked_kb=0 memavail_kb=61357436 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 66.7 s (0.53 GiB/s; eof; waited 13.4 s for the arena)
+STARTLOAD 2026-12-05T10:11:17 loaded 31.64 GiB at 0.47 GiB/s rate=0.47
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ref-late             short 74.7 edit 111.7 longdec64k 62.0/1393p 65198t  foreign CPU 3% [('sh', 4), ('snapd', 0), ('kworker/u128:1-dm_vblank_control_workqueue', 0)]  gpu 2419/817 MHz 70C 217W gtt 41M cpu 2253MHz 60C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ref-late: SLOW box state (cold 64K prefill 1393, pack load 0.47 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 164 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:13:08 prev_run_s=164 gap_s=200 rd_sect=94827504156 wr_sect=2018329328 io_ticks_ms=65842113 d_rd_sect=81894328 d_wr_sect=1256 d_io_ticks_ms=102939 cached_kb=21639140 mlocked_kb=0 memavail_kb=61351052 nvme_temp_c=56 compact_stall_d=1
+STARTLOAD 2026-12-05T10:13:54 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 32.8 s (1.07 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ref-late             short 128.2 edit 161.0 longdec64k 94.3/2068p 65198t  foreign CPU 2% [('kcompactd0', 3), ('sh', 1), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2441/1160 MHz 72C 237W gtt 41M cpu 2829MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED ref-late: first start prefill 1393 / load 0.47 GiB/s (paused 10:12:32), second start prefill 2068 / load 1.05 GiB/s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:14:50 prev_run_s=97 gap_s=102 rd_sect=94909445204 wr_sect=2018329928 io_ticks_ms=65875300 d_rd_sect=81941048 d_wr_sect=600 d_io_ticks_ms=33187 cached_kb=21653532 mlocked_kb=0 memavail_kb=61340132 nvme_temp_c=58 compact_stall_d=1
+STARTLOAD 2026-12-05T10:15:36 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.7 s (1.07 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 2 ecap-late            short 137.6 edit 195.5 longdec64k 90.3/2071p 65198t  foreign CPU 3% [('kcompactd0', 3), ('sh', 1), ('systemd-journal', 0)]  gpu 2435/1113 MHz 72C 241W gtt 41M cpu 2615MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:16:32 prev_run_s=97 gap_s=102 rd_sect=94991394188 wr_sect=2018330760 io_ticks_ms=65908592 d_rd_sect=81948984 d_wr_sect=832 d_io_ticks_ms=33292 cached_kb=21623220 mlocked_kb=0 memavail_kb=61373796 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T10:17:18 loaded 31.64 GiB at 1.06 GiB/s rate=1.06
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.92 32.7 s (1.07 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ecap-late            short 125.6 edit 194.2 longdec64k 81.4/1564p 65198t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2433/1072 MHz 71C 233W gtt 41M cpu 2663MHz 62C igpu 0%/vcn 0% fclk 0
+rep 3 ecap-late: slow start (more than 8.75% below the arm's other starts): run again
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:18:25 prev_run_s=107 gap_s=114 rd_sect=95073134804 wr_sect=2018331688 io_ticks_ms=65960974 d_rd_sect=81740616 d_wr_sect=928 d_io_ticks_ms=52382 cached_kb=21815360 mlocked_kb=0 memavail_kb=61387784 nvme_temp_c=57 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.04 70.7 s (0.50 GiB/s; eof; waited 12.6 s for the arena)
+STARTLOAD 2026-12-05T10:19:57 loaded 31.64 GiB at 0.44 GiB/s rate=0.44
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ecap-late            short 84.8 edit 194.3 longdec64k 91.3/1517p 65198t  foreign CPU 3% [('kcompactd0', 3), ('sh', 1), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2617/1050 MHz 70C 250W gtt 41M cpu 2624MHz 59C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE ecap-late: SLOW box state (cold 64K prefill 1517, pack load 0.44 GiB/s; limits 1500 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 161 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:21:43 prev_run_s=161 gap_s=197 rd_sect=95155064892 wr_sect=2018332936 io_ticks_ms=66057142 d_rd_sect=81930088 d_wr_sect=1248 d_io_ticks_ms=96168 cached_kb=21478952 mlocked_kb=0 memavail_kb=61343088 nvme_temp_c=55 compact_stall_d=1
+STARTLOAD 2026-12-05T10:22:29 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.95 32.8 s (1.07 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ecap-late            short 127.6 edit 193.3 longdec64k 91.0/2068p 65198t  foreign CPU 3% [('kcompactd0', 2), ('sh', 2), ('systemd-logind', 0)]  gpu 2400/1072 MHz 72C 236W gtt 41M cpu 2719MHz 61C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED ecap-late: first start prefill 1517 / load 0.44 GiB/s (paused 10:21:06), second start prefill 2068 / load 1.05 GiB/s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:23:25 prev_run_s=97 gap_s=102 rd_sect=95236895916 wr_sect=2018333752 io_ticks_ms=66090590 d_rd_sect=81831024 d_wr_sect=816 d_io_ticks_ms=33448 cached_kb=21729712 mlocked_kb=0 memavail_kb=61359548 nvme_temp_c=58 compact_stall_d=0
+STARTLOAD 2026-12-05T10:24:12 loaded 31.64 GiB at 1.06 GiB/s rate=1.06
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.88 33.5 s (1.04 GiB/s; stopped; waited 8.9 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ref-late             short 127.1 edit 155.0 longdec64k 88.8/2067p 65198t  foreign CPU 3% [('kcompactd0', 3), ('sshd', 0), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 2447/1160 MHz 72C 238W gtt 41M cpu 2703MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:25:08 prev_run_s=98 gap_s=103 rd_sect=95318760116 wr_sect=2018334624 io_ticks_ms=66123861 d_rd_sect=81864200 d_wr_sect=872 d_io_ticks_ms=33271 cached_kb=21623792 mlocked_kb=0 memavail_kb=61344124 nvme_temp_c=58 compact_stall_d=3
+STARTLOAD 2026-12-05T10:25:55 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.91 33.6 s (1.04 GiB/s; stopped; waited 9.2 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ecap1                short 125.6 edit 178.4 longdec64k 94.6/2067p 65198t  foreign CPU 3% [('kcompactd0', 3), ('sh', 2), ('kworker/17:0-events_freezable', 1)]  gpu 2403/1160 MHz 72C 228W gtt 41M cpu 2512MHz 62C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:26:51 prev_run_s=98 gap_s=103 rd_sect=95400646204 wr_sect=2018335536 io_ticks_ms=66157173 d_rd_sect=81886088 d_wr_sect=912 d_io_ticks_ms=33312 cached_kb=21621072 mlocked_kb=0 memavail_kb=61317116 nvme_temp_c=59 compact_stall_d=1
+STARTLOAD 2026-12-05T10:27:37 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.83 32.5 s (1.07 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ecap                 short 127.4 edit 198.9 longdec64k 91.8/2068p 65198t  foreign CPU 3% [('sh', 3), ('kcompactd0', 2), ('kworker/18:2-events_freezable', 1)]  gpu 2371/1072 MHz 73C 234W gtt 41M cpu 2680MHz 63C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:28:33 prev_run_s=97 gap_s=102 rd_sect=95482427564 wr_sect=2018336456 io_ticks_ms=66190585 d_rd_sect=81781360 d_wr_sect=920 d_io_ticks_ms=33412 cached_kb=21807392 mlocked_kb=0 memavail_kb=61376716 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-05T10:29:20 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 35.00 33.8 s (1.04 GiB/s; stopped; waited 9.0 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 ref                  short 127.3 edit 152.2 longdec64k 90.8/2065p 65198t  foreign CPU 3% [('kcompactd0', 5), ('sh', 1), ('kworker/u133:0-KFD IH', 1)]  gpu 2445/1160 MHz 73C 237W gtt 41M cpu 2843MHz 63C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-05T10:30:16 prev_run_s=98 gap_s=103 rd_sect=95564315172 wr_sect=2018337424 io_ticks_ms=66224184 d_rd_sect=81887608 d_wr_sect=968 d_io_ticks_ms=33599 cached_kb=21653392 mlocked_kb=0 memavail_kb=61320940 nvme_temp_c=59 compact_stall_d=1
+STARTLOAD 2026-12-05T10:31:02 loaded 31.64 GiB at 1.05 GiB/s rate=1.05
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf 34.88 32.7 s (1.07 GiB/s; stopped; waited 9.1 s for the arena)
+  longdec64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 3 warmup               short 127.9 edit 156.3 longdec64k 94.9/2069p 65198t  foreign CPU 3% [('sh', 2), ('systemd', 1), ('dbus-daemon', 1)]  gpu 2433/1160 MHz 73C 235W gtt 41M cpu 2771MHz 64C igpu 0%/vcn 0% fclk 0
+
+outlier rule robust: 5 slow starts left out (more than 8.75% below the arm's reference start on a case; a robust run repeats them), 0 passes dropped (|x - median| > 3.5 x max(1.4826 MAD, 2.5% of the median) within arm, case and request slot, >= 3 values; the pass goes whole)
+  warmup               rep 2 attempt 0 slow start (means): short 97.7, edit 147.0, longdec64k 63.8
+  ecap                 rep 2 attempt 0 slow start (means): short 100.7, edit 188.5, longdec64k 65.3
+  ecap                 rep 2 attempt 1 slow start (means): short 137.6, edit 197.6, longdec64k 62.7
+  ecap-late            rep 3 attempt 0 slow start (means): short 125.6, edit 194.2, longdec64k 81.4
+  ecap-late            rep 3 attempt 1 slow start (means): short 84.8, edit 194.3, longdec64k 91.3
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  ref                     127.2 +-   0.4  (n=4)
+                              drafts accepted 0.84
+  short  ecap                    125.3 +-   5.4  (n=4)   vs ref:  -1.5% +-  4.4%  -> no difference
+                              drafts accepted 0.85
+  short  ecap1                   125.6 +-   6.2  (n=4)   vs ref:  -1.3% +-  5.2%  -> no difference
+                              drafts accepted 0.84
+  short  ref-late                127.9 +-   0.9  (n=4)   vs ref:  +0.6% +-  0.9%  -> no difference
+                              drafts accepted 0.85
+  short  ecap-late               132.5 +-   9.3  (n=4)   vs ref:  +4.2% +-  7.1%  -> no difference
+                              drafts accepted 0.84
+  edit   ref                     150.6 +-   7.6  (n=4)
+                              drafts accepted 0.93
+  edit   ecap                    192.8 +-   9.3  (n=4)   vs ref: +28.1% +-  7.9%  -> better
+                              drafts accepted 0.92
+  edit   ecap1                   173.8 +-   5.9  (n=4)   vs ref: +15.4% +-  5.3%  -> better
+                              drafts accepted 0.94
+  edit   ref-late                153.3 +-   3.1  (n=4)   vs ref:  +1.8% +-  4.4%  -> no difference
+                              drafts accepted 0.94
+  edit   ecap-late               195.4 +-   2.5  (n=4)   vs ref: +29.8% +-  6.1%  -> better
+                              drafts accepted 0.93
+  longdec64k ref                      90.5 +-   6.2  (n=4)
+  longdec64k ecap                     90.8 +-   6.8  (n=4)   vs ref:  +0.4% +-  1.9%  -> no difference
+  longdec64k ecap1                    94.3 +-   2.8  (n=4)   vs ref:  +4.2% +-  5.4%  -> no difference
+  longdec64k ref-late                 89.6 +-   7.0  (n=4)   vs ref:  -1.0% +-  2.4%  -> no difference
+  longdec64k ecap-late                91.5 +-   1.6  (n=4)   vs ref:  +1.1% +-  5.3%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  ecap                 DIFFERENT text -> lossy or placement-dependent: quality gate
+  ecap1                DIFFERENT text -> lossy or placement-dependent: quality gate
+  ref-late             identical on every case -> exact
+  ecap-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+== decode tok/s per arm (kept starts; n = starts x passes; regime-discarded starts dropped)
+  short       ref        n=4 mean   127.2 sd   0.3  values 127.1, 126.8, 127.4, 127.3
+  short       ecap       n=4 mean   127.0 sd   0.8  values 127.5, 125.9, 127.3, 127.4
+  short       ecap1      n=4 mean   127.8 sd   2.1  values 126.4, 129.8, 129.5, 125.6
+  short       ref-late   n=4 mean   127.9 sd   0.6  values 128.5, 128.0, 128.2, 127.1
+  short       ecap-late  n=4 mean   132.5 sd   5.8  values 137.5, 127.3, 137.6, 127.6
+  edit        ref        n=4 mean   150.6 sd   4.8  values 154.3, 143.6, 152.2, 152.2
+  edit        ecap       n=4 mean   195.4 sd   2.5  values 194.4, 193.2, 195.3, 198.9
+  edit        ecap1      n=4 mean   174.1 sd   3.9  values 170.5, 171.1, 176.5, 178.4
+  edit        ref-late   n=4 mean   155.8 sd   3.7  values 154.9, 152.1, 161.0, 155.0
+  edit        ecap-late  n=4 mean   195.4 sd   1.5  values 195.8, 197.0, 195.5, 193.3
+  longdec64k  ref        n=4 mean    90.5 sd   3.9  values 93.6, 92.6, 84.9, 90.8
+  longdec64k  ecap       n=4 mean    91.9 sd   2.4  values 95.0, 91.6, 89.1, 91.8
+  longdec64k  ecap1      n=4 mean    94.8 sd   1.4  values 96.6, 93.1, 95.0, 94.6
+  longdec64k  ref-late   n=4 mean    92.2 sd   2.5  values 92.1, 93.7, 94.3, 88.8
+  longdec64k  ecap-late  n=4 mean    91.5 sd   1.0  values 92.7, 91.8, 90.3, 91.0
+
+== vs ref, vs mean(ref, ref-late), null tests (percent)
+  short       NULL ref-late vs ref +0.6%  (within 5%)
+  short       ecap       vs ref -0.1%, vs mean(ref,ref-late) -0.4% (+-0.3 1se)  -> no difference
+  short       ecap1      vs ref +0.5%, vs mean(ref,ref-late) +0.2% (+-0.9 1se)  -> no difference
+  short       ecap-late  vs ref +4.2%, vs mean(ref,ref-late) +3.9% (+-2.3 1se)  -> no difference
+  short       NULL ecap-late vs ecap +4.3%  (within 5%)
+  edit        NULL ref-late vs ref +3.4%  (within 5%)
+  edit        ecap       vs ref +29.8%, vs mean(ref,ref-late) +27.6% (+-1.4 1se)  -> GAIN
+  edit        ecap1      vs ref +15.6%, vs mean(ref,ref-late) +13.7% (+-1.7 1se)  -> GAIN
+  edit        ecap-late  vs ref +29.8%, vs mean(ref,ref-late) +27.6% (+-1.2 1se)  -> GAIN
+  edit        NULL ecap-late vs ecap -0.0%  (within 5%)
+  longdec64k  NULL ref-late vs ref +1.9%  (within 5%)
+  longdec64k  ecap       vs ref +1.5%, vs mean(ref,ref-late) +0.6% (+-1.8 1se)  -> no difference
+  longdec64k  ecap1      vs ref +4.8%, vs mean(ref,ref-late) +3.8% (+-1.5 1se)  -> GAIN
+  longdec64k  ecap-late  vs ref +1.1%, vs mean(ref,ref-late) +0.1% (+-1.3 1se)  -> no difference
+  longdec64k  NULL ecap-late vs ecap -0.5%  (within 5%)
+
+== regime canary (every attempt)
+  warmup     rep 0 attempt 0: prefill 2064 load 1.14 slow=False discarded=False
+  ref        rep 0 attempt 0: prefill 2067 load 1.09 slow=False discarded=False
+  ecap       rep 0 attempt 0: prefill 2070 load 1.08 slow=False discarded=False
+  ecap1      rep 0 attempt 0: prefill 2067 load 1.1 slow=False discarded=False
+  ref-late   rep 0 attempt 0: prefill 2068 load 1.03 slow=False discarded=False
+  ecap-late  rep 0 attempt 0: prefill 2069 load 1.08 slow=False discarded=False
+  ecap-late  rep 1 attempt 0: prefill 2066 load 1.08 slow=False discarded=False
+  ref-late   rep 1 attempt 0: prefill 2068 load 1.09 slow=False discarded=False
+  ecap1      rep 1 attempt 0: prefill 2069 load 1.07 slow=False discarded=False
+  ecap       rep 1 attempt 0: prefill 2065 load 1.09 slow=False discarded=False
+  ref        rep 1 attempt 0: prefill 2071 load 1.05 slow=False discarded=False
+  warmup     rep 1 attempt 0: prefill 2066 load 1.07 slow=False discarded=False
+  warmup     rep 2 attempt 0: prefill 1598 load 0.47 slow=True discarded=True
+  warmup     rep 2 attempt 1: prefill 2065 load 1.06 slow=False discarded=False
+  ref        rep 2 attempt 0: prefill 1777 load 1.07 slow=False discarded=False
+  ecap       rep 2 attempt 0: prefill 1511 load 0.46 slow=True discarded=True
+  ecap       rep 2 attempt 1: prefill 1778 load 1.07 slow=False discarded=False
+  ecap       rep 2 attempt 2: prefill 1473 load 0.47 slow=True discarded=True
+  ecap       rep 2 attempt 3: prefill 1630 load 0.45 slow=True discarded=True
+  ecap       rep 2 attempt 4: prefill 2070 load 1.06 slow=False discarded=False
+  ecap1      rep 2 attempt 0: prefill 1467 load 0.47 slow=True discarded=True
+  ecap1      rep 2 attempt 1: prefill 2066 load 1.06 slow=False discarded=False
+  ref-late   rep 2 attempt 0: prefill 1683 load 1.07 slow=False discarded=False
+  ref-late   rep 2 attempt 1: prefill 1393 load 0.47 slow=True discarded=True
+  ref-late   rep 2 attempt 2: prefill 2068 load 1.05 slow=False discarded=False
+  ecap-late  rep 2 attempt 0: prefill 2071 load 1.05 slow=False discarded=False
+  ecap-late  rep 3 attempt 0: prefill 1564 load 1.06 slow=False discarded=False
+  ecap-late  rep 3 attempt 1: prefill 1517 load 0.44 slow=True discarded=True
+  ecap-late  rep 3 attempt 2: prefill 2068 load 1.05 slow=False discarded=False
+  ref-late   rep 3 attempt 0: prefill 2067 load 1.06 slow=False discarded=False
+  ecap1      rep 3 attempt 0: prefill 2067 load 1.05 slow=False discarded=False
+  ecap       rep 3 attempt 0: prefill 2068 load 1.05 slow=False discarded=False
+  ref        rep 3 attempt 0: prefill 2065 load 1.05 slow=False discarded=False
+  warmup     rep 3 attempt 0: prefill 2069 load 1.05 slow=False discarded=False
+
+== proof (engine logs)
+  ecap-late-r0-a0.engine.log: PROOF OK (counter 41434)
+  ecap-late-r1-a0.engine.log: PROOF OK (counter 39890)
+  ecap-late-r2-a0.engine.log: PROOF OK (counter 40964)
+  ecap-late-r3-a0.engine.log: PROOF OK (counter 38588)
+  ecap-late-r3-a1.engine.log: PROOF OK (counter 42358)
+  ecap-late-r3-a2.engine.log: PROOF OK (counter 41784)
+  ecap-r0-a0.engine.log: PROOF OK (counter 41838)
+  ecap-r1-a0.engine.log: PROOF OK (counter 38673)
+  ecap-r2-a0.engine.log: PROOF OK (counter 41041)
+  ecap-r2-a1.engine.log: PROOF OK (counter 41637)
+  ecap-r2-a2.engine.log: PROOF OK (counter 41234)
+  ecap-r2-a3.engine.log: PROOF OK (counter 41091)
+  ecap-r2-a4.engine.log: PROOF OK (counter 41006)
+  ecap-r3-a0.engine.log: PROOF OK (counter 41579)
+  ecap1-r0-a0.engine.log: PROOF OK (counter 20446)
+  ecap1-r1-a0.engine.log: PROOF OK (counter 20270)
+  ecap1-r2-a0.engine.log: PROOF OK (counter 21380)
+  ecap1-r2-a1.engine.log: PROOF OK (counter 20463)
+  ecap1-r3-a0.engine.log: PROOF OK (counter 21030)
+  ref-late-r0-a0.engine.log: PROOF OK
+  ref-late-r1-a0.engine.log: PROOF OK
+  ref-late-r2-a0.engine.log: PROOF OK
+  ref-late-r2-a1.engine.log: PROOF OK
+  ref-late-r2-a2.engine.log: PROOF OK
+  ref-late-r3-a0.engine.log: PROOF OK
+  ref-r0-a0.engine.log: PROOF OK
+  ref-r1-a0.engine.log: PROOF OK
+  ref-r2-a0.engine.log: PROOF OK
+  ref-r3-a0.engine.log: PROOF OK
+
+TL_SPEED proof=ok order=ok
+TLSPEED_DONE rc=0 proof=ok reps=4 block=0 pmin=1500

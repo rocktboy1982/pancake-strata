@@ -1,0 +1,8 @@
+{
+ "base": {
+  "_not_log": "hipBLASLt tuning enabled"
+ },
+ "tab": {
+  "_log": "hipBLASLt tuning enabled"
+ }
+}

@@ -1,0 +1,6 @@
+nbmake-pf27-102|10|sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/nb_make_x.sh pf27 && sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/bq27_prep.sh pf27
+pf27orn|5|RD_WATCH_DRY=1 RD_STAGE=pf27orn RD_LABEL=pf27orn sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_run.sh pf27orn
+pf27fa|5|RD_WATCH_DRY=1 RD_STAGE=pf27fa RD_LABEL=pf27fa sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_run.sh pf27fa
+pf27tim|5|RD_WATCH_DRY=1 RD_STAGE=pf27tim RD_LABEL=pf27tim sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_run.sh pf27tim
+nbmake-kn27-102|10|sh /home/dan/clone-of-d/pancake-box/leads-test/nb102/nb_make_x.sh kn27 && sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/bq27_prep.sh kn27
+kn27rb|10|sh /home/dan/clone-of-d/pancake-box/leads-test/bq27/kn27_rawbuf_102.sh

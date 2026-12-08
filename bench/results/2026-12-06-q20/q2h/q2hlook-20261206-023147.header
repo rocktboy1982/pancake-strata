@@ -1,0 +1,3 @@
+Q2H_HEADER stage=q2hlook spec=1921-q2h-ecap-wide-lookup stamp=20261206-023147 tier=screen reps=1
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata sha256=813e71d968b06f7757814ce6a80afb9616139df3d8006d528ac0b20ae2bafa67 head=ef12a750092 [Q2_0] STRATA_GPU_POWER_PROFILE launcher step, Q2_0 routing locality tool, box specs 1920-1922 (default off, untested on a GPU)
+rocm=/opt/rocm/core-10.2 memlock_kb=unlimited nvme_free_gib=37 power_level=high

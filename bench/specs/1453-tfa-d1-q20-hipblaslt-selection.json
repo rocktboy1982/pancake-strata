@@ -1,0 +1,206 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "long64k"
+ ],
+ "note": "TRANSFER T-D on Q2_0 (prep, NOT RUN): table vs heuristic vs startup autotune (hipb-autotune b9cd0f074, ROCm 10.2) on the Q2_0 pack. Copy of the structure of spec 1175 (hlauto). Run through d24wt + env-hl102d.sh (see stage). Cache folder tfa-at/ (own, never tune-at/). Estimate ~15 min for 5 arms (hlauto: 8 arms took 19 min, MEASURED). NOT RUN.",
+ "proof": {
+  "table": [
+   "prefill gemm: hipBLASLt tuning enabled \\(\\d+ rows, gfx1100, version 100500\\)",
+   "hipBLASLt table: file=.*applied=\\d+"
+  ],
+  "at-notab": [
+   "AUTOTUNE: no tuning table \\(cannot open tuning file\\)",
+   "STRATA_HIPBLASLT_AUTOTUNE: shapes planned=\\d+ tuned=\\d+"
+  ],
+  "at-notab-cached": [
+   "AUTOTUNE: cache file .*: \\d+ rows"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result",
+  "'resident RAM mode' in the engine log of an arm that is meant to be arena (the arena did not engage): INERT",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under the case limit on the controls)",
+  "the harness must be the d24wt one with env-hl102d.sh (10.2 libs): an arm whose engine log says 'version mismatch file=100500 runtime=100401' ran on 10.0 libs = VOID",
+  "at-notab-cached engine log must show 'cache file' (read), not a second 'cache_written=1' summary alone"
+ ],
+ "predict": [
+  {
+   "arm": "heur",
+   "case": "long64k",
+   "lo": -16.0,
+   "hi": 0.0,
+   "why": "MEASURED on IQ2_XS (hlscreen102d): heuristic -14.5% prefill vs table at 64K. On Q2_0 the dense tensors are Q3_K/IQ4_XS/Q4_K (quantised: own kernels, not hipBLASLt; real tensor mix from the GGUF headers), only bf16 shapes reach the library: the loss may be smaller. DERIVED range, label ESTIMATE"
+  },
+  {
+   "arm": "at-notab",
+   "case": "long64k",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "MEASURED on IQ2_XS (hlauto): within 1% of the table (2548 vs 2575). Transfer is by construction (shapes are model-dependent only through bf16 dims); the test checks it on a pack whose dense types differ"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "table": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "heur": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/none/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_HEURISTIC": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "at-notab": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/none/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_AUTOTUNE": "1",
+    "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S": "60",
+    "STRATA_HIPBLASLT_AUTOTUNE_CACHE": "/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/cache-notab"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  },
+  "at-notab-cached": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-hb-at-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_PF_GEMM": "1",
+    "STRATA_HIPBLASLT_VERBOSE": "1",
+    "STRATA_HIPBLASLT_REPORT": "1",
+    "STRATA_ROCM_ROOT": "/opt/rocm/core-10.2",
+    "ROCM_PATH": "/opt/rocm/core-10.2",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/none/gfx1100-hipblaslt-100500.txt",
+    "STRATA_HIPBLASLT_AUTOTUNE": "1",
+    "STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S": "60",
+    "STRATA_HIPBLASLT_AUTOTUNE_CACHE": "/home/dan/clone-of-d/pancake-box/leads-test/tfa-at/cache-notab"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0"
+   }
+  }
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "RDNA hyper-connection read and K-quant kernels (group h, ported at owner order despite weak verdicts: GR_RDNA_Q8 INCONCLUSIVE T-009 / T-378 (base drift -11%), GR_RDNA_A8 WEAK / MIXED T-378 (+1.9 / +1.8 / +2.0%), GR_INJ_UP INCONCLUSIVE, RDNA_KQ_MAXCOLS NO DIFFERENCE T-699). plus-gr-rdna-q8 = STRATA_GR_RDNA_Q8=1 (int8 + fp16-scale hc read; loads the int8 copies = extra VRAM); plus-gr-rdna-q8-a8 = Q8 + STRATA_GR_RDNA_A8=1 (int8 activations, sudot4; A8 acts only with Q8); plus-gr-rdna-q8-a8-injup-fused = Q8 + A8 + STRATA_GR_INJ_UP=1 + STRATA_GR_FUSED=1 (inject rows in own blocks, one launch where the grid is co-resident; INJ_UP and FUSED act only inside A8); plus-rdna-kq-maxcols-16 = STRATA_RDNA_KQ_MAXCOLS=16 against unset (dedicated 9-16 column K-quant kernels; unset keeps chunks of 8). The Q8 / A8 arms are LOSSY (quantised activations / weights): quality_gate.py AND task_gate.py on a winner. Do not combine with STRATA_HC_REQ8. Cases short, edit. Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-gr-rdna-q8": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GR_RDNA_Q8": "1"
+   }
+  },
+  "plus-gr-rdna-q8-a8": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GR_RDNA_Q8": "1",
+    "STRATA_GR_RDNA_A8": "1"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-gr-rdna-q8-a8-injup-fused": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GR_RDNA_Q8": "1",
+    "STRATA_GR_RDNA_A8": "1",
+    "STRATA_GR_INJ_UP": "1",
+    "STRATA_GR_FUSED": "1"
+   }
+  },
+  "plus-rdna-kq-maxcols-16": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RDNA_KQ_MAXCOLS": "16"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ }
+}

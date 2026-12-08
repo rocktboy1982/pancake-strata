@@ -1,0 +1,29 @@
+{
+ "spec": "ftval3.json",
+ "arms": {
+  "ecap-ref": {
+   "cls": "LOSSY",
+   "verdict": "MUDDY",
+   "detail": "MUDDY (order effect on edit: base-late vs base > 5%) | text differs from base on: short,edit (class LOSSY: reported only)",
+   "best": 13.56205387980658,
+   "worst": -24.373576309794988,
+   "pcts": {
+    "short": 1.7201540436457163,
+    "edit": 13.56205387980658,
+    "longdec32k": -24.373576309794988
+   },
+   "text_differs": [
+    "short",
+    "edit"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "base",
+    "base-late"
+   ]
+  }
+ },
+ "order_bad": [
+  "edit"
+ ]
+}

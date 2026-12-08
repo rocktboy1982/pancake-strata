@@ -1,0 +1,70 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Adaptive-tier placement switches, exact (placement only). STRATA_SWAP_BUDGET_RESIDENCY=1 (T-1922, S8: swaps per round follow the resident share of the routing mass, 64 a round until the gate share (STRATA_SWAP_BUDGET_RESIDENCY_GATE, default 0.60) is resident and 4096 selections ran, then 16 for 512 steps) and with GATE=0.8; STRATA_TIER_REWARM=1 (T-1923, B118: after a prompt of STRATA_TIER_REWARM_MIN=2048 tokens or more one blocking tier round with the swap cap lifted runs before the first decode window; the old line's screen T-608 was inside noise and the confirm T-846 NO GAIN / WORSE, so this is a RETEST) alone and with STRATA_PROMPT_TAIL=1. Cases edit, longdec32k (a 32K prompt then decode = the after-long case) and long3k (REWARM threshold 2048). Interaction with STRATA_SWAP_BUDGET / _CLOCK / ADAPT_SWAPS_AUTO is NOT tested here (stock preset has none of them). Screen (AGENTS.md flag testing protocol, owner rule 14: a SINGLE-RUN SCREEN on the merged dev build, no confirm design; a flat or bad result is skipped, only a POSITIVE one goes on to the rescreen). Judge FAST-regime rows only (base start with a cold 32K prefill >= 1780 p/s; a ratio against a slow base row is an artifact, T-1873). A start in the slow box state is redone. Written by the PC session 2026-12-02 (branch dev-screens), NOT RUN; run by the box stage list bench/results/2026-12-02-screens/stages-new.txt.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "edit",
+  "longdec32k",
+  "long3k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-swap-budget-residency": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_SWAP_BUDGET_RESIDENCY": "1"
+   }
+  },
+  "plus-swap-budget-residency-gate08": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_SWAP_BUDGET_RESIDENCY": "1",
+    "STRATA_SWAP_BUDGET_RESIDENCY_GATE": "0.8"
+   }
+  },
+  "base-m1": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-tier-rewarm": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_TIER_REWARM": "1"
+   }
+  },
+  "plus-tier-rewarm-prompt-tail": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_TIER_REWARM": "1",
+    "STRATA_PROMPT_TAIL": "1"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "proof": {
+  "plus-tier-rewarm": [
+   "STRATA_TIER_REWARM=1: one blocking tier round after a prompt of \\d+ tokens or more"
+  ],
+  "plus-tier-rewarm-prompt-tail": [
+   "STRATA_TIER_REWARM=1: one blocking tier round after a prompt of \\d+ tokens or more",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ]
+ }
+}

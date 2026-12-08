@@ -1,0 +1,26 @@
+{
+ "s3stock": {
+  "--spec": "3",
+  "--mtp-max-t": null,
+  "--vram-reserve-mib": "512"
+ },
+ "s3res": {
+  "--spec": "3",
+  "--mtp-max-t": null,
+  "--vram-reserve-mib": "1536"
+ },
+ "s3w4": {
+  "--spec": "4",
+  "--mtp-max-t": "3"
+ },
+ "s2stock": {
+  "--spec": "2",
+  "--mtp-max-t": null,
+  "--vram-reserve-mib": "512"
+ },
+ "s2res": {
+  "--spec": "2",
+  "--mtp-max-t": null,
+  "--vram-reserve-mib": "1536"
+ }
+}

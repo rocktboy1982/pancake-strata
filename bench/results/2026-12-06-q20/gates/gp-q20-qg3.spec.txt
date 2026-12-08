@@ -1,0 +1,1 @@
+wbg_spec: wrote /home/dan/clone-of-d/pancake-box/leads-test/results/gp-q20-qg3/spec.json arms ['ref', 'ecap', 'ecap1'] exe /home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata

@@ -1,0 +1,99 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+PREREAD Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: skipped, 100% of 21.28 GiB already cached
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-06T10:57:20 prev_run_s=NA gap_s=NA rd_sect=123136215908 wr_sect=2747487448 io_ticks_ms=83159192 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=44623596 mlocked_kb=0 memavail_kb=60685576 nvme_temp_c=54 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T10:58:31 loaded NA GiB at NA GiB/s rate=NA
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 base                 short 111.4 short 117.4 long64k 19.8/588p 65197t longdec32k 47.7/1040p 31409t  foreign CPU 11% [('kcompactd0', 57), ('kworker/0:2+events_freezable', 38), ('kworker/0:0-events_freezable', 21)]  gpu 1950/1249 MHz 68C 175W gtt 40M cpu 2356MHz 67C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 241 s run
+PREREAD Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: skipped, 100% of 21.28 GiB already cached
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-06T11:01:47 prev_run_s=241 gap_s=267 rd_sect=123180905932 wr_sect=2747533576 io_ticks_ms=83202172 d_rd_sect=44690024 d_wr_sect=46128 d_io_ticks_ms=42980 cached_kb=33531192 mlocked_kb=0 memavail_kb=60802676 nvme_temp_c=47 compact_stall_d=37
+STARTLOAD 2026-12-06T11:02:03 loaded NA GiB at NA GiB/s rate=NA
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 fa                   short 116.5 short 119.1 long64k 21.4/1028p 65197t longdec32k 47.8/1308p 31409t  foreign CPU 3% [('sh', 7), ('python3', 2), ('systemd', 1)]  gpu 1986/1249 MHz 69C 158W gtt 40M cpu 2341MHz 66C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 131 s run
+PREREAD Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: skipped, 100% of 21.28 GiB already cached
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-06T11:04:23 prev_run_s=131 gap_s=157 rd_sect=123180955156 wr_sect=2747534672 io_ticks_ms=83202382 d_rd_sect=49224 d_wr_sect=1096 d_io_ticks_ms=210 cached_kb=33763880 mlocked_kb=0 memavail_kb=60780000 nvme_temp_c=47 compact_stall_d=0
+STARTLOAD 2026-12-06T11:04:39 loaded NA GiB at NA GiB/s rate=NA
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+  longdec32k: 31384 prompt tokens by count_tokens (target 32000)
+rep 0 dense-mmq            short 110.0 short 119.0 long64k 19.6/641p 65197t longdec32k 45.4/1044p 31409t  foreign CPU 2% [('sh', 4), ('python3', 1), ('ksoftirqd/0', 0)]  gpu 2026/1249 MHz 71C 182W gtt 40M cpu 2351MHz 67C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                    114.4 +-  38.1  (n=2)
+                              drafts accepted 0.73
+  short  fa                      117.8 +-  16.5  (n=2)   vs base:  +3.0% +- 18.9%  -> no difference
+                              drafts accepted 0.75
+  short  dense-mmq               114.5 +-  57.2  (n=2)   vs base:  +0.1% +- 16.7%  -> no difference
+                              drafts accepted 0.73
+  long64k base                    588.1 +-   nan  (n=1)
+  long64k fa                     1028.1 +-   nan  (n=1)   vs base: +74.8% +-  nan%  -> no difference
+  long64k dense-mmq               640.6 +-   nan  (n=1)   vs base:  +8.9% +-  nan%  -> no difference
+  longdec32k base                     47.7 +-   nan  (n=1)
+  longdec32k fa                       47.8 +-   nan  (n=1)   vs base:  +0.2% +-  nan%  -> no difference
+  longdec32k dense-mmq                45.4 +-   nan  (n=1)   vs base:  -4.8% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  fa                   DIFFERENT text -> lossy or placement-dependent: quality gate
+  dense-mmq            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  fa                   short +3.0%  long64k +74.8%  longdec32k +0.2%  -> PROMOTE to confirm
+  dense-mmq            short +0.1%  long64k +8.9%  longdec32k -4.8%  -> drop
+SCREEN_DONE rc=0 prefill-min=200 lean=screen1
+pf_verdict: pack s1-q36q4 mode screen1 base base cut 0.20% mult 2; floors: long64k 0.15%  longdec32k 2.96%  short 0.39%
+VERDICT dense-mmq MIXED best long64k +8.93% (needs > 0.30% = max(0.20, 2 x floor 0.15)) worst longdec32k -4.82%  | long64k+8.9% longdec32k-4.8% short+1.4%
+VERDICT fa PROMOTE best long64k +74.82% (needs > 0.30% = max(0.20, 2 x floor 0.15)) worst longdec32k +0.21%  | long64k+74.8% longdec32k+0.2% short+1.4%
+== metric per arm and case (kept starts; prompt tok/s for long* prefill cases, decode tok/s otherwise)
+  short       base                     decode n=1 mean    117.4 sd    nan  values 117.4
+  short       fa                       decode n=1 mean    119.1 sd    nan  values 119.1
+  short       dense-mmq                decode n=1 mean    119.0 sd    nan  values 119.0
+  long64k     base                     prompt n=1 mean    588.1 sd    nan  values 588.1
+  long64k     fa                       prompt n=1 mean   1028.1 sd    nan  values 1028.1
+  long64k     dense-mmq                prompt n=1 mean    640.6 sd    nan  values 640.6
+  longdec32k  base                     decode n=1 mean     47.7 sd    nan  values 47.7
+  longdec32k  fa                       decode n=1 mean     47.8 sd    nan  values 47.8
+  longdec32k  dense-mmq                decode n=1 mean     45.4 sd    nan  values 45.4
+
+== arm vs MEAN of the control arms ['base'] (percent); control spread = max-min of the control means
+  short       controls base 117.4  -> base 117.4, control spread 0.0%
+  short       fa                       vs controls   +1.4%  (vs base alone +1.4%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  short       dense-mmq                vs controls   +1.4%  (vs base alone +1.4%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  long64k     controls base 588.1  -> base 588.1, control spread 0.0%
+  long64k     fa                       vs controls  +74.8%  (vs base alone +74.8%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  long64k     dense-mmq                vs controls   +8.9%  (vs base alone +8.9%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  longdec32k  controls base 47.7  -> base 47.7, control spread 0.0%
+  longdec32k  fa                       vs controls   +0.2%  (vs base alone +0.2%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+  longdec32k  dense-mmq                vs controls   -4.8%  (vs base alone -4.8%, n=1)  -> see the LEAN VERDICT below (floor from results/noise-floor.json, not the +-2% rule)
+
+== regime canary (every attempt)
+  base                     rep 0 attempt 0: prefill 588 load None slow=False discarded=False
+  fa                       rep 0 attempt 0: prefill 1028 load None slow=False discarded=False
+  dense-mmq                rep 0 attempt 0: prefill 641 load None slow=False discarded=False
+
+== proof (engine logs; the spec's own regexes must ALL match in EVERY log of the arm)
+  base-r0-a0.engine.log: PROOF OK
+  dense-mmq-r0-a0.engine.log: PROOF FAIL: missing /prefill gemm: dense MMQ on \(STRATA_DENSE_MMQ=1\)/
+  fa-r0-a0.engine.log: PROOF OK
+
+== extracted engine-log values per arm (last of each log; max for counters)
+  experts_resident           base                     [73.0]
+  experts_resident           fa                       [73.0]
+  experts_resident           dense-mmq                [73.0]
+  ctx                        base                     [131072.0]
+  ctx                        fa                       [131072.0]
+  ctx                        dense-mmq                [131072.0]
+
+== text identity vs the ref arm (informational; abtest.py's own text compare is in its stdout)
+  short       fa                       text DIFFERENT to base
+  short       dense-mmq                text IDENTICAL to base
+
+S1 PROOF PROBLEM in 1 item(s): ['dense-mmq-r0-a0.engine.log']: those arms are INERT / unproven / missing, NOT results
+S1 proof=PROBLEM order=ok
+S1_DONE label=s1q36fl rc=0 proof=PROBLEM exe=same lean=screen1

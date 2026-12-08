@@ -1,0 +1,15 @@
+[strata] 2026-12-06 11:07:42 engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata --serve --native /home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --max-context 131072 --mtp 2 --conversation-cache-mib 10496
+strata-q36: ignoring --conversation-cache-mib 10496 (not an option of this engine)
+strata-q36: /home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf: 753 tensors (layout checked), 4.40 GiB on the GPU in 0.9 s (the routed experts are placed after the engine's buffers)
+strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ (int8)
+prefill gemm: hipBLASLt table status=exact key=gfx1100-hipblaslt-100500
+prefill gemm: hipBLASLt tuning enabled (73 rows, gfx1100, version 100500)
+strata-q36: GDN checkpoints: 4 per session x 62.82 MiB pinned host (251.28 MiB in all for 1) every 4096 tokens; 30 GDN layers, conv 98304 B + S 2097152 B + hlast 8192 B each
+strata-q36: context 131072 cells, prompt chunk 2048, MTP block loaded, K / V cache --kv fp32 (4.00 KiB per token, per attention layer), 7.24 GiB of VRAM free
+strata-q36: hybrid experts: 73 of 256 per layer in VRAM (5.35 GiB), all 18.75 GiB in pinned host memory, the rest of a batch of <= 128 rows on 16 CPU threads, bigger prompt chunks streamed (1.10 GiB staging); 10.9 s
+strata-q36: warmed up in 1.6 s (one prompt chunk, a decode step, a speculative step)
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 369 ms (78.7 tok/s), 512 generated in 6070 ms (84.3 tok/s), drafts accepted 312 of 400 (length), 1 ckpt
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 219 ms (132.6 tok/s), 512 generated in 4653 ms (110.0 tok/s), drafts accepted 308 of 410 (length), 1 ckpt
+strata serve: session 0: prompt 29 tokens = 0 reused + 29 read in 205 ms (141.2 tok/s), 512 generated in 4307 ms (118.9 tok/s), drafts accepted 300 of 422 (length), 1 ckpt
+strata serve: session 0: prompt 65198 tokens = 0 reused + 65198 read in 101710 ms (641.0 tok/s), 32 generated in 1566 ms (20.4 tok/s), drafts accepted 20 of 24 (length), 4 ckpt
+strata serve: session 0: prompt 31410 tokens = 0 reused + 31410 read in 30105 ms (1043.3 tok/s), 256 generated in 5550 ms (46.1 tok/s), drafts accepted 145 of 224 (length), 4 ckpt

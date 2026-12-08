@@ -1,0 +1,25 @@
+{
+ "label": "s1reccopy",
+ "ref": "base",
+ "late": "base-late",
+ "mid": "base-m1",
+ "extra_refs": [],
+ "arms": [
+  "base",
+  "plus-decode-copy-batch",
+  "base-m1",
+  "plus-decode-copy-batch-r",
+  "base-late"
+ ],
+ "cases": [
+  "edit",
+  "longdec32k"
+ ],
+ "no_proof_note": {},
+ "extract": [],
+ "texts": "same_expected",
+ "pair": [
+  "plus-decode-copy-batch",
+  "plus-decode-copy-batch-r"
+ ]
+}

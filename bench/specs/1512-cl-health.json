@@ -1,0 +1,45 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "longdec10k"
+ ],
+ "note": "AF11 PER-START DECODE HEALTH CHECK (spec 1512, PC 2026-12-04, NOT RUN; issue #7694: 6 of 39 loads decode 14-24% slower for the whole process). ONE arm (ref = the IQ2_XS stack of spec 1401 on build-dm) started N times (N = CL_REPS = number of starts: screen 8, confirm 16), confirm tier with --block 0 = ONE ENGINE START PER REP, every start serves the same fixed requests: short (512 tokens) and longdec10k (a cold 10K-token read, then a 256-token reply). NO regime redo: --regime-retries 0 records the canary (cold prefill, pack load GiB/s) of every start but discards nothing, --outlier robust keeps every attempt: the point is to SEE the slow starts. NO warmup arm: in the confirm tier EVERY arm runs once per round, so a warmup arm would cost one extra start per rep (abtest schedule(); the engine's own start-up warm-up request, not counted, is still sent to every start). The first start after a long idle gap is therefore a normal data point (a cold page cache shows in its pack load GiB/s and prefill). cl_sum.py health prints decode tok/s per start, the spread, a bimodality test (slow = < 92% of the fast-half median), and per start the pack load speed, the free 2 MiB blocks and the arena line, to separate a slow START from a slow BOX. The 256-token request of the brief is longdec10k's reply; `short` adds a 512-token one (the abtest tool has no other fixed-length case).",
+ "proof": {
+  "ref": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata dflash2: STRATA_DF2_GEMM_NCOLS=1",
+   "expert cache \\d+ slots"
+  ]
+ },
+ "forbid": {},
+ "compare": [],
+ "stop": [
+  "a start that fails to become ready is recorded as FAILED and not retried more than once (abtest rule)",
+  "any 'resident RAM mode' engine line: the arena did not engage: the start is not comparable",
+  "free disk below 25 GiB: stop the stage"
+ ],
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

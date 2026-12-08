@@ -1,0 +1,58 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DSPEC (PC-written 2026-12-05, NOT RUN): ONE confirm of the MTP width. Arms k2 / k3 / k4 = --spec 4 --mtp-max-t K (MTP window K rows, suffix windows capped at 4 rows, so no arm forms a 5-row window: the NaN class of q4base). --spec-min-p stays the shipped 0.5. Confirm tier, --reps 6 --block 2: 3 engine starts per arm in the order A B C C B A A B C, 2 passes each (>= 3 starts per arm, A B B A). Cases short + edit (no long cases: the 31K read is the q4dnan question). q4base had only single noisy values (short 80-132 tok/s for K=3). Judge: q4d_sum.py spec (per-start means, SD, diff vs k3 with the SE of the start means).",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": false,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "arms": {
+  "k2": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "2"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "k3": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "k4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "4"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ },
+ "proof": {
+  "k2": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "k3": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "k4": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ]
+}

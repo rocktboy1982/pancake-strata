@@ -1,0 +1,15 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T08:03:38 prev_run_s=NA gap_s=NA rd_sect=121086269764 wr_sect=2705944576 io_ticks_ms=82328085 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=60738064 mlocked_kb=0 memavail_kb=61174708 nvme_temp_c=66 compact_stall_d=NA
+rep 0 base: FAILED (server died before ready)
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T08:03:44 prev_run_s=NA gap_s=6 rd_sect=121086269780 wr_sect=2705944584 io_ticks_ms=82328086 d_rd_sect=16 d_wr_sect=8 d_io_ticks_ms=1 cached_kb=60738072 mlocked_kb=0 memavail_kb=61173004 nvme_temp_c=64 compact_stall_d=0
+rep 0 base: FAILED (server died before ready)
+ABORT: the server died twice before ready (free RAM in 2 MiB blocks: 0 GiB; fix the machine first: 'sudo tools/pancake/os_tune.sh compact'). Partial results below.
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                 no clean runs
+  edit   base                 no clean runs
+  longdec32k base                 no clean runs

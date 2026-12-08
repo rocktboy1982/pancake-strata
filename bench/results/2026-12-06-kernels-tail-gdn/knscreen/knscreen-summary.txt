@@ -1,0 +1,82 @@
+KERNELS SCREEN knscreen: arms ref,rq,rq-unr8,rq-unr4
+PROOF OK      ref      
+PROOF OK      rq       
+PROOF OK      rq-unr8  
+PROOF OK      rq-unr4  
+PROOF OK: every arm ran what its name says
+---- tail of the abtest output (the table: arm vs ref per case; ref vs ref-late = the null test, > 5% = order effect) ----
+STARTLOAD 2026-12-06T06:42:23 loaded 33.02 GiB at 1.07 GiB/s rate=1.07
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 rq-unr8              short 88.5 short 88.0 edit 98.1 edit 111.1 long64k 43.6/2223p 65196t  foreign CPU 3% [('sh', 4), ('kworker/u128:2-dm_vblank_control_workqueue', 1), ('kworker/u133:10-KFD IH', 1)]  gpu 1978/1249 MHz 63C 169W gtt 45M cpu 2814MHz 65C igpu 0%/vcn 0% fclk 0
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 2.5 s (0.56 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s (0.20 GiB/s; was 0% cached)
+PREREAD native_experts.txt 0.00 0.0 s (0.02 GiB/s; was 0% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 49.3 s (0.74 GiB/s; was 40% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T06:44:28 prev_run_s=118 gap_s=178 rd_sect=118517014412 wr_sect=2642068016 io_ticks_ms=80958652 d_rd_sect=129615184 d_wr_sect=1040 d_io_ticks_ms=86801 cached_kb=41144876 mlocked_kb=0 memavail_kb=61001600 nvme_temp_c=63 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T06:46:02 loaded 33.02 GiB at 0.50 GiB/s rate=0.50
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 rq-unr4              short 92.5 short 82.9 edit 78.6 edit 82.0 long64k 46.1/1770p 65196t  foreign CPU 2% [('sh', 4), ('kworker/19:0-events', 0), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 1873/1249 MHz 62C 158W gtt 45M cpu 2779MHz 63C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE rq-unr4: SLOW box state (cold 64K prefill 1770, pack load 0.5 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 172 s run
+PREREAD conversions.json 0.00 0.0 s (0.01 GiB/s; was 0% cached)
+PREREAD dense.bin 1.43 1.5 s (0.98 GiB/s; was 0% cached)
+PREREAD index.txt 0.00 0.0 s (0.21 GiB/s; was 0% cached)
+PREREAD native_experts.txt 0.00 0.0 s (0.02 GiB/s; was 0% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 22.7 s (1.61 GiB/s; was 40% cached)
+PREREAD Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf 0.00 0.0 s: skipped, 26.82 GiB would take the planned 64.8 GiB over the 48.6 GiB the page cache can hold
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-06T06:48:20 prev_run_s=172 gap_s=232 rd_sect=118646603436 wr_sect=2642069096 io_ticks_ms=81070988 d_rd_sect=129589024 d_wr_sect=1080 d_io_ticks_ms=112336 cached_kb=41145016 mlocked_kb=0 memavail_kb=60987884 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-06T06:49:18 loaded 33.02 GiB at 0.94 GiB/s rate=0.94
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 rq-unr4              short 67.9 short 81.7 edit 63.0 edit 70.1 long64k 46.0/1720p 65196t  foreign CPU 3% [('sh', 5), ('rcu_preempt', 0), ('kworker/u128:0-dm_vblank_control_workqueue', 0)]  gpu 1826/1249 MHz 62C 148W gtt 45M cpu 2743MHz 63C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED rq-unr4: first start prefill 1770 / load 0.5 GiB/s (paused 06:47:20), second start prefill 1720 / load 0.94 GiB/s
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  ref                      97.1 +-  12.7  (n=2)
+                              drafts accepted 0.85
+  short  rq                       98.8 +-  41.3  (n=2)   vs ref:  +1.8% +- 55.6%  -> no difference
+                              drafts accepted 0.84
+  short  rq-unr8                  88.2 +-   3.2  (n=2)   vs ref:  -9.1% +-  9.8%  -> no difference
+                              drafts accepted 0.84
+  short  rq-unr4                  87.7 +-  61.0  (n=2)   vs ref:  -9.7% +- 49.7%  -> no difference
+                              drafts accepted 0.87
+  edit   ref                     110.1 +- 106.8  (n=2)
+                              drafts accepted 0.92
+  edit   rq                      116.9 +- 112.5  (n=2)   vs ref:  +6.2% +-  5.2%  -> better
+                              drafts accepted 0.93
+  edit   rq-unr8                 104.6 +-  82.6  (n=2)   vs ref:  -5.0% +- 21.9%  -> no difference
+                              drafts accepted 0.93
+  edit   rq-unr4                  80.3 +-  21.6  (n=2)   vs ref: -27.1% +- 77.3%  -> no difference
+                              drafts accepted 0.92
+  long64k ref                    2301.7 +-   nan  (n=1)
+  long64k rq                     2303.4 +-   nan  (n=1)   vs ref:  +0.1% +-  nan%  -> no difference
+  long64k rq-unr8                2222.9 +-   nan  (n=1)   vs ref:  -3.4% +-  nan%  -> no difference
+  long64k rq-unr4                1769.6 +-   nan  (n=1)   vs ref: -23.1% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  rq                   DIFFERENT text -> lossy or placement-dependent: quality gate
+  rq-unr8              DIFFERENT text -> lossy or placement-dependent: quality gate
+  rq-unr4              DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  rq                   short +1.8%  edit +6.2%  long64k +0.1%  -> PROMOTE to confirm
+  rq-unr8              short -9.1%  edit -5.0%  long64k -3.4%  -> drop
+  rq-unr4              short -9.7%  edit -27.1%  long64k -23.1%  -> drop
+SCREEN_DONE rc=0 prefill-min=1000 lean=screen1
+pf_verdict: pack kn-iq2xs mode screen1 base ref cut 0.20% mult 2; floors: edit none  long64k none  short none
+VERDICT rq UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit+6.2% long64k+0.1% short+6.2%
+VERDICT rq-unr4 UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit-40.8% long64k-25.3% short-15.0%
+VERDICT rq-unr8 UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit-6.2% long64k-3.4% short-8.4%
+---- LEAN VERDICT (pf_verdict.py, pack kn-iq2xs; screen1 on the noisy Flash-Next stack: PROMOTE / LOSS read NEEDS-BLOCK, BELOW-FLOOR is not a result) ----
+pf_verdict: pack kn-iq2xs mode screen1 base ref cut 0.20% mult 2; floors: edit none  long64k none  short none
+VERDICT rq UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit+6.2% long64k+0.1% short+6.2%
+VERDICT rq-unr4 UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit-40.8% long64k-25.3% short-15.0%
+VERDICT rq-unr8 UNJUDGED (no noise floor for pack kn-iq2xs: run pf_noise.sh first) gains edit-6.2% long64k-3.4% short-8.4%

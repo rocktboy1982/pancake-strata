@@ -1,0 +1,83 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "note": "TRANSFER baseline on the q36 engine path (prep, NOT RUN): UD-Q6_K_XL (32.6 GB, HDD symlink after download) through build-p24/strata (the engine path is chosen by the GGUF: qwen35moe). NO new code; the q36 engine has its own hybrid placement (experts in VRAM + CPU pool) and no arena/ECAP/overlap, so T-A/T-B/T-C do NOT transfer without coding (see PLAN section 'Qwen3.6'). This spec gives the P0 baseline + MTP floor and the data point for the regime curve (share of expert bytes on the CPU) used by B5. Preset: configs/pancake/qwen36-ud-q4_k_xl-q36-box.json copied into the worktree by the stage. Estimate ~12-15 min (3 arms x 4 cases; ESTIMATE). NOT RUN.",
+ "proof": {
+  "q6-base": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under the case limit on the controls)",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "the Qwen3.6 preset has never been run on this box under the current harness (spec 500 ran on the Flash-Next preset and was INERT): the first start is a smoke test, read its engine log before the numbers"
+ ],
+ "predict": [
+  {
+   "arm": "q6-mtp0",
+   "case": "edit",
+   "lo": -45.0,
+   "hi": 5.0,
+   "why": "ESTIMATE only: MTP off should lose decode speed on an edit case (the docs measured MTP gains on R9700/3060 hardware, not on this card); the arm exists to prove the MTP path is live and to fix the no-draft floor"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/qwen36-UD-Q6_K_XL/Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q6-base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/qwen36-UD-Q6_K_XL/Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q6-mtp0": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/qwen36-UD-Q6_K_XL/Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "0"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

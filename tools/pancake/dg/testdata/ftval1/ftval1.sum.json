@@ -1,0 +1,67 @@
+{
+ "spec": "ftval1.json",
+ "arms": {
+  "ecap-ref": {
+   "cls": "LOSSY",
+   "verdict": "MIXED",
+   "detail": "MIXED (best +38.3%, worst -17.8% below the -3% floor) | text differs from base on: short,edit (class LOSSY: reported only)",
+   "best": 38.33222738332229,
+   "worst": -17.818740399385558,
+   "pcts": {
+    "short": 12.45136186770428,
+    "edit": 38.33222738332229,
+    "longdec32k": -17.818740399385558
+   },
+   "text_differs": [
+    "short",
+    "edit"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "base",
+    "base-late"
+   ]
+  },
+  "ecap-ctx8k": {
+   "cls": "LOSSY",
+   "verdict": "MIXED",
+   "detail": "MIXED (best +2.5%, worst -10.8% below the -3% floor) | text differs from base on: short,edit (class LOSSY: reported only)",
+   "best": 2.4624240486088578,
+   "worst": -10.8411214953271,
+   "pcts": {
+    "short": -0.24715768660404924,
+    "edit": 2.4624240486088578,
+    "longdec32k": -10.8411214953271
+   },
+   "text_differs": [
+    "short",
+    "edit"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "ecap-ref"
+   ]
+  },
+  "vexp": {
+   "cls": "LOSSY",
+   "verdict": "PROMOTE",
+   "detail": "PROMOTE +HIGH | text differs from base on: short (class LOSSY: reported only)",
+   "best": 7.526881720430123,
+   "worst": -0.951117009511171,
+   "pcts": {
+    "short": 5.669816564758201,
+    "edit": -0.951117009511171,
+    "longdec32k": 7.526881720430123
+   },
+   "text_differs": [
+    "short"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "base",
+    "base-late"
+   ]
+  }
+ },
+ "order_bad": []
+}

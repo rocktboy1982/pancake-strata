@@ -1,0 +1,4 @@
+pf_verdict: pack ft-iq3s mode block base base cut 0.20% mult 2; floors: edit 2.91%  longdec32k 1.69%  short 4.33%
+VERDICT base-late BELOW-FLOOR best short +6.00% (needs > 8.66% = max(0.20, 2 x floor 4.33)) worst edit -0.39%  | edit-0.4% longdec32k+0.3% short+6.0%
+VERDICT kmiss8k LOSS best short +3.58% (needs > 8.66% = max(0.20, 2 x floor 4.33)) worst longdec32k -4.17%  | edit-2.0% longdec32k-4.2% short+3.6%
+VERDICT vexp PROMOTE best short +9.14% (needs > 8.66% = max(0.20, 2 x floor 4.33)) worst longdec32k +0.47%  | edit+2.3% longdec32k+0.5% short+9.1%

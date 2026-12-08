@@ -1,0 +1,61 @@
+{
+ "base": "gen\\q4d-preset.json",
+ "note": "Q4DPLE (PC-written 2026-12-05, NOT RUN): PLE table locked vs not locked. dflt = the engine's residency policy (--ple-io ram chosen by the policy, mlock; the waiter now has an unlimited memlock limit: the log must say 'PLE table locked in RAM' and must NOT say 'lock given back'); mmap = --ple-io mmap (mapped, never locked: the 'loaded (not locked)' state of q4base); ram = explicit --ple-io ram (lock kept, never given back). direct (only with --ple-direct) reads the table from the HDD at random: pathological on a rotational disk (#605), informational. MTP K=3 with the 4-row suffix cap (no 5-row window). Confirm tier --reps 6 --block 2 (3 starts per arm). Judge: q4d_sum.py ple: per arm the PLE state lines of its starts (an arm whose proof state is absent is INERT) and decode / prefill means.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "edit",
+  "long3k"
+ ],
+ "arms": {
+  "dflt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "mmap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3",
+    "--ple-io": "mmap"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  },
+  "ram": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "args": {
+    "--mtp-max-t": "3",
+    "--ple-io": "ram"
+   },
+   "config": {
+    "qwen4_mtp_spec": 4
+   }
+  }
+ },
+ "proof": {
+  "dflt": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "mmap": [
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "ram": [
+   "strata serve: prompt [0-9]+ tokens"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING, not a measurement: the arm is UNSTABLE; report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "total wall above the stage cap: the stage timeout ends it; re-run the missing arms only"
+ ]
+}

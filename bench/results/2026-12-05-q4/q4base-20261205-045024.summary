@@ -1,0 +1,354 @@
+Q4BASE_SUMMARY engine starts in the log: 9 (arms in order; a retry shows as an extra start)
+START 1 exe=OK mtp=yes spec=3 requests=14 accepted=1531 offered=1844 lookup_counters=714
+  prompt=40 read=201.0 tok/s generated=512 decode=95.9 tok/s drafts=263/358
+  prompt=40 read=178.2 tok/s generated=512 decode=118.5 tok/s drafts=270/369
+  prompt=40 read=236.9 tok/s generated=512 decode=132.5 tok/s drafts=298/346
+  prompt=2215 read=1306.7 tok/s generated=512 decode=176.5 tok/s drafts=388/426
+  prompt=2215 read=118.5 tok/s generated=410 decode=91.6 tok/s drafts=312/345
+  prompt=31421 read=3831.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=4004.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=4085.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=3973.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=4082.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=4016.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=2619.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=3124.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31421 read=2562.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  expert cache hit rate (last): 97.5% (312 hits / 320 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 0.1 s
+  strata generate: expert cache auto: 14.41 GiB free, 512 MiB reserved (+4 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8607 slots
+  strata generate: expert cache 8606 slots, 13.66 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 772 MiB were free; 62 MiB were taken since (priced: 4 MiB of draft head and buffers + 256 MiB for the rest), 58 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 97.0% (188372 hits / 194193 lookups); 47 more read by the GPU over PCIe or from another GPU (0.0% of all 194240 routed)
+  strata serve: decode expert cache hit rate: 99.2% (194043 hits / 195516 lookups); 4 more read by the GPU over PCIe or from another GPU (0.0% of all 195520 routed)
+  strata serve: decode expert cache hit rate: 99.3% (177905 hits / 179195 lookups); 5 more read by the GPU over PCIe or from another GPU (0.0% of all 179200 routed)
+  strata serve: decode expert cache hit rate: 97.8% (172139 hits / 175934 lookups); 66 more read by the GPU over PCIe or from another GPU (0.0% of all 176000 routed)
+  strata serve: decode expert cache hit rate: 99.3% (141749 hits / 142706 lookups); 14 more read by the GPU over PCIe or from another GPU (0.0% of all 142720 routed)
+  strata serve: decode expert cache hit rate: 80.1% (254 hits / 317 lookups); 3 more read by the GPU over PCIe or from another GPU (0.9% of all 320 routed)
+  strata serve: decode expert cache hit rate: 95.9% (307 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 96.2% (308 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 97.5% (312 hits / 320 lookups)
+START 2 exe=OK mtp=yes spec=2 requests=5 accepted=1272 offered=1379 lookup_counters=304
+  prompt=40 read=120.6 tok/s generated=512 decode=77.1 tok/s drafts=240/270
+  prompt=40 read=148.1 tok/s generated=512 decode=95.8 tok/s drafts=231/261
+  prompt=40 read=236.3 tok/s generated=512 decode=96.3 tok/s drafts=232/264
+  prompt=2215 read=225.1 tok/s generated=512 decode=126.3 tok/s drafts=313/327
+  prompt=2215 read=136.4 tok/s generated=512 decode=115.7 tok/s drafts=256/257
+  expert cache hit rate (last): 99.3% (162954 hits / 164159 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 107.8 s
+  strata generate: expert cache auto: 14.41 GiB free, 512 MiB reserved (+3 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8608 slots
+  strata generate: expert cache 8606 slots, 13.66 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 772 MiB were free; 56 MiB were taken since (priced: 3 MiB of draft head and buffers + 256 MiB for the rest), 53 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 96.6% (167517 hits / 173398 lookups); 42 more read by the GPU over PCIe or from another GPU (0.0% of all 173440 routed)
+  strata serve: decode expert cache hit rate: 99.0% (171632 hits / 173434 lookups); 6 more read by the GPU over PCIe or from another GPU (0.0% of all 173440 routed)
+  strata serve: decode expert cache hit rate: 99.4% (173112 hits / 174080 lookups)
+  strata serve: decode expert cache hit rate: 97.9% (164743 hits / 168288 lookups); 32 more read by the GPU over PCIe or from another GPU (0.0% of all 168320 routed)
+  strata serve: decode expert cache hit rate: 99.3% (162954 hits / 164159 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 164160 routed)
+START 3 exe=OK mtp=yes spec=4 requests=29 accepted=816 offered=1185 lookup_counters=80
+  prompt=40 read=169.3 tok/s generated=512 decode=101.1 tok/s drafts=282/412
+  prompt=40 read=181.6 tok/s generated=512 decode=117.2 tok/s drafts=290/416
+  prompt=40 read=235.1 tok/s generated=433 decode=73.9 tok/s drafts=244/357
+  prompt=2215 read=3100.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3045.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3508.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3111.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3551.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3105.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3618.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3105.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3560.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3097.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3544.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3028.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3536.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3081.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3562.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3068.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3627.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3123.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3569.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3113.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3955.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3357.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=1427.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3327.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3940.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=2215 read=3343.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  expert cache hit rate (last): 80.6% (258 hits / 320 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 2.1 s
+  strata generate: expert cache auto: 14.41 GiB free, 512 MiB reserved (+5 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8606 slots
+  strata generate: expert cache 8605 slots, 13.66 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 774 MiB were free; 66 MiB were taken since (priced: 5 MiB of draft head and buffers + 256 MiB for the rest), 61 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 97.0% (199091 hits / 205353 lookups); 87 more read by the GPU over PCIe or from another GPU (0.0% of all 205440 routed)
+  strata serve: decode expert cache hit rate: 99.2% (202515 hits / 204155 lookups); 5 more read by the GPU over PCIe or from another GPU (0.0% of all 204160 routed)
+  strata serve: decode expert cache hit rate: 99.5% (174491 hits / 175355 lookups); 5 more read by the GPU over PCIe or from another GPU (0.0% of all 175360 routed)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 81.2% (260 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 80.6% (258 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 80.6% (258 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 80.6% (258 hits / 320 lookups)
+START 4 exe=OK mtp=no spec=2 requests=8 accepted=744 offered=984 lookup_counters=744
+  prompt=40 read=199.7 tok/s generated=512 decode=73.7 tok/s drafts=12/54
+  prompt=40 read=184.8 tok/s generated=512 decode=77.3 tok/s drafts=19/48
+  prompt=40 read=237.3 tok/s generated=512 decode=77.4 tok/s drafts=21/54
+  prompt=2215 read=1447.4 tok/s generated=512 decode=153.2 tok/s drafts=330/366
+  prompt=2215 read=187.5 tok/s generated=512 decode=156.9 tok/s drafts=338/389
+  prompt=31421 read=2147.0 tok/s generated=256 decode=73.3 tok/s drafts=19/59
+  prompt=2902 read=1673.1 tok/s generated=32 decode=71.9 tok/s drafts=1/6
+  prompt=65207 read=2149.7 tok/s generated=32 decode=76.5 tok/s drafts=4/8
+  expert cache hit rate (last): 99.8% (11494 hits / 11520 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 5.5 s
+  strata generate: expert cache auto: 15.37 GiB free, 512 MiB reserved (+0 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 9213 slots
+  strata generate: expert cache 9212 slots, 14.62 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 768 MiB were free; 54 MiB were taken since (priced: 0 MiB of draft head and buffers + 256 MiB for the rest), 54 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 98.1% (173865 hits / 177278 lookups); 2 more read by the GPU over PCIe or from another GPU (0.0% of all 177280 routed)
+  strata serve: decode expert cache hit rate: 99.3% (171989 hits / 173120 lookups)
+  strata serve: decode expert cache hit rate: 99.5% (173575 hits / 174399 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 174400 routed)
+  strata serve: decode expert cache hit rate: 98.7% (173056 hits / 175352 lookups); 8 more read by the GPU over PCIe or from another GPU (0.0% of all 175360 routed)
+  strata serve: decode expert cache hit rate: 99.6% (179435 hits / 180160 lookups)
+  strata serve: decode expert cache hit rate: 99.4% (94135 hits / 94719 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 94720 routed)
+  strata serve: decode expert cache hit rate: 99.6% (11797 hits / 11840 lookups)
+  strata serve: decode expert cache hit rate: 99.8% (11494 hits / 11520 lookups)
+START 5 exe=OK mtp=no spec=2 requests=8 accepted=744 offered=987 lookup_counters=744
+  prompt=40 read=166.4 tok/s generated=512 decode=75.0 tok/s drafts=49/94
+  prompt=40 read=187.0 tok/s generated=512 decode=78.9 tok/s drafts=34/77
+  prompt=40 read=237.5 tok/s generated=512 decode=77.1 tok/s drafts=20/54
+  prompt=2215 read=1431.9 tok/s generated=512 decode=139.9 tok/s drafts=302/338
+  prompt=2215 read=116.9 tok/s generated=512 decode=141.5 tok/s drafts=304/340
+  prompt=31421 read=2124.4 tok/s generated=256 decode=76.1 tok/s drafts=29/68
+  prompt=2902 read=1662.9 tok/s generated=32 decode=73.5 tok/s drafts=2/8
+  prompt=65207 read=2123.3 tok/s generated=32 decode=76.5 tok/s drafts=4/8
+  expert cache hit rate (last): 99.8% (11498 hits / 11520 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 0.1 s
+  strata generate: expert cache auto: 15.40 GiB free, 512 MiB reserved (+0 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 9234 slots
+  strata generate: expert cache 9233 slots, 14.65 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 768 MiB were free; 54 MiB were taken since (priced: 0 MiB of draft head and buffers + 256 MiB for the rest), 54 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 98.1% (174878 hits / 178238 lookups); 2 more read by the GPU over PCIe or from another GPU (0.0% of all 178240 routed)
+  strata serve: decode expert cache hit rate: 99.4% (176456 hits / 177600 lookups)
+  strata serve: decode expert cache hit rate: 99.6% (174008 hits / 174720 lookups)
+  strata serve: decode expert cache hit rate: 98.7% (173029 hits / 175352 lookups); 8 more read by the GPU over PCIe or from another GPU (0.0% of all 175360 routed)
+  strata serve: decode expert cache hit rate: 99.6% (174611 hits / 175360 lookups)
+  strata serve: decode expert cache hit rate: 99.4% (93839 hits / 94400 lookups)
+  strata serve: decode expert cache hit rate: 99.7% (12126 hits / 12160 lookups)
+  strata serve: decode expert cache hit rate: 99.8% (11498 hits / 11520 lookups)
+START 6 exe=OK mtp=no spec=2 requests=8 accepted=732 offered=963 lookup_counters=732
+  prompt=40 read=205.0 tok/s generated=512 decode=69.9 tok/s drafts=49/94
+  prompt=40 read=185.5 tok/s generated=512 decode=78.9 tok/s drafts=34/77
+  prompt=40 read=237.3 tok/s generated=512 decode=77.2 tok/s drafts=20/54
+  prompt=2215 read=1104.4 tok/s generated=512 decode=139.7 tok/s drafts=302/338
+  prompt=2215 read=119.6 tok/s generated=512 decode=141.3 tok/s drafts=304/340
+  prompt=31421 read=2146.4 tok/s generated=256 decode=73.5 tok/s drafts=18/46
+  prompt=2903 read=1636.2 tok/s generated=32 decode=71.8 tok/s drafts=1/6
+  prompt=65208 read=2154.3 tok/s generated=32 decode=76.2 tok/s drafts=4/8
+  expert cache hit rate (last): 99.8% (11498 hits / 11520 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 0.1 s
+  strata generate: expert cache auto: 15.40 GiB free, 512 MiB reserved (+0 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 9234 slots
+  strata generate: expert cache 9233 slots, 14.65 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 768 MiB were free; 54 MiB were taken since (priced: 0 MiB of draft head and buffers + 256 MiB for the rest), 54 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 98.1% (174878 hits / 178238 lookups); 2 more read by the GPU over PCIe or from another GPU (0.0% of all 178240 routed)
+  strata serve: decode expert cache hit rate: 99.4% (176456 hits / 177600 lookups)
+  strata serve: decode expert cache hit rate: 99.6% (174008 hits / 174720 lookups)
+  strata serve: decode expert cache hit rate: 98.7% (173034 hits / 175352 lookups); 8 more read by the GPU over PCIe or from another GPU (0.0% of all 175360 routed)
+  strata serve: decode expert cache hit rate: 99.6% (174606 hits / 175360 lookups)
+  strata serve: decode expert cache hit rate: 99.4% (90291 hits / 90880 lookups)
+  strata serve: decode expert cache hit rate: 99.8% (11817 hits / 11840 lookups)
+  strata serve: decode expert cache hit rate: 99.8% (11498 hits / 11520 lookups)
+START 7 exe=OK mtp=yes spec=3 requests=8 accepted=1754 offered=2093 lookup_counters=702
+  prompt=40 read=208.8 tok/s generated=512 decode=107.7 tok/s drafts=282/344
+  prompt=40 read=181.2 tok/s generated=512 decode=80.8 tok/s drafts=268/338
+  prompt=40 read=236.6 tok/s generated=512 decode=122.4 tok/s drafts=277/356
+  prompt=2215 read=1445.9 tok/s generated=512 decode=176.6 tok/s drafts=387/419
+  prompt=2215 read=127.1 tok/s generated=512 decode=178.7 tok/s drafts=389/423
+  prompt=31422 read=2129.8 tok/s generated=256 decode=101.1 tok/s drafts=134/190
+  prompt=2903 read=1478.6 tok/s generated=32 decode=110.5 tok/s drafts=17/23
+  prompt=65208 read=2138.8 tok/s generated=32 decode=48.5 tok/s drafts=0/0
+  expert cache hit rate (last): 98.9% (10124 hits / 10236 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 0.1 s
+  strata generate: expert cache auto: 14.45 GiB free, 512 MiB reserved (+4 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8628 slots
+  strata generate: expert cache 8627 slots, 13.69 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 772 MiB were free; 62 MiB were taken since (priced: 4 MiB of draft head and buffers + 256 MiB for the rest), 58 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 96.9% (177991 hits / 183614 lookups); 66 more read by the GPU over PCIe or from another GPU (0.0% of all 183680 routed)
+  strata serve: decode expert cache hit rate: 99.2% (184680 hits / 186234 lookups); 6 more read by the GPU over PCIe or from another GPU (0.0% of all 186240 routed)
+  strata serve: decode expert cache hit rate: 99.3% (187820 hits / 189119 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 189120 routed)
+  strata serve: decode expert cache hit rate: 97.9% (170398 hits / 174034 lookups); 46 more read by the GPU over PCIe or from another GPU (0.0% of all 174080 routed)
+  strata serve: decode expert cache hit rate: 99.4% (173704 hits / 174718 lookups); 2 more read by the GPU over PCIe or from another GPU (0.0% of all 174720 routed)
+  strata serve: decode expert cache hit rate: 98.8% (98648 hits / 99837 lookups); 3 more read by the GPU over PCIe or from another GPU (0.0% of all 99840 routed)
+  strata serve: decode expert cache hit rate: 99.5% (12100 hits / 12160 lookups)
+  strata serve: decode expert cache hit rate: 98.9% (10124 hits / 10236 lookups); 4 more read by the GPU over PCIe or from another GPU (0.0% of all 10240 routed)
+START 8 exe=OK mtp=yes spec=3 requests=10 accepted=1763 offered=2170 lookup_counters=792
+  prompt=40 read=214.1 tok/s generated=512 decode=100.5 tok/s drafts=266/372
+  prompt=40 read=180.9 tok/s generated=512 decode=127.6 tok/s drafts=291/386
+  prompt=40 read=236.7 tok/s generated=512 decode=123.7 tok/s drafts=281/366
+  prompt=2215 read=1458.1 tok/s generated=512 decode=176.8 tok/s drafts=388/422
+  prompt=2215 read=119.3 tok/s generated=512 decode=179.8 tok/s drafts=389/415
+  prompt=31422 read=2131.3 tok/s generated=256 decode=91.4 tok/s drafts=132/185
+  prompt=2903 read=1660.8 tok/s generated=32 decode=104.6 tok/s drafts=16/24
+  prompt=65208 read=3042.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=65208 read=3849.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=65208 read=3897.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  expert cache hit rate (last): 78.1% (246 hits / 315 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 0.1 s
+  strata generate: expert cache auto: 14.41 GiB free, 512 MiB reserved (+4 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8607 slots
+  strata generate: expert cache 8606 slots, 13.66 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 772 MiB were free; 62 MiB were taken since (priced: 4 MiB of draft head and buffers + 256 MiB for the rest), 58 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 97.0% (191822 hits / 197706 lookups); 54 more read by the GPU over PCIe or from another GPU (0.0% of all 197760 routed)
+  strata serve: decode expert cache hit rate: 99.1% (192497 hits / 194233 lookups); 7 more read by the GPU over PCIe or from another GPU (0.0% of all 194240 routed)
+  strata serve: decode expert cache hit rate: 99.5% (190051 hits / 191039 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 191040 routed)
+  strata serve: decode expert cache hit rate: 97.8% (170885 hits / 174641 lookups); 79 more read by the GPU over PCIe or from another GPU (0.0% of all 174720 routed)
+  strata serve: decode expert cache hit rate: 99.4% (171192 hits / 172159 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 172160 routed)
+  strata serve: decode expert cache hit rate: 98.6% (97499 hits / 98876 lookups); 4 more read by the GPU over PCIe or from another GPU (0.0% of all 98880 routed)
+  strata serve: decode expert cache hit rate: 99.5% (12739 hits / 12800 lookups)
+  strata serve: decode expert cache hit rate: 78.1% (246 hits / 315 lookups); 5 more read by the GPU over PCIe or from another GPU (1.6% of all 320 routed)
+START 9 exe=OK mtp=yes spec=3 requests=79 accepted=1607 offered=1925 lookup_counters=770
+  prompt=40 read=215.2 tok/s generated=512 decode=88.9 tok/s drafts=263/358
+  prompt=40 read=177.2 tok/s generated=512 decode=118.8 tok/s drafts=270/369
+  prompt=40 read=236.0 tok/s generated=512 decode=133.0 tok/s drafts=298/346
+  prompt=2215 read=1443.9 tok/s generated=512 decode=175.8 tok/s drafts=388/431
+  prompt=2215 read=119.5 tok/s generated=512 decode=177.8 tok/s drafts=388/421
+  prompt=31422 read=1902.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3795.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4072.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4015.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4045.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4010.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4062.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3011.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3620.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3039.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3619.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4203.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4284.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4207.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3268.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4208.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4273.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4198.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4266.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4194.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4263.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4045.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4259.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4187.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3295.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4187.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4255.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4182.6 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4255.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4185.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4256.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3309.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4249.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4188.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4245.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4176.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4248.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4185.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4251.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4183.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4254.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4176.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4246.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4186.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4256.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3435.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4254.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4180.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3390.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4189.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4253.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4177.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4250.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4190.0 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4252.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3400.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4253.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4186.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4255.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4174.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4256.1 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4182.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4248.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4180.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4247.9 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4180.4 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4246.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4180.2 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4243.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3329.8 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4256.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4175.3 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=3531.5 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  prompt=31422 read=4178.7 tok/s generated=0 decode=0.0 tok/s drafts=0/0
+  expert cache hit rate (last): 82.5% (264 hits / 320 lookups)
+  strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set Li
+  strata generate: --ple-io ram chosen by the residency policy (the table is 10.7 GiB, the expert arena still to fill 16.2 GiB and 53.1 GiB of RAM is available; STRATA_PLE_AUTO_RAM=0 keeps the direct reads, --ple-io direct forces them)
+  strata generate: PLE table loaded (not locked) (--ple-io ram chosen by the residency policy) in 0.1 s
+  strata generate: expert cache auto: 14.41 GiB free, 512 MiB reserved (+4 MiB for the draft head, +256 MiB for what is allocated after the cache) -> 8607 slots
+  strata generate: expert cache 8606 slots, 13.66 GiB of VRAM; policy is
+  strata serve: after the expert cache was written 772 MiB were free; 62 MiB were taken since (priced: 4 MiB of draft head and buffers + 256 MiB for the rest), 58 MiB of it for the rest
+  strata serve: decode expert cache hit rate: 97.0% (188372 hits / 194193 lookups); 47 more read by the GPU over PCIe or from another GPU (0.0% of all 194240 routed)
+  strata serve: decode expert cache hit rate: 99.2% (194043 hits / 195516 lookups); 4 more read by the GPU over PCIe or from another GPU (0.0% of all 195520 routed)
+  strata serve: decode expert cache hit rate: 99.3% (177905 hits / 179195 lookups); 5 more read by the GPU over PCIe or from another GPU (0.0% of all 179200 routed)
+  strata serve: decode expert cache hit rate: 97.8% (173694 hits / 177533 lookups); 67 more read by the GPU over PCIe or from another GPU (0.0% of all 177600 routed)
+  strata serve: decode expert cache hit rate: 99.4% (173308 hits / 174400 lookups)
+  strata serve: decode expert cache hit rate: 81.4% (258 hits / 317 lookups); 3 more read by the GPU over PCIe or from another GPU (0.9% of all 320 routed)
+  strata serve: decode expert cache hit rate: 81.4% (258 hits / 317 lookups); 3 more read by the GPU over PCIe or from another GPU (0.9% of all 320 routed)
+  strata serve: decode expert cache hit rate: 81.4% (258 hits / 317 lookups); 3 more read by the GPU over PCIe or from another GPU (0.9% of all 320 routed)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)
+  strata serve: decode expert cache hit rate: 82.5% (264 hits / 320 lookups)

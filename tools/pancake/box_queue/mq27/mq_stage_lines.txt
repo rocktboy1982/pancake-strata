@@ -1,0 +1,15 @@
+nbmake-mq27w-102|10|sh /home/dan/clone-of-d/pancake-box/leads-test/mq27/mq_run.sh mqmw && sh /home/dan/clone-of-d/pancake-box/leads-test/mq27/mq_prep.sh mq27w
+mqpar|5|sh /home/dan/clone-of-d/pancake-box/leads-test/mq27/mq_run.sh mqpar
+mqbench|5|sh /home/dan/clone-of-d/pancake-box/leads-test/mq27/mq_run.sh mqbench
+nbmemfix-mqa|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+mqs1950|5|RD_STAGE=mqs1950 RD_LABEL=mqs1950 sh /home/dan/clone-of-d/pancake-box/leads-test/nb102m/rd_run.sh build-mq27w-102 sh /home/dan/clone-of-d/pancake-box/leads-test/mq27g/mq_gate.sh mqs1950
+oth-recon-boosts|5|sh /home/dan/clone-of-d/pancake-box/leads-test/others/pkg/oth_recon.sh boosts
+oth-recon-hipe|5|sh /home/dan/clone-of-d/pancake-box/leads-test/others/pkg/oth_recon.sh hipe
+oth-mk-base|30|sh /home/dan/clone-of-d/pancake-box/leads-test/others/pkg/oth_make.sh base
+oth-ceil|10|sh /home/dan/clone-of-d/pancake-box/leads-test/others/pkg/oth_ceiling.sh
+oth-kn-base|10|sh /home/dan/clone-of-d/pancake-box/leads-test/others/pkg/oth_kernels.sh base
+nbmemfix-mqo|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+oth-bn-base-q36|20|sh /home/dan/clone-of-d/pancake-box/leads-test/others/pkg/oth_bench.sh base q36
+nbmake-mq27-102|10|sh /home/dan/clone-of-d/pancake-box/leads-test/mq27/mq_run.sh mqmk && sh /home/dan/clone-of-d/pancake-box/leads-test/mq27/mq_prep.sh mq27
+nbmemfix-mqm|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+mqs1951|5|RD_STAGE=mqs1951 RD_LABEL=mqs1951 sh /home/dan/clone-of-d/pancake-box/leads-test/nb102m/rd_run.sh build-mq27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/mq27g/mq_gate.sh mqs1951

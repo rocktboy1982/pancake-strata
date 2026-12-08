@@ -1,0 +1,6 @@
+# name|quiet_min|command  GROUP 2 = T10 head-to-head, T11 first-call warm, guarded quality gate (hipBLASLt program, PC session 2026-12-03, NOT RUN).  D=/home/dan/clone-of-d/pancake-box/leads-test.
+# Default queue position: immediately after group 1 (owner order: all hipBLASLt stages before Inkling).  The coordinator may instead defer group 2 (python3 hl_queue.py --group 2 --after inkbasehttp).
+# Estimates (NOT measured): hlh2h 20-55 min; hlwarm 25-30 min; hlqg 60-80 min and a no-op until $D/state/hlqg.go exists.
+hlh2h|10|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/hl_h2h.sh
+hlwarm|1|[ "$(cat /home/dan/clone-of-d/pancake-box/leads-test/results/hlprobe.rc 2>/dev/null)" = 0 ] && cp /home/dan/clone-of-d/pancake-box/leads-test/hl/1171-hl-t11-first-call-warm.json /home/dan/clone-of-d/pancake-box/leads-test/p24wt/bench/specs/ && . /home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh && . /home/dan/clone-of-d/pancake-box/leads-test/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp hlwarm 1171-hl-t11-first-call-warm 1000
+hlqg|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/qg_hl.sh

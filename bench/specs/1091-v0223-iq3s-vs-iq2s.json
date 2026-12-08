@@ -1,0 +1,71 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Q3 SPEED / MEMORY SCREEN (RAM tiering report 2026-12-02): what does ISTA-DASLab's IQ3_S (GSQ-RCO, quality: docs/QUANTS.md forced-token KL vs Q8_0 0.144, top-1 87.7 percent, against IQ3_XXS 0.202 / Q2_0 0.315; measured on the R9700 box on the Qwen3.6-35B-A3B QUANTS table, not on Flash-Next IQ2_XS, which the table does not list: so quality is NOT measured here) cost in tok/s on THIS box (5950X, 63.6 GB RAM, RX 7900 XT 20 GB, PCIe 4.0) next to IQ2_XS? The screen measures SPEED AND MEMORY ONLY. Experts in shard 1: IQ2_XS 35.5 GB, IQ3_S 50 GB (docs/MODELS.md). capped.sh (STRATA_RAM_KEEP_GIB default 12) lets the pinned arena load only if arena + one blob + 12 GiB keep are available: 50 + 12 > the 63.6 GB box, so the IQ3_S start takes the engine's RAM-copy fallback (the hottest experts in a pinned RAM copy leaving max(keep, 4 GiB) free, the rest read from the gguf: log line 'resident RAM mode: N GiB of experts in RAM'; decode expected SLOWER than IQ2_XS, docs/DETAILS.md reports 9.4 -> 25-28 tok/s for a 12 GB card in this mode). Arms: base (the IQ2_XS preset, arena); plus-iq3s-auto (the IQ3_S files, engine decides the mode); plus-iq3s-budget47 (the same with --resident-budget-gib 47, the RAM less 17 GB rule of docs/UNSLOTH_Q4.md for a 64 GB PC: an explicit mode, so the budget is fixed and not guessed from MemAvailable at the start); base-late. The IQ3_S arms swap --pack / --native / --ple-gguf and the config's tokenizer / model_name of the preset configs/pancake/flashnext-iq3_s-v0223-stock-hip.json; everything else (--expert-profile of the IQ2_XS run, --expert-cache auto, --prefill auto, --spec 4, --mtp rt, --kv int8, --kv-resident 32768, max-context 131072) is the preset's. REQUIRES the pack dir <STRATA_DATA>/packs/iq3_s (dense.bin, index.txt, native_experts.txt, tokenizer/): build it first with stage iq3pack of bench/results/2026-12-02-arch/stages-ple.txt (about 30 s, 1.5 GB of disk) and check the shard file names with stage iq3chk (the names here follow the IQ2_XS ones: Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-0000N-of-00002.gguf). Without the pack the IQ3_S arms die before ready (INERT / START-FAILED): not a result. Same engine env on every arm (STRATA_DECODE_TIMING=1 only; no stack env: this measures the quant, not the stack; a stack variant is a follow-up). Per-case tok/s from the harness, tier and keep_gib per start from the harness (tier=arena or mmap, 'capped: tier=' line), the engine log's resident RAM mode / arena lines, peak RSS and MemAvailable by the harness. Run with screenp (PMIN 1000): the IQ3_S prompt speed may sit under the 1780-2000 tok/s fast-regime floor for a legitimate reason (RAM-read experts), the floor only has to catch a broken box; judge the box state by the iq2_xs base / base-late 32K prefill (>= 1780 = fast). Written by the PC session 2026-12-02 (branch dev-ple), NOT RUN.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "arms": {
+  "warmup": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "base": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  },
+  "plus-iq3s-auto": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "plus-iq3s-budget47": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--resident-budget-gib": "47"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "base-late": {
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   }
+  }
+ },
+ "proof": {
+  "plus-iq3s-auto": [
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "plus-iq3s-budget47": [
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ]
+ },
+ "stop": [
+  "an IQ3_S arm without proof lines used the arena (it fit): read tier=arena, not a fallback result",
+  "a start that dies before ready on both IQ3_S arms: the pack dir is missing or its native_experts.txt names other shard files: not a speed result"
+ ]
+}

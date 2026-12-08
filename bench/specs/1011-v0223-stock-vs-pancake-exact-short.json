@@ -1,0 +1,48 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Stock v0.2.23 against our positives build, 1 to 1, very short (owner 2026-12-02: where do we gain decode tok/s and TTFT). Same preset file for every arm (configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json = what upstream's setup writes for Qwen3.8-Flash-Next IQ2_XS on this box: --spec 4 --spec-min-p 0.5 --mtp, --kv int8, --kv-resident 32768, STRATA_HIPBLASLT_TUNING only; the server's Auto swaps the drafter to DFlash2 at start, the same code for both arms: terminal/serve/server.py is the dev checkout's for every arm, only the ENGINE BINARY (arm key exe) differs). Arm stock = upstream v0.2.23 engine (build-stock, tree of the tag, built by bench/results/2026-12-02-cmp/stock_make.sh with the recipe of build4.sh) and NO env: the stock config untouched (AGENTS.md rule 7). Arm pancake-exact (spec 1011: the EXACT-only companion of spec 1010; arm name pancake-exact) = the positives build (origin/positives 30d3de431 tree, box dir build-pos) on the same preset with the verified positives switched on as env only (they are default off): STRATA_PROMPT_TAIL=1 + STRATA_PROMPT_TAIL_W=64 (T-1746, exact placement), STRATA_GR_DOWN_PF=2 (T-1702 / T-1744, exact, parity PASS) WITHOUT the lossy ECAP switches (ECAP stays at the build's default, off), so every switch of this arm is exact (placement / bitwise parity); text can still differ between any two runs of this model (AGENTS.md rule 6). Not in the arm: STRATA_MSG_CKPT_TAIL (a reuse switch, shows only in a multi-turn replay, spec 600r), deferral (no gain on top of ECAP, T-1927), STRATA_ADAPT_OVERLAP (needs --adapt-every/--adapt-swaps, +3% cold edit only), MTP draft vocabulary (MTP only). Spec 1010 is the full pancake arm (with the lossy ECAP gate). Cases: short and edit run twice per start (the screen tier sends each request twice: first = cold, second = warm, the prompt is in the prompt cache), long3k once (a cold 3K prompt with a unique first line). TTFT is not logged as a field: for a short or long3k prompt the time to the first token is the prompt read, ttft_ms = prompt tokens / prompt_tps * 1000 from the row's prompt and prompt_tps (README-cmp.txt has the one-liner); the warm second request reads the cached prompt (edit warm = cached-prompt ttft). Order is ABBA, not the harness base-late: warmup (stock binary, extra start, never judged), stock, pancake, pancake-late, stock-late; the late arms are repeats of the same arms for the drift check (drift_check is off because it would add one more stock start named base-late; the harness table's 'vs base' is against stock). Screen tier, 1 rep, 5 engine starts, about 12-15 min. Judge fast-regime rows only (cold long3k prompt >= 880 tok/s; --regime-all redoes slow starts). Run: stage cmp1 of bench/results/2026-12-02-cmp/stages-cmp.txt. Written by the PC session (branch dev-cmp), NOT RUN.",
+ "drift_check": false,
+ "lossy": false,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "long3k"
+ ],
+ "reps": 1,
+ "proof": {
+  "pancake-exact": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ],
+  "pancake-exact-late": [
+   "STRATA_PROMPT_TAIL: \\d+-token prompt"
+  ]
+ },
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-stock/strata"
+  },
+  "stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-stock/strata"
+  },
+  "pancake-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos/strata",
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_GR_DOWN_PF": "2"
+   }
+  },
+  "pancake-exact-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos/strata",
+   "env": {
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_GR_DOWN_PF": "2"
+   }
+  },
+  "stock-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-stock/strata"
+  }
+ }
+}

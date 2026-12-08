@@ -1,0 +1,4 @@
+nbmemfix-cmpo|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+pf27cmpo|5|RD_STAGE=pf27cmpo RD_LABEL=pf27cmpo sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_cmp.sh pf27cmpo
+nbmemfix-cmpq|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/memfix.sh
+pf27cmpq|5|RD_STAGE=pf27cmpq RD_LABEL=pf27cmpq sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_cmp.sh pf27cmpq

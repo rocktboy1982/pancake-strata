@@ -1,0 +1,5 @@
+# name|quiet_min|command  (Q2_0 gates, PC session 2026-12-03, WRITTEN, NOT QUEUED).  Run only after q20base shows an ECAP speed gain worth gating (or the owner orders the gate regardless).
+# Order: qgq20 (token forcing, ~55-65 min est.), tgq20 (default task set, ~15-20 min est.), tgq20h (history set, ~50-65 min est.).  The scripts refuse (rc 2) when the shard is a symlink.
+qgq20|1|sh $D/q20/qg_q20.sh
+tgq20|1|sh $D/q20/tg_q20.sh
+tgq20h|1|TG_SET=history sh $D/q20/tg_q20.sh

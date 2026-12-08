@@ -1,0 +1,99 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "edit",
+  "long64k"
+ ],
+ "note": "CONFIRM (prep, NOT RUN): repeats of the Ornith screen arms that passed, 2 reps, cases short + edit + long64k, texts compared by the harness (the arms change the arithmetic path: CPU pool vs GPU grouped kernels for prompt batches; decode-case texts may differ in late tokens: read the text lines, then run the logits stage q36pf-cfm-logits). Estimate 70-110 min (ESTIMATE).",
+ "proof": {
+  "orn-def": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts on the native grouped kernels"
+  ],
+  "orn-pfg": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_PF_GROUPED=1: [0-9]+ of [0-9]+ layers have no faster prompt route"
+  ],
+  "orn-rq": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_REQUANT_DOWN=1: the routed down experts are rewritten at load, type 12 -> 13"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box (the Ornith default arm prefills ~170 tok/s MEASURED, below the 200 floor of tfa-ornq4: this spec runs with a floor of 100, see the stage line)",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict, as T-1953",
+  "the model reads from the HDD (Ornith): the first start is a cold load of about 3 min (MEASURED 175-180 s on Q6_K_XL, tfa-q36q6); a later start is warm unless the page cache was dropped"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-def": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-pfg": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_PF_GROUPED": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  },
+  "orn-rq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q36pf/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_REQUANT_DOWN": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/models-new/ornith-Q4_K_M/Ornith-1.5-35B-Q4_K_M.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "ornith-1.5-35b-a3b"
+   }
+  }
+ }
+}

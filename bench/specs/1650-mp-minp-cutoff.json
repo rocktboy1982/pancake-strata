@@ -1,0 +1,174 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": false,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "note": "SPEC-MIN-P CUTOFF A/B (spec 1650, PC 2026-12-04, NOT RUN; confirm tier, run by mp/mp_speed.sh). Lead from the offline replay (offlinebets/REPORT.md section 3): the drafter probability is overconfident (p 0.59 -> observed acceptance 0.43; 0.81 -> 0.61), a higher cutoff than the preset's 0.5 should give about +4.5% decode (chat +4.7, long +3.2, edit 0 = lookup windows). The cutoff only decides how many drafts a window carries: the output tokens are exact. IMPORTANT: the stock preset (--spec 4 --spec-min-p 0.5 --mtp) is NOT what the daily stack runs under drafting auto: server.py swaps it for DFlash2 (--draft dflash2 --spec 6 --draft-conf 0.7) and STRIPS --spec-min-p (strata_control/drafting.py MTP_ONLY_FLAGS), so on that drafter --spec-min-p is INERT (engine log of dmscreen: 'drafting: DFlash2 alone (--draft dflash2, --draft-conf 0.7)', no --spec-min-p on the command line). The offline trace was recorded with the MTP drafter (windows of at most 4 rows). So every arm here sets drafting = mtp (as spec 353 does): base = the preset's own cutoff 0.5; minp06 / minp07 / minp08 = --spec-min-p 0.6 / 0.7 / 0.8 given as an engine arg (make_config replaces the preset's value); base-late = base again at the end (null test of the order). Same binary build-dm (branch dm-policy) and the same env as dmscreen spec 1401 (minus the DFlash2-only STRATA_DF2_GEMM_NCOLS). NOT comparable in absolute tok/s with dmscreen's DFlash2 base (another drafter); comparable is the binary, pack, env and cases. Confirm tier, A B B A rounds, 3 reps = 3 independent engine starts per arm, 1 pass per start, regime canary discards a slow start. Read: each minp arm vs base AND vs mean(base, base-late); trust a gain only if base-late is within 5% of base. PROOF per arm = the 'engine started:' line of the engine log carries '--spec-min-p <value>' and no 'drafting: DFlash2 alone' line (mp_sum.py). ESTIMATE (not measured) 16 starts x ~2.2 min (dmscreen: 8 starts in 17.5 min) = 35-40 min; MP_LEAN=1 drops minp06 and minp08 = 10 starts = about 22 min.",
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "engine started: .* --spec-min-p 0\\.5(\\s|$)"
+  ],
+  "base": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "engine started: .* --spec-min-p 0\\.5(\\s|$)"
+  ],
+  "minp06": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "engine started: .* --spec-min-p 0\\.6(\\s|$)"
+  ],
+  "minp07": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "engine started: .* --spec-min-p 0\\.7(\\s|$)"
+  ],
+  "minp08": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "engine started: .* --spec-min-p 0\\.8(\\s|$)"
+  ],
+  "base-late": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "engine started: .* --spec-min-p 0\\.5(\\s|$)"
+  ]
+ },
+ "stop": [
+  "an arm whose engine command line lacks its --spec-min-p value, or whose log has 'drafting: DFlash2 alone' = INERT, not a result",
+  "base vs base-late differ by more than 5% on a case: ORDER EFFECT, judge against the mean of both",
+  "more than two slow-regime redos in a row: stop the stage",
+  "free disk below 25 GiB at any time: stop the stage"
+ ],
+ "predict": [
+  {
+   "arm": "minp07",
+   "case": "short",
+   "lo": -2.0,
+   "hi": 8.0,
+   "why": "UNVERIFIED: offline model chat +4.7% (one 9-request trace, cost fit rmse 6%)"
+  },
+  {
+   "arm": "minp07",
+   "case": "edit",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "offline: edit windows are lookup rows without probabilities, p-cut changes nothing (0.0)"
+  },
+  {
+   "arm": "minp07",
+   "case": "longdec32k",
+   "lo": -2.0,
+   "hi": 7.0,
+   "why": "UNVERIFIED: offline long +3.2% on 5 windows only"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "drafting": "mtp"
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "drafting": "mtp"
+  },
+  "minp06": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--spec-min-p": "0.6"
+   },
+   "drafting": "mtp"
+  },
+  "minp07": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--spec-min-p": "0.7"
+   },
+   "drafting": "mtp"
+  },
+  "minp08": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32",
+    "--spec-min-p": "0.8"
+   },
+   "drafting": "mtp"
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dm/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "drafting": "mtp"
+  }
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "short",
+  "long64k",
+  "longdec32k"
+ ],
+ "note": "STAGE-1 SCREEN R1 (PC-written 2026-12-04, NOT RUN): spend the VRAM that the K/V cache frees on RESIDENT EXPERTS, with options that already exist in the q36 CLI (read in q36_engine.cu on origin/dev: --max-context, --kv fp32|fp16|fp8|fp4, --expert-vram GiB, --expert-slots N, --hybrid-rows N, --cpu-threads N). No option for the slot count is missing: place_experts (hybrid_plan_with in include/strata/qwen35/hybrid_fit.hpp) takes S = (free VRAM after the weights, the context and the sessions, less the reserve and the staging pair) / (bytes of one slot of every layer), so a smaller K/V cache raises S by itself. SOURCE-READ FACT: the '7.30 GiB of VRAM free' in the engine log is printed BEFORE the experts are placed (it is the budget the placement then spends), NOT a leftover; the real logs of T-2132 (tfa-q36kv engine logs) show it: default 74 of 256 experts (5.42 GiB), --kv fp16 112 of 256 (8.20 GiB, 10.05 GiB free), --kv fp8 130 of 256 (9.52 GiB, 11.41 GiB free). So the T-2132 decode gain at 32K (+36% fp16, +76% fp8) comes at least partly from MORE RESIDENT EXPERTS, not from K/V bandwidth. This spec adds the arms T-2132 did not have: ctx82k (--max-context 81920 at fp32: long64k still fits, 64000 x 1.08 < 81920) and kv16-ctx82k, with kv16 as the in-run comparator (n=1 in T-2132). Arithmetic (ESTIMATE): one slot of every layer = 5.42/74 = 0.0733 GiB; fp32 K/V = 5.5 GiB at 131072 cells (T-2132: fp16 frees 2.75); ctx82k frees 2.06 GiB => about +28 slots (about 102), kv16-ctx82k frees 3.78 GiB => about +51 (about 125). The sibling agents a8d35909 (CPU batch / staging switch) and ae67811e (--kv confirm + gates) are NOT duplicated: no staging or hybrid-rows arm here, kv16 only as the lever and comparator. Judge: the resident count N per arm (the 'hybrid experts: N of 256' line, extracted by s1_sum.py; INERT if N equals base's), decode tok/s short / 32K, 64K prefill (T-2132: unchanged by kv width). Exact (placement only): text of short must equal base (MTP-identity precedent T-2131). ESTIMATE 20-25 min (5 starts x about 4-5 min). OWNER TRIM: kv16 alone dropped (T-2132 has it: 112 resident); ONE follow-up: n>=3 confirm of the best arm with text identity.",
+ "proof": {
+  "base": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM"
+  ],
+  "base-late": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM"
+  ],
+  "ctx82k": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM",
+   "strata-q36: context 81920 cells, .*K / V cache --kv fp32"
+  ],
+  "kv16-ctx82k": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: hybrid experts: \\d+ of 256 per layer in VRAM",
+   "strata-q36: context 81920 cells, .*K / V cache --kv fp16"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "an arm whose proof line is absent is INERT for that arm (not a result)",
+  "an arm whose N (experts resident) equals base's N: INERT for the resident-budget claim"
+ ],
+ "predict": [
+  {
+   "arm": "kv16-ctx82k",
+   "case": "longdec32k",
+   "lo": 0.0,
+   "hi": 80.0,
+   "why": "ESTIMATE: kv16 alone gave +36.5% at 32K (T-2132, n=1) with 112 resident; kv16-ctx82k adds about 13 more slots"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "ctx82k": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "81920",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "kv16-ctx82k": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "81920",
+    "--mtp": "2",
+    "--kv": "fp16"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "base-late": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

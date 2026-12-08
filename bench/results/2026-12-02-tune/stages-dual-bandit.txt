@@ -1,0 +1,17 @@
+# name|quiet_min|command   (box stages format of leads-run.v2.sh; add lines, never edit finished ones; PC session 2026-12-02, branch dev-dual3, NOT RUN)
+#
+# INTENDED ORDER: install AFTER tune2 and tune3 (spec 1022 'dual with MTP + lookup-12', branch dev-dual2) so the tune stack and the dual verdict are known first;
+#   1. dualwc  (spec 1024, replay, 5 arm runs of ~3 min each + server starts: ~20 min)
+#   2. bandit  (spec 1025, screen, 3 plus arms + base starts, cases short,edit,longdec32k: the usual screen time)
+# Both run on the MERGED dev build (env-mrg.sh): kmiss, GEMM_NCOLS, dual drafter and the epoch bandit all live there.
+# Stop pancake.service first as for every stage. Both specs are LOSSY (ECAP / rank guard): no text comparison, read tok/s per class and the proof lines.
+#
+# dualwc: spec bench/specs/1024-v0223-dual-warm-cold-replay.json, plan `--synthetic dualwc` (replay_turns.py, set by the spec's replay.synthetic): cold edit + 5 warm edits, short chat cold/warm,
+#   cold 3K and cold 32K read each + follow-up; arms warmup, stack-df2, stack-mtp-l12, stack-dual, stack-df2-late. Read replay.jsonl per `case` (decode_tps, ttft_s, prompt_ms, reused, route)
+#   and the engine log lines 'strata serve: draft route:' / 'strata draft: request N drafter=' (proof, printed per arm as PROOF lines). stack-dual carries --lookup-max-t 12 in the arm (dev-dual2 launcher change not needed).
+# bandit: spec bench/specs/1025-v0223-bandit-top.json, arms warmup, base, plus-defer-top2, plus-bandit-top, plus-bandit-top-correct, base-late (screen1 adds warmup/base/base-late as in tune1d);
+#   READ the 'strata bandit: <type> epoch N: ...' lines (STRATA_BANDIT_LOG=1) before the tok/s: no epoch line = the arm is the static top2.
+#
+# Stage lines:
+dualwc|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && replay dualwc 1024-v0223-dual-warm-cold-replay --arms warmup,stack-df2,stack-mtp-l12,stack-dual,stack-df2-late
+bandit|1|. /home/dan/clone-of-d/pancake-box/leads-test/env-mrg.sh && screen1 bandit 1025-v0223-bandit-top short,edit,longdec32k plus-defer-top2,plus-bandit-top,plus-bandit-top-correct

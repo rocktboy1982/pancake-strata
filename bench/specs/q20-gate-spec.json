@@ -1,0 +1,58 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "Q2_0 QUALITY + TASK gate spec (PC session 2026-12-03, prepared, NOT RUN; phase P4 of q20-plan.md). Model of iq3s-gate-spec.json. First arm = reference = the Q2_0 EXACT stack (no ECAP; arena mode = the engine default for a pack that fits RAM, like IQ2_XS: there is no resident variant to compare). Candidate: ecap = reference + the ECAP lowered gate (STRATA_VERIFY_ECAP=0 / MIN_ROWS 5, lossy). Both arms: build-p24, STRATA_DECODE_TIMING not set. No STRATA_RAM_KEEP_GIB (the harness path of force_check.py strips parent STRATA_ variables; the engine default keep is 0 = arena, which is the wanted mode here; the proof check requires the 'expert arena' line and no 'resident RAM mode' line). All arms get --conversation-spill-mib 2048 (disk floor; spill does not change answers). The two reference scorings (ref-a / ref-b) are the noise. Engine logs: results/q20-gates/engine-<arm>.log (task gate) / <out>/<arm>*.tsv.engine.log (quality gate).",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 1,
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/q20-gates/engine-ref.log"
+   }
+  },
+  "ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/q2_0",
+    "--native": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+    "--conversation-spill-mib": "2048",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/q2_0/tokenizer",
+    "model_name": "qwen3.8-flash-next-q2_0",
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/q20-gates/engine-ecap.log"
+   }
+  }
+ }
+}

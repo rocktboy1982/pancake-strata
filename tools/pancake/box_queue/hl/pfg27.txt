@@ -1,0 +1,7 @@
+pf27cfo|5|RD_STAGE=pf27cfo RD_LABEL=pf27cfo sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27cfo
+pf27klo|5|RD_STAGE=pf27klo RD_LABEL=pf27klo sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27klo
+pf27cf64|5|RD_STAGE=pf27cf64 RD_LABEL=pf27cf64 sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27cf64
+pf27cfq|5|RD_STAGE=pf27cfq RD_LABEL=pf27cfq sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27cfq
+pf27klq|5|RD_STAGE=pf27klq RD_LABEL=pf27klq sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27klq
+pf27tgo|5|RD_STAGE=pf27tgo RD_LABEL=pf27tgo sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27tgo
+pf27tgq|5|RD_STAGE=pf27tgq RD_LABEL=pf27tgq sh /home/dan/clone-of-d/pancake-box/leads-test/nb102x/rd_run.sh build-pf27-102 sh /home/dan/clone-of-d/pancake-box/leads-test/pf27/pf27_gate.sh pf27tgq

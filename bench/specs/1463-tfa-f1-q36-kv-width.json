@@ -1,0 +1,110 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "cases": [
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "note": "TRANSFER T-F on the q36 path (prep, NOT RUN): KV width fp32 (q36 default) vs --kv fp16 vs --kv fp8 on Qwen3.6 UD-Q4_K_XL at 64K context, existing flags only. Estimate ~15 min (ESTIMATE). NOT RUN.",
+ "proof": {
+  "q4-kv16": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ],
+  "q4-kv8": [
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: tier"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under the case limit on the controls)",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "judge fast-regime rows only; a PROMOTE line next to a base drift above 5% is unconfirmed (ORDER EFFECT)",
+  "no 'strata-q36:' line in the engine log = the file was not read by the q36 path: VOID",
+  "the Qwen3.6 preset has never been run on this box under the current harness (spec 500 ran on the Flash-Next preset and was INERT): the first start is a smoke test, read its engine log before the numbers"
+ ],
+ "predict": [
+  {
+   "arm": "q4-kv16",
+   "case": "long64k",
+   "lo": -2.0,
+   "hi": 15.0,
+   "why": "ESTIMATE from sizes in setup.py: q36 KV = 11 layers x 2 x 256 x 2 heads x 4 B(fp32) = 45 KB/token = 5.9 GB at 128K, 2.9 GB at 64K; fp16 halves it and frees ~1.5 GB at 64K for expert slots in the hybrid mode; the gain exists only if the freed VRAM becomes expert slots (check the engine's tier line)"
+  },
+  {
+   "arm": "q4-kv8",
+   "case": "long64k",
+   "lo": -5.0,
+   "hi": 15.0,
+   "why": "same model; LOSSY (fp8 KV): the 64K quality is not gated here; accumulation-precision risk from the deep research (naive FP8 attention at 128K NIAH 91%->13% until a two-level FP32 accumulation) applies to ours only if the q36 kernels accumulate in fp8: they read fp8 into fp32, UNVERIFIED"
+  }
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q4-kvdef": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q4-kv16": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--kv": "fp16"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "q4-kv8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2",
+    "--kv": "fp8"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

@@ -1,0 +1,103 @@
+case long32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 9 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 32% [('kcompactd0', 30), ('sh', 2), ('kworker/u128:2-dm_vblank_control_workqueue', 0)], reclaim 29.6%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:12:42 prev_run_s=NA gap_s=NA rd_sect=113973580636 wr_sect=2628866336 io_ticks_ms=78553063 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=20872600 mlocked_kb=0 memavail_kb=61182520 nvme_temp_c=56 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-06T04:13:48 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 4.02 24.0 s (0.17 GiB/s; stopped; waited 40.1 s for the arena)
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 118.1 short 119.6 edit 77.4 edit 101.4 long32k 55.7/1246p 31405t long64k 19.5/1012p 65193t  foreign CPU 4% [('kworker/17:2-mm_percpu_wq', 17), ('kworker/1:2-events_freezable', 5), ('kcompactd0', 3)]  gpu 1998/1249 MHz 62C 150W gtt 40M cpu 2492MHz 62C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 194 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:16:21 prev_run_s=194 gap_s=219 rd_sect=114018248604 wr_sect=2628868344 io_ticks_ms=78595755 d_rd_sect=44667968 d_wr_sect=2008 d_io_ticks_ms=42692 cached_kb=36647660 mlocked_kb=0 memavail_kb=61199764 nvme_temp_c=50 compact_stall_d=1
+STARTLOAD 2026-12-06T04:16:37 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 fa                   short 116.5 short 121.2 edit 76.6 edit 101.6 long32k 49.2/1302p 31405t long64k 19.5/1029p 65193t  foreign CPU 2% [('sh', 4), ('systemd', 0), ('rcu_preempt', 0)]  gpu 2000/1249 MHz 65C 153W gtt 40M cpu 2413MHz 64C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 140 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:19:07 prev_run_s=140 gap_s=165 rd_sect=114018279300 wr_sect=2628869056 io_ticks_ms=78595819 d_rd_sect=30696 d_wr_sect=712 d_io_ticks_ms=64 cached_kb=36664332 mlocked_kb=0 memavail_kb=61210364 nvme_temp_c=48 compact_stall_d=0
+STARTLOAD 2026-12-06T04:19:23 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 fa-fast              short 116.7 short 120.8 edit 76.6 edit 101.3 long32k 60.3/1315p 31405t long64k 18.2/1049p 65193t  foreign CPU 2% [('sh', 7), ('python3', 1), ('rcu_preempt', 0)]  gpu 2023/1249 MHz 67C 156W gtt 40M cpu 2407MHz 65C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 140 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:21:52 prev_run_s=140 gap_s=165 rd_sect=114018279460 wr_sect=2628869680 io_ticks_ms=78595839 d_rd_sect=160 d_wr_sect=624 d_io_ticks_ms=20 cached_kb=36667896 mlocked_kb=0 memavail_kb=61202296 nvme_temp_c=47 compact_stall_d=0
+STARTLOAD 2026-12-06T04:22:08 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 fa-lazy8             short 111.6 short 124.3 edit 76.5 edit 99.5 long32k 49.6/1308p 31405t long64k 21.0/1040p 65193t  foreign CPU 2% [('sh', 8), ('systemd', 0), ('rcu_preempt', 0)]  gpu 1991/1249 MHz 67C 153W gtt 40M cpu 2431MHz 64C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 140 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:24:38 prev_run_s=140 gap_s=165 rd_sect=114018279596 wr_sect=2628870392 io_ticks_ms=78595846 d_rd_sect=136 d_wr_sect=712 d_io_ticks_ms=7 cached_kb=36667988 mlocked_kb=0 memavail_kb=61220340 nvme_temp_c=47 compact_stall_d=0
+STARTLOAD 2026-12-06T04:24:54 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 fa-late              short 117.2 short 120.7 edit 76.6 edit 101.5 long32k 51.3/1303p 31405t long64k 21.6/1031p 65194t  foreign CPU 2% [('sh', 7), ('rcu_preempt', 0), ('ksoftirqd/19', 0)]  gpu 1997/1249 MHz 68C 155W gtt 40M cpu 2415MHz 64C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 141 s run
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-06T04:27:23 prev_run_s=141 gap_s=166 rd_sect=114018279740 wr_sect=2628871136 io_ticks_ms=78595873 d_rd_sect=144 d_wr_sect=744 d_io_ticks_ms=27 cached_kb=36674460 mlocked_kb=0 memavail_kb=61178652 nvme_temp_c=47 compact_stall_d=0
+STARTLOAD 2026-12-06T04:27:39 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 116.8 short 120.7 edit 76.6 edit 101.3 long32k 53.1/1302p 31406t long64k 19.9/1032p 65194t  foreign CPU 2% [('sh', 8), ('kworker/19:2-mm_percpu_wq', 0), ('kworker/16:2-events', 0)]  gpu 2001/1249 MHz 68C 155W gtt 40M cpu 2409MHz 65C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  fa                      118.8 +-  29.9  (n=2)
+                              drafts accepted 0.75
+  short  fa-fast                 118.8 +-  26.1  (n=2)   vs fa:  -0.1% +-  3.2%  -> no difference
+                              drafts accepted 0.75
+  short  fa-lazy8                117.9 +-  80.7  (n=2)   vs fa:  -0.8% +- 42.8%  -> no difference
+                              drafts accepted 0.75
+  short  fa-late                 119.0 +-  22.2  (n=2)   vs fa:  +0.1% +-  6.4%  -> no difference
+                              drafts accepted 0.75
+  short  base-late               118.8 +-  24.8  (n=2)   vs fa:  -0.1% +-  4.3%  -> no difference
+                              drafts accepted 0.75
+  edit   fa                       89.1 +- 158.9  (n=2)
+                              drafts accepted 0.95
+  edit   fa-fast                  88.9 +- 157.0  (n=2)   vs fa:  -0.2% +-  2.1%  -> no difference
+                              drafts accepted 0.95
+  edit   fa-lazy8                 88.0 +- 146.2  (n=2)   vs fa:  -1.2% +- 14.3%  -> no difference
+                              drafts accepted 0.95
+  edit   fa-late                  89.0 +- 158.2  (n=2)   vs fa:  -0.1% +-  0.7%  -> no difference
+                              drafts accepted 0.95
+  edit   base-late                88.9 +- 157.0  (n=2)   vs fa:  -0.2% +-  2.1%  -> no difference
+                              drafts accepted 0.95
+  long32k fa                     1301.8 +-   nan  (n=1)
+  long32k fa-fast                1315.4 +-   nan  (n=1)   vs fa:  +1.0% +-  nan%  -> no difference
+  long32k fa-lazy8               1308.4 +-   nan  (n=1)   vs fa:  +0.5% +-  nan%  -> no difference
+  long32k fa-late                1302.8 +-   nan  (n=1)   vs fa:  +0.1% +-  nan%  -> no difference
+  long32k base-late              1301.9 +-   nan  (n=1)   vs fa:  +0.0% +-  nan%  -> no difference
+  long64k fa                     1029.3 +-   nan  (n=1)
+  long64k fa-fast                1048.7 +-   nan  (n=1)   vs fa:  +1.9% +-  nan%  -> no difference
+  long64k fa-lazy8               1040.1 +-   nan  (n=1)   vs fa:  +1.0% +-  nan%  -> no difference
+  long64k fa-late                1031.3 +-   nan  (n=1)   vs fa:  +0.2% +-  nan%  -> no difference
+  long64k base-late              1031.8 +-   nan  (n=1)   vs fa:  +0.2% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  fa-fast              identical on every case -> exact
+  fa-lazy8             DIFFERENT text -> lossy or placement-dependent: quality gate
+  fa-late              identical on every case -> exact
+  base-late            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short -0.1%  edit -0.2%  long32k +0.0%  long64k +0.2%
+  fa-fast              short -0.0%  edit -0.1%  long32k +1.0%  long64k +1.8%  -> PROMOTE to confirm
+  fa-lazy8             short -0.7%  edit -1.2%  long32k +0.5%  long64k +0.9%  -> PROMOTE to confirm
+  fa-late              short +0.1%  edit +0.0%  long32k +0.1%  long64k +0.1%  -> PROMOTE to confirm
+SCREEN_DONE rc=0 prefill-min=200

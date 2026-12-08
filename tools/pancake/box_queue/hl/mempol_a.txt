@@ -1,0 +1,1 @@
+mempol-p2r-iq2xs|1|sh /home/dan/clone-of-d/pancake-box/leads-test/hl/ft/mem_policy.sh reserve iq2xs --yes

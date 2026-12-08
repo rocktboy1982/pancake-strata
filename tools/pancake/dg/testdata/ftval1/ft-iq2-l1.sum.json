@@ -1,0 +1,67 @@
+{
+ "spec": "ft-iq2-l1.json",
+ "arms": {
+  "ecap-ref": {
+   "cls": "LOSSY",
+   "verdict": "PROMOTE",
+   "detail": "PROMOTE +HIGH | text differs from base on: short,edit (class LOSSY: reported only)",
+   "best": 47.11093990755009,
+   "worst": 5.423280423280419,
+   "pcts": {
+    "short": 10.101010101010077,
+    "edit": 47.11093990755009,
+    "longdec32k": 5.423280423280419
+   },
+   "text_differs": [
+    "short",
+    "edit"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "base",
+    "base-late"
+   ]
+  },
+  "ecap-ctx8k": {
+   "cls": "LOSSY",
+   "verdict": "BAD",
+   "detail": "BAD (best -0.2% < +0.2%): screen run 1 no gain, not retested | text differs from base on: short,edit (class LOSSY: reported only)",
+   "best": -0.1994415636218494,
+   "worst": -5.184603299293,
+   "pcts": {
+    "short": -0.1994415636218494,
+    "edit": -5.184603299293,
+    "longdec32k": -3.7641154328732718
+   },
+   "text_differs": [
+    "short",
+    "edit"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "ecap-ref"
+   ]
+  },
+  "vexp": {
+   "cls": "LOSSY",
+   "verdict": "PROMOTE",
+   "detail": "PROMOTE +HIGH | text differs from base on: short (class LOSSY: reported only)",
+   "best": 2.942468159859457,
+   "worst": -0.3968253968254065,
+   "pcts": {
+    "short": 2.942468159859457,
+    "edit": 2.220446049250313e-14,
+    "longdec32k": -0.3968253968254065
+   },
+   "text_differs": [
+    "short"
+   ],
+   "proof_problems": [],
+   "refs": [
+    "base",
+    "base-late"
+   ]
+  }
+ },
+ "order_bad": []
+}
