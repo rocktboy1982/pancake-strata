@@ -1,0 +1,31 @@
+ref: starting server (attempt 1)
+STARTDIAG 2026-12-08T06:09:24 prev_run_s=NA gap_s=NA rd_sect=7347062784 wr_sect=183973944 io_ticks_ms=4802615 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=589096 mlocked_kb=112 memavail_kb=60610684 nvme_temp_c=44 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-08T06:12:28 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  ref rep 1/1: 10/20 ok, 45 s
+bal_new: starting server (attempt 1)
+STARTDIAG 2026-12-08T06:13:23 prev_run_s=234 gap_s=239 rd_sect=7347084696 wr_sect=184347448 io_ticks_ms=4802927 d_rd_sect=21912 d_wr_sect=373504 d_io_ticks_ms=312 cached_kb=32756436 mlocked_kb=112 memavail_kb=60677920 nvme_temp_c=41 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T06:15:24 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  bal_new rep 1/1: 10/20 ok, 43 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       20  50.0% [29.9,  70.1]       n/a           1.7s      4.5s
+                       time-AUC 0.310 (horizon 5 s; success within 25% / 50% / 75% / 100% of it: 0.0% / 40.0% / 50.0% / 50.0%)
+                       by kind: code_edit 50% (n=20)
+bal_new                   20  50.0% [29.9,  70.1]       n/a           1.7s      4.3s  success  +0.0 pts [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.319 (horizon 5 s; success within 25% / 50% / 75% / 100% of it: 15.0% / 45.0% / 50.0% / 50.0%)  vs base +0.009 [+0.004, +0.014]
+                       by kind: code_edit 50% (n=20)
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
+nbtg-q4n-probe ref: 10/20 = 50.0% (Wilson 95% [29.9, 70.1]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+nbtg-q4n-probe run bal_new        10/20 = 50.0%, 2.2 s per run, 251 tokens per run
+nbtg-q4n-probe run ref            10/20 = 50.0%, 2.3 s per run, 246 tokens per run
+nbtg-q4n-probe NULL: not available (only one base run finished)
+nbtg-q4n-probe bal_new: PASS success 10/20 = 50.0%, diff +0.0 pts, 95% interval [+0.0, +0.0] (PASS, margin 5 pts), 2.2 s per run, task flips (>= 40 pts) 0
+nbtg-q4n-probe POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+nbtg-q4n-probe GATE bal_new: PASS
+ref [1 start(s)] PROOF OK
+bal_new [1 start(s)] PROOF OK

@@ -1,0 +1,88 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/q4n-preset.json",
+ "lossy": true,
+ "reps": 3,
+ "note": "NBTG-Q4N Qwen4-35B-A3B UD-IQ4_XS task gate on the history set (ROCm 10.2), build-ip31q4-102 (final head). ref = delivered Exact (tuned table + --prefill 8192); bal_new / max_new = the env of the Balanced / Max tiers of install-tiers.json (read from /home/dan/clone-of-d/pancake-box/leads-test/ip31wt/terminal/data/install-tiers.json) + the same table + --prefill 8192. Only the table line prints at startup; the env names are proven by the stage's /proc/PID/environ sampler and the names in the binary.",
+ "proof": {
+  "ref": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-ip31q4\\-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "bal_new": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-ip31q4\\-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "max_new": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-ip31q4\\-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "ref": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-ip31q4\\-102/strata --serve.* --prefill 4096 "
+  ],
+  "bal_new": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-ip31q4\\-102/strata --serve.* --prefill 4096 "
+  ],
+  "max_new": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-ip31q4\\-102/strata --serve.* --prefill 4096 "
+  ]
+ },
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt"
+   },
+   "args": {
+    "--prefill": "8192"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/logs/engine-ref.log"
+   }
+  },
+  "bal_new": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_PF_HCDOWN": "1",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2",
+    "STRATA_HIP_QUEUE_PRIME": "nn",
+    "STRATA_EXP_MODE": "8",
+    "STRATA_VERIFY_QDEDUP": "1",
+    "STRATA_GR_Q8_DOWN_MODE": "1",
+    "STRATA_GR_Q8_PFS": "0",
+    "STRATA_QFUSE_HC_LOCAL": "0",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt"
+   },
+   "args": {
+    "--prefill": "8192"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/logs/engine-bal_new.log"
+   }
+  },
+  "max_new": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_PF_HCDOWN": "1",
+    "STRATA_GDN_CHUNKED": "1",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2",
+    "STRATA_HIP_QUEUE_PRIME": "nn",
+    "STRATA_EXP_MODE": "8",
+    "STRATA_VERIFY_QDEDUP": "1",
+    "STRATA_GR_Q8_DOWN_MODE": "1",
+    "STRATA_GR_Q8_PFS": "0",
+    "STRATA_QFUSE_HC_LOCAL": "0",
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt"
+   },
+   "args": {
+    "--prefill": "8192"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/logs/engine-max_new.log"
+   }
+  }
+ }
+}

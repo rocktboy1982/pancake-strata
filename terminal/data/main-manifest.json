@@ -714,11 +714,12 @@
    "evidence": [
     "T-2356",
     "T-2357",
-    "T-2362"
+    "T-2362",
+    "T-2364"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (default-off env switches, applied by the install tier only)",
-   "reason": "nbkb2 n=3 pair vs exact: short decode +5.97%, edit +7.71%, long3k -0.53%, long64k -0.05%; text 6 of 25 vs null 8 of 25: within the null; both exist in the engine (default on other GPUs only); bundle caveat: measured on top of the exact tier; nbq4n3 (T-2362): the final tiers as arms vs the delivered Exact: exact_new +5.99% short / +7.80% edit, bal_new +9.24% / +9.93%, max_new +9.20% / +7.99%, text within the null (6, 7, 7 of 25 vs null 9); no task gate on the new Balanced / Max stacks",
+   "reason": "nbkb2 n=3 pair vs exact: short decode +5.97%, edit +7.71%, long3k -0.53%, long64k -0.05%; text 6 of 25 vs null 8 of 25: within the null; both exist in the engine (default on other GPUs only); bundle caveat: measured on top of the exact tier; nbq4n3 (T-2362): the final tiers as arms vs the delivered Exact: exact_new +5.99% short / +7.80% edit, bal_new +9.24% / +9.93%, max_new +9.20% / +7.99%, text within the null (6, 7, 7 of 25 vs null 9); task gate on the shipped Balanced and Max env sets PASS (nbtg-q4n, T-2364: +0.2 [-2.7, +2.8] and +1.2 [-0.7, +3.2] pts)",
    "source": "upstream engine code, env switches (no new code)",
    "revert_commits": [],
    "existing_rc": false,
@@ -740,11 +741,12 @@
    "evidence": [
     "T-2356",
     "T-2357",
-    "T-2362"
+    "T-2362",
+    "T-2364"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (default-off env switches, applied by the install tier only)",
-   "reason": "nbkb2: the six together +1.93% short / +1.55% edit (n=2); the whole bundle (pair + six) +9.25% / +8.24% (n=3), text within the null; register status rollback / opt-in / research; bundle caveat: measured on top of the exact tier; nbq4n3 (T-2362): the final tiers as arms vs the delivered Exact: exact_new +5.99% short / +7.80% edit, bal_new +9.24% / +9.93%, max_new +9.20% / +7.99%, text within the null (6, 7, 7 of 25 vs null 9); no task gate on the new Balanced / Max stacks",
+   "reason": "nbkb2: the six together +1.93% short / +1.55% edit (n=2); the whole bundle (pair + six) +9.25% / +8.24% (n=3), text within the null; register status rollback / opt-in / research; bundle caveat: measured on top of the exact tier; nbq4n3 (T-2362): the final tiers as arms vs the delivered Exact: exact_new +5.99% short / +7.80% edit, bal_new +9.24% / +9.93%, max_new +9.20% / +7.99%, text within the null (6, 7, 7 of 25 vs null 9); task gate on the shipped Balanced and Max env sets PASS (nbtg-q4n, T-2364: +0.2 [-2.7, +2.8] and +1.2 [-0.7, +3.2] pts)",
    "source": "upstream engine code, env switches (no new code)",
    "revert_commits": [],
    "existing_rc": false,
