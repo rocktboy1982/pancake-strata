@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-p28m-102
+    Start 45: ink_hip_cap_test
+1/1 Test #45: ink_hip_cap_test .................   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.02 sec

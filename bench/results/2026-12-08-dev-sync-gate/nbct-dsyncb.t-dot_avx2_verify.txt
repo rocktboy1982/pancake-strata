@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102
+    Start 581: dot_avx2_verify
+1/1 Test #581: dot_avx2_verify ..................   Passed    7.77 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   7.78 sec

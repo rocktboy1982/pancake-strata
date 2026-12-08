@@ -1,0 +1,42 @@
+# NOTE: head ce58fc907; the q4 / ink builds are of the pre-fix tree cd20f6a8d (the fix touches only test registration in cpu.cmake, tests ON only in the m build)
+# nbct-dsyncb table 2026-12-08 08:08:11  head ce58fc9073ca7765150183c7274583752d141517  tree /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102   name|class|result   (class: MUST = needed for OK, NEW = relevant, BASELINE = known failure of the unmodified tree)
+install_tiers_test|MUST|PASS
+main_manifest_test|MUST|PASS
+kv_fp8_default_test|MUST|PASS
+no_mmq_symbols|MUST|PASS
+rdna_rawbuf_parity|MUST|PASS
+hip_prefill_fused_q36|NEW|SKIP
+hip_prefill_fused_moe|NEW|PASS
+rdna_rawbuf_parity|MUST|PASS
+ink_hip_cap_test|NEW|PASS
+ink_hip_combo_test|NEW|PASS
+ink_hip_port1_test|NEW|PASS
+ink_hip_q8trunk_test|NEW|PASS
+ink_names_test|NEW|PASS
+ink_hip_promote_policy_test|NEW|PASS
+lookup_default_test|NEW|PASS
+prefill_plan_test|NEW|PASS
+fused_tile_rule_test|NEW|PASS
+q4_limits_test|NEW|PASS
+pool_spin_test|NEW|PASS
+actq_skip_test|NEW|PASS
+xr_reduce_test|NEW|PASS
+rdna_unr_parity|NEW|PASS
+rdna_mmvq_parity_maxcols16|NEW|NOTRUN
+causal_order_test|NEW|PASS
+draft_policy_test|BASELINE|PASS
+pool_determinism|BASELINE|PASS
+pool_tasks_test|BASELINE|PASS
+q8k_quant_parity|BASELINE|PASS
+quant_parity|BASELINE|PASS
+dot_avx2_verify|BASELINE|PASS
+check_no_ggml_default_binary|MUST|FAIL
+check_no_mmq_sources|SKIPPED|NOT-RUN (no git in a tar tree)
+check_no_ggml_sources|SKIPPED|NOT-RUN (no git in a tar tree)
+pytest_tiers_manifest_final|MUST|PASS
+gen_tier_page_check|SKIPPED|NOT-RUN (no git in a tar tree)
+doc_check|SKIPPED|NOT-RUN (no git in a tar tree)
+check_links_anchors|SKIPPED|NOT-RUN (no git in a tar tree)
+settings_register_check|SKIPPED|NOT-RUN (no git in a tar tree)
+check_no_mmq_graph_mmq_build|MUST|PASS
+check_no_mmq_graph_default_build|MUST|PASS
