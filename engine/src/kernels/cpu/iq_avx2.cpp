@@ -47,6 +47,18 @@
 #define STRATA_AVXVNNI_FN
 #endif
 
+// STRATA_CPU_UNROLL_HINTS (CMake option, default OFF): `#pragma GCC unroll N` on the loops of iq_avx2_rows.inl whose accumulator
+// array is indexed by the loop variable (`acc[t][h % CH]`).  Rolled, the index is a runtime value and the compiler may keep the
+// array on the stack, a store and a load around every FMA (qwertie/Strataq 4f8001a782, CLAIMED +50% gate/up on Zen 3 with GCC 15);
+// unrolled, each slot is a register.  A hint changes no operation and no order, so the bits are the same (iq_unroll_exact).  A
+// no-op where the option is off or the compiler is not GCC >= 8 / Clang (MSVC would warn C4068 on the pragma).
+#if defined(STRATA_CPU_UNROLL_HINTS) && (defined(__clang__) || (defined(__GNUC__) && __GNUC__ >= 8))
+#define STRATA_PRAGMA_(x) _Pragma(#x)
+#define STRATA_CPU_UNROLL(n) STRATA_PRAGMA_(GCC unroll n)
+#else
+#define STRATA_CPU_UNROLL(n)
+#endif
+
 namespace strata::kernels::cpu {
 namespace {
 

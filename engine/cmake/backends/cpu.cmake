@@ -548,6 +548,14 @@ macro(strata_cpu_native_experts)
                                 "-msse4.2;-mavx;-mno-avx2;-mno-fma;-mno-f16c")
   endif()
   set_property(SOURCE src/kernels/cpu/iq_avx2.cpp APPEND PROPERTY COMPILE_DEFINITIONS ${_strata_avxvnni})
+  # -DSTRATA_CPU_UNROLL_HINTS=ON (default OFF; KB run 12, qwertie/Strataq 4f8001a782): `#pragma GCC unroll` on the accumulator-indexed loops of
+  # iq_avx2_rows.inl (a no-op under MSVC and any compiler without the pragma).  Same operations, same order, same bits: iq_unroll_exact
+  # --write with the option OFF, --check with it ON.  Measured on the box before it is anything but a screen arm.
+  option(STRATA_CPU_UNROLL_HINTS "i-quant AVX2 expert rows: #pragma GCC unroll on the accumulator-indexed loops (bit-identical; default OFF until screened)" OFF)
+  if(STRATA_CPU_UNROLL_HINTS)
+    set_property(SOURCE src/kernels/cpu/iq_avx2.cpp APPEND PROPERTY COMPILE_DEFINITIONS STRATA_CPU_UNROLL_HINTS=1)
+    message(STATUS "STRATA_CPU_UNROLL_HINTS: ON (iq_avx2.cpp)")
+  endif()
   if(STRATA_ISA_FLOOR STREQUAL "avx")
     target_compile_definitions(strata_kernels_cpu PRIVATE STRATA_ISA_FLOOR_AVX=1)
   elseif(STRATA_ISA_FLOOR STREQUAL "none")
@@ -644,6 +652,9 @@ macro(strata_cpu_native_experts)
   # against ggml-cpu's dot, on random blocks; --bench: ms per expert on one thread, the weights streamed from DRAM
   add_executable(iq_avx2_parity src/kernels/cpu/iq_avx2_parity.cpp)
   target_link_libraries(iq_avx2_parity PRIVATE strata_kernels_cpu)
+  # STRATA_CPU_UNROLL_HINTS: a hash per (rows function, type, variant, tokens, row range) of the AVX-2 i-quant rows; --write with the option OFF, --check with it ON
+  add_executable(iq_unroll_exact src/kernels/cpu/iq_unroll_exact.cpp)
+  target_link_libraries(iq_unroll_exact PRIVATE strata_kernels_cpu)
   # the 512-bit i-quant rows against ggml-cpu's dot: the exact rows bit for bit at 1-4 tokens, the engine's multi-token rows to float
   # rounding, with the grid lookups as scalar loads and as gathers (SKIP without AVX-512)
   add_executable(iq512_gather_parity src/kernels/cpu/iq512_gather_parity.cpp)

@@ -92,7 +92,9 @@ inline void row_dot(const uint8_t* row, int nblocks, const block_q8_K* const* y,
         __m256i acci[NT][A];
         for (int t = 0; t < NT; ++t)
             for (int a = 0; a < A; ++a) acci[t][a] = _mm256_setzero_si256();
+        STRATA_CPU_UNROLL(4)
         for (int j = 0; j < 4; ++j) {
+            STRATA_CPU_UNROLL(2)
             for (int half = 0; half < 2; ++half) {
                 __m256i g, sgn, sc;
                 Fmt32<TY>::decode(blk, j, half, g, sgn, sc);
@@ -185,6 +187,7 @@ inline void row_dot_iq2xs(const uint8_t* row, int nblocks, const block_q8_K* con
             const __m256i s23 = _mm256_broadcastsi128_si256(_mm256_extracti128_si256(fsb, 1)); // u16 8-15
             alignas(32) uint16_t gi[16];
             _mm256_store_si256((__m256i*) gi, _mm256_and_si256(q2, m511));
+            STRATA_CPU_UNROLL(4)
             for (int h = 0; h < 4; ++h) {   // the four 32-value halves of this group
                 const int H = 4 * jj + h;   // global half index -> scales byte pair
                 const __m256i g = _mm256_set_epi64x((long long) iq2xs_grid[gi[4 * h + 3]],
