@@ -979,7 +979,7 @@ CUDA: `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86-real` (never HIP an
 
 ## 7. Install and run (from upstream)
 
-Kept from the upstream front page (Strata v0.2.27; installers `Strata-0.2.27-windows-x64-setup.exe`, `Strata-0.2.27-linux-x86_64.AppImage`, `Strata-0.2.27-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
+Kept from the upstream front page (Strata v0.2.28; installers `Strata-0.2.28-windows-x64-setup.exe`, `Strata-0.2.28-linux-x86_64.AppImage`, `Strata-0.2.28-macos-arm64.dmg`). It describes upstream's release binaries, not the pancake build; the pancake build is built from source (section 6).
 
 - **Desktop app:** [download Strata for Windows, Linux or Mac](https://github.com/Niko1221/Strata/releases/latest), install, choose a model, chat. On first start the app downloads the engine for your graphics card. [Installer help](docs/INSTALL.md#the-app).
 - **Terminal app:** install, then run `strata launch` (follow the prompts to download and start a model); `strata connect` shows setup for Claude Code, Codex CLI, OpenCode, Hermes Agent, OpenClaw and others (OpenAI- and Anthropic-compatible APIs). [Terminal guide](docs/TERMINAL_LAUNCH.md).
