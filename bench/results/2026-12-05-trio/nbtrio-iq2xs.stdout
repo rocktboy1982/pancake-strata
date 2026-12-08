@@ -1,0 +1,37 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T09:10:41 prev_run_s=NA gap_s=NA rd_sect=92690845524 wr_sect=1944800000 io_ticks_ms=64484354 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=20282212 mlocked_kb=0 memavail_kb=60282476 nvme_temp_c=47 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-05T09:11:42 loaded 33.02 GiB at 0.82 GiB/s rate=0.82
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 14.09 43.1 s (0.33 GiB/s; stopped; waited 16.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+rep 0 warmup               short 107.7 short 120.3 edit 84.8 edit 132.1 longdec32k 68.0/2308p 31409t  foreign CPU 6% [('kcompactd0', 13), ('kworker/0:3-events', 8), ('systemd', 1)]  gpu 2445/1072 MHz 69C 214W gtt 45M cpu 2945MHz 64C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T09:12:37 prev_run_s=111 gap_s=116 rd_sect=92798650620 wr_sect=1944801160 io_ticks_ms=64525473 d_rd_sect=107805096 d_wr_sect=1160 d_io_ticks_ms=41119 cached_kb=18585668 mlocked_kb=0 memavail_kb=60903312 nvme_temp_c=55 compact_stall_d=3
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 4.02 30.6 s (0.13 GiB/s; stopped; waited 9.2 s for the arena)
+rep 0 stock: FAILED (server died before ready)
+  WARNING: only 0 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-05T09:13:26 prev_run_s=111 gap_s=49 rd_sect=92813964548 wr_sect=1944801592 io_ticks_ms=64530921 d_rd_sect=15313928 d_wr_sect=432 d_io_ticks_ms=5448 cached_kb=1312484 mlocked_kb=0 memavail_kb=60911548 nvme_temp_c=49 compact_stall_d=7667
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 4.02 30.1 s (0.13 GiB/s; stopped; waited 21.5 s for the arena)
+rep 0 stock: FAILED (server died before ready)
+ABORT: the server died twice before ready (free RAM in 2 MiB blocks: 29 GiB; fix the machine first: 'sudo tools/pancake/os_tune.sh compact'). Partial results below.
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  stock                no clean runs
+  short  pos                  no clean runs
+  short  dev                  no clean runs
+  short  stock-late           no clean runs
+  short  base-late            no clean runs
+  edit   stock                no clean runs
+  edit   pos                  no clean runs
+  edit   dev                  no clean runs
+  edit   stock-late           no clean runs
+  edit   base-late            no clean runs
+  longdec32k stock                no clean runs
+  longdec32k pos                  no clean runs
+  longdec32k dev                  no clean runs
+  longdec32k stock-late           no clean runs
+  longdec32k base-late            no clean runs

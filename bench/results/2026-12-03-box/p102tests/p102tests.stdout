@@ -1,0 +1,30 @@
+p102tests MODE=core ROCM_PATH=/opt/rocm/core-10.2 build=/home/dan/clone-of-d/pancake-box/leads-test/build-p24-102 21:44:29
+absent in the port (not run): hipblaslt_policy_test hip_decode_attn_wmma_parity qsa_shared_scan_parity qsa_shared_scan_parity_on rdna_mmvq_parity_maxcols16 rdna_gr_q8_parity rdna_gr_q8_parity_a8 rdna_gr_q8_parity_a8_injup rdna_gr_q8_parity_a8_fused gdn_wmma_ck_test 
+ctest rc=8
+93% tests passed, 2 tests failed out of 27
+failing / skipped: 4
+hip_prefill_gr_write_norm_parity ...***Failed    4.72 sec
+native_grouped_parity ..............***Failed    5.31 sec
+	169 - hip_prefill_gr_write_norm_parity (Failed)
+	194 - native_grouped_parity (Failed)
+control env: ROCM_PATH=/opt/rocm/core-10.0 build=/home/dan/clone-of-d/pancake-box/leads-test/build-p24
+control (10.0) ctest rc=8: 50% tests passed, 1 tests failed out of 2
+native_grouped_parity ..............***Failed    5.33 sec
+direct build-p24 (ROCm /opt/rocm/core-10.0) rc=0: 9 identical, 0 DIFFERS; RESULT: identical
+direct build-p24-102 (ROCm /opt/rocm/core-10.2) rc=1: 6 identical, 7 DIFFERS; RESULT: DIFFERS (18957 words)
+MISMATCH rs T=257 ldx=10241 lo=0 f16=0: 22 of 1028 words differ, first at 151
+T=257   ldx=10241  lo=0 f16=0  DIFFERS
+MISMATCH rs T=257 ldx=10241 lo=1 f16=1: 17 of 1028 words differ, first at 84
+MISMATCH xn16_lo T=257 ldx=10241 lo=1 f16=1: 1147 of 2631936 words differ, first at 215079
+T=257   ldx=10241  lo=1 f16=1  DIFFERS
+MISMATCH rs T=2049 ldx=10241 lo=1 f16=0: 148 of 8196 words differ, first at 117
+MISMATCH xn16 T=2049 ldx=10241 lo=1 f16=0: 8 of 20983808 words differ, first at 1493577
+MISMATCH xn16_lo T=2049 ldx=10241 lo=1 f16=0: 11852 of 20983808 words differ, first at 299578
+T=2049  ldx=10241  lo=1 f16=0  DIFFERS
+MISMATCH rs T=1000 ldx=10242 lo=0 f16=1: 47 of 4000 words differ, first at 237
+T=1000  ldx=10242  lo=0 f16=1  DIFFERS
+MISMATCH rs T=1000 ldx=10243 lo=1 f16=1: 70 of 4000 words differ, first at 20
+hip_prefill_hipblaslt_gemm (10.2): no table /home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt (skipped this run)
+hip_prefill_hipblaslt_gemm 10.2 with /home/dan/clone-of-d/pancake-box/leads-test/p24wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt: rc=0 (hip_prefill_hipblaslt_gemm .......   Passed    1.44 sec)
+hip_prefill_hipblaslt_gemm 10.0 (control) with /home/dan/clone-of-d/pancake-box/leads-test/p24wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt: rc=0 (hip_prefill_hipblaslt_gemm .......   Passed    1.46 sec)
+M102TESTS_DONE

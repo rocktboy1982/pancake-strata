@@ -1,0 +1,255 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "IQ3_S RESIDENT-MODE SPARE-SLOT SCREEN (journal phase 2) on the dev24 build + branch dev24-iq3-j2 (owner order 2026-12-02: start coding the solutions and queue them for testing; code lead E; written by the PC session, NOT RUN). QUESTION: STRATA_RESIDENT_DUP (1131) keeps clean RAM duplicates of the coldest GPU experts so evicting them needs no copy back; the duplicates are chosen once at start. STRATA_RESIDENT_SPARE=auto|<GiB> GROWS the clean set while the tier runs: spare slots are allocated beside the copy, and a swap whose evicted expert has no RAM slot copies it (D2H, async) straight into a spare slot while the swapped-in expert keeps its own slot (clean from then on); the commit is an ownership assignment (no exchange buffer, no host memcpy), one more clean expert per such swap until the spare slots are used up. Per-swap cost model (85 us H2D, 85 us D2H, 170 us commit memcpy): clean victim 85, spare swap 170, copy-back swap 340. Honest expectation: a spare swap saves the commit memcpy (170 us, host side, off the critical path in the async tier) but NOT the D2H; only clean victims save the D2H. After the spare slots are used up the remaining unclean victims still copy back: swaps become one H2D only ONLY when every GPU expert has a RAM slot (spare slots >= unclean GPU experts); STRATA_ADAPT_PLACE prefers clean victims within 10% and now prices an unclean victim with a free spare slot at H2D + D2H. RAM (box 63.6 GB): the resident copy is 36.85 GiB and about 13 GiB is spare after it; the reserve is 4 GiB, so the room is about 9 GiB shared by the duplicates and the spare slots (dup auto alone takes up to 8 GiB and would leave about 1 GiB: the dup-spare arms use STRATA_RESIDENT_DUP=4 and spare auto = the remaining ~5 GiB). DESIGN: reference iq3s-stack = the 1131/1132 reference (ECAP 0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING 1, IQ3_S pack/native/ple-gguf) on build-d24 rebuilt from dev24-iq3-j2 (every new switch is default off: the reference must reproduce 1131/1132 within noise); arms: dup (DUP=auto, the 1131 arm re-measured on this build), spare (SPARE=auto alone, ~9 GiB), dup-spare (DUP=4 + SPARE=auto), dup-spare-place (+STRATA_ADAPT_PLACE=1). drift_check is on: base-late = the late repeat of iq3s-stack. PROOF: the startup line 'resident spare (STRATA_RESIDENT_SPARE=auto): N spare slots (X GiB)' and the end line 'resident spare: N spare slots (X GiB); S swaps took a spare slot (no staging), C copied back through the exchange buffer, D drops of clean victims'; READ THE COUNTS: S 0 = the spare slots were never used (inert, not a result); 'nothing fits' = no spare RAM; C falling toward 0 over the run is the saturation signal. EXACTNESS: placement of bytes only, the same experts are computed from identical weights; the stack is LOSSY (ECAP) as in 1131. Nothing enters a default without two clean runs above the 0.2% cut. COST: 5 arms + base-late, about 10 min each = about 1.2 h.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "iq3s-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "dup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=auto\\): [1-9][0-9]* GPU-cached experts"
+  ],
+  "spare": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident spare \\(STRATA_RESIDENT_SPARE=auto\\): [1-9][0-9]* spare slots",
+   "resident spare:? +[1-9][0-9]* spare slots \\([0-9.]+ GiB\\); [0-9]+ swaps took a spare slot \\(no staging\\), [0-9]+ copied back through the exchange buffer, [0-9]+ drops of clean victims",
+   "resident spare:? +[1-9][0-9]* spare slots .*; [1-9][0-9]* swaps took a spare slot"
+  ],
+  "dup-spare": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=4\\): [1-9][0-9]* GPU-cached experts",
+   "FileExpertSource: resident spare \\(STRATA_RESIDENT_SPARE=auto\\): [1-9][0-9]* spare slots",
+   "resident spare:? +[1-9][0-9]* spare slots \\([0-9.]+ GiB\\); [0-9]+ swaps took a spare slot \\(no staging\\), [0-9]+ copied back through the exchange buffer, [0-9]+ drops of clean victims",
+   "resident spare:? +[1-9][0-9]* spare slots .*; [1-9][0-9]* swaps took a spare slot"
+  ],
+  "dup-spare-place": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=4\\): [1-9][0-9]* GPU-cached experts",
+   "FileExpertSource: resident spare \\(STRATA_RESIDENT_SPARE=auto\\): [1-9][0-9]* spare slots",
+   "resident spare:? +[1-9][0-9]* spare slots \\([0-9.]+ GiB\\); [0-9]+ swaps took a spare slot \\(no staging\\), [0-9]+ copied back through the exchange buffer, [0-9]+ drops of clean victims",
+   "resident spare:? +[1-9][0-9]* spare slots .*; [1-9][0-9]* swaps took a spare slot",
+   "STRATA_ADAPT_PLACE=1: the adaptive tier's swaps are kept only when",
+   "placement: candidates [0-9]+, admitted [0-9]+, dropped [0-9]+ \\(net negative\\), clean victims [0-9]+"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "spare",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 3.0,
+   "why": "saves the 170 us commit memcpy of up to 32 swaps a window (about 5 ms/window if the commit is on the critical path, the async tier hides it); the D2H stays (estimate, not measured)"
+  },
+  {
+   "arm": "spare",
+   "case": "edit",
+   "lo": -1.0,
+   "hi": 5.0
+  },
+  {
+   "arm": "dup-spare",
+   "case": "edit",
+   "lo": 0.5,
+   "hi": 8.0,
+   "why": "dup alone (1131: 1-8%) plus the commit memcpy of the swaps that still copy back"
+  },
+  {
+   "arm": "dup-spare-place",
+   "case": "edit",
+   "lo": 0.5,
+   "hi": 9.0,
+   "why": "dup-spare plus the placement rule pricing a spare swap at H2D + D2H"
+  }
+ ],
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (a spare arm whose startup line says 'none' or 'nothing fits', or whose end line reads 0 swaps took a spare slot: say it from the log; a dup arm whose line says 'none kept')",
+  "iq3s-stack differs from the 1131/1132 reference row by more than 8% on short or edit: the box state changed, judge nothing against the 1131/1132 numbers",
+  "MemAvailable under 1.5 GiB at any point of a dup or spare arm, or the kernel kills the engine: stop those arms and report the RAM numbers (STRATA_RESIDENT_DUP_RESERVE_GIB is the shared reserve knob)",
+  "output text differs from iq3s-stack on the same case in a way the lossy stack does not explain (greedy decode of the same weights): a spare slot read before its copy landed; stop and send the log",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "iq3s-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "auto"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "spare": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_SPARE": "auto"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup-spare": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "4",
+    "STRATA_RESIDENT_SPARE": "auto"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup-spare-place": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "4",
+    "STRATA_RESIDENT_SPARE": "auto",
+    "STRATA_ADAPT_PLACE": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  }
+ }
+}

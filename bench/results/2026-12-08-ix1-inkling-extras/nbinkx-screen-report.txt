@@ -1,0 +1,26 @@
+== bench phase: Inkling-2-Mini SQ-10, --bench --draft off --gen 32; K=KV_INT8 H=SYNC_H2D T=ROUTE_TRACE vs S=stock; order S K H T T H K S
+arm,len,rep,rc,prefill_ppts,decode_tps,note
+S,4096,1,0,1523.4,60.5,ok
+K,4096,2,0,1506.5,59.1,ok
+H,4096,3,0,1521.7,60.6,ok
+T,4096,4,0,1523.6,60.0,ok
+T,4096,5,0,1524.8,60.0,ok
+H,4096,6,0,1522.5,60.5,ok
+K,4096,7,0,1507.0,59.2,ok
+S,4096,8,0,1523.6,60.8,ok
+S,32768,1,0,1218.6,46.2,ok
+K,32768,2,0,1196.2,44.7,ok
+H,32768,3,0,1218.4,46.0,ok
+T,32768,4,0,1218.4,45.7,ok
+T,32768,5,0,1218.8,45.7,ok
+H,32768,6,0,1217.7,46.0,ok
+K,32768,7,0,1196.2,44.7,ok
+S,32768,8,0,1219.1,46.2,ok
+STRATA_INK_KV_INT8 NEGATIVE L4096:prefill=-1.10%(S 1523.5->1506.8,n=2)/decode=-2.47%(S 60.65->59.15) L32768:prefill=-1.86%(S 1218.8->1196.2,n=2)/decode=-3.25%(S 46.20->44.70) worst=-3.25% best_prefill=-1.10% best_decode=-2.47% floor_prefill=0.50% floor_decode=1.00% quality=PENDING(nbinkx-quality)
+STRATA_INK_SYNC_H2D FLAT L4096:prefill=-0.09%(S 1523.5->1522.1,n=2)/decode=-0.16%(S 60.65->60.55) L32768:prefill=-0.07%(S 1218.8->1218.1,n=2)/decode=-0.43%(S 46.20->46.00) worst=-0.43% best_prefill=-0.07% best_decode=-0.16% floor_prefill=0.50% floor_decode=1.00%
+STRATA_INK_ROUTE_TRACE TOOL-OK L4096:prefill=+0.05%(S 1523.5->1524.2,n=2)/decode=-1.07%(S 60.65->60.00) L32768:prefill=-0.02%(S 1218.8->1218.6,n=2)/decode=-1.08%(S 46.20->45.70) worst=-1.08% best_prefill=+0.05% best_decode=-1.07% floor_prefill=0.50% floor_decode=1.00% trace_lines=132 R_rows=128 bytes=158682 header=ok text_vs_stock=PENDING(nbinkx-quality) analyser=tools/pancake/ink_route_trace.py(not run here)
+STRATA_INK_VERIFY_ECAP FLAT edit:decode=-3.50%(ctl 76.8, ctl_spread 16.0%, arm 74.7/73.5)/prefill=+0.20% 4096:decode=+0.07%(ctl 73.8, ctl_spread 5.8%, arm 75.9/71.9)/prefill=+0.26% 32768:decode=+0.06%(ctl 52.7, ctl_spread 8.4%, arm 50.7/54.8)/prefill=-0.27% worst=-3.50% best_decode=+0.07% best_prefill=+0.26% floor_decode=16.0% floor_prefill=1.13% text_vs_stock=E:same(307),S4:same(425) text_null(stocklate_vs_stock)=E:same(307),S4:same(425) note=a-case-is-below--3%-but-inside-the-control-noise quality=text_only(KL/smoke are inert with --draft off: the cap acts in drafted verify windows only; value 2 = the arm measured earlier)
+STRATA_INK_DF2_KV_COST FLAT edit:decode=+4.62%(ctl 76.8, ctl_spread 16.0%, arm 74.5/86.1)/prefill=+0.38% 4096:decode=-0.58%(ctl 73.8, ctl_spread 5.8%, arm 76.3/70.5)/prefill=+0.31% 32768:decode=+2.05%(ctl 52.7, ctl_spread 8.4%, arm 53.2/54.4)/prefill=-0.34% worst=-0.58% best_decode=+4.62% best_prefill=+0.38% floor_decode=16.0% floor_prefill=1.13% text_vs_stock=E:same(307),S4:same(425) text_null(stocklate_vs_stock)=E:same(307),S4:same(425)
+STRATA_INK_LOOKUP PASS edit:decode=+17.25%(ctl 76.8, ctl_spread 16.0%, arm 92.6/87.4)/prefill=+0.46% 4096:decode=-0.93%(ctl 73.8, ctl_spread 5.8%, arm 76.1/70.2)/prefill=-1.39% 32768:decode=-3.08%(ctl 52.7, ctl_spread 8.4%, arm 48.8/53.4)/prefill=-0.37% worst=-3.08% best_decode=+17.25% best_prefill=+0.46% floor_decode=16.0% floor_prefill=1.13% text_vs_stock=E:same(307),S4:same(425) text_null(stocklate_vs_stock)=E:same(307),S4:same(425) lookup_counter=[[ink-lookup] steps 634, paused 16, lookup windows 75 (11.8% of steps), draft tokens 442, accepted 260 (58.8%), windows with no accepted draft 13]
+
+report: /home/dan/clone-of-d/pancake-box/leads-test/results/nbinkx-screen-report.txt; csv: /home/dan/clone-of-d/pancake-box/leads-test/results/nbinkx-screen.csv; verdicts: /home/dan/clone-of-d/pancake-box/leads-test/results/inkx1-verdicts.txt (quality PENDING until nbinkx-quality)

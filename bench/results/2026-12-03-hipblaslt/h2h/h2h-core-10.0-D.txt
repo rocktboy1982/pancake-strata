@@ -1,0 +1,10 @@
+meta arch=gfx1100 hipblaslt_version=100401 ws_mib=32 iters=20 reps=5 warm_ms=1500 rot_mib=256 all=1 rocblas_sweep=0 pfg=0
+case dtype=bf16 T=8192 N=10240 K=2560 ldy=10240 nrot=3 heuristic_ok=9 getAllAlgos=9 lt_candidates=9 (ws cap 32 MiB)
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               7.1017 ms   60.48 TFLOPS rel_l2=2.39e-06 heur#4
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32              11.0143 ms   38.99 TFLOPS rel_l2=2.39e-06 heur#5
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32              15.6180 ms   27.50 TFLOPS rel_l2=2.39e-06 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32              15.7597 ms   27.25 TFLOPS rel_l2=2.39e-06 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32              22.5057 ms   19.08 TFLOPS rel_l2=2.39e-06 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4               37.5718 ms   11.43 TFLOPS rel_l2=2.39e-06 heur#0
+RESULT dtype=bf16 T=8192 N=10240 K=2560 ldy=10240 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 7.1017 ms | blas_default 43.2810 ms (x6.09) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+HL_H2H_DONE

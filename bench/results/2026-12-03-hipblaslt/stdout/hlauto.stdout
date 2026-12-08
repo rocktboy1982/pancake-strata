@@ -1,0 +1,109 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:27:04 prev_run_s=NA gap_s=NA rd_sect=65911694804 wr_sect=419851400 io_ticks_ms=41116808 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=19923256 mlocked_kb=0 memavail_kb=60728180 nvme_temp_c=46 compact_stall_d=NA
+STARTLOAD 2026-12-03T19:27:57 loaded 33.02 GiB at 1.02 GiB/s rate=1.02
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 35.7 s (1.02 GiB/s; stopped; waited 13.5 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               long64k 72.7/2564p 65198t  foreign CPU 2% [('kworker/6:1-mm_percpu_wq', 3), ('kswapd0', 2), ('kcompactd0', 1)]  gpu 2296/1249 MHz 69C 242W gtt 67M cpu 2282MHz 62C igpu 0%/vcn 0% fclk 0
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:28:37 prev_run_s=88 gap_s=93 rd_sect=65997057140 wr_sect=419859280 io_ticks_ms=41150619 d_rd_sect=85362336 d_wr_sect=7880 d_io_ticks_ms=33811 cached_kb=19126796 mlocked_kb=0 memavail_kb=60901420 nvme_temp_c=55 compact_stall_d=0
+STARTLOAD 2026-12-03T19:29:33 loaded 33.02 GiB at 0.94 GiB/s rate=0.94
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.27 38.8 s (0.93 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 table                long64k 68.4/2575p 65198t  foreign CPU 1% [('kworker/u133:1-KFD IH', 1), ('dbus-daemon', 0), ('systemd-logind', 0)]  gpu 2289/1249 MHz 70C 243W gtt 67M cpu 2272MHz 63C igpu 0%/vcn 0% fclk 0
+  WARNING: only 12 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 33% [('kcompactd0', 29), ('kworker/18:2-events', 3), ('kworker/0:0-rcu_gp', 0)], reclaim 28.8%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:30:19 prev_run_s=92 gap_s=102 rd_sect=66082420356 wr_sect=419859832 io_ticks_ms=41186903 d_rd_sect=85363216 d_wr_sect=552 d_io_ticks_ms=36284 cached_kb=19199656 mlocked_kb=0 memavail_kb=60861176 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-03T19:31:15 loaded 33.02 GiB at 0.95 GiB/s rate=0.95
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.41 38.8 s (0.94 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 heur                 long64k 73.1/2181p 65198t  foreign CPU 2% [('kcompactd0', 8), ('kworker/1:0-mm_percpu_wq', 5), ('rcu_preempt', 0)]  gpu 2557/1249 MHz 71C 248W gtt 67M cpu 2635MHz 64C igpu 0%/vcn 0% fclk 0
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:32:02 prev_run_s=98 gap_s=103 rd_sect=66167785428 wr_sect=419860496 io_ticks_ms=41228639 d_rd_sect=85365072 d_wr_sect=664 d_io_ticks_ms=41736 cached_kb=19236268 mlocked_kb=0 memavail_kb=60884120 nvme_temp_c=57 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 85.1 s (0.43 GiB/s; eof; waited 18.2 s for the arena)
+STARTLOAD 2026-12-03T19:33:53 loaded 33.02 GiB at 0.39 GiB/s rate=0.39
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 at-notab             long64k 70.0/1791p 65198t  foreign CPU 2% [('kcompactd0', 6), ('kworker/1:0-events', 4), ('kworker/0:2-events', 1)]  gpu 2046/1189 MHz 73C 223W gtt 67M cpu 2180MHz 65C igpu 0%/vcn 0% fclk 0
+REGIME-PAUSE at-notab: SLOW box state (cold 64K prefill 1791, pack load 0.39 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 160 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:35:17 prev_run_s=160 gap_s=195 rd_sect=66253206044 wr_sect=419861440 io_ticks_ms=41334137 d_rd_sect=85420616 d_wr_sect=944 d_io_ticks_ms=105498 cached_kb=19119004 mlocked_kb=0 memavail_kb=60894700 nvme_temp_c=57 compact_stall_d=0
+STARTLOAD 2026-12-03T19:36:12 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.05 37.5 s (0.96 GiB/s; stopped; waited 13.7 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 at-notab             long64k 71.9/2548p 65198t  foreign CPU 2% [('kcompactd0', 7), ('kswapd0', 2), ('kworker/17:1-events_freezable', 1)]  gpu 2323/1249 MHz 70C 245W gtt 67M cpu 2386MHz 65C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED at-notab: first start prefill 1791 / load 0.39 GiB/s (paused 19:34:42), second start prefill 2548 / load 0.96 GiB/s
+  WARNING: only 9 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:36:52 prev_run_s=90 gap_s=95 rd_sect=66338562900 wr_sect=419861928 io_ticks_ms=41369915 d_rd_sect=85356856 d_wr_sect=488 d_io_ticks_ms=35778 cached_kb=19165272 mlocked_kb=0 memavail_kb=60890288 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-03T19:37:48 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.14 37.6 s (0.96 GiB/s; stopped; waited 13.6 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 at-notab-cached      long64k 67.7/2533p 65198t  foreign CPU 2% [('kcompactd0', 5), ('kswapd0', 2), ('kworker/0:0-events', 2)]  gpu 2321/1249 MHz 71C 247W gtt 67M cpu 2374MHz 65C igpu 0%/vcn 0% fclk 0
+  WARNING: only 9 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:38:28 prev_run_s=90 gap_s=95 rd_sect=66423919916 wr_sect=419862568 io_ticks_ms=41405654 d_rd_sect=85357016 d_wr_sect=640 d_io_ticks_ms=35739 cached_kb=19118340 mlocked_kb=0 memavail_kb=60869768 nvme_temp_c=59 compact_stall_d=0
+STARTLOAD 2026-12-03T19:39:23 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.33 37.8 s (0.96 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 at-on-table          long64k 70.3/2574p 65198t  foreign CPU 1% [('kswapd0', 2), ('kworker/0:0-events', 1), ('kcompactd0', 0)]  gpu 2283/1249 MHz 71C 243W gtt 67M cpu 2377MHz 65C igpu 0%/vcn 0% fclk 0
+  WARNING: only 8 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:40:03 prev_run_s=90 gap_s=95 rd_sect=66509283644 wr_sect=419863296 io_ticks_ms=41441041 d_rd_sect=85363728 d_wr_sect=728 d_io_ticks_ms=35387 cached_kb=19241252 mlocked_kb=0 memavail_kb=60893368 nvme_temp_c=60 compact_stall_d=0
+STARTLOAD 2026-12-03T19:40:58 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.38 37.9 s (0.96 GiB/s; stopped; waited 13.3 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 mut-heur             long64k 71.7/1953p 65198t  foreign CPU 2% [('kcompactd0', 6), ('kworker/17:1-mm_percpu_wq', 3), ('kworker/0:0-events', 2)]  gpu 2213/1206 MHz 73C 238W gtt 67M cpu 2166MHz 65C igpu 0%/vcn 0% fclk 0
+  WARNING: only 8 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:41:48 prev_run_s=99 gap_s=104 rd_sect=66594650564 wr_sect=419863880 io_ticks_ms=41476672 d_rd_sect=85366920 d_wr_sect=584 d_io_ticks_ms=35631 cached_kb=19107972 mlocked_kb=0 memavail_kb=60893908 nvme_temp_c=59 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T19:43:09 loaded 33.02 GiB at 0.97 GiB/s rate=0.97
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.14 63.6 s (0.57 GiB/s; stopped; waited 13.6 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 at-mut               long64k 70.6/2556p 65198t  foreign CPU 1% [('kswapd0', 2), ('kworker/21:1H-kblockd', 0), ('kworker/u133:9-KFD IH', 0)]  gpu 2280/1249 MHz 77C 245W gtt 67M cpu 2372MHz 67C igpu 0%/vcn 0% fclk 0
+  WARNING: only 8 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 51% [('kcompactd0', 51), ('kworker/0:0-events', 0), ('gnome-shell', 0)], reclaim 50.8%
+  quiet after 10 s
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-03T19:43:55 prev_run_s=117 gap_s=127 rd_sect=66680012836 wr_sect=419864504 io_ticks_ms=41511892 d_rd_sect=85362272 d_wr_sect=624 d_io_ticks_ms=35220 cached_kb=19158708 mlocked_kb=0 memavail_kb=60894172 nvme_temp_c=56 compact_stall_d=0
+STARTLOAD 2026-12-03T19:44:50 loaded 33.02 GiB at 0.96 GiB/s rate=0.96
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.31 37.4 s (0.97 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            long64k 51.9/2571p 65199t  foreign CPU 2% [('kcompactd0', 4), ('kswapd0', 2), ('kworker/0:0-events', 2)]  gpu 2290/1249 MHz 73C 243W gtt 67M cpu 2264MHz 67C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  long64k table                  2574.6 +-   nan  (n=1)
+  long64k heur                   2180.8 +-   nan  (n=1)   vs table: -15.3% +-  nan%  -> no difference
+  long64k at-notab               1791.1 +-   nan  (n=1)   vs table: -30.4% +-  nan%  -> no difference
+  long64k at-notab-cached        2533.2 +-   nan  (n=1)   vs table:  -1.6% +-  nan%  -> no difference
+  long64k at-on-table            2573.7 +-   nan  (n=1)   vs table:  -0.0% +-  nan%  -> no difference
+  long64k mut-heur               1952.9 +-   nan  (n=1)   vs table: -24.1% +-  nan%  -> no difference
+  long64k at-mut                 2556.3 +-   nan  (n=1)   vs table:  -0.7% +-  nan%  -> no difference
+  long64k base-late              2570.8 +-   nan  (n=1)   vs table:  -0.1% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  heur                 identical on every case -> exact
+  at-notab             identical on every case -> exact
+  at-notab-cached      identical on every case -> exact
+  at-on-table          identical on every case -> exact
+  mut-heur             identical on every case -> exact
+  at-mut               identical on every case -> exact
+  base-late            identical on every case -> exact
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): long64k -0.1%
+  heur                 long64k -15.2%  -> drop
+  at-notab             long64k -30.4%  -> drop
+  at-notab-cached      long64k -1.5%  -> drop
+  at-on-table          long64k +0.0%  -> PROMOTE to confirm
+  mut-heur             long64k -24.1%  -> drop
+  at-mut               long64k -0.6%  -> drop
+SCREEN_DONE rc=0 prefill-min=1000

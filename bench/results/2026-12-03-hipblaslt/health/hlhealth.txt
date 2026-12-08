@@ -1,0 +1,25 @@
+hlhealth 2026-12-03 19:46:10
+PASS clean: rows=73 applied=73 rejected=0 resolve_s=7.37
+    prefill gemm: hipBLASLt table: file=gfx1100-hipblaslt-100500.txt version=100500 rows=73 applied=73 rejected=0 (missing_index=0 kernel_mismatch=0 unsupported=0 workspace=0) coverage=pending resolve_s=7.37
+    prefill gemm: hipBLASLt table: file=gfx1100-hipblaslt-100500.txt version=100500 rows=73 applied=73 rejected=0 (missing_index=0 kernel_mismatch=0 unsupported=0 workspace=0) coverage=0/2
+    prefill gemm: hipBLASLt table: file=gfx1100-hipblaslt-100500.txt version=100500 rows=73 applied=73 rejected=0 (missing_index=0 kernel_mismatch=0 unsupported=0 workspace=0) coverage=pending resolve_s=0.00
+PASS wrongver: ready=False refusing=True
+      prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100500 (looked for gfx1100-hipblaslt-100500.txt; hipBLASLt version mismatch: file=100401 runtime=100500, file /home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt); keys found: g
+    prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100500 (looked for gfx1100-hipblaslt-100500.txt; hipBLASLt version mismatch: file=100401 runtime=100500, file /home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt); keys found: gfx
+    prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100500 (looked for gfx1100-hipblaslt-100500.txt; hipBLASLt version mismatch: file=100401 runtime=100500, file /home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt); keys found: gfx
+PASS nightly: ready=False refusing=True
+      prefill gemm: hipBLASLt table: file=nightly-100500.txt version=100500 rows=32 applied=0 rejected=32 (missing_index=14 kernel_mismatch=0 unsupported=18 workspace=0) coverage=pending resolve_s=7.33
+      prefill gemm: STRATA_HIPBLASLT_TABLE_STRICT=2: 32 of 32 table rows were rejected (bf16 N=1 K=2560 ldy=1 T=4096 solution=1035: unsupported; bf16 N=1 K=2560 ldy=1 T=8192 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=4096 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=8192 solution=1034:
+    prefill gemm: hipBLASLt table: file=nightly-100500.txt version=100500 rows=32 applied=0 rejected=32 (missing_index=14 kernel_mismatch=0 unsupported=18 workspace=0) coverage=pending resolve_s=7.31
+    prefill gemm: STRATA_HIPBLASLT_TABLE_STRICT=2: 32 of 32 table rows were rejected (bf16 N=1 K=2560 ldy=1 T=4096 solution=1035: unsupported; bf16 N=1 K=2560 ldy=1 T=8192 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=4096 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=8192 solution=1034: u
+    prefill gemm: hipBLASLt table: file=nightly-100500.txt version=100500 rows=32 applied=0 rejected=32 (missing_index=14 kernel_mismatch=0 unsupported=18 workspace=0) coverage=pending resolve_s=7.33
+    prefill gemm: STRATA_HIPBLASLT_TABLE_STRICT=2: 32 of 32 table rows were rejected (bf16 N=1 K=2560 ldy=1 T=4096 solution=1035: unsupported; bf16 N=1 K=2560 ldy=1 T=8192 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=4096 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=8192 solution=1034: u
+PASS minapp: ready=False refusing=True
+      prefill gemm: hipBLASLt table: file=nightly-100500.txt version=100500 rows=32 applied=0 rejected=32 (missing_index=14 kernel_mismatch=0 unsupported=18 workspace=0) coverage=pending resolve_s=7.38
+      prefill gemm: STRATA_HIPBLASLT_TABLE_MIN_APPLIED=90: only 0 of 32 table rows were applied (bf16 N=1 K=2560 ldy=1 T=4096 solution=1035: unsupported; bf16 N=1 K=2560 ldy=1 T=8192 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=4096 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=8192 solut
+    prefill gemm: hipBLASLt table: file=nightly-100500.txt version=100500 rows=32 applied=0 rejected=32 (missing_index=14 kernel_mismatch=0 unsupported=18 workspace=0) coverage=pending resolve_s=7.30
+    prefill gemm: STRATA_HIPBLASLT_TABLE_MIN_APPLIED=90: only 0 of 32 table rows were applied (bf16 N=1 K=2560 ldy=1 T=4096 solution=1035: unsupported; bf16 N=1 K=2560 ldy=1 T=8192 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=4096 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=8192 solutio
+    prefill gemm: hipBLASLt table: file=nightly-100500.txt version=100500 rows=32 applied=0 rejected=32 (missing_index=14 kernel_mismatch=0 unsupported=18 workspace=0) coverage=pending resolve_s=7.38
+    prefill gemm: STRATA_HIPBLASLT_TABLE_MIN_APPLIED=90: only 0 of 32 table rows were applied (bf16 N=1 K=2560 ldy=1 T=4096 solution=1035: unsupported; bf16 N=1 K=2560 ldy=1 T=8192 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=4096 solution=1035: unsupported; bf16 N=4 K=10240 ldy=4 T=8192 solutio
+PASS default: ready=True, table line present=False
+HLHEALTH_VERDICT ALL PASS

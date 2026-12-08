@@ -1,0 +1,22 @@
+== smoke, arms u1 (unset) u2 (unset, control) K (KV_INT8) T (ROUTE_TRACE -> /home/dan/clone-of-d/pancake-box/leads-test/results/inkx1-quality-trace.txt); lengths [3000 32768]; 64 greedy tokens
+SMX_CONTROL L=3000 u2-vs-u1 tokens=same
+SMX arm=K L=3000 common_prefix=1_of_64 tokens=DIFF ref=u1
+SMX_CONTROL L=32768 u2-vs-u1 tokens=same
+SMX arm=K L=32768 common_prefix=36_of_64 tokens=DIFF ref=u1
+SMX_CONTROL L=3000 u2-vs-u1 tokens=same
+SMX arm=T L=3000 common_prefix=64_of_64 tokens=same ref=u1
+SMX_CONTROL L=32768 u2-vs-u1 tokens=same
+SMX arm=T L=32768 common_prefix=64_of_64 tokens=same ref=u1
+route trace of the smoke arm T: 157225 bytes, header: # ink-route-trace v1 n_visits=48 top_k=8 n_experts=128 visit_layer=0,1,2,3,4,5,6,7,8,9,10,11,12,13,1
+== token-forcing KL at L=32768 (ref /home/dan/clone-of-d/pancake-box/leads-test/results/ink/inkcmb/klgate/ref-L32768.bin from stock-inkling.bin); arms stock2 (control) K
+KLX arm=stock2 L=32768 meanKLD=0.000000 top1=100.00% dNLL=+0.00000 floorKLD=0.000000 class=CONTROL proofs=yes
+KLX arm=K L=32768 meanKLD=0.005155 top1=97.66% dNLL=-0.01256 floorKLD=0.000000 class=FAIL proofs=yes
+compare (MEASURED earlier, inkcmbkl, same ids/ref): bundle gfx11fast 2.35e-3 / 96.88% / -0.0114; gqa 4.44e-4 / 97.66% / +0.0045; dec16 3.93e-4 / 99.22% / +0.0012 (KV_INT8 / VERIFY_ECAP: no earlier KL)
+STRATA_INK_KV_INT8 NEGATIVE L4096:prefill=-1.10%(S 1523.5->1506.8,n=2)/decode=-2.47%(S 60.65->59.15) L32768:prefill=-1.86%(S 1218.8->1196.2,n=2)/decode=-3.25%(S 46.20->44.70) worst=-3.25% best_prefill=-1.10% best_decode=-2.47% floor_prefill=0.50% floor_decode=1.00% quality=KL@32768=0.005155/top1=97.66%/dNLL=-0.01256/class=FAIL,smoke@3000=1/64,smoke@32768=36/64
+STRATA_INK_SYNC_H2D FLAT L4096:prefill=-0.09%(S 1523.5->1522.1,n=2)/decode=-0.16%(S 60.65->60.55) L32768:prefill=-0.07%(S 1218.8->1218.1,n=2)/decode=-0.43%(S 46.20->46.00) worst=-0.43% best_prefill=-0.07% best_decode=-0.16% floor_prefill=0.50% floor_decode=1.00%
+STRATA_INK_ROUTE_TRACE TOOL-OK L4096:prefill=+0.05%(S 1523.5->1524.2,n=2)/decode=-1.07%(S 60.65->60.00) L32768:prefill=-0.02%(S 1218.8->1218.6,n=2)/decode=-1.08%(S 46.20->45.70) worst=-1.08% best_prefill=+0.05% best_decode=-1.07% floor_prefill=0.50% floor_decode=1.00% trace_lines=132 R_rows=128 bytes=158682 header=ok text_vs_stock=same analyser=tools/pancake/ink_route_trace.py(not run here)
+STRATA_INK_VERIFY_ECAP FLAT edit:decode=-3.50%(ctl 76.8, ctl_spread 16.0%, arm 74.7/73.5)/prefill=+0.20% 4096:decode=+0.07%(ctl 73.8, ctl_spread 5.8%, arm 75.9/71.9)/prefill=+0.26% 32768:decode=+0.06%(ctl 52.7, ctl_spread 8.4%, arm 50.7/54.8)/prefill=-0.27% worst=-3.50% best_decode=+0.07% best_prefill=+0.26% floor_decode=16.0% floor_prefill=1.13% text_vs_stock=E:same(307),S4:same(425) text_null(stocklate_vs_stock)=E:same(307),S4:same(425) note=a-case-is-below--3%-but-inside-the-control-noise quality=text_only(KL/smoke are inert with --draft off: the cap acts in drafted verify windows only; value 2 = the arm measured earlier)
+STRATA_INK_DF2_KV_COST FLAT edit:decode=+4.62%(ctl 76.8, ctl_spread 16.0%, arm 74.5/86.1)/prefill=+0.38% 4096:decode=-0.58%(ctl 73.8, ctl_spread 5.8%, arm 76.3/70.5)/prefill=+0.31% 32768:decode=+2.05%(ctl 52.7, ctl_spread 8.4%, arm 53.2/54.4)/prefill=-0.34% worst=-0.58% best_decode=+4.62% best_prefill=+0.38% floor_decode=16.0% floor_prefill=1.13% text_vs_stock=E:same(307),S4:same(425) text_null(stocklate_vs_stock)=E:same(307),S4:same(425)
+STRATA_INK_LOOKUP PASS edit:decode=+17.25%(ctl 76.8, ctl_spread 16.0%, arm 92.6/87.4)/prefill=+0.46% 4096:decode=-0.93%(ctl 73.8, ctl_spread 5.8%, arm 76.1/70.2)/prefill=-1.39% 32768:decode=-3.08%(ctl 52.7, ctl_spread 8.4%, arm 48.8/53.4)/prefill=-0.37% worst=-3.08% best_decode=+17.25% best_prefill=+0.46% floor_decode=16.0% floor_prefill=1.13% text_vs_stock=E:same(307),S4:same(425) text_null(stocklate_vs_stock)=E:same(307),S4:same(425) lookup_counter=[[ink-lookup] steps 634, paused 16, lookup windows 75 (11.8% of steps), draft tokens 442, accepted 260 (58.8%), windows with no accepted draft 13]
+
+report: /home/dan/clone-of-d/pancake-box/leads-test/results/nbinkx-quality-report.txt; verdicts: /home/dan/clone-of-d/pancake-box/leads-test/results/inkx1-verdicts.txt

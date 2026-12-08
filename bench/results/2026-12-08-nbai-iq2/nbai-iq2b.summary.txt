@@ -1,0 +1,22 @@
+== per arm and case (kept starts; long* = prompt tok/s, short = decode tok/s)
+  short    base    n=3 mean     96.67 spread  3.80%  values 97.0, 98.3, 94.7
+  short    gdn     n=3 mean     94.63 spread  0.11%  values 94.6, 94.7, 94.6
+  long32k  base    n=3 mean   2120.97 spread  1.89%  values 2095.5, 2132.2, 2135.2
+  long32k  gdn     n=3 mean   2236.23 spread  0.08%  values 2235.5, 2235.9, 2237.3
+  long64k  base    n=3 mean   2712.23 spread  0.31%  values 2715.0, 2715.1, 2706.6
+  long64k  gdn     n=3 mean   2889.20 spread  0.33%  values 2892.5, 2883.0, 2892.1
+== gdn vs base
+  short      -2.10%   (ref spread 3.80% = the null)
+  long32k    +5.43%   (ref spread 1.89% = the null)
+  long64k    +6.52%   (ref spread 0.31% = the null)
+MMQ_SCREEN_VERDICT SCREEN PROMOTE (best case +6.52%, worst -2.10%); owner +2% prefill bar: MET (best long prefill +6.52%)  -> the owner may decide a confirm + KL card (NOT installed)
+== census (dispatch reports; counters / counts whose key or name contains 'mmq': served-path n summed)
+  base-r0-a0.dispatch.json: no mmq counter
+  base-r0-a1.dispatch.json: no mmq counter
+  base-r0-a2.dispatch.json: no mmq counter
+  base-r1-a0.dispatch.json: no mmq counter
+  base-r2-a0.dispatch.json: no mmq counter
+  gdn-r0-a0.dispatch.json: no mmq counter
+  gdn-r0-a1.dispatch.json: no mmq counter
+  gdn-r1-a0.dispatch.json: no mmq counter
+  gdn-r2-a0.dispatch.json: no mmq counter
