@@ -171,7 +171,7 @@ class Apply(unittest.TestCase):
     def test_the_default_is_pancake_exact_and_the_flag_choices(self):
         self.assertEqual(PP.DEFAULT, "pancake-exact")
         self.assertEqual(PP.STOCK, "stock")
-        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-inkling-longctx"))   # the iq3 one and the Inkling profile: explicit opt-in, never the default
+        self.assertEqual(PP.PROFILES, ("stock", "pancake-exact", "pancake", "pancake-iq3", "pancake-inkling-longctx", "pancake-q20", "pancake-q20-max"))   # the iq3, Inkling and Q2_0 profiles: explicit opt-in, never the default
 
 
 class Setup(Base):
@@ -280,7 +280,7 @@ class Setup(Base):
         with mock.patch.object(sys, "argv", ["setup.py", "--help"]), redirect_stdout(buf), self.assertRaises(SystemExit):
             setup.main()
         text = re.sub(r"\s+", " ", buf.getvalue())
-        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-inkling-longctx}", text)
+        self.assertIn("--profile {stock,pancake-exact,pancake,pancake-iq3,pancake-inkling-longctx,pancake-q20,pancake-q20-max}", text)
         self.assertIn("pancake-iq3 is EXPERIMENTAL", text)
         self.assertIn("pancake-inkling-longctx is opt-in only (never the default)", text)
         self.assertIn("NOT bit-exact", text)

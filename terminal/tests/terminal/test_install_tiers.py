@@ -385,15 +385,43 @@ def test_iq3_s_never_offers_ecap():
     assert "stock speed n/m" not in card and "OUR resident stack" in card
 
 
-def test_q2_0_skips_the_unwritten_profile():
+def test_q2_0_tiers_name_the_written_profiles():
     r = res("flashnext-q20", "exact")
-    assert r.cfg_keys == {"hipblaslt_table": "on"} and r.gains_pct == {} and r.profile is None
-    for t in ("balanced", "max"):
-        r = res("flashnext-q20", t, profiles_available=["pancake-exact"])
-        assert r.profile is None and r.env == {} and any("pending owner O3" in s for s in r.skipped)
-        assert D["engines"]["flashnext-q20"]["tiers"][t]["pending_members"]["STRATA_VERIFY_ECAP"] == {"balanced": "1", "max": "0"}[t]
-    assert res("flashnext-q20", "max", profiles_available=["pancake-q20"]).profile == "pancake-q20"
+    assert r.cfg_keys == {"hipblaslt_table": "on"} and r.gains_pct == {} and r.profile is None and r.lossy == []
+    want = {"balanced": ("pancake-q20", {"STRATA_VERIFY_ECAP": "1"}),
+            "max": ("pancake-q20-max", {"STRATA_VERIFY_ECAP": "0", "STRATA_VERIFY_ECAP_MIN_ROWS": "5"})}
+    for t, (prof, members) in want.items():
+        r = res("flashnext-q20", t)                       # default profile list = the real table: the profile exists now, nothing is skipped
+        assert r.profile == prof and r.skipped == [] and r.env == {} and r.lossy == ["STRATA_VERIFY_ECAP"]
+        assert "pending" not in json.dumps(D["engines"]["flashnext-q20"]["tiers"][t]).lower().replace("pending-data", "")
+        assert D["engines"]["flashnext-q20"]["tiers"][t]["profile_members"] == members
+        assert "LOSSY" in r.lossy_notice() and "STRATA_VERIFY_ECAP" in r.startup_line()
+    assert "NOT written" not in " ".join(D["engines"]["flashnext-q20"]["notes"])
     assert res("flashnext-q20", "max").reference["tok_s"] == {"short": 127.2, "edit": 150.6, "dec64k": 90.5}
+
+
+def test_a_pending_profile_is_still_skipped_with_its_note():
+    r = res("flashnext-q20", "max", profiles_available=["pancake-exact"])       # a tree without the profile: skipped, no member applied
+    assert r.profile is None and r.env == {} and any("profile pancake-q20-max skipped" in s for s in r.skipped)
+    bad = copy.deepcopy(D)
+    t = bad["engines"]["flashnext-q20"]["tiers"]["balanced"]
+    t["profile"], t["profile_pending_note"] = "pancake-future", "profile pending owner Ox"
+    r = T.resolve(bad, "balanced", NAMES["flashnext-q20"], "gfx1100", "hip")
+    assert r.profile is None and any("pending owner Ox" in s for s in r.skipped)
+
+
+def test_an_explicit_ecap_wins_over_the_q2_0_tier():
+    r = res("flashnext-q20", "max", explicit_env={"STRATA_VERIFY_ECAP"})
+    assert r.profile == "pancake-q20-max" and r.lossy == []                      # setup passes explicit_env to the profile, which then writes nothing
+
+
+def test_q2_0_profile_only_on_the_measured_hardware():
+    for kw in (dict(arch="gfx1030"), dict(arch="gfx1101"), dict(backend="cuda"), dict(multi=True)):
+        r = res("flashnext-q20", "max", **kw)
+        assert r.profile is None and r.env == {} and not r.applies
+    for eng in ("flashnext-iq2xs", "flashnext-iq3s"):
+        for t in T.TIERS:
+            assert not (res(eng, t).profile or "").startswith("pancake-q20")
 
 
 def test_cfg_keys_are_written_and_taken_out_again():
