@@ -1,0 +1,9 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       20  50.0% [29.9,  70.1]       n/a           2.2s      5.9s
+                       time-AUC 0.312 (horizon 7 s; success within 25% / 50% / 75% / 100% of it: 5.0% / 40.0% / 50.0% / 50.0%)
+                       by kind: code_edit 50% (n=20)
+stack                     20  55.0% [34.2,  74.2]       n/a           1.7s      4.1s  success  +5.0 pts [ +0.0, +15.0] PASS  => PASS
+                       time-AUC 0.382 (horizon 7 s; success within 25% / 50% / 75% / 100% of it: 30.0% / 50.0% / 55.0% / 55.0%)  vs base +0.070 [+0.016, +0.152]
+                       by kind: code_edit 55% (n=20)
+                         hist-strata-control-vision-reader-default-mode arm 100%  base   0%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

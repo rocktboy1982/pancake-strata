@@ -1,0 +1,95 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbai-q4-txt.spec/ai-q4-preset.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 1,
+ "note": "AI3 nbai-q4-txt: TEXT PARITY of the Qwen4 all-in sets against the stock build: base / exact / allin / baseb (= base again = the NULL), one fixed greedy request set (long16k + 24 repo-history prompts, 128 new tokens) per engine start.",
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {},
+   "args": {}
+  },
+  "exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "baseb": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {},
+   "args": {}
+  }
+ },
+ "proof": {
+  "base": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve.* --prefill 4096 ",
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "baseb": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve.* --prefill 4096 ",
+   "strata serve: prompt [0-9]+ tokens"
+  ],
+  "exact": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 8192 ",
+   "strata serve: prompt [0-9]+ tokens",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "base": [
+   "hipBLASLt tuning enabled",
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve.* --prefill 8192 "
+  ],
+  "baseb": [
+   "hipBLASLt tuning enabled",
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve.* --prefill 8192 "
+  ],
+  "exact": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 4096 "
+  ]
+ },
+ "cmp": {
+  "model": "q4",
+  "model_label": "Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine) exact stack (LEAN)",
+  "ref_arm": "base",
+  "null_arm": "baseb",
+  "order": [
+   "exact",
+   "base",
+   "baseb"
+  ],
+  "n_prompts": 24,
+  "longs": {
+   "long16k": 16000
+  },
+  "floors": {},
+  "kl_arms": {},
+  "known_refs": {},
+  "null_evidence": "baseb",
+  "rates": {
+   "base": {
+    "load_s": 150,
+    "short_pps": 600,
+    "long_pps": 1370,
+    "dps": 105
+   },
+   "exact": {
+    "load_s": 150,
+    "short_pps": 800,
+    "long_pps": 1800,
+    "dps": 105
+   },
+   "baseb": {
+    "load_s": 150,
+    "short_pps": 600,
+    "long_pps": 1370,
+    "dps": 105
+   }
+  }
+ }
+}

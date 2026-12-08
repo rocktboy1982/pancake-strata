@@ -1,0 +1,82 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbmmq-q4b.spec/mq4b-preset.json",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "long3k",
+  "long64k"
+ ],
+ "note": "AI0R nbmmq-q4b (box-queue agent 2026-12-08): nbmmq-q4 was INERT (dense MMQ never reached: the padded-GEMM branch of Gemm::native, STRATA_PF_PAD=1 default on gfx11, runs first). Arms exactq (exact stack) / nopad (exactq + STRATA_PF_PAD=0, the control) / dense (nopad + STRATA_DENSE_MMQ=1), same build-q4l-mmq-102 binary, all with the tuned Qwen4 table + --prefill 8192. Confirm tier, reps 2 = 2 starts per arm (round 1 exactq nopad dense, round 2 reversed). Rule: harness screen rule (> 0% and no case below -3%) + the owner +2% prefill bar, dense vs nopad (the MMQ effect) and dense vs exactq (the net).",
+ "proof": {
+  "exactq": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "nopad": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "dense": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)",
+   "prefill gemm: STRATA_DENSE_MMQ is LOSSY"
+  ]
+ },
+ "forbid": {
+  "exactq": [
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)",
+   "prefill gemm: STRATA_DENSE_MMQ is LOSSY"
+  ],
+  "nopad": [
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)",
+   "prefill gemm: STRATA_DENSE_MMQ is LOSSY"
+  ],
+  "dense": []
+ },
+ "stop": [
+  "a start whose engine log lacks its proof lines is INERT: no verdict for that arm",
+  "a forbidden line in an engine log = CONTAMINATED: VOID",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "more than two slow-regime redos in a row: stop and read the box",
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING: report counts"
+ ],
+ "arms": {
+  "exactq": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_DISPATCH_REPORT": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbmmq-q4b.census/exactq.dispatch.json"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "nopad": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_DISPATCH_REPORT": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbmmq-q4b.census/nopad.dispatch.json",
+    "STRATA_PF_PAD": "0"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "dense": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_DISPATCH_REPORT": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbmmq-q4b.census/dense.dispatch.json",
+    "STRATA_PF_PAD": "0",
+    "STRATA_DENSE_MMQ": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  }
+ }
+}

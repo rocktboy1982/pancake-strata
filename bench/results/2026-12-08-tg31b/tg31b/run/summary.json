@@ -1,0 +1,185 @@
+{
+ "arms": {
+  "ref": {
+   "stats": {
+    "n": 600,
+    "ok": 410,
+    "rate": 0.6833333333333333,
+    "lo": 0.6450453939726326,
+    "hi": 0.7192885638070237,
+    "kinds": {
+     "code_edit": {
+      "n": 600,
+      "rate": 0.6833333333333333
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.294,
+    "s_per_success": 3.9777243902439023,
+    "tokens_per_run": 227.73666666666668,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5324930298065591,
+    "within": {
+     "0.25": 0.495,
+     "0.5": 0.6716666666666666,
+     "0.75": 0.6833333333333333,
+     "1": 0.6833333333333333
+    }
+   }
+  },
+  "stack": {
+   "stats": {
+    "n": 300,
+    "ok": 204,
+    "rate": 0.68,
+    "lo": 0.6252228520235207,
+    "hi": 0.7302255131772947,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.68
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.7999999999999998,
+    "s_per_success": 3.150176470588235,
+    "tokens_per_run": 226.20666666666668,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5597614325543963,
+    "within": {
+     "0.25": 0.6,
+     "0.5": 0.6766666666666666,
+     "0.75": 0.68,
+     "1": 0.68
+    }
+   },
+   "success_diff": {
+    "diff": -0.0033333333333333344,
+    "lo": -0.03333333333333333,
+    "hi": 0.025,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.0272684027478371,
+    "lo": 0.0031223592308355654,
+    "hi": 0.05047397315397661
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "impl-serve-responses-text-format",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-control-hipblaslt-tuning-present-archs",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "hist-strata-control-vision-reader-default-mode",
+     "arm": 0.3333333333333333,
+     "base": 0.8333333333333334
+    },
+    {
+     "task": "impl-launch-params-check-name",
+     "arm": 1.0,
+     "base": 0.5
+    },
+    {
+     "task": "impl-image-qimage-cmake-defs",
+     "arm": 0.6666666666666666,
+     "base": 0.16666666666666666
+    },
+    {
+     "task": "bug-tools-calibrate-pick-1",
+     "arm": 1.0,
+     "base": 0.5
+    }
+   ]
+  },
+  "stackgdn": {
+   "stats": {
+    "n": 300,
+    "ok": 202,
+    "rate": 0.6733333333333333,
+    "lo": 0.6183611701576165,
+    "hi": 0.7239224407765018,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6733333333333333
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.782,
+    "s_per_success": 3.139549504950495,
+    "tokens_per_run": 223.09,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5563858469144319,
+    "within": {
+     "0.25": 0.6066666666666667,
+     "0.5": 0.67,
+     "0.75": 0.6733333333333333,
+     "1": 0.6733333333333333
+    }
+   },
+   "success_diff": {
+    "diff": -0.01,
+    "lo": -0.035,
+    "hi": 0.014999999999999996,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.02389281710787274,
+    "lo": 0.0022363542295421373,
+    "hi": 0.04424678796240407
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "impl-strata-control-hipblaslt-tuning-present-archs",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "hist-strata-control-engine-component-arch-covers",
+     "arm": 0.3333333333333333,
+     "base": 0.8333333333333334
+    },
+    {
+     "task": "bug-tools-iq-pack-needs-bf16-2",
+     "arm": 0.0,
+     "base": 0.5
+    },
+    {
+     "task": "hist-strata-control-tune-apply-args-to-argv",
+     "arm": 1.0,
+     "base": 0.5
+    }
+   ]
+  }
+ },
+ "margin": 0.05,
+ "validity_margin": 0.03,
+ "resample_tasks": true,
+ "resample_reps": false,
+ "warnings": [],
+ "auc_horizon_s": 11.6,
+ "base_noise": {
+  "diff": 5.551115123125783e-19,
+  "lo": -0.04,
+  "hi": 0.04
+ }
+}

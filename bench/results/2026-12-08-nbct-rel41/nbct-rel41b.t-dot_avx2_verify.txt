@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 430: dot_avx2_verify
+1/1 Test #430: dot_avx2_verify ..................   Passed    7.83 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   7.84 sec
