@@ -1,0 +1,69 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbp28q4b.spec/p28-preset.json",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "long64k"
+ ],
+ "note": "P28 nbp28q4b (box-queue agent 2026-12-08): is upstream v0.2.28 (port-v0228) faster than our final head on our Qwen4 card, and does our recipe still add on top? ours / theirs (same recipe) / theirs_stock (plain), names [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2].",
+ "proof": {
+  "ours": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ],
+  "theirs": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-p28q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ],
+  "theirs_stock": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-p28q4-102/strata --serve"
+  ]
+ },
+ "forbid": {
+  "ours": [],
+  "theirs": [],
+  "theirs_stock": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-p28q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING",
+  "an arm whose proof line is absent is INERT",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "arms": {
+  "ours": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "theirs": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p28q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "theirs_stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p28q4-102/strata",
+   "env": {},
+   "args": {}
+  }
+ }
+}

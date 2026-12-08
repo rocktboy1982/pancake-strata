@@ -1,0 +1,17 @@
+360fc85a457 [Docs] nbtg-q4n (T-2364): Qwen4 task gate on the shipped Balanced and Max env sets PASS; all three Qwen4 tiers measured
+[ai_mk q4l 07:16:32] synced: /home/dan/clone-of-d/pancake-box/leads-test/ip31wt at 360fc85a457c4087237d2e3773b54445e6b8b841 (10287 tracked files)
+[ai_mk q4l 07:16:32] configure start 07:16:32 hip_DIR=/opt/rocm/core-10.2/lib/cmake/hip hipblaslt_DIR=/opt/rocm/core-10.2/lib/cmake/hipblaslt (no fp8 option: AUTO) mmq=[off]
+[ai_mk q4l 07:16:33] compile-definition census in the build graph: STRATA_KV_FP8= lines=0 (need 0)  STRATA_KV_FP8_OFF lines=298 (need >= 1)
+[ai_mk q4l 07:16:33] build start 07:16:33
+[ai_mk q4l 07:16:33] build rc=0 duration 0 s
+[ai_mk q4l 07:16:33] binary string 'kv fp8 route off in this build': 1 match line(s) (need >= 1)
+ldd OK libamdhip64 -> /opt/rocm/core-10.2/lib/libamdhip64.so.7.17.26434-0000000
+ldd OK libhipblaslt -> /opt/rocm/core-10.2/lib/libhipblaslt.so.1.5
+ldd OK libhipblas -> /opt/rocm/core-10.2/lib/libhipblas.so.3.8
+ldd OK libhsa-runtime64 -> /opt/rocm/core-10.2/lib/libhsa-runtime64.so.1.21.0
+ldd OK librocblas -> /opt/rocm/core-10.2/lib/librocblas.so.5.8
+ldd OK libamd_comgr -> /opt/rocm/core-10.2/lib/libamd_comgr.so.3.5.0
+689b52efdb3be570ebcddead42429d970c6471b02bd933040c566033f528c30c  /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata
+-rwxrwxr-x+ 1 dan dan 42967664 2026-12-08_01:20:38 /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata
+[ai_mk q4l 07:16:33] free disk after the build: 56 GiB (floor 25)
+AIMK_DONE kind=q4l rc=0

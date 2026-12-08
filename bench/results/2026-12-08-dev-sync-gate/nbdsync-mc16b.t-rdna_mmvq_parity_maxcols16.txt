@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102
+    Start 257: rdna_mmvq_parity_maxcols16
+1/1 Test #257: rdna_mmvq_parity_maxcols16 .......   Passed    0.83 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.84 sec
