@@ -22,7 +22,11 @@
    "default": "exact (no block written on an unmeasured GPU)",
    "evidence": [
     "T-2302",
-    "T-2326"
+    "T-2326",
+    "T-2334",
+    "T-2336",
+    "T-2348",
+    "T-2351"
    ],
    "verdict": "PASS",
    "in_main": "yes",
@@ -42,7 +46,11 @@
    "default": "off unless the tier is chosen; file skipped when absent",
    "evidence": [
     "T-2288",
-    "T-2315"
+    "T-2315",
+    "T-2332",
+    "T-2334",
+    "T-2339",
+    "T-2340"
    ],
    "verdict": "PASS",
    "in_main": "yes (file copied from the box before the push)",
@@ -62,7 +70,11 @@
    "default": "DEFAULT CHANGE: AUTO = not compiled on gfx11 q4_lite",
    "evidence": [
     "T-2305",
-    "T-2316"
+    "T-2316",
+    "T-2332",
+    "T-2334",
+    "T-2339",
+    "T-2340"
    ],
    "verdict": "PASS",
    "in_main": "yes",
@@ -81,7 +93,10 @@
    "cls": "exact",
    "default": "tier exact only",
    "evidence": [
-    "T-2306"
+    "T-2306",
+    "T-2334",
+    "T-2339",
+    "T-2340"
    ],
    "verdict": "PASS",
    "in_main": "yes (tier member)",
@@ -100,7 +115,10 @@
    "cls": "class A / LOSSY-SMALL per register",
    "default": "as the rc",
    "evidence": [
-    "T-2310"
+    "T-2310",
+    "T-2334",
+    "T-2341",
+    "T-2342"
    ],
    "verdict": "PASS",
    "in_main": "yes (already in the rc)",
@@ -119,7 +137,9 @@
    "cls": "exact",
    "default": "off",
    "evidence": [
-    "T-2314"
+    "T-2314",
+    "T-2334",
+    "T-2337"
    ],
    "verdict": "PASS",
    "in_main": "yes (already in the rc)",
@@ -141,7 +161,10 @@
    "default": "off",
    "evidence": [
     "T-2268",
-    "T-2321"
+    "T-2321",
+    "T-2334",
+    "T-2337",
+    "T-2338"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (already in the rc)",
@@ -163,7 +186,11 @@
    "evidence": [
     "T-2312",
     "T-2313",
-    "T-2321"
+    "T-2321",
+    "T-2334",
+    "T-2337",
+    "T-2338",
+    "T-2331"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes",
@@ -183,7 +210,10 @@
    "default": "off",
    "evidence": [
     "T-2290",
-    "T-2307"
+    "T-2307",
+    "T-2334",
+    "T-2337",
+    "T-2338"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes",
@@ -204,7 +234,11 @@
    "default": "off (gdnchunk per the rc preset)",
    "evidence": [
     "T-2306",
-    "T-2317"
+    "T-2317",
+    "T-2332",
+    "T-2334",
+    "T-2339",
+    "T-2340"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (already in the rc)",
@@ -229,7 +263,11 @@
    "default": "off",
    "evidence": [
     "T-2118",
-    "T-2318"
+    "T-2318",
+    "T-2334",
+    "T-2343",
+    "T-2344",
+    "T-2345"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes",
@@ -252,7 +290,10 @@
    "evidence": [
     "T-2278",
     "T-2245",
-    "T-2117"
+    "T-2117",
+    "T-2334",
+    "T-2343",
+    "T-2345"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (already in the rc)",
@@ -272,7 +313,11 @@
    "default": "off",
    "evidence": [
     "T-2276",
-    "T-2311"
+    "T-2311",
+    "T-2334",
+    "T-2343",
+    "T-2344",
+    "T-2345"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (already in the rc)",
@@ -294,11 +339,13 @@
    "default": "off",
    "evidence": [
     "T-2304",
-    "T-2166"
+    "T-2166",
+    "T-2334",
+    "T-2336"
    ],
    "verdict": "FLAT-KEPT-AS-OPTIN",
    "in_main": "yes (default-off, labelled screened: borderline)",
-   "reason": "q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304); kept because the FAST sub-switch code is built on top of it (not separable)",
+   "reason": "q8qkv +5.9% decode at 32K only, q8trunk +7.3% inside the noise, prefill flat (T-2304): borderline, kept as a screened FLAT default-off opt-in. CORRECTED 2026-12-08 (T-2351): the older text 'kept because the FAST sub-switch code is built on top of it' was FALSE: the FAST sub-switches do not depend on the Q8 code (excision commit ex-q8 41ef0755b applies and the FAST combination tests pass); the Q8 trunk is kept only as a screened FLAT opt-in",
    "source": "a194cf331",
    "revert_commits": [],
    "existing_rc": false,
@@ -313,11 +360,13 @@
    "cls": "LOSSY",
    "default": "off",
    "evidence": [
-    "T-2119"
+    "T-2119",
+    "T-2335",
+    "T-2336"
    ],
    "verdict": "NEGATIVE",
    "in_main": "no (excised after the box screen)",
-   "reason": "earlier HTTP run on the old build measured a loss (T-2119 int8 arm: -3% .. -4% at 64K / 118K): expected NEGATIVE",
+   "reason": "box screen NEGATIVE (T-2335): prefill -1.10% / -1.86%, decode -2.47% / -3.25% at 4K / 32K, KL 0.005155, top-1 97.66%, class FAIL: excised (commit a02a14b0a); the earlier HTTP run (T-2119: -3% .. -4% at 64K / 118K) agrees",
    "source": "05d86247a (entangled: not an independent commit)",
    "revert_commits": [],
    "existing_rc": false,
@@ -332,11 +381,14 @@
    "cls": "LOSSY",
    "default": "off",
    "evidence": [
-    "T-2119"
+    "T-2119",
+    "T-2334",
+    "T-2335",
+    "T-2336"
    ],
    "verdict": "FLAT-KEPT-AS-OPTIN",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
-   "reason": "T-2119 ecap2 arm: no gain: expected NEGATIVE / FLAT",
+   "in_main": "yes (default-off, screened FLAT)",
+   "reason": "box screen FLAT (T-2335): edit decode -3.50% inside the 16.0% control spread, 4096 / 32768 +0.07% / +0.06%, text identical to stock; kept as a default-off opt-in",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
@@ -351,11 +403,14 @@
    "cls": "exact (window cost model)",
    "default": "off",
    "evidence": [
-    "T-2119"
+    "T-2119",
+    "T-2334",
+    "T-2335",
+    "T-2336"
    ],
    "verdict": "FLAT-KEPT-AS-OPTIN",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
-   "reason": "T-2119 kvcost arm: -6% / -11% at 64K / 118K: expected NEGATIVE",
+   "in_main": "yes (default-off, screened FLAT)",
+   "reason": "box screen FLAT (T-2335): edit +4.62% (spread 16%), 4096 -0.58%, 32768 +2.05%, text identical; the earlier -6% / -11% at 64K / 118K (T-2119) is not reproduced; kept as a default-off opt-in",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
@@ -370,11 +425,14 @@
    "cls": "exact (correctness hedge)",
    "default": "off",
    "evidence": [
-    "T-2118"
+    "T-2118",
+    "T-2334",
+    "T-2335",
+    "T-2336"
    ],
    "verdict": "FLAT-KEPT-AS-OPTIN",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
-   "reason": "T-2118 had the arm; no gain recorded in the ledger row",
+   "in_main": "yes (default-off, screened FLAT)",
+   "reason": "box screen FLAT (T-2335): decode -0.16% / -0.43%, prefill -0.09% / -0.07% at 4K / 32K (inert-neutral); kept as a default-off opt-in",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
@@ -389,11 +447,14 @@
    "cls": "exact (instrument)",
    "default": "off",
    "evidence": [
-    "T-2117"
+    "T-2117",
+    "T-2334",
+    "T-2335",
+    "T-2336"
    ],
    "verdict": "FLAT-KEPT-AS-OPTIN",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
-   "reason": "T-2117 trace arm about -1% (instrument cost); not a speed switch",
+   "in_main": "yes (default-off, screened TOOL-OK)",
+   "reason": "box screen TOOL-OK (T-2335): decode -1.07% / -1.08% (instrument cost), prefill +0.05% / -0.02%, trace 132 lines, text identical; a tool, not a speed switch; kept as a default-off opt-in",
    "source": "05d86247a (entangled)",
    "revert_commits": [],
    "existing_rc": false,
@@ -409,11 +470,14 @@
    "cls": "E1 (speculative, verified)",
    "default": "off",
    "evidence": [
-    "T-2228"
+    "T-2228",
+    "T-2334",
+    "T-2335",
+    "T-2336"
    ],
    "verdict": "PASS-OPTIN",
-   "in_main": "yes, SCREEN PENDING (box tonight)",
-   "reason": "coded and host-tested (T-2228); no box screen yet",
+   "in_main": "yes (default-off, screen PASS; confirm pending)",
+   "reason": "box screen PASS by the screen's noise-aware rule (T-2335): edit decode +17.25% (only just above the 16.0% control spread), 4096 / 32768 decode -0.93% / -3.08%, text identical; one noisy point: a confirm is the next step before any default; kept as a default-off opt-in",
    "source": "2209a8498",
    "revert_commits": [
     "2209a8498"
@@ -439,7 +503,8 @@
     "T-223",
     "T-269",
     "T-270",
-    "T-271"
+    "T-271",
+    "T-2334"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (already in the rc)",
@@ -460,7 +525,8 @@
    "default": "as the rc (off, or in the rc presets as before)",
    "evidence": [
     "T-2269",
-    "T-1713"
+    "T-1713",
+    "T-2334"
    ],
    "verdict": "PASS-OPTIN",
    "in_main": "yes (already in the rc)",
@@ -479,7 +545,8 @@
    "cls": "exact",
    "default": "-",
    "evidence": [
-    "T-2319"
+    "T-2319",
+    "T-2351"
    ],
    "verdict": "NEGATIVE",
    "in_main": "no",
@@ -503,6 +570,27 @@
    "verdict": "NEGATIVE",
    "in_main": "no",
    "reason": "measured negatives / flat: not carried, not in any tier",
+   "source": "",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "x-q4mmq",
+   "item": "Qwen4 dense MMQ (STRATA_DENSE_MMQ on the q4_lite engine)",
+   "switches": [
+    "(STRATA_DENSE_MMQ=1 on Qwen4: not a tier member; the Qwen3.6 Max tier member is a separate item)"
+   ],
+   "cls": "-",
+   "default": "-",
+   "evidence": [
+    "T-2323",
+    "T-2331",
+    "T-2351"
+   ],
+   "verdict": "NEGATIVE",
+   "in_main": "no",
+   "reason": "measured NEGATIVE with the PF_PAD=0 control (nbmmq-q4b, T-2331): prefill -4.55% at 3K and -9.27% at 64K against the exact tier, decode unchanged; Qwen4 gets no dense MMQ in any tier",
    "source": "",
    "revert_commits": [],
    "existing_rc": false,
@@ -554,21 +642,24 @@
   },
   {
    "id": "x-l11",
-   "item": "L11 additions beyond the rc",
+   "item": "L11 (the rc's STRATA_HIP_RAW_BUFFER_WEIGHTS=2 in the three shipped presets; NO new L11 code or preset beyond the rc)",
    "switches": [
     "(rc keeps L11 in 3 presets by the earlier owner order)"
    ],
    "cls": "-",
    "default": "-",
    "evidence": [
-    "T-2308"
+    "T-2308",
+    "T-2253",
+    "T-2348",
+    "T-2351"
    ],
-   "verdict": "NEGATIVE",
-   "in_main": "no (nothing added)",
-   "reason": "+1.6% +-5.6% end to end: NOT CONFIRMED; no new L11 code or preset",
+   "verdict": "FLAT-KEPT-AS-OPTIN",
+   "in_main": "yes (the rc's L11 stays; nothing is added)",
+   "reason": "+1.6% +-5.6% end to end (T-2253): within the noise; kept by owner decision 2026-12-08 (T-2348)",
    "source": "",
    "revert_commits": [],
-   "existing_rc": false,
+   "existing_rc": true,
    "screen_verdict": null
   },
   {
