@@ -157,15 +157,16 @@ var ENGINES = {
     "metrics": {},
     "together": false,
     "members": [
-     "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same answers as the default",
+     "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text identity OPEN (7 of 25 replies differ from the old stock build, T-2340)",
      "KV fp8 build removal (STRATA_KV_FP8_BUILD AUTO = off on gfx11): already the dev code default on gfx1100/1101/1102 q4_lite; no switch to write (T-2298)",
      "tuned hipBLASLt table (B13): long3k prefill +31.5%, long10k +30.6%, decode +0.0% (n=3); text-equivalent within the null (T-2288)",
-     "--prefill 8192 (pf8192): exact text, +39% 64K prefill (q4 pf8192 stage)"
+     "--prefill 8192 (pf8192): exact text, +39% 64K prefill (q4 pf8192 stage)",
+     "exact stack as one arm (nofp8 build + table + --prefill 8192): decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); replies differ from the old stock build in 7 of 25 requests (null 0 of 25): OPEN, per-member check nbq4x queued (T-2339, T-2340)"
     ],
     "quality": "Same answers as stock Strata (within the run-to-run noise).",
     "kl": null,
     "status": "provisional",
-    "statusNote": "NOT measured yet as one arm (card pending); stack not measured as one arm (card pending): members' own gains are in the evidence"
+    "statusNote": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change). TEXT identity is OPEN: 7 of 25 replies differ from the old stock build against a null of 0 of 25 (nbai-q4-txt, T-2340; the comparison mixes the build change and the members); the per-member check nbq4x is queued; the Exact members stay as they are until it reports; stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text identity per member OPEN (nbq4x)"
    },
    "balanced": {
     "metrics": {
@@ -176,12 +177,13 @@ var ENGINES = {
     "together": true,
     "members": [
      "exact + STRATA_PF_HCDOWN=1",
-     "STRATA_PF_HCDOWN=1: +11.7% / +14.7% prefill; text differs 6 of 25 (null 2 of 25) (pending tg31b)",
-     "full stack with hcdown (measured as an arm): +22.4% decode, +32.2% 3K prefill, +83.6% 64K prefill (stack arm)"
+     "STRATA_PF_HCDOWN=1: +11.7% / +14.7% prefill; text differs 6 of 25 (null 2 of 25) (T-2332 (tg31b PASS))",
+     "full stack with hcdown (measured as an arm): +22.4% decode, +32.2% 3K prefill, +83.6% 64K prefill (nbq4s1; task gate T-2332 (tg31b) on the same stack)",
+     "task gate tg31b on the Balanced stack (nofp8 build + table + --prefill 8192 + STRATA_PF_HCDOWN=1): 100 code_edit tasks x 3 reps: 204 / 300 = 68.0% vs base 410 / 600 = 68.3%: -0.3 pts [-3.3, +2.5], PASS (margin 5 pts); 2.1 s per run vs 2.7 s (T-2332)"
     ],
-    "quality": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet: pending the task gate tg31b",
+    "quality": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5])",
     "kl": null,
-    "status": "provisional",
+    "status": "measured",
     "statusNote": "full stack incl. hcdown, measured as an arm"
    },
    "max": {
@@ -193,11 +195,13 @@ var ENGINES = {
     "members": [
      "balanced + STRATA_GDN_CHUNKED=1",
      "STRATA_GDN_CHUNKED=1: +2.4% / +2.8% alone, +4.9% / +9.1% on top of the stack; lossy-small (q4 gdn chunked stage)",
-     "full stack with hcdown + gdnchunk (measured as an arm): +37.1% 3K prefill, +92.7% 64K prefill (stack arm)"
+     "full stack with hcdown + gdnchunk (measured as an arm): +37.1% 3K prefill, +92.7% 64K prefill (nbq4t1; all-in card T-2339)",
+     "task gate tg31b on the Max stack (Balanced + STRATA_GDN_CHUNKED=1): 202 / 300 = 67.3% vs base 68.3%: -1.0 pts [-3.5, +1.5], PASS (margin 5 pts) (T-2332)",
+     "all-in card (Max stack, n=2, old stock build as base): short decode +22.75%, 3K prefill +36.97%, 64K prefill +92.91% (T-2339)"
     ],
-    "quality": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet",
+    "quality": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5])",
     "kl": null,
-    "status": "provisional",
+    "status": "measured",
     "statusNote": "see the evidence list"
    }
   }
@@ -371,7 +375,7 @@ var ENGINES = {
   "name": "Flash-Next IQ3_S",
   "note": "RX 7900 XT (gfx1100), ROCm 10.2, Linux box (per-pack data pending)",
   "model": "qwen3.8-flash-next-iq3_s",
-  "exactNote": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
+  "exactNote": "The pack table is ingested (T-2036, T-2047, T-2070, T-2071, T-2072): the three tiers carry the exact arena + overlap profile pancake-iq3 (experimental, never the default); balanced and max are the same because no lossy member qualifies. exact_tier_depth stays 'pending-data' only because there is NO stock-tree reference run (the T-2150 trio is MUDDY): every arena gain compares with OUR resident stack, not stock. The IQ3_S ECAP profile was removed from the release candidate (history gate -4.7 pts [-8.7, -0.7]) and is never offered; IQ3_S was MUDDY in the rc receipt (T-2264)",
   "tiers": {
    "exact": {
     "metrics": {
