@@ -66,7 +66,7 @@
                             int off[NTC];
 #pragma unroll
                             for (int j = 0; j < NTC; ++j) off[j] = j * hb;
-                            row_dot_20_sub8<TD, NTC, true, DPP>(w, sh, off, NTC, slane, s);
+                            row_dot_20_sub8<TD, NTC, true, 20, DPP>(w, sh, off, NTC, slane, s);
                             if (slane == 0) {
 #pragma unroll
                                 for (int j = 0; j < NTC; ++j) {

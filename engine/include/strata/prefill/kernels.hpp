@@ -22,7 +22,8 @@ void gr_norm_rs(const float* R, const float* w_norm, float eps, float* rs, uint1
                 uint16_t* xn16_lo = nullptr, int64_t ldx = 0, bool f16img = false);   // ldx: xn16's token stride (0 = 10240)
 /// gr_mix with xn recomputed from R, rs and w_norm exactly as gr_norm computes it (the same bits).
 void gr_mix_r(const float* R, const float* rs, const float* w_norm, const float* gated, float* mixed, uint16_t* mixed16,
-              int64_t T, void* stream, uint16_t* mixed_h = nullptr, uint16_t* mixed16_lo = nullptr);
+              int64_t T, void* stream, uint16_t* mixed_h = nullptr, uint16_t* mixed16_lo = nullptr,
+              bool g_f16 = false);   // g_f16 (STRATA_HC_GATED16, HIP): `gated` holds the FP16-out GEMM's unwidened halves
 /// F-2: gr_write, then gr_norm_rs of the next half (its norm weights) over the rows just written - the same bits as
 /// the two calls, without reading R back.
 /// S23 (opt-in STRATA_HC_UPMIX=1): the up projection (lo16 x w_up^T, BF16, FP32 accumulate) with gr_mix_r as its
@@ -32,6 +33,13 @@ bool gr_upmix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const 
 void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
                       float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo = nullptr,
                       int64_t ldx = 0, bool f16img = false);
+/// STRATA_HC_WN4 (default off; nicejunjie/Strata-rdna3 3dbb40516): gr_write_norm_rs with 16-byte accesses and no per-row layout branch; the
+/// same bits as gr_write_norm_rs (R, rs, the BF16 image, xn16_lo, the FP16 image).  Returns false, launching nothing, when T <= 0 or a
+/// pointer / ldx breaks its alignment (R, bo, w 16 bytes; xn16, xn16_lo 8 bytes; ldx % 4 == 0): the caller then runs gr_write_norm_rs.
+/// HIP and CUDA (src/prefill/kernels.cu) only.
+bool gr_write_norm_rs4(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
+                       float* rs, uint16_t* xn16, int64_t T, void* stream, int64_t ldx = 0, uint16_t* xn16_lo = nullptr,
+                       bool f16img = false);
 /// CUDA (STRATA_PF_FUSE_COMBINE_WRITE, desktop sm_120 default on / =0 opt-out): returns whether the 1-block-per-token
 /// fused write / MoE-combine+write path is enabled on the current CUDA device.
 bool pf_fuse_combine_write_on();
@@ -87,6 +95,15 @@ void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, i
 void gdn_recurrence(float* state, const float* h, const float* gate, const float* beta, const float* z,
                     const float* gamma, float eps, float* y, uint16_t* y16, int64_t T, void* stream,
                     int64_t ld16 = 0);   // ld16: y16's row stride (0 = 6144; S23 STRATA_PF_PAD pads it)
+/// LEADS.md Part S S5: launches of the STRATA_GDN_WMMA_PREFILL=1 chunk-32 kernels (gfx11) in this process; stays 0 on every default path (tests/hip/gdn_chunked.cpp --default).
+unsigned long long gdn_wmma_ck_launches();
+/// LEADS.md Part O O6 (STRATA_GDN_SNAP_IN_CHUNK, coded, not wired into the prompt loop): `gdn_recurrence_cols` is the pipelined column-split recurrence alone
+/// (state, FP32 output y, no norm); `gdn_recurrence_snapshots` is the same arithmetic that also copies the state after the tokens `snap_pos[k]` (device
+/// pointer, strictly ascending, each in [1, T]) into `snap_out + k * gdn_snapshot_state_floats()`; bit for bit the state of a run of that many tokens.
+void gdn_recurrence_cols(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T, void* stream);
+void gdn_recurrence_snapshots(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T,
+                              const int64_t* snap_pos, int n_snap, float* snap_out, void* stream);
+int64_t gdn_snapshot_state_floats();
 /// The kernels behind gdn_recurrence, for the parity test: 0 = the column-split kernels + the norm kernel (or the
 /// one-block-per-head kernel under STRATA_GDN_REC_HEADS), 1 = four lanes per column (no barrier per token) + the grid-stride norm, 2 = the
 /// one-block-per-head kernel (its fused norm rounds differently).  0 and 1 give the same bits.  On HIP, 0 and 1 run the opt-in
@@ -112,6 +129,12 @@ void gdn_recurrence_state_only(float* state, const float* h, const float* gate, 
 // ---- MoE
 /// softmax over 512, top-10 (ties to the lower id), weights renormalised over the ten (the native router).
 void route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, void* stream);
+/// LEADS.md "HotRod prompt stand-ins" (STRATA_PREFILL_STANDIN=1, opt-in, lossy): the decode stand-in rule (route_resident_k) on the
+/// chunk's top-10 in place (n_expert 512, ten picks), ranks lo..hi within `margin` logits; budget > 0 (STRATA_ROUTE_BUDGET): ranks
+/// below lo when w * max(gap, 0) <= budget; budget_tail > 0 (STRATA_ROUTE_BUDGET_TAIL): ranks lo..hi by that test instead of the
+/// margin.  `res` is the layer's residency row (slot or -1, device).  Tokens without a swap keep the router's weights.
+void standin_route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, const int32_t* res, int lo,
+                   int hi, float margin, float budget, float budget_tail, void* stream);
 /// Expert blob (Strata pack layout, Q2_0) -> BF16 matrices: gate/up interleaved [1280, 2560], down [2560, 640].
 void blob_dequant(const uint8_t* blob, uint16_t* gu16, uint16_t* down16, void* stream);
 /// h16[n, r] = fp16(silu(gu[n, 2r]) * gu[n, 2r + 1])   (the interleaved expert gate/up)

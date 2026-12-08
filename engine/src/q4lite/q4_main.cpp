@@ -24,6 +24,7 @@
 #include "q4_batch.hpp"
 #include "q4_serve_batch.hpp"
 #include "q4_elastic.hpp"
+#include "q4_limits.hpp"
 #include "strata/core/vmm.hpp"
 #include "q4_kv_elastic.hpp"
 #include "strata/platform/memory.hpp"

@@ -1777,6 +1777,111 @@ __global__ void topk_merge_kernel(const float* cval_, const int32_t* cidx_, cons
     }
 }
 
+// STRATA_DF2_TOPK_REG=1 (default off; LEADS.md Part Z2 S6 rank 4; the idea of bsorensen110 13989903e8, MIT, written here from its description): the same two top-k kernels with the
+// candidates held in REGISTERS instead of a 16 KB / 4 KB shared array: the scan of a k-th round reads registers, the winner's owner thread (index & 255) clears its register after the
+// block's reduction.  The selection order (value descending, ties to the lower index, the same scan order tid + j * 256) is the original's, so the outputs are bitwise the same
+// (dflash2_small_bench compares them).
+constexpr int TK_PER_THR = TK_CHUNK_MAX / 256;
+__global__ void topk_part_reg_kernel(const float* __restrict__ logits, int n, float* __restrict__ cval, int32_t* __restrict__ cidx) {
+    __shared__ float wv[8];
+    __shared__ int wi[8];
+    __shared__ int win;
+    const int row = blockIdx.x, blk = blockIdx.y, tid = threadIdx.x;
+    const int cs = (n + kDf2TopBlocks - 1) / kDf2TopBlocks;
+    const int c0 = blk * cs, c1 = min(c0 + cs, n);
+    float rv[TK_PER_THR];
+#pragma unroll
+    for (int j = 0; j < TK_PER_THR; ++j) {
+        const int i = tid + j * 256;
+        rv[j] = (i < cs && c0 + i < c1) ? logits[(size_t) row * n + c0 + i] : -INFINITY;
+    }
+    for (int k = 0; k < kDf2TopK; ++k) {
+        float bv = -INFINITY;
+        int bi = 0x7fffffff;
+#pragma unroll
+        for (int j = 0; j < TK_PER_THR; ++j) {
+            const int i = tid + j * 256;
+            if (i < cs && better(rv[j], i, bv, bi)) { bv = rv[j]; bi = i; }
+        }
+        df2_topk_step<16>(bv, bi);
+        df2_topk_step<8>(bv, bi);
+        df2_topk_step<4>(bv, bi);
+        df2_topk_step<2>(bv, bi);
+        df2_topk_step<1>(bv, bi);
+        if ((tid & 31) == 0) { wv[tid >> 5] = bv; wi[tid >> 5] = bi; }
+        __syncthreads();
+        if (tid == 0) {
+            float v = wv[0];
+            int ix = wi[0];
+            for (int w = 1; w < 8; ++w)
+                if (better(wv[w], wi[w], v, ix)) { v = wv[w]; ix = wi[w]; }
+            const size_t o = ((size_t) row * kDf2TopBlocks + blk) * kDf2TopK + k;
+            cval[o] = v;
+            cidx[o] = v == -INFINITY ? -1 : c0 + ix;
+            win = v == -INFINITY ? -1 : ix;
+        }
+        __syncthreads();
+        const int w_ix = win;
+        if (w_ix >= 0 && (w_ix & 255) == tid) {
+            const int w_j = w_ix >> 8;
+#pragma unroll
+            for (int j = 0; j < TK_PER_THR; ++j)
+                if (j == w_j) rv[j] = -INFINITY;
+        }
+    }
+}
+
+__global__ void topk_merge_reg_kernel(const float* __restrict__ cval, const int32_t* __restrict__ cidx, const int32_t* __restrict__ idx_map,
+                                      float* __restrict__ val, int32_t* __restrict__ tok) {
+    constexpr int NC = kDf2TopBlocks * kDf2TopK;
+    constexpr int TM_PER_THR = NC / 256;
+    __shared__ float wv[8];
+    __shared__ int wi[8], wp[8];
+    __shared__ int win_p;
+    const int row = blockIdx.x, tid = threadIdx.x;
+    float rv[TM_PER_THR];
+    int ri[TM_PER_THR];
+#pragma unroll
+    for (int j = 0; j < TM_PER_THR; ++j) {
+        const int i = tid + j * 256;
+        rv[j] = cval[(size_t) row * NC + i];
+        ri[j] = cidx[(size_t) row * NC + i];
+    }
+    for (int k = 0; k < kDf2TopK; ++k) {
+        float bv = -INFINITY;
+        int bi = 0x7fffffff, bp = -1;
+#pragma unroll
+        for (int j = 0; j < TM_PER_THR; ++j) {
+            const int i = tid + j * 256;
+            if (ri[j] >= 0 && better(rv[j], ri[j], bv, bi)) { bv = rv[j]; bi = ri[j]; bp = i; }
+        }
+        df2_topk_step3<16>(bv, bi, bp);
+        df2_topk_step3<8>(bv, bi, bp);
+        df2_topk_step3<4>(bv, bi, bp);
+        df2_topk_step3<2>(bv, bi, bp);
+        df2_topk_step3<1>(bv, bi, bp);
+        if ((tid & 31) == 0) { wv[tid >> 5] = bv; wi[tid >> 5] = bi; wp[tid >> 5] = bp; }
+        __syncthreads();
+        if (tid == 0) {
+            float v = wv[0];
+            int ix = wi[0], p = wp[0];
+            for (int w = 1; w < 8; ++w)
+                if (better(wv[w], wi[w], v, ix)) { v = wv[w]; ix = wi[w]; p = wp[w]; }
+            win_p = p;
+            val[row * kDf2TopK + k] = v;
+            tok[row * kDf2TopK + k] = p >= 0 ? (idx_map ? idx_map[ix] : ix) : 0;
+        }
+        __syncthreads();
+        const int p = win_p;
+        if (p >= 0 && (p & 255) == tid) {
+            const int p_j = p >> 8;
+#pragma unroll
+            for (int j = 0; j < TM_PER_THR; ++j)
+                if (j == p_j) ri[j] = -1;
+        }
+    }
+}
+
 // one value / eight values of a ggml Q4_0 row of 256 (8 blocks of 18 bytes: fp16 d, then 16 bytes with value i in the low nibble of byte i and value i + 16 in the high one)
 __device__ __forceinline__ float q4row_at(const uint8_t* row, int i) {
     const uint8_t* blk = row + (size_t) (i >> 5) * 18;
@@ -1789,7 +1894,8 @@ __device__ __forceinline__ float q4row_at(const uint8_t* row, int i) {
 template <bool Q4>
 __global__ void select_kernel(const float* hp_, const float* unary_, const int32_t* tok_,
                               const uint16_t* pred_cb, const uint16_t* succ_cb, int rank, int rows,
-                              const int32_t* anchor_tok_, int32_t* out_tok_, float* out_prob_) {
+                              const int32_t* anchor_tok_, int32_t* out_tok_, float* out_prob_,
+                              const int32_t* __restrict__ forced) {
     const float* DF2_PDL_RESTRICT hp = hp_;
     const float* DF2_PDL_RESTRICT unary = unary_;
     const int32_t* DF2_PDL_RESTRICT tok = tok_;
@@ -1828,7 +1934,11 @@ __global__ void select_kernel(const float* hp_, const float* unary_, const int32
         }
         __syncthreads();
         if (i == rows - 1) pdl_trigger();
-        if (tid == 0) {
+        if (tid == 0 && forced != nullptr && forced[i] >= 0) {   // --dflash-mtp-prefix: this row's token is the MTP drafter's (the walk continues from it)
+            out_tok[i] = forced[i];
+            out_prob[i] = 1.0f;
+            prev = forced[i];
+        } else if (tid == 0) {
             int bj = 0;
             float bv = sc[0];
             for (int j = 1; j < kDf2TopK; ++j)
@@ -2369,10 +2479,20 @@ void df2_q8_tile(const void* blocks, void* qs, void* dpl, int n_in, int64_t coun
     check("q8_tile");
 }
 
+static int g_topk_variant = -1;   // -1: from STRATA_DF2_TOPK_REG (read once), 0 / 1: a test's choice
+void df2_topk_variant(int v) { g_topk_variant = v; }
 void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint32_t* scratch, float* val, int32_t* tok, void* stream) {
     if ((n + kDf2TopBlocks - 1) / kDf2TopBlocks > TK_CHUNK_MAX) throw std::invalid_argument("df2_topk: too many logits per row");
     float* cval = reinterpret_cast<float*>(scratch);
     int32_t* cidx = reinterpret_cast<int32_t*>(scratch + (size_t) rows * kDf2TopBlocks * kDf2TopK);
+    static const bool reg_env = [] { const char* e = std::getenv("STRATA_DF2_TOPK_REG"); return e != nullptr && e[0] == '1' && e[1] == ' '; }();
+    if (g_topk_variant >= 0 ? g_topk_variant == 1 : reg_env) {   // STRATA_DF2_TOPK_REG=1: the register-resident kernels, bitwise the same outputs
+        topk_part_reg_kernel<<<dim3(rows, kDf2TopBlocks), 256, 0, (cudaStream_t) stream>>>(logits, n, cval, cidx);
+        check("topk_part_reg");
+        topk_merge_reg_kernel<<<rows, 256, 0, (cudaStream_t) stream>>>(cval, cidx, idx_map, val, tok);
+        check("topk_merge_reg");
+        return;
+    }
     launch_pdl(topk_part_kernel, dim3(rows, kDf2TopBlocks), dim3(256), 0, (cudaStream_t) stream, logits, n, cval, cidx);
     check("topk_part");
     launch_pdl(topk_merge_kernel, dim3(rows), dim3(256), 0, (cudaStream_t) stream, cval, cidx, idx_map, val, tok);
@@ -2380,15 +2500,15 @@ void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint
 }
 
 void df2_select(const float* hp, const float* unary, const int32_t* tok, const uint16_t* pred_cb, const uint16_t* succ_cb, int rank, int rows,
-                const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4) {
-    df2_select(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, stream, cb_q4, nullptr);
+                const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4, const int32_t* forced) {
+    df2_select(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, stream, cb_q4, nullptr, forced);
 }
 
 void df2_select(const float* hp, const float* unary, const int32_t* tok, const uint16_t* pred_cb, const uint16_t* succ_cb, int rank, int rows,
-                const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4, float* pair_scratch) {
+                const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4, float* pair_scratch, const int32_t* forced) {
     if (rank != 256) throw std::invalid_argument("df2_select: the selector rank must be 256");
     cudaStream_t st = (cudaStream_t) stream;
-    if (pair_scratch != nullptr && rows > 1) {
+    if (pair_scratch != nullptr && rows > 1 && forced == nullptr) {   // forced picks (--dflash-mtp-prefix) take the plain walk
         const int nblocks = 1 + (rows - 1) * kDf2TopK;
         if (cb_q4) launch_pdl(select_pair_kernel<true>, dim3(nblocks), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, anchor_tok, pair_scratch);
         else launch_pdl(select_pair_kernel<false>, dim3(nblocks), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, anchor_tok, pair_scratch);
@@ -2397,8 +2517,8 @@ void df2_select(const float* hp, const float* unary, const int32_t* tok, const u
         check("select_walk");
         return;
     }
-    if (cb_q4) launch_pdl(select_kernel<true>, dim3(1), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
-    else launch_pdl(select_kernel<false>, dim3(1), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob);
+    if (cb_q4) launch_pdl(select_kernel<true>, dim3(1), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, forced);
+    else launch_pdl(select_kernel<false>, dim3(1), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, forced);
     check("select");
 }
 

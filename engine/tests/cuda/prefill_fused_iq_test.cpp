@@ -507,6 +507,74 @@ void own_only_check(const Pair& p, const Err& ev, const Err& ef, bool sample) {
         throw std::runtime_error(std::string(p.name) + ": the fused path is further from FP32 than the int8-rounded model (no-MMQ rule)" + where);
 }
 
+// STRATA_TEST_NH_PARITY=1 (ctest hip_prefill_fused_iq_h11p_parity, with STRATA_PF_F16=2): the variants of native_h11p_kernel against the kernel as it
+// was, byte for byte.  The same inputs (the seeded blobs, activations and routing of the reference part) run through experts_native once per variant
+// and the whole output buffers are compared with memcmp: dm (FP32 down rows, then FP16 down rows with want_dm_f16) and ha (H, FP16 rows).  Every
+// variant must give the same bits because an item's math does not depend on the block that runs it or on the order of the items: the K stages run
+// 0..NS-1, then q 0..3, then the WMMA's own order, whatever the grid, the item order or the buffering.  Variants: the static stride with a small
+// grid (the harness against itself: it only changes which block runs which item), STRATA_NH_DYNQ with the full grid and with small grids
+// (many items a block, so the claim order differs from run to run; each small grid runs twice).  A digest (FNV-1a 64) of every buffer is printed.
+uint64_t fnv64(const std::vector<uint8_t>& v) {
+    uint64_t h = 1469598103934665603ull;
+    for (uint8_t c : v) { h ^= c; h *= 1099511628211ull; }
+    return h;
+}
+std::vector<uint8_t> bytes_of(const Dev& d, size_t n) {
+    std::vector<uint8_t> h(n);
+    ck(cudaMemcpy(h.data(), d.p, n, cudaMemcpyDeviceToHost), "bytes_of");
+    return h;
+}
+void nh_parity(const Pair& p, const Geo& geo, FusedBufs& fb, const float* x_dev, int T, int E, const std::vector<const uint8_t*>& blob,
+               int64_t rows, cudaStream_t s) {
+    struct Run { const char* name; int mask, cap; };
+    // masks: 0 static stride, 1 STRATA_NH_DYNQ, 4 / 8 STRATA_NH_TILE=192 / 256 (items of 3 / 4 tiles of 64 tokens: the experts of the reference part have
+    // 1..many tiles, so whole groups, partial last groups and groups of one tile all run; a type whose tile group does not fit the LDS keeps the pair
+    // kernel and is then compared with itself: the printed tile tokens say which)
+    const Run runs[] = {{"static, grid <= 5 blocks", 0, 5}, {"DYNQ, full grid", 1, 0}, {"DYNQ, grid <= 5", 1, 5}, {"DYNQ, grid <= 5 (again)", 1, 5},
+                        {"DYNQ, grid <= 17", 1, 17}, {"DYNQ, grid <= 2", 1, 2},
+                        {"TILE 192, full grid", 4, 0}, {"TILE 192, grid <= 5", 4, 5}, {"TILE 256, full grid", 8, 0}, {"TILE 256, grid <= 5", 8, 5},
+                        {"TILE 256, grid <= 17 (again)", 8, 17}};
+    for (int d16 = 0; d16 < 2; ++d16) {
+        std::vector<uint8_t> ref_dm, ref_h;
+        uint64_t ref_dig = 0;
+        for (int i = -1; i < (int) (sizeof(runs) / sizeof(runs[0])); ++i) {
+            const int mask = i < 0 ? 0 : runs[i].mask, cap = i < 0 ? 0 : runs[i].cap;
+            if (!fused::h11p_variant_built(mask)) continue;
+            fused::h11p_test_override(mask, cap);
+            fused::want_dm_f16(d16 != 0);
+            ck(cudaMemset(fb.dm.p, 0xff, (size_t) rows * N * 4), "parity sentinel");
+            ck(cudaMemset(fb.ha.p, 0, fb.ha_bytes), "parity H");
+            ck(cudaDeviceSynchronize(), "parity memset");
+            run_fused(p, geo, fb, x_dev, T, E, {0, 1, std::min(20, E - 1), E}, blob, s);
+            ck(cudaStreamSynchronize(s), "parity sync");
+            if (d16 && !fused::dm_f16_used()) throw std::runtime_error(std::string(p.name) + ": the parity run did not take native_h11p (no FP16 down rows)");
+            std::vector<uint8_t> dm = bytes_of(fb.dm, (size_t) rows * N * 4), h = bytes_of(fb.ha, (size_t) rows * FF * 2);
+            std::vector<uint8_t> both = dm;
+            both.insert(both.end(), h.begin(), h.end());
+            const uint64_t dig = fnv64(both);
+            if (i < 0) {
+                ref_dm = std::move(dm); ref_h = std::move(h); ref_dig = dig;
+                std::printf("  parity %s: default (static stride)      digest %016llx  (dm %zu B + H %zu B)\n", d16 ? "FP16 down" : "FP32 down", (unsigned long long) dig,
+                            ref_dm.size(), ref_h.size());
+                continue;
+            }
+            const bool same = dm == ref_dm && h == ref_h;
+            std::printf("  parity %s: %-26s digest %016llx  %s  (tile tokens: gate/up %d, down %d)\n", d16 ? "FP16 down" : "FP32 down", runs[i].name, (unsigned long long) dig,
+                        same ? "identical" : "DIFFERENT", fused::h11p_tile_tokens(mask, (int) p.gu, true), fused::h11p_tile_tokens(mask, (int) p.d, false));
+            if (!same) {
+                size_t at = 0;
+                while (at < dm.size() && dm[at] == ref_dm[at]) ++at;
+                size_t ah = 0;
+                while (ah < h.size() && ah < ref_h.size() && h[ah] == ref_h[ah]) ++ah;
+                fused::h11p_test_override(-1, 0);
+                fused::want_dm_f16(false);
+                throw std::runtime_error(std::string(p.name) + ": native_h11p variant '" + runs[i].name + "' is not byte-identical to the default (first difference: dm byte " +
+                                         std::to_string(at) + ", H byte " + std::to_string(ah) + "; default digest " + std::to_string(ref_dig) + ")");
+            }
+        }
+    }
+    fused::h11p_test_override(-1, 0);
+    fused::want_dm_f16(false);
 bool signed_iq_down(ggml_type t) {
     return t == GGML_TYPE_IQ2_XXS || t == GGML_TYPE_IQ2_XS || t == GGML_TYPE_IQ2_S ||
            t == GGML_TYPE_IQ3_XXS || t == GGML_TYPE_IQ3_S;
@@ -592,6 +660,10 @@ void reference_part(const Pair& p, cudaStream_t s, int T = 256, int E = 64, int 
     const std::vector<int32_t> slot = download_i(fb.slot, (size_t) rows), fsrc = download_i(fb.src, (size_t) rows);
     for (int64_t i = 0; i < rows; ++i)
         if (fsrc[(size_t) slot[(size_t) i]] != (int32_t) (i / K)) throw std::runtime_error("group: slot/src disagree");
+    if (const char* par = std::getenv("STRATA_TEST_NH_PARITY"); par != nullptr && par[0] == '1') {
+        if (!g_rot_on && fused::h11p_takes_pair((int) p.gu, (int) p.d)) nh_parity(p, geo, fb, x_dev.as<float>(), T, E, blob, rows, s);
+        else std::printf("  parity: %s is not taken by native_h11p here (STRATA_PF_F16=2 on gfx11 WMMA), skipped\n", p.name);
+    }
 
     if (signed_iq_down(p.d)) check_down(p, geo, fb, host, ids, slot, y_f);
 

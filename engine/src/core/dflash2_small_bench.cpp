@@ -158,49 +158,7 @@ int main(int argc, char** argv) {
     time("gemm 640 x 2560 (tiny)", [&] { df2_gemm(&m, 1, xq, xd, N, 8, nullptr); });
     time("gemm 640 x 2560, 7 columns", [&] { df2_gemm(&m, 1, xq, xd, N, 7, nullptr); });   // what a sub-8-column launch costs (the fork's NCOLS template targets this; Q8 path only)
     time("gemm 640 x 2560, 3 columns", [&] { df2_gemm(&m, 1, xq, xd, N, 3, nullptr); });
-    // STRATA_DF2_GEMM_NCOLS: the column-specialised rows kernels against the 8-column ones, bitwise per output and in microseconds, for the Q8 plane (the generic rows table) and the Q4_0 plane
-    // (the picks of df2_q4_auto) at 1..7 columns; 640 rows (the selector / convolution size) and 2560 rows (the context projection size)
-    for (int q4 = 0; q4 < 2; ++q4)
-        for (int rows : {640, 2560}) {
-            const size_t wbytes = (size_t) rows * N / (q4 ? 2 : 1) + (size_t) rows * (N / 32) * 2;
-            uint8_t* wq;
-            cudaMalloc((void**) &wq, wbytes);
-            std::vector<uint8_t> hw(wbytes);
-            for (size_t i = 0; i < wbytes; ++i) hw[i] = (uint8_t) ((i * 2654435761u) >> 13);
-            // sane fp16 scales (the last rows * N / 32 halves): 0x3000 .. 0x3400
-            uint16_t* sc = reinterpret_cast<uint16_t*>(hw.data() + (size_t) rows * N / (q4 ? 2 : 1));
-            for (size_t i = 0; i < (size_t) rows * (N / 32); ++i) sc[i] = (uint16_t) (0x3000 + (i % 1024));
-            cudaMemcpy(wq, hw.data(), wbytes, cudaMemcpyHostToDevice);
-            float* yo;
-            cudaMalloc((void**) &yo, (size_t) 8 * rows * 4);
-            Df2Mat mm{wq, yo, rows, q4 == 1};
-            for (int nc : {1, 3, 7}) {
-                std::vector<float> ya((size_t) nc * rows), yb((size_t) nc * rows);
-                df2_gemm_ncols(0);
-                cudaMemset(yo, 0, (size_t) 8 * rows * 4);
-                df2_gemm(&mm, 1, xq, xd, N, nc, nullptr);
-                cudaDeviceSynchronize();
-                cudaMemcpy(ya.data(), yo, ya.size() * 4, cudaMemcpyDeviceToHost);
-                df2_gemm_ncols(1);
-                cudaMemset(yo, 0, (size_t) 8 * rows * 4);
-                df2_gemm(&mm, 1, xq, xd, N, nc, nullptr);
-                cudaDeviceSynchronize();
-                cudaMemcpy(yb.data(), yo, yb.size() * 4, cudaMemcpyDeviceToHost);
-                const bool same = std::memcmp(ya.data(), yb.data(), ya.size() * 4) == 0;
-                bad += same ? 0 : 1;
-                char nm0[80], nm1[80];
-                std::snprintf(nm0, sizeof nm0, "gemm %s %d rows x %d cols, 8-col kernel", q4 ? "Q4" : "Q8", rows, nc);
-                std::snprintf(nm1, sizeof nm1, "gemm %s %d rows x %d cols, NCOLS kernel", q4 ? "Q4" : "Q8", rows, nc);
-                df2_gemm_ncols(0);
-                time(nm0, [&] { df2_gemm(&mm, 1, xq, xd, N, nc, nullptr); });
-                df2_gemm_ncols(1);
-                time(nm1, [&] { df2_gemm(&mm, 1, xq, xd, N, nc, nullptr); });
-                std::printf("    NCOLS against 8-column: %s\n", same ? "bitwise identical" : "DIFFERENT");
-            }
-            df2_gemm_ncols(-1);
-            cudaFree(wq);
-            cudaFree(yo);
-        }
+    // (STRATA_DF2_GEMM_NCOLS: not carried onto v0.2.29 - upstream rewrote the rows kernels with PDL; see MOD_PLAN port note)
     std::printf("dflash2_small_bench: %s\n", bad ? "a variant DIFFERS" : "ok");
     return bad ? 1 : 0;
 }

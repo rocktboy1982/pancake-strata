@@ -102,59 +102,6 @@ int main(int argc, char** argv) {
         std::printf("variant %d: %.1f us per call, K/V %.1f GB/s   (checksum %.6f) %s\n", v, 1000.0 * ms / iters, kv_bytes * iters / (ms / 1000.0) / 1e9, sum,
                     v == 0 ? "reference" : (v >= 1 && v <= 3) ? "(part skipped)" : same ? "bitwise = variant 0" : "DIFFERS");
     }
-    // STRATA_DF2_RING_F16 parity: the attention over an fp16 ring is bitwise the attention over an fp32 ring holding the rounded values (the widening is exact), and its distance to the
-    // attention over the unrounded ring is bounded by the fp16 rounding of K and V (relative 2^-11 each; the output is planar-quantized int8 plus a scale, so the bound is on the int8 codes)
-    {
-        df2_attention_variant(0);
-        std::vector<uint16_t> hh(h.size());
-        std::vector<float> hr(h.size());
-        for (size_t i = 0; i < h.size(); ++i) { hh[i] = f2h(h[i]); hr[i] = h2f(hh[i]); }
-        uint16_t *k16, *v16;
-        float *kround, *vround;
-        cudaMalloc((void**) &k16, hh.size() * 2);
-        cudaMalloc((void**) &v16, hh.size() * 2);
-        cudaMalloc((void**) &kround, hr.size() * 4);
-        cudaMalloc((void**) &vround, hr.size() * 4);
-        cudaMemcpy(k16, hh.data(), hh.size() * 2, cudaMemcpyHostToDevice);
-        cudaMemcpy(v16, hh.data(), hh.size() * 2, cudaMemcpyHostToDevice);
-        cudaMemcpy(kround, hr.data(), hr.size() * 4, cudaMemcpyHostToDevice);
-        cudaMemcpy(vround, hr.data(), hr.size() * 4, cudaMemcpyHostToDevice);
-        auto run = [&](auto&& call, std::vector<unsigned char>& oq, std::vector<float>& od) {
-            call();
-            cudaDeviceSynchronize();
-            oq.resize(8 * 4096);
-            od.resize(8 * 128);
-            cudaMemcpy(oq.data(), out, oq.size(), cudaMemcpyDeviceToHost);
-            cudaMemcpy(od.data(), xdb, od.size() * 4, cudaMemcpyDeviceToHost);
-        };
-        std::vector<unsigned char> q16, qr, q32;
-        std::vector<float> d16, dr, d32;
-        run([&] { df2_attention_f16(q, k16, v16, kb, vb, pos, ring, 2048, part, out, xdb, nullptr); }, q16, d16);
-        run([&] { df2_attention(q, kround, vround, kb, vb, pos, ring, 2048, part, out, xdb, nullptr); }, qr, dr);
-        run([&] { df2_attention(q, kr, vr, kb, vb, pos, ring, 2048, part, out, xdb, nullptr); }, q32, d32);
-        const bool bit = q16 == qr && std::memcmp(d16.data(), dr.data(), d16.size() * 4) == 0;
-        int maxdq = 0;
-        double maxrel = 0;
-        for (size_t i = 0; i < q16.size(); ++i) maxdq = std::max(maxdq, std::abs((int) (int8_t) q16[i] - (int) (int8_t) q32[i]));
-        for (size_t i = 0; i < d16.size(); ++i) maxrel = std::max(maxrel, (double) std::fabs(d16[i] - d32[i]) / std::max(1e-12, (double) std::fabs(d32[i])));
-        std::printf("fp16 ring: against an fp32 ring of the rounded values: %s; against the unrounded ring: max |int8 code diff| %d, max relative scale diff %.3g\n", bit ? "bitwise identical" : "DIFFERS", maxdq, maxrel);
-        // timing of the two layouts
-        cudaEvent_t t0, t1;
-        cudaEventCreate(&t0);
-        cudaEventCreate(&t1);
-        float ms32, ms16;
-        cudaEventRecord(t0);
-        for (int i = 0; i < iters; ++i) df2_attention(q, kr, vr, kb, vb, pos, ring, 2048, part, out, xdb, nullptr);
-        cudaEventRecord(t1);
-        cudaEventSynchronize(t1);
-        cudaEventElapsedTime(&ms32, t0, t1);
-        cudaEventRecord(t0);
-        for (int i = 0; i < iters; ++i) df2_attention_f16(q, k16, v16, kb, vb, pos, ring, 2048, part, out, xdb, nullptr);
-        cudaEventRecord(t1);
-        cudaEventSynchronize(t1);
-        cudaEventElapsedTime(&ms16, t0, t1);
-        std::printf("fp16 ring: %.1f us per call against %.1f us for fp32\n", 1000.0 * ms16 / iters, 1000.0 * ms32 / iters);
-        if (!bit) return 1;
-    }
+    // (STRATA_DF2_RING_F16 parity: not carried onto v0.2.29 - upstream's BF16 KV ring covers the ring; see MOD_PLAN port note)
     return 0;
 }

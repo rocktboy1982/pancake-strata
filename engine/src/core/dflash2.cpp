@@ -569,6 +569,20 @@ bool Dflash2Drafter::bind(const WeightTable& wt, const NativeHead* head, const s
         head_rows = (int64_t) vocab.size();
     }
     if (!bind_raw(embed, hw, head->type(), head_rows, vocab, err)) return false;
+    // STRATA_DF2_HEAD_LOG=1 (default off, log only; LEADS.md Part Z2 speed work): the proof line that a draft vocabulary file reached the DFlash2 head: its rows, the bytes of
+    // the head the drafter reads each block (one GEMV over all of them for the block's 7 draft columns) and whether it is the MTP drafter's copy
+    {   // the proof lines of the step micro-cuts (spec 523): printed once, at bind, when the switch is on
+        auto on = [](const char* n) { const char* e = std::getenv(n); return e != nullptr && e[0] == '1' && e[1] == '\0'; };
+        if (on("STRATA_DF2_SELQ_REUSE"))
+            std::fprintf(stderr, "strata dflash2: STRATA_DF2_SELQ_REUSE=1: the selector projection reads the rows the last layer's fused kernel quantized (one launch fewer)\n");
+        if (on("STRATA_DF2_TOPK_REG"))
+            std::fprintf(stderr, "strata dflash2: STRATA_DF2_TOPK_REG=1: the draft top-k runs with its candidates in registers (bitwise the same output)\n");
+    }
+    if (const char* lg = std::getenv("STRATA_DF2_HEAD_LOG"); lg != nullptr && lg[0] == '1' && lg[1] == '\0')
+        std::fprintf(stderr, "strata dflash2: draft head over %lld %s (%.1f MiB read per block%s%s)\n", (long long) n_dvocab_,
+                     vocab.empty() ? "rows (the whole head: no vocabulary file)" : "tokens (vocabulary file)",
+                     (double) n_dvocab_ * (double) row_bytes / 1048576.0, dhead_shared_ ? ", shared with the MTP drafter's copy" : "",
+                     head_native ? ", STRATA_DF2_HEAD=native" : "");
     std::fprintf(stderr, "strata dflash2: %lld-token draft head (%.1f MiB%s), drafter %.0f MiB of VRAM (%s weights)\n", (long long) n_dvocab_,
                  (double) (n_dvocab_ * row_bytes) / 1048576.0, dhead_shared_ ? ", the MTP drafter's copy, no second one" : "", (double) vram_ / 1048576.0, q4_ ? "Q4_0" : "Q8_0");
     // the pack's selector codebooks as Q4_0 rows (tools/dflash2_pack.py --q4_0-selector; strata_control/drafting.py reads this text from the program to know it can use that pack)
@@ -698,12 +712,19 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
             stamp("df2_conv_rms_quant");
         }
         native_quantize_q8_1(fn_ + N_, xq_, N_, ndraft_, cs);   // rows 1..7, the head's format
-        df2_quant_rows(fn_ + N_, N_, ndraft_, xqp_, xdp_, cs);   // and the selector projection's
+        // STRATA_DF2_SELQ_REUSE=1 (default off; LEADS.md Part Z2 S6 rank 4; the idea of bsorensen110 13989903e8, MIT): the last layer's df2_conv_rms_quant has already quantized the
+        // normalised rows (every row of the block, `quant_block` on the very values it stores to fn_), so rows 1..7 sit at xqp_ + N_ / xdp_ + N_ / 32 with the bytes df2_quant_rows would
+        // write from fn_ + N_: the selector projection reads them there and the extra launch is skipped (bitwise the same input to the projection; needs the fused kernels, not "small" skipped)
+        static const bool selq_reuse = [] { const char* e = std::getenv("STRATA_DF2_SELQ_REUSE"); return e != nullptr && e[0] == '1' && e[1] == '\0'; }();
+        const bool sel_reuse = selq_reuse && !skip_part("small");
+        if (!sel_reuse) df2_quant_rows(fn_ + N_, N_, ndraft_, xqp_, xdp_, cs);   // and the selector projection's
+        const uint8_t* const selq = sel_reuse ? xqp_ + N_ : xqp_;
+        const float* const seld = sel_reuse ? xdp_ + N_ / 32 : xdp_;
         const bool hs_fork = fork_ && cs2_ != nullptr && ev_hs_[0] != nullptr;   // the selector's projection beside the head, the top-k and their launches
         if (hs_fork) {
             cudaEventRecord(ev_hs_[0], cs);
             cudaStreamWaitEvent(cs2_, ev_hs_[0], 0);
-            gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs2_, xqp_, xdp_);
+            gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs2_, selq, seld);
             cudaEventRecord(ev_hs_[1], cs2_);
         }
         if (!skip_part("head")) {
@@ -719,7 +740,7 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
         df2_topk(logits_, (int) n_dvocab_, dvocab_, ndraft_, topscratch_, topval_, toptok_, cs);
         stamp("df2_topk");
         if (hs_fork) cudaStreamWaitEvent(cs, ev_hs_[1], 0);
-        else gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs, xqp_, xdp_);
+        else gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs, selq, seld);
         stamp("gemm:candidate_selector.hidden_projection");
         const auto& pred_t = find("candidate_selector.predecessor_codebook");
         const auto& succ_t = find("candidate_selector.successor_codebook");
@@ -735,7 +756,7 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
                    reinterpret_cast<const uint16_t*>(blob_ + pred_t.off),
                    reinterpret_cast<const uint16_t*>(blob_ + succ_t.off),
                    rank_, ndraft_, d_meta_ + 16, out_tok_, out_prob_, cs, cb_q4,
-                   reinterpret_cast<float*>(topscratch_));
+                   reinterpret_cast<float*>(topscratch_), prefix_on_ ? d_meta_ + 19 : nullptr);
         if (tree_mode_) {
             cudaStream_t tcs = tree_fork ? cs2_ : cs;
             float* d_lzt = nullptr;
@@ -1429,7 +1450,9 @@ bool Dflash2Drafter::draft_launch(const float* taps, int n_new, int64_t pos0, in
     h_meta_[18] = epoch_;
     h_meta_[17] = (int32_t) s;
     h_meta_[24] = anchor;
-    for (int i = 1; i < 8; ++i) h_meta_[24 + i] = mask_token_;
+    for (int i = 1; i < 8; ++i) h_meta_[24 + i] = (prefix_on_ && i <= prefix_n_) ? prefix_tok_[i - 1] : mask_token_;
+    for (int i = 0; i < 3; ++i) h_meta_[19 + i] = (prefix_on_ && i < prefix_n_) ? prefix_tok_[i] : -1;   // the selector's forced picks (rows 0..2 = drafts 0..2)
+    prefix_n_ = 0;   // one draft's worth: the caller sets it again for the next
     for (int i = 0; i < kDrafts; ++i) { ((volatile int32_t*) h_out_)[i] = -1; }
     std::atomic_thread_fence(std::memory_order_seq_cst);
     if (!wide) log_stage(pos0, n_new);

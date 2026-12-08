@@ -61,7 +61,7 @@
 #pragma unroll
                         for (int j = 0; j < NTC; ++j) off[j] = j * xb;
                         float s0[NTC], s1[NTC];
-                        row_dot2_80_sub16<TG, NTC, true, kStageSplit, DPP>(w0, w1, sx, off, NTC, t16, s0, s1,
+                        row_dot2_80_sub16<TG, NTC, true, kStageSplit, 80, DPP>(w0, w1, sx, off, NTC, t16, s0, s1,
                                                                            (const uint32_t*) sgrid);
                         if (t16 == 0) {
 #pragma unroll

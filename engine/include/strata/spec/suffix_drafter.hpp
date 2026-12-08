@@ -90,6 +90,11 @@ public:
     /// tokens), so the lookup continues where those drafts end.
     int propose_after(const int32_t* extra, int n_extra, int max_k, int32_t* out);
 
+    /// propose_after() without touching the drafter (no temporary append, last_match() unchanged): the match length goes to
+    /// *match.  Safe to call from another thread while nothing appends (STRATA_SSD_LITE's worker, recycle_drafts.hpp).  The same
+    /// proposal as propose_after() on the same history and extra tokens.
+    int propose_after_const(const int32_t* extra, int n_extra, int max_k, int32_t* out, int* match) const;
+
     /// Length of the match behind the last proposal (0 if none); a numeric proposal reports max_match.
     int last_match() const { return last_match_; }
     /// 0 = none, 1 = raw suffix lookup, 2 = numeric progression, 3 = json_shadow, 4 = diff_shadow
