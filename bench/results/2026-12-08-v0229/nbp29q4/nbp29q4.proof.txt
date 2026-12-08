@@ -1,0 +1,8 @@
+MM_PROOF ours ours-r0-a0.engine.log: ok
+MM_PROOF ours ours-r1-a0.engine.log: ok
+MM_PROOF theirs theirs-r0-a0.engine.log: ok
+MM_PROOF theirs theirs-r1-a0.engine.log: ok
+MM_PROOF theirs_stock theirs_stock-r0-a0.engine.log: ok
+MM_PROOF theirs_stock theirs_stock-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+P29_ENV_PROOF ok: ours [2 names] 2 pids (want >= 2) ok; theirs [2 names] 2 pids (want >= 2) ok; theirs_stock [0 names] 2 pids (want >= 2) ok
