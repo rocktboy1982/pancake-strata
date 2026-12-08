@@ -34,6 +34,9 @@ bool dm_f16_used() { return false; }
 void group_bounds(const int32_t*, int, void*, void*) {}
 bool h11p_wanted() { return false; }
 bool h11p_takes_pair(int, int) { return false; }
+void h11p_test_override(int, int) {}
+bool h11p_variant_built(int m) { return m == 0; }
+int h11p_tile_tokens(int, int, bool) { return 128; }
 void p1a_input(const void*, size_t) {}
 bool p1a_used() { return false; }
 bool p1a_takes_pair(int, int) { return false; }

@@ -355,7 +355,7 @@ def fake_engine(monkeypatch, tmp_path, start_lines, speed):
             f.write(start_lines)
         return type("P", (), {"pid": 1})(), None
 
-    def request(url, text, max_tokens=512):
+    def request(url, text, max_tokens=512, **kw):
         sent.append(text)
         with open(log, "a") as f:
             f.write(f"strata serve: prompt 71 tokens, read in 1600 ms (44.5 tok/s), 512 generated in 4100 ms ({speed(text):.1f} tok/s)\n")
@@ -626,6 +626,9 @@ def test_start_server_registers_the_popen_it_started(monkeypatch, tmp_path):
     started = []
     monkeypatch.setattr(A, "OWN", [])
     monkeypatch.setattr(A.subprocess, "Popen", lambda *a, **k: started.append((a, k)) or type("P", (), {"pid": 1, "poll": lambda s: 0})())
+    (tmp_path / "rocm" / "lib").mkdir(parents=True)
+    (tmp_path / "rocm" / "lib" / "libamdhip64.so").write_text("x")
+    monkeypatch.setenv("STRATA_ROCM_ROOT", str(tmp_path / "rocm"))   # the harness stops at a ROCm root that does not exist (rocm_root.py)
     log = tmp_path / "s.out"
     srv, err = A.start_server("cfg.json", str(log), 1234, ready_wait=0)
     assert err is None and A.OWN == [srv] and started[0][0][0][-4:] == ["--config", "cfg.json", "--port", "1234"]
@@ -728,7 +731,7 @@ def test_run_arm_keeps_the_engine_log_when_a_request_fails(monkeypatch, tmp_path
             f.write("strata: ready\nprefill moe_combine_write_norm_rs: an illegal memory access was encountered\n")
         return Srv(), None
 
-    def fake_request(url, text, max_tokens=512):
+    def fake_request(url, text, max_tokens=512, **kw):
         raise OSError("HTTP Error 503")
 
     monkeypatch.setattr(A, "start_server", fake_start)
@@ -854,7 +857,7 @@ def test_run_arm_slow_load_returns_the_error_stops_the_engine_and_keeps_the_log(
             f.write("strata: loading the experts\n")
         return type("P", (), {"pid": 1})(), None
 
-    def req(url, text, max_tokens=512):
+    def req(url, text, max_tokens=512, **kw):
         raise A.SlowLoad("HTTP 503 after 900 s")
 
     monkeypatch.setattr(A, "start_server", start)

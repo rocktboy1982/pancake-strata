@@ -3,6 +3,7 @@
 #include "strata/kernels/kv_fp8.hpp"
 #include "conversation_checked.hpp"
 #include "conversation_copy.hpp"
+#include "strata/program/free_settle.hpp"
 #include "conversation_trace.hpp"
 #include <cuda_runtime.h>
 
@@ -17,8 +18,10 @@
 #include <future>
 #include <limits>
 #include <memory>
+#include "strata/core/park_bounce.hpp"
 #include <mutex>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 namespace strata::core {
@@ -178,13 +181,23 @@ VramKvSlot* vram_kv_take(size_t need, int dev, const char*& why) {
         if (s->tag == 0 && s->dev == dev && s->cap >= need && (best == nullptr || s->cap < best->cap)) best = s.get();
     if (best == nullptr) {
         size_t held = 0;
+        // STRATA_FREE_SETTLE_MS (LEADS.md Part P L5): the free figure lags a free, so remember it before the frees below
+        const uint32_t settle_ms = strata::program::free_settle_ms_env();
+        size_t settle_before = 0, settle_freed = 0;
+        if (settle_ms != 0) { size_t t0 = 0; (void) cudaMemGetInfo(&settle_before, &t0); }
         for (size_t i = 0; i < v.slots.size();) {
             if (v.slots[i]->tag != 0) { held += v.slots[i]->cap; ++i; continue; }
+            settle_freed += v.slots[i]->cap;
             vram_kv_free(*v.slots[i]);
             v.slots.erase(v.slots.begin() + (std::ptrdiff_t) i);
         }
         const size_t want = (need + ((size_t) 64 << 20) - 1) & ~(((size_t) 64 << 20) - 1);
         if (held > budget || want > budget - held) { why = "budget"; return nullptr; }
+        if (settle_ms != 0 && settle_freed != 0)
+            (void) strata::program::free_settle_after_free(settle_before, settle_freed, settle_ms, [] {
+                size_t f = 0, t = 0;
+                return cudaMemGetInfo(&f, &t) == cudaSuccess ? (uint64_t) f : (uint64_t) 0;
+            });
         size_t fr = 0, tot = 0;
         if (cudaMemGetInfo(&fr, &tot) != cudaSuccess || fr < want + ((size_t) 3 << 29)) {
             (void) cudaGetLastError();
@@ -268,14 +281,123 @@ bool park_trace_on() {
     return on;
 }
 
+// STRATA_SNAPSHOT_PIN=1 (LEADS.md Part Y Y1; opt-in, same bytes): the host segments of a conversation snapshot are page-locked with
+// cudaHostRegister when allocated (a segment of 1 MiB or more, not one the park pool serves) and unlocked when freed, so the restore's copy to the
+// device is a DMA from pinned memory, not the driver's staged pageable copy.  A failed lock (a memlock limit) leaves that segment pageable.
+namespace {
+struct PinBook {
+    std::mutex mu;
+    std::unordered_set<void*> pinned;
+    size_t pinned_bytes = 0, failed = 0;
+    bool said_ok = false, said_fail = false;
+};
+PinBook& pin_book() {
+    static PinBook b;
+    return b;
+}
+void pin_segment(void* p, size_t n) {
+    if (n < ((size_t) 1 << 20)) return;
+    PinBook& b = pin_book();
+    const cudaError_t e = cudaHostRegister(p, n, cudaHostRegisterPortable);
+    std::lock_guard<std::mutex> lk(b.mu);
+    if (e == cudaSuccess) {
+        b.pinned.insert(p);
+        b.pinned_bytes += n;
+        if (!b.said_ok) {
+            b.said_ok = true;
+            std::fprintf(stderr, "strata: STRATA_SNAPSHOT_PIN=1: snapshot host segments are page-locked (first one %zu bytes)\n", n);
+        }
+    } else {
+        (void) cudaGetLastError();
+        ++b.failed;
+        if (!b.said_fail) {
+            b.said_fail = true;
+            std::fprintf(stderr, "strata: STRATA_SNAPSHOT_PIN=1: cannot lock a snapshot segment (%s); it stays pageable\n", cudaGetErrorString(e));
+        }
+    }
+}
+void unpin_segment(void* p, size_t n) noexcept {
+    if (n < ((size_t) 1 << 20)) return;
+    PinBook& b = pin_book();
+    bool had = false;
+    {
+        std::lock_guard<std::mutex> lk(b.mu);
+        had = b.pinned.erase(p) != 0;
+        if (had) b.pinned_bytes -= n;
+    }
+    if (had) (void) cudaHostUnregister(p);
+    (void) cudaGetLastError();
+}
+// installed before main; reads the switch once
+[[maybe_unused]] const bool snapshot_pin_installed = [] {
+    const char* v = std::getenv("STRATA_SNAPSHOT_PIN");
+    if (v != nullptr && v[0] == '1' && v[1] == '\0') {
+        auto& h = strata::core::conversation_buffer_detail::segment_pin_hook();
+        h.pin = &pin_segment;
+        h.unpin = &unpin_segment;
+        return true;
+    }
+    return false;
+}();
+}   // namespace
+// The memory kind of a pointer query: `type` (CUDA 10+, ROCm 6+) or `memoryType` (older HIP's hipPointerAttribute_t).
+template <class A> auto pointer_kind(const A& a, int) -> decltype((int) a.type) { return (int) a.type; }
+template <class A> auto pointer_kind(const A& a, long) -> decltype((int) a.memoryType) { return (int) a.memoryType; }
+// STRATA_PARK_BOUNCE=1 (LEADS.md Part X X12, QuinnData 80aa020223, MIT; opt-in, same bytes): a device -> pageable-host copy goes through two
+// pinned 4 MiB buffers (park_bounce.hpp) instead of the driver's pageable path with a sync per segment.  false: failed (`error` says
+// why); `taken` false: not taken (use the plain copy).
+bool transfer_bounce(void* dst, const void* src, size_t n, std::string& error, bool& taken) {
+    taken = false;
+    static const bool on = [] { const char* v = std::getenv("STRATA_PARK_BOUNCE"); return v != nullptr && v[0] == '1'; }();
+    if (!on || n < strata::core::kParkBounceMin) return true;
+    cudaPointerAttributes as{}, ad{};
+    if (cudaPointerGetAttributes(&as, src) != cudaSuccess || cudaPointerGetAttributes(&ad, dst) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return true;
+    }
+    if (pointer_kind(as, 0) != (int) cudaMemoryTypeDevice || pointer_kind(ad, 0) != (int) cudaMemoryTypeUnregistered) return true;
+    static std::mutex mu;
+    static uint8_t* buf = nullptr;
+    std::lock_guard<std::mutex> lk(mu);
+    if (buf == nullptr && cudaHostAlloc((void**) &buf, 2 * strata::core::kParkBounceChunk, cudaHostAllocPortable) != cudaSuccess) {
+        (void) cudaGetLastError();
+        buf = nullptr;
+        return true;
+    }
+    cudaStream_t s = nullptr;
+    if (conversation_detail::private_stream(s) != cudaSuccess) { (void) cudaGetLastError(); return true; }
+    cudaEvent_t ev[2] = {nullptr, nullptr};
+    if (cudaEventCreateWithFlags(&ev[0], cudaEventDisableTiming) != cudaSuccess ||
+        cudaEventCreateWithFlags(&ev[1], cudaEventDisableTiming) != cudaSuccess) {
+        if (ev[0]) cudaEventDestroy(ev[0]);
+        (void) cudaGetLastError();
+        return true;
+    }
+    taken = true;
+    const cudaError_t e = strata::core::park_bounce_copy(dst, src, n, buf, s, ev[0], ev[1], [] { core::progress_beat(); });
+    cudaEventDestroy(ev[0]);
+    cudaEventDestroy(ev[1]);
+    if (e == cudaSuccess) return true;
+    error = std::string("conversation snapshot bounce copy: ") + cudaGetErrorString(e);
+    return false;
+}
+
 bool transfer(void* dst, const void* src, size_t n, std::string& error) {
     if (!n) return true;
     if (!src || !dst) { error = "conversation snapshot: missing state buffer"; return false; }
+    bool taken = false;
+    if (!transfer_bounce(dst, src, n, error, taken)) return false;
+    if (taken) return true;
     // Default handles both device allocations and device-mapped host pool aliases.
     const cudaError_t e = conversation_detail::copy_nonblocking(dst, src, n);
     if (e == cudaSuccess) return true;
     error = std::string("conversation snapshot copy: ") + cudaGetErrorString(e);
     return false;
+}
+
+// The session's own QSA states by owned index (the same carve as conversation_state.cpp's `owned`).
+const QsaState& session_qsa(const SessionState& ss, size_t j) {
+    return ss.qsa_states[(size_t) ss.qsa_ord0 + j];
 }
 
 // STRATA_PARK_HOST_MEMCPY=1 (opt-in, default OFF): for kv_mode != 0 (streamed/draft-ring K/V whose parts 0..3 live
@@ -397,6 +519,7 @@ void parallel_host_memcpy(const std::vector<HostCopySpan>& spans) {
     }
     pool->run(chunks);
 }
+
 } // namespace
 
 bool conversation_kv_capture_bytes(const ConversationKv& image, const QsaState& st, const ModelGeometry& g,
@@ -510,7 +633,15 @@ bool conversation_kv_save(ConversationKv& image, const QsaState& st, const Model
                             (st.kv_mode == 0 || on_device(src[i]));
         const auto t1 = tick();
         const long rf0 = trace ? conversation_trace::thread_minflt() : 0;
-        if (staged) dst[i]->resize_for_overwrite(sizes[i]);
+        // STRATA_PARK_NOFILL=1 (LEADS.md Part X X13, tka3220 5fe026bf88, MIT; also on with STRATA_PARK_BOUNCE=1, QuinnData 80aa020223):
+        // the copy below writes every byte from `keep` on, and every byte resize adds is past `keep` (keep <= the old size), so the zero
+        // fill is only written over; a failed copy discards the image.  A source-less buffer keeps the zero fill.
+        static const bool nofill = [] {
+            const char* a = std::getenv("STRATA_PARK_NOFILL");
+            const char* b = std::getenv("STRATA_PARK_BOUNCE");
+            return (a != nullptr && a[0] == '1') || (b != nullptr && b[0] == '1');
+        }();
+        if (staged || (nofill && src[i] != nullptr)) dst[i]->resize_for_overwrite(sizes[i]);
         else dst[i]->resize(sizes[i]);
         const auto t2 = tick();
         if (trace) kv_save_trace().resize_faults += conversation_trace::thread_minflt() - rf0;
@@ -628,6 +759,62 @@ bool copy_residency(const QsaState& from, const QsaState& to, const ModelGeometr
     return true;
 }
 } // namespace
+
+bool conversation_kv_validate_meta(const ConversationKv& image, const QsaState& st, const ModelGeometry& g,
+                                   int64_t upto, bool index, std::string& error) {
+    Layout l{};
+    if (!layout(st, g, upto, index, l, error)) return false;
+    if (!valid(st, l, upto, error)) return false;
+    if (image.format != l.format || image.cells != l.cells || image.heads != g.n_head_kv ||
+        image.head_dim != g.head_dim || image.page_size != l.page_size || image.pooled_rows != l.pooled_rows ||
+        image.idx_dim != g.idx_key_dim) {
+        error = "conversation snapshot: incompatible K/V geometry";
+        return false;
+    }
+    const std::array<size_t,5> sizes = {l.data, l.value_data, l.scales, l.value_scales, l.pooled};
+    const auto dst = pools(st);
+    for (size_t i = 0; i < sizes.size(); ++i)
+        if (sizes[i] && !dst[i]) { error = "conversation snapshot: missing target state buffer"; return false; }
+    return true;
+}
+
+bool conversation_kv_targets(const SavedConversation& image, const SessionState& ss, const ModelGeometry& g,
+                             const QsaState* draft, std::vector<ConversationKvTarget>& targets, std::string& error) {
+    targets.clear();
+    const size_t layers = (size_t) std::max<int64_t>(ss.qsa_alloc, 0);
+    if (image.kv.size() != layers + (draft ? 1 : 0)) { error = "conversation snapshot: invalid K/V layer count"; return false; }
+    const int64_t upto = (int64_t) image.live.ids.size();
+    targets.reserve(image.kv.size());
+    for (size_t j = 0; j < image.kv.size(); ++j) {
+        const bool index = j < layers;
+        const QsaState& st = index ? session_qsa(ss, j) : *draft;
+        if (!conversation_kv_validate_meta(image.kv[j], st, g, upto, index, error)) return false;
+        ConversationKvTarget t;
+        t.state = &st; t.geometry = &g; t.upto = upto; t.index = index;
+        const auto dst = pools(st);
+        for (size_t i = 0; i < 5; ++i) t.pool[i] = static_cast<uint8_t*>(dst[i]);
+        if (!conversation_kv_part_sizes(st, g, upto, index, t.sizes, error)) return false;
+        targets.push_back(t);
+    }
+    return true;
+}
+
+bool conversation_kv_targets(const SavedConversation& image, const SessionState& ss, const ModelGeometry& g,
+                             const QsaState& draft, std::vector<ConversationKvTarget>& targets, std::string& error) {
+    return conversation_kv_targets(image, ss, g, &draft, targets, error);
+}
+
+bool ConversationKvTarget::apply(size_t part, uint64_t offset, const void* data, size_t n, std::string& error) const {
+    if (part >= 5 || offset > sizes[part] || n > sizes[part] - offset) {
+        error = "conversation snapshot: K/V block outside its part";
+        return false;
+    }
+    return transfer(pool[part] + offset, data, n, error);
+}
+
+bool ConversationKvTarget::finish(std::string& error) const {
+    return refresh_residency(*state, *geometry, upto, error);
+}
 
 bool conversation_kv_copy(const QsaState& from, const QsaState& to, const ModelGeometry& g,
                           int64_t upto, bool index, std::string& error, bool queued) {

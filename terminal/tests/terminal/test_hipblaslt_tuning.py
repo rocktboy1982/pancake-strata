@@ -99,6 +99,80 @@ class Decision(TempDir):
         pkg_v1 = fake_package(self.root / "v1only", version=100600, tables=(("gfx1201", 100500),))
         self.assertIsNone(ht.resolve(pkg_v1, ["gfx1201"], environ=ON).path)
 
+    # --- V3 (hipBLASLt program T2): rows keyed by solution-name hash, catalog fingerprints in the header ---
+
+    V3_HEADER = "STRATA_HIPBLASLT_TUNING_V3 {arch} {version} cat_bf16=00000000000000aa cat_f16=00000000000000bb"
+
+    def v3_table(self, folder: Path, arch: str, version: int, *, header: str | None = None) -> Path:
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / ht.table_name(arch, version)
+        head = header if header is not None else self.V3_HEADER.format(arch=arch, version=version)
+        path.write_text("# V3 solution-name table\n" + head + "\nbf16 128 2560 128 4096 73754 0 1111111111111111 2222222222222222   # MT96x96x32\n",
+                        encoding="utf-8")
+        return path
+
+    def test_v3_header_is_recognised_with_its_fingerprints(self):
+        path = self.v3_table(self.root, "gfx1100", 100500)
+        self.assertEqual(ht.header_format_version(path, "gfx1100", 100500), 3)
+        self.assertTrue(ht.header_ok(path, "gfx1100", 100500))
+        self.assertIsNone(ht.header_format_version(path, "gfx1100", 100501))      # the version must match the file name
+        self.assertIsNone(ht.header_format_version(path, "gfx1101", 100500))      # and the architecture
+        # a header with a missing, short or misplaced fingerprint is not a V3 header
+        for bad in ("STRATA_HIPBLASLT_TUNING_V3 gfx1100 100500",
+                    "STRATA_HIPBLASLT_TUNING_V3 gfx1100 100500 cat_bf16=00000000000000aa",
+                    "STRATA_HIPBLASLT_TUNING_V3 gfx1100 100500 cat_bf16=00000000000000a cat_f16=00000000000000bb",
+                    "STRATA_HIPBLASLT_TUNING_V3 gfx1100 100500 cat_f16=00000000000000bb cat_bf16=00000000000000aa",
+                    "STRATA_HIPBLASLT_TUNING_V3 gfx1100 100500 cat_bf16=00000000000000aa cat_f16=00000000000000bb extra"):
+            self.assertIsNone(ht.header_format_version(self.v3_table(self.root / "bad", "gfx1100", 100500, header=bad), "gfx1100", 100500), bad)
+        # V1 and V2 are still read as before
+        self.assertEqual(ht.header_format_version(fake_table(self.root / "v1", "gfx1100", 100500), "gfx1100", 100500), 1)
+        self.assertEqual(ht.header_format_version(fake_table(self.root / "v2", "gfx1100", 100500, header=f"{ht.HEADER_V2} gfx1100 100500"),
+                                                  "gfx1100", 100500), 2)
+
+    def test_v3_table_of_the_packages_own_version_is_used_like_any_other(self):
+        pkg = fake_package(self.root, version=100500, tables=())
+        self.v3_table(pkg / "tuning", "gfx1100", 100500)
+        d = ht.resolve(pkg, ["gfx1100"], environ=ON)
+        self.assertEqual(d.path, pkg / "tuning" / "gfx1100-hipblaslt-100500.txt")
+
+    def test_v3_table_of_another_version_needs_the_namekey_switch(self):
+        pkg = fake_package(self.root, version=100600, tables=())
+        self.v3_table(pkg / "tuning", "gfx1100", 100500)
+        off = ht.resolve(pkg, ["gfx1100"], environ=ON)                                    # like V1: its own version only
+        self.assertIsNone(off.path)
+        self.assertEqual(off.level, "warn")
+        on = ht.resolve(pkg, ["gfx1100"], environ={**ON, ht.NAMEKEY_VAR: "1"})
+        self.assertEqual(on.path, pkg / "tuning" / "gfx1100-hipblaslt-100500.txt")
+        in_cfg = ht.resolve(pkg, ["gfx1100"], environ=ON, cfg={"env": {ht.NAMEKEY_VAR: "on"}})
+        self.assertEqual(in_cfg.path, on.path)
+        for word in ("", "0", "off", "no", "2"):
+            self.assertIsNone(ht.resolve(pkg, ["gfx1100"], environ={**ON, ht.NAMEKEY_VAR: word}).path, word)
+
+    def test_the_namekey_floor_is_100500_and_v1_never_crosses(self):
+        pkg = fake_package(self.root, version=100401, tables=())
+        self.v3_table(pkg / "tuning", "gfx1100", 100202)
+        self.assertIsNone(ht.resolve(pkg, ["gfx1100"], environ={**ON, ht.NAMEKEY_VAR: "1"}).path)     # below 100500: never
+        pkg1 = fake_package(self.root / "v1", version=100600, tables=(("gfx1100", 100500),))
+        self.assertIsNone(ht.resolve(pkg1, ["gfx1100"], environ={**ON, ht.NAMEKEY_VAR: "1"}).path)   # a V1 table never crosses, switch or not
+
+    def test_namekey_enabled_reads_the_engines_spellings(self):
+        self.assertFalse(ht.namekey_enabled({}))
+        for word in ("1", "on", "ON", "true", "yes", " 1 "):
+            self.assertTrue(ht.namekey_enabled({ht.NAMEKEY_VAR: word}), word)
+        for word in ("", "0", "off", "false", "no", "2", "x"):
+            self.assertFalse(ht.namekey_enabled({ht.NAMEKEY_VAR: word}), word)
+
+    def test_check_stage_accepts_a_v3_table_and_refuses_a_v3_header_that_disagrees(self):
+        stage = self.root / "stage"
+        stage.mkdir()
+        (stage / "BUILD.json").write_text(json.dumps({"hipblaslt_version": 100500}), encoding="utf-8")
+        self.v3_table(stage / "tuning", "gfx1100", 100500)
+        self.assertEqual(ht.check_stage(stage, ("gfx1100",)), [])
+        self.v3_table(stage / "tuning", "gfx1100", 100500, header="STRATA_HIPBLASLT_TUNING_V3 gfx1100 100500")    # no fingerprints
+        problems = ht.check_stage(stage, ("gfx1100",))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("header line", problems[0])
+
     def test_a_card_without_a_table_in_the_package_gets_plain_hipblas_and_one_line(self):
         pkg = fake_package(self.root)
         d = ht.resolve(pkg, ["gfx1200"], environ=ON)
@@ -421,6 +495,34 @@ class SetupFindsThePackageTable(TempDir):
             os.environ[ht.SWITCH] = "off"
             self.assertIsNone(setup.hipblaslt_table("gfx1201", [], 100500, [pkg / "tuning"]))
         self.assertTrue(any("no hipBLASLt tuning table" in str(line) for line in seen))
+
+
+class TableReportLineContract(unittest.TestCase):
+    """The engine's STRATA_HIPBLASLT_REPORT line (hipblaslt_policy.hpp report_line, tested natively in hipblaslt_policy_test) is what the bench
+    specs' proof patterns look for: the fields and their order must not drift from the pattern documented in tools/pancake/spec_lint.py."""
+
+    PROOF = r"hipBLASLt table: file=\S+ version=\d+ rows=\d+ applied=\d+ rejected=0 "
+
+    def test_a_clean_and_a_rejecting_line_against_the_proof_pattern(self):
+        import re
+        clean = ("prefill gemm: hipBLASLt table: file=gfx1100-hipblaslt-100500.txt version=100500 rows=24 applied=24 rejected=0 "
+                 "(missing_index=0 kernel_mismatch=0 unsupported=0 workspace=0) coverage=pending resolve_s=1.20")
+        bad = clean.replace("applied=24 rejected=0 (missing_index=0", "applied=20 rejected=4 (missing_index=4")
+        self.assertTrue(re.search(self.PROOF, clean))
+        self.assertFalse(re.search(self.PROOF, bad))
+        self.assertFalse(re.search(self.PROOF, "prefill gemm: hipBLASLt table: none (no file)"))
+
+    def test_the_engine_source_prints_those_fields_in_that_order(self):
+        src = (ROOT.parent / "engine" / "src" / "prefill" / "hipblaslt_policy.hpp").read_text(encoding="utf-8")
+        order = ["hipBLASLt table: file=", '" version="', '" rows="', '" applied="', '" rejected="', "(missing_index=", " kernel_mismatch=",
+                 " unsupported=", " workspace=", ") coverage="]
+        at = src.index("inline std::string report_line")
+        for piece in order:
+            at = src.index(piece, at) + len(piece)
+
+    def test_the_documented_pattern_is_in_spec_lint(self):
+        text = (ROOT.parent / "tools" / "pancake" / "spec_lint.py").read_text(encoding="utf-8")
+        self.assertIn("hipBLASLt table: file=", text)
 
 
 if __name__ == "__main__":

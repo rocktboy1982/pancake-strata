@@ -37,9 +37,7 @@
 #include "strata/prefill/mmq_ids_margin.hpp"
 #include "strata/prefill/moe_fused_iq.hpp"
 #include "strata/prefill/moe_mmq.hpp"
-#if !defined(FB_HIP)
-#include "strata/prefill/moe_fused_q36.hpp"
-#endif
+#include "strata/prefill/moe_fused_q36.hpp"   // (HIP too: the Qwen3.6 copy is in strata_pf_own; its gfx11 form with STRATA_Q36_FUSED_W11=1, gfx12 as always)
 
 #include "ggml.h"
 #include "strata/quant/types.hpp"
@@ -459,7 +457,6 @@ struct FusedFlash {
         fused::experts_native(b, g, ne, n, scr, xa, src, ha, dm, st);
     }
 };
-#if !defined(FB_HIP)
 namespace fq = strata::prefill::fused_q36;
 struct FusedQ36 {
     using Batch = fq::Batch;
@@ -471,7 +468,6 @@ struct FusedQ36 {
         fq::experts_native_ext(b, g, ne, n, scr, xa, src, ha, dm, st);
     }
 };
-#endif
 
 struct FusedBase {
     virtual ~FusedBase() = default;
@@ -737,11 +733,7 @@ void run_cell(const Pair& p, const Shape& s, int T, const Opts& o, const Card& c
     const bool mmq_ok = !o.no_mmq && mmq::built() && mmq::supported((int) p.gu) && mmq::supported((int) p.d) && mmq::fits((int) p.gu, FF2) && mmq::fits((int) p.d, N);
     const bool fp16_ok = !o.no_fp16 && fp16_shape_ok && kern::iq_supported((int) p.gu) && kern::iq_supported((int) p.d);
     const bool fused_flash = !o.no_fused && N == (int) fused::kMoeEmbd && FF == (int) fused::kMoeFF && FusedFlash::supported((int) p.gu, (int) p.d);
-#if !defined(FB_HIP)
     const bool fused_q36 = !o.no_fused && !fused_flash && N == fq::kQ36Embd && FF == fq::kQ36FF && FusedQ36::supported((int) p.gu, (int) p.d);
-#else
-    const bool fused_q36 = false;
-#endif
     const bool grp_ok = !o.no_grp && (o.grouped || s.name == "q36") && kern::native_expert_supported((int) p.gu, (int) p.d, N, FF);
     const bool fr_ok = fp16_ok && kern::native_expert_supported((int) p.gu, (int) p.d, N, FF);
     const bool i8_ok = o.i8 && kern::native_expert_supported((int) p.gu, (int) p.d, N, FF) && kern::native_expert_i8_supported(kern::native_expert_layout((int) p.gu, (int) p.d, N, FF));
@@ -756,9 +748,7 @@ void run_cell(const Pair& p, const Shape& s, int T, const Opts& o, const Card& c
     if (grp_ok) gp = std::make_unique<GrpPath>(p, s, T, rows, r, blob, dm);
     if (i8_ok) ip = std::make_unique<I8Path>(p, s, T, rows, r, blob, dm);
     if (fused_flash) fu = std::make_unique<FusedPath<FusedFlash>>(p, geo, s, T, rows, ids, blob, dm);
-#if !defined(FB_HIP)
     if (fused_q36) fu = std::make_unique<FusedPath<FusedQ36>>(p, geo, s, T, rows, ids, blob, dm);
-#endif
     ck(cudaDeviceSynchronize(), "uploads");   // (the uploads above are on the legacy stream, the work below on a non-blocking one)
 
     auto pair_rows = [&] { return r.row_of; };

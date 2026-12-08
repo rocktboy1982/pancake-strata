@@ -65,6 +65,12 @@ struct ForesightSwap {
     bool verify = false;                     ///< STRATA_FS_VERIFY=1: read every landed slot back and compare (slow, tests)
     uint64_t verify_ok = 0, verify_bad = 0;
     uint64_t dropped = 0;                    ///< slots dropped because an exchange moved their expert's bytes (under smu_)
+    /// STRATA_FS_AFFINITY=P (opt-in, 0 = off: no table, no call does anything).  ExFlow-style inter-layer expert affinity
+    /// (paper "ExFlow", LEADS.md Part E): an online count table P(expert b at layer l+1 | expert a at layer l) from the
+    /// routed sets the pool sees; after each layer's plan the P best-scored next-layer experts that are not cached are
+    /// requested as predicted copies (the same slots, budget and reuse rule as the router look-ahead).  Moves bytes only.
+    int affinity_k = 0;
+    uint64_t affinity_pred = 0;              ///< copies requested from the affinity table (under smu_)
     static constexpr int16_t kHeld = -2;     ///< `where`: an exchange is moving this expert's bytes, no copy now (#2134)
     static constexpr int32_t kDropped = -2;  ///< Slot::expert: dropped by `hold`, reusable under the same depth rule
 
@@ -88,11 +94,18 @@ struct ForesightSwap {
     /// first) and no copy of it is issued until `unhold`, when its bytes sit at their new place.  Any thread.
     void hold(int64_t layer, int32_t expert);
     void unhold(int64_t layer, int32_t expert);
+    /// The pool, once per layer with that layer's distinct routed experts; `host_res_next` = the next layer's residency
+    /// row (slot or -1, n_expert entries) or nullptr.
+    void affinity(ExpertSource* src, int64_t layer, const int32_t* ex, int n, const int32_t* host_res_next);
     std::string report() const;
 
 private:
     void request_locked(ExpertSource* src, int64_t layer, int32_t expert, bool predicted);
     std::mutex smu_;                         ///< slot, where, card_* and the counters: the pool thread and the look-ahead thread
+    std::vector<uint16_t> aff_;              ///< STRATA_FS_AFFINITY: (n_layers - 1) x n_expert x n_expert counts (under smu_)
+    std::vector<int32_t> aff_prev_;          ///< the last layer's distinct experts
+    int64_t aff_prev_layer_ = -1;
+    std::vector<uint32_t> aff_score_;
     std::mutex mu_;
     std::condition_variable cv_;
     std::deque<int64_t> queue_;              ///< slot indices whose copy the filler issues

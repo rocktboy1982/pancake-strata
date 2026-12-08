@@ -16,13 +16,35 @@ bit-exact run to run). Only ``exact`` is picked on its own; the others need the 
 
 from __future__ import annotations
 
+import functools
+import json
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Sequence
 
 from strata_control import user_args
 
 ANSWER_ORDER = ("exact", "placement", "nonrepeatable", "quality")
+
+#: ONE mapping between the answer classes of this screen and the exactness classes of the settings register (B3, terminal/data/settings-register.json
+#: and engine/include/strata/core/switch_class.hpp): exact = E0 (bit-exact), placement and nonrepeatable = E1 (same math, other last bits),
+#: quality = LOSSY (changes the output).  UNKNOWN (nobody proved a class) has no answer class: answer_class falls back to its own tables for it.
+EXACT_OF_ANSWER = {"exact": "E0", "placement": "E1", "nonrepeatable": "E1", "quality": "LOSSY"}
+#: the way back: E1 is "placement" (a setting that is only not repeatable run to run is named in ANSWER_OF_FLAG / the arm, not by the register)
+ANSWER_OF_EXACT = {"E0": "exact", "E1": "placement", "LOSSY": "quality"}
+
+_REGISTER = Path(__file__).resolve().parent.parent / "data" / "settings-register.json"
+
+
+@functools.lru_cache(maxsize=1)
+def registry_exactness() -> dict[str, str]:
+    """name -> E0 | E1 | LOSSY | UNKNOWN for the settings of the register that carry a class; {} when the file cannot be read (never raises)."""
+    try:
+        doc = json.loads(_REGISTER.read_text(encoding="utf-8"))
+        return {e["name"]: e["exactness"] for e in doc.get("settings", []) if e.get("exactness") in ("E0", "E1", "LOSSY", "UNKNOWN")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
 
 #: What the Tune screen says about a preset's answer class (3.4), in plain words.
 ANSWER_NOTICE = {
@@ -356,9 +378,19 @@ def _flags_of(argv: Sequence[str]) -> set[str]:
     return {a for a in argv if isinstance(a, str) and a.startswith("--")}
 
 
+def answer_notice_for_exactness(exactness: str) -> str:
+    """The notice of the Tune screen for a register class (E0 / E1 / LOSSY): the same text as ANSWER_NOTICE of the mapped answer class."""
+    return ANSWER_NOTICE.get(ANSWER_OF_EXACT.get(exactness, ""), "")
+
+
 def answer_class(args: dict[str, Any], env: dict[str, str | None] | None = None,
-                 base_args: dict[str, Any] | None = None) -> tuple[str, list[str]]:
-    """The worst answer class among the settings that differ from the base, and which flags cause it."""
+                 base_args: dict[str, Any] | None = None,
+                 base_env: dict[str, str | None] | None = None) -> tuple[str, list[str]]:
+    """The worst answer class among the settings that differ from the base, and which flags / switches cause it.
+
+    A flag's class comes from ANSWER_OF_FLAG.  An environment switch that is set (not None, not "" and not "0") and differs from the base
+    takes the class the settings register gives it (registry_exactness: E0 = exact, E1 = placement, LOSSY = quality); a switch with no class
+    or UNKNOWN is not counted here (the arm's own class stays the fallback)."""
     worst, fields = "exact", []
     base_args = base_args or {}
     for flag, value in args.items():
@@ -367,6 +399,15 @@ def answer_class(args: dict[str, Any], env: dict[str, str | None] | None = None,
         cls = ANSWER_OF_FLAG.get(flag)
         if cls:
             fields.append(flag)
+            if ANSWER_ORDER.index(cls) > ANSWER_ORDER.index(worst):
+                worst = cls
+    base_env = base_env or {}
+    for name, value in (env or {}).items():
+        if value in (None, "", "0") or base_env.get(name) == value:
+            continue
+        cls = ANSWER_OF_EXACT.get(registry_exactness().get(name, "UNKNOWN"))
+        if cls and cls != "exact":
+            fields.append(name)
             if ANSWER_ORDER.index(cls) > ANSWER_ORDER.index(worst):
                 worst = cls
     return worst, fields

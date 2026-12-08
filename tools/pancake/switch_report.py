@@ -31,8 +31,12 @@ every start and arm, so it cannot say which run a line belongs to.  This tool on
 import argparse
 import json
 import re
+import statistics
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import telemetry_parse  # noqa: E402  (MOD_PLAN B4: the one regex set for the engine's "strata telemetry:" line)
 
 ROOT = Path(__file__).resolve().parents[2]
 SWITCH_LINE = re.compile(r"strata switch: (?P<name>\w+?)(?:=\S*)? (?P<state>acted|will not act):[ \t]*(?P<detail>.*)")
@@ -101,6 +105,27 @@ def arm_status(env, logs, exempt):
     return out
 
 
+def arm_telemetry(logs):
+    """MOD_PLAN B4: the per-request "strata telemetry:" lines of an arm's engine logs (STRATA_TELEMETRY=1) -> a summary dict, or None when no log has one.
+    Means over requests (each request counts once): hit / pcie / cpu share, the expert union per layer-window, the CPU-critical window share."""
+    reqs = [t for text in logs if text is not None for t in telemetry_parse.parse_lines(text.splitlines())]
+    if not reqs:
+        return None
+    out = {"requests": len(reqs), "windows": sum(r.get("windows") or 0 for r in reqs)}
+    for key in ("hit_pct", "pcie_pct", "cpu_pct", "union_mean", "cpu_critical_windows_pct", "cpu_exposed_pct"):
+        vals = [r[key] for r in reqs if isinstance(r.get(key), (int, float))]
+        if vals:
+            out[key] = round(statistics.fmean(vals), 2)
+    return out
+
+
+def telemetry_text(t):
+    """One line for arm_telemetry's dict."""
+    names = (("hit_pct", "hit %"), ("pcie_pct", "pcie %"), ("cpu_pct", "cpu %"), ("union_mean", "union/layer"),
+             ("cpu_critical_windows_pct", "cpu-critical windows %"), ("cpu_exposed_pct", "cpu exposed %"))
+    return f"{t['requests']} requests, {t['windows']} windows; " + ", ".join(f"{label} {t[k]}" for k, label in names if k in t)
+
+
 # ------------------------------------------------------------------------------------------------ command line
 def folder_logs(folder):
     """{arm: [log text per attempt]} for every <arm>-r<rep>-a<attempt> log in the folder."""
@@ -131,6 +156,9 @@ def main(argv=None):
         for name, (status, text) in arm_status(env, runs, exempt).items():
             print(f"  {status:8s} {name}: {text}")
             worst = max(worst, int(status not in (ACTED, EXEMPT)))
+        tel = arm_telemetry(runs)
+        if tel:   # (information only: never changes the exit code)
+            print(f"  TELEMETRY {telemetry_text(tel)}")
     return worst
 
 

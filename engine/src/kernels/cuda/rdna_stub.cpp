@@ -11,6 +11,8 @@
 // rdna_gr.cu: the RDNA read does not exist here; every caller keeps its own path.
 namespace strata::kernels {
 bool rdna_gr_enabled() { return false; }
+bool rdna_gr_q8_enabled() { return false; }
+void rdna_gr_q8_read_multi(const FusedGrArgs*, int, float*, void*, unsigned long long*, int) {}
 bool rdna_r8_scratch_init(long long) { return false; }
 const uint16_t* rdna_r8_to_bf16(const int8_t*, long long, long long, int, void*) { return nullptr; }
 void rdna_gr_read_multi(const FusedGrArgs*, int, float*, void*, unsigned long long*, int) {}
@@ -21,5 +23,14 @@ namespace strata::kernels {
 bool rdna_q6k_enabled() { return false; }
 bool rdna_q6k_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
 bool rdna_kq_mmvq(int, const void*, const void*, float*, int, int, int, void*) { return false; }
+bool rdna_kq_mmvq2(int, const void*, const void*, float*, int, int, int, void*, const void*, float*, int) { return false; }
+bool rdna_q3k_fuse_enabled() { return false; }
+bool rdna_q3k_repack_requested() { return false; }
+bool rdna_q3k_repack_enabled() { return false; }
+bool rdna_q3k_repack_eligible(int, int) { return false; }
+size_t rdna_q3k_packed_bytes(int, int) { return 0; }
+void rdna_q3k_pack_host(const void*, void*, int, int) {}
+void rdna_q3k_register(const void*, const void*) {}
+void rdna_q3k_unregister(const void*) {}
 }  // namespace strata::kernels
 #endif

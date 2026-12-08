@@ -44,9 +44,20 @@ def _manifest_switches():
     return out
 
 
+def _dev_line_names():
+    """Dev line only (dev-v0227): the switches of LEADS.md 'Appendix: Dev-only switch list' are coded default off on the work line and are NOT in
+    the main delivery, so the manifest does not list them; plus the register-note upgrades that only the dev line carries.  On main the register
+    has none of them, so this exempts nothing there."""
+    txt = (ROOT / "LEADS.md").read_text(encoding="utf-8")
+    i = txt.find("## Appendix: Dev-only switch list")
+    names = set(re.findall(r"`(STRATA_[A-Z0-9_]+)`", txt[i:])) if i >= 0 else set()
+    return names | {"STRATA_ROUTE_TAIL_RENORM"}      # dev note says LOSSY (needs ROUTE_TAIL_SKIP > 0); main keeps the plain note
+
+
 def _lossy_register_entries():
+    dev_only = _dev_line_names()
     for e in REG["settings"]:
-        if e.get("status") == "retired":
+        if e.get("status") == "retired" or e["name"] in dev_only:
             continue
         ex = str(e.get("exactness") or "")
         if ex.startswith(("LOSSY", "NEAR")) or "LOSSY" in e.get("note", "")[:300]:

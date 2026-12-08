@@ -26,6 +26,10 @@ preset is a change of the profile and nothing is written twice.
 * `pancake-inkling-longctx` - Inkling-2-Mini, explicit opt-in only (never the default): STRATA_INK_GQA_SHARED=1, STRATA_INK_DEC_SPLITS=16,
   STRATA_INK_DEC_FUSE=31 and nothing else; HIP, one card, gfx1100..gfx1103.  Near-equivalent, NOT bit-exact (see INK_DESCRIPTION).
   `--profile stock` or a re-run without the profile takes the three entries out again.
+* `pancake-q36`    - Qwen3.6-35B-A3B / Ornith-1.5 (the q36 engine path), explicit opt-in only (never the default): `--kv fp16`, nothing else; HIP,
+  one card, gfx1100.  The q36 engine's K/V cache is fp32 by default (4 KiB per token per attention layer); fp16 halves it.  Measured on
+  Qwen3.6 UD-Q4_K_XL, RX 7900 XT: decode at 32K +36% (47.7 -> 65.1 tok/s, ONE repeat), text identical to fp32 on the short cases; the
+  64K prefill is unchanged.  Quality at long context and the other models are being gated (see Q36_NOTE); `--profile stock` undoes it.
 
 * `pancake-q20` / `pancake-q20-max` - the Q2_0 pack, explicit opt-in only (never the default), applied by the install tiers `balanced` /
   `max` of the engine `flashnext-q20` (terminal/data/install-tiers.json) or by `--profile`: HIP, one gfx1100 card, Qwen3.8-Flash-Next
@@ -50,11 +54,12 @@ import shutil
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+Q36 = "pancake-q36"            # explicit opt-in only, the q36 engine path (Qwen3.6 / Ornith, HIP gfx1100): never the default (see apply_q36_kv())
 INK = "pancake-inkling-longctx"   # explicit opt-in only, Inkling-2-Mini (HIP, gfx1100..gfx1103): never the default (see apply_inkling())
 Q20 = "pancake-q20"            # explicit opt-in only (tier balanced of the Q2_0 pack): STRATA_VERIFY_ECAP=1
 Q20_MAX = "pancake-q20-max"    # explicit opt-in only (tier max of the Q2_0 pack): STRATA_VERIFY_ECAP=0 + MIN_ROWS 5; the alternative of Q20 (one switch, two caps)
 Q20_PROFILES = (Q20, Q20_MAX)
-PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", INK, Q20, Q20_MAX)
+PROFILES = ("stock", "pancake-exact", "pancake", "pancake-iq3", INK, Q20, Q20_MAX, Q36)
 IQ3 = "pancake-iq3"            # explicit opt-in only: never the default (see apply()); since 2026-12-03 the EXACT arena recipe
 IQ3_PROFILES = (IQ3,)
 DEFAULT = "pancake-exact"    # the fork default; only where it applies (see applies())
@@ -106,6 +111,17 @@ INK_DESCRIPTION = ("pancake-inkling-longctx (opt-in, Inkling-2-Mini on gfx1100..
 INK_NOTE = ("pancake-inkling-longctx is NOT bit-exact: the shared-K/V attention and the 16-split decode attention reorder reductions "
             "(deterministic run to run; compare with greedy agreement, not hashes).  Measured with the DFlash 2 drafter: decode +3% at 32K, "
             "+12.5% at 64K, +14% at 118K, edit / 4K -1..-3%.  Use it for long contexts; `--profile stock` (or a re-run without the profile) undoes it")
+#: pancake-q36: exactly one engine option, `--kv fp16`, nothing else (no env entry: the engine's own flag).  Default OFF; the profile never overrides
+#: a --kv the person chose.  Written only; the quality gate (KL / needle / text agreement at 32K and 64K) has not run yet.
+Q36_KV = "fp16"
+Q36_ARCHES = ("gfx1100",)
+Q36_FAMILIES = ("qwen36", "ornith")
+Q36_DESCRIPTION = ("pancake-q36 (opt-in, Qwen3.6-35B-A3B / Ornith-1.5 on one gfx1100 card, HIP): --kv fp16 (the K/V cache at half the fp32 default); "
+                   "MEASURED on Qwen3.6 UD-Q4_K_XL only: decode at 32K +36% (one repeat), text identical to fp32 on the short cases, 64K prefill "
+                   "unchanged; frees ~2.75 GiB of VRAM.  NOT yet gated at long context; Q6_K_XL and Ornith not measured")
+Q36_NOTE = ("pancake-q36 keeps the K/V cache in fp16 (the default is fp32).  Measured on Qwen3.6 UD-Q4_K_XL: decode at 32K +36% (one repeat), text "
+            "identical to fp32 on the short cases; long-context quality and the Q6_K_XL / Ornith models have not been checked yet.  "
+            "`--profile stock` (or a re-run without the profile) goes back to fp32; an explicit --kv is always kept")
 
 
 def preset_dir(root: Path) -> Path:
@@ -144,6 +160,25 @@ def applies(*, hip: bool, arch: Any = None, family: Any = None, model: Any = Non
     return bool(hip) and not multi and str(arch or "").split(":")[0].lower() == MEASURED["arch"]         and family == MEASURED["family"] and str(model or "").upper() == MEASURED["model"]
 
 
+def applies_q36(*, hip: bool, arch: Any = None, family: Any = None, multi: Any = None) -> bool:
+    """True when the install is the one pancake-q36 was measured on: HIP, one card, gfx1100, a q36-engine family (Qwen3.6 / Ornith)."""
+    return bool(hip) and not multi and str(arch or "").split(":")[0].lower() in Q36_ARCHES and family in Q36_FAMILIES
+
+
+def apply_q36_kv(kv: str | None, *, hip: bool, say: Callable[[str], None] = print, warn: Callable[[str], None] = print, arch: Any = None,
+                 family: Any = None, multi: Any = None) -> str | None:
+    """`--profile pancake-q36` for a q36-engine install (explicit only): the K/V width setup writes as `--kv`.  `kv` is what the person asked for
+    (--kv): kept as it is, the profile never overrides it.  None (nothing asked) becomes "fp16" where the profile applies; elsewhere one
+    warning and None (the engine's fp32 default)."""
+    if kv:
+        say(f"profile {Q36}: --kv {kv} was asked for explicitly and is kept")
+        return kv
+    if not applies_q36(hip=hip, arch=arch, family=family, multi=multi):
+        warn(f"--profile {Q36}: measured on HIP, one gfx1100 card, Qwen3.6 / Ornith (the q36 engine); this install is another, the stock config is kept")
+        return None
+    say(f"profile {Q36}: --kv {Q36_KV}")
+    warn(Q36_NOTE)
+    return Q36_KV
 def applies_q20(*, hip: bool, arch: Any = None, family: Any = None, model: Any = None, multi: Any = None) -> bool:
     """True when the install is the one the Q2_0 profiles were measured on: HIP, gfx1100, one card, Flash-Next (qwen) Q2_0."""
     return bool(hip) and not multi and str(arch or "").split(":")[0].lower() == Q20_MEASURED["arch"] \
@@ -290,6 +325,9 @@ def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, sa
     `profile` None or "" is the DEFAULT (pancake-exact): it acts only where applies() holds, and is silent everywhere else, so
     every other setup is unchanged.  An explicit profile name acts on any HIP install (and warns on another backend)."""
     implicit = profile in (None, "")
+    if profile == Q36:                                 # the q36 engine path only (setup.install_own_path calls apply_q36_kv); another install ignores it
+        warn(f"--profile {Q36} applies to Qwen3.6 / Ornith (the q36 engine path) only; this install is another model, the stock config is kept")
+        return cfg
     if profile == INK:                                 # Inkling-2-Mini only (setup.install_inkling2 calls apply_inkling); a Qwen install ignores it
         warn(f"--profile {INK} applies to Inkling-2-Mini only; this install is another model, the stock config is kept")
         return cfg
@@ -300,7 +338,7 @@ def apply(cfg: dict[str, Any], profile: str | None, root: Path, *, hip: bool, sa
             return cfg
         profile = DEFAULT
     if profile not in PRESETS:
-        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-inkling-longctx, pancake-q20, pancake-q20-max): the stock config is kept")
+        warn(f"unknown profile {profile!r} (stock, pancake-exact, pancake, pancake-iq3, pancake-inkling-longctx, pancake-q20, pancake-q20-max, pancake-q36): the stock config is kept")
         return cfg
     if profile in Q20_PROFILES:                        # explicit only (the Q2_0 tiers or --profile): never the implicit default above
         if not hip:

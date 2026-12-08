@@ -16,17 +16,31 @@
 namespace strata::core {
 
 namespace conversation_buffer_detail {
+// STRATA_SNAPSHOT_PIN=1 (LEADS.md Part Y Y1, liedwardtw 8d05f651cc; off by default): conversation_snapshot.cpp installs a pair of hooks that lock a
+// heap segment's pages (cudaHostRegister) when it is allocated and unlock them when it is freed, so the restore's host -> device copy reads pinned
+// memory.  Unset: both are null and a segment is ::operator new / ::operator delete as always.
+struct SegmentPinHook {
+    void (*pin)(void* p, size_t bytes) = nullptr;
+    void (*unpin)(void* p, size_t bytes) noexcept = nullptr;
+};
+inline SegmentPinHook& segment_pin_hook() {
+    static SegmentPinHook h;
+    return h;
+}
 // Where a segment's bytes come from: the process-wide segment pool (STRATA_PARK_SEGPOOL_MIB, conversation_segment_pool.hpp)
 // when one is installed and has a free run for it, else ::operator new as always.  The pool decides by pointer on the way
 // back, so allocate and deallocate always agree.
 inline void* segment_alloc(size_t bytes) {
     if (SegmentPool* pool = segment_pool())
         if (void* p = pool->allocate(bytes)) return p;
-    return ::operator new(bytes);
+    void* p = ::operator new(bytes);
+    if (const auto pin = segment_pin_hook().pin) pin(p, bytes);
+    return p;
 }
 inline void segment_free(void* p, size_t bytes) noexcept {
     if (SegmentPool* pool = segment_pool())
         if (pool->deallocate(p, bytes)) return;
+    if (const auto unpin = segment_pin_hook().unpin) unpin(p, bytes);
     ::operator delete(p);
 }
 }   // namespace conversation_buffer_detail

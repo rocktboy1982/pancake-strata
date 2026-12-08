@@ -41,6 +41,17 @@ bool strata_pf_hcdown_exact_bf16(const uint16_t* X, int64_t ldx, const uint16_t*
                                  int64_t K, void* stream = nullptr);
 bool strata_pf_gemm_f16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, int64_t ldw, float* Y, int64_t T,
                            int64_t N, int64_t K, int64_t ldy, float beta, void* stream = nullptr);
+/// The same with the kernel_bk64 variant chosen by the caller, not by the environment (STRATA_PF_SCHED 0..3, STRATA_PF_NTSTORE 0..2,
+/// STRATA_PF_XSWZ 0..1, STRATA_PF_TILESEL 0..1; (0, 0, 0, 0) = the default launch): used by hip_prefill_wmma_gemm_parity and
+/// pf_gemm_bench.  False, nothing launched, for a combination that is not instantiated.
+bool strata_pf_gemm_f16_ld_variant(const uint16_t* X, int64_t ldx, const uint16_t* W, int64_t ldw, float* Y, int64_t T,
+                                   int64_t N, int64_t K, int64_t ldy, float beta, void* stream, int sched, int nts, int xs,
+                                   int tilesel);
+/// Per-shape dual dispatch (STRATA_PF_DISPATCH, STRATA_PF_DISPATCH_BF16=1): Y = beta * Y + X . W^T with BF16 X and W (strides ldx, ldw >= K,
+/// multiples of 8), FP32 out, beta 0 or 1; T >= 64, N >= 1024, K a multiple of 64; the 128 x 256 BK 64 kernel (pfg::kernel_bk64_bf16).
+/// False (nothing launched) otherwise / off gfx11.
+bool strata_pf_gemm_bf16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, int64_t ldw, float* Y, int64_t T, int64_t N,
+                            int64_t K, int64_t ldy, float beta, void* stream = nullptr);
 /// True when the products above can run on the current device (the gfx11 matrix cores).  Host code that pads an
 /// activation's row stride for them (STRATA_PF_PAD, prefill.cpp) must ask this first: on another card no kernel takes
 /// a padded X, and Gemm::native would have to copy the rows unpadded.

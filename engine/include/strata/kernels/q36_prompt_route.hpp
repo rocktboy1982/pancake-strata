@@ -40,6 +40,16 @@ inline bool q36_prompt_path_ok(int n_layers, int n_grouped, bool grouped_ok = fa
 /// STRATA_Q36_PF_GROUPED: "1" = on; unset, empty or anything else = off.
 inline bool q36_pf_grouped_parse(const char* v) { return v != nullptr && v[0] == '1' && v[1] == '\0'; }
 
+/// The CPU-batch row limit of the hybrid mode (Engine::hybrid_t): batches of up to this many rows run the resident experts on the GPU and the rest on the CPU pool;
+/// a bigger prompt chunk streams the experts to the GPU (staging pair).  `requested` = --hybrid-rows (default 128), `tmax` = the prompt chunk.  Without the streamed
+/// prompt path (use_pf false) there is no streaming, so EVERY batch runs on slots + CPU pool: the limit is the chunk (Ornith: 2048, "0.00 GiB staging").
+/// Pure rule of place_experts (q36_engine.cu); the VRAM headroom does not enter it - it only decides the staging pair (hybrid_fit.hpp).
+inline int q36_hybrid_rows_effective(int requested, int tmax, bool use_pf) {
+    if (!use_pf) return tmax;
+    const int r = requested < tmax ? requested : tmax;
+    return r < 1 ? 1 : r;
+}
+
 /// A prompt chunk of `rows` tokens (T * top_k routed entries over `experts` experts) on an int8 layer: the few-rows route (i8_fewrows_takes) hands a chunk whose experts average
 /// fewer rows than the crossing to the grouped kernels, which do not decode a tile for so few rows.  `limit` = native_expert_i8_few_rows_limit() (0: no route).
 inline bool q36_i8_chunk_takes(int64_t entries, int64_t experts, int limit) { return !i8_fewrows_takes(limit, entries, experts); }

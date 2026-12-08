@@ -234,6 +234,81 @@ class EngineArguments(unittest.TestCase):
             self.assertEqual((a[a.index("--spec") + 1], a[a.index("--draft-conf") + 1]), ("6", "0.35"))
             self.assertEqual(a.count("--spec"), 1)
 
+    def test_dual_start_keeps_both_drafters_only_when_asked(self):
+        """STRATA_DRAFT_DUAL=1 (default off): the DFlash2 start also keeps the MTP layer (--draft auto), a request picks one; without it the start is the one drafter."""
+        pack = self.pack()
+        self.layer()
+        plain = self.cfg(drafting="dflash2")
+        self.apply(plain)
+        self.assertEqual(plain["args"][plain["args"].index("--draft") + 1], "dflash2")
+        self.assertNotIn("--mtp", plain["args"])
+        with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1"}):
+            c = self.cfg(drafting="dflash2", args=[*self.args, "--batch-mtp", "--mtp-q4", "all"])
+            d = self.apply(c)
+            a = c["args"]
+            self.assertEqual((d.drafter, d.dual), ("dflash2", True))
+            self.assertEqual(a[a.index("--draft") + 1], "auto")
+            self.assertEqual(a[a.index("--draft-model") + 1], str(pack))
+            self.assertNotIn("--draft-fallback", a)
+            self.assertEqual(a[a.index("--mtp") + 1], str(self.mtp), "the MTP layer stays")
+            self.assertEqual(a[a.index("--draft-rule") + 1], "route")
+            self.assertEqual((a[a.index("--spec") + 1], a[a.index("--draft-conf") + 1]), ("6", "0.35"))
+            self.assertEqual((a.count("--spec"), a.count("--mtp-draft-vocab"), a.count("--draft")), (1, 1, 1))
+            for keep in ("--spec-min-p", "--batch-mtp", "--mtp-q4"):
+                self.assertIn(keep, a, keep)
+        with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1", "STRATA_DRAFT_RULE": "learn"}):
+            c = self.cfg(drafting="mtp")
+            self.apply(c)
+            self.assertEqual(c["args"], self.args, "an MTP start is not made dual")
+            c = self.cfg(drafting="dflash2")
+            self.apply(c)
+            self.assertEqual(c["args"][c["args"].index("--draft-rule") + 1], "learn")
+        with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1"}):
+            c = self.cfg(drafting="dflash2", user_args=["--spec", "5"], args=[*self.args[:-4], "--spec", "5", "--mtp", str(self.mtp)])
+            self.apply(c)
+            self.assertEqual(c["args"].count("--spec"), 1)
+            self.assertEqual(c["args"][c["args"].index("--spec") + 1], "5", "the person's own window stays")
+
+    def test_dual_start_pairs_the_mtp_window_lookup_12(self):
+        """STRATA_DRAFT_DUAL=1 adds --lookup-max-t 12 (spec 1022: MTP + lookup 12 wins the long decode, the dual without it sends 64K prompts to plain MTP windows).
+        The person's own --lookup-max-t / --lookup-sizes wins, STRATA_DUAL_LOOKUP_T=N sets it and 0 turns it off; a start that is not dual never gets it."""
+        self.pack()
+        self.layer()
+
+        def lookup(env=None, **cfg_extra):
+            with mock.patch.dict("os.environ", {"STRATA_DRAFT_DUAL": "1", **(env or {})}):
+                c = self.cfg(drafting="dflash2", **cfg_extra)
+                self.apply(c)
+            return c["args"]
+
+        a = lookup()
+        self.assertEqual(a[a.index("--lookup-max-t") + 1], "12")
+        self.assertEqual(a.count("--lookup-max-t"), 1)
+        self.assertNotIn("--lookup-sizes", a)
+        self.assertEqual(a[a.index("--draft") + 1], "auto")
+        a = lookup({"STRATA_DUAL_LOOKUP_T": "10"})
+        self.assertEqual(a[a.index("--lookup-max-t") + 1], "10")
+        self.assertNotIn("--lookup-max-t", lookup({"STRATA_DUAL_LOOKUP_T": "0"}), "0 disables")
+        self.assertEqual(lookup({"STRATA_DUAL_LOOKUP_T": "x"})[-1], "12", "an unreadable value is the default")
+        for extra in (["--lookup-max-t", "9"], ["--lookup-sizes", "8,12"]):
+            a = lookup(args=[*self.args, *extra], user_args=extra)
+            self.assertEqual(a.count("--lookup-max-t"), 1 if "--lookup-max-t" in extra else 0, extra)
+            self.assertEqual(a[a.index(extra[0]) + 1], extra[1], "the person's own argument wins")
+        a = lookup(args=[*self.args, "--lookup-max-t", "9"], user_args=["--lookup-max-t", "9"])
+        self.assertEqual(a[a.index("--lookup-max-t") + 1], "9")
+        # not dual: plain DFlash2 and plain MTP are unchanged, whatever STRATA_DUAL_LOOKUP_T says
+        with mock.patch.dict("os.environ", {"STRATA_DUAL_LOOKUP_T": "12"}):
+            c = self.cfg(drafting="dflash2")
+            self.apply(c)
+            self.assertNotIn("--lookup-max-t", c["args"])
+            c = self.cfg(drafting="mtp")
+            self.apply(c)
+            self.assertEqual(c["args"], self.args)
+        c = self.cfg(drafting="dflash2")
+        self.apply(c)
+        self.assertNotIn("--lookup-max-t", c["args"])
+        self.assertEqual(drafting.dual_lookup_args([]), ["--lookup-max-t", "12"])
+
     def test_dflash2_alone_works_when_no_mtp_layer_was_ever_downloaded(self):
         self.pack()
         with mock.patch.object(drafting, "vocab_path", return_value=self.vocab):

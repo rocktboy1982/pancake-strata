@@ -132,3 +132,6 @@ node_modules/
 /pancake-turns.jsonl
 # scratch folder of local audit scripts (never committed)
 _tmp_audit/
+
+# testv2 test data: real engine logs (read by tools/pancake/dg tests) are tracked although *.log is ignored
+!/tools/pancake/dg/testdata/**/*.log

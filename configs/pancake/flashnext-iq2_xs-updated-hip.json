@@ -40,9 +40,7 @@
  "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
  "model_name": "qwen3.8-flash-next-iq2_xs",
  "log": "<REPO>/pancake-updated.log",
- "lib_dirs": [
-  "/opt/rocm/core-10.0/lib"
- ],
+ "lib_dirs": [],
  "port": 8080,
  "gpu": 0,
  "gpus_asked": true,

@@ -61,6 +61,9 @@ namespace strata::prefill {
 /// token chain hurts and where this was measured; every other architecture keeps the existing recurrence.
 bool gdn_chunk_available();
 
+/// The dynamic shared memory (bytes) one launch of the chunk kernel needs on this backend (CUDA 66048 B at the q4_lite geometry; HIP 64 KiB-class swizzled tiles).
+int gdn_chunk_smem_bytes();
+
 /// The chunked recurrence over `T` tokens (T a multiple of 64 - the caller keeps `T % 64` for the recurrent
 /// kernel; `gdn_recurrence` does this itself).  Same buffers and conventions as `gdn_recurrence`, minus the
 /// output norm, which the caller runs over the whole chunk as before:

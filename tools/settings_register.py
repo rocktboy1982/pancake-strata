@@ -6,6 +6,7 @@
     python tools/settings_register.py --names     # print the names the engine reads, one per line
     python tools/settings_register.py --no-git    # regenerate without the git history fields (fast)
     python tools/settings_register.py --docs      # write docs/SETTINGS.md from the register
+    python tools/settings_register.py --classify  # read-only table: name, status, exactness, evidence (B3); never rewrites the register
 
 What counts as "the engine reads it": the name is the string literal argument of a ``getenv`` call or of one of the engine's env
 helpers (``env_on``, ``env_int``, ``pipe_dbg_env`` ...) in engine/src/, engine/include/, engine/metal/src/ or sycl/src/. Calls that write or remove a
@@ -20,6 +21,14 @@ Beside ``settings`` the register has ``launch_settings``: the options of a model
 `strata launch` / setup.py, the engine flags the launcher passes, and the environment variables only Python reads), kept by hand.  Each entry names where it is defined
 (``where``: file -> the text that must be in it) and ``launch_setting_problems()`` checks that, so an entry cannot outlive its code.  Today: Ling-3.2-Air.
 ``status`` is one of STATUSES below. A new name comes in with status "" and the test refuses an empty status until somebody sets it.
+
+Exactness (B3, optional hand-kept fields, also copied over on regeneration): ``exactness`` is one of EXACTNESS (E0 bit-exact against the
+stock build, E1 same math in other last bits, LOSSY changes the output, UNKNOWN nobody proved a class), ``exactness_evidence`` says where the
+class comes from (ledger id, parity ctest, commit, register note), ``requires`` lists the switches this one only modifies, ``conflicts`` lists
+{with, scope, resolution, note} rules (scope in CONFLICT_SCOPES, resolution in CONFLICT_RESOLUTIONS) that the engine enforces in code.
+``--check`` fails on a value outside these sets and on a conflicts/requires name that is not in the register; it only warns (count) about
+opt-in switches without a class.  A switch with no class is legacy: tools/switch_class_legacy.txt lists them, and a NEW opt-in switch that is in
+neither the register's classes nor that list fails tools/test_switch_class.py.
 
 Only the standard library is used.
 """
@@ -48,6 +57,11 @@ STATUSES = ("default", "rollback", "opt-in", "research", "retire-candidate", "un
 HAND_FIELDS = ("status", "owner", "note", "retire_after", "retired_in")
 LAUNCH_KEY = "launch_settings"
 LAUNCH_KINDS = ("launcher-flag", "setup-flag", "engine-flag", "env")
+#: B3: optional hand-kept fields; written only where the old file had them (a switch without a class keeps its entry unchanged)
+EXTRA_HAND_FIELDS = ("exactness", "exactness_evidence", "requires", "conflicts")
+EXACTNESS = ("E0", "E1", "LOSSY", "UNKNOWN")
+CONFLICT_SCOPES = ("global", "per-visit", "per-layer", "per-window")
+CONFLICT_RESOLUTIONS = ("error", "first-wins", "later-wins", "documented")
 
 NAME_RE = re.compile(r"STRATA_[A-Z0-9_]+")
 # a call whose first argument is the name literal: getenv, env_on, env_int, pipe_dbg_env, il_env_on, kva_env_flag ...
@@ -612,6 +626,58 @@ def render_page(entries):
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------- exactness classes (B3)
+
+def schema_problems(entries):
+    """What is wrong with the optional exactness fields of the register entries (empty list: fine)."""
+    names = {e["name"] for e in entries}
+    bad = []
+    for e in entries:
+        n = e["name"]
+        if "exactness" in e and e["exactness"] not in EXACTNESS:
+            bad.append(f"{n}: exactness {e['exactness']!r} is not one of {', '.join(EXACTNESS)}")
+        if e.get("exactness") in ("E0", "E1", "LOSSY") and not str(e.get("exactness_evidence", "")).strip():
+            bad.append(f"{n}: exactness {e['exactness']} needs exactness_evidence (evidence or UNKNOWN)")
+        if "exactness_evidence" in e and "exactness" not in e:
+            bad.append(f"{n}: exactness_evidence without exactness")
+        req = e.get("requires", [])
+        if not isinstance(req, list) or not all(isinstance(r, str) for r in req):
+            bad.append(f"{n}: requires must be a list of names")
+            req = []
+        for r in req:
+            if r not in names:
+                bad.append(f"{n}: requires {r}, which is not in the register")
+            if r == n:
+                bad.append(f"{n}: requires itself")
+        conf = e.get("conflicts", [])
+        if not isinstance(conf, list):
+            bad.append(f"{n}: conflicts must be a list")
+            conf = []
+        for c in conf:
+            if not isinstance(c, dict):
+                bad.append(f"{n}: a conflicts item must be an object")
+                continue
+            if c.get("with") not in names:
+                bad.append(f"{n}: conflicts with {c.get('with')!r}, which is not in the register")
+            if c.get("scope") not in CONFLICT_SCOPES:
+                bad.append(f"{n}: conflicts scope {c.get('scope')!r} is not one of {', '.join(CONFLICT_SCOPES)}")
+            if c.get("resolution") not in CONFLICT_RESOLUTIONS:
+                bad.append(f"{n}: conflicts resolution {c.get('resolution')!r} is not one of {', '.join(CONFLICT_RESOLUTIONS)}")
+    return bad
+
+
+def classify_rows(entries):
+    """(name, status, exactness, evidence) for every entry; a switch without the field is 'UNKNOWN (legacy)' only in the table, never in the file."""
+    rows = []
+    for e in entries:
+        rows.append((e["name"], e.get("status", ""), e.get("exactness", "-"), str(e.get("exactness_evidence", "")).replace("\t", " ").replace("\n", " ")))
+    return rows
+
+
+def unclassified_optin(entries):
+    return sorted(e["name"] for e in entries if e.get("status") == "opt-in" and "exactness" not in e)
+
+
 # ---------------------------------------------------------------- build
 
 def engine_names() -> set[str]:
@@ -671,6 +737,9 @@ def build(with_git=True):
                     e[k] = old[nm][k]
         for k in HAND_FIELDS:
             e[k] = old.get(nm, {}).get(k, "")
+        for k in EXTRA_HAND_FIELDS:
+            if k in old.get(nm, {}):
+                e[k] = old[nm][k]
         entries.append(e)
     # entries that the engine no longer reads but were retired on purpose stay (status "retired" with retired_in)
     for nm, o in sorted(old.items()):
@@ -731,9 +800,17 @@ def main(argv=None):
     ap.add_argument("--names", action="store_true")
     ap.add_argument("--no-git", action="store_true")
     ap.add_argument("--docs", action="store_true", help="write docs/SETTINGS.md from the register (opt-in and rollback entries)")
+    ap.add_argument("--classify", action="store_true", help="read-only table of name, status, exactness, evidence (tab separated); rewrites nothing")
+    ap.add_argument("--strict-class", action="store_true", help="with --check: an opt-in switch without an exactness class is an error, not a warning")
     a = ap.parse_args(argv)
     if a.names:
         print("\n".join(sorted(engine_names())))
+        return 0
+    if a.classify:
+        entries = json.loads(REGISTER.read_text(encoding="utf-8"))["settings"]
+        print("name\tstatus\texactness\tevidence")
+        for row in classify_rows(entries):
+            print("\t".join(row))
         return 0
     if a.check:
         have = engine_names()
@@ -748,7 +825,13 @@ def main(argv=None):
         bad = launch_setting_problems()
         for line in bad:
             print("launch_settings:", line)
-        return 1 if (missing or extra or bad) else 0
+        bad_schema = schema_problems(entries)
+        for b in bad_schema:
+            print("exactness schema:", b)
+        todo = unclassified_optin(entries)
+        if todo:
+            print(f"warning: {len(todo)} opt-in switches have no exactness class (python tools/settings_register.py --classify)", file=sys.stderr)
+        return 1 if (missing or extra or bad or bad_schema or (a.strict_class and todo)) else 0
     if a.docs:
         entries = json.loads(REGISTER.read_text(encoding="utf-8"))["settings"]
         (ROOT / SETTINGS_PAGE).write_text(render_page(entries), encoding="utf-8", newline="\n")

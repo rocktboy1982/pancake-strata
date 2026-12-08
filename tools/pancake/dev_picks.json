@@ -517,6 +517,58 @@
     "oldarm_restore_test",
     "arch_defaults_test"
    ]
+  },
+  "pipeline-ple-early": {
+   "ref": "origin/port/v0223-pipeline",
+   "commits": [
+    "4c2167861"
+   ],
+   "names": [
+    "STRATA_PLE_EARLY"
+   ],
+   "cmake_keep": [
+    "ple_early_test"
+   ],
+   "test_state": "testing: screen queued on the box (spec 753)"
+  },
+  "qsa-force-thread": {
+   "ref": "origin/port/v0223-leads-coder-x16fix",
+   "commits": [
+    "4c19257fd"
+   ],
+   "names": [
+    "STRATA_QSA_FORCE_THREAD"
+   ],
+   "test_state": "never-tested (spec 506c); merge commit: apply the qsa_select.cu diff of d778c1b97..4c19257fd"
+  },
+  "z5-pool-spin-actq": {
+   "ref": "origin/port/v0223-leads-coder-x16fix",
+   "commits": [
+    "19144b3d3"
+   ],
+   "names": [
+    "STRATA_POOL_ADAPTIVE_SPIN",
+    "STRATA_SKIP_UNUSED_ACTQ"
+   ],
+   "cmake_keep": [
+    "pool_spin_test",
+    "actq_skip_test"
+   ],
+   "test_state": "screened BAD (T-1739): kept until the owner reviews"
+  },
+  "dual-drafter": {
+   "ref": "origin/port/v0223-dual-drafter",
+   "commits": [
+    "6e2f6fdad"
+   ],
+   "names": [
+    "STRATA_DRAFT_DUAL",
+    "STRATA_DRAFT_RULE"
+   ],
+   "cmake_keep": [
+    "draft_route_test"
+   ],
+   "test_state": "never-tested on the box (spec 974); PENDING for dev, not in positives"
   }
  }
 }

@@ -35,7 +35,7 @@ STRATA_ROWS_FN inline float ggml_hsum8(__m256 x) {
     return _mm_cvtss_f32(s);
 }
 
-template <int NT, bool GGML = false> STRATA_ROWS_FN
+template <int NT, bool GGML = false, bool SCT = false> STRATA_ROWS_FN
 inline void row_dot_iq2xs(const uint8_t* row, int nblocks, const block_q8_K* const* y, float* res);
 
 template <int TY> STRATA_ROWS_FN
@@ -122,7 +122,7 @@ inline void row_dot(const uint8_t* row, int nblocks, const block_q8_K* const* y,
 // 32-byte load.  The 8 scale bytes become all 16 half-scales with ggml's unpack trick.  The grid lookups
 // stay scalar loads into set_epi64x (ggml does the same).  Every token still only pays a load, a sign,
 // a maddubs, a madd and an add per half, into alternating accumulators.
-template <int NT, bool GGML> STRATA_ROWS_FN
+template <int NT, bool GGML, bool SCT> STRATA_ROWS_FN
 inline void row_dot_iq2xs(const uint8_t* row, int nblocks, const block_q8_K* const* y, float* res) {
     static const uint8_t bit_sel[32] = {
         1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80, 1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80,
@@ -162,9 +162,15 @@ inline void row_dot_iq2xs(const uint8_t* row, int nblocks, const block_q8_K* con
         const uint8_t* blk = row + (size_t) i * 74;
         rows_ahead(blk, pf);
         // the 8 scale bytes -> 16 half-scales of 2*s+1, interleaved [a0, b0, a1, b1, ...] (ggml's unpack)
-        __m128i st = _mm_set1_epi64x((long long) u64(blk + 66));
-        st = _mm_unpacklo_epi8(_mm_and_si128(st, m4), _mm_and_si128(_mm_srli_epi16(st, 4), m4));
-        const __m128i scales = _mm_add_epi8(_mm_slli_epi16(st, 1), m1);
+        // SCT (STRATA_IQ2XS_SCTAB): the half's scale vector is one 32-byte table load (scale_vecs.s16, the IQ2_S
+        // table: lanes 0-7 = 2*(b&15)+1, 8-15 = 2*(b>>4)+1 for the half's scale byte b), instead of the per-block
+        // nibble unpack and a load + pshufb + pmovsx per half.  The same int16 lanes, so the same bits.
+        __m128i scales = _mm_setzero_si128();
+        if constexpr (!SCT) {
+            __m128i st = _mm_set1_epi64x((long long) u64(blk + 66));
+            st = _mm_unpacklo_epi8(_mm_and_si128(st, m4), _mm_and_si128(_mm_srli_epi16(st, 4), m4));
+            scales = _mm_add_epi8(_mm_slli_epi16(st, 1), m1);
+        }
         constexpr int CH = GGML ? 4 : 2;   // (EX: four independent integer chains a token)
         __m256i acc[NT][CH];
         for (int t = 0; t < NT; ++t)
@@ -188,7 +194,9 @@ inline void row_dot_iq2xs(const uint8_t* row, int nblocks, const block_q8_K* con
                 const __m256i sb = _mm256_shuffle_epi8(h < 2 ? s01 : s23, (h & 1) ? shod : shev);
                 const __m256i sgn = _mm256_or_si256(
                     _mm256_cmpeq_epi8(_mm256_and_si256(sb, bsel), bsel), one8);
-                const __m256i sc = _mm256_cvtepi8_epi16(
+                __m256i sc;
+                if constexpr (SCT) sc = scale_vec(scale_vecs.s16[blk[66 + H]]);
+                else sc = _mm256_cvtepi8_epi16(
                     _mm_shuffle_epi8(scales, _mm_loadu_si128((const __m128i*) k_sc_shuffle + H)));
                 const int off = 128 * jj + 32 * h;
                 for (int t = 0; t < NT; ++t) {
@@ -207,6 +215,109 @@ inline void row_dot_iq2xs(const uint8_t* row, int nblocks, const block_q8_K* con
         }
     }
     for (int t = 0; t < NT; ++t) res[t] = GGML ? 0.125f * ggml_hsum8(accf[t]) : hsum8(accf[t]);
+}
+
+// ---- IQ2_XS gate/up PAIR (STRATA_IQ2XS_GUPAIR): the gate row and the up row of one output row decoded in the same block
+// loop, for 1 or 2 tokens.  Each row keeps its own integer accumulator and its own float accumulator; the integer lanes are
+// added in a different association than row_dot_iq2xs (one chain a token where that has two), but integer addition wraps
+// associatively, so resa / resb are bit for bit what two row_dot_iq2xs<NT, false> calls give.  What changes is the
+// schedule: two independent decode streams interleave on the one core (more instruction-level parallelism for the
+// decode's shuffle and load latency), and a token's activation load is shared by both rows.
+template <int NT, bool SCT> STRATA_ROWS_FN
+inline void row_dot_iq2xs_pair(const uint8_t* rowa, const uint8_t* rowb, int nblocks, const block_q8_K* const* y,
+                               float* resa, float* resb) {
+    static_assert(NT >= 1 && NT <= 2, "the pair is for one or two tokens (register budget)");
+    static const uint8_t bit_sel[32] = {
+        1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80, 1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80,
+        1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80, 1, 2, 4, 8, 16, 32, 64, (uint8_t) 0x80 };
+    static const char shuf_even[32] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2,
+        4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6 };
+    static const char shuf_odd[32] = {
+        8, 8, 8, 8, 8, 8, 8, 8, 10, 10, 10, 10, 10, 10, 10, 10,
+        12, 12, 12, 12, 12, 12, 12, 12, 14, 14, 14, 14, 14, 14, 14, 14 };
+    static const uint8_t bit_help[32] = {
+        0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80,
+        (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00,
+        0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80,
+        (uint8_t) 0x80, 0x00, 0x00, (uint8_t) 0x80, 0x00, (uint8_t) 0x80, (uint8_t) 0x80, 0x00 };
+    static const uint8_t k_sc_shuffle[128] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+        2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3,
+        4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5,
+        6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
+        8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9,
+        10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11,
+        12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13,
+        14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15 };
+    const __m256i bsel = _mm256_loadu_si256((const __m256i*) bit_sel);
+    const __m256i shev = _mm256_loadu_si256((const __m256i*) shuf_even);
+    const __m256i shod = _mm256_loadu_si256((const __m256i*) shuf_odd);
+    const __m256i bhelp = _mm256_loadu_si256((const __m256i*) bit_help);
+    const __m256i m511 = _mm256_set1_epi16(511);
+    const __m128i m4 = _mm_set1_epi8(0xf), m1 = _mm_set1_epi8(1);
+    const __m256i one8 = _mm256_set1_epi8(1);
+    const int pf = prefetch_distance();
+    const uint8_t* const rows[2] = {rowa, rowb};
+
+    __m256 accf[2][NT];
+    for (int r = 0; r < 2; ++r)
+        for (int t = 0; t < NT; ++t) accf[r][t] = _mm256_setzero_ps();
+    for (int i = 0; i < nblocks; ++i) {
+        __m256i acc[2][NT];
+        const uint8_t* blk[2] = {rows[0] + (size_t) i * 74, rows[1] + (size_t) i * 74};
+        __m128i scales[2] = {_mm_setzero_si128(), _mm_setzero_si128()};
+        for (int r = 0; r < 2; ++r) {
+            rows_ahead(blk[r], pf);
+            if constexpr (!SCT) {
+                __m128i st = _mm_set1_epi64x((long long) u64(blk[r] + 66));
+                st = _mm_unpacklo_epi8(_mm_and_si128(st, m4), _mm_and_si128(_mm_srli_epi16(st, 4), m4));
+                scales[r] = _mm_add_epi8(_mm_slli_epi16(st, 1), m1);
+            }
+            for (int t = 0; t < NT; ++t) acc[r][t] = _mm256_setzero_si256();
+        }
+        for (int jj = 0; jj < 2; ++jj) {
+            __m256i s01[2], s23[2];
+            alignas(32) uint16_t gi[2][16];
+            for (int r = 0; r < 2; ++r) {
+                const __m256i q2 = _mm256_loadu_si256((const __m256i*) (blk[r] + 2 + 32 * jj));
+                const __m256i p7 = _mm256_srli_epi16(q2, 9);
+                const __m256i p3 = _mm256_srli_epi16(q2, 13);
+                const __m256i fsb = _mm256_or_si256(p7, _mm256_shuffle_epi8(bhelp, _mm256_xor_si256(p7, p3)));
+                s01[r] = _mm256_broadcastsi128_si256(_mm256_castsi256_si128(fsb));
+                s23[r] = _mm256_broadcastsi128_si256(_mm256_extracti128_si256(fsb, 1));
+                _mm256_store_si256((__m256i*) gi[r], _mm256_and_si256(q2, m511));
+            }
+            for (int h = 0; h < 4; ++h) {
+                const int H = 4 * jj + h;
+                const int off = 128 * jj + 32 * h;
+                __m256i yv[NT];
+                for (int t = 0; t < NT; ++t) yv[t] = _mm256_loadu_si256((const __m256i*) (y[t][i].qs + off));
+                for (int r = 0; r < 2; ++r) {
+                    const uint16_t* g16 = gi[r] + 4 * h;
+                    const __m256i g = _mm256_set_epi64x((long long) iq2xs_grid[g16[3]], (long long) iq2xs_grid[g16[2]],
+                                                       (long long) iq2xs_grid[g16[1]], (long long) iq2xs_grid[g16[0]]);
+                    const __m256i sb = _mm256_shuffle_epi8(h < 2 ? s01[r] : s23[r], (h & 1) ? shod : shev);
+                    const __m256i sgn = _mm256_or_si256(_mm256_cmpeq_epi8(_mm256_and_si256(sb, bsel), bsel), one8);
+                    __m256i sc;
+                    if constexpr (SCT) sc = scale_vec(scale_vecs.s16[blk[r][66 + H]]);
+                    else sc = _mm256_cvtepi8_epi16(
+                        _mm_shuffle_epi8(scales[r], _mm_loadu_si128((const __m128i*) k_sc_shuffle + H)));
+                    for (int t = 0; t < NT; ++t)
+                        acc[r][t] = madd_add(acc[r][t], _mm256_maddubs_epi16(g, _mm256_sign_epi8(yv[t], sgn)), sc);
+                }
+            }
+        }
+        for (int r = 0; r < 2; ++r)
+            for (int t = 0; t < NT; ++t) {
+                const float d = h2f(u16(blk[r])) * 0.125f;
+                accf[r][t] = _mm256_fmadd_ps(_mm256_set1_ps(d * y[t][i].d), _mm256_cvtepi32_ps(acc[r][t]), accf[r][t]);
+            }
+    }
+    for (int t = 0; t < NT; ++t) {
+        resa[t] = hsum8(accf[0][t]);
+        resb[t] = hsum8(accf[1][t]);
+    }
 }
 
 // ---- IQ1_M (29): 56-byte blocks (qs[32], qh[16], scales[8] holding the 3-bit sub-scales and, in their top nibbles, the
@@ -300,15 +411,18 @@ inline void row_dot_iq1m(const uint8_t* row, int nblocks, const block_q8_K* cons
 
 template <int TY, int NT, bool EX = false> STRATA_ROWS_FN
 inline void row_dot_any(const uint8_t* row, int nblocks, const block_q8_K* const* y, float* res,
-                        const int16_t* const* aux = nullptr) {
+                        const int16_t* const* aux = nullptr, bool sct = false) {
     if constexpr (TY == 29) row_dot_iq1m<NT>(row, nblocks, y, aux, res);
-    else if constexpr (TY == 17) row_dot_iq2xs<NT, EX>(row, nblocks, y, res);
+    else if constexpr (TY == 17) {
+        if (sct) row_dot_iq2xs<NT, EX, true>(row, nblocks, y, res);
+        else row_dot_iq2xs<NT, EX, false>(row, nblocks, y, res);
+    }
     else                    row_dot<TY, NT, EX>(row, nblocks, y, res);
 }
 
 template <int TY, int NT, bool EX> STRATA_ROWS_FN
 void gu_rows(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, float* const* ff,
-             int r0, int r1) {
+             int r0, int r1, int xo = 0) {
     const block_q8_K* y[NT];
     for (int t = 0; t < NT; ++t) y[t] = (const block_q8_K*) act[t];
     const int nb = n / QK_K;
@@ -322,9 +436,39 @@ void gu_rows(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const voi
         }
     }
     float g[NT], u[NT];
+    const bool sct = TY == 17 && (xo & 4) != 0;
+    if constexpr (!EX) {
+        if (xo & 16) {   // STRATA_IQ_SILU_VEXP: eight rows' gate and up values, then silu(g) * u with a vector exp (not bitwise)
+            float gb[NT][8], ub[NT][8];
+            int cnt = 0, rb = r0;
+            for (int r = r0; r < r1; ++r) {
+                row_dot_any<TY, NT, EX>(blob + (size_t) r * gu_row, nb, y, g, aux, sct);
+                row_dot_any<TY, NT, EX>(blob + up_off + (size_t) r * gu_row, nb, y, u, aux, sct);
+                for (int t = 0; t < NT; ++t) { gb[t][cnt] = g[t]; ub[t][cnt] = u[t]; }
+                if (++cnt == 8 || r == r1 - 1) {
+                    for (int t = 0; t < NT; ++t) silu_mul_avx2(gb[t], ub[t], ff[t] + rb, cnt);
+                    rb = r + 1;
+                    cnt = 0;
+                }
+            }
+            return;
+        }
+    }
+    if constexpr (TY == 17 && !EX && NT <= 2) {
+        if (xo & 8) {   // STRATA_IQ2XS_GUPAIR: the gate and up rows of an output row in one block loop
+            for (int r = r0; r < r1; ++r) {
+                const uint8_t* gr = blob + (size_t) r * gu_row;
+                const uint8_t* ur = blob + up_off + (size_t) r * gu_row;
+                if (sct) row_dot_iq2xs_pair<NT, true>(gr, ur, nb, y, g, u);
+                else row_dot_iq2xs_pair<NT, false>(gr, ur, nb, y, g, u);
+                for (int t = 0; t < NT; ++t) ff[t][r] = (g[t] / (1.f + std::exp(-g[t]))) * u[t];
+            }
+            return;
+        }
+    }
     for (int r = r0; r < r1; ++r) {
-        row_dot_any<TY, NT, EX>(blob + (size_t) r * gu_row, nb, y, g, aux);
-        row_dot_any<TY, NT, EX>(blob + up_off + (size_t) r * gu_row, nb, y, u, aux);
+        row_dot_any<TY, NT, EX>(blob + (size_t) r * gu_row, nb, y, g, aux, sct);
+        row_dot_any<TY, NT, EX>(blob + up_off + (size_t) r * gu_row, nb, y, u, aux, sct);
         for (int t = 0; t < NT; ++t) ff[t][r] = (g[t] / (1.f + std::exp(-g[t]))) * u[t];
     }
 }
@@ -534,16 +678,16 @@ void dot_rows_wide_iq1m(const uint8_t* w, size_t row_bytes, int n, const void* c
 
 template <int TY, bool EX> STRATA_ROWS_FN
 void gu_rows_nt(int nt, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act,
-                float* const* ff, int r0, int r1) {
+                float* const* ff, int r0, int r1, int xo = 0) {
     switch (nt) {
-        case 1: gu_rows<TY, 1, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 2: gu_rows<TY, 2, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 3: gu_rows<TY, 3, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 4: gu_rows<TY, 4, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 5: gu_rows<TY, 5, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 6: gu_rows<TY, 6, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 7: gu_rows<TY, 7, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        default: gu_rows<TY, 8, EX>(blob, gu_row, up_off, n, act, ff, r0, r1); break;
+        case 1: gu_rows<TY, 1, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        case 2: gu_rows<TY, 2, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        case 3: gu_rows<TY, 3, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        case 4: gu_rows<TY, 4, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        case 5: gu_rows<TY, 5, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        case 6: gu_rows<TY, 6, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        case 7: gu_rows<TY, 7, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
+        default: gu_rows<TY, 8, EX>(blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
     }
 }
 
@@ -576,10 +720,10 @@ void dot_rows_nt(int nt, const uint8_t* w, size_t row_bytes, int n, const void* 
 // The decode of each format for a variant: the gathered one (kIq256Gather) for IQ3_XXS, IQ3_S and IQ2_S.
 template <bool G, bool EX = false> STRATA_ROWS_FN
 void gu_type(int type, int nt, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act,
-             float* const* ff, int r0, int r1) {
+             float* const* ff, int r0, int r1, int xo = 0) {
     switch (type) {
         case 16: gu_rows_nt<16, EX>(nt, blob, gu_row, up_off, n, act, ff, r0, r1); break;
-        case 17: gu_rows_nt<17, EX>(nt, blob, gu_row, up_off, n, act, ff, r0, r1); break;
+        case 17: gu_rows_nt<17, EX>(nt, blob, gu_row, up_off, n, act, ff, r0, r1, xo); break;
         case 18: gu_rows_nt<G ? 118 : 18, EX>(nt, blob, gu_row, up_off, n, act, ff, r0, r1); break;
         case 21: gu_rows_nt<G ? 121 : 21, EX>(nt, blob, gu_row, up_off, n, act, ff, r0, r1); break;
         case 22: gu_rows_nt<G ? 122 : 22, EX>(nt, blob, gu_row, up_off, n, act, ff, r0, r1); break;
@@ -654,6 +798,127 @@ STRATA_ROWS_FN void iq4nl_nt(const uint8_t* w, size_t row_bytes, int n, const bl
         }
     }
 }
+
+// ---- STRATA_CPU_IQ3S_MULTIROW (default off): the gate/up rows of an IQ3_S (21) / IQ3_XXS (18) expert for 1..8 tokens, the block decoded ONCE
+// into a stack scratch and every token of the window applied to it.  The same integers and the same float order as the rows above, so a token's
+// row is bit for bit what row_dot gives it (MR_MULTI: the multi-token order, res = hsum8 of the lanes) or what row_dot_ggml_one gives a lone token
+// (MR_GGML: ggml's order, res = K * ggml_hsum8; the dispatch takes it only where ggml-cpu's dot is that one).  What differs from row_dot is the schedule:
+//  - the decode (grid lookups, sign vector, scale vector of the eight 32-value halves) is finished before any token starts, so the token loop is
+//    straight-line loads / signs / maddubs / madd and a decode stall is not in the middle of a dependent madd chain;
+//  - tokens go in chunks of at most four (5 -> 3+2, 6 -> 3+3, 7 -> 4+3, 8 -> 4+4) over the SAME scratch, so a window of five to eight tokens
+//    keeps its accumulators in registers (row_dot<NT> with NT >= 5 holds NT integer and NT float accumulators next to the decode: it spills);
+//  - U8 (default from kMrU8Min tokens): the weights are kept as signed int8 (sign(g, sgn), once per half) and the activation as u8 (q + 128, made
+//    once per call, wide_prep), so a token pays load + maddubs + madd instead of load + sign + maddubs + madd; sum(w * q) = sum(w * (q + 128)) -
+//    128 * sum(w), the second sum once per block and lane (corr, with the scales) - exact in int32, and no int16 overflow in maddubs (|w| <= 62 for
+//    both grids: 255 * 62 * 2 < 32767), lane for lane the sums of the sign form.
+constexpr int kMrU8Min = 3;
+constexpr int kMrMaxTokens = 8;
+
+template <int CC, bool U8> STRATA_ROWS_FN
+inline void mr_chunk(const __m256i* A, const __m256i* S, const __m256i* SC, __m256i corr128, const block_q8_K* const* y,
+                     const uint8_t* const* ua, int i, float dx, __m256* accf) {
+    __m256i acc[CC];
+    for (int t = 0; t < CC; ++t) acc[t] = _mm256_setzero_si256();
+    for (int k = 0; k < 8; ++k) {
+        for (int t = 0; t < CC; ++t) {
+            if constexpr (U8) {
+                const __m256i u = _mm256_loadu_si256((const __m256i*) (ua[t] + (size_t) i * 256 + 32 * k));
+                acc[t] = madd_add(acc[t], _mm256_maddubs_epi16(u, A[k]), SC[k]);
+            } else {
+                const __m256i yv = _mm256_loadu_si256((const __m256i*) (y[t][i].qs + 32 * k));
+                acc[t] = madd_add(acc[t], _mm256_maddubs_epi16(A[k], _mm256_sign_epi8(yv, S[k])), SC[k]);
+            }
+        }
+    }
+    for (int t = 0; t < CC; ++t) {
+        const __m256i sum = U8 ? _mm256_sub_epi32(acc[t], corr128) : acc[t];
+        accf[t] = _mm256_fmadd_ps(_mm256_set1_ps(dx * y[t][i].d), _mm256_cvtepi32_ps(sum), accf[t]);
+    }
+}
+
+template <int TY, bool GGML, bool U8> STRATA_ROWS_FN
+inline void mr_row(const uint8_t* row, int nb, int nt, const block_q8_K* const* y, const uint8_t* const* ua, float* res) {
+    static constexpr int kSplit[kMrMaxTokens + 1][2] = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {3, 2}, {3, 3}, {4, 3}, {4, 4}};
+    const int pf = prefetch_distance();
+    const __m256i one8 = _mm256_set1_epi8(1);
+    __m256 accf[kMrMaxTokens];
+    for (int t = 0; t < kMrMaxTokens; ++t) accf[t] = _mm256_setzero_ps();
+    for (int i = 0; i < nb; ++i) {
+        const uint8_t* blk = row + (size_t) i * Fmt32<TY>::bytes;
+        rows_ahead(blk, pf);
+        __m256i A[8], S[8], SC[8];
+        __m256i corr = _mm256_setzero_si256();
+        for (int j = 0; j < 4; ++j)
+            for (int half = 0; half < 2; ++half) {
+                __m256i g, sgn, sc;
+                Fmt32<TY>::decode(blk, j, half, g, sgn, sc);
+                const int k = 2 * j + half;
+                if constexpr (U8) {
+                    A[k] = _mm256_sign_epi8(g, sgn);
+                    corr = madd_add(corr, _mm256_maddubs_epi16(one8, A[k]), sc);
+                } else {
+                    A[k] = g;
+                    S[k] = sgn;
+                }
+                SC[k] = sc;
+            }
+        const __m256i corr128 = _mm256_slli_epi32(corr, 7);
+        const float dx = GGML ? h2f(u16(blk)) : h2f(u16(blk)) * Fmt32<TY>::K;
+        const int c0 = kSplit[nt][0], c1 = kSplit[nt][1];
+        switch (c0) {
+            case 1: mr_chunk<1, U8>(A, S, SC, corr128, y, ua, i, dx, accf); break;
+            case 2: mr_chunk<2, U8>(A, S, SC, corr128, y, ua, i, dx, accf); break;
+            case 3: mr_chunk<3, U8>(A, S, SC, corr128, y, ua, i, dx, accf); break;
+            default: mr_chunk<4, U8>(A, S, SC, corr128, y, ua, i, dx, accf); break;
+        }
+        if (c1 > 0) {
+            switch (c1) {
+                case 2: mr_chunk<2, U8>(A, S, SC, corr128, y + c0, ua + c0, i, dx, accf + c0); break;
+                case 3: mr_chunk<3, U8>(A, S, SC, corr128, y + c0, ua + c0, i, dx, accf + c0); break;
+                default: mr_chunk<4, U8>(A, S, SC, corr128, y + c0, ua + c0, i, dx, accf + c0); break;
+            }
+        }
+    }
+    for (int t = 0; t < nt; ++t) res[t] = GGML ? Fmt32<TY>::K * ggml_hsum8(accf[t]) : hsum8(accf[t]);
+}
+
+// u8 < 0: from kMrU8Min tokens; 0 / 1: the sign / the u8 form (tests and benches).  A lone token is the sign form in ggml's order or not.
+template <int TY, bool GGML> STRATA_ROWS_FN
+void mr_gu_rows(int nt, int u8_mode, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, float* const* ff,
+                int r0, int r1) {
+    const block_q8_K* y[kMrMaxTokens];
+    for (int t = 0; t < nt; ++t) y[t] = (const block_q8_K*) act[t];
+    const int nb = n / QK_K;
+    const bool u8 = !GGML && (u8_mode < 0 ? nt >= kMrU8Min : u8_mode != 0);
+    static thread_local std::vector<uint8_t> ubuf;
+    const uint8_t* ua[kMrMaxTokens] = {};
+    if (u8) {
+        ubuf.resize((size_t) nt * n);
+        for (int t = 0; t < nt; ++t) {
+            wide_prep(y[t], nb, ubuf.data() + (size_t) t * n);
+            ua[t] = ubuf.data() + (size_t) t * n;
+        }
+    }
+    float g[kMrMaxTokens], u[kMrMaxTokens];
+    for (int r = r0; r < r1; ++r) {
+        if (u8) {
+            mr_row<TY, GGML, true>(blob + (size_t) r * gu_row, nb, nt, y, ua, g);
+            mr_row<TY, GGML, true>(blob + up_off + (size_t) r * gu_row, nb, nt, y, ua, u);
+        } else {
+            mr_row<TY, GGML, false>(blob + (size_t) r * gu_row, nb, nt, y, ua, g);
+            mr_row<TY, GGML, false>(blob + up_off + (size_t) r * gu_row, nb, nt, y, ua, u);
+        }
+        for (int t = 0; t < nt; ++t) ff[t][r] = (g[t] / (1.f + std::exp(-g[t]))) * u[t];
+    }
+}
+
+template <bool G, bool GGML> STRATA_ROWS_FN
+void mr_gu_type(int type, int nt, int u8_mode, const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act,
+                float* const* ff, int r0, int r1) {
+    if (type == 21) mr_gu_rows<G ? 121 : 21, GGML>(nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1);
+    else if (type == 18) mr_gu_rows<G ? 118 : 18, GGML>(nt, u8_mode, blob, gu_row, up_off, n, act, ff, r0, r1);
+}
+
 
 #undef STRATA_ROWS_VNNI
 #undef STRATA_ROWS_FN
