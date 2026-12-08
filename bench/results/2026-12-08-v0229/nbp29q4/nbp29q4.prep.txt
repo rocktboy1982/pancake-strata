@@ -1,0 +1,2 @@
+spec p29 ab: arms ours,theirs,theirs_stock -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbp29q4.spec/ab.json
+spec p29 ab_txt: arms theirs,theirs_newmtp,theirs2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbp29q4.spec/ab_txt.json

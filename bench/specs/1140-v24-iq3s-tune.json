@@ -1,0 +1,337 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "TUNE + CONFIRM screen (stage B of the owner goal 2026-12-03): the winners together on the d24all2 build: cost guard (resident, confirmed 3 pairs), guard + overlap in resident mode, arena + overlap with ECAP (confirmed 2 pairs) and exact (1 pair), arena + guard (mode 2), exact guard, and the duplicate/spare journal at a REAL budget (reserve lowered to 1.5 GiB: STRATA_RESIDENT_DUP_RESERVE_GIB=1.5 with DUP=3 / SPARE=3 GiB; earlier runs got only ~1 GiB). The stage exports CAP=58G (arena arms need it). The ECAP lowered gate is in the stack arms (lossy) except the two *-exact arms. IQ3_S ADAPTIVE-TIER CONTROLLER SCREEN (code lead A of the IQ3_S work, owner order 2026-12-02 'develop and test technologies for improving IQ3_S'; PC session, branch dev24-iq3-ctl, NOT RUN). PROBLEM (box logs of stage iq3s24 / spec 1120-1092): IQ3_S (2.05 MB experts, 6,919 of 24,576 in the GPU cache) runs in the resident RAM mode, where every adaptive swap is synchronous (GPU->RAM copy-back into an exchange buffer, RAM->GPU copy, host memcpy commit: generate.cpp resident_stage_swaps) and a round costs 13-33 ms of host time per window (DECODE_TIMING adapt wait 26.6 + join 6.0 ms on the long window, 12.9 + 2.1 edit, 4.5 + 0.6 at 32K; IQ2_XS arena 1-2 ms). STRATA_ADAPT_SWAPS_AUTO climbs from --adapt-swaps 32 towards 192 and never backs off: SwapBudget's clock counts the idle gap and the whole prompt read of a request as decode windows (swap_budget.hpp round_at: started_ stays true across requests; only STRATA_SWAP_BUDGET_CLOCK=1 pauses it), which inflates the baseline best_ms_ so every later trial 'holds' (audit C2); host simulation in swap_budget_test: old clock ends at 192, fixed clock at 32. CODE (build-d24 from the bundle dev24-iq3-ctl.bundle, stage d24ctl-make): STRATA_SWAP_BUDGET_FIX=1 = the clock fix + an outlier guard (a round slower than 4x the running mean per window is not a sample); STRATA_ADAPT_COST_GUARD=1 (resident RAM mode only; =2 also the arena) measures per tier cycle the host ms the tier added to the windows (adapt wait + join) and the fall of the CPU-expert ms (ms_pool): the swap budget is cut so the tier costs <= STRATA_ADAPT_COST_SHARE percent (default 5) of the window time (never below 8), then the round period is lengthened (x2..x8; also when two cycles in a row the credited benefit does not cover the cost; a rise of the CPU-expert ms resets it to x1); startup line 'STRATA_ADAPT_COST_GUARD=1: ...' and one line per request 'adaptive tier: budget B, every N, cost X ms/window = Y%'. Placement and timing only: the same experts are computed. DESIGN: reference iq3s-stack (the 1120/1092 stack arm: ECAP 0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING 1) on the NEW build-d24; every other arm is that arm + ONE change, 'both' is the pair: swapfix (+STRATA_SWAP_BUDGET_FIX=1), costguard (+STRATA_ADAPT_COST_GUARD=1), both, and swaps8 (SWAPS_AUTO off, --adapt-swaps 8: the fixed-low-budget reference of 1120). drift_check appends base-late = a copy of the first non-warmup arm = iq3s-stack (the late repeat; judge fast-regime rows only). WHAT TO READ: DECODE_TIMING per case: adapt wait + adapt join ms/window (expect iq3s-stack 13-33 ms on long windows against costguard / both near or under 5% of ms/window), swaps/window, CPU experts ms (must not rise by more than the adapt ms it saves: if costguard's CPU experts ms rises and tokens/s falls, the guard cut swaps that were earning), the per-request line of the proof, tokens/s. Exactness: all arms keep the stack's own lossiness (ECAP); the new switches are placement/timing only. Nothing here enters a default without the quality gates and two clean runs above the 0.2% cut. COST: 5 starts + base-late, about 10 min each = about 1 h. Quality of IQ3_S itself is NOT measured here.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "guard": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "adaptive tier: budget \\d+, every \\d+, cost [0-9.]+ ms/window = [0-9.]+%"
+  ],
+  "guard-ovl": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "adaptive tier: budget \\d+, every \\d+, cost [0-9.]+ ms/window = [0-9.]+%"
+  ],
+  "arena-ovl": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "arena-ovl-guard": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "adaptive tier: budget \\d+, every \\d+, cost [0-9.]+ ms/window = [0-9.]+%"
+  ],
+  "guard-exact": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "adaptive tier: budget \\d+, every \\d+, cost [0-9.]+ ms/window = [0-9.]+%"
+  ],
+  "arena-ovl-exact": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "dup-big": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "adaptive tier: budget \\d+, every \\d+, cost [0-9.]+ ms/window = [0-9.]+%",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=3\\): [1-9][0-9]* GPU-cached experts"
+  ],
+  "spare-big": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "adaptive tier: budget \\d+, every \\d+, cost [0-9.]+ ms/window = [0-9.]+%",
+   "FileExpertSource: resident spare \\(STRATA_RESIDENT_SPARE=3\\): [1-9][0-9]* spare slots"
+  ]
+ },
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (costguard / both: the 'adaptive tier: budget' line absent = the guard was not active: not the resident RAM mode, or no steady decode window ran)",
+  "iq3s-stack differs from the 1120 / 1092 stack row by more than 8% on short or edit: the box state changed (or build-d24 differs from build-p24), judge nothing against the old numbers",
+  "costguard or both below iq3s-stack by more than 3% on short or edit: the guard cut swaps that were earning, record the cap and period lines and stop that arm",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "guard": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_COST_GUARD": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "guard-ovl": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_COST_GUARD": "1",
+    "STRATA_ADAPT_OVERLAP": "1",
+    "STRATA_ADAPT_OVERLAP_RESIDENT": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "arena-ovl": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "arena-ovl-guard": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1",
+    "STRATA_ADAPT_COST_GUARD": "2"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "guard-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_COST_GUARD": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "arena-ovl-exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RAM_KEEP_GIB": "2",
+    "STRATA_ADAPT_OVERLAP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup-big": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_COST_GUARD": "1",
+    "STRATA_RESIDENT_DUP": "3",
+    "STRATA_RESIDENT_DUP_RESERVE_GIB": "1.5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "spare-big": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_ADAPT_COST_GUARD": "1",
+    "STRATA_RESIDENT_SPARE": "3",
+    "STRATA_RESIDENT_DUP_RESERVE_GIB": "1.5"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  }
+ }
+}

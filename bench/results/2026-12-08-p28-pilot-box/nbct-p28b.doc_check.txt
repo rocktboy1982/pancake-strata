@@ -1,0 +1,6 @@
+md: 0 found, 0 in the baseline, 0 new
+ledger: 0 found, 0 in the baseline, 0 new
+specs: 0 found, 0 in the baseline, 0 new
+parts: 1 found, 1 in the baseline, 0 new
+refs: 272 found, 272 in the baseline, 0 new
+  baseline entries now fixed (md): 46  (run --prune)

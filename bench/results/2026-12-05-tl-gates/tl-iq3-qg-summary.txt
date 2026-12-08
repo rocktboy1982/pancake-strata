@@ -1,0 +1,7 @@
+tl-iq3-qg ecap: PASS (rate PASS, events PASS) diff +0.213 pt, 90% interval [+0.026, +0.422], mismatch 1.466% vs ref [1.247, 1.258]%, large-margin events 0 vs [0, 0] (p 1.0), 9140 tokens, class B SMALL, INSIDE MARGIN (PASS)
+tl-iq3-qg tail7: INCONCLUSIVE (rate INCONCLUSIVE, events PASS) diff +0.432 pt, 90% interval [+0.206, +0.673], mismatch 1.685% vs ref [1.247, 1.258]%, large-margin events 1 vs [0, 0] (p 0.33333), 9140 tokens, class D UNDECIDED
+tl-iq3-qg tail4: REJECT (rate REJECT, events REJECT) diff +1.176 pt, 90% interval [+0.816, +1.582], mismatch 2.429% vs ref [1.247, 1.258]%, large-margin events 3 vs [0, 0] (p 0.03704), 9140 tokens, class C LOSSY
+tl-iq3-qg noise: the two ref scorings differ by 0.011 pt (1.247% / 1.258%)
+tl-iq3-qg GATE ecap: PASS
+tl-iq3-qg GATE tail7: INCONCLUSIVE
+tl-iq3-qg GATE tail4: REJECT

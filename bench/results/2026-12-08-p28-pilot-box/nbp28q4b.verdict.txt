@@ -1,0 +1,18 @@
+== nbp28q4b per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   ours          n=2 mean    130.10 spread  0.00%  values 130.1, 130.1
+  short   theirs        n=2 mean    129.90 spread  0.15%  values 129.8, 130.0
+  short   theirs_stock  n=2 mean    122.85 spread  0.08%  values 122.9, 122.8
+  edit    ours          n=2 mean    202.85 spread  0.84%  values 202.0, 203.7
+  edit    theirs        n=2 mean    203.80 spread  0.10%  values 203.9, 203.7
+  edit    theirs_stock  n=2 mean    188.65 spread  0.37%  values 189.0, 188.3
+  long3k  ours          n=2 mean   1796.65 spread  2.01%  values 1778.8, 1814.5
+  long3k  theirs        n=2 mean   1801.35 spread  0.06%  values 1800.8, 1801.9
+  long3k  theirs_stock  n=2 mean   1383.40 spread  0.64%  values 1379.0, 1387.8
+  long64k ours          n=2 mean   3050.95 spread  0.10%  values 3049.4, 3052.5
+  long64k theirs        n=2 mean   3049.40 spread  0.03%  values 3049.8, 3049.0
+  long64k theirs_stock  n=2 mean   1678.10 spread  0.11%  values 1677.2, 1679.0
+P28_PAIR theirs_stock_vs_ours short=-5.57% edit=-7.00% long3k=-23.00% long64k=-45.00%   (null short 0.08% edit 0.84% long3k 2.01% long64k 0.11%)
+P28_PAIR theirs_vs_ours short=-0.15% edit=+0.47% long3k=+0.26% long64k=-0.05%   (null short 0.15% edit 0.84% long3k 2.01% long64k 0.10%)
+P28_PAIR theirs_vs_theirs_stock short=+5.74% edit=+8.03% long3k=+30.21% long64k=+81.72%   (null short 0.15% edit 0.37% long3k 0.64% long64k 0.11%)
+P28_VERDICT plain v0.2.28 (theirs_stock) FASTER than ours beyond the null on: none; SLOWER on: short,edit,long3k,long64k | same recipe: theirs faster than ours on: none, slower on: none | our recipe on top of v0.2.28 (theirs vs theirs_stock) helps on: short,edit,long3k,long64k, hurts on: none
+P28_ENV_PROOF ok: ours pids with recipe names 2, theirs pids with 2, theirs pids without (theirs_stock) 2 (want >= 2 each)

@@ -1,0 +1,6 @@
+MM_PROOF exact_old exact_old-r0-a0.engine.log: ok
+MM_PROOF exact_p29 exact_p29-r0-a0.engine.log: ok
+MM_PROOF bal_p29 bal_p29-r0-a0.engine.log: ok
+MM_PROOF max_p29 max_p29-r0-a0.engine.log: ok
+MM_PROOF exact_old2 exact_old2-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

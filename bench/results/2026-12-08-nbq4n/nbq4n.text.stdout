@@ -1,0 +1,41 @@
+[pf_cmp 05:39:20] max_new: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:39:20 prev_run_s=NA gap_s=NA rd_sect=7345645464 wr_sect=182869112 io_ticks_ms=4796286 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=32574876 mlocked_kb=112 memavail_kb=60552612 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T05:41:20 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:41:26] max_new: long16k: prefill 3249.2 tok/s (16347 read, 0 reused), decode 118.6 tok/s, 6 s
+[pf_cmp 05:42:09] bal_new: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:42:09 prev_run_s=164 gap_s=169 rd_sect=7345645664 wr_sect=182869808 io_ticks_ms=4796288 d_rd_sect=200 d_wr_sect=696 d_io_ticks_ms=2 cached_kb=32574964 mlocked_kb=112 memavail_kb=60670688 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T05:44:09 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:44:15] bal_new: long16k: prefill 3089.9 tok/s (16347 read, 0 reused), decode 123.4 tok/s, 6 s
+[pf_cmp 05:44:58] exact_new: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:44:58 prev_run_s=164 gap_s=169 rd_sect=7345645856 wr_sect=182870408 io_ticks_ms=4796294 d_rd_sect=192 d_wr_sect=600 d_io_ticks_ms=6 cached_kb=32575040 mlocked_kb=112 memavail_kb=60640428 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T05:46:59 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:47:06] exact_new: long16k: prefill 3067.8 tok/s (16347 read, 0 reused), decode 114.4 tok/s, 6 s
+[pf_cmp 05:47:48] exact_old: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:47:48 prev_run_s=165 gap_s=170 rd_sect=7345646040 wr_sect=182870944 io_ticks_ms=4796300 d_rd_sect=184 d_wr_sect=536 d_io_ticks_ms=6 cached_kb=32579088 mlocked_kb=112 memavail_kb=60608660 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T05:49:48 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:49:55] exact_old: long16k: prefill 3072.4 tok/s (16347 read, 0 reused), decode 113.9 tok/s, 6 s
+[pf_cmp 05:50:37] exact_old2: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:50:37 prev_run_s=164 gap_s=169 rd_sect=7345646216 wr_sect=182871560 io_ticks_ms=4796307 d_rd_sect=176 d_wr_sect=616 d_io_ticks_ms=7 cached_kb=32579168 mlocked_kb=112 memavail_kb=60639476 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T05:52:38 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:52:45] exact_old2: long16k: prefill 3071.7 tok/s (16347 read, 0 reused), decode 113.6 tok/s, 6 s
+== NQ1207 Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine, build-ip31q4-102) new tier recipes: exact reply-text parity vs exact_old (greedy, 25 requests, one engine start per arm), null arm exact_old2
+exact_new vs exact_old: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char375, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+bal_new vs exact_old: 18 of 25 requests identical; differing: long16k@char255, impl-launch-access-firewall-note@char391, impl-serve-rumination-close-setting@char361, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char181, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+max_new vs exact_old: 18 of 25 requests identical; differing: long16k@char135, impl-launch-access-firewall-note@char391, impl-serve-rumination-close-setting@char386, hist-tools-calibrate-worker-candidates@char50, hist-launch-settings-slug@char230, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char317
+exact_old2 vs exact_old: 16 of 25 requests identical; differing: long16k@char207, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char230, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with exact_old; INFORMATION: the speed verdict is the confirm stage)
+exact_old: 25 replies ok, decode tokens 3001, weighted prompt rate 471 tok/s (1.000x of exact_old), long reads long16k 3072 tok/s
+exact_new: 25 replies ok, decode tokens 2967, weighted prompt rate 469 tok/s (0.994x of exact_old), long reads long16k 3068 tok/s
+bal_new: 25 replies ok, decode tokens 2976, weighted prompt rate 471 tok/s (1.000x of exact_old), long reads long16k 3090 tok/s
+max_new: 25 replies ok, decode tokens 3009, weighted prompt rate 478 tok/s (1.013x of exact_old), long reads long16k 3249 tok/s
+exact_old2: 25 replies ok, decode tokens 2978, weighted prompt rate 464 tok/s (0.985x of exact_old), long reads long16k 3072 tok/s
+NQ_VERDICT exact_new WITHIN-NULL: differs in 6 of 25 requests, the null (exact_old2) in 9 of 25
+NQ_VERDICT bal_new WITHIN-NULL: differs in 7 of 25 requests, the null (exact_old2) in 9 of 25
+NQ_VERDICT max_new WITHIN-NULL: differs in 7 of 25 requests, the null (exact_old2) in 9 of 25

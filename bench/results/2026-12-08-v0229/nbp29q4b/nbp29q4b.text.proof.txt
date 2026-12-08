@@ -1,0 +1,4 @@
+MM_PROOF theirs theirs-r0-a0.engine.log: ok
+MM_PROOF theirs_newmtp theirs_newmtp-r0-a0.engine.log: ok
+MM_PROOF theirs2 theirs2-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

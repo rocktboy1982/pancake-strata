@@ -1,0 +1,1 @@
+spec iq2b: arms base,gdn cases short,long32k,long64k reps 3 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-iq2b.spec/spec.json

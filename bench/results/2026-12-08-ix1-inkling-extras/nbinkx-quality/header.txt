@@ -1,0 +1,7 @@
+Tue Dec  8 12:41:52 AM EET 2026
+934ff258f4a620a4bb8e9aa3028aa7cc6862e28d54a43fba4e132b112c930647  /home/dan/clone-of-d/pancake-box/leads-test/bin/ink-ip31m-102.bin
+7.0.0-44-generic
+/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata
+GPU[0]		: VRAM Total Memory (B): 21458059264
+GPU[0]		: VRAM Total Used Memory (B): 287567872
+GPU[0]		: Card Series: 		AMD Radeon RX 7900 XT

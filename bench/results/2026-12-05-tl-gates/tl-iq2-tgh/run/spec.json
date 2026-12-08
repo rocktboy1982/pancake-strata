@@ -1,0 +1,84 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "cases": [
+  "short",
+  "edit"
+ ],
+ "reps": 3,
+ "note": "TAILGATE spec, IQ2_XS stack (PC 2026-12-04, NOT RUN). Same exe (build-dm = branch dm-policy) and same env as dmscreen spec 1401 / dm gate spec 1402 (minus STRATA_DECODE_TIMING): the gate tests exactly what was timed. Arms: ref (exact; scored twice by quality_gate = the noise), ecap (the lowered ECAP gate: ECAP=0 MIN_ROWS 5), tail7/6/5/4 (STRATA_ROUTE_TAIL_SKIP=R, rank tail, default off, lossy). force_check strips STRATA_ variables of the parent environment: every variable is in the arm env.",
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-ref.log"
+   }
+  },
+  "ecap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-ecap.log"
+   }
+  },
+  "tail7": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "7"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-tail7.log"
+   }
+  },
+  "tail4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+   "env": {
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DF2_GEMM_NCOLS": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-tail4.log"
+   }
+  }
+ }
+}

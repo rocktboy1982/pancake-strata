@@ -1,0 +1,68 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/q4g-preset.json",
+ "lossy": true,
+ "reps": 3,
+ "note": "TG31B Qwen4-35B-A3B UD-IQ4_XS task gate on the history set (ROCm 10.2). ref = build-q4l-102 stock; stack = build-q4l-nofp8-102 + tuned hipBLASLt table + --prefill 8192 + STRATA_PF_HCDOWN=1; stackgdn = stack + STRATA_GDN_CHUNKED=1 (lossy-small). Arms and proofs as spec 1965 (nbq4s1). PF_HCDOWN and GDN_CHUNKED print no engine line: their proof is the name in the binary (stage guard) and the table line.",
+ "proof": {
+  "ref": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-q4l\\-102/strata --serve.* --prefill 4096 "
+  ],
+  "stack": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-q4l\\-nofp8\\-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "stackgdn": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-q4l\\-nofp8\\-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "ref": [
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)",
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-q4l\\-102/strata --serve.* --prefill 8192 "
+  ],
+  "stack": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-q4l\\-nofp8\\-102/strata --serve.* --prefill 4096 "
+  ],
+  "stackgdn": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/build\\-q4l\\-nofp8\\-102/strata --serve.* --prefill 4096 "
+  ]
+ },
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {},
+   "args": {},
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/logs/engine-ref.log"
+   }
+  },
+  "stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-nofp8-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_PF_HCDOWN": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/logs/engine-stack.log"
+   }
+  },
+  "stackgdn": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-nofp8-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_PF_HCDOWN": "1",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   },
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/logs/engine-stackgdn.log"
+   }
+  }
+ }
+}

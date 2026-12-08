@@ -1,0 +1,8 @@
+health bal_new-r0-a0.engine.log: non-finite 0, fatal 0
+health bal_new-r1-a0.engine.log: non-finite 0, fatal 0
+health exact_new-r0-a0.engine.log: non-finite 0, fatal 0
+health exact_new-r1-a0.engine.log: non-finite 0, fatal 0
+health exact_old-r0-a0.engine.log: non-finite 0, fatal 0
+health exact_old-r1-a0.engine.log: non-finite 0, fatal 0
+health max_new-r0-a0.engine.log: non-finite 0, fatal 0
+health max_new-r1-a0.engine.log: non-finite 0, fatal 0

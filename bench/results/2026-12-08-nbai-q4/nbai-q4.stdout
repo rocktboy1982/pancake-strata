@@ -1,0 +1,60 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-08T01:01:38 prev_run_s=NA gap_s=NA rd_sect=6017939544 wr_sect=136524760 io_ticks_ms=3754786 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=444300 mlocked_kb=112 memavail_kb=60757904 nvme_temp_c=44 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-08T01:04:42 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 100.1 long3k 99.6/1333p 2904t long64k 97.7/1673p 65209t  foreign CPU 1% [('kworker/u133:8-KFD IH', 1), ('systemd', 0), ('dbus-daemon', 0)]  gpu 1999/1249 MHz 53C 148W gtt 783M cpu 2326MHz 55C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T01:05:42 prev_run_s=239 gap_s=244 rd_sect=6017954704 wr_sect=136527392 io_ticks_ms=3754886 d_rd_sect=15160 d_wr_sect=2632 d_io_ticks_ms=100 cached_kb=32613692 mlocked_kb=112 memavail_kb=60513928 nvme_temp_c=42 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T01:07:43 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 exact                short 122.9 long3k 121.0/1744p 2904t long64k 123.0/3048p 65209t  foreign CPU 1% [('systemd', 0), ('systemd-logind', 0), ('gnome-shell', 0)]  gpu 2035/1249 MHz 54C 160W gtt 498M cpu 2473MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T01:08:24 prev_run_s=157 gap_s=162 rd_sect=6017957208 wr_sect=136527856 io_ticks_ms=3754896 d_rd_sect=2504 d_wr_sect=464 d_io_ticks_ms=10 cached_kb=32616920 mlocked_kb=112 memavail_kb=60527544 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T01:10:24 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 allin                short 122.8 long3k 119.1/1835p 2904t long64k 123.2/3230p 65209t  foreign CPU 1% [('rcu_preempt', 0), ('migration/8', 0), ('sh', 0)]  gpu 1996/1249 MHz 54C 159W gtt 498M cpu 2453MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T01:11:03 prev_run_s=154 gap_s=159 rd_sect=6017957600 wr_sect=136528256 io_ticks_ms=3754902 d_rd_sect=392 d_wr_sect=400 d_io_ticks_ms=6 cached_kb=32621236 mlocked_kb=112 memavail_kb=60537520 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T01:13:03 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 allin                short 122.7 long3k 121.4/1831p 2904t long64k 123.8/3224p 65209t  foreign CPU 1% [('rcu_preempt', 0), ('systemd-logind', 0), ('gdm3', 0)]  gpu 1995/1249 MHz 54C 160W gtt 498M cpu 2463MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T01:13:41 prev_run_s=154 gap_s=159 rd_sect=6018006600 wr_sect=136532624 io_ticks_ms=3755369 d_rd_sect=49000 d_wr_sect=4368 d_io_ticks_ms=467 cached_kb=32646524 mlocked_kb=112 memavail_kb=60510120 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T01:15:41 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 exact                short 122.8 long3k 129.3/1773p 2904t long64k 110.3/3055p 65210t  foreign CPU 1% [('rcu_preempt', 0), ('wpa_supplicant', 0), ('sh', 0)]  gpu 2035/1249 MHz 54C 162W gtt 498M cpu 2400MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T01:16:22 prev_run_s=156 gap_s=161 rd_sect=6018006744 wr_sect=136533240 io_ticks_ms=3755375 d_rd_sect=144 d_wr_sect=616 d_io_ticks_ms=6 cached_kb=32646584 mlocked_kb=112 memavail_kb=60527456 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T01:18:23 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 base                 short 99.9 long3k 84.1/1343p 2905t long64k 91.7/1673p 65210t  foreign CPU 1% [('gnome-shell', 1), ('migration/15', 0), ('sh', 0)]  gpu 2004/1249 MHz 53C 148W gtt 703M cpu 2336MHz 55C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                    100.0 +-   1.3  (n=2)
+                              drafts accepted 0.73
+  short  exact                   122.8 +-   0.6  (n=2)   vs base: +22.9% +-  0.6%  -> better
+                              drafts accepted 0.74
+  short  allin                   122.8 +-   0.6  (n=2)   vs base: +22.8% +-  0.6%  -> better
+                              drafts accepted 0.74
+  long3k base                   1338.2 +-  60.4  (n=2)
+  long3k exact                  1758.3 +- 183.7  (n=2)   vs base: +31.4% +-  9.2%  -> better
+  long3k allin                  1832.8 +-  28.6  (n=2)   vs base: +37.0% +-  6.6%  -> better
+  long64k base                   1673.0 +-   0.6  (n=2)
+  long64k exact                  3051.5 +-  41.9  (n=2)   vs base: +82.4% +-  2.5%  -> better
+  long64k allin                  3227.2 +-  38.8  (n=2)   vs base: +92.9% +-  2.4%  -> better
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  exact                DIFFERENT text -> lossy or placement-dependent: quality gate
+  allin                DIFFERENT text -> lossy or placement-dependent: quality gate

@@ -1,0 +1,8 @@
+case           key                  stock       pos       dev stock-late  n(stock)
+edit           decode_tps            78.5         -         -         -         2
+edit           prompt_tps           392.9         -         -         -         2
+longdec32k     decode_tps            39.9         -         -         -         1
+longdec32k     prompt_tps          1696.7         -         -         -         1
+short          decode_tps            83.2         -         -         -         2
+short          prompt_tps            51.5         -         -         -         2
+TRIO_VERDICT ok

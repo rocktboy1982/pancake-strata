@@ -1,0 +1,20 @@
+RD_HEADER stage=nbai-iq2b target=build-ip31m-102
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata
+binary_sha256=2122146fa7412bac2db39699cdd88f5f2f81aad63f8ca3e54892df3938c37564
+binary_size=54952520
+binary_mtime=2026-12-08 01:20:15
+worktree_head=77c737c3657 [Docs] plan.html and tier-chooser.html regenerated after the screen verdicts
+ink_bin=none
+runtime=/opt/rocm/core-10.2  hipblaslt_lib=libhipblaslt.so.1  hipblaslt_key_expected=100500
+tuning_table=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/tuning/gfx1100-hipblaslt-100500.txt rows=73 sha256=375c98ec2fc46243cf16826af4b4de6fe4d0a2c4819f58c971bf07e2054934d0
+started=2026-12-08 02:06:47
+original_command=sh /home/dan/clone-of-d/pancake-box/leads-test/ai2c/ai_iq2b.sh nbai-iq2b
+patched_command=sh /home/dan/clone-of-d/pancake-box/leads-test/ai2c/ai_iq2b.sh nbai-iq2b
+report=/home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbai-iq2b.rd-report.txt
+command sha256: orig b6b50cc8a3c235a55c6dafe0ecfb96b6503cac4d684a4eb95aa991804023e388 patched b6b50cc8a3c235a55c6dafe0ecfb96b6503cac4d684a4eb95aa991804023e388
+run_rc=0
+originals unchanged (0 files, sha256 before = after)
+RT_PROOF ok libs=6 (libamdhip64.so.7.17.26434-0000000, libhipblaslt.so.1.5)
+  hipBLASLt table lines: 73 rows, runtime version 100500 x18 OK
+  'using hipBLASEx' lines: 0
+RD_PROOF ok n=9 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata

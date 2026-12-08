@@ -1,0 +1,72 @@
+ref: starting server (attempt 1)
+STARTDIAG 2026-12-03T10:02:31 prev_run_s=NA gap_s=NA rd_sect=53870955476 wr_sect=146187504 io_ticks_ms=32816278 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=5986252 mlocked_kb=0 memavail_kb=60740120 nvme_temp_c=60 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 4.02 110.0 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-03T10:06:22 loaded NA GiB at NA GiB/s rate=NA
+  ref rep 1/5: 18/18 ok, 33 s
+  ref rep 2/5: 18/18 ok, 25 s
+  ref rep 3/5: 18/18 ok, 24 s
+  ref rep 4/5: 18/18 ok, 25 s
+  ref rep 5/5: 18/18 ok, 25 s
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 46% [('kcompactd0', 46), ('kworker/0:1-events', 0)], reclaim 46.0%
+  quiet after 10 s
+ecap-res: starting server (attempt 1)
+STARTDIAG 2026-12-03T10:08:53 prev_run_s=372 gap_s=382 rd_sect=54009880460 wr_sect=146198808 io_ticks_ms=33019718 d_rd_sect=138924984 d_wr_sect=11304 d_io_ticks_ms=203440 cached_kb=15749472 mlocked_kb=0 memavail_kb=60742256 nvme_temp_c=52 compact_stall_d=31
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T10:10:45 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 7.39 68.2 s (0.11 GiB/s; stopped; waited 40.1 s for the arena)
+  ecap-res rep 1/5: 18/18 ok, 32 s
+  ecap-res rep 2/5: 18/18 ok, 23 s
+  ecap-res rep 3/5: 18/18 ok, 24 s
+  ecap-res rep 4/5: 18/18 ok, 21 s
+  ecap-res rep 5/5: 18/18 ok, 22 s
+arena-exact: starting server (attempt 1)
+STARTDIAG 2026-12-03T10:13:05 prev_run_s=246 gap_s=252 rd_sect=54149481028 wr_sect=146200192 io_ticks_ms=33104838 d_rd_sect=139600568 d_wr_sect=1384 d_io_ticks_ms=85120 cached_kb=13583104 mlocked_kb=0 memavail_kb=60750604 nvme_temp_c=56 compact_stall_d=21
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 121 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 24.02 121.2 s (0.20 GiB/s; capped; waited 28.8 s for the arena)
+STARTLOAD 2026-12-03T10:15:43 loaded 46.84 GiB at 0.39 GiB/s rate=0.39
+  arena-exact rep 1/5: 18/18 ok, 29 s
+  arena-exact rep 2/5: 18/18 ok, 25 s
+  arena-exact rep 3/5: 18/18 ok, 23 s
+  arena-exact rep 4/5: 18/18 ok, 23 s
+  arena-exact rep 5/5: 18/18 ok, 23 s
+arena-ecap: starting server (attempt 1)
+STARTDIAG 2026-12-03T10:18:00 prev_run_s=290 gap_s=295 rd_sect=54288873676 wr_sect=146201568 io_ticks_ms=33219782 d_rd_sect=139392648 d_wr_sect=1376 d_io_ticks_ms=114944 cached_kb=4100256 mlocked_kb=0 memavail_kb=60748460 nvme_temp_c=59 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T10:19:19 loaded 46.84 GiB at 0.84 GiB/s rate=0.84
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 24.58 58.4 s (0.42 GiB/s; stopped; waited 17.4 s for the arena)
+  arena-ecap rep 1/5: 17/18 ok, 27 s
+  arena-ecap rep 2/5: 17/18 ok, 21 s
+  arena-ecap rep 3/5: 18/18 ok, 22 s
+  arena-ecap rep 4/5: 18/18 ok, 21 s
+  arena-ecap rep 5/5: 18/18 ok, 21 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       90 100.0% [95.9, 100.0]     100.0%          1.4s      1.5s
+                       time-AUC 0.743 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 46.7% / 97.8% / 100.0% / 100.0%)
+                       by kind: code_edit 100% (n=40)  tool_call 100% (n=35)  qa 100% (n=15)
+ecap-res                  90 100.0% [95.9, 100.0]     100.0%          1.3s      1.3s  success  +0.0 pts [ +0.0,  +0.0] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.763 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 66.7% / 98.9% / 98.9% / 100.0%)  vs base +0.021 [-0.008, +0.047]
+                       by kind: code_edit 100% (n=40)  tool_call 100% (n=35)  qa 100% (n=15)
+arena-exact               90 100.0% [95.9, 100.0]     100.0%          1.5s      1.4s  success  +0.0 pts [ +0.0,  +0.0] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.757 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 50.0% / 98.9% / 100.0% / 100.0%)  vs base +0.014 [-0.004, +0.035]
+                       by kind: code_edit 100% (n=40)  tool_call 100% (n=35)  qa 100% (n=15)
+arena-ecap                90  97.8% [92.3,  99.4]     100.0%          1.2s      1.3s  success  -2.2 pts [ -8.9,  +0.0] INCONCLUSIVE; validity  +0.0 [ +0.0,  +0.0] PASS  => INCONCLUSIVE
+                       time-AUC 0.765 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 62.2% / 96.7% / 97.8% / 97.8%)  vs base +0.022 [-0.029, +0.057]
+                       by kind: code_edit 100% (n=40)  tool_call 94% (n=35)  qa 100% (n=15)
+                         tc-pick-tool           arm  60%  base 100%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks and repetitions
+tgiq3s ref: 90/90 = 100.0% (Wilson 95% [95.9, 100.0])
+tgiq3s ecap-res: PASS success 90/90 = 100.0%, diff +0.0 pts, 95% interval [+0.0, +0.0] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 1.3, task flips (>= 40 pts) 0
+tgiq3s arena-exact: PASS success 90/90 = 100.0%, diff +0.0 pts, 95% interval [+0.0, +0.0] (PASS, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 1.4, task flips (>= 40 pts) 0
+tgiq3s arena-ecap: INCONCLUSIVE success 88/90 = 97.8%, diff -2.2 pts, 95% interval [-8.9, +0.0] (INCONCLUSIVE, margin 5 pts), tool-call validity diff +0.0 [+0.0, +0.0] (PASS), s/success 1.3, task flips (>= 40 pts) 1
+tgiq3s NOTE: the reference passes > 97% of its runs: a ceiling; a PASS here cannot show a small loss (use the history set for that)
+ref [engine-ref.log]: PROOF OK
+ecap-res [engine-ecap-res.log]: PROOF OK
+arena-exact [engine-arena-exact.log]: PROOF OK
+arena-ecap [engine-arena-ecap.log]: PROOF OK
+TGIQ3S_DONE rc=0 set=default

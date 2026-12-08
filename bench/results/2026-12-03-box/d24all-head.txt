@@ -1,0 +1,1 @@
+925fbd047f [Build] hip_compat: map cudaStreamCreateWithPriority and cudaDeviceGetStreamPriorityRange (the cleaner's low-priority stream failed the HIP build of generate.cpp)

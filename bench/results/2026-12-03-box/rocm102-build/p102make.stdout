@@ -1,0 +1,38 @@
+ac2797d7de [Bench] v0.2.24 port: leave out the three specs of flags that are not in this branch (500, 501, 501f)
+WARN: tracked files of /home/dan/clone-of-d/pancake-box/leads-test/p24wt differ from HEAD (build-p24 may not equal HEAD):  M bench/specs/535b-v0223-cpukern-ecap-lower-gate.json
+ M engine/tests/hip/prefill_gr_write_norm_parity.cpp
+head check: /home/dan/clone-of-d/pancake-box/leads-test/p24wt HEAD ac2797d7de632d47c07a7d581e64a72c36bba4ff matches p24make-head.txt (ac2797d7de)
+hip_DIR=/opt/rocm/core-10.2/lib/cmake/hip  hipblaslt_DIR=/opt/rocm/core-10.2/lib/cmake/hipblaslt
+  also amd_comgr_DIR=/opt/rocm/core-10.2/lib/cmake/amd_comgr
+  also AMDDeviceLibs_DIR=/opt/rocm/core-10.2/lib/cmake/AMDDeviceLibs
+  also hipblas-common_DIR=/opt/rocm/core-10.2/lib/cmake/hipblas-common
+  also hipblas_DIR=/opt/rocm/core-10.2/lib/cmake/hipblas
+  also hsa-runtime64_DIR=/opt/rocm/core-10.2/lib/cmake/hsa-runtime64
+  also rocblas_DIR=/opt/rocm/core-10.2/lib/cmake/rocblas
+options copied from build-p24: 24 (list: /home/dan/clone-of-d/pancake-box/leads-test/results/p102make-config.txt); STRATA_BUILD_TESTS forced ON
+CMAKE_BUILD_TYPE=Release CXX_FLAGS_RELEASE='-O3 -DNDEBUG' HIP_FLAGS_RELEASE='-O3 -DNDEBUG' HIPDEFS='' ARCH=gfx1100
+configure start 21:40:34
+purity gate OK: no core-10.0 in CMakeCache.txt / build.ninja
+CMAKE_HIP_COMPILER:STRING=/opt/rocm/core-10.2/lib/llvm/bin/clang++
+CMAKE_PREFIX_PATH:UNINITIALIZED=/opt/rocm/core-10.2
+hip_DIR:UNINITIALIZED=/opt/rocm/core-10.2/lib/cmake/hip
+hipblaslt_DIR:UNINITIALIZED=/opt/rocm/core-10.2/lib/cmake/hipblaslt
+build start 21:40:37
+BUILD_RC=0
+p102make build rc=0 duration 174 s (end 21:43:31)
+failed targets: 0
+-rwxrwxr-x+ 1 dan dan 42404768 2026-12-02_21:43:31 /home/dan/clone-of-d/pancake-box/leads-test/build-p24-102/strata
+ac453392a011d3c58668e58eaa78bcb84bc47efe63dc72b8f1fb6ca8bc88fc4b  /home/dan/clone-of-d/pancake-box/leads-test/build-p24-102/strata
+ldd OK   libamdhip64 -> /opt/rocm/core-10.2/lib/libamdhip64.so.7.17.26434-0000000
+ldd OK   libhipblaslt -> /opt/rocm/core-10.2/lib/libhipblaslt.so.1.5
+ldd OK   libhipblas -> /opt/rocm/core-10.2/lib/libhipblas.so.3.8
+ldd OK   libhsa-runtime64 -> /opt/rocm/core-10.2/lib/libhsa-runtime64.so.1.21.0
+ldd OK   librocblas -> /opt/rocm/core-10.2/lib/librocblas.so.5.8
+ldd OK   libamd_comgr -> /opt/rocm/core-10.2/lib/libamd_comgr.so.3.5.0
+hipBLASLt files in /opt/rocm/core-10.2/lib: libhipblaslt.so libhipblaslt.so.1 libhipblaslt.so.1.5 
+libamdhip64 in /opt/rocm/core-10.2/lib: libamdhip64.so libamdhip64.so.7 libamdhip64.so.7.17.26434-0000000 
+(for the record, build-p24 with the 10.0 path:)
+	librocblas.so.5 => /opt/rocm/core-10.0/lib/librocblas.so.5 (0x0000768525600000)
+	libhipblaslt.so.1 => /opt/rocm/core-10.0/lib/libhipblaslt.so.1 (0x0000768524e00000)
+	libamdhip64.so.7 => /opt/rocm/core-10.0/lib/libamdhip64.so.7 (0x0000768523200000)
+P102MAKE_DONE rc=0

@@ -1,0 +1,8 @@
+MM_PROOF ours ours-r0-a0.engine.log: ok
+MM_PROOF ours ours-r1-a0.engine.log: ok
+MM_PROOF theirs theirs-r0-a0.engine.log: ok
+MM_PROOF theirs theirs-r1-a0.engine.log: ok
+MM_PROOF theirs_stock theirs_stock-r0-a0.engine.log: ok
+MM_PROOF theirs_stock theirs_stock-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+P28_ENV_PROOF ok: ours pids with recipe names 2, theirs pids with 2, theirs pids without (theirs_stock) 2 (want >= 2 each)

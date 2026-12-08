@@ -1,0 +1,8 @@
+rd_proof: files scanned=11 (newer than /home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbtrio-iq2xs.start)
+  start line exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata x1 EXPECTED
+  start line exe=/home/dan/clone-of-d/pancake-box/leads-test/build-up27-102/strata x2 EXPECTED
+  hipBLASLt table lines: 32 rows, runtime version 100500 x2 OK
+  hipBLASLt table lines: 73 rows, runtime version 100500 x2 OK
+  'using hipBLASEx' lines: 0
+RD_PROOF MISSING expected=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata,/home/dan/clone-of-d/pancake-box/leads-test/build-dev27-102/strata,/home/dan/clone-of-d/pancake-box/leads-test/build-up27-102/strata seen=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata,/home/dan/clone-of-d/pancake-box/leads-test/build-up27-102/strata
+RT_PROOF ok libs=6 (libamdhip64.so.7.17.26434-0000000, libhipblaslt.so.1.5)

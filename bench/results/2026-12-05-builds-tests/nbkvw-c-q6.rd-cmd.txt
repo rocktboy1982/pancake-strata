@@ -1,0 +1,1 @@
+sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-q6/q36kv/kv_speed.sh kvw-c-q6 q6 1472-q36kv-conf-q6 200 5400

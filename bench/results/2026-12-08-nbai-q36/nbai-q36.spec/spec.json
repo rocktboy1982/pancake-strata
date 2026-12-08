@@ -1,0 +1,88 @@
+{
+ "base": "configs/pancake/qwen36-ud-q4_k_xl-q36-box.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "AI2 nbai-q36 (box-queue agent 2026-12-07): ALL-IN round 1 of Qwen3.6 UD-Q4_K_XL on build-ip31m-102 (ip31 head a944907d6 = rc + dense MMQ + W11 + docs; HIP, -DSTRATA_MMQ=ON, ROCm 10.2). base = upstream defaults (the stock reference; the default tuning table is on in every arm, so the 'exact' arm of the plan equals base: no separate exact arm); allin = ATT_GROUPED + FA + FA_HEAVY_FIRST + FA_FAST + DENSE_MMQ + FUSED_W11; allin-ctx82k = allin + --max-context 81920. Measured parts: dense +31.6% / +17.7% (32K / 64K), fa +25% / +61%, fa-dense +78% / +111%, W11 and FA_FAST not yet measured with the others (DENSE x W11 and W11 x FA conflict C by code). KL of the triple is the sibling card nbai-q36-kl. LEAN (owner 2026-12-07): arms base / allin only (ctx82k dropped), cases short / long32k / long64k (longdec32k dropped), confirm tier A B B A, n=2 per arm.",
+ "proof": {
+  "base": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve",
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ \\(int8\\)",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ],
+  "allin": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve",
+   "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel \\(k_attn_fa2_wmma: STRATA_Q36_FA_FAST, bit-identical to the plain flash kernel\\)",
+   "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)",
+   "prefill gemm: STRATA_DENSE_MMQ is LOSSY",
+   "strata-q36: STRATA_Q36_FUSED_W11=1: [0-9]+ of 41 layers on the fused int8 WMMA kernels",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)",
+   "strata serve: session [0-9]+: prompt [0-9]+ tokens = [0-9]+ reused \\+ [0-9]+ read in"
+  ]
+ },
+ "forbid": {
+  "base": [
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)",
+   "prefill gemm: STRATA_DENSE_MMQ is LOSSY",
+   "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel",
+   "strata-q36: STRATA_Q36_FUSED_W11=1: [0-9]+ of 41 layers on the fused int8 WMMA kernels",
+   "k_attn_fa2_wmma"
+  ],
+  "allin": [
+   "prompt experts on MMQ"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict for that arm",
+  "an arm whose engine log shows a forbidden line is CONTAMINATED: VOID"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  },
+  "allin": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_Q36_ATT_GROUPED": "1",
+    "STRATA_Q36_FA": "1",
+    "STRATA_Q36_FA_HEAVY_FIRST": "1",
+    "STRATA_Q36_FA_FAST": "1",
+    "STRATA_DENSE_MMQ": "1",
+    "STRATA_Q36_FUSED_W11": "1"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "--max-context": "131072",
+    "--mtp": "2"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/qwen36-ud-q4_k_xl/tokenizer",
+    "model_name": "qwen3.6-35b-a3b"
+   }
+  }
+ }
+}

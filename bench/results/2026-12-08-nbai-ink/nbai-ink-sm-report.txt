@@ -1,0 +1,9 @@
+== smoke, arms u1 (unset) u2 (unset, control) A (bundle + DEC_FUSE=31) C (sub-switches + GQA_SHARED + DEC_SPLITS + DEC_FUSE + MOE_I8); lengths [3000 12000 32768]; 64 greedy tokens; ctx hash
+CONTROL L=3000 u2-vs-u1 tokens=same ctx_hash=same
+PARITY arm=C L=3000 ref=u1 tokens=same common_prefix=64_of_64 ctx_hash=DIFF ctx_hash_lines=24 control_ctx=same
+CONTROL L=12000 u2-vs-u1 tokens=same ctx_hash=same
+PARITY arm=C L=12000 ref=u1 tokens=same common_prefix=64_of_64 ctx_hash=DIFF ctx_hash_lines=24 control_ctx=same
+CONTROL L=32768 u2-vs-u1 tokens=same ctx_hash=same
+PARITY arm=C L=32768 ref=u1 tokens=same common_prefix=64_of_64 ctx_hash=DIFF ctx_hash_lines=24 control_ctx=same
+INKAI_SMOKE_VERDICT C NEAR (common prefix >= 60 of 64 tokens at every length; the ctx hash differs: not bit-exact)
+report: /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-ink-sm-report.txt
