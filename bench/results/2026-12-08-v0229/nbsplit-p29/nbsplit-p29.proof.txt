@@ -1,0 +1,17 @@
+MM_PROOF bal_old bal_old-r0-a0.engine.log: ok
+MM_PROOF bal_old bal_old-r1-a0.engine.log: ok
+MM_PROOF bal_old bal_old-r2-a0.engine.log: ok
+MM_PROOF bal_ours_newmtp bal_ours_newmtp-r0-a0.engine.log: ok
+MM_PROOF bal_ours_newmtp bal_ours_newmtp-r1-a0.engine.log: ok
+MM_PROOF bal_ours_newmtp bal_ours_newmtp-r2-a0.engine.log: ok
+MM_PROOF bal_p29_oldmtp bal_p29_oldmtp-r0-a0.engine.log: ok
+MM_PROOF bal_p29_oldmtp bal_p29_oldmtp-r1-a0.engine.log: ok
+MM_PROOF bal_p29_oldmtp bal_p29_oldmtp-r2-a0.engine.log: ok
+MM_PROOF bal_p29_newmtp bal_p29_newmtp-r0-a0.engine.log: ok
+MM_PROOF bal_p29_newmtp bal_p29_newmtp-r1-a0.engine.log: ok
+MM_PROOF bal_p29_newmtp bal_p29_newmtp-r2-a0.engine.log: ok
+MM_PROOF bal_old_late bal_old_late-r0-a0.engine.log: ok
+MM_PROOF bal_old_late bal_old_late-r1-a0.engine.log: ok
+MM_PROOF bal_old_late bal_old_late-r2-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+SPLIT_ENV_PROOF ok: bal_old+bal_ours_newmtp+bal_old_late [9 names] 9 pids (want >= 9) ok; bal_p29_oldmtp+bal_p29_newmtp [9 names] 6 pids (want >= 6) ok

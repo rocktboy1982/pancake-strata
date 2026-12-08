@@ -1,0 +1,43 @@
+[pf_cmp 12:47:50] max_p29: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:47:50 prev_run_s=NA gap_s=NA rd_sect=7355637776 wr_sect=193803432 io_ticks_ms=4836561 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=33527356 mlocked_kb=112 memavail_kb=60671660 nvme_temp_c=38 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T12:49:51 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:49:57] max_p29: long16k: prefill 3262.4 tok/s (16347 read, 0 reused), decode 132.8 tok/s, 6 s
+[pf_cmp 12:50:40] bal_p29: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:50:40 prev_run_s=165 gap_s=170 rd_sect=7355638040 wr_sect=193804296 io_ticks_ms=4836569 d_rd_sect=264 d_wr_sect=864 d_io_ticks_ms=8 cached_kb=33529560 mlocked_kb=112 memavail_kb=60632204 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T12:52:41 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:52:48] bal_p29: long16k: prefill 3105.1 tok/s (16347 read, 0 reused), decode 125.2 tok/s, 6 s
+[pf_cmp 12:53:30] exact_p29: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:53:30 prev_run_s=165 gap_s=170 rd_sect=7355638264 wr_sect=193805000 io_ticks_ms=4836574 d_rd_sect=224 d_wr_sect=704 d_io_ticks_ms=5 cached_kb=33529640 mlocked_kb=112 memavail_kb=60638920 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T12:55:31 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:55:38] exact_p29: long16k: prefill 3076.0 tok/s (16347 read, 0 reused), decode 118.9 tok/s, 6 s
+[pf_cmp 12:56:20] exact_old: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:56:20 prev_run_s=165 gap_s=170 rd_sect=7355638464 wr_sect=193805648 io_ticks_ms=4836583 d_rd_sect=200 d_wr_sect=648 d_io_ticks_ms=9 cached_kb=33530400 mlocked_kb=112 memavail_kb=60657300 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T12:58:20 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:58:27] exact_old: long16k: prefill 3063.6 tok/s (16347 read, 0 reused), decode 115.4 tok/s, 6 s
+[pf_cmp 12:59:09] exact_old2: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:59:09 prev_run_s=164 gap_s=169 rd_sect=7355638680 wr_sect=193806344 io_ticks_ms=4836586 d_rd_sect=216 d_wr_sect=696 d_io_ticks_ms=3 cached_kb=33530476 mlocked_kb=112 memavail_kb=60614152 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T13:01:11 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 13:01:17] exact_old2: long16k: prefill 3068.8 tok/s (16347 read, 0 reused), decode 122.4 tok/s, 6 s
+== NQ1207 Qwen4 UD-IQ4_XS tier recipes on v0.2.29: exact reply-text parity vs exact_old (greedy, 25 requests, one engine start per arm), null arm exact_old2
+exact_p29 vs exact_old: 17 of 25 requests identical; differing: long16k@char255, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char428, impl-serve-rumination-close-setting@char386, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char205, impl-launch-catalog-fit-on@char366, impl-tools-check-isa-guard-judge@char144
+bal_p29 vs exact_old: 21 of 25 requests identical; differing: long16k@char207, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, impl-tools-check-isa-guard-judge@char146
+max_p29 vs exact_old: 18 of 25 requests identical; differing: long16k@char135, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char355
+exact_old2 vs exact_old: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char386, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char366, impl-tools-check-isa-guard-judge@char146
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with exact_old; INFORMATION: the speed verdict is the confirm stage)
+exact_old: 25 replies ok, decode tokens 2989, weighted prompt rate 468 tok/s (1.000x of exact_old), long reads long16k 3064 tok/s
+exact_p29: 25 replies ok, decode tokens 2972, weighted prompt rate 467 tok/s (0.998x of exact_old), long reads long16k 3076 tok/s
+bal_p29: 25 replies ok, decode tokens 2984, weighted prompt rate 476 tok/s (1.016x of exact_old), long reads long16k 3105 tok/s
+max_p29: 25 replies ok, decode tokens 2996, weighted prompt rate 469 tok/s (1.003x of exact_old), long reads long16k 3262 tok/s
+exact_old2: 25 replies ok, decode tokens 2967, weighted prompt rate 468 tok/s (1.000x of exact_old), long reads long16k 3069 tok/s
+NQ_VERDICT exact_p29 MORE-THAN-NULL: differs in 8 of 25 requests, the null (exact_old2) in 5 of 25
+NQ_VERDICT bal_p29 WITHIN-NULL: differs in 4 of 25 requests, the null (exact_old2) in 5 of 25
+NQ_VERDICT max_p29 MORE-THAN-NULL: differs in 7 of 25 requests, the null (exact_old2) in 5 of 25
