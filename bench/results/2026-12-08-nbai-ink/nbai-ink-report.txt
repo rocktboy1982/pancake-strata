@@ -1,0 +1,6 @@
+== Inkling-2-Mini SQ-10 ALL-IN: A = GFX11_FAST bundle + DEC_FUSE=31, C = five FAST sub-switches + GQA_SHARED + DEC_SPLITS=16 + DEC_FUSE=31 + MOE_I8; vs S = stock; --bench --draft off (prefill ppts = prompt tok/s; decode tps of the same line), order S A C C A S A C S
+len 4096   STOCK prefill 1524.5 (n=2, spread 0.03%) decode 60.25
+Traceback (most recent call last):
+  File "<stdin>", line 17, in <module>
+TypeError: not enough arguments for format string
+report: /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-ink-report.txt; csv: /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-ink.csv

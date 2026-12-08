@@ -16,25 +16,25 @@ Off unless you set them. The last column says where each one is described.
 
 | Setting | Value | Applies to | Described in |
 |---|---|---|---|
-| `STRATA_ADAPT_COST_GUARD` | text | NVIDIA and AMD | - |
-| `STRATA_ADAPT_COST_SHARE` | text | NVIDIA and AMD | - |
+| `STRATA_ADAPT_COST_GUARD` | text | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_ADAPT_COST_SHARE` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_ADAPT_FETCH_MIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_ADAPT_FORECAST` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_IDLE_COPY` | on / off | NVIDIA and AMD | - |
 | `STRATA_ADAPT_IDLE_COPY_KB` | number | NVIDIA and AMD | - |
-| `STRATA_ADAPT_KMISS_MAX_CTX` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_KMISS_MAX_CTX` | text | NVIDIA and AMD | - |
 | `STRATA_ADAPT_LEARNED` | number | NVIDIA and AMD | - |
-| `STRATA_ADAPT_LONG_CTX_EVERY` | number | NVIDIA and AMD | - |
-| `STRATA_ADAPT_LONG_CTX_SWAPS` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_LONG_CTX_EVERY` | on / off | NVIDIA and AMD | - |
+| `STRATA_ADAPT_LONG_CTX_SWAPS` | on / off | NVIDIA and AMD | - |
 | `STRATA_ADAPT_OVERLAP` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
-| `STRATA_ADAPT_PERSIST` | number | NVIDIA and AMD | - |
-| `STRATA_ADAPT_PLACE` | text | NVIDIA and AMD | - |
+| `STRATA_ADAPT_PERSIST` | number | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_ADAPT_PLACE` | on / off | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SIEVE` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SIEVE_SMALL` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SPEC_CONF` | number | NVIDIA and AMD | - |
 | `STRATA_ADAPT_SPEC_COPY` | number | NVIDIA and AMD | - |
-| `STRATA_ADAPT_SWAPS_AUTO` | text | NVIDIA and AMD | - |
-| `STRATA_ADAPT_SWAPS_AUTO_MAX_CTX` | number | NVIDIA and AMD | - |
+| `STRATA_ADAPT_SWAPS_AUTO` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_ADAPT_SWAPS_AUTO_MAX_CTX` | text | NVIDIA and AMD | - |
 | `STRATA_ADAPT_VICTIM_FALLBACK` | on / off | NVIDIA and AMD | - |
 | `STRATA_ADAPT_VICTIM_K` | number | NVIDIA and AMD | - |
 | `STRATA_AMD_COMMUNITY_TUNING` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
@@ -53,12 +53,12 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ATTN_VWIN` | on / off | NVIDIA and AMD | - |
 | `STRATA_ATTN_VWIN_ROWS` | on / off | AMD | - |
 | `STRATA_ATTN_WINDOW` | number | NVIDIA and AMD | - |
-| `STRATA_ATTN_WMMA` | on / off | AMD | - |
+| `STRATA_ATTN_WMMA` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_ATTN_WMMA_ROWS` | number | AMD | - |
 | `STRATA_AUX_CPUS` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_AUX_CU_MASK` | on / off | NVIDIA and AMD | - |
 | `STRATA_AUX_STAGER` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md) |
-| `STRATA_BANDIT` | on / off | NVIDIA and AMD | - |
+| `STRATA_BANDIT` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_BANDIT_CORRECT` | on / off | NVIDIA and AMD | - |
 | `STRATA_BANDIT_DECAY` | number | NVIDIA and AMD | - |
 | `STRATA_BANDIT_EPOCH` | number | NVIDIA and AMD | - |
@@ -86,9 +86,9 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_BFLA_SPARSE` | on / off | NVIDIA and AMD | - |
 | `STRATA_BFLA_TAIL` | number | NVIDIA and AMD | - |
 | `STRATA_CACHE_DIR` | on / off | Intel Arc | [INTEL_INT8_EXPERTS.md](INTEL_INT8_EXPERTS.md) |
-| `STRATA_CACHE_DIVERGE` | number | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_CACHE_DIVERGE` | number | NVIDIA and AMD | - |
 | `STRATA_CACHE_MESSAGE_BOUNDARY` | number | NVIDIA and AMD, Intel Arc | [MESSAGE_BOUNDARY_CACHE.md](MESSAGE_BOUNDARY_CACHE.md), [PROMPT_CACHE_TAIL.md](PROMPT_CACHE_TAIL.md) |
-| `STRATA_CACHE_STATS` | text | NVIDIA and AMD | - |
+| `STRATA_CACHE_STATS` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CAPTURE_BEAT` | on / off | NVIDIA and AMD | - |
 | `STRATA_CKPT_ASYNC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_CKPT_REREAD` | on / off | NVIDIA and AMD, Intel Arc | [KVA.md](KVA.md), [PROMPT_CACHE_TAIL.md](PROMPT_CACHE_TAIL.md) |
@@ -96,16 +96,16 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_CKPT_STRIDE_MAX` | text | NVIDIA and AMD | - |
 | `STRATA_CKPT_THREADS` | on / off | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
 | `STRATA_CKPT_VRAM_SLOTS` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
-| `STRATA_CLASS_POLICY` | number | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_CLASS_POLICY` | number | NVIDIA and AMD | - |
 | `STRATA_COLD_OVERLAP` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.0.md](release-notes-0.2.0.md) |
 | `STRATA_COLD_TRACE` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
-| `STRATA_COMBINE_CPU` | on / off | NVIDIA and AMD | - |
+| `STRATA_COMBINE_CPU` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CONVERSATION_DISK_KEY_ENV` | text | NVIDIA and AMD | - |
 | `STRATA_COPY_ENGINE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_COPY_HIP_PRIO` | number | NVIDIA and AMD | - |
-| `STRATA_CPU_IQ3S_MULTIROW` | text | CPU | - |
-| `STRATA_CPU_PIN_TOPO` | on / off | CPU | - |
-| `STRATA_CPU_Q4REPACK` | number | NVIDIA and AMD | - |
+| `STRATA_CPU_IQ3S_MULTIROW` | on / off | CPU | - |
+| `STRATA_CPU_PIN_TOPO` | text | CPU | - |
+| `STRATA_CPU_Q4REPACK` | on / off | CPU | [README.md](../README.md) |
 | `STRATA_CPU_REDUCE_MISS` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_CPU_REDUCE_WAIT_MS` | number | NVIDIA and AMD | - |
 | `STRATA_CUDA_PEER_P2P` | number | NVIDIA and AMD | - |
@@ -122,7 +122,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_DF2_GEMM_NCOLS` | on / off | NVIDIA and AMD | - |
 | `STRATA_DF2_GEMM_TC` | on / off | NVIDIA and AMD | - |
 | `STRATA_DF2_HEAD_LOG` | on / off | NVIDIA and AMD | - |
-| `STRATA_DF2_RING_F16` | on / off | NVIDIA and AMD | - |
+| `STRATA_DF2_RING_F16` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_DF2_SELQ_REUSE` | on / off | NVIDIA and AMD | - |
 | `STRATA_DF2_TOPK_REG` | on / off | NVIDIA and AMD | - |
 | `STRATA_DISCO` | on / off | NVIDIA and AMD | - |
@@ -173,17 +173,17 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_GFX12_RING` | on / off | AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_GFX906_ATTN_QUERY_SWIZZLE` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-08-gfx906-qsa-query-swizzle/README.md) |
 | `STRATA_GFX906_ATTN_REDUCE12` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md) |
-| `STRATA_GPU_DPP_SHFL` | on / off | NVIDIA and AMD | - |
-| `STRATA_GPU_GLOBAL_WEIGHTS` | on / off | NVIDIA and AMD | - |
+| `STRATA_GPU_DPP_SHFL` | text | NVIDIA and AMD | - |
+| `STRATA_GPU_GLOBAL_WEIGHTS` | text | NVIDIA and AMD | - |
 | `STRATA_GPU_MOE_WAVES` | number | NVIDIA and AMD | - |
 | `STRATA_GPU_NT_LOADS` | on / off | NVIDIA and AMD | - |
 | `STRATA_GRAPH_LINEAR` | on / off | NVIDIA and AMD | - |
 | `STRATA_GRAPH_PRIO` | number | NVIDIA | [DETAILS.md](DETAILS.md) |
-| `STRATA_GR_DOWN_PF` | number | NVIDIA and AMD | - |
+| `STRATA_GR_DOWN_PF` | number | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_GR_DOWN_TG` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [DGX_SPARK_LINUX.md](DGX_SPARK_LINUX.md) |
 | `STRATA_GR_FUSED` | on / off | NVIDIA and AMD | - |
 | `STRATA_GR_INJ_UP` | on / off | NVIDIA and AMD | - |
-| `STRATA_GR_Q8_DOWN_MODE` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md) |
+| `STRATA_GR_Q8_DOWN_MODE` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [README.md](../README.md) |
 | `STRATA_GR_Q8_UP_COLS` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md) |
 | `STRATA_GR_Q8_UP_MODE` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md) |
 | `STRATA_GR_RDNA` | on / off | NVIDIA and AMD | - |
@@ -209,24 +209,24 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HEAD_WIDE_V` | number | AMD | - |
 | `STRATA_HIDDEN_DUMP` | on / off | NVIDIA and AMD | - |
 | `STRATA_HIPBLASLT_AUTOTUNE` | on / off | AMD | - |
-| `STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S` | number | AMD | - |
-| `STRATA_HIPBLASLT_AUTOTUNE_CACHE` | text | AMD | - |
-| `STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT` | number | AMD | - |
-| `STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB` | number | AMD | - |
-| `STRATA_HIPBLASLT_AUTOTUNE_N` | number | AMD | - |
-| `STRATA_HIPBLASLT_AUTOTUNE_SHAPES` | text | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_BUDGET_S` | on / off | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_CACHE` | on / off | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_MARGIN_PCT` | on / off | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_MAX_MIB` | on / off | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_N` | on / off | AMD | - |
+| `STRATA_HIPBLASLT_AUTOTUNE_SHAPES` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_AUTOTUNE_SPLITK` | on / off | AMD | - |
-| `STRATA_HIPBLASLT_DESC_CACHE` | text | AMD | - |
+| `STRATA_HIPBLASLT_DESC_CACHE` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_HIPBLASLT_HEURISTIC` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_HEURISTIC_COUNT` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_MOE_MIN_B` | number | AMD | - |
 | `STRATA_HIPBLASLT_NAMEKEY` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_REPORT` | text | AMD | - |
-| `STRATA_HIPBLASLT_TABLE_MIN_APPLIED` | text | AMD | - |
+| `STRATA_HIPBLASLT_TABLE_MIN_APPLIED` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TABLE_NEAREST` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TABLE_STRICT` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_TUNING` | on / off | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [AMD_HIP_PERFORMANCE.md](AMD_HIP_PERFORMANCE.md), [RADEON_780M.md](RADEON_780M.md) |
-| `STRATA_HIPBLASLT_VERBOSE` | text | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [METHOD-AND-DISCLOSURES.md](bench-results/2026-10-03-community-r9700-windows/METHOD-AND-DISCLOSURES.md), [README.md](bench-results/2026-10-03-community-r9700-windows/README.md) |
+| `STRATA_HIPBLASLT_VERBOSE` | on / off | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [METHOD-AND-DISCLOSURES.md](bench-results/2026-10-03-community-r9700-windows/METHOD-AND-DISCLOSURES.md), [README.md](bench-results/2026-10-03-community-r9700-windows/README.md) |
 | `STRATA_HIPBLASLT_WARM` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_WARMUP` | on / off | AMD | - |
 | `STRATA_HIPBLASLT_WARMUP_MAX_MIB` | on / off | AMD | - |
@@ -234,7 +234,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HIP_ADAPT_KERNEL_COPY` | on / off | AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-07-rdna2-qsa-select-simt/README.md) |
 | `STRATA_HIP_DYNAMIC_QUEUES` | on / off | NVIDIA and AMD | - |
 | `STRATA_HIP_KV_FP8_SMALL` | on / off | AMD | [INKLING_KV.md](INKLING_KV.md) |
-| `STRATA_HIP_RAW_BUFFER_WEIGHTS` | number | NVIDIA and AMD | - |
+| `STRATA_HIP_RAW_BUFFER_WEIGHTS` | number | NVIDIA and AMD | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
 | `STRATA_HIP_RDNA2_MOE` | on / off | AMD | - |
 | `STRATA_HIP_ROUTER_OLD` | on / off | NVIDIA and AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_HIP_VRAM_ELASTIC` | text | NVIDIA and AMD | - |
@@ -247,7 +247,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_HY4_RAM_GB` | number | NVIDIA and AMD | - |
 | `STRATA_HY4_TAIL_SKIP` | number | NVIDIA and AMD | - |
 | `STRATA_HY4_VRAM_GB` | number | NVIDIA and AMD | - |
-| `STRATA_HYDRA_TOP2` | text | NVIDIA and AMD | - |
+| `STRATA_HYDRA_TOP2` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_I8_DBG` | number | Intel Arc | [INTEL_INT8_EXPERTS.md](INTEL_INT8_EXPERTS.md) |
 | `STRATA_I8_DEFER` | on / off | NVIDIA and AMD | - |
 | `STRATA_I8_GRF` | number | Intel Arc | [INTEL_INT8_EXPERTS.md](INTEL_INT8_EXPERTS.md) |
@@ -256,7 +256,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_I8_WG` | number | Intel Arc | [INTEL_INT8_EXPERTS.md](INTEL_INT8_EXPERTS.md) |
 | `STRATA_IC_WARM_DEFER` | number | NVIDIA and AMD | - |
 | `STRATA_IC_WARM_MB` | number | NVIDIA and AMD | - |
-| `STRATA_IDLE_ADAPT_DRAIN` | text | NVIDIA and AMD | - |
+| `STRATA_IDLE_ADAPT_DRAIN` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_INK_5060TI_MACRO_BF16` | text | NVIDIA and AMD | - |
 | `STRATA_INK_5090_DRAFTPOL_EXACT` | number | NVIDIA | - |
 | `STRATA_INK_ATTN_PROBE` | on / off | NVIDIA and AMD | - |
@@ -268,10 +268,10 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_ATTN_PROBE_NEEDLE` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_B70_KERNELS` | text | Intel Arc | - |
 | `STRATA_INK_B70_TURBO` | text | NVIDIA and AMD, Intel Arc | - |
-| `STRATA_INK_DEC_FUSE` | text | AMD | - |
-| `STRATA_INK_DEC_SPLITS` | text | AMD | - |
+| `STRATA_INK_DEC_FUSE` | on / off | AMD | [README.md](../README.md) |
+| `STRATA_INK_DEC_SPLITS` | text | AMD | [README.md](../README.md) |
 | `STRATA_INK_DEC_SPLITS_MIN_CTX` | on / off | AMD | - |
-| `STRATA_INK_DF2_KV_COST` | text | AMD | - |
+| `STRATA_INK_DF2_KV_COST` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_INK_DF2_RING_PLAN` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_DFLASH2_FORCE` | on / off | NVIDIA and AMD | [MODELS.md](MODELS.md) |
 | `STRATA_INK_DYNAMIC_PINNED_MIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -280,17 +280,17 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_ELASTIC_DRAFT_HOST_PCT` | number | NVIDIA and AMD | - |
 | `STRATA_INK_ELASTIC_HEAT` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_ELASTIC_HOST_GIB` | number | AMD | - |
-| `STRATA_INK_FAST_ATTN_GLOBAL` | text | AMD | - |
-| `STRATA_INK_FAST_ATTN_SWA` | text | AMD | - |
-| `STRATA_INK_FAST_CHUNK` | text | AMD | - |
+| `STRATA_INK_FAST_ATTN_GLOBAL` | on / off | AMD | - |
+| `STRATA_INK_FAST_ATTN_SWA` | on / off | AMD | - |
+| `STRATA_INK_FAST_CHUNK` | on / off | AMD | - |
 | `STRATA_INK_FAST_FLUSH` | text | AMD | - |
 | `STRATA_INK_FAST_KERNELS` | on / off | NVIDIA and AMD | [AMD_HIP.md](AMD_HIP.md) |
-| `STRATA_INK_FAST_LOOPCTRL` | text | AMD | - |
+| `STRATA_INK_FAST_LOOPCTRL` | on / off | AMD | - |
 | `STRATA_INK_GFX11_CHUNK` | on / off | AMD | - |
-| `STRATA_INK_GFX11_FAST` | text | AMD | - |
+| `STRATA_INK_GFX11_FAST` | text | AMD | [README.md](../README.md) |
 | `STRATA_INK_GGUF_DP4A` | on / off | Intel Arc | - |
 | `STRATA_INK_GQA_CHUNK` | text | AMD | - |
-| `STRATA_INK_GQA_SHARED` | text | AMD | - |
+| `STRATA_INK_GQA_SHARED` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_INK_GQA_SPLITS` | text | AMD | - |
 | `STRATA_INK_INTELARC` | text | Intel Arc | [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_INK_INTELARC_BF16_SCONV` | on / off | Intel Arc | - |
@@ -299,22 +299,22 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_INTELARC_FP8_KV` | text | Intel Arc | - |
 | `STRATA_INK_KV_FIRST` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_KV_FLOOR_MIB` | number | AMD | - |
-| `STRATA_INK_KV_INT8` | text | AMD | - |
+| `STRATA_INK_KV_INT8` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_INK_KV_K8V4` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_KV_PREALLOC` | on / off | NVIDIA and AMD | [INKLING_KV.md](INKLING_KV.md) |
 | `STRATA_INK_KV_RAM_MB` | number | NVIDIA and AMD | - |
 | `STRATA_INK_KV_SSD_DIR` | on / off | NVIDIA and AMD | - |
-| `STRATA_INK_LOOKUP` | text | NVIDIA and AMD | - |
-| `STRATA_INK_LOOKUP_MAX` | number | NVIDIA and AMD | - |
+| `STRATA_INK_LOOKUP` | text | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_INK_LOOKUP_MAX` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_M1_DNPF` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_M5MAX` | on / off | Mac | - |
 | `STRATA_INK_M5MAX_EXACT` | on / off | Mac | - |
 | `STRATA_INK_MAX_PREFILL_CHUNK` | number | AMD | - |
 | `STRATA_INK_NUMA` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_PREFILL_CAP` | number | NVIDIA and AMD | - |
-| `STRATA_INK_Q8_TRUNK` | text | AMD | - |
-| `STRATA_INK_Q8_TRUNK_WO` | text | AMD | - |
-| `STRATA_INK_Q8_UNEMBED` | text | AMD | - |
+| `STRATA_INK_Q8_TRUNK` | text | AMD | [README.md](../README.md) |
+| `STRATA_INK_Q8_TRUNK_WO` | on / off | AMD | - |
+| `STRATA_INK_Q8_UNEMBED` | on / off | AMD | - |
 | `STRATA_INK_R9700` | text | AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_INK_R9700_ASYNC_CKPT` | text | AMD | - |
 | `STRATA_INK_R9700_BSPEC_K` | text | AMD | - |
@@ -344,7 +344,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_R9700_TGRAPH_WARM` | on / off | AMD | - |
 | `STRATA_INK_R9700_TREE_FP8_MOE` | text | AMD | - |
 | `STRATA_INK_RAM_CAP_MB` | number | NVIDIA and AMD | - |
-| `STRATA_INK_ROUTE_TRACE` | text | AMD | - |
+| `STRATA_INK_ROUTE_TRACE` | text | AMD | [README.md](../README.md) |
 | `STRATA_INK_SLOT_CACHE_MIB` | number | NVIDIA and AMD | - |
 | `STRATA_INK_SM120_BEAM` | number | NVIDIA | - |
 | `STRATA_INK_SM120_BSPEC_KD` | number | NVIDIA and AMD | - |
@@ -391,7 +391,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_STRIXHALO_TRUNK_Q8` | text | AMD | - |
 | `STRATA_INK_STRIXHALO_TURBO` | text | AMD | - |
 | `STRATA_INK_STRIXHALO_ZEN5` | text | AMD | - |
-| `STRATA_INK_SYNC_H2D` | text | AMD | - |
+| `STRATA_INK_SYNC_H2D` | text | AMD | [README.md](../README.md) |
 | `STRATA_INK_TAIL_SKIP` | on / off | NVIDIA and AMD, Intel Arc | [INKLING_TURBO.md](INKLING_TURBO.md), [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_INK_TC_ATTN_DEPTH` | on / off | NVIDIA and AMD | [INKLING_SM120.md](INKLING_SM120.md) |
 | `STRATA_INK_TC_ATTN_KV8` | on / off | NVIDIA and AMD | [INKLING_SM120.md](INKLING_SM120.md) |
@@ -399,7 +399,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_INK_TC_ATTN_SPLITS` | number | NVIDIA and AMD | - |
 | `STRATA_INK_TOPUP_MAXB` | number | AMD | - |
 | `STRATA_INK_TOPUP_MOE` | number | AMD | - |
-| `STRATA_INK_VERIFY_ECAP` | text | AMD | - |
+| `STRATA_INK_VERIFY_ECAP` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_INK_VERIFY_SHARED_KV` | on / off | NVIDIA and AMD | - |
 | `STRATA_INK_VERIFY_SHARED_ROWS` | number | NVIDIA and AMD | - |
 | `STRATA_IOMMU_CHECK` | on / off | NVIDIA and AMD | - |
@@ -418,7 +418,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_IQ_STAGE_GRID` | on / off | NVIDIA and AMD, Intel Arc | [GYRO.md](GYRO.md), [release-notes-0.2.2.md](release-notes-0.2.2.md), [README.md](bench-results/2026-10-04-community-rx-6800-windows/README.md) |
 | `STRATA_IQ_STAGE_TABLES` | on / off | NVIDIA and AMD | [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_KTUNE_SCORES` | on / off | AMD | - |
-| `STRATA_KTUNE_TOPK` | on / off | AMD | - |
+| `STRATA_KTUNE_TOPK` | on / off | AMD | [README.md](../README.md) |
 | `STRATA_KVA` | on / off | NVIDIA and AMD | [KVA.md](KVA.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_KVA_ANY_MODEL` | on / off | NVIDIA and AMD | [KVA.md](KVA.md) |
 | `STRATA_KVA_CAPTURE` | on / off | NVIDIA and AMD | [KVA.md](KVA.md) |
@@ -439,7 +439,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_L32_MTP_ONLINE` | on / off | NVIDIA and AMD | - |
 | `STRATA_L32_SEGMENTED` | on / off | NVIDIA and AMD | - |
 | `STRATA_L32_SKIP_TAU` | number | NVIDIA and AMD | - |
-| `STRATA_L3_PF` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `STRATA_L3_PF` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](../README.md) |
 | `STRATA_L3_PF_TOP` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_LEND_MIRROR` | text | Intel Arc | [INTEL.md](INTEL.md), [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_LM_HIP` | on / off | AMD | - |
@@ -473,21 +473,21 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_MIRROR_MIB` | number | Intel Arc | [INTEL.md](INTEL.md), [INTEL_ARC.md](INTEL_ARC.md), [README.md](bench-results/2026-10-04-community-2x-arc-pro-b60/README.md) |
 | `STRATA_MISS_BUDGET` | text | NVIDIA and AMD | - |
 | `STRATA_MMQ_GROUP_SORT` | text | NVIDIA and AMD | - |
-| `STRATA_MMVF_EXACT78` | on / off | NVIDIA and AMD | - |
+| `STRATA_MMVF_EXACT78` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_MMVQ_IL_89` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_MMVQ_IL_PF` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md) |
 | `STRATA_MMVQ_IL_ROWS` | on / off | NVIDIA and AMD | [MMVQ_IL_TABLE.md](MMVQ_IL_TABLE.md) |
 | `STRATA_MMVQ_WAVE_ROWS` | on / off | AMD | - |
 | `STRATA_MMVQ_WIDE_32` | number | Intel Arc | [INTEL.md](INTEL.md) |
-| `STRATA_MSG_CKPT_TAIL` | text | NVIDIA and AMD | - |
+| `STRATA_MSG_CKPT_TAIL` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_MTP_KEEP` | on / off | NVIDIA and AMD | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_MTP_Q8_SM60` | on / off | NVIDIA and AMD | [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_MTP_ROOM_MIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_NAN_CTX` | on / off | NVIDIA and AMD | - |
-| `STRATA_NAN_RESTART` | number | NVIDIA and AMD | - |
-| `STRATA_NH_DYNQ` | on / off | AMD | - |
+| `STRATA_NAN_RESTART` | on / off | NVIDIA and AMD | - |
+| `STRATA_NH_DYNQ` | text | AMD | - |
 | `STRATA_NH_TILE` | number | AMD | - |
-| `STRATA_NH_XLDS` | on / off | AMD | - |
+| `STRATA_NH_XLDS` | text | AMD | - |
 | `STRATA_NIB_GU_PROTO` | number | NVIDIA and AMD | [OLDER_GPUS.md](OLDER_GPUS.md) |
 | `STRATA_NO_ARENA_THP` | on / off | NVIDIA and AMD, Intel Arc | [QWEN4_35B.md](QWEN4_35B.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md), [README.md](bench-results/2026-10-12-community-gfx1103/README.md) |
 | `STRATA_NO_AVXVNNI` | number | CPU | [DETAILS.md](DETAILS.md) |
@@ -498,10 +498,10 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_OLDARM_RESTORE` | on / off | NVIDIA and AMD | - |
 | `STRATA_OWNED_PRICE` | on / off | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
 | `STRATA_PARK_ASYNC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
-| `STRATA_PARK_BOUNCE` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_PARK_BOUNCE` | on / off | NVIDIA and AMD | - |
 | `STRATA_PARK_COPY_THREADS` | number | NVIDIA and AMD | - |
 | `STRATA_PARK_HOST_MEMCPY` | on / off | NVIDIA and AMD | - |
-| `STRATA_PARK_NOFILL` | text | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_PARK_NOFILL` | text | NVIDIA and AMD | - |
 | `STRATA_PARK_TRACE` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PARK_TTL_HOLD_S` | number | NVIDIA and AMD | - |
 | `STRATA_PARK_TTL_S` | number | NVIDIA and AMD | - |
@@ -531,10 +531,10 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PF_BATCH` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PF_COPY_BATCH` | text | NVIDIA and AMD | - |
 | `STRATA_PF_DENSE_FP4` | number | NVIDIA and AMD | - |
-| `STRATA_PF_DISPATCH` | text | AMD | - |
+| `STRATA_PF_DISPATCH` | on / off | AMD | - |
 | `STRATA_PF_DISPATCH_BF16` | on / off | AMD | - |
-| `STRATA_PF_DISPATCH_MARGIN_PCT` | number | AMD | - |
-| `STRATA_PF_DISPATCH_TABLE` | text | AMD | - |
+| `STRATA_PF_DISPATCH_MARGIN_PCT` | on / off | AMD | - |
+| `STRATA_PF_DISPATCH_TABLE` | on / off | AMD | - |
 | `STRATA_PF_DMA_PAGEABLE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_PF_FUSED_F16` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PF_FUSED_IQ2S` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
@@ -581,7 +581,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PLACE_HYST` | text | NVIDIA and AMD | - |
 | `STRATA_PLE_COMPACT` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PLE_COPY_STREAM` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
-| `STRATA_PLE_EARLY` | on / off | NVIDIA and AMD | - |
+| `STRATA_PLE_EARLY` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_PLE_WARM` | on / off | NVIDIA and AMD | - |
 | `STRATA_POOL_ADAPTIVE_SPIN` | text | CPU | - |
 | `STRATA_POOL_CORES` | on / off | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md), [release-notes-0.2.2.md](release-notes-0.2.2.md) |
@@ -590,7 +590,7 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_POOL_MICRO_SWIGLU` | on / off | CPU | - |
 | `STRATA_POOL_PREREAD` | on / off | NVIDIA and AMD, CPU | - |
 | `STRATA_POOL_STATIC` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
-| `STRATA_POOL_STATIC_ROWS` | number | NVIDIA and AMD | - |
+| `STRATA_POOL_STATIC_ROWS` | number | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_PRED_DUMP` | on / off | NVIDIA and AMD | - |
 | `STRATA_PREFILL_ALWAYS_BORROW` | on / off | NVIDIA and AMD | - |
 | `STRATA_PREFILL_AUTO_MAX` | number | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
@@ -609,21 +609,21 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PREFILL_MMQ` | number | NVIDIA and AMD, Intel Arc | [AMD_HIP_PERFORMANCE.md](AMD_HIP_PERFORMANCE.md), [INTEL.md](INTEL.md), [INTEL_INT8_EXPERTS.md](INTEL_INT8_EXPERTS.md) |
 | `STRATA_PREFILL_PIPE` | number | NVIDIA and AMD | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_PREFILL_RAM_RESERVE_MIB` | on / off | NVIDIA and AMD | - |
-| `STRATA_PREFILL_RESTORE` | on / off | NVIDIA and AMD | - |
+| `STRATA_PREFILL_RESTORE` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_PREFILL_ROUTED_STREAM` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PREFILL_ROUTED_STREAM_DEPTH` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PREFILL_STANDIN` | number | NVIDIA and AMD | - |
 | `STRATA_PREFILL_STREAM_ALL` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_PRIMARY_DEVICE` | number | NVIDIA and AMD | [SECOND_GPU.md](SECOND_GPU.md) |
-| `STRATA_PROFILE_PRIOR` | number | NVIDIA and AMD | - |
-| `STRATA_PROMPT_ATTN_IMMA` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `STRATA_PROFILE_PRIOR` | text | NVIDIA and AMD | - |
+| `STRATA_PROMPT_ATTN_IMMA` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_PROMPT_DIRECT` | on / off | NVIDIA and AMD | [QUANTS.md](QUANTS.md) |
-| `STRATA_PROMPT_TAIL` | text | NVIDIA and AMD | - |
-| `STRATA_PROMPT_TAIL_MAX` | text | NVIDIA and AMD | - |
-| `STRATA_PROMPT_TAIL_MAX_CTX` | number | NVIDIA and AMD | - |
-| `STRATA_PROMPT_TAIL_MIN` | text | NVIDIA and AMD | - |
-| `STRATA_PROMPT_TAIL_RANKS` | text | NVIDIA and AMD | - |
-| `STRATA_PROMPT_TAIL_W` | text | NVIDIA and AMD | - |
+| `STRATA_PROMPT_TAIL` | number | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_PROMPT_TAIL_MAX` | number | NVIDIA and AMD | - |
+| `STRATA_PROMPT_TAIL_MAX_CTX` | text | NVIDIA and AMD | - |
+| `STRATA_PROMPT_TAIL_MIN` | number | NVIDIA and AMD | - |
+| `STRATA_PROMPT_TAIL_RANKS` | number | NVIDIA and AMD | - |
+| `STRATA_PROMPT_TAIL_W` | number | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_PSI_GUARD` | text | NVIDIA and AMD | - |
 | `STRATA_PSI_MAX_PAUSE_MS` | text | NVIDIA and AMD | - |
 | `STRATA_PSI_PARK_PCT` | text | NVIDIA and AMD | - |
@@ -633,22 +633,22 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_PW_WITH_BATCH` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_Q2_BITPLANE` | on / off | CPU | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-09-community-rtx-5060-ti-e5-2680-v4/README.md) |
 | `STRATA_Q2_FAST` | text | CPU | - |
-| `STRATA_Q36_ATT_GROUPED` | on / off | NVIDIA and AMD | - |
+| `STRATA_Q36_ATT_GROUPED` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_Q36_CKPT_EVERY` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_CKPT_N` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_EXPERTS_USED` | on / off | NVIDIA and AMD | - |
-| `STRATA_Q36_FA` | on / off | NVIDIA and AMD | - |
-| `STRATA_Q36_FA_FAST` | on / off | NVIDIA and AMD | - |
-| `STRATA_Q36_FA_HEAVY_FIRST` | on / off | NVIDIA and AMD | - |
-| `STRATA_Q36_FA_LAZY` | number | NVIDIA and AMD | - |
+| `STRATA_Q36_FA` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_Q36_FA_FAST` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_Q36_FA_HEAVY_FIRST` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_Q36_FA_LAZY` | number | NVIDIA and AMD | [AGENTS.md](../AGENTS.md) |
 | `STRATA_Q36_FIXED_SLOTS` | on / off | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
-| `STRATA_Q36_FUSED_W11` | on / off | AMD | - |
+| `STRATA_Q36_FUSED_W11` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_Q36_MTP_SAMPLED` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_FIXED` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAPS` | number | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAP_MIB` | number | NVIDIA and AMD | - |
 | `STRATA_Q36_PEER_SWAP_QUIET` | on / off | NVIDIA and AMD | - |
-| `STRATA_Q36_PF_GROUPED` | on / off | NVIDIA and AMD | [LEADS.md](../LEADS.md) |
+| `STRATA_Q36_PF_GROUPED` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_Q36_PREFILL_TIMING` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_PROMPT_SWAPS` | on / off | NVIDIA and AMD | - |
 | `STRATA_Q36_READ_WINDOWS` | number | NVIDIA and AMD | [QWEN36.md](QWEN36.md) |
@@ -666,28 +666,28 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_QSA_SPLIT_ATTN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_QSA_SPLIT_GRID` | text | NVIDIA and AMD | - |
 | `STRATA_RAM_ADAPT` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
-| `STRATA_RAM_KEEP_GIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [UNSLOTH_Q4.md](UNSLOTH_Q4.md) |
+| `STRATA_RAM_KEEP_GIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [UNSLOTH_Q4.md](UNSLOTH_Q4.md), [README.md](../README.md) |
 | `STRATA_RDNA2_SGEMM` | number | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-04-rdna2-fp16-prompt/README.md) |
 | `STRATA_RDNA_KQ_MAXCOLS` | number | NVIDIA and AMD | - |
-| `STRATA_RDNA_MMVQ_WAVE` | on / off | NVIDIA and AMD | - |
-| `STRATA_RDNA_Q3K` | text | NVIDIA and AMD | - |
-| `STRATA_RDNA_Q3K_FUSE` | on / off | NVIDIA and AMD | - |
-| `STRATA_RDNA_Q3K_HOIST` | on / off | NVIDIA and AMD | - |
-| `STRATA_RDNA_Q3K_REPACK` | on / off | NVIDIA and AMD | - |
-| `STRATA_RDNA_Q6K` | on / off | NVIDIA and AMD | - |
+| `STRATA_RDNA_MMVQ_WAVE` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_RDNA_Q3K` | on / off | NVIDIA and AMD | - |
+| `STRATA_RDNA_Q3K_FUSE` | text | NVIDIA and AMD | - |
+| `STRATA_RDNA_Q3K_HOIST` | text | NVIDIA and AMD | - |
+| `STRATA_RDNA_Q3K_REPACK` | text | NVIDIA and AMD | - |
+| `STRATA_RDNA_Q6K` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_RDNA_Q80_WMMA` | on / off | NVIDIA and AMD | - |
 | `STRATA_RDNA_UNR` | number | NVIDIA and AMD | - |
 | `STRATA_REQUEST_ECAP` | on / off | NVIDIA and AMD | - |
-| `STRATA_REQ_TIMELINE` | text | NVIDIA and AMD | - |
+| `STRATA_REQ_TIMELINE` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_RESIDENT_CLEAN` | text | NVIDIA and AMD | - |
-| `STRATA_RESIDENT_CLEAN_OVERLAP` | on / off | NVIDIA and AMD | - |
-| `STRATA_RESIDENT_CLEAN_SLOTS` | number | NVIDIA and AMD | - |
+| `STRATA_RESIDENT_CLEAN_OVERLAP` | text | NVIDIA and AMD | - |
+| `STRATA_RESIDENT_CLEAN_SLOTS` | text | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_COMMIT_LOG` | on / off | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_COMMIT_THREADS` | on / off | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_DUP` | text | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_DUP_RESERVE_GIB` | number | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_HEADROOM_GIB` | number | NVIDIA and AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [DETAILS.md](DETAILS.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
-| `STRATA_RESIDENT_SPARE` | text | NVIDIA and AMD | - |
+| `STRATA_RESIDENT_SPARE` | on / off | NVIDIA and AMD | - |
 | `STRATA_RESIDENT_THP` | on / off | NVIDIA and AMD | - |
 | `STRATA_ROCBLAS_TUNING` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-05-rdna2-rocblas-table/README.md), [README.md](bench-results/2026-10-06-community-2x-rx-6900xt-0.1.40.1/README.md) |
 | `STRATA_ROCBLAS_VERBOSE` | text | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-05-rdna2-rocblas-table/README.md) |
@@ -696,14 +696,14 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_ROUTE_FAST` | on / off | NVIDIA and AMD | - |
 | `STRATA_ROUTE_PER_TOKEN` | on / off | NVIDIA and AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md) |
 | `STRATA_ROUTE_PLAN` | on / off | NVIDIA and AMD | - |
-| `STRATA_ROUTE_PRIOR` | text | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.0.md](release-notes-0.2.0.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
+| `STRATA_ROUTE_PRIOR` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.0.md](release-notes-0.2.0.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
 | `STRATA_ROUTE_PRIOR_MARKS` | on / off | NVIDIA and AMD | - |
 | `STRATA_ROUTE_PUBLISH` | on / off | NVIDIA and AMD | - |
-| `STRATA_ROUTE_RESIDENT` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `STRATA_ROUTE_RESIDENT` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_ROUTE_RESIDENT_MTP` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
-| `STRATA_ROUTE_TAIL_RENORM` | text | NVIDIA and AMD | - |
+| `STRATA_ROUTE_TAIL_RENORM` | on / off | NVIDIA and AMD | - |
 | `STRATA_SCORES_HALVE` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md) |
-| `STRATA_SCORES_THREAD_TRACE` | text | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-11-gfx1100-qsa-scores/README.md) |
+| `STRATA_SCORES_THREAD_TRACE` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md), [README.md](bench-results/2026-10-11-gfx1100-qsa-scores/README.md) |
 | `STRATA_SEED_HOLD` | number | NVIDIA and AMD | - |
 | `STRATA_SEED_SCALE` | number | NVIDIA and AMD | - |
 | `STRATA_SELECT_LONG` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
@@ -722,8 +722,8 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SM70_TABLE` | number | NVIDIA and AMD | [COMMUNITY_BENCHMARKS.md](COMMUNITY_BENCHMARKS.md), [DETAILS.md](DETAILS.md), [NVIDIA_V100.md](NVIDIA_V100.md) |
 | `STRATA_SM86_DOWN_WS` | number | NVIDIA and AMD | - |
 | `STRATA_SNAPSHOT_PIN` | on / off | NVIDIA and AMD | [README.md](../README.md) |
-| `STRATA_SNAP_STATE_F16_DISK` | on / off | NVIDIA and AMD | [README.md](../README.md) |
-| `STRATA_SPEC_ADAPT` | on / off | NVIDIA and AMD | - |
+| `STRATA_SNAP_STATE_F16_DISK` | on / off | NVIDIA and AMD | - |
+| `STRATA_SPEC_ADAPT` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_SPEC_ADAPT_MTP` | on / off | NVIDIA and AMD | - |
 | `STRATA_SPEC_ADAPT_PERIOD` | number | NVIDIA and AMD | - |
 | `STRATA_SPEC_ADAPT_TOL` | number | NVIDIA and AMD | - |
@@ -747,21 +747,21 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_SPLIT_WAIT_MS` | number | NVIDIA and AMD | [MULTI_GPU.md](MULTI_GPU.md) |
 | `STRATA_SSD_GBPS` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_SSD_LITE` | text | NVIDIA and AMD | - |
-| `STRATA_STACK_LONG_CTX` | number | NVIDIA and AMD | - |
+| `STRATA_STACK_LONG_CTX` | on / off | NVIDIA and AMD | - |
 | `STRATA_STAGER_SLEEP` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [README.md](bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md), [README.md](bench-results/2026-10-08-community-rtx4090-iq3xxs-200k-code/README.md) |
 | `STRATA_STAGER_SSD` | on / off | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_STAGE_PIN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `STRATA_STANDIN` | number | NVIDIA and AMD | - |
 | `STRATA_STATE_HASH` | on / off | NVIDIA and AMD, Intel Arc | [SPLIT_SERVE.md](SPLIT_SERVE.md) |
 | `STRATA_SWAP_BUDGET_CLOCK` | on / off | NVIDIA and AMD | - |
-| `STRATA_SWAP_BUDGET_FIX` | on / off | NVIDIA and AMD | - |
+| `STRATA_SWAP_BUDGET_FIX` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_SWAP_BUDGET_RESIDENCY` | text | NVIDIA and AMD | - |
 | `STRATA_SWAP_BUDGET_RESIDENCY_GATE` | text | NVIDIA and AMD | - |
 | `STRATA_SWITCH_CLASS_LINE` | on / off | NVIDIA and AMD | - |
 | `STRATA_SYCL_BMG_EXPERT_WINDOW` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_SYCL_GEMM_STAGE` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_SYCL_NO_XMX` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
-| `STRATA_TELEMETRY` | on / off | NVIDIA and AMD | - |
+| `STRATA_TELEMETRY` | text | NVIDIA and AMD | - |
 | `STRATA_TEST_BELL_SLEEP_US` | number | NVIDIA and AMD | [BATCHING.md](BATCHING.md) |
 | `STRATA_THINK_PROBE` | on / off | NVIDIA and AMD | - |
 | `STRATA_TIER_MISS_BUDGET` | number | NVIDIA and AMD | - |
@@ -780,18 +780,18 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_UNBUFFERED_LOAD` | on / off | NVIDIA and AMD, Intel Arc | [QUANTS.md](QUANTS.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md), [README.md](bench-results/2026-10-01-community-rtx-5090-5950x/README.md) |
 | `STRATA_VERIFY_ALL_SLOTS` | on / off | Intel Arc | [INTEL.md](INTEL.md) |
 | `STRATA_VERIFY_DEFER_CHECK` | on / off | NVIDIA and AMD | - |
-| `STRATA_VERIFY_DEFER_CPU` | on / off | NVIDIA and AMD | - |
-| `STRATA_VERIFY_DEFER_CPU_BELOW` | on / off | NVIDIA and AMD | - |
+| `STRATA_VERIFY_DEFER_CPU` | on / off | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_VERIFY_DEFER_CPU_BELOW` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_VERIFY_DEFER_CPU_FOLD` | text | NVIDIA and AMD | - |
-| `STRATA_VERIFY_DEFER_CPU_TOP` | text | NVIDIA and AMD | - |
+| `STRATA_VERIFY_DEFER_CPU_TOP` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_VERIFY_EARLY_PLE_FLAG` | number | NVIDIA and AMD | [release-notes-0.2.2.md](release-notes-0.2.2.md) |
-| `STRATA_VERIFY_ECAP` | number | NVIDIA and AMD | - |
-| `STRATA_VERIFY_ECAP_MAX_CTX` | number | NVIDIA and AMD | - |
+| `STRATA_VERIFY_ECAP` | number | NVIDIA and AMD | [README.md](../README.md) |
+| `STRATA_VERIFY_ECAP_MAX_CTX` | text | NVIDIA and AMD | - |
 | `STRATA_VERIFY_ECAP_MAX_ROWS` | number | NVIDIA and AMD | - |
 | `STRATA_VERIFY_ECAP_MINP` | on / off | NVIDIA and AMD | - |
-| `STRATA_VERIFY_ECAP_MIN_ROWS` | number | NVIDIA and AMD | - |
+| `STRATA_VERIFY_ECAP_MIN_ROWS` | number | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_VERIFY_ECAP_ROWS` | text | NVIDIA and AMD | - |
-| `STRATA_VERIFY_ECAP_WBUDGET` | number | NVIDIA and AMD | - |
+| `STRATA_VERIFY_ECAP_WBUDGET` | on / off | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_VERIFY_NO_HOST` | on / off | Intel Arc | [A770_SPEED_SPEC.md](A770_SPEED_SPEC.md), [INTEL.md](INTEL.md), [INTEL_ARC.md](INTEL_ARC.md) |
 | `STRATA_VERIFY_SHARED_SCAN` | on / off | NVIDIA and AMD | - |
 | `STRATA_VERIFY_TIMEOUT_S` | number | NVIDIA and AMD | - |
@@ -806,12 +806,12 @@ Off unless you set them. The last column says where each one is described.
 | `STRATA_WINDOW_CANARY` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_EVICT_LONG` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_POLICY` | on / off | NVIDIA and AMD | - |
-| `STRATA_WINDOW_SPLIT` | text | NVIDIA and AMD | - |
+| `STRATA_WINDOW_SPLIT` | text | NVIDIA and AMD | [README.md](../README.md) |
 | `STRATA_WINDOW_TRACE` | on / off | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_EVERY` | number | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_MAX_MB` | number | NVIDIA and AMD | - |
 | `STRATA_WINDOW_TRACE_NORMS` | on / off | NVIDIA and AMD | - |
-| `STRATA_WINDOW_TRACE_TIMING` | on / off | NVIDIA and AMD | - |
+| `STRATA_WINDOW_TRACE_TIMING` | number | NVIDIA and AMD | - |
 
 ## Switches that go back to earlier behaviour (197)
 
@@ -907,7 +907,7 @@ version made it the default.
 | `STRATA_INK_SM120_PF` | number | NVIDIA | v0.2.21 | - |
 | `STRATA_INK_SM120_PFQ` | on / off | NVIDIA | v0.2.23 | - |
 | `STRATA_INK_SPLIT` | on / off | NVIDIA and AMD | v0.2.21 | - |
-| `STRATA_INK_TC_ATTN_DEFAULT` | on / off | NVIDIA and AMD | - | [INKLING_SM120.md](INKLING_SM120.md) |
+| `STRATA_INK_TC_ATTN_DEFAULT` | on / off | NVIDIA and AMD | v0.2.26 | [INKLING_SM120.md](INKLING_SM120.md) |
 | `STRATA_INK_TIER` | on / off | NVIDIA and AMD | v0.2.21 | - |
 | `STRATA_INK_VRAM_GUARD` | on / off | NVIDIA and AMD | v0.2.25 | [INKLING_KV.md](INKLING_KV.md) |
 | `STRATA_IQ_MT_MIN` | on / off | NVIDIA and AMD, CPU | v0.2.16 | [BATCHING.md](BATCHING.md), [DETAILS.md](DETAILS.md), [OLDER_GPUS.md](OLDER_GPUS.md) |
@@ -972,16 +972,16 @@ version made it the default.
 | `STRATA_Q2_WARP` | on / off | NVIDIA and AMD | v0.2.16 | [DETAILS.md](DETAILS.md) |
 | `STRATA_Q36_CHUNK` | number | NVIDIA and AMD | v0.2.16 | [QWEN36.md](QWEN36.md) |
 | `STRATA_Q36_KEEP_STAGING` | on / off | NVIDIA and AMD | v0.2.17 | - |
-| `STRATA_Q4_ATTN_EAGER` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_GRAPH` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_HIP_NO_CHUNK` | on / off | AMD | - | - |
-| `STRATA_Q4_NOFUSE` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_NO_CHUNK` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_NO_PACK` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_ONE_STREAM` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_OPT` | on / off | NVIDIA and AMD | - | - |
-| `STRATA_Q4_TC_MIN_N` | number | NVIDIA and AMD | - | - |
-| `STRATA_QFUSE_HC_LOCAL` | text | NVIDIA and AMD | v0.2.16 | - |
+| `STRATA_Q4_ATTN_EAGER` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_GRAPH` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_HIP_NO_CHUNK` | on / off | AMD | v0.2.26 | - |
+| `STRATA_Q4_NOFUSE` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_NO_CHUNK` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_NO_PACK` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_ONE_STREAM` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_OPT` | on / off | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_Q4_TC_MIN_N` | number | NVIDIA and AMD | v0.2.26 | - |
+| `STRATA_QFUSE_HC_LOCAL` | text | NVIDIA and AMD | v0.2.16 | [README.md](../README.md) |
 | `STRATA_QSA_EARLY_EXIT` | number | NVIDIA and AMD, Intel Arc | v0.2.16 | - |
 | `STRATA_QSA_FUSE_NR` | on / off | NVIDIA and AMD | v0.2.16 | - |
 | `STRATA_RDNA_KQ_ALL` | on / off | NVIDIA and AMD | v0.2.19 | - |
@@ -1018,7 +1018,7 @@ version made it the default.
 | `STRATA_WDDM_SHARED_RESERVE_MIB` | number | NVIDIA and AMD | v0.2.17 | - |
 | `STRATA_XN_F16` | on / off | NVIDIA and AMD | v0.2.16 | [DETAILS.md](DETAILS.md) |
 
-## Ling-3.2-Air options (2)
+## Ling-3.2-Air options (29)
 
 These are command-line options and variables of `strata launch` and setup, not engine variables. Nothing here is on unless you ask,
 except the thinking default (off) and the memory tier (chosen for your computer when you say `auto`).
@@ -1056,7 +1056,7 @@ except the thinking default (off) and the memory tier (chosen for your computer 
 | `--mtp FILE --spec mtp (Mac)` | the Metal engine takes the MTP sidecar like the CUDA and HIP ones since its command line was aligned (L32-METAL f9fbc1d186): --mtp FILE --spec mtp --spec-adaptive, only when its --info FILE --kv says mtp=1; a Mac keeps the whole model in memory: no tiers, no pictures | engine-flag | default |
 
 
-## Qwen4-35B-A3B options (2)
+## Qwen4-35B-A3B options (19)
 
 These are command-line options and variables of `strata launch` and setup, not engine variables. Nothing here is on unless you ask,
 except the build and the PLE table (chosen for your computer), pictures and the MTP sidecar (on by default; `--mtp off` and `--vision off` leave them out).

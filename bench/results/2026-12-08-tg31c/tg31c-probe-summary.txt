@@ -1,0 +1,7 @@
+tg31c-probe ref: 10/20 = 50.0% (Wilson 95% [29.9, 70.1]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+tg31c-probe run fast-moe8      12/20 = 60.0%, 2.4 s per run, 266 tokens per run
+tg31c-probe run ref            10/20 = 50.0%, 2.6 s per run, 270 tokens per run
+tg31c-probe NULL: not available (only one base run finished)
+tg31c-probe fast-moe8: PASS success 12/20 = 60.0%, diff +10.0 pts, 95% interval [+0.0, +25.0] (PASS, margin 5 pts), 2.4 s per run, task flips (>= 40 pts) 2
+tg31c-probe POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+tg31c-probe GATE fast-moe8: PASS

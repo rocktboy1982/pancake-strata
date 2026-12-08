@@ -1,0 +1,57 @@
+case long32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-08T00:48:02 prev_run_s=NA gap_s=NA rd_sect=5928291968 wr_sect=136515832 io_ticks_ms=3668366 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=459392 mlocked_kb=112 memavail_kb=60651836 nvme_temp_c=42 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T00:49:06 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 4.02 22.1 s (0.18 GiB/s; stopped; waited 40.1 s for the arena)
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 110.7 long32k 50.7/1039p 31408t long64k 21.1/642p 65196t  foreign CPU 2% [('sh', 4), ('python3', 2), ('migration/11', 0)]  gpu 2026/1249 MHz 66C 183W gtt 497M cpu 2217MHz 60C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 216 s run
+STARTDIAG 2026-12-08T00:52:03 prev_run_s=216 gap_s=241 rd_sect=5972956800 wr_sect=136521376 io_ticks_ms=3711268 d_rd_sect=44664832 d_wr_sect=5544 d_io_ticks_ms=42902 cached_kb=23039648 mlocked_kb=112 memavail_kb=60614784 nvme_temp_c=46 compact_stall_d=0
+STARTLOAD 2026-12-08T00:52:18 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 0 allin                short 116.1 long32k 50.8/2144p 31408t long64k 18.2/1556p 65196t  foreign CPU 2% [('sh', 4), ('python3', 2), ('dbus-daemon', 0)]  gpu 2036/1249 MHz 61C 157W gtt 497M cpu 2285MHz 60C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T00:53:39 prev_run_s=91 gap_s=96 rd_sect=5972956952 wr_sect=136521832 io_ticks_ms=3711275 d_rd_sect=152 d_wr_sect=456 d_io_ticks_ms=7 cached_kb=23039700 mlocked_kb=112 memavail_kb=60667788 nvme_temp_c=44 compact_stall_d=0
+STARTLOAD 2026-12-08T00:53:54 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 1 allin                short 114.4 long32k 55.6/2146p 31408t long64k 18.2/1557p 65196t  foreign CPU 2% [('sh', 5), ('kworker/31:2-events', 0), ('kworker/u129:1-flush-252:0', 0)]  gpu 2033/1249 MHz 62C 158W gtt 497M cpu 2385MHz 60C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T00:55:15 prev_run_s=91 gap_s=96 rd_sect=5972957080 wr_sect=136522384 io_ticks_ms=3711279 d_rd_sect=128 d_wr_sect=552 d_io_ticks_ms=4 cached_kb=23039740 mlocked_kb=112 memavail_kb=60679192 nvme_temp_c=43 compact_stall_d=0
+STARTLOAD 2026-12-08T00:55:31 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf 0.00 0.0 s: the engine was ready or gone before its arena was pinned
+  long32k: 31384 prompt tokens by count_tokens (target 32000)
+  long64k: 65172 prompt tokens by count_tokens (target 64000)
+rep 1 base                 short 111.3 long32k 51.2/1039p 31408t long64k 19.3/643p 65196t  foreign CPU 2% [('sh', 4), ('udisksd', 2), ('migration/14', 0)]  gpu 2026/1249 MHz 70C 185W gtt 497M cpu 2228MHz 60C igpu 0%/vcn 0% fclk 0
+
+WARNING: the attempts used mix memory tiers (arena: 2 attempts (allin, base); mmap: 2 attempts (allin, base)): compare same-tier runs only (promote.py rejects mixed-tier pairs)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                    111.0 +-   3.8  (n=2)
+                              drafts accepted 0.75
+  short  allin                   115.2 +-  10.8  (n=2)   vs base:  +3.8% +- 13.2%  -> no difference
+                              drafts accepted 0.71
+  long32k base                   1038.8 +-   1.9  (n=2)
+  long32k allin                  2144.9 +-  11.4  (n=2)   vs base: +106.5% +-  0.9%  -> better
+  long64k base                    642.4 +-   9.5  (n=2)
+  long64k allin                  1556.7 +-   6.4  (n=2)   vs base: +142.3% +-  0.5%  -> better
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  allin                DIFFERENT text -> lossy or placement-dependent: quality gate
+DISPATCH census: base arm base
+DISPATCH allin: UNMAPPED
+    STRATA_DECODE_TIMING: UNMAPPED  not in the expectation file
+    STRATA_Q36_ATT_GROUPED: UNMAPPED  not in the expectation file
+    STRATA_Q36_FA: UNMAPPED  not in the expectation file
+    STRATA_Q36_FA_HEAVY_FIRST: UNMAPPED  not in the expectation file
+    STRATA_Q36_FA_FAST: UNMAPPED  not in the expectation file
+    STRATA_DENSE_MMQ: UNMAPPED  not in the expectation file
+    STRATA_Q36_FUSED_W11: UNMAPPED  not in the expectation file
+    --native: UNMAPPED  not in the expectation file
+    --max-context: UNMAPPED  not in the expectation file
+    --mtp: UNMAPPED  not in the expectation file
+DISPATCH summary: 0 ACTIVE, 0 INERT, 0 DECLINED, 0 NO-REPORT, 1 UNMAPPED of 1 arms
+RUN_DONE rc=0 cap=2700 soft-stop=2100

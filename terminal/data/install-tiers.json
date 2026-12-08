@@ -22,7 +22,7 @@
   {
    "a": "STRATA_INK_GFX11_FAST",
    "b": "STRATA_INK_KV_INT8",
-   "why": "engine combination rule: the GFX11_FAST bundle refuses KV_INT8"
+   "why": "engine combination rule: the GFX11_FAST bundle refuses KV_INT8 (dev-only switch: excised from main, kept on dev)"
   },
   {
    "a": "STRATA_INK_GFX11_FAST",
@@ -88,9 +88,12 @@
    "other_gpus": "every other GPU / backend: all three tiers write nothing (= today's defaults)",
    "tiers": {
     "exact": {
-     "status": "provisional",
+     "status": "measured",
      "lossy": false,
-     "env": {},
+     "env": {
+      "STRATA_SH_STREAM": "1",
+      "STRATA_SIDE_MIXER": "2"
+     },
      "args": [
       "--prefill",
       "8192"
@@ -102,7 +105,7 @@
        "path": "terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt",
        "package_path": "tuning/gfx1100-hipblaslt-100500-q4.txt",
        "needs_hipblaslt": 100500,
-       "note": "tuned hipBLASLt table, 101 rows (box file results/q4d/gfx1100-hipblaslt-100500-q4.txt); the file is not in the repo yet: until it ships the member is skipped and the startup line says so"
+       "note": "tuned hipBLASLt table, 101 rows (box file results/q4d/gfx1100-hipblaslt-100500-q4.txt); the file ships in the repo (terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt, sha256 5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59); where it is absent the member is skipped and the startup line says so"
       }
      ],
      "evidence": [
@@ -120,27 +123,59 @@
        "switch": "--prefill 8192 (pf8192)",
        "numbers": "exact text, +39% 64K prefill",
        "ledger": "q4 pf8192 stage"
+      },
+      {
+       "switch": "exact stack as one arm (nofp8 build + table + --prefill 8192)",
+       "numbers": "decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); text vs base: exact 5 of 25 differ against a null of 6 and 6 (nbq4x), tab 8, p8192 8, old fp8 build 6: within the null",
+       "ledger": "T-2339, T-2352"
+      },
+      {
+       "switch": "STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2 (the pair)",
+       "numbers": "nbkb2 (n=3) vs exact: short decode +5.97%, edit +7.71%, 3K prefill -0.53%, 64K prefill -0.05%; text pair 6 of 25 differ vs null 8 of 25: within the null; sh alone +5.18% / +4.33% (n=2), mixer alone +1.23% / +3.06% (n=2); both switches are on by default only on other GPUs (register: gfx1151, sm_86), opt-in on gfx1100",
+       "ledger": "T-2356, T-2357"
+      },
+      {
+       "switch": "the final Exact as an arm (table + --prefill 8192 + SH_STREAM + SIDE_MIXER) vs the delivered Exact",
+       "numbers": "nbq4n3 (T-2362; stage 05:16:17-about 05:58 rc 0; final-head default q4_lite build; n=2; vs the DELIVERED Exact = tuned table + --prefill 8192, NOT vs stock): exact_new short +5.99%, edit +7.80%, 3K +0.82%, 64K -0.01%; bal_new +9.24% / +9.93% / +1.15% / +0.71%; max_new +9.20% / +7.99% / +3.04% / +5.74%; no case below -3%; text (25 requests) exact_new 6, bal_new 7, max_new 7 of 25 differ vs a null of 9 of 25: all within the null; env proof ok",
+       "ledger": "T-2362"
       }
      ],
-     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same answers as the default",
-     "stack_measured": "NOT measured yet as one arm (card pending)",
+     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192 + STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2; same math as the default; text within the run-to-run null (T-2352, T-2357)",
+     "stack_measured": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6); the final Exact (with the pair) measured as an arm and for text (nbq4n3, T-2362)",
      "member_class": {
       "--prefill": "exact",
-      "STRATA_HIPBLASLT_TUNING": "exact"
+      "STRATA_HIPBLASLT_TUNING": "exact",
+      "STRATA_SH_STREAM": "exact",
+      "STRATA_SIDE_MIXER": "exact"
      },
      "gains_pct": {},
-     "gains_note": "stack not measured as one arm (card pending): members' own gains are in the evidence"
+     "gains_note": "stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill vs the OLD stock build); the numbers here are the members' own; the pair SH_STREAM + SIDE_MIXER adds short decode +5.99%, edit +7.80%, 3K +0.82%, 64K -0.01% on top of the delivered Exact (nbq4n3, T-2362; not in gains_pct)",
+     "text_note": "nbq4x (T-2352): replies differing from base: exact 5 of 25, table alone 8, --prefill 8192 alone 8, null 6 and 6, old fp8 build 6 (information): within the run-to-run null (coordinator's judgement; the owner may overrule); the earlier 7 of 25 vs null 0 of 25 (T-2340) is superseded; the pair SH_STREAM + SIDE_MIXER: 6 of 25 vs null 8 of 25, within the null (T-2357). nbq4n3 (T-2362): the new Exact (table + --prefill 8192 + SH_STREAM + SIDE_MIXER) differs from base-exact in 6 of 25 requests against a null of 9 of 25: within the null."
     },
     "balanced": {
-     "status": "provisional",
+     "status": "pending-gate",
      "lossy": true,
      "lossy_members": [
-      "STRATA_PF_HCDOWN"
+      "STRATA_PF_HCDOWN",
+      "STRATA_HIP_QUEUE_PRIME",
+      "STRATA_EXP_MODE",
+      "STRATA_VERIFY_QDEDUP",
+      "STRATA_GR_Q8_DOWN_MODE",
+      "STRATA_GR_Q8_PFS",
+      "STRATA_QFUSE_HC_LOCAL"
      ],
      "kl": null,
-     "text_note": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet: pending the task gate tg31b",
+     "text_note": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5]); the six names: text within the null on exact (T-2356, T-2357). nbq4n3 (T-2362): bal_new differs in 7 of 25 requests against a null of 9 of 25: within the null. STATUS pending-gate: tg31b covered nofp8 + table + prefill 8192 + hcdown (+ gdn chunk) WITHOUT the env bundle; the bundle names: text within the null (nbq4n3, T-2362) but NO task-gate run on the new stack.",
      "env": {
-      "STRATA_PF_HCDOWN": "1"
+      "STRATA_PF_HCDOWN": "1",
+      "STRATA_SH_STREAM": "1",
+      "STRATA_SIDE_MIXER": "2",
+      "STRATA_HIP_QUEUE_PRIME": "nn",
+      "STRATA_EXP_MODE": "8",
+      "STRATA_VERIFY_QDEDUP": "1",
+      "STRATA_GR_Q8_DOWN_MODE": "1",
+      "STRATA_GR_Q8_PFS": "0",
+      "STRATA_QFUSE_HC_LOCAL": "0"
      },
      "args": [
       "--prefill",
@@ -159,39 +194,76 @@
       {
        "switch": "STRATA_PF_HCDOWN=1",
        "numbers": "+11.7% / +14.7% prefill; text differs 6 of 25 (null 2 of 25)",
-       "ledger": "pending tg31b"
+       "ledger": "T-2332 (tg31b PASS)"
       },
       {
        "switch": "full stack with hcdown (measured as an arm)",
        "numbers": "+22.4% decode, +32.2% 3K prefill, +83.6% 64K prefill",
-       "ledger": "stack arm"
+       "ledger": "nbq4s1; task gate T-2332 (tg31b) on the same stack"
+      },
+      {
+       "switch": "task gate tg31b on the Balanced stack (nofp8 build + table + --prefill 8192 + STRATA_PF_HCDOWN=1)",
+       "numbers": "100 code_edit tasks x 3 reps: 204 / 300 = 68.0% vs base 410 / 600 = 68.3%: -0.3 pts [-3.3, +2.5], PASS (margin 5 pts); 2.1 s per run vs 2.7 s",
+       "ledger": "T-2332"
+      },
+      {
+       "switch": "the six env names (STRATA_HIP_QUEUE_PRIME=nn, STRATA_EXP_MODE=8, STRATA_VERIFY_QDEDUP=1, STRATA_GR_Q8_DOWN_MODE=1, STRATA_GR_Q8_PFS=0, STRATA_QFUSE_HC_LOCAL=0)",
+       "numbers": "nbkb2 (n=2) the six together on exact: short +1.93%, edit +1.55%; the whole bundle (pair + six, kbenv, n=3): short +9.25%, edit +8.24%, 3K -0.26%, 64K +0.11%; text kbenv 7 of 25 vs null 8 of 25 (nbkb2) and 5 of 25 vs 6 of 25 (nbkb1): within the null; register status of the six: rollback / opt-in / research (class kept 'lossy' until a gate says otherwise)",
+       "ledger": "T-2356, T-2357"
+      },
+      {
+       "switch": "the final Balanced as an arm vs the delivered Exact",
+       "numbers": "nbq4n3 (T-2362; stage 05:16:17-about 05:58 rc 0; final-head default q4_lite build; n=2; vs the DELIVERED Exact = tuned table + --prefill 8192, NOT vs stock): exact_new short +5.99%, edit +7.80%, 3K +0.82%, 64K -0.01%; bal_new +9.24% / +9.93% / +1.15% / +0.71%; max_new +9.20% / +7.99% / +3.04% / +5.74%; no case below -3%; text (25 requests) exact_new 6, bal_new 7, max_new 7 of 25 differ vs a null of 9 of 25: all within the null; env proof ok",
+       "ledger": "T-2362"
       }
      ],
-     "summary": "exact + STRATA_PF_HCDOWN=1",
+     "summary": "exact (incl. SH_STREAM + SIDE_MIXER) + STRATA_PF_HCDOWN=1 + the six env names of the KB bundle",
      "member_class": {
       "STRATA_PF_HCDOWN": "lossy",
       "--prefill": "exact",
-      "STRATA_HIPBLASLT_TUNING": "exact"
+      "STRATA_HIPBLASLT_TUNING": "exact",
+      "STRATA_SH_STREAM": "exact",
+      "STRATA_SIDE_MIXER": "exact",
+      "STRATA_HIP_QUEUE_PRIME": "lossy",
+      "STRATA_EXP_MODE": "lossy",
+      "STRATA_VERIFY_QDEDUP": "lossy",
+      "STRATA_GR_Q8_DOWN_MODE": "lossy",
+      "STRATA_GR_Q8_PFS": "lossy",
+      "STRATA_QFUSE_HC_LOCAL": "lossy"
      },
      "gains_pct": {
       "decode_short": 22.4,
       "prefill_3k": 32.2,
       "prefill_64k": 83.6
      },
-     "gains_note": "full stack incl. hcdown, measured as an arm"
+     "gains_note": "full stack incl. hcdown, measured as an arm (the earlier gains_pct, without the bundle); the final Balanced adds on top of the delivered Exact: short decode +9.24%, edit +9.93%, 3K +1.15%, 64K +0.71% (nbq4n3, T-2362); no task gate on the new stack"
     },
     "max": {
-     "status": "provisional",
+     "status": "pending-gate",
      "lossy": true,
      "lossy_members": [
       "STRATA_PF_HCDOWN",
-      "STRATA_GDN_CHUNKED"
+      "STRATA_GDN_CHUNKED",
+      "STRATA_HIP_QUEUE_PRIME",
+      "STRATA_EXP_MODE",
+      "STRATA_VERIFY_QDEDUP",
+      "STRATA_GR_Q8_DOWN_MODE",
+      "STRATA_GR_Q8_PFS",
+      "STRATA_QFUSE_HC_LOCAL"
      ],
      "kl": null,
-     "text_note": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet",
+     "text_note": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5]). nbq4n3 (T-2362): max_new differs in 7 of 25 requests against a null of 9 of 25: within the null. STATUS pending-gate: tg31b covered nofp8 + table + prefill 8192 + hcdown (+ gdn chunk) WITHOUT the env bundle; the bundle names: text within the null (nbq4n3, T-2362) but NO task-gate run on the new stack.",
      "env": {
       "STRATA_PF_HCDOWN": "1",
-      "STRATA_GDN_CHUNKED": "1"
+      "STRATA_GDN_CHUNKED": "1",
+      "STRATA_SH_STREAM": "1",
+      "STRATA_SIDE_MIXER": "2",
+      "STRATA_HIP_QUEUE_PRIME": "nn",
+      "STRATA_EXP_MODE": "8",
+      "STRATA_VERIFY_QDEDUP": "1",
+      "STRATA_GR_Q8_DOWN_MODE": "1",
+      "STRATA_GR_Q8_PFS": "0",
+      "STRATA_QFUSE_HC_LOCAL": "0"
      },
      "args": [
       "--prefill",
@@ -215,7 +287,22 @@
       {
        "switch": "full stack with hcdown + gdnchunk (measured as an arm)",
        "numbers": "+37.1% 3K prefill, +92.7% 64K prefill",
-       "ledger": "stack arm"
+       "ledger": "nbq4t1; all-in card T-2339"
+      },
+      {
+       "switch": "task gate tg31b on the Max stack (Balanced + STRATA_GDN_CHUNKED=1)",
+       "numbers": "202 / 300 = 67.3% vs base 68.3%: -1.0 pts [-3.5, +1.5], PASS (margin 5 pts)",
+       "ledger": "T-2332"
+      },
+      {
+       "switch": "all-in card (Max stack, n=2, old stock build as base)",
+       "numbers": "short decode +22.75%, 3K prefill +36.97%, 64K prefill +92.91%",
+       "ledger": "T-2339"
+      },
+      {
+       "switch": "the final Max as an arm vs the delivered Exact",
+       "numbers": "nbq4n3 (T-2362; stage 05:16:17-about 05:58 rc 0; final-head default q4_lite build; n=2; vs the DELIVERED Exact = tuned table + --prefill 8192, NOT vs stock): exact_new short +5.99%, edit +7.80%, 3K +0.82%, 64K -0.01%; bal_new +9.24% / +9.93% / +1.15% / +0.71%; max_new +9.20% / +7.99% / +3.04% / +5.74%; no case below -3%; text (25 requests) exact_new 6, bal_new 7, max_new 7 of 25 differ vs a null of 9 of 25: all within the null; env proof ok",
+       "ledger": "T-2362"
       }
      ],
      "summary": "balanced + STRATA_GDN_CHUNKED=1",
@@ -223,13 +310,21 @@
       "STRATA_PF_HCDOWN": "lossy",
       "STRATA_GDN_CHUNKED": "lossy",
       "--prefill": "exact",
-      "STRATA_HIPBLASLT_TUNING": "exact"
+      "STRATA_HIPBLASLT_TUNING": "exact",
+      "STRATA_SH_STREAM": "exact",
+      "STRATA_SIDE_MIXER": "exact",
+      "STRATA_HIP_QUEUE_PRIME": "lossy",
+      "STRATA_EXP_MODE": "lossy",
+      "STRATA_VERIFY_QDEDUP": "lossy",
+      "STRATA_GR_Q8_DOWN_MODE": "lossy",
+      "STRATA_GR_Q8_PFS": "lossy",
+      "STRATA_QFUSE_HC_LOCAL": "lossy"
      },
      "gains_pct": {
       "prefill_3k": 37.1,
       "prefill_64k": 92.7
      },
-     "gains_note": ""
+     "gains_note": "the final Max adds on top of the delivered Exact: short decode +9.20%, edit +7.99%, 3K +3.04%, 64K +5.74% (nbq4n3, T-2362); not in gains_pct; no task gate on the new stack"
     }
    },
    "reference": {
@@ -246,7 +341,11 @@
    },
    "exact_tier_depth": "has-members",
    "ours_default_on_note": "what positives-v0227 / the shipped presets already carry default-on is NOT repeated here (the tier adds on top); L11 (STRATA_HIP_RAW_BUFFER_WEIGHTS=2) stays where the 3 shipped presets enable it and is in no tier",
-   "plan_model_name": "qwen4-35b-a3b-compact"
+   "plan_model_name": "qwen4-35b-a3b-compact",
+   "excluded_not_offered": [
+    "dense MMQ on Qwen4 (STRATA_DENSE_MMQ with -DSTRATA_MMQ=ON): MEASURED NEGATIVE, prefill -4.55% at 3K and -9.27% at 64K against the exact tier, decode unchanged (T-2331); not offered in any tier",
+    "Qwen4 min-p, PLE placement variants, draft K != 3 (T-2286)"
+   ]
   },
   "qwen36": {
    "title": "Qwen3.6-35B-A3B (UD-Q4_K_XL)",
@@ -658,6 +757,11 @@
        "switch": "STRATA_INK_DEC_FUSE=31",
        "numbers": "exact; +5.0% / +4.3% decode",
        "ledger": "T-2278, T-2245"
+      },
+      {
+       "switch": "task gate tg31c",
+       "numbers": "task gate tg31c (Inkling-2-Mini, 100 tasks x 3 reps, older dev27 binary; arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED; NOT the all-in stack C): base 64.7%; fast-moe8 65.7% (+1.0 pts [-1.3, +3.7], PASS); gqa 64.3% (-0.3 pts [-2.3, +1.3], PASS); code-edit tasks only; PASS = not detectably worse than 5 pts, not equal",
+       "ledger": "T-2346"
       }
      ],
      "summary": "exact + GQA_SHARED + DEC_FUSE=31 (decode focus)",
@@ -704,6 +808,11 @@
        "switch": "STRATA_INK_DEC_FUSE=31",
        "numbers": "exact; +5.0% / +4.3% decode",
        "ledger": "T-2278"
+      },
+      {
+       "switch": "task gate tg31c",
+       "numbers": "task gate tg31c (Inkling-2-Mini, 100 tasks x 3 reps, older dev27 binary; arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED; NOT the all-in stack C): base 64.7%; fast-moe8 65.7% (+1.0 pts [-1.3, +3.7], PASS); gqa 64.3% (-0.3 pts [-2.3, +1.3], PASS); code-edit tasks only; PASS = not detectably worse than 5 pts, not equal",
+       "ledger": "T-2346"
       }
      ],
      "summary": "GFX11_FAST bundle + MOE_I8 + DEC_FUSE=31 (prefill focus; no GQA_SHARED: the engine refuses it)",
@@ -739,6 +848,12 @@
    "plan_model_name": "inkling-2-mini-sq-20",
    "notes": [
     "owner 2026-12-07: STRATA_INK_DEC_FUSE=31 moved from balanced to EXACT (exact by T-2245); balanced and max keep it by inheritance only."
+   ],
+   "excluded_not_offered": [
+    "the Inkling KV int8 switch (INK_KV_INT8): NEGATIVE (prefill -1.10% / -1.86%, decode -2.47% / -3.25%, KL 0.005155, class FAIL), excised from the candidate (T-2335)",
+    "STRATA_INK_VERIFY_ECAP, STRATA_INK_DF2_KV_COST, STRATA_INK_SYNC_H2D, STRATA_INK_ROUTE_TRACE: screened FLAT / TOOL-OK, kept as default-off opt-ins, in no tier (T-2335)",
+    "STRATA_INK_LOOKUP: screen PASS by the noise-aware rule (edit decode +17.25%, one noisy point), confirm pending, default-off opt-in, in no tier (T-2335)",
+    "STRATA_INK_Q8_TRUNK: screened FLAT / borderline, default-off opt-in, in no tier (T-2304)"
    ]
   },
   "flashnext-iq3s": {
@@ -770,7 +885,7 @@
     "gains_vs": "OUR resident stack on v0.2.24, NOT stock"
    },
    "exact_tier_depth": "pending-data",
-   "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
+   "exact_note": "The pack table is ingested (T-2036, T-2047, T-2070, T-2071, T-2072): the three tiers carry the exact arena + overlap profile pancake-iq3 (experimental, never the default); balanced and max are the same because no lossy member qualifies. exact_tier_depth stays 'pending-data' only because there is NO stock-tree reference run (the T-2150 trio is MUDDY): every arena gain compares with OUR resident stack, not stock. The IQ3_S ECAP profile was removed from the release candidate (history gate -4.7 pts [-8.7, -0.7]) and is never offered; IQ3_S was MUDDY in the rc receipt (T-2264)",
    "plan_model_name": "qwen3.8-flash-next-iq3_s",
    "tiers": {
     "exact": {
@@ -917,7 +1032,7 @@
     "note": "other sessions' references differ by about 20% (106.2 / 135.9 in T-2197/T-2199): percentages are valid inside one session only"
    },
    "exact_tier_depth": "pending-data",
-   "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP expert profile and the IQ2_XS lookup-8+suffix-6 option are owner-pending: provisional once ingested.",
+   "exact_note": "PENDING DATA: the pack table (packs.json) is not ingested; no member is offered. Known: the IQ3_S ECAP profile was removed from the release candidate and IQ3_S was MUDDY in the rc receipt (a dropped member is never offered); the Q2_0 ECAP profiles (pancake-q20, pancake-q20-max) are written and offered in the balanced / max tiers; the IQ2_XS lookup-8+suffix-6 option is owner-pending: provisional once ingested.",
    "plan_model_name": "qwen3.8-flash-next-q2_0",
    "tiers": {
     "exact": {
@@ -962,18 +1077,17 @@
        "ledger": "T-2171, T-2189, T-2190, T-2196"
       }
      ],
-     "summary": "exact + ECAP1 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "summary": "exact + ECAP cap 1 via the profile pancake-q20 (lossy, default-off opt-in member; edit-style prompts only)",
      "gains_pct": {
       "edit": 13.7
      },
-     "gains_note": "gains are measured; NOT applied until the profile exists",
+     "gains_note": "gains are measured on edit-style prompts only (short and 64K decode flat); measured on an earlier build (4-6 Dec), not re-run on the final head",
      "member_class": {},
      "cfg_keys": {
       "hipblaslt_table": "on"
      },
      "profile": "pancake-q20",
-     "profile_pending_note": "profile pending owner O3 (not written yet): the ECAP member is not applied",
-     "pending_members": {
+     "profile_members": {
       "STRATA_VERIFY_ECAP": "1"
      }
     },
@@ -991,23 +1105,23 @@
      "evidence": [
       {
        "switch": "STRATA_VERIFY_ECAP=0 + MIN_ROWS 5",
-       "numbers": "edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 open",
+       "numbers": "edit +27.6 +-1.4 se (T-2171 n=4), +19.0 +-5.2 (T-2197 n=3); task 88/90 vs 87/90; history 190 vs 191 -0.3 [-3.7,+3.0]; token forcing class A -0.032 [-0.159,+0.100]; all gates pass; owner O3 decided 2026-12-08: balanced = cap 1, max = cap 0",
        "ledger": "T-2171, T-2197"
       }
      ],
-     "summary": "exact + ECAP cap 0 via the profile pancake-q20 (not written yet: pending owner O3)",
+     "summary": "exact + ECAP cap 0 (+ MIN_ROWS 5) via the profile pancake-q20-max (lossy, default-off opt-in member; edit-style prompts only)",
      "gains_pct": {
       "edit": 27.6
      },
-     "gains_note": "gains are measured; NOT applied until the profile exists",
+     "gains_note": "gains are measured on edit-style prompts only (short and 64K decode flat); measured on an earlier build (4-6 Dec), not re-run on the final head",
      "member_class": {},
      "cfg_keys": {
       "hipblaslt_table": "on"
      },
-     "profile": "pancake-q20",
-     "profile_pending_note": "profile pending owner O3 (not written yet): the ECAP member is not applied",
-     "pending_members": {
-      "STRATA_VERIFY_ECAP": "0"
+     "profile": "pancake-q20-max",
+     "profile_members": {
+      "STRATA_VERIFY_ECAP": "0",
+      "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
      }
     }
    },
@@ -1021,7 +1135,7 @@
     "STRATA_VERIFY_ECAP_WBUDGET (no gate, register: rejected on IQ3_S)"
    ],
    "notes": [
-    "The profile pancake-q20 is NOT written yet (profile pending owner decision O3): balanced and max members are described but NOT applied until it exists.",
+    "The profiles pancake-q20 (balanced, STRATA_VERIFY_ECAP=1) and pancake-q20-max (max, STRATA_VERIFY_ECAP=0 + STRATA_VERIFY_ECAP_MIN_ROWS=5) are written (configs/pancake/flashnext-q2_0-v0227-pancake-q20*-hip.json) and applied by the tier on the Q2_0 pack, HIP, gfx1100 only (owner decision O3, 2026-12-08). Both members are LOSSY and default off (the exact tier never has them); the startup line prints the LOSSY notice. Caveat: edit-style prompts only; measured on an earlier build; not re-run on the final head.",
     "Balanced = ECAP cap 1 and max = ECAP cap 0 are two values of ONE switch (STRATA_VERIFY_ECAP): exclusive. The assignment of cap 1 to balanced is a judgment: cap 0 passes the same three gates."
    ]
   }

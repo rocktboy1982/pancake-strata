@@ -2583,6 +2583,8 @@ struct Engine {
                                      "a gfx11 GPU (or its scratch did not fit)\n",
                              strata::kernels::bfla_switch_name(bm));
         }
+        if (att_fa_fast && !att_grouped)
+            std::fprintf(stderr, "strata-q36: STRATA_Q36_FA_FAST ignored (it needs STRATA_Q36_ATT_GROUPED=1 and STRATA_Q36_FA=1 acting)\n");
         const bool mmq_avail = MMQ::built() && std::getenv("STRATA_Q36_NO_MMQ") == nullptr;
         auto mmq_ok = [&](const Layer& L) {
             return MMQ::supported(L.L.gu_type) && MMQ::supported(L.L.d_type) && MMQ::fits(L.L.gu_type, 2 * g.n_ff) &&

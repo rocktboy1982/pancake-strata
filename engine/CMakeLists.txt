@@ -273,6 +273,11 @@ if(STRATA_BUILD_CONVERSATION_TESTS)
     add_test(NAME install_tiers_test COMMAND ${Python3_EXECUTABLE} -m pytest -q -p no:cacheprovider ${CMAKE_CURRENT_SOURCE_DIR}/../terminal/tests/terminal/test_install_tiers.py)
     set_tests_properties(install_tiers_test PROPERTIES LABELS cpu)
   endif()
+  # the main delivery guard (terminal/data/main-manifest.json): lossy switches default off with evidence, tier members registered, excluded names in no tier
+  if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../terminal/tests/terminal/test_main_manifest.py")
+    add_test(NAME main_manifest_test COMMAND ${Python3_EXECUTABLE} -m pytest -q -p no:cacheprovider ${CMAKE_CURRENT_SOURCE_DIR}/../terminal/tests/terminal/test_main_manifest.py)
+    set_tests_properties(main_manifest_test PROPERTIES LABELS cpu)
+  endif()
   # pancake STRATA_VERIFY_ECAP's drop rule (header-only): worked windows and random windows against the rule's promises
   add_executable(verify_ecap_test src/core/verify_ecap_test.cpp)
   target_include_directories(verify_ecap_test PRIVATE include)

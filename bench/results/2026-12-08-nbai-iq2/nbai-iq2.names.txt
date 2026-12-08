@@ -1,0 +1,8 @@
+switch STRATA_ADAPT_KMISS in the binary: yes
+switch STRATA_ADAPT_SWAPS_AUTO in the binary: yes
+switch STRATA_GDN_CHUNKED in the binary: yes
+switch STRATA_HIPBLASLT_TUNING in the binary: yes
+switch STRATA_HIP_RAW_BUFFER_WEIGHTS in the binary: yes
+switch STRATA_PROMPT_TAIL in the binary: yes
+switch STRATA_PROMPT_TAIL_W in the binary: yes
+switch STRATA_ROUTE_TAIL_SKIP in the binary: yes

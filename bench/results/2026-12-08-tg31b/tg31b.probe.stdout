@@ -1,0 +1,31 @@
+ref: starting server (attempt 1)
+STARTDIAG 2026-12-07T22:49:47 prev_run_s=NA gap_s=NA rd_sect=5881414504 wr_sect=112148392 io_ticks_ms=3635994 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=427512 mlocked_kb=112 memavail_kb=60769464 nvme_temp_c=41 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-07T22:52:50 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  ref rep 1/1: 10/20 ok, 59 s
+stack: starting server (attempt 1)
+STARTDIAG 2026-12-07T22:53:57 prev_run_s=245 gap_s=250 rd_sect=5881450560 wr_sect=112149384 io_ticks_ms=3636607 d_rd_sect=36056 d_wr_sect=992 d_io_ticks_ms=613 cached_kb=32594492 mlocked_kb=112 memavail_kb=60564864 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-07T22:55:57 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  stack rep 1/1: 11/20 ok, 46 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       20  50.0% [29.9,  70.1]       n/a           2.2s      5.9s
+                       time-AUC 0.312 (horizon 7 s; success within 25% / 50% / 75% / 100% of it: 5.0% / 40.0% / 50.0% / 50.0%)
+                       by kind: code_edit 50% (n=20)
+stack                     20  55.0% [34.2,  74.2]       n/a           1.7s      4.1s  success  +5.0 pts [ +0.0, +15.0] PASS  => PASS
+                       time-AUC 0.382 (horizon 7 s; success within 25% / 50% / 75% / 100% of it: 30.0% / 50.0% / 55.0% / 55.0%)  vs base +0.070 [+0.016, +0.152]
+                       by kind: code_edit 55% (n=20)
+                         hist-strata-control-vision-reader-default-mode arm 100%  base   0%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
+tg31b-probe ref: 10/20 = 50.0% (Wilson 95% [29.9, 70.1]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+tg31b-probe run ref            10/20 = 50.0%, 2.9 s per run, 254 tokens per run
+tg31b-probe run stack          11/20 = 55.0%, 2.3 s per run, 252 tokens per run
+tg31b-probe NULL: not available (only one base run finished)
+tg31b-probe stack: PASS success 11/20 = 55.0%, diff +5.0 pts, 95% interval [+0.0, +15.0] (PASS, margin 5 pts), 2.3 s per run, task flips (>= 40 pts) 1
+tg31b-probe POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+tg31b-probe GATE stack: PASS
+ref [1 start(s)] PROOF OK
+stack [1 start(s)] PROOF OK

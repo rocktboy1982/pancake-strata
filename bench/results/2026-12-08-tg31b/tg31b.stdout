@@ -1,0 +1,66 @@
+ref#a: starting server (attempt 1)
+STARTDIAG 2026-12-07T22:57:12 prev_run_s=NA gap_s=NA rd_sect=5881565256 wr_sect=112153576 io_ticks_ms=3637196 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=32617564 mlocked_kb=112 memavail_kb=60551252 nvme_temp_c=40 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-07T22:59:12 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  ref#a rep 1/3: 68/100 ok, 280 s
+  ref#a rep 2/3: 69/100 ok, 272 s
+  ref#a rep 3/3: 68/100 ok, 271 s
+stack: starting server (attempt 1)
+STARTDIAG 2026-12-07T23:13:10 prev_run_s=952 gap_s=957 rd_sect=5881573160 wr_sect=112159248 io_ticks_ms=3637340 d_rd_sect=7904 d_wr_sect=5672 d_io_ticks_ms=144 cached_kb=32623796 mlocked_kb=112 memavail_kb=60489952 nvme_temp_c=43 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-07T23:15:10 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  stack rep 1/3: 69/100 ok, 209 s
+  stack rep 2/3: 68/100 ok, 224 s
+  stack rep 3/3: 67/100 ok, 210 s
+stackgdn: starting server (attempt 1)
+STARTDIAG 2026-12-07T23:26:06 prev_run_s=771 gap_s=776 rd_sect=5881666728 wr_sect=112164384 io_ticks_ms=3639687 d_rd_sect=93568 d_wr_sect=5136 d_io_ticks_ms=2347 cached_kb=32627884 mlocked_kb=112 memavail_kb=60455468 nvme_temp_c=43 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-07T23:28:06 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  stackgdn rep 1/3: 67/100 ok, 207 s
+  stackgdn rep 2/3: 68/100 ok, 216 s
+  stackgdn rep 3/3: 67/100 ok, 211 s
+ref#b: starting server (attempt 1)
+STARTDIAG 2026-12-07T23:38:56 prev_run_s=765 gap_s=770 rd_sect=5881672736 wr_sect=112169160 io_ticks_ms=3639894 d_rd_sect=6008 d_wr_sect=4776 d_io_ticks_ms=207 cached_kb=32628920 mlocked_kb=112 memavail_kb=60470408 nvme_temp_c=44 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-07T23:40:56 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  ref#b rep 1/3: 69/100 ok, 268 s
+  ref#b rep 2/3: 70/100 ok, 275 s
+  ref#b rep 3/3: 66/100 ok, 265 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      600  68.3% [64.5,  71.9]       n/a           2.3s      4.0s
+                       time-AUC 0.532 (horizon 12 s; success within 25% / 50% / 75% / 100% of it: 49.5% / 67.2% / 68.3% / 68.3%)
+                       by kind: code_edit 68% (n=600)
+stack                    300  68.0% [62.5,  73.0]       n/a           1.8s      3.2s  success  -0.3 pts [ -3.3,  +2.5] PASS  => PASS
+                       time-AUC 0.560 (horizon 12 s; success within 25% / 50% / 75% / 100% of it: 60.0% / 67.7% / 68.0% / 68.0%)  vs base +0.027 [+0.003, +0.050]
+                       by kind: code_edit 68% (n=300)
+                         impl-serve-responses-text-format arm   0%  base  67%
+                         impl-strata-control-hipblaslt-tuning-present-archs arm   0%  base  67%
+                         hist-strata-control-vision-reader-default-mode arm  33%  base  83%
+                         impl-launch-params-check-name arm 100%  base  50%
+                         impl-image-qimage-cmake-defs arm  67%  base  17%
+                         bug-tools-calibrate-pick-1 arm 100%  base  50%
+stackgdn                 300  67.3% [61.8,  72.4]       n/a           1.8s      3.1s  success  -1.0 pts [ -3.5,  +1.5] PASS  => PASS
+                       time-AUC 0.556 (horizon 12 s; success within 25% / 50% / 75% / 100% of it: 60.7% / 67.0% / 67.3% / 67.3%)  vs base +0.024 [+0.002, +0.044]
+                       by kind: code_edit 67% (n=300)
+                         impl-strata-control-hipblaslt-tuning-present-archs arm   0%  base  67%
+                         hist-strata-control-engine-component-arch-covers arm  33%  base  83%
+                         bug-tools-iq-pack-needs-bf16-2 arm   0%  base  50%
+                         hist-strata-control-tune-apply-args-to-argv arm 100%  base  50%
+base run 2 vs run 1: +0.0 pts [-4.0, +4.0]
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
+tg31b ref: 410/600 = 68.3% (Wilson 95% [64.5, 71.9]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+tg31b run ref#a          205/300 = 68.3%, 2.7 s per run, 230 tokens per run
+tg31b run ref#b          205/300 = 68.3%, 2.7 s per run, 226 tokens per run
+tg31b run stack          204/300 = 68.0%, 2.1 s per run, 226 tokens per run
+tg31b run stackgdn       202/300 = 67.3%, 2.1 s per run, 223 tokens per run
+tg31b NULL (base run 2 vs run 1, same build and settings): +0.0 pts [-4.0, +4.0]  (interval includes 0: no detectable run-to-run drift)
+tg31b stack: PASS success 204/300 = 68.0%, diff -0.3 pts, 95% interval [-3.3, +2.5] (PASS, margin 5 pts), 2.1 s per run, task flips (>= 40 pts) 6
+tg31b stackgdn: PASS success 202/300 = 67.3%, diff -1.0 pts, 95% interval [-3.5, +1.5] (PASS, margin 5 pts), 2.1 s per run, task flips (>= 40 pts) 4
+tg31b POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+tg31b PROBE (first 20 tasks x 1 rep of the reference, run before the gate): 10/20 = 50.0%
+tg31b GATE stack: PASS
+tg31b GATE stackgdn: PASS
+ref [2 start(s)] PROOF OK
+stack [1 start(s)] PROOF OK
+stackgdn [1 start(s)] PROOF OK

@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 334: pool_determinism
+1/1 Test #334: pool_determinism .................   Passed   62.88 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =  62.88 sec

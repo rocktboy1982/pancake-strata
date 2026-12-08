@@ -1,0 +1,2 @@
+spec q4n perf: arms exact_old,exact_new,bal_new,max_new -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbq4n.spec/perf.json
+spec q4n txt: arms exact_old,exact_new,bal_new,max_new,exact_old2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbq4n.spec/txt.json

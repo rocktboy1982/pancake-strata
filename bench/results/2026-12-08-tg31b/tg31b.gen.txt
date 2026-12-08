@@ -1,0 +1,1 @@
+tg31_gen: q4 arms ['ref', 'stack', 'stackgdn'] spec /home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/spec.json probe /home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/spec-probe.json base /home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/q4g-preset.json

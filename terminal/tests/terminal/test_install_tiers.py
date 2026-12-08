@@ -17,6 +17,10 @@ HIP = dict(arch="gfx1100", backend="hip")
 NAMES = {k: e["plan_model_name"] for k, e in D["engines"].items()}
 
 
+# Qwen4 Balanced env since the KB bundle (T-2361): the exact pair + hcdown + the six env names (provisional until the card nbq4n3)
+QWEN4_BALANCED_ENV = {"STRATA_SH_STREAM": "1", "STRATA_SIDE_MIXER": "2", "STRATA_PF_HCDOWN": "1", "STRATA_HIP_QUEUE_PRIME": "nn", "STRATA_EXP_MODE": "8", "STRATA_VERIFY_QDEDUP": "1", "STRATA_GR_Q8_DOWN_MODE": "1", "STRATA_GR_Q8_PFS": "0", "STRATA_QFUSE_HC_LOCAL": "0"}
+
+
 def res(engine, tier, arch="gfx1100", backend="hip", **kw):
     return T.resolve(D, tier, NAMES[engine], arch, backend, **kw)
 
@@ -107,7 +111,7 @@ def test_apply_writes_block_and_replaces_setup_option_but_not_the_persons():
     cfg = {"args": ["--native", "x.gguf", "--prefill", "4096", "--vram-reserve-mib", "512"], "env": {}}
     T.apply_to_cfg(cfg, res("qwen4", "balanced"))
     assert cfg["args"] == ["--native", "x.gguf", "--prefill", "8192", "--vram-reserve-mib", "512"]
-    assert cfg["install_tier"]["tier"] == "balanced" and cfg["install_tier"]["env"] == {"STRATA_PF_HCDOWN": "1"}
+    assert cfg["install_tier"]["tier"] == "balanced" and cfg["install_tier"]["env"] == QWEN4_BALANCED_ENV
     r = res("qwen4", "balanced", explicit_args={"--prefill"})                                   # the person's own --prefill
     assert r.args == [] and any("--prefill" in k for k in r.kept)
     T.apply_to_cfg(cfg, res("qwen4", "exact", arch="gfx1030"))                                  # back to a plain install: the block goes
@@ -167,7 +171,7 @@ def test_startup_line_and_lossy_notice():
     line = r.startup_line()
     assert line.startswith("tier: balanced (gfx1100, qwen36):") and "lossy members: STRATA_Q36_ATT_GROUPED" in line and "0.0022" in line
     assert r.lossy_notice().startswith("LOSSY:") and "provisional" in r.lossy_notice()
-    assert res("qwen4", "exact").startup_line() == "tier: exact (ours): 1 speed-ups, answers match upstream within noise"
+    assert res("qwen4", "exact").startup_line() == "tier: exact (ours): 3 speed-ups, answers match upstream within noise"
     assert "no KL tool" in res("qwen4", "balanced").startup_line()
 
 
@@ -306,14 +310,19 @@ def test_setup_hook_end_to_end(monkeypatch):
     setup.TIER_ARGS.update(tier="balanced", tune=None, yes=True, no_interactive=True, output="human")
     cfg = {"model_name": NAMES["qwen4"], "args": ["--native", "x", "--prefill", "4096"], "env": {}}
     setup.apply_install_tier(cfg)
-    assert cfg["args"][-2:] == ["--prefill", "8192"] and cfg["install_tier"]["env"] == {"STRATA_PF_HCDOWN": "1"}
+    env = dict(cfg["install_tier"]["env"])
+    tab = env.pop("STRATA_HIPBLASLT_TUNING", None)          # the Qwen4 table ships in the tree: the member is applied (path check)
+    assert tab is None or tab.replace("\\", "/").endswith("terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt")
+    assert cfg["args"][-2:] == ["--prefill", "8192"] and env == QWEN4_BALANCED_ENV
     again = {"model_name": NAMES["qwen4"], "args": ["--prefill", "4096"], "env": {}, "install_tier": cfg["install_tier"]}
     setup.TIER_ARGS.update(tier=None)                      # a re-run without the option remembers the tier
     setup.apply_install_tier(again)
     assert again["install_tier"]["tier"] == "balanced" and again["args"] == ["--prefill", "8192"]
     setup.TIER_ARGS.update(tier="exact")                   # back to exact: the hipBLASLt member is not shipped, the exact prefill stays
     setup.apply_install_tier(again)
-    assert again["install_tier"]["tier"] == "exact" and again["install_tier"]["env"] == {}
+    e2 = dict(again["install_tier"]["env"])
+    e2.pop("STRATA_HIPBLASLT_TUNING", None)                # exact now carries the shipped Qwen4 table member
+    assert again["install_tier"]["tier"] == "exact" and e2 == {"STRATA_SH_STREAM": "1", "STRATA_SIDE_MIXER": "2"}
     nv = T.machine_dict(gpu_name="GTX 1660 Ti", arch="75", backend="cuda")
     monkeypatch.setattr(setup, "tier_machine_info", lambda cfg=None: nv)
     setup.TIER_ARGS.update(tier="max")
@@ -380,15 +389,43 @@ def test_iq3_s_never_offers_ecap():
     assert "stock speed n/m" not in card and "OUR resident stack" in card
 
 
-def test_q2_0_skips_the_unwritten_profile():
+def test_q2_0_tiers_name_the_written_profiles():
     r = res("flashnext-q20", "exact")
-    assert r.cfg_keys == {"hipblaslt_table": "on"} and r.gains_pct == {} and r.profile is None
-    for t in ("balanced", "max"):
-        r = res("flashnext-q20", t, profiles_available=["pancake-exact"])
-        assert r.profile is None and r.env == {} and any("pending owner O3" in s for s in r.skipped)
-        assert D["engines"]["flashnext-q20"]["tiers"][t]["pending_members"]["STRATA_VERIFY_ECAP"] == {"balanced": "1", "max": "0"}[t]
-    assert res("flashnext-q20", "max", profiles_available=["pancake-q20"]).profile == "pancake-q20"
+    assert r.cfg_keys == {"hipblaslt_table": "on"} and r.gains_pct == {} and r.profile is None and r.lossy == []
+    want = {"balanced": ("pancake-q20", {"STRATA_VERIFY_ECAP": "1"}),
+            "max": ("pancake-q20-max", {"STRATA_VERIFY_ECAP": "0", "STRATA_VERIFY_ECAP_MIN_ROWS": "5"})}
+    for t, (prof, members) in want.items():
+        r = res("flashnext-q20", t)                       # default profile list = the real table: the profile exists now, nothing is skipped
+        assert r.profile == prof and r.skipped == [] and r.env == {} and r.lossy == ["STRATA_VERIFY_ECAP"]
+        assert "pending" not in json.dumps(D["engines"]["flashnext-q20"]["tiers"][t]).lower().replace("pending-data", "")
+        assert D["engines"]["flashnext-q20"]["tiers"][t]["profile_members"] == members
+        assert "LOSSY" in r.lossy_notice() and "STRATA_VERIFY_ECAP" in r.startup_line()
+    assert "NOT written" not in " ".join(D["engines"]["flashnext-q20"]["notes"])
     assert res("flashnext-q20", "max").reference["tok_s"] == {"short": 127.2, "edit": 150.6, "dec64k": 90.5}
+
+
+def test_a_pending_profile_is_still_skipped_with_its_note():
+    r = res("flashnext-q20", "max", profiles_available=["pancake-exact"])       # a tree without the profile: skipped, no member applied
+    assert r.profile is None and r.env == {} and any("profile pancake-q20-max skipped" in s for s in r.skipped)
+    bad = copy.deepcopy(D)
+    t = bad["engines"]["flashnext-q20"]["tiers"]["balanced"]
+    t["profile"], t["profile_pending_note"] = "pancake-future", "profile pending owner Ox"
+    r = T.resolve(bad, "balanced", NAMES["flashnext-q20"], "gfx1100", "hip")
+    assert r.profile is None and any("pending owner Ox" in s for s in r.skipped)
+
+
+def test_an_explicit_ecap_wins_over_the_q2_0_tier():
+    r = res("flashnext-q20", "max", explicit_env={"STRATA_VERIFY_ECAP"})
+    assert r.profile == "pancake-q20-max" and r.lossy == []                      # setup passes explicit_env to the profile, which then writes nothing
+
+
+def test_q2_0_profile_only_on_the_measured_hardware():
+    for kw in (dict(arch="gfx1030"), dict(arch="gfx1101"), dict(backend="cuda"), dict(multi=True)):
+        r = res("flashnext-q20", "max", **kw)
+        assert r.profile is None and r.env == {} and not r.applies
+    for eng in ("flashnext-iq2xs", "flashnext-iq3s"):
+        for t in T.TIERS:
+            assert not (res(eng, t).profile or "").startswith("pancake-q20")
 
 
 def test_cfg_keys_are_written_and_taken_out_again():

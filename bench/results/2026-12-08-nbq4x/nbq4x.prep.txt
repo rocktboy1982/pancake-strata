@@ -1,0 +1,1 @@
+spec q4x: arms base,exact,tab,p8192,baseb,stockfp8,baseb2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbq4x.spec/spec.json

@@ -1,0 +1,7 @@
+pf_kl RAW NUMBERS (no verdict labels: thresholds unvalidated, owner decision); KL(def || arm) in nats, teacher-forced on the default run's tokens
+== prompt 4135 tokens, 65 steps
+arm         mean_kl     median        p99        max    top1   step0_kl s0top1 prompt tok/s  N/256 proof
+def      (reference)                                                                  1440.3    155 ok
+def-b      0.000000   0.000000   0.000000   0.000000  1.0000   0.000000      1       1435.3    155 ok
+allin      0.003216   0.000387   0.020658   0.022168  0.9538   0.000448      1       2853.9    155 CONTAMINATED
+PROBLEMS: 4096:allin: CONTAMINATED (lines of another switch: ['strata-q36: prompt experts on the fused int8 kernels'])

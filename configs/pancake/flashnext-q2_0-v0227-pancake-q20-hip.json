@@ -1,0 +1,7 @@
+{
+ "note": "LOSSY opt-in profile (setup --profile pancake-q20, tier balanced of the Q2_0 pack): ONLY the env entry STRATA_VERIFY_ECAP=1 (speculative-window expert cap 1; the output differs from stock). Q2_0 pack, one RX 7900 XT gfx1100, HIP. Measured (TEST_LEDGER.md T-2171 n=4): edit decode +13.7% (+-1.7 se), short and 64K decode flat; gates T-2189 (task 87/90 vs 87/90), T-2190 (history 188 vs 191), T-2196 (token forcing class B small). Earlier build (positives-v0227, 4-6 Dec), not re-run on the final head. Edit-style prompts only. Alternative of pancake-q20-max (one switch, two caps). No Q2_0 preset existed: the pack, engine options and model paths are the ones setup writes, so this file holds the profile's own members only (derived from the arms of the measured stage nbtl-q20-speed / spec 1500).",
+ "args": [],
+ "env": {
+  "STRATA_VERIFY_ECAP": "1"
+ }
+}
