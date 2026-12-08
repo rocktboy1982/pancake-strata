@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 namespace strata::kernels {
 namespace {
@@ -385,11 +386,23 @@ bool dq_fast() {
     return g_dequant_fast >= 0 ? g_dequant_fast != 0 : env;
 }
 
+// KB run 12 / upstream PR #8430 (open, not merged; CLAIMED by its author on a 7900 XTX: -65 ms of dense prefill projections on a 33K
+// prompt, Qwen4 UD-IQ4_XS, lossless), two of its three parts as default-off switches (its third, dequant_wide on by default for HIP, is the
+// existing STRATA_DEQUANT_WIDE=1):
+//   STRATA_DQ_Q8_PADLD=1  dequant_q8_0_kernel also takes a padded destination (ld != cols, ld * sizeof(T) a multiple of 16: STRATA_PF_PAD's
+//                         matrices) instead of falling back to the per-group kernel; the store address r * ld + gi * 32 + 8 * piece is
+//                         g * 32 + 8 * piece when ld == cols, the same value
+//   STRATA_DQ_Q8_VEC=1    HIP: the packed Q8_0 -> FP16 kernel converts eight int8 with v_perm + packed FP16 add / multiply and stores one
+//                         16-byte vector.  (0x6400 | (q + 128)) is the half 1024 + q + 128 exactly; - 1152 gives q exactly; q * d in half is
+//                         the correctly rounded product, as float(q) * float(d) rounded to half once is (q * d needs 19 bits: exact in float)
+bool dq_q8_padld() { static const bool on = [] { const char* v = std::getenv("STRATA_DQ_Q8_PADLD"); return v != nullptr && v[0] == '1'; }(); return on; }
+bool dq_q8_vec() { static const bool on = [] { const char* v = std::getenv("STRATA_DQ_Q8_VEC"); return v != nullptr && v[0] == '1'; }(); return on; }
+
 // Q8_0 with four threads per block, 8 values each: the warp reads 8 consecutive blocks and writes 512 consecutive
 // bytes (a thread per block wrote 2-byte values 64 bytes apart: ~110 GB/s, a quarter of a prompt projection's time)
 template <typename T>
 __global__ void dequant_q8_0_kernel(const uint8_t* __restrict__ blocks, int64_t row_bytes, int64_t row0, int64_t rows,
-                                    int64_t groups_per_row, T* __restrict__ out) {
+                                    int64_t groups_per_row, int64_t ld, T* __restrict__ out) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= rows * groups_per_row * 4) return;
     const int64_t g = i >> 2, r = g / groups_per_row, gi = g % groups_per_row;
@@ -404,7 +417,7 @@ __global__ void dequant_q8_0_kernel(const uint8_t* __restrict__ blocks, int64_t 
         put(v, 2 * k, (float) (int8_t) (w & 0xFF) * d);
         put(v, 2 * k + 1, (float) (int8_t) (w >> 8) * d);
     }
-    uint4* o = (uint4*) (out + g * 32 + 8 * piece);
+    uint4* o = (uint4*) (out + r * ld + gi * 32 + 8 * piece);   // = out + g * 32 + 8 * piece when ld == cols (groups_per_row * 32)
 #pragma unroll
     for (int k = 0; k < (int) (8 * sizeof(T) / 16); ++k) o[k] = ((const uint4*) v)[k];
 }
@@ -412,11 +425,32 @@ __global__ void dequant_q8_0_kernel(const uint8_t* __restrict__ blocks, int64_t 
 template <typename T, bool VEC_OUT>
 __global__ void dequant_q8_0_packed_kernel(const int8_t* __restrict__ qs, const __half* __restrict__ dpl,
                                            int64_t row0, int64_t rows, int64_t cols, int64_t groups_per_row,
-                                           int64_t ld, T* __restrict__ out) {
+                                           int64_t ld, bool vec_fp16, T* __restrict__ out) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= rows * groups_per_row * 4) return;
     const int64_t g = i >> 2, r = g / groups_per_row, gi = g % groups_per_row;
     const int piece = (int) (i & 3);
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    if constexpr (std::is_same_v<T, H16> && VEC_OUT) {
+        if (vec_fp16 && ((reinterpret_cast<uintptr_t>(qs) | (size_t) cols) & 7u) == 0) {   // STRATA_DQ_Q8_VEC=1 (see above)
+            typedef _Float16 dq_h2 __attribute__((ext_vector_type(2)));
+            const _Float16 dh = __builtin_bit_cast(_Float16, __half_as_ushort(dpl[(row0 + r) * groups_per_row + gi]));
+            const dq_h2 d2 = {dh, dh};
+            const dq_h2 off = {(_Float16) -1152.0f, (_Float16) -1152.0f};
+            const uint2 qw = *reinterpret_cast<const uint2*>(qs + (row0 + r) * cols + gi * 32 + 8 * piece);
+            const uint32_t u0 = qw.x ^ 0x80808080u, u1 = qw.y ^ 0x80808080u;
+            const dq_h2 h0 = (__builtin_bit_cast(dq_h2, __builtin_amdgcn_perm(0x64646464u, u0, 0x07010700u)) + off) * d2;
+            const dq_h2 h1 = (__builtin_bit_cast(dq_h2, __builtin_amdgcn_perm(0x64646464u, u0, 0x07030702u)) + off) * d2;
+            const dq_h2 h2 = (__builtin_bit_cast(dq_h2, __builtin_amdgcn_perm(0x64646464u, u1, 0x07010700u)) + off) * d2;
+            const dq_h2 h3 = (__builtin_bit_cast(dq_h2, __builtin_amdgcn_perm(0x64646464u, u1, 0x07030702u)) + off) * d2;
+            *reinterpret_cast<uint4*>(out + r * ld + gi * 32 + 8 * piece) = make_uint4(
+                __builtin_bit_cast(uint32_t, h0), __builtin_bit_cast(uint32_t, h1),
+                __builtin_bit_cast(uint32_t, h2), __builtin_bit_cast(uint32_t, h3));
+            return;
+        }
+    }
+#endif
+    (void) vec_fp16;
     const float d = __half2float(dpl[(row0 + r) * groups_per_row + gi]);
     const uint8_t* qp = reinterpret_cast<const uint8_t*>(qs + (row0 + r) * cols + gi * 32 + 8 * piece);
     __align__(16) T v[8];
@@ -482,12 +516,16 @@ void launch(int type, const void* blocks, int64_t row0, int64_t rows, int64_t co
             const bool vec_out = (reinterpret_cast<uintptr_t>(out) & 15) == 0 &&
                                  (((size_t) ld * sizeof(T)) % 16) == 0;
             const unsigned qgrid = (unsigned) ((4 * total + 255) / 256);
+            if (dq_q8_vec() && vec_out && sizeof(T) == 2 && ((reinterpret_cast<uintptr_t>(pqs) | (size_t) cols) & 7u) == 0) {
+                static std::atomic<bool> said{false};
+                if (!said.exchange(true)) std::fprintf(stderr, "dequant: STRATA_DQ_Q8_VEC path in use (packed Q8_0 to FP16, first: %lld x %lld, ld %lld)\n", (long long) rows, (long long) cols, (long long) ld);
+            }
             if (vec_out)
                 dequant_q8_0_packed_kernel<T, true><<<qgrid, 256, 0, st>>>(
-                    pqs, reinterpret_cast<const __half*>(pd), row0, rows, cols, gpr, ld, out);
+                    pqs, reinterpret_cast<const __half*>(pd), row0, rows, cols, gpr, ld, dq_q8_vec(), out);
             else
                 dequant_q8_0_packed_kernel<T, false><<<qgrid, 256, 0, st>>>(
-                    pqs, reinterpret_cast<const __half*>(pd), row0, rows, cols, gpr, ld, out);
+                    pqs, reinterpret_cast<const __half*>(pd), row0, rows, cols, gpr, ld, false, out);
             const cudaError_t e = cudaGetLastError();
             if (e != cudaSuccess) {
                 std::fprintf(stderr, "dequant packed launch: %s\n", cudaGetErrorString(e));
@@ -496,9 +534,14 @@ void launch(int type, const void* blocks, int64_t row0, int64_t rows, int64_t co
             return;
         }
     }
-    if (type == 8 && ld == cols && (reinterpret_cast<uintptr_t>(blocks) & 1) == 0 &&
-        (reinterpret_cast<uintptr_t>(out) & 15) == 0) {   // contiguous rows only (the kernel writes out + g * 32)
-        dequant_q8_0_kernel<T><<<(unsigned) ((4 * total + 255) / 256), 256, 0, st>>>(p, row_bytes, row0, rows, gpr, out);
+    if (type == 8 && (ld == cols || (dq_q8_padld() && ((size_t) ld * sizeof(T)) % 16 == 0 && 4 * total < (1ll << 31))) &&
+        (reinterpret_cast<uintptr_t>(blocks) & 1) == 0 &&
+        (reinterpret_cast<uintptr_t>(out) & 15) == 0) {   // contiguous rows (ld == cols), or STRATA_DQ_Q8_PADLD=1's stride of whole 16-byte stores
+        if (ld != cols) {
+            static std::atomic<bool> said{false};
+            if (!said.exchange(true)) std::fprintf(stderr, "dequant: STRATA_DQ_Q8_PADLD path in use (Q8_0 to a padded matrix, first: %lld x %lld, ld %lld)\n", (long long) rows, (long long) cols, (long long) ld);
+        }
+        dequant_q8_0_kernel<T><<<(unsigned) ((4 * total + 255) / 256), 256, 0, st>>>(p, row_bytes, row0, rows, gpr, ld, out);
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) { std::fprintf(stderr, "dequant launch: %s\n", cudaGetErrorString(e)); std::exit(1); }
         return;
