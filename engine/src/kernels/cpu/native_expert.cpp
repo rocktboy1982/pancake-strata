@@ -1013,8 +1013,8 @@ bool native_gu_rows_q4(const NativeFmt& f, const uint8_t* q4, const void* const*
     static const bool on = iq3s_q4_enabled();
     if (!on) return false;
     const bool ggml_order = nt == 1 && nt < native_gu_mt_min(f.gu_type);
-    static const bool ggml_exact = flavour_avx2() && !flavour_avx512();
-    if (ggml_order && !ggml_exact) return false;
+    static const bool exact_order = flavour_avx2() && !flavour_avx512();
+    if (ggml_order && !exact_order) return false;
     iq3s_q4_gu_rows(ggml_order, f, q4, act, nt, ff, r0, r1);
     iq3s_q4_count(nt, (uint64_t) (r1 - r0) * 2u * (uint64_t) (f.n_embd / 256), ggml_order);
     return true;
