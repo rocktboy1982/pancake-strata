@@ -153,7 +153,7 @@
      "text_note": "nbq4x (T-2352): replies differing from base: exact 5 of 25, table alone 8, --prefill 8192 alone 8, null 6 and 6, old fp8 build 6 (information): within the run-to-run null (coordinator's judgement; the owner may overrule); the earlier 7 of 25 vs null 0 of 25 (T-2340) is superseded; the pair SH_STREAM + SIDE_MIXER: 6 of 25 vs null 8 of 25, within the null (T-2357). nbq4n3 (T-2362): the new Exact (table + --prefill 8192 + SH_STREAM + SIDE_MIXER) differs from base-exact in 6 of 25 requests against a null of 9 of 25: within the null."
     },
     "balanced": {
-     "status": "pending-gate",
+     "status": "measured",
      "lossy": true,
      "lossy_members": [
       "STRATA_PF_HCDOWN",
@@ -165,7 +165,7 @@
       "STRATA_QFUSE_HC_LOCAL"
      ],
      "kl": null,
-     "text_note": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5]); the six names: text within the null on exact (T-2356, T-2357). nbq4n3 (T-2362): bal_new differs in 7 of 25 requests against a null of 9 of 25: within the null. STATUS pending-gate: tg31b covered nofp8 + table + prefill 8192 + hcdown (+ gdn chunk) WITHOUT the env bundle; the bundle names: text within the null (nbq4n3, T-2362) but NO task-gate run on the new stack.",
+     "text_note": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5]); the six names: text within the null on exact (T-2356, T-2357). nbq4n3 (T-2362): bal_new differs in 7 of 25 requests against a null of 9 of 25: within the null. Task gate on the SHIPPED stack (nbtg-q4n, T-2364): bal_new 203 / 300 = 67.7% vs base 67.5%, +0.2 pts [-2.7, +2.8], PASS (code-edit tasks; PASS = not detectably worse than 5 pts).",
      "env": {
       "STRATA_PF_HCDOWN": "1",
       "STRATA_SH_STREAM": "1",
@@ -215,9 +215,14 @@
        "switch": "the final Balanced as an arm vs the delivered Exact",
        "numbers": "nbq4n3 (T-2362; stage 05:16:17-about 05:58 rc 0; final-head default q4_lite build; n=2; vs the DELIVERED Exact = tuned table + --prefill 8192, NOT vs stock): exact_new short +5.99%, edit +7.80%, 3K +0.82%, 64K -0.01%; bal_new +9.24% / +9.93% / +1.15% / +0.71%; max_new +9.20% / +7.99% / +3.04% / +5.74%; no case below -3%; text (25 requests) exact_new 6, bal_new 7, max_new 7 of 25 differ vs a null of 9 of 25: all within the null; env proof ok",
        "ledger": "T-2362"
+      },
+      {
+       "switch": "task gate on the shipped balanced env set (with the six env names)",
+       "numbers": "task gate nbtg-q4n (T-2364; stage 06:09:15-about 07:07 rc 0; history gate 100 tasks x 3 reps, temperature 0.2, margin 5 pts; final-head q4_lite build; arms ref = the delivered Exact, bal_new = the shipped Balanced env, max_new = the shipped Max env): base pooled 405 / 600 = 67.5% (Wilson 95% [63.7, 71.1]); ref#a 203 / 300, ref#b 202 / 300; null -0.3 pts [-3.0, +2.3]; bal_new 203 / 300 = 67.7%, +0.2 pts [-2.7, +2.8], PASS, 3 task flips; max_new 206 / 300 = 68.7%, +1.2 pts [-0.7, +3.2], PASS, 1 flip; 2.0 s per run vs 2.1; code-edit tasks only; PASS = not detectably worse than 5 pts, never 'equal'; one start per arm for bal_new / max_new; the gate covers exactly the shipped Balanced and Max env sets",
+       "ledger": "T-2364"
       }
      ],
-     "summary": "exact (incl. SH_STREAM + SIDE_MIXER) + STRATA_PF_HCDOWN=1 + the six env names of the KB bundle",
+     "summary": "exact (incl. SH_STREAM + SIDE_MIXER) + STRATA_PF_HCDOWN=1 + the six env names of the KB bundle; status measured: speed as an arm (T-2362), text within the null (T-2362), task gate PASS (T-2364)",
      "member_class": {
       "STRATA_PF_HCDOWN": "lossy",
       "--prefill": "exact",
@@ -236,10 +241,10 @@
       "prefill_3k": 32.2,
       "prefill_64k": 83.6
      },
-     "gains_note": "full stack incl. hcdown, measured as an arm (the earlier gains_pct, without the bundle); the final Balanced adds on top of the delivered Exact: short decode +9.24%, edit +9.93%, 3K +1.15%, 64K +0.71% (nbq4n3, T-2362); no task gate on the new stack"
+     "gains_note": "full stack incl. hcdown, measured as an arm (the earlier gains_pct, without the bundle); the final Balanced adds on top of the delivered Exact: short decode +9.24%, edit +9.93%, 3K +1.15%, 64K +0.71% (nbq4n3, T-2362); task gate on this stack PASS (nbtg-q4n, T-2364)"
     },
     "max": {
-     "status": "pending-gate",
+     "status": "measured",
      "lossy": true,
      "lossy_members": [
       "STRATA_PF_HCDOWN",
@@ -252,7 +257,7 @@
       "STRATA_QFUSE_HC_LOCAL"
      ],
      "kl": null,
-     "text_note": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5]). nbq4n3 (T-2362): max_new differs in 7 of 25 requests against a null of 9 of 25: within the null. STATUS pending-gate: tg31b covered nofp8 + table + prefill 8192 + hcdown (+ gdn chunk) WITHOUT the env bundle; the bundle names: text within the null (nbq4n3, T-2362) but NO task-gate run on the new stack.",
+     "text_note": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5]). nbq4n3 (T-2362): max_new differs in 7 of 25 requests against a null of 9 of 25: within the null. Task gate on the SHIPPED stack (nbtg-q4n, T-2364): max_new 206 / 300 = 68.7% vs base 67.5%, +1.2 pts [-0.7, +3.2], PASS (code-edit tasks; PASS = not detectably worse than 5 pts).",
      "env": {
       "STRATA_PF_HCDOWN": "1",
       "STRATA_GDN_CHUNKED": "1",
@@ -303,9 +308,14 @@
        "switch": "the final Max as an arm vs the delivered Exact",
        "numbers": "nbq4n3 (T-2362; stage 05:16:17-about 05:58 rc 0; final-head default q4_lite build; n=2; vs the DELIVERED Exact = tuned table + --prefill 8192, NOT vs stock): exact_new short +5.99%, edit +7.80%, 3K +0.82%, 64K -0.01%; bal_new +9.24% / +9.93% / +1.15% / +0.71%; max_new +9.20% / +7.99% / +3.04% / +5.74%; no case below -3%; text (25 requests) exact_new 6, bal_new 7, max_new 7 of 25 differ vs a null of 9 of 25: all within the null; env proof ok",
        "ledger": "T-2362"
+      },
+      {
+       "switch": "task gate on the shipped max env set (with the six env names)",
+       "numbers": "task gate nbtg-q4n (T-2364; stage 06:09:15-about 07:07 rc 0; history gate 100 tasks x 3 reps, temperature 0.2, margin 5 pts; final-head q4_lite build; arms ref = the delivered Exact, bal_new = the shipped Balanced env, max_new = the shipped Max env): base pooled 405 / 600 = 67.5% (Wilson 95% [63.7, 71.1]); ref#a 203 / 300, ref#b 202 / 300; null -0.3 pts [-3.0, +2.3]; bal_new 203 / 300 = 67.7%, +0.2 pts [-2.7, +2.8], PASS, 3 task flips; max_new 206 / 300 = 68.7%, +1.2 pts [-0.7, +3.2], PASS, 1 flip; 2.0 s per run vs 2.1; code-edit tasks only; PASS = not detectably worse than 5 pts, never 'equal'; one start per arm for bal_new / max_new; the gate covers exactly the shipped Balanced and Max env sets",
+       "ledger": "T-2364"
       }
      ],
-     "summary": "balanced + STRATA_GDN_CHUNKED=1",
+     "summary": "balanced + STRATA_GDN_CHUNKED=1; status measured: speed as an arm (T-2362), text within the null (T-2362), task gate PASS (T-2364)",
      "member_class": {
       "STRATA_PF_HCDOWN": "lossy",
       "STRATA_GDN_CHUNKED": "lossy",
@@ -324,7 +334,7 @@
       "prefill_3k": 37.1,
       "prefill_64k": 92.7
      },
-     "gains_note": "the final Max adds on top of the delivered Exact: short decode +9.20%, edit +7.99%, 3K +3.04%, 64K +5.74% (nbq4n3, T-2362); not in gains_pct; no task gate on the new stack"
+     "gains_note": "the final Max adds on top of the delivered Exact: short decode +9.20%, edit +7.99%, 3K +3.04%, 64K +5.74% (nbq4n3, T-2362); not in gains_pct; task gate on this stack PASS (nbtg-q4n, T-2364)"
     }
    },
    "reference": {

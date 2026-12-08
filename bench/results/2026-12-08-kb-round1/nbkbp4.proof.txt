@@ -1,0 +1,12 @@
+MM_PROOF base base-r0-a0.engine.log: ok
+MM_PROOF base base-r1-a0.engine.log: ok
+MM_PROOF kbp_off kbp_off-r0-a0.engine.log: ok
+MM_PROOF kbp_off kbp_off-r1-a0.engine.log: ok
+MM_PROOF padld padld-r0-a0.engine.log: ok
+MM_PROOF padld padld-r1-a0.engine.log: ok
+MM_PROOF vec vec-r0-a0.engine.log: ok
+MM_PROOF vec vec-r1-a0.engine.log: ok
+MM_PROOF both both-r0-a0.engine.log: ok
+MM_PROOF both both-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+KBP_ENV_PROOF ok: STRATA_DQ_Q8_PADLD: 4 pids (want >= 4) ok; STRATA_DQ_Q8_VEC: 4 pids (want >= 4) ok
