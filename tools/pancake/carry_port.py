@@ -117,11 +117,19 @@ def main():
     ap.add_argument("--force-merge", action="store_true", help="re-merge paths already touched")
     ap.add_argument("--stage", action="store_true", help="git add the paths written by each pass")
     ap.add_argument("--report", default="", help="JSON report path")
+    ap.add_argument("--exclude", action="append", default=[],
+                    help="path prefix taken from the target (theirs) without any pass; repeatable "
+                         "(e.g. .github/workflows: plumbing, upstream's copy wins)")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
     passes = set(a.passes.split(","))
 
     base, ours, tgt = ls_tree(repo, a.base), ls_tree(repo, a.ours), ls_tree(repo, a.target)
+    excl = tuple(a.exclude)
+    taken = sorted(p for p in set(ours) | set(base) if excl and p.startswith(excl))
+    for d in (base, ours):
+        for p in taken:
+            d.pop(p, None)
     added = sorted(p for p in ours if p not in base)
     deleted = sorted(p for p in base if p not in ours)
     modified = sorted(p for p in ours if p in base and ours[p][1] != base[p][1])
@@ -239,6 +247,8 @@ def main():
     # ---- summary
     cnt = collections.Counter((ps, st) for ps, _, st in rows)
     print("base=%s ours=%s target=%s%s" % (a.base, a.ours, a.target, "  [DRY RUN]" if a.dry_run else ""))
+    if taken:
+        print("excluded (theirs kept, %d paths) under: %s" % (len(taken), ", ".join(excl)))
     print("ours vs base: %d added, %d modified (%d mode-only), %d deleted"
           % (len(added), len(modified), len(modeonly), len(deleted)))
     print("\n%-8s %-18s %6s" % ("pass", "status", "count"))
@@ -257,6 +267,7 @@ def main():
         print("  %-8s %-15s %s  %s" % (ps, st, p, detail.get(p, "")))
     if a.report:
         rep = {"base": a.base, "ours": a.ours, "target": a.target, "dry_run": a.dry_run,
+               "excluded_prefixes": list(excl), "excluded_paths": taken,
                "totals": {"added": len(added), "modified": len(modified), "modeonly": len(modeonly),
                           "deleted": len(deleted)},
                "counts": {"%s:%s" % k: v for k, v in sorted(cnt.items())},
