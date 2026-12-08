@@ -81,6 +81,8 @@ from strata_control import engine_component
 from strata_control import sysinfo
 from strata_control.discovery import in_trash
 from strata_control import user_args
+from strata_control import pancake_profile
+from strata_control import install_tiers
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT / "tools") not in sys.path:
@@ -8006,7 +8008,7 @@ def write_config(path: Path, cfg: dict):
 SETUP_KEYS = frozenset({"exe", "args", "cwd", "tokenizer", "model_name", "log", "lib_dirs", "port", "backend", "env",
                         "gpu", "gpus_asked", "gpus_by", "layer_split", "host", "api_key", "draft_vocab", "vision", "args_written", "ui_budget_work_gib", "shape_title", "state_epoch"})
 SETUP_ENV = frozenset({"STRATA_HIPBLASLT_TUNING", "STRATA_ROCBLAS_TUNING", "STRATA_RESIDENT_PIN", "STRATA_NO_ARENA_THP", "STRATA_MMQ_KQ", "STRATA_HC_Q8",
-                       "STRATA_ROUTE_TAIL_SKIP"}) | frozenset(GFX1103_SWITCHES) | frozenset(GFX1150_SWITCHES)   # the "env" entries setup writes (the gfx1103 switches are setup's too: a re-run refreshes them, they do not linger)
+                       "STRATA_ROUTE_TAIL_SKIP"}) | frozenset(GFX1103_SWITCHES) | frozenset(GFX1150_SWITCHES) | pancake_profile.ENV_NAMES   # the "env" entries setup writes (the gfx1103 switches are setup's too: a re-run refreshes them, they do not linger)
 # 0.1.44 added these three, written for Unsloth's files only (unsloth_default_env).  In any other model's config they are the
 # user's own (STRATA_ROUTE_TAIL_SKIP=0 to turn the tail skip off, STRATA_MMQ_KQ=1 ...): a setup run again keeps them there
 # (0.1.44 dropped them with the rest of SETUP_ENV).
@@ -8029,6 +8031,10 @@ def carry_over(old: dict, cfg: dict, explicit: list[str] | None = None) -> list[
             cfg[k] = v
             kept.append(k)
     mine = SETUP_ENV if "-unsloth-" in str(cfg.get("model_name") or "") else SETUP_ENV - SETUP_ENV_UNSLOTH
+    if "-iq3_s" in str(cfg.get("model_name") or ""):   # pancake-iq3's arena entries are setup's in an IQ3_S config only: a run without the profile takes them out again
+        mine = mine | pancake_profile.IQ3_ENV_NAMES
+    if str(cfg.get("model_name") or "").startswith(pancake_profile.INK_FAMILY):   # pancake-inkling-longctx: its three entries, at the profile's own values, are setup's in an Inkling config
+        mine = mine | pancake_profile.drop_inkling_env(old.get("env"))
     env = {k: v for k, v in (old.get("env") or {}).items() if k not in mine and k not in (cfg.get("env") or {})} \
         if isinstance(old.get("env"), dict) else {}
     # #6244: an entry of setup's own is refreshed on every run, but only to the values setup writes; any other value was put there by the person
@@ -8314,6 +8320,185 @@ def add_custom_fields(cfg: dict) -> None:
         cfg["drafting"] = "auto"                       # the drafter is used while it helps and left off when it does not (hy4_kind: auto means the family's default)
 
 
+# ---- install tiers (exact / balanced / max) and tune-ups: strata_control/install_tiers.py, data/install-tiers.json
+TIER_ARGS: dict = {}          # set by main(): the --install-tier / --tune / --yes of this run
+
+
+def tier_machine_info(cfg: dict | None = None) -> dict:
+    """The machine as the tiers see it: the AMD card setup would use (HIP) or the first NVIDIA card, its arch, VRAM, RAM, OS."""
+    cfg = cfg or {}
+    try:
+        amd = [g for g in amd_gpus() if amd_problem(g) is None]
+    except Exception:
+        amd = []
+    try:
+        nv = gpus()
+    except Exception:
+        nv = []
+    g = (amd[0] if amd else (nv[0] if nv else {})) or {}
+    backend = "hip" if amd and cfg.get("backend") in (None, "hip") else (cfg.get("backend") or ("cuda" if nv else ""))
+    try:
+        disk = free_gb(home())
+    except Exception:
+        disk = 0.0
+    return install_tiers.machine_dict(gpu_name=str(g.get("name", "")), arch=g.get("arch", ""), vram_gb=g.get("vram_gb", 0.0), ram_gb=ram_gb(),
+                                     disk_gb=disk, os_name=sys.platform, backend=backend,
+                                     runtime=("ROCm" if backend == "hip" else ("CUDA" if backend == "cuda" else "")),
+                                     multi=bool(cfg.get("layer_split")))
+
+
+def tier_name_for(cfg: dict, args: dict | None = None) -> tuple[str, bool]:
+    """(the tier name, whether it was asked for on this run): --install-tier > STRATA_INSTALL_TIER > the config's remembered tier > exact."""
+    args = TIER_ARGS if args is None else args
+    if args.get("tier"):
+        return args["tier"], True
+    env = os.environ.get(install_tiers.TIER_VAR, "").strip().lower()
+    if env in install_tiers.TIERS:
+        return env, True
+    old = (cfg.get("install_tier") or {}).get("tier") if isinstance(cfg.get("install_tier"), dict) else None
+    return (old if old in install_tiers.TIERS else install_tiers.DEFAULT_TIER), False
+
+
+def apply_install_tier(cfg: dict) -> None:
+    """Called by write_setup_config once the run config is complete: resolves the tier for this model / GPU, asks (interactive terminal, tier
+    not given, data covers this GPU only), writes the engine options and the "install_tier" block.  Any other GPU / model: no change at all."""
+    try:
+        data = install_tiers.load()
+    except (OSError, ValueError) as e:
+        warn(f"install tiers: the data file could not be read ({e}); the defaults are kept")
+        return
+    tier, asked = tier_name_for(cfg)
+    if not asked and tier == "exact" and not TIER_ARGS.get("tune") and not isinstance(cfg.get("install_tier"), dict) and \
+            (TIER_ARGS.get("yes") or TIER_ARGS.get("no_interactive") or not sys.stdin.isatty()):
+        return                                         # the common case: nothing asked, nothing remembered, no terminal: not even a GPU probe
+    machine = tier_machine_info(cfg)
+    hit = install_tiers.match_engine(data, cfg.get("model_name"))
+    covered = hit is not None and install_tiers.applicable(hit[1], machine["arch"], machine["backend"], machine["multi"])[0]
+    explicit_env = set(os.environ) | {str(k) for k in (cfg.get("env") or {})}
+    roots = [ROOT.parent, ROOT, *([Path(cfg["exe"]).parent] if cfg.get("exe") else [])]
+    feats = install_tiers.build_features(os.environ, _build_json(cfg))
+    tune = TIER_ARGS.get("tune") or "none"
+    interactive = (covered and not asked and not TIER_ARGS.get("yes") and not TIER_ARGS.get("no_interactive")
+                   and sys.stdin.isatty() and TIER_ARGS.get("output", "human") == "human")
+    if interactive:
+        try:
+            plan = install_tiers.wizard(data, machine, input, say, model_name=cfg.get("model_name"), tune=TIER_ARGS.get("tune"),
+                                        features=feats, explicit_env=explicit_env, explicit_args=user_args_of(cfg), roots=roots)
+        except (KeyboardInterrupt, EOFError):
+            say()
+            raise SystemExit("cancelled: the run config was not written")
+        if plan is None:
+            raise SystemExit("cancelled: the run config was not written")
+        tier, tune = plan["tier"], plan["tune"]
+    res = install_tiers.resolve(data, tier, cfg.get("model_name"), machine["arch"], machine["backend"], multi=machine["multi"], features=feats,
+                                explicit_env=explicit_env, explicit_args=user_args_of(cfg), roots=roots)
+    install_tiers.apply_to_cfg(cfg, res)
+    if res.profile and not TIER_ARGS.get("profile"):    # a tier that is a profile (pancake-exact / pancake-iq3): the existing profile code applies it; an explicit --profile wins
+        mdl = str(cfg.get("model_name") or "").rsplit("flash-next-", 1)[-1].upper()
+        pancake_profile.apply(cfg, res.profile, ROOT, hip=machine["backend"] == "hip", say=ok, warn=warn, arch=machine["arch"], family="qwen",
+                              model=mdl, multi=machine["multi"], ram=ram_gb(), linux=not WIN, explicit_env=explicit_env)
+    if res.applies and (asked or interactive or cfg.get("install_tier")):
+        ok(res.startup_line())
+        if res.lossy:
+            warn(res.lossy_notice())
+        for line in res.skipped + res.kept:
+            warn(line)
+    elif asked and not res.applies and tier != "exact":
+        warn(f"--install-tier {tier}: {res.startup_line()}")
+    if tune in ("small", "large") and res.applies:
+        run_tune(tune, machine, cfg, data, res)
+
+
+def user_args_of(cfg: dict) -> set[str]:
+    return install_tiers.user_arg_names(cfg)
+
+
+def _build_json(cfg: dict) -> dict | None:
+    try:
+        return json.loads((Path(cfg["exe"]).parent / "BUILD.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def run_tune(mode: str, machine: dict, cfg: dict, data: dict, res) -> None:
+    """--tune small / large.  Every step that has no input on this install is SKIPPED with its reason (see install_tiers.small_tune_plan)."""
+    out_dir = home() / "tuning"
+    eng = Path(cfg["exe"]).parent if cfg.get("exe") else None
+    tuner = next((p for p in ([eng / n for n in ("tune_hipblaslt", "tune_hipblaslt.exe")] if eng else []) if p.is_file()), None)
+    shapes = next((p for p in ([eng / "tuning" / "shapes-canon.json"] if eng else []) if p.is_file()), None)
+    try:
+        ver = (_build_json(cfg) or {}).get("hipblaslt_version")
+        ver = int(ver) if ver else None
+    except (TypeError, ValueError):
+        ver = None
+    steps = install_tiers.small_tune_plan(machine, tuner=tuner, shapes_file=shapes, out_dir=out_dir, hipblaslt_version=ver)
+    lines = []
+    for st in steps:
+        if st.skipped:
+            lines.append(f"{st.name}: {st.skipped}")
+            continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        say(f"tune-up (small): {st.name} ...")
+        r = subprocess.run(st.command, capture_output=True, text=True)
+        if r.returncode == 0 and st.output and Path(st.output).is_file():
+            blk = cfg.setdefault("install_tier", {"tier": res.tier, "engine": res.engine, "arch": res.arch, "env": {}, "args": [], "lossy": [], "status": res.status, "skipped": []})
+            blk.setdefault("env", {})["STRATA_HIPBLASLT_TUNING"] = st.output   # a user table overrides the shipped one
+            blk["user_table"] = st.output
+            lines.append(f"{st.name}: wrote {st.output}")
+        else:
+            lines.append(f"{st.name}: the tuner failed (exit {r.returncode}); the shipped table / plain hipBLAS is used")
+    for ln in lines:
+        (ok if "wrote" in ln else warn)("tune-up (small): " + ln)
+    if mode == "large":
+        state = home() / "tuning" / "large-tune-state.json"
+        try:
+            rep = install_tiers.large_tune(data, machine, cfg.get("model_name"), state_path=state, measure=None,
+                                           gpu_busy=gpu_in_use, small=lambda: lines, say=say)
+            say("\n".join(rep["report"]))
+        except install_tiers.NotShipped as e:
+            warn(f"tune-up (large): not run: {e}")
+        except install_tiers.GpuBusy as e:
+            warn(f"tune-up (large): refused: {e}")
+
+
+def gpu_in_use() -> bool:
+    """True when a Strata engine (or another compute process) is running: the large tune-up refuses then.  Best effort: process names."""
+    try:
+        import psutil
+        me = os.getpid()
+        for p in psutil.process_iter(["pid", "name"]):
+            n = (p.info.get("name") or "").lower()
+            if p.info["pid"] != me and n.startswith("strata-") and "setup" not in n:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def tier_plan_only(a) -> int:
+    """--plan-json / --dry-run without an install: the machine, the tier choice (the wizard when interactive) and the plan; nothing is changed."""
+    data = install_tiers.load()
+    machine = tier_machine_info()
+    names = {k: e.get("plan_model_name") for k, e in data["engines"].items() if e.get("plan_model_name")}
+    model_name = None
+    if a.model:
+        model_name = next((n for n in names.values() if n.endswith(str(a.model).lower())), None) or str(a.model).lower()
+    elif getattr(a, "family", None):
+        model_name = next((n for n in names.values() if n.startswith(str(a.family).lower())), None)
+    feats = install_tiers.build_features(os.environ)
+    tier = a.install_tier or os.environ.get(install_tiers.TIER_VAR, "").strip().lower() or None
+    if a.plan_json:
+        plan = install_tiers.make_plan(data, machine, model_name or next(iter(names.values())), tier or "exact", a.tune or "none", features=feats,
+                                       roots=[ROOT.parent, ROOT])
+        print(json.dumps(plan, indent=1))
+        return 0
+    interactive = sys.stdin.isatty() and not a.yes and not a.no_interactive
+    plan = install_tiers.wizard(data, machine, input, say, model_name=model_name, models=None if model_name else list(names.values()),
+                                tier=tier, tune=a.tune, yes=not interactive, features=feats, roots=[ROOT.parent, ROOT])
+    say("(--dry-run: nothing was changed)")
+    return 0 if plan is not None else 1
+
+
 def write_setup_config(cfg_path: Path, cfg: dict, source: Path | None = None, explicit: list[str] | None = None, after_carry=None) -> None:
     """#629: setup's run config, written over an earlier one for the same model without losing what the user added
     to it: the keys setup does not write are carried over (carry_over), and the earlier file is kept as
@@ -8336,6 +8521,7 @@ def write_setup_config(cfg_path: Path, cfg: dict, source: Path | None = None, ex
         carry_user_args({}, cfg, explicit)              # a first install: only what this run's command line sets (nothing to report as kept)
     if after_carry is not None:                        # a check of the finished argument list (the person's own options are in it now)
         after_carry(cfg)
+    apply_install_tier(cfg)                            # --install-tier exact|balanced|max (strata_control/install_tiers.py); no change on an unlisted GPU / model
     state_epoch.stamp(cfg)                             # which generation of defaults these options were planned with (strata_control/state_epoch.py)
     user_args.stamp(cfg)                               # args_written: what setup wrote, for the next hand-edit check
     if "images" in cfg and cfg["images"] is None:      # --images no (or not downloaded): no image section
@@ -9880,6 +10066,25 @@ def write_run_script(model, cfg_path, port, open_browser=True):
         script.write_text("#!/bin/sh\ncd \"" + str(ROOT) + "\"\nexec " + " ".join(f'"{x}"' for x in serve) + "\n",
                           encoding="utf-8")
         script.chmod(0o755)
+    return script
+
+
+def write_capped_run_script(model, cfg_path, port, open_browser, cap):
+    """run-<model>.sh for `--profile pancake-iq3` (Linux): the same server command as write_run_script, started in a memory-capped systemd scope
+    (`cap`, "58G"; the scope tools/pancake/capped.sh makes).  A separate function on purpose: write_run_script's signature is replaced by other
+    setups (sycl/setup_intel.py), so it stays as it was.  Without systemd-run the script does not start unless PANCAKE_IQ3_NOCAP=1."""
+    serve = [sys.executable, str(ROOT / "serve" / "server.py"), "--engine", "strata", "--config", str(cfg_path),
+             "--port", str(port)] + (["--open"] if open_browser else [])
+    home().mkdir(parents=True, exist_ok=True)
+    script = home() / f"run-{model.lower()}.sh"
+    words = " ".join(f'"{x}"' for x in serve)
+    scope = " ".join(pancake_profile.scope_prefix(cap))
+    script.write_text("#!/bin/sh\n# profile pancake-iq3 (experimental): the server runs in a " + cap + " memory scope (needs >= 62 GB RAM)\n"
+                      "cd \"" + str(ROOT) + "\"\nif command -v systemd-run >/dev/null 2>&1; then\n  exec " + scope + " " + words + "\nfi\n"
+                      "echo \"pancake-iq3: systemd-run not found; the arena needs the " + cap + " cap, so it does not start without it. "
+                      "The command: " + scope + " <server command>; PANCAKE_IQ3_NOCAP=1 starts it uncapped\" >&2\n"
+                      "[ \"${PANCAKE_IQ3_NOCAP:-0}\" = 1 ] || exit 1\nexec " + words + "\n", encoding="utf-8")
+    script.chmod(0o755)
     return script
 
 
@@ -13687,6 +13892,8 @@ def install_inkling2(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     if a.browser is not None:
         cfg["open_browser"] = a.browser
     cfg_path = home() / f"strata-{tag.lower()}.json"
+    if getattr(a, "profile", None) == pancake_profile.INK:         # explicit opt-in only; no profile (and --profile stock) writes the config as always
+        pancake_profile.apply_inkling(cfg, hip=bool(hip), say=ok, warn=warn, arch=arch, multi=bool(ink_gpus))
     write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a))
     script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False)
     ok(f"start script: {script.name}")
@@ -14347,6 +14554,32 @@ def main() -> int:
                          "starting the model; in a git clone it gets the newest code first (git pull)")
     ap.add_argument("--rollback-engine", action="store_true",
                     help="put back the engine an update replaced (kept in engine/.previous), and keep the current one there")
+    ap.add_argument("--install-tier", choices=list(install_tiers.TIERS), default=None, metavar="exact|balanced|max",
+                    help="the install tier (data/install-tiers.json): exact = upstream's answers plus our exact speed-ups (default; on a GPU the tiers "
+                         "were not measured on, every tier changes nothing); balanced = exact plus small measured quality differences; max = everything "
+                         "that is faster, larger quality cost. Measured on gfx1100 (RX 7900 XT), HIP. Also STRATA_INSTALL_TIER; an explicit setting of yours always wins")
+    ap.add_argument("--tune", choices=list(install_tiers.TUNES), default=None,
+                    help="the tune-up: none (default), small (minutes: this PC's own hipBLASLt table where a tuner ships, the existing per-system picks; exact) "
+                         "or large (hours, resumable: measures the tiers on this PC and recommends one; refuses while another engine uses the GPU)")
+    ap.add_argument("--dry-run", action="store_true", help="print the install-tier plan (machine, tier, switches, tune-up) and change nothing")
+    ap.add_argument("--plan-json", action="store_true", help="print the install-tier plan as JSON (for the Windows setup / the app) and change nothing")
+    ap.add_argument("--no-interactive", action="store_true", help="never ask the install-tier questions (the flags and --yes do the same)")
+    ap.add_argument("--profile", choices=pancake_profile.PROFILES, default=None,
+                    help="HIP (measured on the RX 7900 XT, Qwen3.8-Flash-Next IQ2_XS, Strata v0.2.24): without the option this fork uses "
+                         "pancake-exact, only on that setup (one gfx1100 card, HIP, Flash-Next IQ2_XS; every other setup is unchanged); "
+                         "stock (plain upstream setup) writes the run config as always; pancake-exact (default) adds the exact tier settings (STRATA_ADAPT_SWAPS_AUTO, STRATA_PROMPT_TAIL W64, "
+                         "STRATA_ADAPT_KMISS 2,4, --adapt-every 1 --adapt-swaps 32: same output as stock); pancake adds those plus a LOSSY "
+                         "speculative-window cap (STRATA_VERIFY_ECAP=0, MIN_ROWS 5), measured +92%% cold / +40%% warm edit speed. "
+                         "pancake-iq3 is EXPERIMENTAL and opt-in only (never the default): the IQ3_S pack on one gfx1100 card, Linux, in arena mode "
+                         "(STRATA_RAM_KEEP_GIB=2, STRATA_ADAPT_OVERLAP=1, plus the stack, including the LOSSY cap); needs >= 62 GB RAM and a 58 GB memory "
+                         "scope that the run script sets up; stock undoes it. "
+                         "pancake-inkling-longctx is opt-in only (never the default), Inkling-2-Mini on HIP gfx1100..gfx1103: STRATA_INK_GQA_SHARED=1, "
+                         "STRATA_INK_DEC_SPLITS=16, STRATA_INK_DEC_FUSE=31 and nothing else; near-equivalent, NOT bit-exact: decode +3%% at 32K, +12.5%% at 64K, "
+                         "+14%% at 118K with the DFlash 2 drafter (edit / 4K -1..-3%%), mean KL vs stock logits 1.4e-4..7e-4, top-1 flips 0-3 of 128 rows. "
+                         "pancake-q20 / pancake-q20-max are LOSSY opt-ins for the Q2_0 pack on one gfx1100 card (HIP; the tiers balanced / max apply them): "
+                         "STRATA_VERIFY_ECAP=1 / STRATA_VERIFY_ECAP=0 + MIN_ROWS 5 (one switch, two caps); edit-style prompts only (edit decode +13.7%% / +27.6%%), "
+                         "measured on an earlier build; an explicit STRATA_VERIFY_ECAP of yours wins. "
+                         "The settings are taken from configs/pancake/*v0224-pancake*-hip.json")
     ap.add_argument("--build", action="store_true", help="compile the engine instead of using the ready-made one")
     ap.add_argument("--source", choices=SOURCES, default=None,
                     help="where the model files come from, for this run (the Download source setting is the default): auto (Hugging Face; for the Qwen4 "
@@ -14440,6 +14673,9 @@ def main() -> int:
                          "sycl = Intel Arc, EXPERIMENTAL: Linux, built from source (docs/INTEL_ARC.md)")
     ap.add_argument("--skip-build", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
+    TIER_ARGS.update(tier=a.install_tier, tune=a.tune, yes=a.yes, no_interactive=a.no_interactive, output=a.output, profile=a.profile)
+    if a.plan_json or a.dry_run:
+        return tier_plan_only(a)
     if a.output == "jsonl":
         jsonl_start()
     move_over_old_layout()                             # a clone's first run after its pull to the 0.2.16 layout (Q7)
@@ -15384,7 +15620,9 @@ def main() -> int:
     cfg, cfg_path, cal, args, ctx, kv, resident = (_built.cfg, _built.cfg_path, _built.cal, _built.args, _built.ctx, _built.kv, _built.resident)
     write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a),
                        after_carry=(lambda c: uma_cache_guard(c, model, gpu)) if gpu.get("uma") else None)
-    script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False)
+    cap = None if WIN else pancake_profile.scope_cap(cfg)          # --profile pancake-iq3 only; every other setup writes the script as always
+    script = (write_capped_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False, cap) if cap
+              else write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False))
     # offered only when someone answers: --yes installs and adopted earlier installs are not held up by it
     # P12: Skip is the default, as in the Terminal's first launch (T5): a person who presses Enter all the way does not wait 15-30 minutes
     if cal is None and not hip and not a.no_start and not a.yes and ask(TUNE_QUESTION.format(again=setup_command()), ["y", "n"], "n", a.yes, shown=TUNE_DEFAULT_SHOWN) == "y":
@@ -15414,6 +15652,14 @@ def main() -> int:
             f"{'START-HERE.bat' if WIN else './setup.sh'} --calibrate tries again")
     if a.no_start:
         return 0
+    # offered only when someone answers (--yes asks nothing), default no (owner 2026-12-01: the MTP drafter stays off by default; a new system may
+    # measure it): tools/pancake/drafter_probe.py starts the engine three times (~10-15 min), asks what the computer is mostly used for and writes
+    # "drafting" (and --lookup-max-t 12) into THIS run config only when MTP wins by its table; present only in a checkout that has the harness
+    _probe = ROOT.parent / "tools" / "pancake" / "drafter_probe.py"
+    if not a.yes and sys.stdin.isatty() and _probe.is_file() and ask(
+            "Test whether the MTP drafter helps on this computer? It measures a code edit and a long document twice (about 10-15 minutes, "
+            "a rough test) and sets the drafter in this run config from the result; the default stays DFlash 2", ["y", "n"], "n", a.yes) == "y":
+        subprocess.call([sys.executable, str(_probe), "--config", str(cfg_path), "--port", str(port), "--apply"])
     # offered only when someone answers (--yes asks nothing), default no; the benchmark starts its own server and stops it
     if not a.yes and sys.stdin.isatty() and ask(
             "Run a quick benchmark now? It measures this install for about 10 minutes and writes a report you can share "
