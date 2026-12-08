@@ -1,0 +1,36 @@
+== SPLIT per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   bal_old        n=3 mean    134.07 spread  0.07%  values 134.1, 134.1, 134.0
+  short   bal_old_late   n=3 mean    134.07 spread  0.07%  values 134.0, 134.1, 134.1
+  short   bal_ours_newmtp n=3 mean    152.33 spread  0.13%  values 152.4, 152.2, 152.4
+  short   bal_p29_newmtp n=3 mean    152.07 spread  0.07%  values 152.0, 152.1, 152.1
+  short   bal_p29_oldmtp n=3 mean    133.97 spread  0.15%  values 133.9, 134.1, 133.9
+  edit    bal_old        n=3 mean    206.43 spread  0.73%  values 205.5, 207.0, 206.8
+  edit    bal_old_late   n=3 mean    206.10 spread  0.68%  values 207.0, 205.6, 205.7
+  edit    bal_ours_newmtp n=3 mean    176.93 spread  0.06%  values 176.9, 176.9, 177.0
+  edit    bal_p29_newmtp n=3 mean    176.53 spread  0.06%  values 176.5, 176.6, 176.5
+  edit    bal_p29_oldmtp n=3 mean    206.43 spread  0.68%  values 206.7, 205.6, 207.0
+  long3k  bal_old        n=3 mean   1827.87 spread  0.77%  values 1829.8, 1819.9, 1833.9
+  long3k  bal_old_late   n=3 mean   1816.00 spread  1.28%  values 1825.7, 1802.7, 1819.6
+  long3k  bal_ours_newmtp n=3 mean   1826.43 spread  0.77%  values 1835.2, 1821.1, 1823.0
+  long3k  bal_p29_newmtp n=3 mean   1837.23 spread  0.73%  values 1843.9, 1837.3, 1830.5
+  long3k  bal_p29_oldmtp n=3 mean   1835.10 spread  0.43%  values 1830.2, 1838.1, 1837.0
+  long64k bal_old        n=3 mean   3072.50 spread  0.04%  values 3071.7, 3072.8, 3073.0
+  long64k bal_old_late   n=3 mean   3071.90 spread  0.08%  values 3072.0, 3073.1, 3070.6
+  long64k bal_ours_newmtp n=3 mean   3071.43 spread  0.05%  values 3072.3, 3070.7, 3071.3
+  long64k bal_p29_newmtp n=3 mean   3081.13 spread  0.10%  values 3083.0, 3080.0, 3080.4
+  long64k bal_p29_oldmtp n=3 mean   3081.77 spread  0.09%  values 3080.0, 3082.9, 3082.4
+SPLIT_PAIR bal_ours_newmtp_vs_bal_old short=+13.63% edit=-14.29% long3k=-0.08% long64k=-0.03%   (null short 0.13% edit 0.73% long3k 0.77% long64k 0.05%)
+SPLIT_VERDICT bal_ours_newmtp_vs_bal_old REGRESS (worst -14.29%; bars met on short)
+SPLIT_WINNER bal_ours_newmtp_vs_bal_old short:bal_ours_newmtp edit:bal_old long3k:tie long64k:tie
+SPLIT_PAIR bal_p29_oldmtp_vs_bal_old short=-0.07% edit=+0.00% long3k=+0.40% long64k=+0.30%   (null short 0.15% edit 0.73% long3k 0.77% long64k 0.09%)
+SPLIT_VERDICT bal_p29_oldmtp_vs_bal_old DROP (worst -0.07%; bars met on none)
+SPLIT_WINNER bal_p29_oldmtp_vs_bal_old short:tie edit:tie long3k:tie long64k:bal_p29_oldmtp
+SPLIT_PAIR bal_p29_newmtp_vs_bal_old short=+13.43% edit=-14.48% long3k=+0.51% long64k=+0.28%   (null short 0.07% edit 0.73% long3k 0.77% long64k 0.10%)
+SPLIT_VERDICT bal_p29_newmtp_vs_bal_old REGRESS (worst -14.48%; bars met on short)
+SPLIT_WINNER bal_p29_newmtp_vs_bal_old short:bal_p29_newmtp edit:bal_old long3k:tie long64k:bal_p29_newmtp
+SPLIT_PAIR bal_old_late_vs_bal_old short=+0.00% edit=-0.16% long3k=-0.65% long64k=-0.02%   (null short 0.07% edit 0.73% long3k 1.28% long64k 0.08%)
+SPLIT_VERDICT bal_old_late_vs_bal_old DROP (worst -0.65%; bars met on none)
+SPLIT_WINNER bal_old_late_vs_bal_old short:tie edit:tie long3k:tie long64k:tie
+SPLIT_READ edit deltas vs bal_old: ours+newmtp -14.3%, p29+oldmtp +0.0%, p29+newmtp -14.5% (nbtier-p29 saw -12.9%), null (late vs first, spreads) 0.73%: the DRAFTER x Balanced env: the delivered engine with the new runtime loses edit decode, the p29 engine with the old runtime does not
+TEXT PHASE SKIPPED (none for this kind, no new runtime, or the perf phase used 2536 s)
+SPLIT_ENV_PROOF ok: bal_old+bal_ours_newmtp+bal_old_late [9 names] 9 pids (want >= 9) ok; bal_p29_oldmtp+bal_p29_newmtp [9 names] 6 pids (want >= 6) ok
