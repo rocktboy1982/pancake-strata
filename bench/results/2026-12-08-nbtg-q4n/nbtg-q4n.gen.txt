@@ -1,0 +1,1 @@
+tg31_gen: q4n arms ['ref', 'bal_new', 'max_new'] spec /home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/spec.json probe /home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/spec-probe.json base /home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/q4n-preset.json

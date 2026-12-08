@@ -1,0 +1,8 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       20  50.0% [29.9,  70.1]       n/a           1.7s      4.5s
+                       time-AUC 0.310 (horizon 5 s; success within 25% / 50% / 75% / 100% of it: 0.0% / 40.0% / 50.0% / 50.0%)
+                       by kind: code_edit 50% (n=20)
+bal_new                   20  50.0% [29.9,  70.1]       n/a           1.7s      4.3s  success  +0.0 pts [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.319 (horizon 5 s; success within 25% / 50% / 75% / 100% of it: 15.0% / 45.0% / 50.0% / 50.0%)  vs base +0.009 [+0.004, +0.014]
+                       by kind: code_edit 50% (n=20)
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
