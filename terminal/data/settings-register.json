@@ -136,7 +136,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8782,
+     "line": 9141,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -361,8 +361,8 @@
    "launch_reads": [],
    "doc_mentions": [
     "README.md:581",
-    "README.md:967",
-    "README.md:973"
+    "README.md:968",
+    "README.md:974"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -397,7 +397,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:973"
+    "README.md:974"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -639,7 +639,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1485,
+     "line": 1504,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -691,11 +691,11 @@
    "launch_reads": [],
    "doc_mentions": [
     "README.md:579",
-    "README.md:811",
-    "README.md:844",
-    "README.md:846",
-    "README.md:853",
-    "README.md:858"
+    "README.md:812",
+    "README.md:845",
+    "README.md:847",
+    "README.md:854",
+    "README.md:859"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -723,7 +723,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1429,
+     "line": 1445,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -839,7 +839,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1419,
+     "line": 1435,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -933,7 +933,7 @@
     },
     {
      "file": "terminal/setup.py",
-     "line": 14844,
+     "line": 14859,
      "value": "1"
     }
    ],
@@ -949,8 +949,8 @@
     "docs/OLDER_GPUS.md:260",
     "docs/SECOND_GPU.md:118",
     "docs/bench-results/2026-12-05-community-rx-9070-xt-linux-hip/README.md:82",
-    "README.md:858",
-    "README.md:965"
+    "README.md:859",
+    "README.md:966"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -1063,7 +1063,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:813"
+    "README.md:814"
    ],
    "first_commit": "ceac143960",
    "first_date": "2026-12-08",
@@ -1189,10 +1189,10 @@
    "launch_reads": [],
    "doc_mentions": [
     "README.md:580",
-    "README.md:812",
-    "README.md:846",
-    "README.md:853",
-    "README.md:858"
+    "README.md:813",
+    "README.md:847",
+    "README.md:854",
+    "README.md:859"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -1227,7 +1227,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:143"
+    "docs/BATCHING.md:145"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -1274,6 +1274,47 @@
    "status": "opt-in",
    "owner": "core",
    "note": "[auto] documented for users (docs/AMD_HIP.md:687), 2 more",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ARENA_COPY_REGISTER",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/pinned.dp.cpp",
+     "line": 390,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/core/pinned.dp.cpp",
+     "line": 557,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:632"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: register host expert arena chunks with Level Zero during expert cache fill (engine/sycl/src/core/expert_cache.cpp, #7235).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -1386,19 +1427,19 @@
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 449,
+     "line": 487,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 489,
+     "line": 527,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 546,
+     "line": 601,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -1463,31 +1504,31 @@
     },
     {
      "file": "engine/sycl/src/core/expert_source.cpp",
-     "line": 3362,
+     "line": 3370,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 240,
+     "line": 243,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 240,
+     "line": 243,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1910,
+     "line": 1927,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1910,
+     "line": 1927,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -1551,7 +1592,7 @@
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 312,
+     "line": 333,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -1579,7 +1620,7 @@
    "launch_reads": [],
    "doc_mentions": [
     "docs/AMD_HIP.md:506",
-    "docs/BATCHING.md:393",
+    "docs/BATCHING.md:395",
     "docs/DETAILS.md:295",
     "docs/DETAILS.md:298",
     "docs/MULTI_GPU.md:164",
@@ -1689,13 +1730,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 6569,
+     "line": 6867,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 6569,
+     "line": 6867,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -1890,7 +1931,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 768,
+     "line": 845,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2018,13 +2059,19 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 1038,
+     "line": 1042,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 1269,
+     "line": 1273,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
+     "line": 1345,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2070,11 +2117,53 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "bf8c7cc7bb",
-   "last_date": "2026-12-06",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "default",
    "owner": "kernels/qsa_slots_parity.cpp",
    "note": "[auto] on by default for some GPU architectures only (gfx12 src/core/arch_defaults.cpp:51=1; gfx1151 src/core/arch_defaults.cpp:81=1); opt-in elsewhere; the variable overrides it",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_MERGE_ACTIVE",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/qsa_verify_batch_parity.cpp",
+     "line": 344,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/qsa_verify_batch_parity.cpp",
+     "line": 344,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:601",
+    "docs/INTEL.md:628"
+   ],
+   "first_commit": "4058aa782b",
+   "first_date": "2026-11-17",
+   "since": "v0.2.16",
+   "last_commit": "4058aa782b",
+   "last_date": "2026-11-17",
+   "status": "default",
+   "owner": "sycl",
+   "note": "On by default on Battlemage via bm_default_on (PR #4185, docs/INTEL.md), off on Alchemist; =0 disables active-chunk merge in batched QSA decode, =1 forces it on.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -2126,7 +2215,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3916,
+     "line": 4084,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2166,7 +2255,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 774,
+     "line": 778,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2240,13 +2329,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 1122,
+     "line": 1126,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 1267,
+     "line": 1271,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2302,8 +2391,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "rollback",
    "owner": "kernels/cuda",
    "note": "[auto] described as on by default (code); rollback wording at code; name first appears in v0.1.45",
@@ -2346,7 +2435,8 @@
   {
    "name": "STRATA_AUX_CPUS",
    "backends": [
-    "cuda-hip"
+    "cuda-hip",
+    "sycl"
    ],
    "reads": [
     {
@@ -2360,9 +2450,15 @@
      "line": 5083,
      "backend": "cuda-hip",
      "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 2307,
+     "backend": "sycl",
+     "fn": "getenv"
     }
    ],
-   "parse": "string",
+   "parse": "flag",
    "default_state": null,
    "code_default": null,
    "engine_sets": [],
@@ -2371,7 +2467,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/DETAILS.md:1462"
+    "docs/DETAILS.md:1462",
+    "docs/INTEL.md:633"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -2387,13 +2484,20 @@
   {
    "name": "STRATA_AUX_STAGER",
    "backends": [
-    "cuda-hip"
+    "cuda-hip",
+    "sycl"
    ],
    "reads": [
     {
      "file": "engine/src/prefill/prefill.cpp",
      "line": 1255,
      "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/prefill/prefill.cpp",
+     "line": 573,
+     "backend": "sycl",
      "fn": "getenv"
     }
    ],
@@ -2407,6 +2511,7 @@
    "launch_reads": [],
    "doc_mentions": [
     "docs/DETAILS.md:1467",
+    "docs/INTEL.md:633",
     "docs/bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md:341"
    ],
    "first_commit": "4058aa782b",
@@ -2550,7 +2655,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1491,
+     "line": 1528,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2571,8 +2676,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:731",
-    "docs/BATCHING.md:740"
+    "docs/BATCHING.md:733",
+    "docs/BATCHING.md:742"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -2633,7 +2738,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11522,
+     "line": 11896,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2647,12 +2752,12 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:206",
-    "docs/BATCHING.md:269",
-    "docs/BATCHING.md:364",
+    "docs/BATCHING.md:208",
+    "docs/BATCHING.md:271",
     "docs/BATCHING.md:366",
-    "docs/BATCHING.md:371",
-    "docs/BATCHING.md:425",
+    "docs/BATCHING.md:368",
+    "docs/BATCHING.md:373",
+    "docs/BATCHING.md:427",
     "docs/QWEN4_35B.md:122",
     "docs/QWEN4_35B.md:143",
     "docs/QWEN4_35B.md:149"
@@ -2848,13 +2953,13 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1281,
+     "line": 1318,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 3431,
+     "line": 3689,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2875,8 +2980,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:732",
-    "docs/BATCHING.md:740"
+    "docs/BATCHING.md:734",
+    "docs/BATCHING.md:742"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -2897,7 +3002,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4451,
+     "line": 4539,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -2944,9 +3049,9 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:115",
-    "docs/BATCHING.md:496",
+    "docs/BATCHING.md:117",
     "docs/BATCHING.md:498",
+    "docs/BATCHING.md:500",
     "docs/release-notes-0.2.1.md:43",
     "docs/release-notes-0.2.7.md:21"
    ],
@@ -2988,7 +3093,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4418,
+     "line": 4502,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -3002,7 +3107,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:48"
+    "docs/BATCHING.md:48",
+    "docs/INTEL.md:655"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -3104,7 +3210,7 @@
    "launch_reads": [],
    "doc_mentions": [
     "docs/BATCHING.md:64",
-    "docs/BATCHING.md:115"
+    "docs/BATCHING.md:117"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -3180,6 +3286,41 @@
    "status": "opt-in",
    "owner": "core",
    "note": "Overlap eligible single-stage batch PLE gathers with layer 0.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_BATCH_QSA_ATTN",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/verify.cpp",
+     "line": 174,
+     "backend": "sycl",
+     "fn": "env_on"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:626"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: batched multi-query QSA decode attention across verify-window rows (engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp, #2806).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -3285,9 +3426,9 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:145",
-    "docs/BATCHING.md:534",
-    "docs/BATCHING.md:622"
+    "docs/BATCHING.md:147",
+    "docs/BATCHING.md:536",
+    "docs/BATCHING.md:624"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -3542,7 +3683,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:376",
+    "docs/BATCHING.md:378",
     "docs/QWEN4_35B.md:162"
    ],
    "first_commit": "4058aa782b",
@@ -4249,7 +4390,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 962,
+     "line": 1039,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -4291,7 +4432,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11691,
+     "line": 12065,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -4374,7 +4515,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:816"
+    "README.md:817"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -4395,13 +4536,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 426,
+     "line": 429,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 14368,
+     "line": 14758,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -4482,8 +4623,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "0f1738e611",
-   "last_date": "2026-11-22",
+   "last_commit": "7899a6f6ff",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "core",
    "note": "[auto] documented for users (docs/DETAILS.md:1598), 3 more",
@@ -4580,8 +4721,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:141",
-    "docs/BATCHING.md:142",
+    "docs/BATCHING.md:143",
+    "docs/BATCHING.md:144",
     "docs/DETAILS.md:1849"
    ],
    "first_commit": "4058aa782b",
@@ -4671,13 +4812,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11132,
+     "line": 11499,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11205,
+     "line": 11579,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -4727,7 +4868,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:142"
+    "docs/BATCHING.md:144"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -4892,7 +5033,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:800"
+    "README.md:801"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -4986,7 +5127,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 3165,
+     "line": 3401,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -5098,19 +5239,25 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/copy_queue.cpp",
-     "line": 77,
+     "line": 70,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/copy_queue.cpp",
-     "line": 95,
+     "line": 129,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/core/copy_queue.cpp",
+     "line": 142,
      "backend": "sycl",
      "fn": "getenv"
     }
    ],
    "parse": "flag",
-   "default_state": "off",
+   "default_state": "on",
    "code_default": null,
    "engine_sets": [],
    "engine_defaults": [],
@@ -5770,7 +5917,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 404,
+     "line": 419,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -5834,7 +5981,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5447,
+     "line": 5686,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -5900,7 +6047,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 14225,
+     "line": 14615,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6012,7 +6159,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 4003,
+     "line": 4170,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6065,7 +6212,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:594"
+    "docs/BATCHING.md:596"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -6118,7 +6265,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2979,
+     "line": 3215,
      "backend": "sycl",
      "fn": "getenv"
     },
@@ -6130,31 +6277,31 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1332,
+     "line": 1405,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 4881,
+     "line": 5104,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5372,
+     "line": 5611,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5684,
+     "line": 5923,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5886,
+     "line": 6124,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6280,7 +6427,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11800,
+     "line": 12174,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6365,7 +6512,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1050,
+     "line": 1077,
      "backend": "sycl",
      "fn": "getenv"
     },
@@ -6430,13 +6577,13 @@
    "launch_reads": [
     {
      "file": "terminal/setup.py",
-     "line": 9806
+     "line": 9814
     }
    ],
    "doc_mentions": [
     "docs/AMD_HIP.md:565",
-    "docs/BATCHING.md:496",
     "docs/BATCHING.md:498",
+    "docs/BATCHING.md:500",
     "docs/DETAILS.md:1223",
     "docs/DETAILS.md:1304",
     "docs/DETAILS.md:1510",
@@ -6479,7 +6626,7 @@
     },
     {
      "file": "engine/sycl/src/core/expert_source.cpp",
-     "line": 3444,
+     "line": 3452,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6560,7 +6707,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/xmx_dense_gemm.dp.cpp",
-     "line": 396,
+     "line": 412,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6593,7 +6740,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/xmx_dense_gemm.dp.cpp",
-     "line": 403,
+     "line": 419,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6626,7 +6773,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/xmx_dense_gemm.dp.cpp",
-     "line": 387,
+     "line": 394,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -6884,7 +7031,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/native_dense.cpp",
-     "line": 110,
+     "line": 174,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -7162,7 +7309,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/dflash2.dp.cpp",
-     "line": 195,
+     "line": 239,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -7188,6 +7335,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DF2_ATTN_CAUSAL",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_dflash2_sy.cu",
+     "line": 321,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "research",
+   "owner": "sycl",
+   "note": "Optional causal-mask toggle inside the SYCL DFlash2 draft block attention kernel (default off: full block attention matches the trained DFlash2 drafter).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DF2_ATTN_CHUNK",
    "backends": [
     "sycl"
@@ -7195,7 +7375,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/dflash2.dp.cpp",
-     "line": 197,
+     "line": 241,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -7386,11 +7566,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "1da3b69dfb",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -7419,11 +7599,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "2adbaf6cc2",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "2adbaf6cc2",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -7721,7 +7901,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/dflash2.dp.cpp",
-     "line": 718,
+     "line": 774,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -7801,11 +7981,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "bd3a9ccb93",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "bd3a9ccb93",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -7907,11 +8087,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "bd3a9ccb93",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "bd3a9ccb93",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -7940,11 +8120,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "bd3a9ccb93",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "bd3a9ccb93",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -7973,11 +8153,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "1da3b69dfb",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -8006,7 +8186,7 @@
     },
     {
      "file": "engine/sycl/src/core/dflash2.cpp",
-     "line": 216,
+     "line": 232,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -8120,7 +8300,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 7967,
+     "line": 8322,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -8284,7 +8464,7 @@
     },
     {
      "file": "engine/sycl/src/core/dflash2.cpp",
-     "line": 215,
+     "line": 231,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -8339,13 +8519,13 @@
     },
     {
      "file": "engine/sycl/src/core/dflash2.cpp",
-     "line": 593,
+     "line": 609,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/dflash2.cpp",
-     "line": 696,
+     "line": 712,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -8673,19 +8853,19 @@
     },
     {
      "file": "engine/sycl/src/core/dflash2.cpp",
-     "line": 161,
+     "line": 174,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 7968,
+     "line": 8323,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12980,
+     "line": 13354,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -8996,7 +9176,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5831,
+     "line": 6126,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -9181,7 +9361,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 190,
+     "line": 213,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -9252,14 +9432,20 @@
    ],
    "reads": [
     {
-     "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4490,
+     "file": "engine/sycl/src/kernels/native_grouped_parity.cpp",
+     "line": 765,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4490,
+     "line": 4842,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
+     "line": 4842,
      "backend": "sycl",
      "fn": "lanes_env"
     }
@@ -9342,8 +9528,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:804",
-    "README.md:1035"
+    "README.md:805",
+    "README.md:1036"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -9378,11 +9564,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "61e7d02590",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "6db00aaa1c",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -9411,11 +9597,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "61e7d02590",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "6db00aaa1c",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -9477,11 +9663,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "61e7d02590",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "6db00aaa1c",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -9582,11 +9768,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "61e7d02590",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "6db00aaa1c",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -9615,11 +9801,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "61e7d02590",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "6db00aaa1c",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -9647,7 +9833,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1960,
+     "line": 2052,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -9726,7 +9912,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 14236,
+     "line": 14626,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -9842,7 +10028,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3886,
+     "line": 4047,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -9908,7 +10094,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 14188,
+     "line": 14578,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -9948,7 +10134,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2861,
+     "line": 2924,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -10074,6 +10260,229 @@
    "status": "research",
    "owner": "core",
    "note": "[auto] not documented for users; code default not readable from the call",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_EP_MIRROR",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 5714,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:652",
+    "docs/INTEL.md:654"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: mirror peer-owned experts in pinned RAM on card 0 under --expert-parallel-device (engine/sycl/src/program/generate.cpp, #3273).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_EP_PREFILL",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 8015,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:652"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "rollback",
+   "owner": "sycl",
+   "note": "On by default under --expert-parallel-device (#3273, docs/INTEL.md): card N computes its resident experts during prompt chunks; STRATA_EP_PREFILL=0 streams them on card 0 instead.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_EP_PREFILL_PUSH",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/prefill/prefill.cpp",
+     "line": 2393,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:653"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1, with STRATA_EP_PREFILL_REDUCE=1), off by default: peer writes reduced prompt MoE rows directly into primary IPC memory with system-scope release fences (engine/sycl/src/prefill/prefill.cpp, #3273).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_EP_PREFILL_REDUCE",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/prefill/prefill.cpp",
+     "line": 2391,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:653"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: sum peer-owned routed prompt experts to one FP32 row per token on the peer card under --expert-parallel-device; changes FP32 addition order (engine/sycl/src/prefill/prefill.cpp, #3273).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_EP_SELF",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/verify.cpp",
+     "line": 1674,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/core/verify.cpp",
+     "line": 1855,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/core/verify.cpp",
+     "line": 2232,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:654"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "research",
+   "owner": "sycl",
+   "note": "Diagnostic check (=1, with STRATA_EP_MIRROR=1): run --expert-parallel-device verify windows using card 0's own rows only (engine/sycl/src/core/verify.cpp, #3273).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_EP_SPIN_MAX",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/verify.cpp",
+     "line": 2217,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:654"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "research",
+   "owner": "sycl",
+   "note": "Override the bounded device-spin read limit for --expert-parallel-device inter-card flag waits (default 2000000; engine/sycl/src/core/verify.cpp, #3273).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -10625,11 +11034,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -10832,7 +11241,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 3938,
+     "line": 4290,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -10892,7 +11301,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 7791,
+     "line": 8565,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -10958,7 +11367,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 7792,
+     "line": 8566,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11014,13 +11423,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 7612,
+     "line": 8386,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 7757,
+     "line": 8531,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11182,7 +11591,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4775,
+     "line": 4878,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11409,7 +11818,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5436,
+     "line": 5596,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11444,7 +11853,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5328,
+     "line": 5488,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11486,7 +11895,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11818,
+     "line": 12192,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11500,7 +11909,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/INTEL_INT8_EXPERTS.md:85"
+    "docs/INTEL_INT8_EXPERTS.md:97"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -11561,7 +11970,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11827,
+     "line": 12201,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -11880,7 +12289,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:292",
+    "docs/BATCHING.md:294",
     "docs/DETAILS.md:1288",
     "docs/DETAILS.md:1767",
     "docs/OLDER_GPUS.md:227"
@@ -12075,11 +12484,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "94068823c9",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "94068823c9",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -12107,13 +12516,13 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 1215,
+     "line": 1239,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1702,
+     "line": 1795,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -12265,11 +12674,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -12308,8 +12717,8 @@
    "first_commit": "9107b35d64",
    "first_date": "2026-12-07",
    "since": "v0.2.29",
-   "last_commit": "9107b35d64",
-   "last_date": "2026-12-07",
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "default",
    "owner": "core",
    "note": "On sm_120 desktop (W64): 1-warp BV=8 (512-CTA, 0-barrier, PDL) GDN verify recurrence for T >= value (default 2; 0 disables).",
@@ -12464,8 +12873,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "7928ec5d87",
-   "last_date": "2026-12-06",
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "default",
    "owner": "core",
    "note": "DEFAULT OFF on gfx1100 (the engine default is on only when every visible card is gfx12). LOSSY-SMALL / E1: FP16 chunk numerics, text not yet compared (nq3d). Qwen4 +2.6% 64K alone, +9.1% on the stack; IQ2_XS +5.0% 64K. | the engine's own default on Linux when every visible card is gfx12 (arch_defaults.cpp gdn_chunked_default_env, applied in generate.cpp; owner yes 2026-11-07; R9700 +3.5% at 4K, KL mean 0.0025): =1 takes every chunk from 64 tokens; STRATA_GDN_CHUNKED=0 turns it off",
@@ -12559,7 +12968,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/verify_kernels.dp.cpp",
-     "line": 2338,
+     "line": 2344,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -12761,8 +13170,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "research",
    "owner": "prefill",
    "note": "[auto] not documented for users; code default not readable from the call",
@@ -13258,7 +13667,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/verify_kernels.dp.cpp",
-     "line": 2238,
+     "line": 2244,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -13515,7 +13924,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/gdn_parity.cpp",
-     "line": 924,
+     "line": 925,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -13571,8 +13980,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "research",
    "owner": "prefill",
    "note": "[auto] not documented for users; code default not readable from the call",
@@ -13949,8 +14358,8 @@
    "first_commit": "34b82b5409",
    "first_date": "2026-11-21",
    "since": "v0.2.19",
-   "last_commit": "5ea521afe4",
-   "last_date": "2026-11-22",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "rollback",
    "owner": "core",
    "note": "default on in engine/include/strata/core/gfx11_extra.hpp:29 and engine/src/kernels/cuda/dflash2.cu:558; =0 disables bundled gfx11 tuning defaults",
@@ -14371,7 +14780,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3166,
+     "line": 3328,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -14493,7 +14902,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 7769,
+     "line": 8543,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -14533,7 +14942,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1536,
+     "line": 1623,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -14638,13 +15047,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 849,
+     "line": 851,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 849,
+     "line": 851,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -14691,11 +15100,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -14717,7 +15126,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 1955,
+     "line": 1957,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -14768,10 +15177,10 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:803",
-    "README.md:844",
-    "README.md:853",
-    "README.md:1033"
+    "README.md:804",
+    "README.md:845",
+    "README.md:854",
+    "README.md:1034"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -14815,8 +15224,8 @@
    "first_commit": "ba384c8478",
    "first_date": "2026-12-04",
    "since": "v0.2.28",
-   "last_commit": "9f7f0a994a",
-   "last_date": "2026-12-04",
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "rollback",
    "owner": "kernels/cuda",
    "note": "Hyper-connection down kernel (gr_down_q8_fast_kernel), rows per warp. 1 gives four times the blocks of 4 at T=1 on a 170-SM card; per-row arithmetic is the same, so logits and greedy ids are bit-identical (UD-Q4_K_XL and UD-Q6_K_XL, 4 dumps each). RTX 5090 decode: Q4_K_XL 281 to 289, Q6_K_XL 256 to 262, Q8_K_XL 207 to 231 tok/s. STRATA_GR_DOWN_RPW=4 restores the old launch shape.",
@@ -14831,13 +15240,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 835,
+     "line": 837,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 835,
+     "line": 837,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -14942,7 +15351,8 @@
   {
    "name": "STRATA_GR_FUSED",
    "backends": [
-    "cuda-hip"
+    "cuda-hip",
+    "sycl"
    ],
    "reads": [
     {
@@ -14956,6 +15366,12 @@
      "line": 5222,
      "backend": "cuda-hip",
      "fn": "set_rdna23_env"
+    },
+    {
+     "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
+     "line": 3526,
+     "backend": "sycl",
+     "fn": "getenv"
     }
    ],
    "parse": "flag",
@@ -14967,6 +15383,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
+    "docs/INTEL.md:630",
     "docs/bench-results/2026-12-05-community-rx-9070-xt-linux-hip/README.md:82"
    ],
    "first_commit": "d31256b79d",
@@ -14988,7 +15405,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 814,
+     "line": 816,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15021,7 +15438,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 828,
+     "line": 830,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15107,13 +15524,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 575,
+     "line": 577,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 575,
+     "line": 577,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15536,7 +15953,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 421,
+     "line": 436,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15630,7 +16047,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 1205,
+     "line": 1207,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15677,11 +16094,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -15696,7 +16113,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 1213,
+     "line": 1215,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15807,7 +16224,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 3205,
+     "line": 3873,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -15936,19 +16353,25 @@
    ],
    "reads": [
     {
+     "file": "engine/sycl/src/kernels/native_grouped_parity.cpp",
+     "line": 765,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4487,
+     "line": 4839,
      "backend": "sycl",
      "fn": "lanes_env"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4528,
+     "line": 4880,
      "backend": "sycl",
      "fn": "getenv"
     }
    ],
-   "parse": "int",
+   "parse": "flag",
    "default_state": null,
    "code_default": null,
    "engine_sets": [],
@@ -16109,7 +16532,7 @@
    "first_commit": "dd24f2987c",
    "first_date": "2026-12-05",
    "since": "v0.2.29",
-   "last_commit": "5c13473291",
+   "last_commit": "cba7382735",
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "gpu-strixhalo-q4",
@@ -17476,7 +17899,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:147"
+    "docs/BATCHING.md:149"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -17537,7 +17960,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 399,
+     "line": 414,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -17584,7 +18007,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 3844,
+     "line": 4512,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -17704,7 +18127,7 @@
     },
     {
      "file": "engine/sycl/src/core/native_dense.cpp",
-     "line": 37,
+     "line": 39,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -17731,6 +18154,7 @@
    "doc_mentions": [
     "docs/AMD_HIP.md:325",
     "docs/AMD_HIP.md:818",
+    "docs/INTEL.md:629",
     "docs/LOOPED_ADAPTER.md:66",
     "docs/MAC.md:145",
     "docs/MAC.md:296",
@@ -17886,20 +18310,13 @@
   {
    "name": "STRATA_HC_Q8_INJECT",
    "backends": [
-    "cuda-hip",
-    "sycl"
+    "cuda-hip"
    ],
    "reads": [
     {
      "file": "engine/src/core/native_dense.cpp",
      "line": 108,
      "backend": "cuda-hip",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/native_dense.cpp",
-     "line": 403,
-     "backend": "sycl",
      "fn": "getenv"
     }
    ],
@@ -18060,13 +18477,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2126,
+     "line": 2128,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 3834,
+     "line": 4502,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -18142,7 +18559,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 381,
+     "line": 396,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -18236,7 +18653,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3487,
+     "line": 3637,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -18572,13 +18989,13 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 1222,
+     "line": 1246,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 276,
+     "line": 299,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -18631,11 +19048,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -18730,7 +19147,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:818"
+    "README.md:819"
    ],
    "first_commit": "b15a358dbb",
    "first_date": "2026-12-08",
@@ -18911,7 +19328,7 @@
     "docs/bench-results/2026-10-10-community-rx-9070/README.md:62",
     "docs/bench-results/2026-11-22-community-rx-9070-xt/README.md:43",
     "README.md:340",
-    "README.md:839",
+    "README.md:840",
     "AGENTS.md:333"
    ],
    "first_commit": "4058aa782b",
@@ -19012,7 +19429,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 255,
+     "line": 258,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -19814,7 +20231,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 7895,
+     "line": 8669,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -19977,13 +20394,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn.dp.cpp",
-     "line": 1924,
+     "line": 1925,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 300,
+     "line": 315,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -20002,11 +20419,11 @@
     },
     {
      "file": "engine/sycl/src/kernels/qsa_prompt_attn_parity.cpp",
-     "line": 468
+     "line": 556
     },
     {
      "file": "engine/sycl/src/kernels/qsa_prompt_attn_parity.cpp",
-     "line": 470
+     "line": 558
     }
    ],
    "engine_defaults": [
@@ -20204,7 +20621,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2282,
+     "line": 2318,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -24379,6 +24796,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_HY4_PEER_XMX",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/hy4flash/sycl/sy_peer.h",
+     "line": 38,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:655"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: async dual-GPU grouped-XMX peer prefill and deduplicated SG16 XMX peer decode on strata-hy4 (engine/src/hy4flash/sycl/sy_peer.h, #6923).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_HY4_RAM_GB",
    "backends": [
     "cuda-hip"
@@ -24560,7 +25012,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/esimd_moe.dp.cpp",
-     "line": 995,
+     "line": 1125,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -24669,7 +25121,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/esimd_moe.dp.cpp",
-     "line": 1087,
+     "line": 1217,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -24704,7 +25156,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/esimd_moe.dp.cpp",
-     "line": 1009,
+     "line": 1139,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -24739,7 +25191,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/esimd_moe.dp.cpp",
-     "line": 999,
+     "line": 1129,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -24988,7 +25440,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/esimd_moe.dp.cpp",
-     "line": 1005,
+     "line": 1135,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -25037,7 +25489,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:814"
+    "README.md:815"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -25065,7 +25517,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3783,
+     "line": 3945,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -25220,7 +25672,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3675,
+     "line": 3837,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -26137,7 +26589,7 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 14847,
+     "line": 14862,
      "value": "31"
     }
    ],
@@ -26218,7 +26670,7 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 14847,
+     "line": 14862,
      "value": "16"
     }
    ],
@@ -27340,7 +27792,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/INTEL_ARC.md:226"
+    "docs/INTEL_ARC.md:225"
    ],
    "first_commit": "32da8cf667",
    "first_date": "2026-11-26",
@@ -28496,7 +28948,7 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 14846,
+     "line": 14861,
      "value": "1"
     }
    ],
@@ -28748,7 +29200,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/INTEL_ARC.md:227"
+    "docs/INTEL_ARC.md:226"
    ],
    "first_commit": "066537ef07",
    "first_date": "2026-11-27",
@@ -35554,7 +36006,7 @@
     "docs/INKLING_TURBO.md:18",
     "docs/INKLING_TURBO.md:29",
     "docs/INKLING_TURBO.md:50",
-    "docs/INTEL_ARC.md:227"
+    "docs/INTEL_ARC.md:226"
    ],
    "first_commit": "fa48f00d34",
    "first_date": "2026-11-26",
@@ -36867,7 +37319,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:294",
+    "docs/BATCHING.md:296",
     "docs/DETAILS.md:317",
     "docs/DETAILS.md:324",
     "docs/DETAILS.md:325",
@@ -37113,7 +37565,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 6512,
+     "line": 7286,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -37275,6 +37727,76 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_IQ_DECODE_FAST",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
+     "line": 6558,
+     "backend": "sycl",
+     "fn": "env_on"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:625"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: bitwise-equal packed lookup/sign IQ table decode in grouped expert decode (engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp, #2802).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_IQ_DECODE_FAST_FMTS",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
+     "line": 6563,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:625"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in comma-separated GGUF format filter for STRATA_IQ_DECODE_FAST=1 (engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp, #2802).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_IQ_GATHER",
    "backends": [
     "cpu"
@@ -37359,8 +37881,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:648",
-    "docs/BATCHING.md:779",
+    "docs/BATCHING.md:650",
+    "docs/BATCHING.md:781",
     "docs/DETAILS.md:398",
     "docs/DETAILS.md:675",
     "docs/DETAILS.md:1303",
@@ -37463,7 +37985,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 3958,
+     "line": 4310,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -37508,7 +38030,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 3965,
+     "line": 4317,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -37897,13 +38419,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4527,
+     "line": 4879,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4527,
+     "line": 4879,
      "backend": "sycl",
      "fn": "lanes_env"
     }
@@ -37943,7 +38465,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5935,
+     "line": 6695,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -38604,7 +39126,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4326,
+     "line": 4410,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -38646,7 +39168,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 6858,
+     "line": 7196,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -38719,7 +39241,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4338,
+     "line": 4422,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -38759,7 +39281,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 6856,
+     "line": 7194,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -38818,7 +39340,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3625,
+     "line": 3778,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -38943,7 +39465,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2733,
+     "line": 2919,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -39069,13 +39591,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2584,
+     "line": 2647,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8249,
+     "line": 8608,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -39119,7 +39641,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 914,
+     "line": 991,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -40574,7 +41096,7 @@
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 39,
+     "line": 45,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -40585,11 +41107,11 @@
    "engine_sets": [
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 40
+     "line": 46
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 47
+     "line": 60
     }
    ],
    "engine_defaults": [],
@@ -42038,7 +42560,7 @@
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 35,
+     "line": 41,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42049,11 +42571,11 @@
    "engine_sets": [
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 36
+     "line": 42
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 45
+     "line": 58
     }
    ],
    "engine_defaults": [],
@@ -42092,7 +42614,7 @@
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 37,
+     "line": 43,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42103,11 +42625,11 @@
    "engine_sets": [
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 38
+     "line": 44
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 46
+     "line": 59
     }
    ],
    "engine_defaults": [],
@@ -42298,7 +42820,7 @@
     "docs/bench-results/2026-12-06-community-rx-6900-xt-qwen4-35b-a3b-q6k-384k/README.md:137",
     "docs/bench-results/2026-12-06-community-rx-6900-xt-qwen4-35b-a3b-q6k-384k/README.md:143",
     "docs/bench-results/2026-12-06-community-rx-6900-xt-qwen4-35b-a3b-q6k-384k/README.md:150",
-    "README.md:881"
+    "README.md:882"
    ],
    "first_commit": "534802c8dc",
    "first_date": "2026-11-22",
@@ -42394,7 +42916,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 165,
+     "line": 188,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42493,7 +43015,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5512,
+     "line": 5742,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42510,7 +43032,7 @@
     "docs/INTEL.md:224",
     "docs/INTEL.md:435",
     "docs/INTEL.md:456",
-    "docs/INTEL_ARC.md:192"
+    "docs/INTEL_ARC.md:191"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -42538,7 +43060,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 131,
+     "line": 143,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42629,7 +43151,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 132,
+     "line": 144,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42669,7 +43191,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 133,
+     "line": 145,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42788,7 +43310,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2965,
+     "line": 3201,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42851,13 +43373,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11343,
+     "line": 11717,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11371,
+     "line": 11745,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42909,7 +43431,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11375,
+     "line": 11749,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42949,7 +43471,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 3144,
+     "line": 3380,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -42996,7 +43518,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5851,
+     "line": 6146,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -43075,7 +43597,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5865,
+     "line": 6160,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -43160,13 +43682,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11785,
+     "line": 12159,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 14146,
+     "line": 14536,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -44789,7 +45311,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8226,
+     "line": 8585,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -46030,7 +46552,7 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 14553,
+     "line": 14568,
      "value": "\"1\" if stream else \"0\""
     }
    ],
@@ -46349,6 +46871,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MIRROR_DROP_CACHE",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/gguf_expert_source.cpp",
+     "line": 184,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:634"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=before), unset by default: drop GGUF page cache via posix_fadvise(POSIX_FADV_DONTNEED) before host-mirror allocation on Linux (engine/sycl/src/core/gguf_expert_source.cpp, #3761).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_MIRROR_MIB",
    "backends": [
     "sycl"
@@ -46356,13 +46913,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5269,
+     "line": 5382,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5527,
+     "line": 5757,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -46381,7 +46938,7 @@
     "docs/INTEL.md:456",
     "docs/INTEL_ARC.md:64",
     "docs/INTEL_ARC.md:147",
-    "docs/INTEL_ARC.md:192",
+    "docs/INTEL_ARC.md:191",
     "docs/bench-results/2026-10-04-community-2x-arc-pro-b60/README.md:52",
     "docs/bench-results/2026-10-05-community-arc-b65/BUILD.md:91",
     "docs/bench-results/2026-10-07-community-arc-b65-v01402/BUILD.md:89"
@@ -46394,6 +46951,41 @@
    "status": "opt-in",
    "owner": "sycl/program",
    "note": "[auto] documented for users (docs/INTEL.md:134), 3 more",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_MIRROR_STATS",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 5838,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:635"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "research",
+   "owner": "sycl",
+   "note": "Diagnostic counter (=1 summary, =2 per-layer): count verify-window routed entries served from VRAM, pinned host mirror, or neither (engine/sycl/src/program/generate.cpp, #7574).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -46869,7 +47461,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:801"
+    "README.md:802"
    ],
    "first_commit": "ceac143960",
    "first_date": "2026-12-08",
@@ -46962,7 +47554,7 @@
     "docs/A770_SPEED_SPEC.md:512",
     "docs/RADEON_780M.md:86",
     "docs/STRIX_HALO.md:115",
-    "README.md:801"
+    "README.md:802"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -47358,6 +47950,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MMVQ_KREG",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
+     "line": 2122,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:624"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: register-cached activation tiles in dense native_mmvq projections (engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp, #2804).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_MMVQ_LARGE_GRF",
    "backends": [
     "sycl"
@@ -47445,13 +48072,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2289,
+     "line": 2596,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2289,
+     "line": 2596,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -47560,13 +48187,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2435,
+     "line": 2742,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2435,
+     "line": 2742,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -47613,13 +48240,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2277,
+     "line": 2584,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2277,
+     "line": 2584,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -47652,13 +48279,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2248,
+     "line": 2555,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2248,
+     "line": 2555,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -47750,13 +48377,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2219,
+     "line": 2526,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2221,
+     "line": 2528,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -47789,13 +48416,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 4029,
+     "line": 4341,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 4029,
+     "line": 4341,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -47828,13 +48455,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 4028,
+     "line": 4340,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 4028,
+     "line": 4340,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48003,8 +48630,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:815",
-    "README.md:1033"
+    "README.md:816",
+    "README.md:1034"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -48032,7 +48659,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1884,
+     "line": 1976,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48072,7 +48699,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1925,
+     "line": 2017,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48112,7 +48739,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1889,
+     "line": 1981,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48152,7 +48779,7 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 97,
+     "line": 98,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48199,11 +48826,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "e426cf14b1",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "e426cf14b1",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -48237,7 +48864,7 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 740,
+     "line": 760,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48350,11 +48977,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -48516,7 +49143,7 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 1600,
+     "line": 1617,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48556,7 +49183,7 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 677,
+     "line": 696,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48639,8 +49266,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "e426cf14b1",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -48750,7 +49377,7 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 1232,
+     "line": 210,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48872,7 +49499,7 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 746,
+     "line": 766,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -48912,7 +49539,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/verify_kernels.dp.cpp",
-     "line": 1880,
+     "line": 1886,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -49130,7 +49757,7 @@
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 261,
+     "line": 282,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -49231,13 +49858,13 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 1081,
+     "line": 1105,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 244,
+     "line": 267,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -49375,7 +50002,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2954,
+     "line": 3022,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -49659,31 +50286,31 @@
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 93,
+     "line": 114,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 110,
+     "line": 131,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 209,
+     "line": 230,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 264,
+     "line": 285,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 271,
+     "line": 292,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -49731,7 +50358,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2321,
+     "line": 2628,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -49810,13 +50437,13 @@
     },
     {
      "file": "engine/sycl/src/core/mtp.cpp",
-     "line": 1307,
+     "line": 1324,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 243,
+     "line": 266,
      "backend": "sycl",
      "fn": "env_on"
     },
@@ -50089,7 +50716,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 3939,
+     "line": 4291,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -50732,7 +51359,7 @@
    "launch_reads": [
     {
      "file": "terminal/setup.py",
-     "line": 9805
+     "line": 9813
     }
    ],
    "doc_mentions": [
@@ -50913,7 +51540,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 3933,
+     "line": 4285,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -51048,7 +51675,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 288,
+     "line": 311,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -51090,7 +51717,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4885,
+     "line": 4993,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -51104,7 +51731,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/DETAILS.md:1298"
+    "docs/DETAILS.md:1298",
+    "docs/INTEL.md:640"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -51352,8 +51980,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "0f1738e611",
-   "last_date": "2026-11-22",
+   "last_commit": "7899a6f6ff",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "core",
    "note": "[reviewed] Documented conversation-cache park option for slow host links; off unless set. [docs/DETAILS.md:1598]",
@@ -51751,7 +52379,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn.dp.cpp",
-     "line": 1951,
+     "line": 1952,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -52064,7 +52692,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2900,
+     "line": 2963,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -52537,7 +53165,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3844,
+     "line": 3928,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -52585,7 +53213,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3846,
+     "line": 3930,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -52691,7 +53319,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11653,
+     "line": 12027,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -52788,6 +53416,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PF_BATCH_COPY",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/prefill/prefill.cpp",
+     "line": 525,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:631"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: coalesce adjacent prefill ring expert uploads into batched host-to-device DMA copies (engine/sycl/src/prefill/prefill.cpp, #7235).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PF_BK64",
    "backends": [
     "cuda-hip"
@@ -52875,11 +53538,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "49a7196ad8",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "49a7196ad8",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -52934,7 +53597,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 156,
+     "line": 171,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -52969,7 +53632,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5206,
+     "line": 5429,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -53049,8 +53712,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "066ec78cec",
-   "last_date": "2026-12-06",
+   "last_commit": "61e7d02590",
+   "last_date": "2026-12-07",
    "status": "default",
    "owner": "prefill",
    "note": "[auto] on by default for some GPU architectures only (gfx1151 (Windows) src/core/arch_defaults.cpp:185=1); opt-in elsewhere; the variable overrides it",
@@ -54265,7 +54928,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 412,
+     "line": 427,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -54397,7 +55060,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 189,
+     "line": 204,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -54443,7 +55106,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 391,
+     "line": 406,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -54520,7 +55183,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 338,
+     "line": 353,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55065,7 +55728,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 412,
+     "line": 427,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55128,7 +55791,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2330,
+     "line": 2516,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55300,7 +55963,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2297,
+     "line": 2483,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55340,7 +56003,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2349,
+     "line": 2535,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55380,7 +56043,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2345,
+     "line": 2531,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55768,7 +56431,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3360,
+     "line": 3510,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -55829,7 +56492,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn.dp.cpp",
-     "line": 1952,
+     "line": 1953,
      "backend": "sycl",
      "fn": "getenv"
     },
@@ -55841,7 +56504,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 377,
+     "line": 392,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -56047,7 +56710,7 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "16452b9434",
+   "last_commit": "49a7196ad8",
    "last_date": "2026-12-07",
    "status": "rollback",
    "owner": "prefill",
@@ -56077,11 +56740,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "49a7196ad8",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "49a7196ad8",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -56175,7 +56838,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/xmx_moe.dp.cpp",
-     "line": 153,
+     "line": 157,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -56213,7 +56876,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/xmx_moe.dp.cpp",
-     "line": 178,
+     "line": 183,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -56246,7 +56909,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5076,
+     "line": 5299,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -56513,8 +57176,8 @@
    "launch_reads": [],
    "doc_mentions": [
     "docs/AMD_HIP.md:306",
-    "docs/BATCHING.md:271",
-    "docs/BATCHING.md:306",
+    "docs/BATCHING.md:273",
+    "docs/BATCHING.md:308",
     "docs/QWEN4_35B.md:223",
     "docs/QWEN4_35B.md:240",
     "docs/QWEN4_35B.md:252",
@@ -56586,7 +57249,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:273"
+    "docs/BATCHING.md:275"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -56654,7 +57317,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:371"
+    "docs/BATCHING.md:373"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -56689,7 +57352,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:372"
+    "docs/BATCHING.md:374"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -56802,10 +57465,10 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:516",
-    "docs/BATCHING.md:519",
-    "docs/BATCHING.md:539",
-    "docs/BATCHING.md:671",
+    "docs/BATCHING.md:518",
+    "docs/BATCHING.md:521",
+    "docs/BATCHING.md:541",
+    "docs/BATCHING.md:673",
     "docs/release-notes-0.2.7.md:41"
    ],
    "first_commit": "4058aa782b",
@@ -56841,8 +57504,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:368",
-    "docs/BATCHING.md:775"
+    "docs/BATCHING.md:370",
+    "docs/BATCHING.md:777"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -56903,7 +57566,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12192,
+     "line": 12566,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -56943,7 +57606,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3642,
+     "line": 3722,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -57018,7 +57681,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 359,
+     "line": 362,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -57060,7 +57723,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11983,
+     "line": 12357,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57093,19 +57756,19 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 4501,
+     "line": 4752,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12502,
+     "line": 12876,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12884,
+     "line": 13258,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -57145,7 +57808,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11223,
+     "line": 11597,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57251,7 +57914,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11880,
+     "line": 12254,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57291,7 +57954,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12141,
+     "line": 12515,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57364,7 +58027,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12188,
+     "line": 12562,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57404,7 +58067,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8068,
+     "line": 8427,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57477,7 +58140,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11226,
+     "line": 11600,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57517,7 +58180,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11219,
+     "line": 11593,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57557,7 +58220,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11967,
+     "line": 12341,
      "backend": "sycl",
      "fn": "pipe_dbg_env"
     }
@@ -57616,9 +58279,9 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:443",
-    "docs/BATCHING.md:452",
-    "docs/BATCHING.md:678",
+    "docs/BATCHING.md:445",
+    "docs/BATCHING.md:454",
+    "docs/BATCHING.md:680",
     "docs/release-notes-0.2.7.md:53"
    ],
    "first_commit": "4058aa782b",
@@ -57654,7 +58317,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:144"
+    "docs/BATCHING.md:146"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -57675,7 +58338,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 204,
+     "line": 227,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -57715,7 +58378,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3433,
+     "line": 3501,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -57818,19 +58481,19 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1146,
+     "line": 1178,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1155,
+     "line": 1187,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2799,
+     "line": 2985,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -58101,7 +58764,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3422,
+     "line": 3490,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -58216,7 +58879,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2289,
+     "line": 2325,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -58568,7 +59231,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2069,
+     "line": 2087,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -58611,7 +59274,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 367,
+     "line": 382,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59095,13 +59758,13 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5612,
+     "line": 5851,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5887,
+     "line": 6125,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59147,13 +59810,13 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5627,
+     "line": 5866,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5887,
+     "line": 6125,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59205,7 +59868,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 6713,
+     "line": 7051,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59243,13 +59906,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2815,
+     "line": 3001,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5886,
+     "line": 6124,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59310,7 +59973,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 4737,
+     "line": 4956,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59358,7 +60021,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2087,
+     "line": 2179,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59372,7 +60035,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:291",
+    "docs/BATCHING.md:293",
     "docs/GYRO.md:367",
     "docs/MULTI_GPU.md:148",
     "docs/MULTI_GPU.md:293",
@@ -59438,7 +60101,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2099,
+     "line": 2191,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59517,7 +60180,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3269,
+     "line": 3425,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59629,7 +60292,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 6734,
+     "line": 7072,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59885,13 +60548,13 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 337,
+     "line": 352,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1280,
+     "line": 1353,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -59913,6 +60576,7 @@
     "docs/INTEL_INT8_EXPERTS.md:16",
     "docs/INTEL_INT8_EXPERTS.md:18",
     "docs/INTEL_INT8_EXPERTS.md:28",
+    "docs/INTEL_INT8_EXPERTS.md:37",
     "docs/OLDER_GPUS.md:227",
     "docs/ORCA_Q4_K_S.md:11",
     "docs/release-notes-0.2.0.md:59",
@@ -60171,7 +60835,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 295,
+     "line": 310,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60318,7 +60982,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 322,
+     "line": 337,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60360,7 +61024,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 219,
+     "line": 234,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60400,7 +61064,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2591,
+     "line": 2777,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60479,13 +61143,13 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2584,
+     "line": 2770,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2644,
+     "line": 2830,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60642,31 +61306,31 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2931,
+     "line": 2933,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5443,
+     "line": 5795,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3768,
+     "line": 4077,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 2511,
+     "line": 2640,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/verify_kernels.dp.cpp",
-     "line": 2187,
+     "line": 2193,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60699,7 +61363,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4973,
+     "line": 5325,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60732,7 +61396,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2794,
+     "line": 2796,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60765,7 +61429,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2719,
+     "line": 2721,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60798,7 +61462,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2711,
+     "line": 2713,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60831,7 +61495,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2376,
+     "line": 2378,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60864,7 +61528,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2395,
+     "line": 2397,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60897,7 +61561,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2546,
+     "line": 2548,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60930,7 +61594,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 3005,
+     "line": 3007,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60963,7 +61627,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 2528,
+     "line": 2530,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -60996,7 +61660,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5068,
+     "line": 5420,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61029,7 +61693,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5165,
+     "line": 5517,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61062,19 +61726,19 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5342,
+     "line": 5694,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/weight_permute.dp.cpp",
-     "line": 401,
+     "line": 402,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/weight_permute.dp.cpp",
-     "line": 424,
+     "line": 425,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61107,13 +61771,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4466,
+     "line": 4818,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4703,
+     "line": 5055,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61146,7 +61810,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5562,
+     "line": 5914,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61179,7 +61843,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5444,
+     "line": 5796,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61212,7 +61876,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5679,
+     "line": 6031,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61245,19 +61909,19 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4875,
+     "line": 5227,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/weight_permute.dp.cpp",
-     "line": 400,
+     "line": 401,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/weight_permute.dp.cpp",
-     "line": 423,
+     "line": 424,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61290,7 +61954,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5732,
+     "line": 6084,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61323,7 +61987,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3802,
+     "line": 4112,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61356,7 +62020,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12197,
+     "line": 12571,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61389,7 +62053,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12328,
+     "line": 12702,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61422,7 +62086,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 12615,
+     "line": 12989,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61455,19 +62119,19 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4719,
+     "line": 5071,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4635,
+     "line": 4738,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8112,
+     "line": 8471,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61500,7 +62164,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 9421,
+     "line": 9780,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61615,7 +62279,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3883,
+     "line": 1484,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61661,7 +62325,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn.dp.cpp",
-     "line": 2033,
+     "line": 2037,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61720,6 +62384,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PROMPT_ATTN_UNION",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn_union.dp.cpp",
+     "line": 436,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:622"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: 8-query selection-union XMX prompt attention on Battlemage (engine/sycl/src/kernels/cuda/qsa_prompt_attn_union.dp.cpp, #2808).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PROMPT_ATTN_V1",
    "backends": [
     "cuda-hip",
@@ -61734,7 +62433,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn.dp.cpp",
-     "line": 2050,
+     "line": 2054,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -61772,6 +62471,18 @@
      "fn": "getenv"
     },
     {
+     "file": "engine/sycl/src/kernels/kv_hybrid_parity.cpp",
+     "line": 91,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/qsa_prompt_attn_parity.cpp",
+     "line": 540,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn_xmx.dp.cpp",
      "line": 372,
      "backend": "sycl",
@@ -61792,11 +62503,19 @@
     },
     {
      "file": "engine/sycl/src/kernels/kv_hybrid_parity.cpp",
-     "line": 90
+     "line": 91
+    },
+    {
+     "file": "engine/sycl/src/kernels/kv_hybrid_parity.cpp",
+     "line": 93
     },
     {
      "file": "engine/sycl/src/kernels/qsa_prompt_attn_parity.cpp",
-     "line": 456
+     "line": 540
+    },
+    {
+     "file": "engine/sycl/src/kernels/qsa_prompt_attn_parity.cpp",
+     "line": 542
     }
    ],
    "engine_defaults": [],
@@ -62029,11 +62748,11 @@
    "launch_reads": [],
    "doc_mentions": [
     "README.md:578",
-    "README.md:810",
-    "README.md:844",
-    "README.md:846",
-    "README.md:853",
-    "README.md:858"
+    "README.md:811",
+    "README.md:845",
+    "README.md:847",
+    "README.md:854",
+    "README.md:859"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -62167,8 +62886,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:844",
-    "README.md:846"
+    "README.md:845",
+    "README.md:847"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -62217,13 +62936,20 @@
   {
    "name": "STRATA_PW_WITH_BATCH",
    "backends": [
-    "cuda-hip"
+    "cuda-hip",
+    "sycl"
    ],
    "reads": [
     {
      "file": "engine/src/program/generate.cpp",
      "line": 7228,
      "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 3717,
+     "backend": "sycl",
      "fn": "getenv"
     }
    ],
@@ -62236,7 +62962,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/DETAILS.md:1301"
+    "docs/DETAILS.md:1301",
+    "docs/INTEL.md:655"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -62351,7 +63078,7 @@
     "README.md:267",
     "README.md:649",
     "README.md:651",
-    "README.md:821"
+    "README.md:822"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -62562,7 +63289,7 @@
     "README.md:267",
     "README.md:649",
     "README.md:651",
-    "README.md:821"
+    "README.md:822"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -62600,7 +63327,7 @@
     "README.md:139",
     "README.md:267",
     "README.md:509",
-    "README.md:821"
+    "README.md:822"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -62638,7 +63365,7 @@
     "README.md:267",
     "README.md:649",
     "README.md:651",
-    "README.md:821"
+    "README.md:822"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -63241,7 +63968,7 @@
     "README.md:646",
     "README.md:647",
     "README.md:648",
-    "README.md:820"
+    "README.md:821"
    ],
    "first_commit": "2c130976e9",
    "first_date": "2026-12-08",
@@ -63353,7 +64080,7 @@
    "doc_mentions": [
     "README.md:647",
     "README.md:648",
-    "README.md:819"
+    "README.md:820"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -63536,6 +64263,39 @@
    "status": "research",
    "owner": "q4lite",
    "note": "strata-q4-lite: force the tokens per tile of the dense tensor-core GEMM (16 / 32 / 64); default by blocks available (measurement switch).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_Q4_DF2_VOCAB",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_dflash2_sy.cu",
+     "line": 354,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Explicit path to the 64K draft_vocab.bin frequency screen for SYCL strata-q4-lite DFlash2 when no --mtp-draft-vocab or sibling file is present.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -63876,6 +64636,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_Q4_FORCE_CTX",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_main.cpp",
+     "line": 575,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Keep the requested --max-ctx in SYCL strata-q4-lite without automatic VRAM headroom clamping on smaller Intel Arc cards.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_Q4_FUSED",
    "backends": [
     "cuda-hip",
@@ -63896,7 +64689,7 @@
     },
     {
      "file": "engine/src/q4lite/sycl/port/q4_engine.cu",
-     "line": 51,
+     "line": 53,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -64051,11 +64844,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "83ba596724",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "83ba596724",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "kernels/cuda",
    "note": "Rows per warp (1, 2, or default 4) for s27_gu_kernel on Qwen3.6/4-35B-A3B geometry (n_embd=2048, n_ff=512, d_type=13); 1 raises wave occupancy on wide-CU RDNA3 GPUs (e.g. 96-CU RX 7900 XTX).",
@@ -64384,13 +65177,19 @@
     },
     {
      "file": "engine/src/q4lite/sycl/port/q4_main.cpp",
-     "line": 403,
+     "line": 611,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_model.cu",
+     "line": 125,
      "backend": "sycl",
      "fn": "getenv"
     }
    ],
    "parse": "flag",
-   "default_state": null,
+   "default_state": "on",
    "code_default": null,
    "engine_sets": [],
    "engine_defaults": [],
@@ -64546,8 +65345,8 @@
    "first_commit": "1a47ed2c80",
    "first_date": "2026-12-04",
    "since": "v0.2.26",
-   "last_commit": "5db791a263",
-   "last_date": "2026-12-07",
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "rollback",
    "owner": "q4lite",
    "note": "In a q4_lite build (Qwen4-35B-A3B, the qwen4exp engine) the qwen4-opt speed-ups of alesha-pro/Strata (fused 256x8 router, lfuse and the one-token self-commit, 2048-wide BF16 reads, Q4_K as the i8 expert down type) are compiled in. CUDA: on by default, 0 turns them off at run time. HIP: they run only with STRATA_RDNA23=1 on the RX 7900 XT / RX 6700 XT, and 0 turns them off there; this switch alone turns nothing on (review M2). Not compiled into any other build.",
@@ -64562,7 +65361,7 @@
    "reads": [
     {
      "file": "engine/src/q4lite/sycl/port/q4_model.cu",
-     "line": 361,
+     "line": 124,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -64863,13 +65662,25 @@
    "reads": [
     {
      "file": "engine/src/q4lite/sycl/port/q4_mtp.cu",
-     "line": 491,
+     "line": 517,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/src/q4lite/sycl/port/q4_mtp.cu",
-     "line": 491,
+     "line": 517,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_mtp.cu",
+     "line": 782,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_mtp.cu",
+     "line": 782,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -64897,13 +65708,20 @@
   {
    "name": "STRATA_Q4_PLE_IO",
    "backends": [
-    "cuda-hip"
+    "cuda-hip",
+    "sycl"
    ],
    "reads": [
     {
      "file": "engine/src/q4lite/q4_main.cpp",
      "line": 574,
      "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/q4lite/sycl/port/q4_main.cpp",
+     "line": 622,
+     "backend": "sycl",
      "fn": "getenv"
     }
    ],
@@ -65315,7 +66133,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 2804,
+     "line": 3111,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -65355,7 +66173,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3346,
+     "line": 3653,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -65401,7 +66219,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3185,
+     "line": 3492,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -65452,7 +66270,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3193,
+     "line": 3500,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -65569,11 +66387,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "49a7196ad8",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "49a7196ad8",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -65709,7 +66527,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3148,
+     "line": 3455,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -65785,11 +66603,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "3daaf557b0",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "3daaf557b0",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -65982,7 +66800,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 136,
+     "line": 148,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -66319,7 +67137,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 2014,
+     "line": 2351,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -66366,7 +67184,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3853,
+     "line": 4015,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -66412,13 +67230,13 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3854,
+     "line": 4016,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3855,
+     "line": 4017,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -66542,13 +67360,13 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 1581,
+     "line": 1883,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 1636,
+     "line": 1938,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -66745,6 +67563,53 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_QSA_SCORES_TRANSPOSED",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/qsa_verify_batch_parity.cpp",
+     "line": 343,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/qsa_verify_batch_parity.cpp",
+     "line": 343,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
+     "line": 1856,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:628"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: transposed indexer block-score layout in QSA decode verify windows (engine/sycl/src/kernels/cuda/native_qsa_score.dp.cpp, #2806).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_QSA_SLOTS",
    "backends": [
     "cuda-hip"
@@ -66791,8 +67656,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:146",
-    "docs/BATCHING.md:622"
+    "docs/BATCHING.md:148",
+    "docs/BATCHING.md:624"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -66899,6 +67764,53 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_QSA_TOPK_SCAN",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/qsa_verify_batch_parity.cpp",
+     "line": 342,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/qsa_verify_batch_parity.cpp",
+     "line": 342,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
+     "line": 1866,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:627"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: parallel sub-group scan QSA top-k cell selection in decode verify windows (engine/sycl/src/kernels/cuda/qsa_select.dp.cpp, #2806).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_QSA_WARP",
    "backends": [
     "cuda-hip",
@@ -66931,13 +67843,19 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_prompt_attn.dp.cpp",
-     "line": 2007,
+     "line": 2008,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 1744,
+     "line": 2059,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
+     "line": 2069,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -67266,7 +68184,7 @@
     },
     {
      "file": "terminal/setup.py",
-     "line": 14844,
+     "line": 14859,
      "value": "2"
     }
    ],
@@ -67277,8 +68195,8 @@
     "docs/DETAILS.md:900",
     "docs/DETAILS.md:909",
     "docs/UNSLOTH_Q4.md:39",
-    "README.md:858",
-    "README.md:965"
+    "README.md:859",
+    "README.md:966"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -67332,7 +68250,7 @@
    "first_commit": "556a2d9808",
    "first_date": "2026-12-06",
    "since": "v0.2.29",
-   "last_commit": "f32bbfb93f",
+   "last_commit": "cba7382735",
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "hip",
@@ -68280,7 +69198,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:802"
+    "README.md:803"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -68315,11 +69233,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -68456,7 +69374,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 340,
+     "line": 343,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -68532,7 +69450,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11439,
+     "line": 11813,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -68666,7 +69584,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:830"
+    "README.md:831"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -68712,13 +69630,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2238,
+     "line": 2265,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2249,
+     "line": 2276,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -68735,7 +69653,7 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 9780,
+     "line": 9788,
      "value": "6"
     },
     {
@@ -68804,13 +69722,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2236,
+     "line": 2263,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2247,
+     "line": 2274,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -68911,7 +69829,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 285,
+     "line": 300,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -68951,7 +69869,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 303,
+     "line": 326,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -69197,11 +70115,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -69370,7 +70288,7 @@
     "docs/DETAILS.md:1757",
     "docs/release-notes-0.2.0.md:55",
     "docs/release-notes-0.2.7.md:7",
-    "README.md:770"
+    "README.md:771"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -69936,7 +70854,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 326,
+     "line": 329,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70080,8 +70998,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "research",
    "owner": "kernels/qsa_select_long_parity.cpp",
    "note": "[reviewed] Used with TOPK_MULTI in a parity test. [src/kernels/qsa_select_long_parity.cpp:6]",
@@ -70159,7 +71077,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 1633,
+     "line": 1935,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70387,7 +71305,7 @@
    "first_commit": "63717d0ae1",
    "first_date": "2026-12-07",
    "since": "v0.2.29",
-   "last_commit": "be0c00879d",
+   "last_commit": "49a7196ad8",
    "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "qsa",
@@ -70403,7 +71321,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3708,
+     "line": 3870,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70436,7 +71354,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3709,
+     "line": 3871,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70498,8 +71416,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "534802c8dc",
-   "last_date": "2026-11-22",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "core",
    "note": "[auto] documented for users (docs/OLDER_GPUS.md:183), 1 more",
@@ -70533,8 +71451,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "core",
    "note": "[auto] documented for users (docs/OLDER_GPUS.md:184)",
@@ -70562,7 +71480,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3698,
+     "line": 3860,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70711,7 +71629,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 6000,
+     "line": 6238,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70875,7 +71793,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 1707,
+     "line": 2022,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70931,6 +71849,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SELECT_XMX",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
+     "line": 2065,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:621"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: XMX joint_matrix QSA block-score GEMM in prompt sparse selection (engine/sycl/src/kernels/cuda/qsa_select.dp.cpp, #3941).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_SEL_OVERLAP",
    "backends": [
     "cuda-hip",
@@ -70945,7 +71898,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3753,
+     "line": 3915,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -70992,11 +71945,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "d875a7c332",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "d875a7c332",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -71165,7 +72118,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1566,
+     "line": 1625,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -71249,7 +72202,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 256,
+     "line": 279,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -71566,7 +72519,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:141"
+    "docs/BATCHING.md:143"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -71608,7 +72561,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:140"
+    "docs/BATCHING.md:142"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -71650,8 +72603,8 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:139",
-    "docs/BATCHING.md:622"
+    "docs/BATCHING.md:141",
+    "docs/BATCHING.md:624"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -72280,8 +73233,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "017b6b8651",
-   "last_date": "2026-11-27",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "rollback",
    "owner": "inkling2/cuda",
    "note": "The bitwise Turing (sm_75) kernel series is on by default for compute capability 7.5; =0 turns it off (0.2.22 default). No measured change on our 2080 Ti.",
@@ -72502,7 +73455,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11085,
+     "line": 11452,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -72563,13 +73516,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8696,
+     "line": 9055,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 11058,
+     "line": 11425,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -72911,7 +73864,7 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 12680,
+     "line": 12690,
      "value": "1"
     }
    ],
@@ -73182,11 +74135,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "1da3b69dfb",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -73594,11 +74547,11 @@
    "doc_mentions": [
     "docs/DETAILS.md:877"
    ],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7899a6f6ff",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7899a6f6ff",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "",
    "note": "Conversation cache: stream a snapshot the RAM tier cannot take to the SSD tier instead of dropping it, and keep an SSD entry the RAM cannot take yet; off unless set. [docs/DETAILS.md:870]",
@@ -73667,19 +74620,19 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4020,
+     "line": 4104,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4020,
+     "line": 4104,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4026,
+     "line": 4110,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -73813,7 +74766,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4080,
+     "line": 4164,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -73848,13 +74801,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4084,
+     "line": 4168,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4084,
+     "line": 4168,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74005,13 +74958,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3994,
+     "line": 4078,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3994,
+     "line": 4078,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74066,7 +75019,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:291",
+    "docs/BATCHING.md:293",
     "docs/MULTI_GPU.md:149",
     "docs/MULTI_GPU.md:295",
     "docs/bench-results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/README.md:109",
@@ -74180,7 +75133,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 2427,
+     "line": 2463,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74233,7 +75186,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 7468,
+     "line": 7806,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74273,7 +75226,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3940,
+     "line": 4024,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74313,7 +75266,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 7294,
+     "line": 7632,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74357,7 +75310,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 7698,
+     "line": 8046,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74397,7 +75350,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 7696,
+     "line": 8044,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74470,7 +75423,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 13301,
+     "line": 13683,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74619,7 +75572,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3410,
+     "line": 3478,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74659,7 +75612,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3411,
+     "line": 3479,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74773,19 +75726,19 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 506,
+     "line": 523,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1524,
+     "line": 1611,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1525,
+     "line": 1612,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -74903,7 +75856,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1515,
+     "line": 1602,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75013,7 +75966,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 3140,
+     "line": 3208,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75027,7 +75980,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:116",
+    "docs/BATCHING.md:118",
     "docs/MULTI_GPU.md:170",
     "docs/MULTI_GPU.md:224",
     "docs/MULTI_GPU.md:296",
@@ -75129,7 +76082,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2424,
+     "line": 2657,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75169,7 +76122,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 13046,
+     "line": 13420,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75204,7 +76157,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 183,
+     "line": 206,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75250,13 +76203,13 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5813,
+     "line": 6052,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 13100,
+     "line": 13474,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75504,7 +76457,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 8419,
+     "line": 8778,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75518,11 +76471,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "3daaf557b0",
+   "first_date": "2026-12-07",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "3daaf557b0",
+   "last_date": "2026-12-07",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -75551,7 +76504,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:973"
+    "README.md:974"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -75607,7 +76560,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2795,
+     "line": 3030,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75711,6 +76664,12 @@
      "line": 17,
      "backend": "sycl",
      "fn": "env_tri"
+    },
+    {
+     "file": "engine/sycl/src/prefill/bmg_gate_up.cpp",
+     "line": 249,
+     "backend": "sycl",
+     "fn": "getenv"
     }
    ],
    "parse": "flag",
@@ -75736,6 +76695,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SYCL_DENSE_Q8",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/native_dense.cpp",
+     "line": 140,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "rollback",
+   "owner": "sycl",
+   "note": "On by default (#4741): a BF16/F16 dense projection of a GGUF (GSQ-RCO attn_{k,v}, UD-Q8_K_XL trunk) is served as Q8_0 at load; STRATA_SYCL_DENSE_Q8=0 keeps the file's own BF16/F16 projections.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_SYCL_DEQUANT_GU_BOUNDED",
    "backends": [
     "sycl"
@@ -75743,7 +76735,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 6888,
+     "line": 7662,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -75776,7 +76768,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 6859,
+     "line": 7633,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75809,7 +76801,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 6892,
+     "line": 7666,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -75842,7 +76834,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 6891,
+     "line": 7665,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -75875,7 +76867,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4496,
+     "line": 4848,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75908,7 +76900,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1740,
+     "line": 1833,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -75941,7 +76933,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1745,
+     "line": 1838,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -75974,7 +76966,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1744,
+     "line": 1837,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76007,13 +76999,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1351,
+     "line": 1424,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 4657,
+     "line": 4868,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76035,6 +77027,41 @@
    "status": "research",
    "owner": "sycl",
    "note": "Opt-in (=1), off by default: FP16 expert pair kernel in the prompt path; needs a native layout, no MMQ and XMX mode 0 (sycl/src/prefill/prefill.cpp:4309). Read from the code only; the integration lane measured nothing on it.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SYCL_FREE_MIB",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/expert_cache.cpp",
+     "line": 138,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:644"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "research",
+   "owner": "sycl",
+   "note": "Test/diagnostic override for reported free SYCL device memory in MiB (engine/sycl/src/program/generate.cpp).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -76081,7 +77108,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/verify_kernels.dp.cpp",
-     "line": 2232,
+     "line": 2238,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76114,7 +77141,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2236,
+     "line": 2459,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76222,7 +77249,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 77,
+     "line": 79,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76255,7 +77282,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 1150,
+     "line": 1152,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76288,7 +77315,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/fused_gr.dp.cpp",
-     "line": 570,
+     "line": 572,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76321,7 +77348,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 6793,
+     "line": 7567,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76354,7 +77381,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3830,
+     "line": 4140,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76387,7 +77414,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3822,
+     "line": 4132,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76420,7 +77447,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3826,
+     "line": 4136,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76453,7 +77480,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3843,
+     "line": 4153,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76486,7 +77513,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp",
-     "line": 3849,
+     "line": 4159,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76519,13 +77546,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 78,
+     "line": 83,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 175,
+     "line": 178,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76547,6 +77574,47 @@
    "status": "research",
    "owner": "sycl",
    "note": "Opt-in (=1), off by default: adaptive routing mirror on the SYCL verify path (sycl_mirror_adapt, sycl/src/core/verify.cpp:75). Read from the code only; the integration lane measured nothing on it.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SYCL_NO_GRAPH",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/verify.cpp",
+     "line": 89,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 6312,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:641"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Opt-in (=1), off by default: run SYCL decode verify windows eagerly on the queue without command_graph capture/replay (engine/sycl/src/core/verify.cpp, #5505).",
    "retire_after": "",
    "retired_in": ""
   },
@@ -76600,13 +77668,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5893,
+     "line": 6653,
      "backend": "sycl",
      "fn": "env_on"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 5900,
+     "line": 6660,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -76639,7 +77707,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 1492,
+     "line": 1579,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76672,13 +77740,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 3945,
+     "line": 4297,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/iq_kernels.dp.cpp",
-     "line": 4172,
+     "line": 4524,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -76711,7 +77779,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 965,
+     "line": 969,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76744,13 +77812,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 2571,
+     "line": 2700,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_decode_attn.dp.cpp",
-     "line": 2607,
+     "line": 2736,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76783,7 +77851,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 987,
+     "line": 1014,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76815,8 +77883,8 @@
    ],
    "reads": [
     {
-     "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 3908,
+     "file": "engine/sycl/src/prefill/qsa_prefill_batch.hpp",
+     "line": 14,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -76829,15 +77897,50 @@
    "launch_files": [],
    "launch_sets": [],
    "launch_reads": [],
-   "doc_mentions": [],
+   "doc_mentions": [
+    "docs/INTEL.md:620"
+   ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
    "last_commit": "4058aa782b",
    "last_date": "2026-11-17",
-   "status": "research",
+   "status": "opt-in",
    "owner": "sycl",
-   "note": "Opt-in (=1), off by default, and compiled only in builds that define the macro of the same name: the TLA attention kernel for batch 32 with a 2,051 cap (sycl/src/prefill/prefill.cpp:3638). Read from the code only; the integration lane measured nothing on it.",
+   "note": "Opt-in (=1), off by default: Battlemage FP32 TLA sparse prompt attention for INT8 KV (cap=2051) when built with third_party/sycl-tla (engine/sycl/src/prefill/prefill.cpp, #6366).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SYCL_VMM",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/vmm.cpp",
+     "line": 39,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "on",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "rollback",
+   "owner": "sycl",
+   "note": "Enable or disable (0) the Level Zero virtual-memory reservation and physical-slab mapping allocator on Intel Arc GPUs.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -76980,20 +78083,14 @@
    ],
    "reads": [
     {
-     "file": "engine/src/q4lite/sycl/port/q4_main.cpp",
-     "line": 358,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/src/q4lite/sycl/port/q4_main.cpp",
-     "line": 358,
+     "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
+     "line": 26,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 26,
+     "line": 48,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -77100,7 +78197,7 @@
    "reads": [
     {
      "file": "engine/src/q4lite/sycl/port/sycl/sycl_compat/cuda_runtime.h",
-     "line": 199,
+     "line": 212,
      "backend": "sycl",
      "fn": "getenv"
     },
@@ -77260,7 +78357,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:320"
+    "docs/BATCHING.md:322"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -77327,13 +78424,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5181,
+     "line": 5294,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5181,
+     "line": 5294,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -77478,7 +78575,7 @@
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 210,
+     "line": 225,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -77610,7 +78707,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 411,
+     "line": 434,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -77768,7 +78865,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 401,
+     "line": 424,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -77924,7 +79021,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 2032,
+     "line": 2369,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -77981,7 +79078,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 2029,
+     "line": 2366,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -78039,8 +79136,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "1da3b69dfb",
+   "last_date": "2026-12-07",
    "status": "opt-in",
    "owner": "kernels/qsa_select_long_parity.cpp",
    "note": "[auto] documented for users (docs/OLDER_GPUS.md:188)",
@@ -78113,7 +79210,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 2008,
+     "line": 2345,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -78276,7 +79373,7 @@
     },
     {
      "file": "engine/sycl/src/kernels/cuda/qsa_select.dp.cpp",
-     "line": 2059,
+     "line": 2396,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -78630,38 +79727,56 @@
      "fn": "getenv"
     },
     {
-     "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 2851,
+     "file": "engine/sycl/src/prefill/bmg_direct_experts.cpp",
+     "line": 228,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/prefill/bmg_direct_experts.cpp",
+     "line": 238,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/prefill/bmg_gate_up.cpp",
+     "line": 273,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 4973,
+     "line": 3040,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5931,
+     "line": 5196,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/prefill/prefill.cpp",
-     "line": 5985,
+     "line": 6169,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/prefill/prefill.cpp",
+     "line": 6223,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1405,
+     "line": 1421,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 9525,
+     "line": 9884,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -78675,7 +79790,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:149",
+    "docs/BATCHING.md:151",
     "docs/DETAILS.md:1349",
     "docs/DETAILS.md:1856",
     "docs/INTEL.md:429",
@@ -78714,13 +79829,13 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 13889,
+     "line": 14279,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 13927,
+     "line": 14317,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -78926,7 +80041,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/expert_cache.cpp",
-     "line": 72,
+     "line": 78,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -78941,7 +80056,7 @@
    "launch_reads": [],
    "doc_mentions": [
     "docs/INTEL.md:445",
-    "docs/INTEL_ARC.md:197"
+    "docs/INTEL_ARC.md:196"
    ],
    "first_commit": "e7391915eb",
    "first_date": "2026-11-22",
@@ -79041,7 +80156,7 @@
     },
     {
      "file": "engine/sycl/src/core/expert_cache.cpp",
-     "line": 91,
+     "line": 97,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79092,7 +80207,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "docs/BATCHING.md:176"
+    "docs/BATCHING.md:178"
    ],
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
@@ -79102,6 +80217,42 @@
    "status": "rollback",
    "owner": "program",
    "note": "STRATA_UMA_PIN_CAP=0 keeps the RAM budget as given: on a Strix Halo (Windows HIP) with --batch 2 or more the engine cuts the pinned RAM copy of experts so that it plus the slots' pinned K/V stays at 22.75 GiB (15.0 GiB of experts at 4 slots and 131,072 tokens), measured on one 64 GB PC (strix-20261112-1937-7dbd started, -1923-8a6a failed at 25.75 GiB); the engine's line names this switch",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_UMA_PREFILL_BORROW",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/program/generate.cpp",
+     "line": 2561,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:643",
+    "docs/INTEL_ARC.md:188"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "rollback",
+   "owner": "sycl",
+   "note": "Off by default on integrated Intel Arc UMA GPUs (#4712, docs/INTEL_ARC.md): keeps prefill on exact owned buffers instead of borrowing expert-cache slots in shared RAM; STRATA_UMA_PREFILL_BORROW=1 re-enables borrowing.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -79228,13 +80379,13 @@
     },
     {
      "file": "engine/sycl/src/core/pinned.dp.cpp",
-     "line": 674,
+     "line": 747,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4794,
+     "line": 4897,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79288,7 +80439,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 13811,
+     "line": 14198,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79314,6 +80465,72 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_USM_HOST_CAP_MIB",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/gguf_expert_source.cpp",
+     "line": 163,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Override the total pinned USM host expert mirror budget in MiB on Intel Arc GPUs.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_USM_HOST_CHUNK_MIB",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/gguf_expert_source.cpp",
+     "line": 161,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "sycl",
+   "note": "Override the per-slab USM host allocation size in MiB (default 128 MiB on Arc A-series Alchemist, 512 MiB on Battlemage).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_VERIFY_ALL_RESIDENT",
    "backends": [
     "cuda-hip",
@@ -79328,7 +80545,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 906,
+     "line": 930,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79363,7 +80580,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5384,
+     "line": 5544,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79405,7 +80622,7 @@
     },
     {
      "file": "engine/sycl/src/core/expert_source.cpp",
-     "line": 3512,
+     "line": 3520,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79503,11 +80720,11 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [],
-   "first_commit": null,
-   "first_date": null,
+   "first_commit": "7620864880",
+   "first_date": "2026-12-08",
    "since": null,
-   "last_commit": null,
-   "last_date": null,
+   "last_commit": "7620864880",
+   "last_date": "2026-12-08",
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
@@ -79529,7 +80746,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 189,
+     "line": 212,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -79610,31 +80827,31 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 130,
+     "line": 142,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 880,
+     "line": 904,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 992,
+     "line": 1019,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2761,
+     "line": 2996,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2846,
+     "line": 3081,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79714,7 +80931,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:797"
+    "README.md:798"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -79749,7 +80966,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:798"
+    "README.md:799"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -79817,7 +81034,7 @@
    "launch_sets": [],
    "launch_reads": [],
    "doc_mentions": [
-    "README.md:799"
+    "README.md:800"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -79957,19 +81174,19 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 923,
+     "line": 948,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1896,
+     "line": 1913,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4634,
+     "line": 4737,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -79980,11 +81197,11 @@
    "engine_sets": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1898
+     "line": 1915
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1900
+     "line": 1917
     }
    ],
    "engine_defaults": [],
@@ -80019,7 +81236,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5415,
+     "line": 5575,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80052,43 +81269,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1053,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2104,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2108,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2331,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2482,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2591,
-     "backend": "sycl",
-     "fn": "getenv"
-    },
-    {
-     "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2924,
+     "line": 93,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80179,25 +81360,25 @@
    "launch_sets": [
     {
      "file": "terminal/setup.py",
-     "line": 14842,
+     "line": 14857,
      "value": "0"
     },
     {
      "file": "terminal/setup.py",
-     "line": 14850,
+     "line": 14865,
      "value": "1"
     }
    ],
    "launch_reads": [],
    "doc_mentions": [
     "README.md:577",
-    "README.md:795",
-    "README.md:843",
-    "README.md:846",
-    "README.md:852",
-    "README.md:856",
-    "README.md:858",
-    "README.md:1031"
+    "README.md:796",
+    "README.md:844",
+    "README.md:847",
+    "README.md:853",
+    "README.md:857",
+    "README.md:859",
+    "README.md:1032"
    ],
    "first_commit": "adba44360b",
    "first_date": "2026-12-08",
@@ -80233,10 +81414,10 @@
    "launch_reads": [],
    "doc_mentions": [
     "README.md:577",
-    "README.md:796",
-    "README.md:843",
-    "README.md:846",
-    "README.md:858"
+    "README.md:797",
+    "README.md:844",
+    "README.md:847",
+    "README.md:859"
    ],
    "first_commit": "ceac143960",
    "first_date": "2026-12-08",
@@ -80257,7 +81438,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5402,
+     "line": 5562,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80290,7 +81471,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 317,
+     "line": 340,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -80323,7 +81504,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1028,
+     "line": 1055,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80385,13 +81566,13 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2092,
+     "line": 2194,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2139,
+     "line": 2367,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80424,61 +81605,61 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 979,
+     "line": 1006,
      "backend": "sycl",
      "fn": "env_on"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1029,
+     "line": 1056,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 1739,
+     "line": 1832,
      "backend": "sycl",
      "fn": "env_on"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2623,
+     "line": 2858,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 1896,
+     "line": 1913,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 4633,
+     "line": 4736,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5254,
+     "line": 5367,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5268,
+     "line": 5381,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5569,
+     "line": 5799,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 5700,
+     "line": 5995,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80507,8 +81688,8 @@
     "docs/INTEL.md:443",
     "docs/INTEL_ARC.md:63",
     "docs/INTEL_ARC.md:153",
-    "docs/INTEL_ARC.md:191",
-    "docs/INTEL_ARC.md:194",
+    "docs/INTEL_ARC.md:190",
+    "docs/INTEL_ARC.md:193",
     "docs/bench-results/2026-10-04-community-2x-arc-pro-b60/README.md:34",
     "docs/bench-results/2026-10-04-community-2x-arc-pro-b60/README.md:66",
     "docs/bench-results/2026-10-05-community-arc-b65/BUILD.md:91",
@@ -80535,7 +81716,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2530,
+     "line": 2763,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80575,7 +81756,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 817,
+     "line": 841,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80620,13 +81801,13 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2342,
+     "line": 2575,
      "backend": "sycl",
      "fn": "getenv"
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2931,
+     "line": 3167,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80666,7 +81847,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 134,
+     "line": 146,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80704,7 +81885,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2079,
+     "line": 2181,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -80737,7 +81918,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 195,
+     "line": 218,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -80810,7 +81991,7 @@
     },
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 192,
+     "line": 215,
      "backend": "sycl",
      "fn": "env_on"
     }
@@ -81046,7 +82227,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 14027,
+     "line": 14417,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -81123,7 +82304,7 @@
     },
     {
      "file": "engine/sycl/src/program/generate.cpp",
-     "line": 9611,
+     "line": 9970,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -81166,6 +82347,12 @@
     {
      "file": "engine/sycl/src/core/device.dp.cpp",
      "line": 228,
+     "backend": "sycl",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/sycl/src/core/device.dp.cpp",
+     "line": 410,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -81266,7 +82453,7 @@
    "reads": [
     {
      "file": "engine/sycl/src/core/verify.cpp",
-     "line": 2473,
+     "line": 2706,
      "backend": "sycl",
      "fn": "getenv"
     }
@@ -81364,6 +82551,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_WIN_L0_DIRECT_COPY",
+   "backends": [
+    "sycl"
+   ],
+   "reads": [
+    {
+     "file": "engine/sycl/src/core/copy_queue.cpp",
+     "line": 44,
+     "backend": "sycl",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "on",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/INTEL.md:639"
+   ],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "rollback",
+   "owner": "sycl",
+   "note": "On by default on Windows SYCL (#6162, docs/INTEL.md): routes large host-to-device DMA through a direct Level Zero immediate copy command list (zeCommandListAppendMemoryCopy) to bypass the urEnqueueUSMMemcpy host handle leak; STRATA_WIN_L0_DIRECT_COPY=0 falls back to sycl::queue::memcpy.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_WMMA_BF16",
    "backends": [
     "hip",
@@ -81447,8 +82669,8 @@
    "first_commit": "4058aa782b",
    "first_date": "2026-11-17",
    "since": "v0.2.16",
-   "last_commit": "4058aa782b",
-   "last_date": "2026-11-17",
+   "last_commit": "49a7196ad8",
+   "last_date": "2026-12-07",
    "status": "research",
    "owner": "prefill",
    "note": "[auto] off unless set, not documented for users",
