@@ -1,0 +1,6 @@
+MM_PROOF ours ours-r0-a0.engine.log: ok
+MM_PROOF ours ours-r1-a0.engine.log: ok
+MM_PROOF dsync dsync-r0-a0.engine.log: ok
+MM_PROOF dsync dsync-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+DSYNC_ENV_PROOF ok: ours pids with recipe names 2, dsync pids 2 (want >= 2 each; skipped when no recipe name is kept)

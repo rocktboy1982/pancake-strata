@@ -1,0 +1,13 @@
+nbtg-q4n ref: 405/600 = 67.5% (Wilson 95% [63.7, 71.1]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+nbtg-q4n run bal_new        203/300 = 67.7%, 2.0 s per run, 226 tokens per run
+nbtg-q4n run max_new        206/300 = 68.7%, 2.0 s per run, 222 tokens per run
+nbtg-q4n run ref#a          203/300 = 67.7%, 2.1 s per run, 226 tokens per run
+nbtg-q4n run ref#b          202/300 = 67.3%, 2.1 s per run, 224 tokens per run
+nbtg-q4n NULL (base run 2 vs run 1, same build and settings): -0.3 pts [-3.0, +2.3]  (interval includes 0: no detectable run-to-run drift)
+nbtg-q4n bal_new: PASS success 203/300 = 67.7%, diff +0.2 pts, 95% interval [-2.7, +2.8] (PASS, margin 5 pts), 2.0 s per run, task flips (>= 40 pts) 3
+nbtg-q4n max_new: PASS success 206/300 = 68.7%, diff +1.2 pts, 95% interval [-0.7, +3.2] (PASS, margin 5 pts), 2.0 s per run, task flips (>= 40 pts) 1
+nbtg-q4n POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+nbtg-q4n PROBE (first 20 tasks x 1 rep of the reference, run before the gate): 10/20 = 50.0%
+nbtg-q4n GATE bal_new: PASS
+nbtg-q4n GATE max_new: PASS
+Q4N_ENV_PROOF ok: ref: 3 pids with 0 names (want >= 2) ok; bal_new: 2 pids with 9 names (want >= 1) ok; max_new: 1 pids with 10 names (want >= 1) ok

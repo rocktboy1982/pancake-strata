@@ -1,0 +1,120 @@
+{
+ "model": "q36ai",
+ "arms": [
+  "def",
+  "def-b",
+  "allin"
+ ],
+ "lens": {
+  "4096": {
+   "prompt_tokens": 4135,
+   "steps": 65,
+   "arms": {
+    "def": {
+     "reference": true,
+     "proof_counts": {
+      "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU": 1,
+      "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ \\(int8\\)": 1,
+      "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM": 1,
+      "strata-q36: prompt [0-9]+ tokens in [0-9.]+ ms": 1,
+      "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)": 1
+     },
+     "inert": [],
+     "contaminated_by": [],
+     "prompt": {
+      "tokens": 4135,
+      "ms": 2870.8,
+      "tok_s": 1440.3
+     },
+     "resident": {
+      "n": 155,
+      "of": 256,
+      "gib": 11.35
+     }
+    },
+    "def-b": {
+     "mean_kl": 0.0,
+     "median_kl": 0.0,
+     "p99_kl": 0.0,
+     "max_kl": 0.0,
+     "top1": 1.0,
+     "step0_kl": 0.0,
+     "step0_top1": true,
+     "steps": 65,
+     "proof_counts": {
+      "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU": 1,
+      "strata-q36: prompt experts: 0 of 41 layers on the fused int8 kernels, 41 on our int8 kernels, 0 on MMQ \\(int8\\)": 1,
+      "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM": 1,
+      "strata-q36: prompt [0-9]+ tokens in [0-9.]+ ms": 1,
+      "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)": 1
+     },
+     "inert": [],
+     "contaminated_by": [],
+     "prompt": {
+      "tokens": 4135,
+      "ms": 2881.0,
+      "tok_s": 1435.3
+     },
+     "resident": {
+      "n": 155,
+      "of": 256,
+      "gib": 11.35
+     }
+    },
+    "allin": {
+     "mean_kl": 0.00321591556659169,
+     "median_kl": 0.00038677977719045367,
+     "p99_kl": 0.020658347385505368,
+     "max_kl": 0.02216821463000513,
+     "top1": 0.9538461538461539,
+     "step0_kl": 0.0004482092573617824,
+     "step0_top1": true,
+     "steps": 65,
+     "proof_counts": {
+      "strata-q36: .*tensors \\(layout checked\\), [0-9.]+ GiB on the GPU": 1,
+      "strata-q36: STRATA_Q36_FA=1: prompt attention on the WMMA flash kernel \\(k_attn_fa2_wmma: STRATA_Q36_FA_FAST, bit-identical to the plain flash kernel\\)": 1,
+      "strata-q36: STRATA_Q36_FA_HEAVY_FIRST=1: the flash attention's blocks start longest first": 1,
+      "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)": 1,
+      "prefill gemm: STRATA_DENSE_MMQ is LOSSY": 1,
+      "strata-q36: STRATA_Q36_FUSED_W11=1: [0-9]+ of 41 layers on the fused int8 WMMA kernels": 1,
+      "strata-q36: hybrid experts: [0-9]+ of 256 per layer in VRAM": 1,
+      "strata-q36: prompt [0-9]+ tokens in [0-9.]+ ms": 1,
+      "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)": 1
+     },
+     "inert": [],
+     "contaminated_by": [
+      "strata-q36: prompt experts on the fused int8 kernels"
+     ],
+     "prompt": {
+      "tokens": 4135,
+      "ms": 1448.9,
+      "tok_s": 2853.9
+     },
+     "resident": {
+      "n": 155,
+      "of": 256,
+      "gib": 11.35
+     }
+    }
+   }
+  }
+ },
+ "problems": [
+  "4096:allin: CONTAMINATED (lines of another switch: ['strata-q36: prompt experts on the fused int8 kernels'])"
+ ],
+ "wall_s": 107.4,
+ "args": {
+  "model": "q36ai",
+  "gguf": "/home/dan/clone-of-d/models/qwen36-UD-Q4_K_XL/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+  "corpus": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/bench/corpus/src",
+  "tools_dir": "/home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools",
+  "q36kv_dir": "/home/dan/clone-of-d/pancake-box/leads-test/q36kv",
+  "out": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbai-q36-kl.d",
+  "name": "nbai-q36-kl",
+  "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+  "lens": "4096",
+  "arms": "def,def-b,allin",
+  "steps": 64,
+  "expert_vram": 0.0
+ }
+}

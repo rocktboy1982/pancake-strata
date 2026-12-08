@@ -1,0 +1,20 @@
+RD_HEADER stage=nbtl-iq2-tgh target=build-pos27-102
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata
+binary_sha256=813e71d968b06f7757814ce6a80afb9616139df3d8006d528ac0b20ae2bafa67
+binary_size=42542136
+binary_mtime=2026-12-05 02:59:53
+worktree_head=be191c5ba6d doc_check: baseline the 3 upstream markdown files that arrived with v0.2.27
+ink_bin=none
+runtime=/opt/rocm/core-10.2  hipblaslt_lib=libhipblaslt.so.1  hipblaslt_key_expected=100500
+tuning_table=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt rows=73 sha256=375c98ec2fc46243cf16826af4b4de6fe4d0a2c4819f58c971bf07e2054934d0
+started=2026-12-05 06:36:39
+original_command=sh /home/dan/clone-of-d/pancake-box/leads-test/tailgate/tl_tg.sh iq2xs history
+patched_command=sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtl-iq2-tgh/tailgate/tl_tg.sh iq2xs history
+report=/home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbtl-iq2-tgh.rd-report.txt
+command sha256: orig a7d8cafe52337073786c7b2faa2cbd0b5b0979be098f642631b9fe9665395879 patched fe5efd0984cca46255bc014b8a8f1db92534b17494d745055cc54e034b4b5f97
+run_rc=0
+originals unchanged (16 files, sha256 before = after)
+RT_PROOF ok libs=6 (libamdhip64.so.7.17.26434-0000000, libhipblaslt.so.1.5)
+  hipBLASLt table lines: 73 rows, runtime version 100500 x8 OK
+  'using hipBLASEx' lines: 0
+RD_PROOF ok n=4 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata

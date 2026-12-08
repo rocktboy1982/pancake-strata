@@ -1,0 +1,67 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-03T01:36:32 prev_run_s=NA gap_s=NA rd_sect=40204109924 wr_sect=124411704 io_ticks_ms=24432726 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=13247444 mlocked_kb=0 memavail_kb=60501788 nvme_temp_c=55 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T01:38:01 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 8.33 45.6 s (0.18 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 81.9 short 78.1 edit 83.1 edit 81.7 longdec32k 52.5/2125p 31408t long64k 21.8/2358p 65196t  foreign CPU 3% [('kcompactd0', 17), ('kswapd0', 4), ('kworker/0:0-events', 1)]  gpu 2493/1249 MHz 73C 218W gtt 47M cpu 2630MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 190 s run
+  WARNING: only 17 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T01:40:08 prev_run_s=190 gap_s=215 rd_sect=40353096308 wr_sect=124949824 io_ticks_ms=24496464 d_rd_sect=148986384 d_wr_sect=538120 d_io_ticks_ms=63738 cached_kb=13240024 mlocked_kb=0 memavail_kb=60513992 nvme_temp_c=54 compact_stall_d=19
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 4.36 113.2 s (0.04 GiB/s; capped; waited 40.0 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-03T01:43:38 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 iq3s-exact           short 78.2 short 54.1 edit 44.3 edit 61.3 longdec32k 38.9/1634p 31408t long64k 55.6/2390p 65196t  foreign CPU 3% [('kcompactd0', 20), ('kworker/2:0-mm_percpu_wq', 2), ('kworker/4:1-mm_percpu_wq', 1)]  gpu 2487/1233 MHz 73C 208W gtt 47M cpu 2710MHz 73C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 322 s run
+STARTDIAG 2026-12-03T01:45:55 prev_run_s=322 gap_s=347 rd_sect=40499281836 wr_sect=124950744 io_ticks_ms=24706140 d_rd_sect=146185528 d_wr_sect=920 d_io_ticks_ms=209676 cached_kb=14440740 mlocked_kb=0 memavail_kb=60507004 nvme_temp_c=55 compact_stall_d=5
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T01:47:16 loaded 46.84 GiB at 0.83 GiB/s rate=0.83
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 24.50 60.0 s (0.41 GiB/s; stopped; waited 17.2 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 arena-overlap-exact  short 95.7 short 109.0 edit 100.2 edit 106.4 longdec32k 71.1/1931p 31408t long64k 73.8/3140p 65196t  foreign CPU 2% [('kcompactd0', 6), ('kswapd0', 1), ('kworker/0:0-events', 1)]  gpu 2561/1249 MHz 73C 237W gtt 47M cpu 2721MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 160 s run
+STARTDIAG 2026-12-03T01:49:00 prev_run_s=160 gap_s=185 rd_sect=40648514732 wr_sect=124951480 io_ticks_ms=24760044 d_rd_sect=149232896 d_wr_sect=736 d_io_ticks_ms=53904 cached_kb=3898368 mlocked_kb=0 memavail_kb=60507632 nvme_temp_c=53 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T01:50:29 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 9.14 45.8 s (0.20 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 73.7 short 73.7 edit 59.3 edit 64.6 longdec32k 47.2/2115p 31408t long64k 42.8/2379p 65196t  foreign CPU 3% [('kcompactd0', 14), ('kworker/0:1-events', 2), ('kworker/1:0-mm_percpu_wq', 1)]  gpu 2512/1249 MHz 73C 214W gtt 47M cpu 2973MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+
+WARNING: the attempts used mix memory tiers (arena: 1 attempts (arena-overlap-exact); mmap: 3 attempts (base-late, iq3s-exact, warmup)): compare same-tier runs only (promote.py rejects mixed-tier pairs)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  iq3s-exact               66.2 +- 153.2  (n=2)
+                              drafts accepted 0.82
+  short  arena-overlap-exact     102.3 +-  84.5  (n=2)   vs iq3s-exact: +54.7% +- 359.3%  -> no difference
+                              drafts accepted 0.84
+  short  base-late                73.7 +-   0.0  (n=2)   vs iq3s-exact: +11.4% +- 231.5%  -> no difference
+                              drafts accepted 0.79
+  edit   iq3s-exact               52.8 +- 108.0  (n=2)
+                              drafts accepted 0.90
+  edit   arena-overlap-exact     103.3 +-  39.4  (n=2)   vs iq3s-exact: +95.6% +- 130.0%  -> no difference
+                              drafts accepted 0.90
+  edit   base-late                61.9 +-  33.7  (n=2)   vs iq3s-exact: +17.3% +- 140.8%  -> no difference
+                              drafts accepted 0.93
+  longdec32k iq3s-exact               38.9 +-   nan  (n=1)
+  longdec32k arena-overlap-exact      71.1 +-   nan  (n=1)   vs iq3s-exact: +82.8% +-  nan%  -> no difference
+  longdec32k base-late                47.2 +-   nan  (n=1)   vs iq3s-exact: +21.3% +-  nan%  -> no difference
+  long64k iq3s-exact             2389.6 +-   nan  (n=1)
+  long64k arena-overlap-exact    3139.7 +-   nan  (n=1)   vs iq3s-exact: +31.4% +-  nan%  -> no difference
+  long64k base-late              2378.7 +-   nan  (n=1)   vs iq3s-exact:  -0.5% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  arena-overlap-exact  DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +11.4%  edit +17.3%  longdec32k +21.3%  long64k -0.5%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  arena-overlap-exact  short +46.4%  edit +80.0%  longdec32k +65.2%  long64k +31.7%  -> PROMOTE to confirm
+SCREEN_DONE rc=0 prefill-min=1000

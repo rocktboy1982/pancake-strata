@@ -1,0 +1,68 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31c/ink-preset.json",
+ "lossy": true,
+ "reps": 3,
+ "note": "TG31C Inkling-2-Mini SQ-10 task gate on the history set, through the HTTP server with the DFlash 2 drafter (the daily stack of ink_cmb_http.sh), ink-dev27-102.bin, ROCm 10.2. ref = nothing set; fast-moe8 = GFX11_FAST + HIP_MOE_I8; gqa = GQA_SHARED. GFX11_FAST REFUSES GQA_SHARED (engine log: 'combination rule ... are refused'), so the two cannot be stacked. HIP_MOE_I8 prints no engine line: its proof is the name in the binary (stage guard).",
+ "proof": {
+  "ref": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/bin/ink\\-dev27\\-102\\.bin --serve",
+   "DFlash 2 drafter: "
+  ],
+  "fast-moe8": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/bin/ink\\-dev27\\-102\\.bin --serve",
+   "DFlash 2 drafter: ",
+   "STRATA_INK_GFX11_FAST=1: Strix Halo fast set on",
+   "combination: bit-exact against the stock build = NO"
+  ],
+  "gqa": [
+   "engine started: /home/dan/clone\\-of\\-d/pancake\\-box/leads\\-test/bin/ink\\-dev27\\-102\\.bin --serve",
+   "DFlash 2 drafter: ",
+   "STRATA_INK_GQA_SHARED=1: global-visit attention",
+   "combination: bit-exact against the stock build = NO"
+  ]
+ },
+ "forbid": {
+  "ref": [
+   "STRATA_INK_GFX11_FAST=1",
+   "STRATA_INK_GQA_SHARED=1: global-visit",
+   "combination: bit-exact against the stock build = NO"
+  ],
+  "fast-moe8": [
+   "STRATA_INK_GQA_SHARED=1: global-visit"
+  ],
+  "gqa": [
+   "STRATA_INK_GFX11_FAST=1"
+  ]
+ },
+ "arms": {
+  "ref": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/bin/ink-dev27-102.bin",
+   "env": {},
+   "args": {},
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31c/logs/engine-ref.log"
+   }
+  },
+  "fast-moe8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/bin/ink-dev27-102.bin",
+   "env": {
+    "STRATA_INK_GFX11_FAST": "1",
+    "STRATA_HIP_MOE_I8": "1"
+   },
+   "args": {},
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31c/logs/engine-fast-moe8.log"
+   }
+  },
+  "gqa": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/bin/ink-dev27-102.bin",
+   "env": {
+    "STRATA_INK_GQA_SHARED": "1"
+   },
+   "args": {},
+   "config": {
+    "log": "/home/dan/clone-of-d/pancake-box/leads-test/results/tg31c/logs/engine-gqa.log"
+   }
+  }
+ }
+}

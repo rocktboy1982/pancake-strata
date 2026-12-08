@@ -1,0 +1,8 @@
+{
+ "note": "LOSSY opt-in profile (setup --profile pancake-q20-max, tier max of the Q2_0 pack): ONLY the env entries STRATA_VERIFY_ECAP=0 + STRATA_VERIFY_ECAP_MIN_ROWS=5 (strongest speculative-window expert cap; the output differs from stock). Q2_0 pack, one RX 7900 XT gfx1100, HIP. Measured (TEST_LEDGER.md T-2171 n=4, T-2197 n=3): edit decode +27.6% (+-1.4 se) and +19.0% (+-5.2), short and 64K decode flat; gates T-2189 (task 88/90 vs 87/90), T-2190 (history 190 vs 191), T-2196 (token forcing class A). Earlier build (positives-v0227, 4-6 Dec), not re-run on the final head. Edit-style prompts only. Alternative of pancake-q20 (one switch, two caps). The pack, engine options and model paths are the ones setup writes (no Q2_0 preset existed).",
+ "args": [],
+ "env": {
+  "STRATA_VERIFY_ECAP": "0",
+  "STRATA_VERIFY_ECAP_MIN_ROWS": "5"
+ }
+}

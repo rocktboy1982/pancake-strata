@@ -1,0 +1,343 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "IQ3_S RESIDENT-MODE SWAP COST SCREEN on the dev24 build + branch dev24-iq3-swap (owner order 2026-12-02: develop and test technologies for improving IQ3_S; code lead B; written by the PC session, NOT RUN). QUESTION: on IQ3_S every adaptive swap in the resident RAM mode costs a GPU->RAM copy back of the evicted expert (2.05 MB, 80-90 us) + the RAM->GPU copy + a host memcpy commit of 2.05 MB; the adaptive tier costs 13-33 ms per window (1092 DECODE_TIMING). Which of the three cuts closes part of it? DESIGN: reference iq3s-stack = the 1120 reference (ECAP 0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING 1, IQ3_S pack/native/ple-gguf) on build-d24 rebuilt from dev24-iq3-swap (every new switch is default off, so the reference must reproduce the 1092/1120 stack within noise); every other arm is that arm + ONE change, except the two combos. drift_check is on: base-late = the late repeat of iq3s-stack. ARMS: dup4 / dup8 (STRATA_RESIDENT_DUP=4 / 8: the RAM copy also keeps the coldest GPU-cached experts by profile rank, up to that many GiB, cut to the RAM free after the copy less a 4 GiB reserve; evicting one of them copies nothing back and commits nothing: one H2D copy as in the arena mode; the weights are read-only so the RAM slot stays valid; the start reads the extra experts from the files (4-8 GiB, a few seconds) and the page cache for the PLE shrinks by that much; proof = the 'resident dup (STRATA_RESIDENT_DUP=n): N GPU-cached experts' line; N = 0 or a line saying none kept = INERT); thp (STRATA_RESIDENT_THP=1: the resident copy is a 2 MiB aligned block asked for transparent huge pages and registered with the driver instead of a cudaHostAlloc block; the expert arena's request rule: Linux THP madvise/always, #2126 needs free 2 MiB blocks >= copy + 2 GiB or the request is skipped and the proof line is absent = INERT; T-1986: 4 KB pages are 5-25% slower at 1-2 threads, equal from 4; T-1703 MUDDY on the IQ2_XS arena); thp-force (the same + STRATA_ARENA_THP=1 requests them even when the free-block check says no: compaction can stall the start, a scope kill is the cap not a result; run it last); dup8-thp (both); commit4 (STRATA_RESIDENT_COMMIT_THREADS=4: the host memcpy commit of a round as one pass split over 4 threads; the log switch prints one line per round; exact); dup8-overlap (dup8 + STRATA_ADAPT_OVERLAP=1 + STRATA_ADAPT_OVERLAP_RESIDENT=1: with the dup swaps the overlap's copies are H2D only (no copy back, no memcpy), so the DRAM contention that cost -2.6% on the RTX 3060 should shrink; the proof needs the overlap line). EXACTNESS: dup, thp, commit are placement only, the output bytes equal the reference's; overlap exact; the stack is LOSSY (ECAP) as in 1120. Nothing here enters a default without two clean runs above the 0.2% cut. RAM: the reference leaves about 13 GiB after the copy on the 63.6 GB box; dup8 takes 8, leaving about 5 above the 4 GiB reserve: watch MemAvailable and the page-cache-fed PLE reads (DECODE_TIMING) in the dup arms; if the log says 'none kept' the box had no spare. COST: 8 arms + base-late, about 10 min each = about 1.7 h; drop thp-force, then dup8-thp first.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "iq3s-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "dup4": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=4\\): [1-9][0-9]* GPU-cached experts"
+  ],
+  "dup8": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=8\\): [1-9][0-9]* GPU-cached experts"
+  ],
+  "thp": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "cache complement ready: .*registered 2 MiB-aligned memory, transparent huge pages"
+  ],
+  "dup8-thp": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=8\\): [1-9][0-9]* GPU-cached experts",
+   "cache complement ready: .*registered 2 MiB-aligned memory, transparent huge pages"
+  ],
+  "commit4": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: batched commit: [0-9]+ copies, [0-9.]+ ms on 4 threads"
+  ],
+  "dup8-overlap": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "FileExpertSource: resident dup \\(STRATA_RESIDENT_DUP=8\\): [1-9][0-9]* GPU-cached experts",
+   "adaptive overlap \\(STRATA_ADAPT_OVERLAP=0 turns it off\\): the adaptive tier's copies land while the next window runs"
+  ],
+  "thp-force": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "cache complement ready: .*registered 2 MiB-aligned memory, transparent huge pages"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "dup8",
+   "case": "short",
+   "lo": 0.5,
+   "hi": 5.0,
+   "why": "copy back + commit are about 70% of a swap; a hit rate of 60-90% on the coldest GPU experts removes 5-15 ms of the 13-33 ms adapt cost per window (estimate, not measured)"
+  },
+  {
+   "arm": "dup8",
+   "case": "edit",
+   "lo": 1.0,
+   "hi": 8.0
+  },
+  {
+   "arm": "thp",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 3.0,
+   "why": "T-1986: 5-25% only at 1-2 pool threads, equal from 4"
+  },
+  {
+   "arm": "commit4",
+   "case": "edit",
+   "lo": -1.0,
+   "hi": 3.0
+  }
+ ],
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (a dup arm whose line says 'none kept' or 0 experts; thp without the 'registered 2 MiB-aligned memory' text: the request was skipped, say why from the log)",
+  "iq3s-stack differs from the 1120 stack row by more than 8% on short or edit: the box state changed, judge nothing against the 1120 numbers",
+  "MemAvailable under 1.5 GiB at any point of a dup arm, or the kernel kills the engine: stop the dup arms and report the RAM numbers (the reserve is the knob: STRATA_RESIDENT_DUP_RESERVE_GIB)",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "iq3s-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "4"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup8": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "8"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "thp": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_THP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup8-thp": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "8",
+    "STRATA_RESIDENT_THP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "commit4": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_COMMIT_THREADS": "4",
+    "STRATA_RESIDENT_COMMIT_LOG": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dup8-overlap": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_DUP": "8",
+    "STRATA_ADAPT_OVERLAP": "1",
+    "STRATA_ADAPT_OVERLAP_RESIDENT": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "thp-force": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_RESIDENT_THP": "1",
+    "STRATA_ARENA_THP": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  }
+ }
+}

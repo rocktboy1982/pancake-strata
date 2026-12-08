@@ -1,0 +1,59 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-07T23:55:31 prev_run_s=NA gap_s=NA rd_sect=5881869152 wr_sect=112181896 io_ticks_ms=3640444 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=425076 mlocked_kb=112 memavail_kb=60554524 nvme_temp_c=45 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-07T23:58:35 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 exactq               short 122.6 long3k 126.0/1755p 2904t long64k 112.6/3052p 65209t  foreign CPU 1% [('sh', 0), ('kworker/0:0-events', 0), ('kworker/u133:6-KFD IH', 0)]  gpu 2035/1249 MHz 56C 164W gtt 500M cpu 2529MHz 58C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-07T23:59:16 prev_run_s=220 gap_s=225 rd_sect=5881883160 wr_sect=112182712 io_ticks_ms=3640499 d_rd_sect=14008 d_wr_sect=816 d_io_ticks_ms=55 cached_kb=32591536 mlocked_kb=112 memavail_kb=60524172 nvme_temp_c=43 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T00:01:16 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 nopad                short 122.6 long3k 117.4/1772p 2904t long64k 117.6/3052p 65209t  foreign CPU 1% [('kworker/u133:6-KFD IH', 1), ('sh', 0), ('kworker/0:2-events', 0)]  gpu 2039/1249 MHz 55C 161W gtt 500M cpu 2557MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T00:01:57 prev_run_s=156 gap_s=161 rd_sect=5881883848 wr_sect=112183408 io_ticks_ms=3640527 d_rd_sect=688 d_wr_sect=696 d_io_ticks_ms=28 cached_kb=32711016 mlocked_kb=112 memavail_kb=60513124 nvme_temp_c=42 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T00:03:57 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 dense                short 122.5 long3k 118.0/1680p 2904t long64k 129.6/2769p 65209t  foreign CPU 1% [('kworker/u133:8-KFD IH', 1), ('sh', 0)]  gpu 2032/1249 MHz 54C 160W gtt 498M cpu 2340MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T00:04:38 prev_run_s=156 gap_s=161 rd_sect=5881884024 wr_sect=112184112 io_ticks_ms=3640528 d_rd_sect=176 d_wr_sect=704 d_io_ticks_ms=1 cached_kb=32711116 mlocked_kb=112 memavail_kb=60377224 nvme_temp_c=41 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T00:06:39 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 dense                short 122.5 long3k 124.8/1679p 2904t long64k 123.0/2767p 65209t  foreign CPU 13% [('unattended-upgr', 100), ('kworker/u133:8-KFD IH', 1)]  gpu 2000/1249 MHz 54C 157W gtt 498M cpu 2557MHz 69C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T00:07:20 prev_run_s=157 gap_s=162 rd_sect=5881884200 wr_sect=112184712 io_ticks_ms=3640535 d_rd_sect=176 d_wr_sect=600 d_io_ticks_ms=7 cached_kb=33143448 mlocked_kb=112 memavail_kb=60456580 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T00:09:20 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 nopad                short 122.5 long3k 133.6/1772p 2904t long64k 103.1/3052p 65210t  foreign CPU 1% [('sh', 1), ('kworker/u133:1-KFD IH', 1)]  gpu 2042/1249 MHz 54C 157W gtt 498M cpu 2457MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T00:10:02 prev_run_s=156 gap_s=161 rd_sect=5881884344 wr_sect=112185408 io_ticks_ms=3640546 d_rd_sect=144 d_wr_sect=696 d_io_ticks_ms=11 cached_kb=33143620 mlocked_kb=112 memavail_kb=60511316 nvme_temp_c=40 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T00:12:02 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 exactq               short 122.5 long3k 124.9/1764p 2905t long64k 122.9/3050p 65210t  foreign CPU 1% [('kworker/u133:14-KFD IH', 1), ('systemd', 0), ('rcu_preempt', 0)]  gpu 2035/1249 MHz 54C 161W gtt 498M cpu 2484MHz 57C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  exactq                  122.5 +-   0.6  (n=2)
+                              drafts accepted 0.75
+  short  nopad                   122.5 +-   0.6  (n=2)   vs exactq:  +0.0% +-  0.0%  -> no difference
+                              drafts accepted 0.75
+  short  dense                   122.5 +-   0.0  (n=2)   vs exactq:  -0.0% +-  0.5%  -> no difference
+                              drafts accepted 0.75
+  long3k exactq                 1759.7 +-  55.3  (n=2)
+  long3k nopad                  1772.1 +-   4.4  (n=2)   vs exactq:  +0.7% +-  2.9%  -> no difference
+  long3k dense                  1679.6 +-   5.1  (n=2)   vs exactq:  -4.5% +-  3.4%  -> worse
+  long64k exactq                 3050.9 +-  12.1  (n=2)
+  long64k nopad                  3052.1 +-   0.6  (n=2)   vs exactq:  +0.0% +-  0.4%  -> no difference
+  long64k dense                  2768.1 +-  10.8  (n=2)   vs exactq:  -9.3% +-  0.0%  -> worse
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  nopad                identical on every case -> exact
+  dense                identical on every case -> exact

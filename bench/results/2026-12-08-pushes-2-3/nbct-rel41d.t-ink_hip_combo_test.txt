@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 46: ink_hip_combo_test
+1/1 Test #46: ink_hip_combo_test ...............   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.01 sec

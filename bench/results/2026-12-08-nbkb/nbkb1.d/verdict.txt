@@ -1,0 +1,8 @@
+== NQ1207 Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine, build-ip31q4-102) Exact + KB env bundle: exact reply-text parity vs exact (greedy, 25 requests, one engine start per arm), null arm exact2
+kbenv vs exact: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char386, hist-tools-calibrate-worker-candidates@char46, impl-launch-catalog-fit-on@char366, impl-tools-check-isa-guard-judge@char146
+exact2 vs exact: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char375, hist-tools-calibrate-worker-candidates@char357, hist-launch-settings-slug@char230, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with exact; INFORMATION: the speed verdict is the confirm stage)
+exact: 25 replies ok, decode tokens 2972, weighted prompt rate 468 tok/s (1.000x of exact), long reads long16k 3069 tok/s
+kbenv: 25 replies ok, decode tokens 2989, weighted prompt rate 468 tok/s (0.999x of exact), long reads long16k 3074 tok/s
+exact2: 25 replies ok, decode tokens 3001, weighted prompt rate 468 tok/s (0.999x of exact), long reads long16k 3069 tok/s
+NQ_VERDICT kbenv WITHIN-NULL: differs in 5 of 25 requests, the null (exact2) in 6 of 25

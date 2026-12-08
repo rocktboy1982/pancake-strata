@@ -1,0 +1,8 @@
+== text hashes (sha1[:16] of the generated text per start; equal = identical text)
+  short    dense=002519475122f7ea,002519475122f7ea  exactq=002519475122f7ea,002519475122f7ea  nopad=002519475122f7ea,002519475122f7ea
+           -> 1 distinct text(s) across 6 starts
+== census (served counters)
+  dense   pf.gemm.native n=2294  pf.gemm.native.mmq n=2294 declined=0
+  exactq  pf.gemm.native n=2294  pf.gemm.native.mmq n=None declined=None
+  nopad   pf.gemm.native n=2294  pf.gemm.native.mmq n=0 declined=2294
+MQ4B_CENSUS dense_mmq_n=2294

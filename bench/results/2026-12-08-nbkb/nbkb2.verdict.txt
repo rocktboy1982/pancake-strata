@@ -1,0 +1,37 @@
+== nbkb2 per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   exact  n=3 mean    122.83 spread  0.16%  values 122.7, 122.9, 122.9
+  short   kbenv  n=3 mean    134.20 spread  0.00%  values 134.2, 134.2, 134.2
+  short   pair   n=3 mean    130.17 spread  0.23%  values 130.3, 130.0, 130.2
+  short   sh     n=2 mean    129.20 spread  0.00%  values 129.2, 129.2
+  short   mixer  n=2 mean    124.35 spread  0.40%  values 124.6, 124.1
+  short   rest6  n=2 mean    125.20 spread  0.16%  values 125.1, 125.3
+  edit    exact  n=3 mean    188.53 spread  0.37%  values 188.1, 188.8, 188.7
+  edit    kbenv  n=3 mean    204.07 spread  0.10%  values 204.2, 204.0, 204.0
+  edit    pair   n=3 mean    203.07 spread  0.69%  values 203.4, 203.6, 202.2
+  edit    sh     n=2 mean    196.70 spread  0.10%  values 196.8, 196.6
+  edit    mixer  n=2 mean    194.30 spread  0.10%  values 194.4, 194.2
+  edit    rest6  n=2 mean    191.45 spread  0.79%  values 190.7, 192.2
+  long3k  exact  n=3 mean   1816.23 spread  0.28%  values 1816.6, 1818.6, 1813.5
+  long3k  kbenv  n=3 mean   1811.47 spread  0.08%  values 1812.2, 1810.7, 1811.5
+  long3k  pair   n=3 mean   1806.63 spread  1.32%  values 1813.7, 1814.9, 1791.3
+  long3k  sh     n=2 mean   1808.70 spread  0.02%  values 1808.9, 1808.5
+  long3k  mixer  n=2 mean   1816.95 spread  0.35%  values 1820.1, 1813.8
+  long3k  rest6  n=2 mean   1809.00 spread  0.22%  values 1811.0, 1807.0
+  long64k exact  n=3 mean   3049.93 spread  0.15%  values 3049.9, 3052.3, 3047.6
+  long64k kbenv  n=3 mean   3053.27 spread  0.12%  values 3050.9, 3054.7, 3054.2
+  long64k pair   n=3 mean   3048.43 spread  0.20%  values 3050.6, 3044.5, 3050.2
+  long64k sh     n=2 mean   3046.25 spread  0.09%  values 3044.9, 3047.6
+  long64k mixer  n=2 mean   3051.15 spread  0.00%  values 3051.1, 3051.2
+  long64k rest6  n=2 mean   3052.05 spread  0.01%  values 3052.2, 3051.9
+== null: exact starts' own spread short 0.16% edit 0.37% long3k 0.28% long64k 0.15%; first-vs-last exact start short +0.16% edit +0.32% long3k -0.17% long64k -0.08%
+KB2_ARM kbenv short=+9.25% edit=+8.24% long3k=-0.26% long64k=+0.11%   (n=3)
+KB2_ARM pair short=+5.97% edit=+7.71% long3k=-0.53% long64k=-0.05%   (n=3)
+KB2_ARM sh short=+5.18% edit=+4.33% long3k=-0.41% long64k=-0.12%   (n=2)
+KB2_ARM mixer short=+1.23% edit=+3.06% long3k=+0.04% long64k=+0.04%   (n=2)
+KB2_ARM rest6 short=+1.93% edit=+1.55% long3k=-0.40% long64k=+0.07%   (n=2)
+KB2_VERDICT arms carrying the gain (decode >= +5% above the null, no case below -3%): kbenv, pair, sh; pair vs kbenv decode difference 3.28 points -> the other six names add or subtract (read the arms)
+KB2_TEXT pair=6/25 kbenv=7/25 null(exact2 vs exact)=8/25  (a member is WITHIN-NULL when its count <= the null count)
+pair vs exact: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char386, hist-launch-settings-slug@char181, impl-launch-catalog-fit
+exact2 vs exact: 17 of 25 requests identical; differing: long16k@char207, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-settin
+kbenv vs exact: 18 of 25 requests identical; differing: long16k@char207, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting
+KB2_ENV_PROOF ok: exact: 5 engine pids with names none (want >= 3) ok; kbenv: 4 engine pids with names ['STRATA_EXP_MODE', 'STRATA_GR_Q8_DOWN_MODE', 'STRATA_GR_Q8_PFS', 'STRATA_HIP_QUEUE_PRIME', 'STRATA_QFUSE_HC_LOCAL', 'STRATA_SH_STREAM', 'STRATA_SIDE_MIXER', 'STRATA_VERIFY_QDEDUP'] (want >= 3) ok; pair: 4 engine pids with names ['STRATA_SH_STREAM', 'STRATA_SIDE_MIXER'] (want >= 3) ok; sh: 2 engine pids with names ['STRATA_SH_STREAM'] (want >= 2) ok; mixer: 2 engine pids with names ['STRATA_SIDE_MIXER'] (want >= 2) ok; rest6: 2 engine pids with names ['STRATA_EXP_MODE', 'STRATA_GR_Q8_DOWN_MODE', 'STRATA_GR_Q8_PFS', 'STRATA_HIP_QUEUE_PRIME', 'STRATA_QFUSE_HC_LOCAL', 'STRATA_VERIFY_QDEDUP'] (want >= 2) ok

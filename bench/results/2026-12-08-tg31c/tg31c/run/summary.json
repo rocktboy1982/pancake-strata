@@ -1,0 +1,155 @@
+{
+ "arms": {
+  "ref": {
+   "stats": {
+    "n": 600,
+    "ok": 388,
+    "rate": 0.6466666666666666,
+    "lo": 0.6075956528813391,
+    "hi": 0.6838715133423858,
+    "kinds": {
+     "code_edit": {
+      "n": 600,
+      "rate": 0.6466666666666666
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.9585,
+    "s_per_success": 3.754567010309278,
+    "tokens_per_run": 260.8233333333333,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.49166083376222336,
+    "within": {
+     "0.25": 0.43,
+     "0.5": 0.6066666666666667,
+     "0.75": 0.6466666666666666,
+     "1": 0.6466666666666666
+    }
+   }
+  },
+  "fast-moe8": {
+   "stats": {
+    "n": 300,
+    "ok": 197,
+    "rate": 0.6566666666666666,
+    "lo": 0.60125876165596,
+    "hi": 0.708112963611416,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6566666666666666
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.848,
+    "s_per_success": 3.532152284263959,
+    "tokens_per_run": 260.62333333333333,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5091775604734946,
+    "within": {
+     "0.25": 0.4533333333333333,
+     "0.5": 0.6266666666666667,
+     "0.75": 0.6566666666666666,
+     "1": 0.6566666666666666
+    }
+   },
+   "success_diff": {
+    "diff": 0.009999999999999998,
+    "lo": -0.013333333333333334,
+    "hi": 0.03666666666666667,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.01751672671127123,
+    "lo": 0.0018226110825184402,
+    "hi": 0.03577080116658089
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "impl-pancake-sweep-p-faster",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "hist-strata-control-drafting-blocked-by",
+     "arm": 0.6666666666666666,
+     "base": 0.0
+    },
+    {
+     "task": "bug-strata-control-tune-session-failure-kind-2",
+     "arm": 0.6666666666666666,
+     "base": 0.0
+    }
+   ]
+  },
+  "gqa": {
+   "stats": {
+    "n": 300,
+    "ok": 193,
+    "rate": 0.6433333333333333,
+    "lo": 0.5876287210234448,
+    "hi": 0.6954134957105376,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6433333333333333
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.955,
+    "s_per_success": 3.7402953367875647,
+    "tokens_per_run": 258.35,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.4897241379310345,
+    "within": {
+     "0.25": 0.43333333333333335,
+     "0.5": 0.6033333333333334,
+     "0.75": 0.6433333333333333,
+     "1": 0.6433333333333333
+    }
+   },
+   "success_diff": {
+    "diff": -0.003333333333333333,
+    "lo": -0.02333333333333333,
+    "hi": 0.013333333333333332,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": -0.0019366958311888857,
+    "lo": -0.013576942871847669,
+    "hi": 0.008226968605249612
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "impl-tools-strata-tokenizer-plain-agree-until",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    }
+   ]
+  }
+ },
+ "margin": 0.05,
+ "validity_margin": 0.03,
+ "resample_tasks": true,
+ "resample_reps": false,
+ "warnings": [],
+ "auc_horizon_s": 9.71,
+ "base_noise": {
+  "diff": 0.0,
+  "lo": 0.0,
+  "hi": 0.0
+ }
+}

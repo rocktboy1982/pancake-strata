@@ -1,0 +1,25 @@
+T=1     ldx=10240  lo=0 f16=0  identical
+T=7     ldx=10240  lo=1 f16=0  identical
+T=64    ldx=10240  lo=0 f16=1  identical
+T=1000  ldx=10240  lo=1 f16=1  identical
+T=4097  ldx=10240  lo=0 f16=0  identical
+T=4097  ldx=10304  lo=1 f16=0  identical
+MISMATCH rs T=257 ldx=10241 lo=0 f16=0: 22 of 1028 words differ, first at 151
+T=257   ldx=10241  lo=0 f16=0  DIFFERS
+MISMATCH rs T=257 ldx=10241 lo=1 f16=1: 17 of 1028 words differ, first at 84
+MISMATCH xn16_lo T=257 ldx=10241 lo=1 f16=1: 1147 of 2631936 words differ, first at 215079
+T=257   ldx=10241  lo=1 f16=1  DIFFERS
+MISMATCH rs T=2049 ldx=10241 lo=1 f16=0: 148 of 8196 words differ, first at 117
+MISMATCH xn16 T=2049 ldx=10241 lo=1 f16=0: 8 of 20983808 words differ, first at 1493577
+MISMATCH xn16_lo T=2049 ldx=10241 lo=1 f16=0: 11852 of 20983808 words differ, first at 299578
+T=2049  ldx=10241  lo=1 f16=0  DIFFERS
+MISMATCH rs T=1000 ldx=10242 lo=0 f16=1: 47 of 4000 words differ, first at 237
+T=1000  ldx=10242  lo=0 f16=1  DIFFERS
+MISMATCH rs T=1000 ldx=10243 lo=1 f16=1: 70 of 4000 words differ, first at 20
+MISMATCH xn16 T=1000 ldx=10243 lo=1 f16=1: 4 of 10242997 words differ, first at 960909
+MISMATCH xn16_lo T=1000 ldx=10243 lo=1 f16=1: 5330 of 10242997 words differ, first at 51240
+T=1000  ldx=10243  lo=1 f16=1  DIFFERS
+MISMATCH rs T=64 ldx=10241 lo=1 f16=0: 3 of 256 words differ, first at 142
+MISMATCH xn16_lo T=64 ldx=10241 lo=1 f16=0: 309 of 655423 words differ, first at 363611
+T=64    ldx=10241  lo=1 f16=0  DIFFERS
+RESULT: DIFFERS (18957 words)

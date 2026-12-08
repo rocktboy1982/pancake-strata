@@ -1,0 +1,6 @@
+rd_proof: files scanned=5 (newer than /home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbkvw-g-q4.rd-start)
+  /proc sample exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata EXPECTED
+  hipBLASLt table lines: 73 rows, runtime version 100500 x4 OK
+  'using hipBLASEx' lines: 0
+RD_PROOF ok n=0 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata
+RT_PROOF ok libs=6 (libamdhip64.so.7.17.26434-0000000, libhipblaslt.so.1.5)

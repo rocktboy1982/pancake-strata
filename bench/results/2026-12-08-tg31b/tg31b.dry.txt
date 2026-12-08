@@ -1,0 +1,8 @@
+spec: base /home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/q4g-preset.json, arms ['ref', 'stack', 'stackgdn'], reps 3, temperature 0.2, margin 0.05, validity margin 0.03
+tasks: 100 from /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/repo-history.json (code_edit 100, tool_call 0, qa 0)
+arm ref: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/logs/engine-ref.log'}
+arm stack: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/logs/engine-stack.log'}
+arm stackgdn: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tg31b/logs/engine-stackgdn.log'}
+plan: 4 server starts (base twice, 2 other arm(s)), 300 requests per start, 1200 in all; order ref#a -> stack -> stackgdn -> ref#b
+checkers: network namespace for model code not available here (limits only)
+dry run: ok (every checker passes its reference answer and fails its wrong one)

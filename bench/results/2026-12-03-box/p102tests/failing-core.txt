@@ -1,0 +1,4 @@
+hip_prefill_gr_write_norm_parity ...***Failed    4.72 sec
+native_grouped_parity ..............***Failed    5.31 sec
+	169 - hip_prefill_gr_write_norm_parity (Failed)
+	194 - native_grouped_parity (Failed)
