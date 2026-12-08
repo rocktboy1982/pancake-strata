@@ -17,6 +17,10 @@ HIP = dict(arch="gfx1100", backend="hip")
 NAMES = {k: e["plan_model_name"] for k, e in D["engines"].items()}
 
 
+# Qwen4 Balanced env since the KB bundle (T-2361): the exact pair + hcdown + the six env names (provisional until the card nbq4n3)
+QWEN4_BALANCED_ENV = {"STRATA_SH_STREAM": "1", "STRATA_SIDE_MIXER": "2", "STRATA_PF_HCDOWN": "1", "STRATA_HIP_QUEUE_PRIME": "nn", "STRATA_EXP_MODE": "8", "STRATA_VERIFY_QDEDUP": "1", "STRATA_GR_Q8_DOWN_MODE": "1", "STRATA_GR_Q8_PFS": "0", "STRATA_QFUSE_HC_LOCAL": "0"}
+
+
 def res(engine, tier, arch="gfx1100", backend="hip", **kw):
     return T.resolve(D, tier, NAMES[engine], arch, backend, **kw)
 
@@ -107,7 +111,7 @@ def test_apply_writes_block_and_replaces_setup_option_but_not_the_persons():
     cfg = {"args": ["--native", "x.gguf", "--prefill", "4096", "--vram-reserve-mib", "512"], "env": {}}
     T.apply_to_cfg(cfg, res("qwen4", "balanced"))
     assert cfg["args"] == ["--native", "x.gguf", "--prefill", "8192", "--vram-reserve-mib", "512"]
-    assert cfg["install_tier"]["tier"] == "balanced" and cfg["install_tier"]["env"] == {"STRATA_PF_HCDOWN": "1"}
+    assert cfg["install_tier"]["tier"] == "balanced" and cfg["install_tier"]["env"] == QWEN4_BALANCED_ENV
     r = res("qwen4", "balanced", explicit_args={"--prefill"})                                   # the person's own --prefill
     assert r.args == [] and any("--prefill" in k for k in r.kept)
     T.apply_to_cfg(cfg, res("qwen4", "exact", arch="gfx1030"))                                  # back to a plain install: the block goes
@@ -167,7 +171,7 @@ def test_startup_line_and_lossy_notice():
     line = r.startup_line()
     assert line.startswith("tier: balanced (gfx1100, qwen36):") and "lossy members: STRATA_Q36_ATT_GROUPED" in line and "0.0022" in line
     assert r.lossy_notice().startswith("LOSSY:") and "provisional" in r.lossy_notice()
-    assert res("qwen4", "exact").startup_line() == "tier: exact (ours): 1 speed-ups, answers match upstream within noise"
+    assert res("qwen4", "exact").startup_line() == "tier: exact (ours): 3 speed-ups, answers match upstream within noise"
     assert "no KL tool" in res("qwen4", "balanced").startup_line()
 
 
@@ -309,7 +313,7 @@ def test_setup_hook_end_to_end(monkeypatch):
     env = dict(cfg["install_tier"]["env"])
     tab = env.pop("STRATA_HIPBLASLT_TUNING", None)          # the Qwen4 table ships in the tree: the member is applied (path check)
     assert tab is None or tab.replace("\\", "/").endswith("terminal/tools/hip/gfx1100-hipblaslt-100500-q4.txt")
-    assert cfg["args"][-2:] == ["--prefill", "8192"] and env == {"STRATA_PF_HCDOWN": "1"}
+    assert cfg["args"][-2:] == ["--prefill", "8192"] and env == QWEN4_BALANCED_ENV
     again = {"model_name": NAMES["qwen4"], "args": ["--prefill", "4096"], "env": {}, "install_tier": cfg["install_tier"]}
     setup.TIER_ARGS.update(tier=None)                      # a re-run without the option remembers the tier
     setup.apply_install_tier(again)
@@ -318,7 +322,7 @@ def test_setup_hook_end_to_end(monkeypatch):
     setup.apply_install_tier(again)
     e2 = dict(again["install_tier"]["env"])
     e2.pop("STRATA_HIPBLASLT_TUNING", None)                # exact now carries the shipped Qwen4 table member
-    assert again["install_tier"]["tier"] == "exact" and e2 == {}
+    assert again["install_tier"]["tier"] == "exact" and e2 == {"STRATA_SH_STREAM": "1", "STRATA_SIDE_MIXER": "2"}
     nv = T.machine_dict(gpu_name="GTX 1660 Ti", arch="75", backend="cuda")
     monkeypatch.setattr(setup, "tier_machine_info", lambda cfg=None: nv)
     setup.TIER_ARGS.update(tier="max")

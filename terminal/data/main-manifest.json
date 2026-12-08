@@ -701,6 +701,52 @@
    "revert_commits": [],
    "existing_rc": false,
    "screen_verdict": null
+  },
+  {
+   "id": "q4-shstream-mixer",
+   "item": "Qwen4 SH_STREAM + SIDE_MIXER (Exact tier members)",
+   "switches": [
+    "STRATA_SH_STREAM",
+    "STRATA_SIDE_MIXER"
+   ],
+   "cls": "exact (text within the run-to-run null)",
+   "default": "off (a Qwen4 tier member on gfx1100; plain install unchanged)",
+   "evidence": [
+    "T-2356",
+    "T-2357"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (default-off env switches, applied by the install tier only)",
+   "reason": "nbkb2 n=3 pair vs exact: short decode +5.97%, edit +7.71%, long3k -0.53%, long64k -0.05%; text 6 of 25 vs null 8 of 25: within the null; both exist in the engine (default on other GPUs only); bundle caveat: measured on top of the exact tier; combined-tier card nbq4n3 pending",
+   "source": "upstream engine code, env switches (no new code)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
+  },
+  {
+   "id": "q4-env6",
+   "item": "Qwen4 six env names (Balanced and Max tier members)",
+   "switches": [
+    "STRATA_HIP_QUEUE_PRIME",
+    "STRATA_EXP_MODE",
+    "STRATA_VERIFY_QDEDUP",
+    "STRATA_GR_Q8_DOWN_MODE",
+    "STRATA_GR_Q8_PFS",
+    "STRATA_QFUSE_HC_LOCAL"
+   ],
+   "cls": "lossy (class kept until a gate)",
+   "default": "off (a Qwen4 tier member on gfx1100; plain install unchanged)",
+   "evidence": [
+    "T-2356",
+    "T-2357"
+   ],
+   "verdict": "PASS-OPTIN",
+   "in_main": "yes (default-off env switches, applied by the install tier only)",
+   "reason": "nbkb2: the six together +1.93% short / +1.55% edit (n=2); the whole bundle (pair + six) +9.25% / +8.24% (n=3), text within the null; register status rollback / opt-in / research; bundle caveat: measured on top of the exact tier; combined-tier card nbq4n3 pending",
+   "source": "upstream engine code, env switches (no new code)",
+   "revert_commits": [],
+   "existing_rc": false,
+   "screen_verdict": null
   }
  ]
 }

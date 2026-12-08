@@ -83,9 +83,12 @@
    "other_gpus": "every other GPU / backend: all three tiers write nothing (= today's defaults)",
    "tiers": {
     "exact": {
-     "status": "measured",
+     "status": "provisional",
      "lossy": false,
-     "env": {},
+     "env": {
+      "STRATA_SH_STREAM": "1",
+      "STRATA_SIDE_MIXER": "2"
+     },
      "args": [
       "--prefill",
       "8192"
@@ -120,28 +123,49 @@
        "switch": "exact stack as one arm (nofp8 build + table + --prefill 8192)",
        "numbers": "decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); text vs base: exact 5 of 25 differ against a null of 6 and 6 (nbq4x), tab 8, p8192 8, old fp8 build 6: within the null",
        "ledger": "T-2339, T-2352"
+      },
+      {
+       "switch": "STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2 (the pair)",
+       "numbers": "nbkb2 (n=3) vs exact: short decode +5.97%, edit +7.71%, 3K prefill -0.53%, 64K prefill -0.05%; text pair 6 of 25 differ vs null 8 of 25: within the null; sh alone +5.18% / +4.33% (n=2), mixer alone +1.23% / +3.06% (n=2); both switches are on by default only on other GPUs (register: gfx1151, sm_86), opt-in on gfx1100",
+       "ledger": "T-2356, T-2357"
       }
      ],
-     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text within the run-to-run null (5 of 25 replies differ from base vs a null of 6 and 6, T-2352)",
+     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192 + STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2; same math as the default; text within the run-to-run null (T-2352, T-2357)",
      "stack_measured": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6)",
      "member_class": {
       "--prefill": "exact",
-      "STRATA_HIPBLASLT_TUNING": "exact"
+      "STRATA_HIPBLASLT_TUNING": "exact",
+      "STRATA_SH_STREAM": "exact",
+      "STRATA_SIDE_MIXER": "exact"
      },
      "gains_pct": {},
-     "gains_note": "stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text within the null (T-2352)",
-     "text_note": "nbq4x (T-2352): replies differing from base: exact 5 of 25, table alone 8, --prefill 8192 alone 8, null 6 and 6, old fp8 build 6 (information): within the run-to-run null (coordinator's judgement; the owner may overrule); the earlier 7 of 25 vs null 0 of 25 (T-2340) is superseded"
+     "gains_note": "stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text within the null (T-2352); the pair adds short decode +5.97% / edit +7.71% on top (T-2357, not in gains_pct: bundle members: nbkb1 / nbkb2 measured; combined-tier card nbq4n3 pending)",
+     "text_note": "nbq4x (T-2352): replies differing from base: exact 5 of 25, table alone 8, --prefill 8192 alone 8, null 6 and 6, old fp8 build 6 (information): within the run-to-run null (coordinator's judgement; the owner may overrule); the earlier 7 of 25 vs null 0 of 25 (T-2340) is superseded; the pair SH_STREAM + SIDE_MIXER: 6 of 25 vs null 8 of 25, within the null (T-2357). BUNDLE CAVEAT: the bundle was measured on top of the EXACT tier only (pair / kbenv vs exact); the combinations with hcdown and gdnchunk are being measured by the box card nbq4n3 (pending); status words stay 'provisional' until that card."
     },
     "balanced": {
-     "status": "measured",
+     "status": "provisional",
      "lossy": true,
      "lossy_members": [
-      "STRATA_PF_HCDOWN"
+      "STRATA_PF_HCDOWN",
+      "STRATA_HIP_QUEUE_PRIME",
+      "STRATA_EXP_MODE",
+      "STRATA_VERIFY_QDEDUP",
+      "STRATA_GR_Q8_DOWN_MODE",
+      "STRATA_GR_Q8_PFS",
+      "STRATA_QFUSE_HC_LOCAL"
      ],
      "kl": null,
-     "text_note": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5])",
+     "text_note": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5]); the six names: text within the null on exact (T-2356, T-2357). BUNDLE CAVEAT: the bundle was measured on top of the EXACT tier only (pair / kbenv vs exact); the combinations with hcdown and gdnchunk are being measured by the box card nbq4n3 (pending); status words stay 'provisional' until that card.",
      "env": {
-      "STRATA_PF_HCDOWN": "1"
+      "STRATA_PF_HCDOWN": "1",
+      "STRATA_SH_STREAM": "1",
+      "STRATA_SIDE_MIXER": "2",
+      "STRATA_HIP_QUEUE_PRIME": "nn",
+      "STRATA_EXP_MODE": "8",
+      "STRATA_VERIFY_QDEDUP": "1",
+      "STRATA_GR_Q8_DOWN_MODE": "1",
+      "STRATA_GR_Q8_PFS": "0",
+      "STRATA_QFUSE_HC_LOCAL": "0"
      },
      "args": [
       "--prefill",
@@ -171,33 +195,60 @@
        "switch": "task gate tg31b on the Balanced stack (nofp8 build + table + --prefill 8192 + STRATA_PF_HCDOWN=1)",
        "numbers": "100 code_edit tasks x 3 reps: 204 / 300 = 68.0% vs base 410 / 600 = 68.3%: -0.3 pts [-3.3, +2.5], PASS (margin 5 pts); 2.1 s per run vs 2.7 s",
        "ledger": "T-2332"
+      },
+      {
+       "switch": "the six env names (STRATA_HIP_QUEUE_PRIME=nn, STRATA_EXP_MODE=8, STRATA_VERIFY_QDEDUP=1, STRATA_GR_Q8_DOWN_MODE=1, STRATA_GR_Q8_PFS=0, STRATA_QFUSE_HC_LOCAL=0)",
+       "numbers": "nbkb2 (n=2) the six together on exact: short +1.93%, edit +1.55%; the whole bundle (pair + six, kbenv, n=3): short +9.25%, edit +8.24%, 3K -0.26%, 64K +0.11%; text kbenv 7 of 25 vs null 8 of 25 (nbkb2) and 5 of 25 vs 6 of 25 (nbkb1): within the null; register status of the six: rollback / opt-in / research (class kept 'lossy' until a gate says otherwise)",
+       "ledger": "T-2356, T-2357"
       }
      ],
-     "summary": "exact + STRATA_PF_HCDOWN=1",
+     "summary": "exact (incl. SH_STREAM + SIDE_MIXER) + STRATA_PF_HCDOWN=1 + the six env names of the KB bundle",
      "member_class": {
       "STRATA_PF_HCDOWN": "lossy",
       "--prefill": "exact",
-      "STRATA_HIPBLASLT_TUNING": "exact"
+      "STRATA_HIPBLASLT_TUNING": "exact",
+      "STRATA_SH_STREAM": "exact",
+      "STRATA_SIDE_MIXER": "exact",
+      "STRATA_HIP_QUEUE_PRIME": "lossy",
+      "STRATA_EXP_MODE": "lossy",
+      "STRATA_VERIFY_QDEDUP": "lossy",
+      "STRATA_GR_Q8_DOWN_MODE": "lossy",
+      "STRATA_GR_Q8_PFS": "lossy",
+      "STRATA_QFUSE_HC_LOCAL": "lossy"
      },
      "gains_pct": {
       "decode_short": 22.4,
       "prefill_3k": 32.2,
       "prefill_64k": 83.6
      },
-     "gains_note": "full stack incl. hcdown, measured as an arm"
+     "gains_note": "full stack incl. hcdown, measured as an arm; the bundle adds short decode +9.25% / edit +8.24% on top of exact (T-2357), not in gains_pct (combined-tier card nbq4n3 pending)"
     },
     "max": {
-     "status": "measured",
+     "status": "provisional",
      "lossy": true,
      "lossy_members": [
       "STRATA_PF_HCDOWN",
-      "STRATA_GDN_CHUNKED"
+      "STRATA_GDN_CHUNKED",
+      "STRATA_HIP_QUEUE_PRIME",
+      "STRATA_EXP_MODE",
+      "STRATA_VERIFY_QDEDUP",
+      "STRATA_GR_Q8_DOWN_MODE",
+      "STRATA_GR_Q8_PFS",
+      "STRATA_QFUSE_HC_LOCAL"
      ],
      "kl": null,
-     "text_note": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5])",
+     "text_note": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5]) BUNDLE CAVEAT: the bundle was measured on top of the EXACT tier only (pair / kbenv vs exact); the combinations with hcdown and gdnchunk are being measured by the box card nbq4n3 (pending); status words stay 'provisional' until that card.",
      "env": {
       "STRATA_PF_HCDOWN": "1",
-      "STRATA_GDN_CHUNKED": "1"
+      "STRATA_GDN_CHUNKED": "1",
+      "STRATA_SH_STREAM": "1",
+      "STRATA_SIDE_MIXER": "2",
+      "STRATA_HIP_QUEUE_PRIME": "nn",
+      "STRATA_EXP_MODE": "8",
+      "STRATA_VERIFY_QDEDUP": "1",
+      "STRATA_GR_Q8_DOWN_MODE": "1",
+      "STRATA_GR_Q8_PFS": "0",
+      "STRATA_QFUSE_HC_LOCAL": "0"
      },
      "args": [
       "--prefill",
@@ -239,13 +290,21 @@
       "STRATA_PF_HCDOWN": "lossy",
       "STRATA_GDN_CHUNKED": "lossy",
       "--prefill": "exact",
-      "STRATA_HIPBLASLT_TUNING": "exact"
+      "STRATA_HIPBLASLT_TUNING": "exact",
+      "STRATA_SH_STREAM": "exact",
+      "STRATA_SIDE_MIXER": "exact",
+      "STRATA_HIP_QUEUE_PRIME": "lossy",
+      "STRATA_EXP_MODE": "lossy",
+      "STRATA_VERIFY_QDEDUP": "lossy",
+      "STRATA_GR_Q8_DOWN_MODE": "lossy",
+      "STRATA_GR_Q8_PFS": "lossy",
+      "STRATA_QFUSE_HC_LOCAL": "lossy"
      },
      "gains_pct": {
       "prefill_3k": 37.1,
       "prefill_64k": 92.7
      },
-     "gains_note": ""
+     "gains_note": "the bundle adds on top of exact (T-2357); not in gains_pct; combined-tier card nbq4n3 pending"
     }
    },
    "reference": {

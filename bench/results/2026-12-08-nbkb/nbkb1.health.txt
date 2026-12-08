@@ -1,0 +1,6 @@
+health exact-r0-a0.engine.log: non-finite 0, fatal 0, lines naming a kept name: 0
+health exact-r1-a0.engine.log: non-finite 0, fatal 0, lines naming a kept name: 0
+health exact2-r0-a0.engine.log: non-finite 0, fatal 0, lines naming a kept name: 0
+health exact2-r1-a0.engine.log: non-finite 0, fatal 0, lines naming a kept name: 0
+health kbenv-r0-a0.engine.log: non-finite 0, fatal 0, lines naming a kept name: 1
+health kbenv-r1-a0.engine.log: non-finite 0, fatal 0, lines naming a kept name: 1

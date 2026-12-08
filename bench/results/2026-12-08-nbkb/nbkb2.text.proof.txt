@@ -1,0 +1,5 @@
+MM_PROOF exact exact-r0-a0.engine.log: ok
+MM_PROOF pair pair-r0-a0.engine.log: ok
+MM_PROOF exact2 exact2-r0-a0.engine.log: ok
+MM_PROOF kbenv kbenv-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

@@ -157,16 +157,17 @@ var ENGINES = {
     "metrics": {},
     "together": false,
     "members": [
-     "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text within the run-to-run null (5 of 25 replies differ from base vs a null of 6 and 6, T-2352)",
+     "nofp8 build default + tuned hipBLASLt table + --prefill 8192 + STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2; same math as the default; text within the run-to-run null (T-2352, T-2357)",
      "KV fp8 build removal (STRATA_KV_FP8_BUILD AUTO = off on gfx11): already the dev code default on gfx1100/1101/1102 q4_lite; no switch to write (T-2298)",
      "tuned hipBLASLt table (B13): long3k prefill +31.5%, long10k +30.6%, decode +0.0% (n=3); text-equivalent within the null (T-2288)",
      "--prefill 8192 (pf8192): exact text, +39% 64K prefill (q4 pf8192 stage)",
-     "exact stack as one arm (nofp8 build + table + --prefill 8192): decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); text vs base: exact 5 of 25 differ against a null of 6 and 6 (nbq4x), tab 8, p8192 8, old fp8 build 6: within the null (T-2339, T-2352)"
+     "exact stack as one arm (nofp8 build + table + --prefill 8192): decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); text vs base: exact 5 of 25 differ against a null of 6 and 6 (nbq4x), tab 8, p8192 8, old fp8 build 6: within the null (T-2339, T-2352)",
+     "STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2 (the pair): nbkb2 (n=3) vs exact: short decode +5.97%, edit +7.71%, 3K prefill -0.53%, 64K prefill -0.05%; text pair 6 of 25 differ vs null 8 of 25: within the null; sh alone +5.18% / +4.33% (n=2), mixer alone +1.23% / +3.06% (n=2); both switches are on by default only on other GPUs (register: gfx1151, sm_86), opt-in on gfx1100 (T-2356, T-2357)"
     ],
     "quality": "Same answers as stock Strata (within the run-to-run noise).",
     "kl": null,
-    "status": "measured",
-    "statusNote": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6); stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text within the null (T-2352)"
+    "status": "provisional",
+    "statusNote": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6); stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text within the null (T-2352); the pair adds short decode +5.97% / edit +7.71% on top (T-2357, not in gains_pct: bundle members: nbkb1 / nbkb2 measured; combined-tier card nbq4n3 pending)"
    },
    "balanced": {
     "metrics": {
@@ -176,15 +177,16 @@ var ENGINES = {
     },
     "together": true,
     "members": [
-     "exact + STRATA_PF_HCDOWN=1",
+     "exact (incl. SH_STREAM + SIDE_MIXER) + STRATA_PF_HCDOWN=1 + the six env names of the KB bundle",
      "STRATA_PF_HCDOWN=1: +11.7% / +14.7% prefill; text differs 6 of 25 (null 2 of 25) (T-2332 (tg31b PASS))",
      "full stack with hcdown (measured as an arm): +22.4% decode, +32.2% 3K prefill, +83.6% 64K prefill (nbq4s1; task gate T-2332 (tg31b) on the same stack)",
-     "task gate tg31b on the Balanced stack (nofp8 build + table + --prefill 8192 + STRATA_PF_HCDOWN=1): 100 code_edit tasks x 3 reps: 204 / 300 = 68.0% vs base 410 / 600 = 68.3%: -0.3 pts [-3.3, +2.5], PASS (margin 5 pts); 2.1 s per run vs 2.7 s (T-2332)"
+     "task gate tg31b on the Balanced stack (nofp8 build + table + --prefill 8192 + STRATA_PF_HCDOWN=1): 100 code_edit tasks x 3 reps: 204 / 300 = 68.0% vs base 410 / 600 = 68.3%: -0.3 pts [-3.3, +2.5], PASS (margin 5 pts); 2.1 s per run vs 2.7 s (T-2332)",
+     "the six env names (STRATA_HIP_QUEUE_PRIME=nn, STRATA_EXP_MODE=8, STRATA_VERIFY_QDEDUP=1, STRATA_GR_Q8_DOWN_MODE=1, STRATA_GR_Q8_PFS=0, STRATA_QFUSE_HC_LOCAL=0): nbkb2 (n=2) the six together on exact: short +1.93%, edit +1.55%; the whole bundle (pair + six, kbenv, n=3): short +9.25%, edit +8.24%, 3K -0.26%, 64K +0.11%; text kbenv 7 of 25 vs null 8 of 25 (nbkb2) and 5 of 25 vs 6 of 25 (nbkb1): within the null; register status of the six: rollback / opt-in / research (class kept 'lossy' until a gate says otherwise) (T-2356, T-2357)"
     ],
-    "quality": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5])",
+    "quality": "text differs in 6 of 25 prompts against a run-to-run null of 2 of 25; there is no KL tool for this engine yet; task gate tg31b (T-2332): PASS (code-edit tasks: 68.0% vs base 68.3%, -0.3 pts, 95% interval [-3.3, +2.5]); the six names: text within the null on exact (T-2356, T-2357). BUNDLE CAVEAT: the bundle was measured on top of the EXACT tier only (pair / kbenv vs exact); the combinations with hcdown and gdnchunk are being measured by the box card nbq4n3 (pending); status words stay 'provisional' until that card.",
     "kl": null,
-    "status": "measured",
-    "statusNote": "full stack incl. hcdown, measured as an arm"
+    "status": "provisional",
+    "statusNote": "full stack incl. hcdown, measured as an arm; the bundle adds short decode +9.25% / edit +8.24% on top of exact (T-2357), not in gains_pct (combined-tier card nbq4n3 pending)"
    },
    "max": {
     "metrics": {
@@ -199,10 +201,10 @@ var ENGINES = {
      "task gate tg31b on the Max stack (Balanced + STRATA_GDN_CHUNKED=1): 202 / 300 = 67.3% vs base 68.3%: -1.0 pts [-3.5, +1.5], PASS (margin 5 pts) (T-2332)",
      "all-in card (Max stack, n=2, old stock build as base): short decode +22.75%, 3K prefill +36.97%, 64K prefill +92.91% (T-2339)"
     ],
-    "quality": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5])",
+    "quality": "HCDOWN: 6 of 25 prompts differ (null 2); GDN_CHUNKED lossy-small; no KL tool for this engine yet; task gate tg31b with GDN_CHUNKED (T-2332): PASS (67.3% vs 68.3%, -1.0 pts [-3.5, +1.5]) BUNDLE CAVEAT: the bundle was measured on top of the EXACT tier only (pair / kbenv vs exact); the combinations with hcdown and gdnchunk are being measured by the box card nbq4n3 (pending); status words stay 'provisional' until that card.",
     "kl": null,
-    "status": "measured",
-    "statusNote": "see the evidence list"
+    "status": "provisional",
+    "statusNote": "the bundle adds on top of exact (T-2357); not in gains_pct; combined-tier card nbq4n3 pending"
    }
   }
  },
