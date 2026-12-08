@@ -157,16 +157,16 @@ var ENGINES = {
     "metrics": {},
     "together": false,
     "members": [
-     "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text identity OPEN (7 of 25 replies differ from the old stock build, T-2340)",
+     "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text within the run-to-run null (5 of 25 replies differ from base vs a null of 6 and 6, T-2352)",
      "KV fp8 build removal (STRATA_KV_FP8_BUILD AUTO = off on gfx11): already the dev code default on gfx1100/1101/1102 q4_lite; no switch to write (T-2298)",
      "tuned hipBLASLt table (B13): long3k prefill +31.5%, long10k +30.6%, decode +0.0% (n=3); text-equivalent within the null (T-2288)",
      "--prefill 8192 (pf8192): exact text, +39% 64K prefill (q4 pf8192 stage)",
-     "exact stack as one arm (nofp8 build + table + --prefill 8192): decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); replies differ from the old stock build in 7 of 25 requests (null 0 of 25): OPEN, per-member check nbq4x queued (T-2339, T-2340)"
+     "exact stack as one arm (nofp8 build + table + --prefill 8192): decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); text vs base: exact 5 of 25 differ against a null of 6 and 6 (nbq4x), tab 8, p8192 8, old fp8 build 6: within the null (T-2339, T-2352)"
     ],
     "quality": "Same answers as stock Strata (within the run-to-run noise).",
     "kl": null,
-    "status": "provisional",
-    "statusNote": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change). TEXT identity is OPEN: 7 of 25 replies differ from the old stock build against a null of 0 of 25 (nbai-q4-txt, T-2340; the comparison mixes the build change and the members); the per-member check nbq4x is queued; the Exact members stay as they are until it reports; stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text identity per member OPEN (nbq4x)"
+    "status": "measured",
+    "statusNote": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6); stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text within the null (T-2352)"
    },
    "balanced": {
     "metrics": {
@@ -293,7 +293,7 @@ var ENGINES = {
      "exact + GQA_SHARED + DEC_FUSE=31 (decode focus)",
      "STRATA_INK_GQA_SHARED=1: KL 4.4e-4, +20.2% decode at 32K, +2.2% at 4K (screen n=1) (T-2278)",
      "STRATA_INK_DEC_FUSE=31: exact; +5.0% / +4.3% decode (T-2278, T-2245)",
-     "task gate tg31c: task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added (T-2346)"
+     "task gate tg31c: task gate tg31c (Inkling-2-Mini, 100 tasks x 3 reps, older dev27 binary; arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED; NOT the all-in stack C): base 64.7%; fast-moe8 65.7% (+1.0 pts [-1.3, +3.7], PASS); gqa 64.3% (-0.3 pts [-2.3, +1.3], PASS); code-edit tasks only; PASS = not detectably worse than 5 pts, not equal (T-2346)"
     ],
     "quality": "KL 0.00044 against the default. decode focus: +20.2% decode at 32K (screen n=1)",
     "kl": 0.00044,
@@ -312,7 +312,7 @@ var ENGINES = {
      "STRATA_INK_GFX11_FAST=1: +68.7% / +81.9% / +87.4% prefill; KL 0.00235 (nbinkfast stages)",
      "STRATA_HIP_MOE_I8=1: +7.0% (4K) / +6.1% (32K) prefill; smoke text differs (T-2276)",
      "STRATA_INK_DEC_FUSE=31: exact; +5.0% / +4.3% decode (T-2278)",
-     "task gate tg31c: task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added (T-2346)"
+     "task gate tg31c: task gate tg31c (Inkling-2-Mini, 100 tasks x 3 reps, older dev27 binary; arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED; NOT the all-in stack C): base 64.7%; fast-moe8 65.7% (+1.0 pts [-1.3, +3.7], PASS); gqa 64.3% (-0.3 pts [-2.3, +1.3], PASS); code-edit tasks only; PASS = not detectably worse than 5 pts, not equal (T-2346)"
     ],
     "quality": "KL 0.00235 against the default. prefill focus: +68.7% / +81.9% / +87.4% prefill",
     "kl": 0.00235,

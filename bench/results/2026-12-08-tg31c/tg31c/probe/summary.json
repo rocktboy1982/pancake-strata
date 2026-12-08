@@ -1,0 +1,95 @@
+{
+ "arms": {
+  "ref": {
+   "stats": {
+    "n": 20,
+    "ok": 10,
+    "rate": 0.5,
+    "lo": 0.2992949144298199,
+    "hi": 0.7007050855701801,
+    "kinds": {
+     "code_edit": {
+      "n": 20,
+      "rate": 0.5
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.0985,
+    "s_per_success": 5.1531,
+    "tokens_per_run": 270.35,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.35966023772146216,
+    "within": {
+     "0.25": 0.3,
+     "0.5": 0.45,
+     "0.75": 0.5,
+     "1": 0.5
+    }
+   }
+  },
+  "fast-moe8": {
+   "stats": {
+    "n": 20,
+    "ok": 12,
+    "rate": 0.6,
+    "lo": 0.3865779423152061,
+    "hi": 0.7811960325858074,
+    "kinds": {
+     "code_edit": {
+      "n": 20,
+      "rate": 0.6
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.6440000000000001,
+    "s_per_success": 3.9395000000000002,
+    "tokens_per_run": 266.15,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.4527136129176946,
+    "within": {
+     "0.25": 0.4,
+     "0.5": 0.55,
+     "0.75": 0.6,
+     "1": 0.6
+    }
+   },
+   "success_diff": {
+    "diff": 0.1,
+    "lo": 0.0,
+    "hi": 0.25,
+    "tasks": 20
+   },
+   "auc_diff": {
+    "diff": 0.09305337519623234,
+    "lo": 0.005640278089257688,
+    "hi": 0.21952231442027365
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "hist-strata-cli-monitor-choose-glyphs",
+     "arm": 1.0,
+     "base": 0.0
+    },
+    {
+     "task": "impl-launch-params-check-name",
+     "arm": 1.0,
+     "base": 0.0
+    }
+   ]
+  }
+ },
+ "margin": 0.05,
+ "validity_margin": 0.03,
+ "resample_tasks": true,
+ "resample_reps": false,
+ "warnings": [],
+ "auc_horizon_s": 8.92
+}

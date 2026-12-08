@@ -83,7 +83,7 @@
    "other_gpus": "every other GPU / backend: all three tiers write nothing (= today's defaults)",
    "tiers": {
     "exact": {
-     "status": "provisional",
+     "status": "measured",
      "lossy": false,
      "env": {},
      "args": [
@@ -118,18 +118,19 @@
       },
       {
        "switch": "exact stack as one arm (nofp8 build + table + --prefill 8192)",
-       "numbers": "decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); replies differ from the old stock build in 7 of 25 requests (null 0 of 25): OPEN, per-member check nbq4x queued",
-       "ledger": "T-2339, T-2340"
+       "numbers": "decode +22.85%, 3K prefill +31.40%, 64K prefill +82.40% (n=2, base = old stock build); text vs base: exact 5 of 25 differ against a null of 6 and 6 (nbq4x), tab 8, p8192 8, old fp8 build 6: within the null",
+       "ledger": "T-2339, T-2352"
       }
      ],
-     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text identity OPEN (7 of 25 replies differ from the old stock build, T-2340)",
-     "stack_measured": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change). TEXT identity is OPEN: 7 of 25 replies differ from the old stock build against a null of 0 of 25 (nbai-q4-txt, T-2340; the comparison mixes the build change and the members); the per-member check nbq4x is queued; the Exact members stay as they are until it reports",
+     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192; same math as the default; text within the run-to-run null (5 of 25 replies differ from base vs a null of 6 and 6, T-2352)",
+     "stack_measured": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6)",
      "member_class": {
       "--prefill": "exact",
       "STRATA_HIPBLASLT_TUNING": "exact"
      },
      "gains_pct": {},
-     "gains_note": "stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text identity per member OPEN (nbq4x)"
+     "gains_note": "stack measured as one arm (T-2339: +22.85% decode, +31.40% 3K, +82.40% 64K prefill); the numbers here are the members' own; text within the null (T-2352)",
+     "text_note": "nbq4x (T-2352): replies differing from base: exact 5 of 25, table alone 8, --prefill 8192 alone 8, null 6 and 6, old fp8 build 6 (information): within the run-to-run null (coordinator's judgement; the owner may overrule); the earlier 7 of 25 vs null 0 of 25 (T-2340) is superseded"
     },
     "balanced": {
      "status": "measured",
@@ -680,7 +681,7 @@
       },
       {
        "switch": "task gate tg31c",
-       "numbers": "task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added",
+       "numbers": "task gate tg31c (Inkling-2-Mini, 100 tasks x 3 reps, older dev27 binary; arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED; NOT the all-in stack C): base 64.7%; fast-moe8 65.7% (+1.0 pts [-1.3, +3.7], PASS); gqa 64.3% (-0.3 pts [-2.3, +1.3], PASS); code-edit tasks only; PASS = not detectably worse than 5 pts, not equal",
        "ledger": "T-2346"
       }
      ],
@@ -731,7 +732,7 @@
       },
       {
        "switch": "task gate tg31c",
-       "numbers": "task gate tg31c (arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED) running 2026-12-08; result to be added",
+       "numbers": "task gate tg31c (Inkling-2-Mini, 100 tasks x 3 reps, older dev27 binary; arms fast-moe8 = GFX11_FAST + MOE_I8, gqa = GQA_SHARED; NOT the all-in stack C): base 64.7%; fast-moe8 65.7% (+1.0 pts [-1.3, +3.7], PASS); gqa 64.3% (-0.3 pts [-2.3, +1.3], PASS); code-edit tasks only; PASS = not detectably worse than 5 pts, not equal",
        "ledger": "T-2346"
       }
      ],
