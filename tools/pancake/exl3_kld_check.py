@@ -224,10 +224,11 @@ def cmd_dump(a):
             P = len(it["prompt"])
             x = torch.tensor([ids], dtype=torch.long)
             with torch.inference_mode():
-                logits = model.forward(x, {"attn_mode": "flash_attn_nc"})
+                nlast = len(ids) - (P - 1)     # only the scored positions need logits: a 64k prompt would be 32 GB of fp16 logits
+                logits = model.forward(x, {"attn_mode": "flash_attn_nc", "last_tokens_only": nlast})
             first = nline
             for pos in range(P - 1, len(ids) - 1):
-                row = logits[0, pos, :PAD_VOCAB].float().cpu()
+                row = logits[0, pos - (P - 1), :PAD_VOCAB].float().cpu()
                 lp = torch.log_softmax(row, dim=-1)
                 tgt = ids[pos + 1]
                 top = torch.topk(lp, a.topk)
