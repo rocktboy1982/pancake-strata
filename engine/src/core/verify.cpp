@@ -248,6 +248,9 @@ bool window_taps(void* w, const std::vector<int>& layers, const float** tap_dev,
 }  // namespace strata::metal_engine
 #endif
 
+#if defined(STRATA_USE_HIP)
+namespace strata::kernels { bool rdna_q6k_enabled(); }   // STRATA_XTX_FUSE & 2097152
+#endif
 namespace strata::core {
 namespace {
 
@@ -5342,6 +5345,17 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                         native_of(rsu, v.name("ffn_up_shexp.weight"), nerr) && rsg->native_type == 8 && rsu->native_type == 8 &&
                         !strata::kernels::native_q8_0_is_inplace(rsg->native_data) &&
                         !strata::kernels::native_q8_0_is_inplace(rsu->native_data)) {
+#ifdef STRATA_Q4_OPT
+                        // (native_router_topk_logits' weights, where route_and_plan_256x8 below may round its softmax differently)
+                        if ((xtx_fuse() & 2097152) != 0 && (xtx_fuse() & 4096) != 0 && NE == 256 && K == 8 && ar_on() && !rs_on_ &&
+                            hits_.d_res != nullptr && strata::kernels::rdna_q6k_enabled())
+                            sh_gu_done = plan_fused = strata::kernels::xtx_route_shared_plan(
+                                mixed_ + tb * N, (int) N, (const uint16_t*) w_router->data, logits_ + tb * NE, (const uint16_t*) w_sgi->data,
+                                sh_g_ + tb, nat_xq_ + (size_t) tb * (N / 32) * 36, rsg->native_data, rsu->native_data,
+                                sh_gate_ + (size_t) tb * g.n_ff, sh_up_ + (size_t) tb * g.n_ff, (int) g.n_ff, n, ids_ + tb * K, w_ + tb * K,
+                                hits_.d_res + l * g.n_expert, hits_.cache_base, slot_off_d_, (long long) hits_.blob,
+                                plan_ + (size_t) grp * (size_t) (plan_i32_ + 16), (long long) max_t_ * K, m_plan_err_, cs);
+#endif
                         if (!sh_gu_done)
                             sh_gu_done = strata::kernels::rdna_route_shared(
                                 mixed_ + tb * N, (int) N, (const uint16_t*) w_router->data, logits_ + tb * NE, (int) NE,
@@ -5424,7 +5438,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 bf16_gemv_fp32_mmvf_multi(mixed_ + tb * N, N, (const uint16_t*) w_router->data, logits_ + tb * NE, NE, N,
                                           NE, n, cs);
 #ifdef STRATA_Q4_OPT
-                if (NE == 256) {   // qwen4-opt: top-8 on the logits; with every expert resident the plan rides in the same launch
+                if (plan_fused) {
+                } else if (NE == 256) {   // qwen4-opt: top-8 on the logits; with every expert resident the plan rides in the same launch
                     static const bool route_w64_on = [] {
                         const char* v = std::getenv("STRATA_ROUTE_W64");
                         return v == nullptr || v[0] == '\0' || v[0] != '0';
@@ -5882,6 +5897,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             }
         };
         bool hits_in_combine = false;
+        bool xcmb = false;          // STRATA_XTX_FUSE & 1048576: the experts' launch combined
         bool hits_direct = false;   // STRATA_XTX_FUSE & 4: the parts already hold the VRAM rows
         if (layer_ar_here) {
             strata::dispatch::note(ar_on()
@@ -5923,9 +5939,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 if (sh_fold_[grp] != nullptr) {
                     const auto& f = lay.fmt[(size_t) l];
                     const NativeExpertLayout L = native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+                    const strata::kernels::XtxCombine xc{parts_out, w_ + tb * K, shared_ + tb * N, sh_g_ + tb, bo_ + tb * N, n};
+                    xcmb = (xtx_fuse() & 1048576) != 0 && K == 8 && N == 2048 && sg_gated_[grp] && native_moe_combine_enabled();
                     if (!xtx_expert_shared(L, p_ptr, p_start, p_counts, p_dst, p_tok, cap, cap, nat_xq_ + (size_t) tb * (N / 32) * 36,
                                            hit_scratch_, parts_out, sh_gate_ + (size_t) tb * g.n_ff, sh_up_ + (size_t) tb * g.n_ff,
-                                           sh_fold_[grp], shared_ + tb * N, n, cs)) {
+                                           sh_fold_[grp], shared_ + tb * N, n, cs, xcmb ? &xc : nullptr)) {
                         err = "verify: the experts' launch declined the shared expert it was given (STRATA_XTX_FUSE & 32768)";
                         return false;
                     }

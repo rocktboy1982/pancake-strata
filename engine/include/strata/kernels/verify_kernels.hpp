@@ -213,6 +213,11 @@ void gpu_noop(void* stream);
 /// pair): the strided device-to-device cudaMemcpy2DAsync as a kernel, so the window's chain stays kernel to kernel.
 /// w and src_w multiples of 4 floats, both pointers 16-byte aligned.
 void copy_rows_strided(float* dst, const float* src, int64_t rows, int64_t w, int64_t src_w, void* stream);
+/// HIP (STRATA_XTX_FUSE & 2097152): rdna_route_shared + xtx_route_plan in one launch
+bool xtx_route_shared_plan(const float* x, int n_in, const uint16_t* w_router, float* logits, const uint16_t* w_gate_inp, float* sg, const void* xq,
+                           const void* w_gate, const void* w_up, float* gate, float* up, int n_ff, int n_tok, int32_t* ids, float* weights,
+                           const int32_t* res_layer, const uint8_t* cache_base, const unsigned long long* slot_off, long long blob,
+                           int32_t* plan, long long capx, uint32_t* plan_err, void* stream);
 
 // ---- perf-review E-6: a layer whose routed experts are all in VRAM needs nothing from the host
 /// One group's plan, built on the device when every routed expert of its n*k entries is resident: the host pool's

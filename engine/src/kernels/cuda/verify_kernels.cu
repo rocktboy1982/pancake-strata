@@ -3254,6 +3254,96 @@ __global__ void __launch_bounds__(256) xtx_route_plan_kernel(const float* __rest
                                                              int32_t* __restrict__ pl, long long capx, volatile uint32_t* plan_err) {
     xtx_route_plan_body(logits, ids, weights, n_tok, res, cache_base, slot_off, blob, pl, capx, plan_err);
 }
+// STRATA_XTX_FUSE & 2097152: rdna_route_shared_kernel (rdna_mmvq.cu: the router's 256 BF16 rows, the shared expert's gate row and its gate
+// / up Q8_0 rows) and xtx_route_plan_kernel in one launch: the LAST of the 32 router blocks to finish picks the top-8 and plans (no block waits).
+__device__ unsigned g_xtx_route_cnt;   // zero at load; each launch leaves it zero
+struct XtxRoute {
+    const float* x; const uint16_t* wr; float* logits; const uint16_t* wg; float* sg; const void *xq, *w_gate, *w_up; float *gate, *up;
+    int n_in, n_ff, n_tok;
+    int32_t* ids; float* weights; const int32_t* res; const uint8_t* cache_base; const unsigned long long* slot_off; long long blob;
+    int32_t* pl; long long capx; volatile uint32_t* plan_err;
+};
+__device__ __forceinline__ float xtx_rp_wsum(float v) {
+#define XTX_DPP(val, c) __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(val), c, 0xf, 0xf, false))
+    v += XTX_DPP(v, 0x161);
+    v += XTX_DPP(v, 0x162);
+    v += XTX_DPP(v, 0x164);
+    v += XTX_DPP(v, 0x168);
+    v += __int_as_float(__builtin_amdgcn_permlanex16(0, __float_as_int(v), 0x76543210, 0xfedcba98, false, false));
+#undef XTX_DPP
+    return v;
+}
+template <int NC>
+__global__ void __launch_bounds__(256) xtx_route_shared_plan_kernel(XtxRoute m) {
+    typedef uint32_t u32_a2 __attribute__((aligned(2), may_alias));
+    constexpr int ne = 256;
+    const int lane = threadIdx.x & 31, n_in = m.n_in, n_ff = m.n_ff;
+    int row = blockIdx.x * 8 + (threadIdx.x >> 5);
+    float acc[NC];
+#pragma unroll
+    for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
+    if (row <= ne) {
+        const uint2* __restrict__ w = reinterpret_cast<const uint2*>(row < ne ? m.wr + (size_t) row * n_in : m.wg) + lane;
+        const int steps = n_in / 128;
+#pragma unroll 4
+        for (int st = 0; st < steps; ++st) {
+            const uint2 q = w[st * 32];
+            const float w0 = __int_as_float((int) (q.x << 16)), w1 = __int_as_float((int) (q.x & 0xffff0000u));
+            const float w2 = __int_as_float((int) (q.y << 16)), w3 = __int_as_float((int) (q.y & 0xffff0000u));
+#pragma unroll
+            for (int c = 0; c < NC; ++c) {
+                const float4 v = reinterpret_cast<const float4*>(m.x + (size_t) c * n_in)[st * 32 + lane];
+                acc[c] = fmaf(w3, v.w, fmaf(w2, v.z, fmaf(w1, v.y, fmaf(w0, v.x, acc[c]))));
+            }
+        }
+#pragma unroll
+        for (int c = 0; c < NC; ++c) {
+            const float v = xtx_rp_wsum(acc[c]);
+            if (lane == 0) { if (row < ne) m.logits[(size_t) c * ne + row] = v; else m.sg[c] = v; }
+        }
+    } else {
+        row -= ne + 1;
+        const uint8_t* w = (const uint8_t*) m.w_gate;
+        float* y = m.gate;
+        if (row >= n_ff) { row -= n_ff; w = (const uint8_t*) m.w_up; y = m.up; }
+        if (row < n_ff) {
+            const int nb = n_in / 32, q_off = (lane & 3) * 8, steps = nb / 8;
+            const uint8_t* __restrict__ rw = w + ((size_t) row * nb + (lane >> 2)) * 34;
+            const GdnQ81* __restrict__ xr = (const GdnQ81*) m.xq + (lane >> 2);
+#pragma unroll 2
+            for (int st = 0; st < steps; ++st) {
+                const uint8_t* wb = rw + st * 8 * 34;
+                const float wd = __half2float(*(const __half*) wb);
+                const int q0 = (int) *(const u32_a2*) (wb + 2 + q_off), q1 = (int) *(const u32_a2*) (wb + 6 + q_off);
+#pragma unroll
+                for (int c = 0; c < NC; ++c) {
+                    const GdnQ81* xb = xr + (size_t) c * nb + st * 8;
+                    const int* qp = reinterpret_cast<const int*>(xb->qs + q_off);
+                    int s = __dp4a(q0, qp[0], 0);
+                    s = __dp4a(q1, qp[1], s);
+                    acc[c] = fmaf(wd * __low2float(xb->ds), (float) s, acc[c]);
+                }
+            }
+#pragma unroll
+            for (int c = 0; c < NC; ++c) {
+                const float v = xtx_rp_wsum(acc[c]);
+                if (lane == 0) y[(size_t) c * n_ff + row] = v;
+            }
+        }
+    }
+    if (blockIdx.x >= ne / 8) return;
+    __shared__ int last;
+    __threadfence();
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        last = __hip_atomic_fetch_add(&g_xtx_route_cnt, 1u, __ATOMIC_ACQ_REL, __HIP_MEMORY_SCOPE_AGENT) == (unsigned) (ne / 8 - 1);
+        if (last) __hip_atomic_store(&g_xtx_route_cnt, 0u, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);
+    }
+    __syncthreads();
+    if (!last) return;
+    __threadfence();
+    xtx_route_plan_body(m.logits, m.ids, m.weights, m.n_tok, m.res, m.cache_base, m.slot_off, m.blob, m.pl, m.capx, m.plan_err);
+}
 #endif
 
 #if defined(STRATA_Q4_OPT)
@@ -5565,6 +5655,38 @@ void resident_plan_pcie(const int32_t* ids, int n_entries, int k, const int32_t*
     }
     check("resident_plan_pcie");
 }
+bool xtx_route_shared_plan(const float* x, int n_in, const uint16_t* w_router, float* logits, const uint16_t* w_gate_inp, float* sg, const void* xq,
+                           const void* w_gate, const void* w_up, float* gate, float* up, int n_ff, int n_tok, int32_t* ids, float* weights,
+                           const int32_t* res_layer, const uint8_t* cache_base, const unsigned long long* slot_off, long long blob,
+                           int32_t* plan, long long capx, uint32_t* plan_err, void* stream) {
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    if (n_tok < 1 || n_tok > 8 || n_in <= 0 || (n_in % 256) != 0 || n_ff < 1 ||
+        (((uintptr_t) x & 15u) | ((uintptr_t) w_router & 7u) | ((uintptr_t) w_gate_inp & 7u)) != 0)
+        return false;
+    const XtxRoute m{x, w_router, logits, w_gate_inp, sg, xq, w_gate, w_up, gate, up, n_in, n_ff, n_tok,
+                     ids, weights, res_layer, cache_base, slot_off, blob, plan, capx, plan_err};
+    const unsigned blocks = (unsigned) ((256 + 1 + 2 * n_ff + 7) / 8);
+    cudaStream_t s = (cudaStream_t) stream;
+    switch (n_tok) {
+        case 1: xtx_route_shared_plan_kernel<1><<<blocks, 256, 0, s>>>(m); break;
+        case 2: xtx_route_shared_plan_kernel<2><<<blocks, 256, 0, s>>>(m); break;
+        case 3: xtx_route_shared_plan_kernel<3><<<blocks, 256, 0, s>>>(m); break;
+        case 4: xtx_route_shared_plan_kernel<4><<<blocks, 256, 0, s>>>(m); break;
+        case 5: xtx_route_shared_plan_kernel<5><<<blocks, 256, 0, s>>>(m); break;
+        case 6: xtx_route_shared_plan_kernel<6><<<blocks, 256, 0, s>>>(m); break;
+        case 7: xtx_route_shared_plan_kernel<7><<<blocks, 256, 0, s>>>(m); break;
+        default: xtx_route_shared_plan_kernel<8><<<blocks, 256, 0, s>>>(m); break;
+    }
+    check("xtx_route_shared_plan");
+    return true;
+#else
+    (void) x; (void) n_in; (void) w_router; (void) logits; (void) w_gate_inp; (void) sg; (void) xq; (void) w_gate; (void) w_up; (void) gate; (void) up;
+    (void) n_ff; (void) n_tok; (void) ids; (void) weights; (void) res_layer; (void) cache_base; (void) slot_off; (void) blob; (void) plan; (void) capx;
+    (void) plan_err; (void) stream;
+    return false;
+#endif
+}
+
 bool xtx_route_plan(const float* logits, int32_t* ids, float* weights, int n_tok, const int32_t* res_layer, const uint8_t* cache_base,
                     const unsigned long long* slot_off, long long blob, int32_t* plan, long long capx, uint32_t* plan_err, void* stream) {
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
