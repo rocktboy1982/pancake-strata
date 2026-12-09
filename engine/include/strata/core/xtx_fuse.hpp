@@ -5,11 +5,18 @@
 // for; anything else keeps its own launches.  The matrix-vector bits use the row-per-wave kernels of rdna_mmvq.cu, so they also need
 // rdna_q6k_enabled() (STRATA_HIP_FAST_DEC=1, STRATA_RDNA_Q6K=1 or STRATA_RDNA23=1).
 //
+//          1  the shared expert's gate row in the router's launch without all experts resident (with STRATA_LFUSE=1)
 //          2  the shared expert reads the experts' q8_1 image of the same rows
+//          4  the VRAM experts write their rows of the parts directly
 //          8  the GDN qkv and z projections in one launch (both Q8_0)
 //         16  the shared expert's gate / up in one launch
 //         32  every other Q8_0 projection on the row-per-wave kernel
 //         64  the QSA q, k and v projections in one launch
+//        128  the VRAM-hit plan and the doorbell in one launch
+//        256  the router, the shared expert's gate row and its gate / up in one launch (with 2)
+//       1024  the GDN gates (alpha / beta) in the qkv + z launch (with 8, Q8_0 qkv / z)
+//       2048  the indexer's key / query projections in the q + k + v launch (with 64)
+//       4096  the router's top-8 and the all-resident plan in one launch
 #pragma once
 
 #include <cstdlib>

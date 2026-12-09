@@ -1943,7 +1943,7 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
     const bool use_gu_il = (nw.q8_1_il != nullptr) && (n_tok >= 2) &&
                            (native_mmvq_il_supported(nw.gate_type, n_tok, (int) n_ff) ||
                             native_mmvq_il_supported(nw.up_type, n_tok, (int) n_ff));
-    bool gu_seg = false;
+    bool gu_seg = (lfuse & 4) != 0;   // the caller computed gate and up with the router (rdna_route_shared)
 #if defined(__HIPCC__)
     const bool xtx_pair = (strata::core::xtx_fuse() & 16) != 0;
     if (!gu_seg && xtx_pair && nw.gate_type == 8 && nw.up_type == 8 && n_tok <= 8) {
