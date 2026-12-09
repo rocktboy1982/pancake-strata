@@ -1,0 +1,36 @@
+COST_TRACE dev_s1.trace 67995 bytes
+COST_TRACE dev_s2.trace 67995 bytes
+COST_TRACE dev_s3.trace 67995 bytes
+COST_TRACE dev_s4.trace 67995 bytes
+COST_TRACE dev_s5.trace 62299 bytes
+COST_TRACE dev_s6.trace 62299 bytes
+COST_TRACE main_s1.trace 62950 bytes
+COST_TRACE main_s2.trace 63801 bytes
+COST_TRACE main_s3.trace 62950 bytes
+COST_TRACE main_s4.trace 62950 bytes
+COST_TRACE main_s5.trace 62950 bytes
+COST_TRACE main_s6.trace 62950 bytes
+COST_START dev_s1    BAD  edit 172.4 tok/s acc/win 2.10 | rounds 587, fresh 349 (6007 ms) | fresh median ms by class: L3=17.4(n6) M1=17.8(n18) M2=15.3(n23) M3=17.2(n302) | edit rounds 164: L3=17.7(n63) L5=21.4(n12) M3=17.7(n89)
+COST_START dev_s2    BAD  edit 172.6 tok/s acc/win 2.10 | rounds 587, fresh 350 (6012 ms) | fresh median ms by class: L3=17.3(n6) M1=17.6(n18) M2=15.3(n23) M3=17.2(n303) | edit rounds 164: L3=17.7(n63) L5=21.3(n12) M3=17.7(n89)
+COST_START dev_s3    BAD  edit 172.1 tok/s acc/win 2.10 | rounds 587, fresh 349 (6010 ms) | fresh median ms by class: L3=17.3(n6) M1=17.8(n18) M2=15.3(n23) M3=17.2(n302) | edit rounds 164: L3=17.7(n63) L5=21.4(n12) M3=17.7(n89)
+COST_START dev_s4    BAD  edit 172.2 tok/s acc/win 2.10 | rounds 587, fresh 349 (6008 ms) | fresh median ms by class: L3=17.3(n6) M1=17.6(n18) M2=15.3(n23) M3=17.2(n302) | edit rounds 164: L3=17.7(n63) L5=21.3(n12) M3=17.7(n89)
+COST_START dev_s5    GOOD edit 210.0 tok/s acc/win 3.27 | rounds 537, fresh 354 (6001 ms) | fresh median ms by class: L3=17.3(n4) L5=21.1(n1) M1=13.3(n19) M2=15.3(n22) M3=17.2(n308) | edit rounds 119: L5=21.5(n82) M3=17.7(n37)
+COST_START dev_s6    GOOD edit 209.9 tok/s acc/win 3.27 | rounds 537, fresh 354 (6005 ms) | fresh median ms by class: L3=17.2(n4) L5=21.2(n1) M1=13.3(n19) M2=15.3(n22) M3=17.2(n308) | edit rounds 119: L5=21.5(n82) M3=17.7(n37)
+COST_START main_s1   GOOD edit 209.9 tok/s acc/win 3.27 | rounds 541, fresh 351 (6015 ms) | fresh median ms by class: L3=17.4(n18) M1=17.7(n22) M2=15.3(n36) M3=17.2(n275) | edit rounds 119: L5=21.4(n82) M3=17.7(n37)
+COST_START main_s2   GOOD edit 204.5 tok/s acc/win 3.06 | rounds 550, fresh 353 (6016 ms) | fresh median ms by class: L3=17.4(n6) L5=20.8(n8) M1=13.3(n17) M2=15.3(n29) M3=17.2(n293) | edit rounds 125: L5=21.5(n72) M3=17.7(n53)
+COST_START main_s3   GOOD edit 209.9 tok/s acc/win 3.27 | rounds 541, fresh 351 (6011 ms) | fresh median ms by class: L3=17.4(n18) M1=17.6(n22) M2=15.3(n36) M3=17.2(n275) | edit rounds 119: L5=21.4(n82) M3=17.7(n37)
+COST_START main_s4   GOOD edit 210.0 tok/s acc/win 3.27 | rounds 541, fresh 351 (6015 ms) | fresh median ms by class: L3=17.4(n18) M1=17.6(n22) M2=15.3(n36) M3=17.2(n275) | edit rounds 119: L5=21.4(n82) M3=17.7(n37)
+COST_START main_s5   GOOD edit 210.0 tok/s acc/win 3.27 | rounds 541, fresh 351 (6016 ms) | fresh median ms by class: L3=17.4(n18) M1=17.7(n22) M2=15.3(n36) M3=17.2(n275) | edit rounds 119: L5=21.4(n82) M3=17.7(n37)
+COST_START main_s6   GOOD edit 209.9 tok/s acc/win 3.27 | rounds 541, fresh 351 (6008 ms) | fresh median ms by class: L3=17.3(n18) M1=17.6(n22) M2=15.3(n36) M3=17.2(n275) | edit rounds 119: L5=21.4(n82) M3=17.7(n37)
+COST_DIFF fresh L3   GOOD 17.4 ms (n starts 6) vs BAD 17.3 ms (4): BAD -0.3%
+COST_DIFF fresh M1   GOOD 16.0 ms (n starts 8) vs BAD 17.7 ms (4): BAD +10.5%
+COST_DIFF fresh M2   GOOD 15.3 ms (n starts 8) vs BAD 15.3 ms (4): BAD +0.1%
+COST_DIFF fresh M3   GOOD 17.2 ms (n starts 8) vs BAD 17.2 ms (4): BAD +0.1%
+COST_DIFF edit  L5   GOOD 21.5 ms (n starts 8) vs BAD 21.4 ms (4): BAD -0.4%
+COST_DIFF edit  M3   GOOD 17.7 ms (n starts 8) vs BAD 17.7 ms (4): BAD +0.1%
+COST_DIFF same-mode GOOD M1   main 16.9 ms (6 starts) vs dev 13.3 ms (2): dev -21.4%
+COST_DIFF same-mode GOOD M2   main 15.3 ms (6 starts) vs dev 15.3 ms (2): dev +0.2%
+COST_DIFF same-mode GOOD M3   main 17.2 ms (6 starts) vs dev 17.2 ms (2): dev -0.1%
+COST_READ starts: 12 traces, GOOD 8, BAD 4 (main GOOD 6 / BAD 0, dev GOOD 2 / BAD 4)
+COST_READ the learned-cost input that differs between GOOD and BAD starts (fresh rounds, > 10 %): M1 +10.5%
+COST_ENV_PROOF ok: main_s1+main_s2+main_s3+main_s4+main_s5+main_s6 [3 names] 6 pids (want >= 6) ok; dev_s1+dev_s2+dev_s3+dev_s4+dev_s5+dev_s6 [3 names] 6 pids (want >= 6) ok

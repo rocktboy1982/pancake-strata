@@ -1,0 +1,12 @@
+health d29d_fixed-r0-a0.engine.log: non-finite 0, fatal 0
+health d29d_fixed-r1-a0.engine.log: non-finite 0, fatal 0
+health d29d_new-r0-a0.engine.log: non-finite 0, fatal 0
+health d29d_new-r1-a0.engine.log: non-finite 0, fatal 0
+health d29d_nosuf-r0-a0.engine.log: non-finite 0, fatal 0
+health d29d_nosuf-r1-a0.engine.log: non-finite 0, fatal 0
+health main_fixed-r0-a0.engine.log: non-finite 0, fatal 0
+health main_fixed-r1-a0.engine.log: non-finite 0, fatal 0
+health main_new-r0-a0.engine.log: non-finite 0, fatal 0
+health main_new-r1-a0.engine.log: non-finite 0, fatal 0
+health main_nosuf-r0-a0.engine.log: non-finite 0, fatal 0
+health main_nosuf-r1-a0.engine.log: non-finite 0, fatal 0

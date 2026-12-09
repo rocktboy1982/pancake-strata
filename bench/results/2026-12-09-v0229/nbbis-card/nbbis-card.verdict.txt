@@ -1,0 +1,44 @@
+BIS_SKIPPED builds (missing dir or sha record mismatch): none
+BIS_PAIR d29d_new_vs_main_new short=-0.28% edit=-17.93%   (null short 0.14% edit 0.06%)
+BIS_VERDICT d29d_new_vs_main_new REGRESS (worst -17.93%; bars met on none)
+BIS_WINNER d29d_new_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29d_old_vs_main_new short=-7.27% edit=-4.93%   (null short 2.62% edit 0.35%)
+BIS_VERDICT d29d_old_vs_main_new REGRESS (worst -7.27%; bars met on none)
+BIS_WINNER d29d_old_vs_main_new short:main_new edit:main_new
+BIS_PAIR main_old_vs_main_new short=-8.26% edit=-3.40%   (null short 0.14% edit 0.74%)
+BIS_VERDICT main_old_vs_main_new REGRESS (worst -8.26%; bars met on none)
+BIS_WINNER main_old_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29b_new_vs_main_new short=-0.18% edit=-17.79%   (null short 0.14% edit 0.06%)
+BIS_VERDICT d29b_new_vs_main_new REGRESS (worst -17.79%; bars met on none)
+BIS_WINNER d29b_new_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29c_new_vs_main_new short=-0.25% edit=-17.83%   (null short 0.21% edit 0.06%)
+BIS_VERDICT d29c_new_vs_main_new REGRESS (worst -17.83%; bars met on none)
+BIS_WINNER d29c_new_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29b_old_vs_main_new short=-8.36% edit=-5.12%   (null short 0.14% edit 0.05%)
+BIS_VERDICT d29b_old_vs_main_new REGRESS (worst -8.36%; bars met on none)
+BIS_WINNER d29b_old_vs_main_new short:main_new edit:main_new
+BIS_ACC d29b_new  rep0 p=40 gen=512 139.4 tok/s acc 300/391=77% 1.42/window ; p=40 gen=512 141.5 tok/s acc 299/380=79% 1.40/window ; p=2215 gen=512 172.7 tok/s acc 347/352=99% 2.10/window
+BIS_ACC d29b_new  rep1 p=40 gen=512 139.2 tok/s acc 300/391=77% 1.42/window ; p=40 gen=512 141.4 tok/s acc 299/380=79% 1.40/window ; p=2215 gen=512 172.6 tok/s acc 347/352=99% 2.10/window
+BIS_ACC d29b_old  rep0 p=40 gen=512 123.2 tok/s acc 263/347=76% 1.06/window ; p=40 gen=512 129.9 tok/s acc 275/368=75% 1.16/window ; p=2215 gen=512 199.3 tok/s acc 383/403=95% 2.97/window
+BIS_ACC d29b_old  rep1 p=40 gen=512 123.2 tok/s acc 263/347=76% 1.06/window ; p=40 gen=512 129.8 tok/s acc 275/368=75% 1.16/window ; p=2215 gen=512 199.2 tok/s acc 383/403=95% 2.97/window
+BIS_ACC d29c_new  rep0 p=40 gen=512 139.2 tok/s acc 300/391=77% 1.42/window ; p=40 gen=512 141.2 tok/s acc 299/380=79% 1.40/window ; p=2215 gen=512 172.5 tok/s acc 347/352=99% 2.10/window
+BIS_ACC d29c_new  rep1 p=40 gen=512 139.4 tok/s acc 300/391=77% 1.42/window ; p=40 gen=512 141.5 tok/s acc 299/380=79% 1.40/window ; p=2215 gen=512 172.6 tok/s acc 347/352=99% 2.10/window
+BIS_ACC d29d_new  rep0 p=40 gen=512 139.2 tok/s acc 300/391=77% 1.42/window ; p=40 gen=512 141.3 tok/s acc 299/380=79% 1.40/window ; p=2215 gen=512 172.4 tok/s acc 347/352=99% 2.10/window
+BIS_ACC d29d_new  rep1 p=40 gen=512 139.3 tok/s acc 300/391=77% 1.42/window ; p=40 gen=512 141.3 tok/s acc 299/380=79% 1.40/window ; p=2215 gen=512 172.3 tok/s acc 347/352=99% 2.10/window
+BIS_ACC d29d_old  rep0 p=40 gen=512 123.1 tok/s acc 263/347=76% 1.06/window ; p=40 gen=512 129.7 tok/s acc 275/368=75% 1.16/window ; p=2215 gen=512 199.3 tok/s acc 383/403=95% 2.97/window
+BIS_ACC d29d_old  rep1 p=40 gen=512 127.5 tok/s acc 263/347=76% 1.06/window ; p=40 gen=512 133.1 tok/s acc 275/368=75% 1.16/window ; p=2215 gen=512 200.0 tok/s acc 383/403=95% 2.97/window
+BIS_ACC main_new  rep0 p=40 gen=512 139.8 tok/s acc 300/380=79% 1.42/window ; p=40 gen=512 141.8 tok/s acc 300/384=78% 1.42/window ; p=2215 gen=512 210.0 tok/s acc 392/402=98% 3.27/window
+BIS_ACC main_new  rep1 p=40 gen=512 139.7 tok/s acc 300/380=79% 1.42/window ; p=40 gen=512 141.6 tok/s acc 300/384=78% 1.42/window ; p=2215 gen=512 210.0 tok/s acc 392/402=98% 3.27/window
+BIS_ACC main_old  rep0 p=40 gen=512 122.4 tok/s acc 263/358=73% 1.06/window ; p=40 gen=512 130.0 tok/s acc 275/372=74% 1.16/window ; p=2215 gen=512 202.1 tok/s acc 386/407=95% 3.06/window
+BIS_ACC main_old  rep1 p=40 gen=512 122.4 tok/s acc 263/358=73% 1.06/window ; p=40 gen=512 130.0 tok/s acc 275/372=74% 1.16/window ; p=2215 gen=512 203.6 tok/s acc 387/402=96% 3.10/window
+BIS_READ d29d_new  vs main_new: edit -17.9% (spread 0.1%)  short -0.3% (spread 0.1%)  accepted/window 2.10 (main_new 3.27)
+BIS_READ d29d_old  vs main_new: edit -4.9% (spread 0.4%)  short -7.3% (spread 2.6%)  accepted/window 2.97 (main_new 3.27)
+BIS_READ main_old  vs main_new: edit -3.4% (spread 0.7%)  short -8.3% (spread 0.1%)  accepted/window 3.08 (main_new 3.27)
+BIS_READ d29b_new  vs main_new: edit -17.8% (spread 0.1%)  short -0.2% (spread 0.1%)  accepted/window 2.10 (main_new 3.27)
+BIS_READ d29c_new  vs main_new: edit -17.8% (spread 0.1%)  short -0.2% (spread 0.2%)  accepted/window 2.10 (main_new 3.27)
+BIS_READ d29b_old  vs main_new: edit -5.1% (spread 0.1%)  short -8.4% (spread 0.1%)  accepted/window 2.97 (main_new 3.27)
+BIS_READ runtime effect on main (main_old vs main_new): -3.4% (spread 0.7%); on the dev head cccce246a (d29d_old vs d29d_new): +15.8% (spread 0.4%)
+BIS_READ the loss needs the NEW drafter on the dev build: d29d_new -17.9% (spread 0.1%) but d29d_old vs main_old -1.6% (spread 0.7%) -> an INTERACTION of the new runtime with the dev head, not the build alone
+BIS_READ the new-runtime edit loss first appears at d29b_new (head 4c2c98f91): -17.8% (spread 0.1%)
+BIS_READ edit acceptance of d29d_new / main_new = 0.64 accepted per window ratio -> DRAFTER effect (acceptance per window dropped)
+BIS_ENV_PROOF ok: main_new+main_old [2 names] 4 pids (want >= 4) ok; d29d_new+d29d_old [2 names] 4 pids (want >= 4) ok; d29b_new+d29b_old [2 names] 4 pids (want >= 4) ok; d29c_new [2 names] 2 pids (want >= 2) ok

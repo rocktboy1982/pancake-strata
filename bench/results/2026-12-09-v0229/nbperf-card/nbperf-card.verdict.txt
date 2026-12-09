@@ -1,0 +1,36 @@
+PERF_DROPPED none (every name is a string of the perf binary)
+PERF_PAIR fork_theirenv_vs_ours short=+8.57% edit=+36.88% long3k=+84.17% long10k=+47.22% long64k=+29.61%   (null short 0.13% edit 0.10% long3k 1.06% long10k 0.47% long64k 0.11%)
+PERF_VERDICT fork_theirenv_vs_ours PROMOTE (worst +8.57%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER fork_theirenv_vs_ours short:fork_theirenv edit:fork_theirenv long3k:fork_theirenv long10k:fork_theirenv long64k:fork_theirenv
+PERF_PAIR adm_theirenv_vs_ours short=+8.78% edit=+37.50% long3k=+82.44% long10k=+47.24% long64k=+29.64%   (null short 0.26% edit 0.03% long3k 0.66% long10k 0.47% long64k 0.11%)
+PERF_VERDICT adm_theirenv_vs_ours PROMOTE (worst +8.78%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER adm_theirenv_vs_ours short:adm_theirenv edit:adm_theirenv long3k:adm_theirenv long10k:adm_theirenv long64k:adm_theirenv
+PERF_PAIR perf_theirenv_vs_ours short=+8.75% edit=+37.55% long3k=+84.41% long10k=+47.47% long64k=+29.63%   (null short 0.07% edit 0.10% long3k 0.57% long10k 0.47% long64k 0.11%)
+PERF_VERDICT perf_theirenv_vs_ours PROMOTE (worst +8.75%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER perf_theirenv_vs_ours short:perf_theirenv edit:perf_theirenv long3k:perf_theirenv long10k:perf_theirenv long64k:perf_theirenv
+PERF_PAIR perf_k4_vs_ours short=+12.63% edit=+45.29% long3k=+86.35% long10k=+47.73% long64k=+29.79%   (null short 0.44% edit 0.07% long3k 0.84% long10k 0.47% long64k 0.11%)
+PERF_VERDICT perf_k4_vs_ours PROMOTE (worst +12.63%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER perf_k4_vs_ours short:perf_k4 edit:perf_k4 long3k:perf_k4 long10k:perf_k4 long64k:perf_k4
+PERF_VS_FORK_PAIR perf_theirenv_vs_fork_theirenv short=+0.16% edit=+0.49% long3k=+0.13% long10k=+0.17% long64k=+0.01%   (null short 0.13% edit 0.10% long3k 1.06% long10k 0.35% long64k 0.05%)
+PERF_VS_FORK_VERDICT perf_theirenv_vs_fork_theirenv DROP (worst +0.01%; bars met on none)
+PERF_VS_FORK_WINNER perf_theirenv_vs_fork_theirenv short:perf_theirenv edit:perf_theirenv long3k:tie long10k:tie long64k:tie
+PERF_VS_FORK_PAIR perf_theirenv_vs_adm_theirenv short=-0.03% edit=+0.03% long3k=+1.08% long10k=+0.16% long64k=-0.01%   (null short 0.26% edit 0.10% long3k 0.66% long10k 0.39% long64k 0.09%)
+PERF_VS_FORK_VERDICT perf_theirenv_vs_adm_theirenv DROP (worst -0.03%; bars met on none)
+PERF_VS_FORK_WINNER perf_theirenv_vs_adm_theirenv short:tie edit:tie long3k:perf_theirenv long10k:tie long64k:tie
+PERF_K4_PAIR perf_k4_vs_perf_theirenv short=+3.57% edit=+5.63% long3k=+1.05% long10k=+0.18% long64k=+0.13%   (null short 0.44% edit 0.10% long3k 0.84% long10k 0.31% long64k 0.05%)
+PERF_K4_VERDICT perf_k4_vs_perf_theirenv PROMOTE (worst +0.13%; bars met on edit)
+PERF_K4_WINNER perf_k4_vs_perf_theirenv short:perf_k4 edit:perf_k4 long3k:perf_k4 long10k:tie long64k:perf_k4
+PERF_READ perf_theirenv vs fork_theirenv: short=+0.2%(null 0.1) edit=+0.5%(null 0.1) long3k=+0.1%(null 1.1) long10k=+0.2%(null 0.3) long64k=+0.0%(null 0.1) -> within noise (every case inside +-2 %% / the null)
+PERF_READ perf_theirenv vs adm_theirenv: short=-0.0%(null 0.3) edit=+0.0%(null 0.1) long3k=+1.1%(null 0.7) long10k=+0.2%(null 0.4) long64k=-0.0%(null 0.1) -> within noise (every case inside +-2 %% / the null)
+PERF_READ perf_k4 vs perf_theirenv: short=+3.6%(null 0.4) edit=+5.6%(null 0.1) long3k=+1.0%(null 0.8) long10k=+0.2%(null 0.3) long64k=+0.1%(null 0.1) -> K=4 confirmed on the merged tree (decode cases up, bars: +5 %% decode)
+PERF_READ perf_k4 vs ours: short=+12.6%(null 0.4) edit=+45.3%(null 0.1) long3k=+86.3%(null 0.8) long10k=+47.7%(null 0.5) long64k=+29.8%(null 0.1) -> short OVER the bar; edit OVER the bar; long3k OVER the bar; long10k OVER the bar; long64k OVER the bar
+PERF_READ short perf_theirenv  reps 154.1, 154.2
+PERF_READ short perf_k4        reps 159.3, 160.0
+PERF_READ short fork_theirenv  reps 154.0, 153.8
+PERF_READ edit  perf_theirenv  reps 288.7, 289.0
+PERF_READ edit  perf_k4        reps 305.0, 305.2
+PERF_READ edit  fork_theirenv  reps 287.6, 287.3
+PERF_TEXT perf_k4 vs ours 8/25 (null ours2 4/25) MORE-THAN-NULL   (not exact: counts of differing requests)
+perf_k4 vs ours: 17 of 25 requests identical; differing: long16k@char135, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-settin
+ours2 vs ours: 21 of 25 requests identical; differing: hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char205, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-gu
+PERF_ENV_PROOF ok: ours [2 names] 4 pids (want >= 2) ok; fork_theirenv [33 names] 2 pids (want >= 2) ok; adm_theirenv [33 names] 2 pids (want >= 2) ok; perf_theirenv+perf_k4 [33 names] 5 pids (want >= 4) ok

@@ -1,0 +1,15 @@
+SYNC_PAIR sync_k4_vs_perf_k4 short=+0.06% edit=+0.05% long3k=+0.01%   (null short 0.00% edit 0.03% long3k 0.16%)
+SYNC_VERDICT sync_k4_vs_perf_k4 DROP (worst +0.01%; bars met on none)
+SYNC_WINNER sync_k4_vs_perf_k4 short:sync_k4 edit:sync_k4 long3k:tie
+SYNC_ACC perf_k4  rep0 p=40 gen=512 154.0 tok/s acc 315/493 ; p=40 gen=512 159.9 tok/s acc 322/502 ; p=2215 gen=512 305.3 tok/s acc 447/516 ; p=2904 gen=32 187.7 tok/s acc 22/26
+SYNC_ACC perf_k4  rep1 p=40 gen=512 154.2 tok/s acc 315/493 ; p=40 gen=512 159.9 tok/s acc 322/502 ; p=2215 gen=512 305.2 tok/s acc 447/516 ; p=2904 gen=32 187.6 tok/s acc 22/26
+SYNC_ACC sync_k4  rep0 p=40 gen=512 154.2 tok/s acc 315/493 ; p=40 gen=512 160.0 tok/s acc 322/502 ; p=2215 gen=512 305.4 tok/s acc 447/516 ; p=2904 gen=32 188.6 tok/s acc 22/25
+SYNC_ACC sync_k4  rep1 p=40 gen=512 154.3 tok/s acc 315/493 ; p=40 gen=512 160.0 tok/s acc 322/502 ; p=2215 gen=512 305.4 tok/s acc 447/516 ; p=2904 gen=32 187.8 tok/s acc 22/26
+SYNC_READ acceptance counts DIFFER in sync_k4 rep0: FINDING (compare the SYNC_ACC lines; the perf_k4 starts differ among themselves too when the fork's own two-mode behaviour appears: see the nbag-card3 reading)
+SYNC_READ short sync_k4 vs perf_k4 +0.06% (spread 0.00%; sync 160.0, 160.0, perf 159.9, 159.9): within +-1 %
+SYNC_READ edit sync_k4 vs perf_k4 +0.05% (spread 0.03%; sync 305.4, 305.4, perf 305.3, 305.2): within +-1 %
+SYNC_READ long3k sync_k4 vs perf_k4 +0.01% (spread 0.16%; sync 3372.7, 3378.0, perf 3377.2, 3372.8): within +-1 %
+SYNC_TEXT sync_k4 vs perf_k4 5/25 (null perf_k4b 5/25) WITHIN-NULL   (expected 0 differences)
+sync_k4 vs perf_k4: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char405, impl-serve-rumination-close-setting@char361, hist-launch-settings-slug@char181, bug-tools-iq-pack-
+perf_k4b vs perf_k4: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char405, impl-serve-rumination-close-setting@char361, impl-launch-catalog-fit-on@char252, bug-tools-iq-pac
+SYNC_ENV_PROOF ok: perf_k4 [33 names] 4 pids (want >= 2) ok; sync_k4 [33 names] 3 pids (want >= 2) ok

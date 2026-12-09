@@ -1,0 +1,35 @@
+STK_PAIR psync_k4_vs_stock_default short=+30.40% edit=+62.06% long3k=+141.89% long10k=+139.69% long64k=+134.95%   (null short 0.00% edit 0.80% long3k 1.48% long10k 0.34% long64k 0.03%)
+STK_VERDICT psync_k4_vs_stock_default PROMOTE (worst +30.40%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_stock_default short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR psync_k4_vs_stock_new_mtp short=+23.08% edit=+57.50% long3k=+141.11% long10k=+139.76% long64k=+134.93%   (null short 0.00% edit 0.10% long3k 1.48% long10k 0.34% long64k 0.03%)
+STK_VERDICT psync_k4_vs_stock_new_mtp PROMOTE (worst +23.08%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_stock_new_mtp short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR psync_k4_vs_ours short=+9.33% edit=+58.32% long3k=+85.35% long10k=+47.55% long64k=+29.68%   (null short 6.42% edit 19.70% long3k 1.48% long10k 0.57% long64k 0.02%)
+STK_VERDICT psync_k4_vs_ours PROMOTE (worst +9.33%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_ours short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR psync_k4_vs_ours_old short=+23.03% edit=+50.52% long3k=+85.49% long10k=+46.70% long64k=+29.70%   (null short 0.23% edit 0.89% long3k 1.48% long10k 0.47% long64k 0.10%)
+STK_VERDICT psync_k4_vs_ours_old PROMOTE (worst +23.03%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_ours_old short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR ours_vs_stock_default short=+19.27% edit=+2.36% long3k=+30.50% long10k=+62.44% long64k=+81.18%   (null short 6.42% edit 19.70% long3k 0.90% long10k 0.57% long64k 0.03%)
+STK_VERDICT ours_vs_stock_default PROMOTE (worst +2.36%; bars met on short,long3k,long10k,long64k)
+STK_WINNER ours_vs_stock_default short:ours edit:tie long3k:ours long10k:ours long64k:ours
+STK_PAIR ours_old_vs_stock_default short=+5.99% edit=+7.67% long3k=+30.40% long10k=+63.39% long64k=+81.16%   (null short 0.23% edit 0.89% long3k 0.17% long10k 0.47% long64k 0.10%)
+STK_VERDICT ours_old_vs_stock_default PROMOTE (worst +5.99%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER ours_old_vs_stock_default short:ours_old edit:ours_old long3k:ours_old long10k:ours_old long64k:ours_old
+STK_PAIR stock_new_mtp_vs_stock_default short=+5.95% edit=+2.89% long3k=+0.32% long10k=-0.03% long64k=+0.01%   (null short 0.00% edit 0.80% long3k 0.17% long10k 0.12% long64k 0.03%)
+STK_VERDICT stock_new_mtp_vs_stock_default PROMOTE (worst -0.03%; bars met on short)
+STK_WINNER stock_new_mtp_vs_stock_default short:stock_new_mtp edit:stock_new_mtp long3k:stock_new_mtp long10k:tie long64k:tie
+STK_READ absolute (tok/s; decode for short / edit, prompt for long*) mean of the kept reps (spread):
+STK_READ   psync_k4       short 160.0 (0.0%)  edit 305.4 (0.1%)  long3k 3337.9 (1.5%)  long10k 3729.7 (0.3%)  long64k 3952.1 (0.0%)
+STK_READ   ours           short 146.4 (6.4%)  edit 192.9 (19.7%)  long3k 1800.8 (0.9%)  long10k 2527.7 (0.6%)  long64k 3047.6 (0.0%)
+STK_READ   ours_old       short 130.1 (0.2%)  edit 202.9 (0.9%)  long3k 1799.5 (0.2%)  long10k 2542.4 (0.5%)  long64k 3047.1 (0.1%)
+STK_READ   stock_new_mtp  short 130.0 (0.0%)  edit 193.9 (0.1%)  long3k 1384.4 (0.1%)  long10k 1555.5 (0.0%)  long64k 1682.2 (0.0%)
+STK_READ   stock_default  short 122.7 (0.0%)  edit 188.4 (0.8%)  long3k 1379.9 (0.2%)  long10k 1556.0 (0.1%)  long64k 1682.0 (0.0%)
+STK_READ percentages vs STOCK (stock_default):
+STK_READ   psync_k4       short +30.4%  edit +62.1%  long3k +141.9%  long10k +139.7%  long64k +135.0%
+STK_READ   ours           short +19.3%  edit +2.4%  long3k +30.5%  long10k +62.4%  long64k +81.2%
+STK_READ   ours_old       short +6.0%  edit +7.7%  long3k +30.4%  long10k +63.4%  long64k +81.2%
+STK_READ   stock_new_mtp  short +5.9%  edit +2.9%  long3k +0.3%  long10k -0.0%  long64k +0.0%
+STK_READ sanity stock_default  short 122.7 vs review 122.6 -> +0.1%; edit 188.4 vs review 187.8 -> +0.3%; long3k 1379.9 vs review 1369.0 -> +0.8%; long64k 1682.0 vs review 1683.0 -> -0.1%
+STK_READ sanity ours_old       short 130.1 vs review 130.0 -> +0.0%; edit 202.9 vs review 202.7 -> +0.1%; long3k 1799.5 vs review 1793.0 -> +0.4%; long64k 3047.1 vs review 3049.0 -> -0.1%
+STK_ENV_PROOF ok: psync_k4 [33 names] 2 pids (want >= 2) ok; ours+ours_old [2 names] 4 pids (want >= 4) ok; stock_default+stock_new_mtp [0 names] 4 pids (want >= 4) ok

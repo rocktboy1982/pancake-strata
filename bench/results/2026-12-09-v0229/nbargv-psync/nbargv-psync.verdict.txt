@@ -1,0 +1,80 @@
+[argv 04:16:15] argv gate mocked perf rc=0 (1824 lines out, 0 lines err)
+[argv 04:16:15] argv gate mocked psync rc=0 (1853 lines out, 0 lines err)
+ARGV_DIFF mocked: 35 differing lines, 26 NOT explained by the expected set (GSQ-RCO-Q2_K_XL in the build list, its argv entry, engine 0.1.78)
+>   "GSQ-RCO-Q2_K_XL",
+<  "GSQ-RCO-Q2_K_XL_hidden_on_hip": false,
+>  "GSQ-RCO-Q2_K_XL_hidden_on_hip": true,
+<   "project(strata VERSION 0.1.77 LANGUAGES CXX)"
+>   "project(strata VERSION 0.1.78 LANGUAGES CXX)"
+>  "gguf_engine_args hip build=GSQ-RCO-Q2_K_XL": [
+>   "--pack",
+>   "<P>",
+>   "--native",
+>   "<T>/GSQ-RCO-Q2_K_XL.gguf",
+>   "--native-dense-gguf",
+>   "<T>/GSQ-RCO-Q2_K_XL.gguf",
+>   "--ple-gguf",
+>   "<T>/s2.gguf",
+>   "--expert-profile",
+>   "<F>",
+>   "--expert-cache",
+>   "auto",
+>   "--prefill",
+>   "4096",
+>   "--vram-reserve-mib",
+>   "512",
+>   "--kv",
+>   "int8",
+>   "--spec",
+>   "2",
+>   "--max-context",
+>   "65536",
+>   "--kv-resident",
+>   "32768"
+>  ],
+<  "hip_hidden": {},
+>  "hip_hidden": {
+>   "GSQ-RCO-Q2_K_XL": "GSQ-RCO-Q2_K_XL (ISTA-DASLab GGUF) is not offered on an AMD card: its engine has no kernels for these files' expert types yet"
+>  },
+ARGV_VERDICT mocked UNEXPECTED (26 lines: see /home/dan/clone-of-d/pancake-box/leads-test/results/nbargv-psync.mocked.diff.txt)
+ARGV_HIDDEN mocked: 1 hip_hidden entries in psync; GSQ-RCO-Q2_K_XL_hidden_on_hip: "GSQ-RCO-Q2_K_XL_hidden_on_hip":true
+[argv 04:16:16] argv gate real perf rc=0 (1824 lines out, 0 lines err)
+[argv 04:16:17] argv gate real psync rc=0 (1853 lines out, 0 lines err)
+ARGV_DIFF real: 35 differing lines, 26 NOT explained by the expected set (GSQ-RCO-Q2_K_XL in the build list, its argv entry, engine 0.1.78)
+>   "GSQ-RCO-Q2_K_XL",
+<  "GSQ-RCO-Q2_K_XL_hidden_on_hip": false,
+>  "GSQ-RCO-Q2_K_XL_hidden_on_hip": true,
+<   "project(strata VERSION 0.1.77 LANGUAGES CXX)"
+>   "project(strata VERSION 0.1.78 LANGUAGES CXX)"
+>  "gguf_engine_args hip build=GSQ-RCO-Q2_K_XL": [
+>   "--pack",
+>   "<P>",
+>   "--native",
+>   "<T>/GSQ-RCO-Q2_K_XL.gguf",
+>   "--native-dense-gguf",
+>   "<T>/GSQ-RCO-Q2_K_XL.gguf",
+>   "--ple-gguf",
+>   "<T>/s2.gguf",
+>   "--expert-profile",
+>   "<F>",
+>   "--expert-cache",
+>   "auto",
+>   "--prefill",
+>   "4096",
+>   "--vram-reserve-mib",
+>   "512",
+>   "--kv",
+>   "int8",
+>   "--spec",
+>   "2",
+>   "--max-context",
+>   "65536",
+>   "--kv-resident",
+>   "32768"
+>  ],
+<  "hip_hidden": {},
+>  "hip_hidden": {
+>   "GSQ-RCO-Q2_K_XL": "GSQ-RCO-Q2_K_XL (ISTA-DASLab GGUF) is not offered on an AMD card: its engine has no kernels for these files' expert types yet"
+>  },
+ARGV_VERDICT real UNEXPECTED (26 lines: see /home/dan/clone-of-d/pancake-box/leads-test/results/nbargv-psync.real.diff.txt)
+ARGV_HIDDEN real: 1 hip_hidden entries in psync; GSQ-RCO-Q2_K_XL_hidden_on_hip: "GSQ-RCO-Q2_K_XL_hidden_on_hip":true

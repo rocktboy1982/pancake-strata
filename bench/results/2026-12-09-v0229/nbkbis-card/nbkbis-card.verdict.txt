@@ -1,0 +1,22 @@
+KB_SKIPPED variants (no usable build):  mmvq iqv rest
+KB_PAIR d29d_new_vs_main_new short=+1.27% edit=-8.91%   (null short 3.04% edit 21.81%)
+KB_VERDICT d29d_new_vs_main_new REGRESS (worst -8.91%; bars met on none)
+KB_WINNER d29d_new_vs_main_new short:tie edit:tie
+KB_PAIR kbis_qsa_vs_main_new short=-0.18% edit=-17.82%   (null short 0.21% edit 0.12%)
+KB_VERDICT kbis_qsa_vs_main_new REGRESS (worst -17.82%; bars met on none)
+KB_WINNER kbis_qsa_vs_main_new short:tie edit:main_new
+KB_ACC d29d_new    rep0 | p=40 gen=512 141.1 tok/s acc 300/392 windows 212: 1.42 accepted, 1.85 offered per window; sfx 5 win 10/12 | p=40 gen=512 145.6 tok/s acc 304/396 windows 208: 1.46 accepted, 1.90 offered per window; sfx 12 win 37/48 | p=2215 gen=512 210.0 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+KB_ACC d29d_new    rep1 | p=40 gen=512 139.1 tok/s acc 300/391 windows 212: 1.42 accepted, 1.84 offered per window; sfx 6 win 10/12 | p=40 gen=512 141.3 tok/s acc 299/380 windows 213: 1.40 accepted, 1.78 offered per window; sfx 1 win 1/2 | p=2215 gen=512 172.4 tok/s acc 347/352 windows 165: 2.10 accepted, 2.13 offered per window; sfx 75 win 171/174
+KB_ACC kbis_qsa    rep0 | p=40 gen=512 139.2 tok/s acc 300/391 windows 212: 1.42 accepted, 1.84 offered per window; sfx 6 win 10/12 | p=40 gen=512 141.3 tok/s acc 299/380 windows 213: 1.40 accepted, 1.78 offered per window; sfx 1 win 1/2 | p=2215 gen=512 172.4 tok/s acc 347/352 windows 165: 2.10 accepted, 2.13 offered per window; sfx 75 win 171/174
+KB_ACC kbis_qsa    rep1 | p=40 gen=512 139.2 tok/s acc 300/391 windows 212: 1.42 accepted, 1.84 offered per window; sfx 6 win 10/12 | p=40 gen=512 141.5 tok/s acc 299/380 windows 213: 1.40 accepted, 1.78 offered per window; sfx 1 win 1/2 | p=2215 gen=512 172.6 tok/s acc 347/352 windows 165: 2.10 accepted, 2.13 offered per window; sfx 75 win 171/174
+KB_ACC main_new    rep0 | p=40 gen=512 139.7 tok/s acc 300/380 windows 212: 1.42 accepted, 1.79 offered per window; sfx 15 win 28/30 | p=40 gen=512 141.8 tok/s acc 300/384 windows 212: 1.42 accepted, 1.81 offered per window; sfx 18 win 36/44 | p=2215 gen=512 209.9 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+KB_ACC main_new    rep1 | p=40 gen=512 139.6 tok/s acc 300/380 windows 212: 1.42 accepted, 1.79 offered per window; sfx 15 win 28/30 | p=40 gen=512 141.5 tok/s acc 300/384 windows 212: 1.42 accepted, 1.81 offered per window; sfx 18 win 36/44 | p=2215 gen=512 209.9 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+KB_READ d29d_new   vs main_new: edit -8.9% (spread 21.8%) short +1.3% (spread 3.0%); edit accepted/window 2.68, offered/window 2.74
+KB_READ kbis_qsa   vs main_new: edit -17.8% (spread 0.1%) short -0.2% (spread 0.2%); edit accepted/window 2.10, offered/window 2.13
+KB_READ kbis_mmvq  vs main_new: edit n/a short n/a; edit accepted/window n/a, offered/window n/a
+KB_READ kbis_iqv   vs main_new: edit n/a short n/a; edit accepted/window n/a, offered/window n/a
+KB_READ kbis_rest  vs main_new: edit n/a short n/a; edit accepted/window n/a, offered/window n/a
+KB_READ edit accepted per window: main_new 3.27, d29d_new 2.68, kbis_qsa 2.10, kbis_mmvq n/a, kbis_iqv n/a, kbis_rest n/a
+KB_READ NO variant alone brings the window back (main_new 3.27, d29d_new 2.68): the cause is a combination or sits outside the four sets; nothing more is prepared
+KB_READ arms without data (not built / not run): kbis_mmvq, kbis_iqv, kbis_rest
+KB_ENV_PROOF ok: main_new [2 names] 2 pids (want >= 2) ok; d29d_new [2 names] 2 pids (want >= 2) ok; kbis_qsa [2 names] 2 pids (want >= 2) ok

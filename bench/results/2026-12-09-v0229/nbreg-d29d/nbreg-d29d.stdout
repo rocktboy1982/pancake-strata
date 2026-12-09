@@ -1,0 +1,48 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-09T04:31:46 prev_run_s=NA gap_s=NA rd_sect=7379308080 wr_sect=217940856 io_ticks_ms=4951478 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=519696 mlocked_kb=112 memavail_kb=60618632 nvme_temp_c=40 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-09T04:34:51 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 main                 short 141.7 edit 209.7 long3k 133.3/1798p 2906t long64k 126.9/3056p 65211t  foreign CPU 2% [('sh', 2), ('systemd-oomd', 0), ('snapd', 0)]  gpu 1913/1249 MHz 54C 155W gtt 500M cpu 2510MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:35:35 prev_run_s=224 gap_s=229 rd_sect=7379323336 wr_sect=217941760 io_ticks_ms=4951565 d_rd_sect=15256 d_wr_sect=904 d_io_ticks_ms=87 cached_kb=32686120 mlocked_kb=112 memavail_kb=60586568 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:37:36 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 dev29                short 141.4 edit 172.6 long3k 131.7/1817p 2906t long64k 119.2/3058p 65211t  foreign CPU 2% [('sh', 2), ('kworker/u133:10-KFD IH', 1), ('kworker/15:2-events', 0)]  gpu 1928/1249 MHz 54C 156W gtt 500M cpu 2711MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:38:19 prev_run_s=160 gap_s=165 rd_sect=7379323480 wr_sect=217942408 io_ticks_ms=4951572 d_rd_sect=144 d_wr_sect=648 d_io_ticks_ms=7 cached_kb=32682928 mlocked_kb=112 memavail_kb=60605476 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:40:20 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 dev29                short 141.5 edit 172.5 long3k 132.7/1794p 2906t long64k 126.2/3058p 65211t  foreign CPU 2% [('sh', 2), ('systemd', 0), ('kworker/30:0-events', 0)]  gpu 1940/1249 MHz 54C 157W gtt 500M cpu 2613MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:41:04 prev_run_s=160 gap_s=165 rd_sect=7379323624 wr_sect=217943144 io_ticks_ms=4951582 d_rd_sect=144 d_wr_sect=736 d_io_ticks_ms=10 cached_kb=32684272 mlocked_kb=112 memavail_kb=60611484 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:43:05 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 main                 short 141.7 edit 210.1 long3k 134.0/1815p 2906t long64k 127.4/3060p 65211t  foreign CPU 2% [('sh', 2), ('kworker/u133:14-KFD IH', 1), ('rcu_preempt', 0)]  gpu 2046/1249 MHz 54C 163W gtt 500M cpu 2683MHz 57C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  main                    141.7 +-   0.0  (n=2)
+                              drafts accepted 0.78
+  short  dev29                   141.4 +-   0.6  (n=2)   vs main:  -0.2% +-  0.4%  -> no difference
+                              drafts accepted 0.79
+  edit   main                    209.9 +-   2.5  (n=2)
+                              drafts accepted 0.98
+  edit   dev29                   172.6 +-   0.6  (n=2)   vs main: -17.8% +-  1.5%  -> worse
+                              drafts accepted 0.99
+  long3k main                   1806.4 +- 109.3  (n=2)
+  long3k dev29                  1805.1 +- 146.2  (n=2)   vs main:  -0.1% +- 14.1%  -> no difference
+  long64k main                   3058.0 +-  31.8  (n=2)
+  long64k dev29                  3058.2 +-   1.9  (n=2)   vs main:  +0.0% +-  1.1%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  dev29                DIFFERENT text -> lossy or placement-dependent: quality gate
