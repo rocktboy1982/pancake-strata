@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / "tools" / "packaging"))
 import package_terminal as pt  # noqa: E402
 
-#: by-path references that are NOT part of the packaged Terminal on purpose (engine build and install code the bundle never runs). None today.
-NOT_BUNDLED: set[str] = set()
+#: by-path references that are NOT part of the packaged Terminal on purpose (engine build and install code the bundle never runs).
+#: drafter_probe.py: setup.py offers it only when `ROOT.parent / "tools" / "pancake" / "drafter_probe.py"` is a file, i.e. in a checkout that has the harness.
+NOT_BUNDLED: set[str] = {"tools/pancake/drafter_probe.py"}
 
 
 def _flatten(node):
