@@ -189,9 +189,10 @@ STRATA_PROGRAMS = {
     "strata_cli/launch/params.py": 2,     # engine --help (inherits)
     "strata_cli/cli.py": 2,               # setup.py, the revise command
     "strata_cli/drafting_cmd.py": 1,      # setup.py --refresh-draft-layer (main sets the quiet env)
-    "setup.py": 21,                      # builds, engine probes, the helpers it runs (main sets it); the update's git calls (P6: symbolic-ref) and the
+    "setup.py": 23,                      # builds, engine probes, the helpers it runs (main sets it); the update's git calls (P6: symbolic-ref) and the
                                           # re-run of the pulled setup.py (it inherits main's environment, Q6); vm_stat on macOS (free RAM for the
-                                          # Inkling planner, #6662: read-only, nothing of ours)
+                                          # Inkling planner, #6662: read-only, nothing of ours); the small tune-up's tuner (tune_hipblaslt) and the
+                                          # offered MTP drafter probe (tools/pancake/drafter_probe.py): both run from main, so they inherit its quiet environment
 }
 OTHER_PROGRAMS = {
     "serve/oomd_pacer.py": 1,            # systemctl (read-only: is systemd-oomd active, its limit)
@@ -205,6 +206,7 @@ OTHER_PROGRAMS = {
     "strata_control/profiles.py": 1,           # the person's editor
     "strata_control/recipes.py": 1,            # the person's editor
     "strata_control/split_engine.py": 1,       # nvidia-smi
+    "strata_control/tuned_flags.py": 1,        # the hardware probes behind the tuned-flags table (read-only, a timeout, nothing of ours)
     "strata_control/time_skip.py": 3,          # the person's check commands
     "strata_control/tune_machine.py": 3,       # sysctl, vm_stat, a probe
     "strata_cli/bench_facts.py": 1,            # a tool for the facts

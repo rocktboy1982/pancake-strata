@@ -332,7 +332,8 @@ from serve.server_parts.openai_api import (  # noqa: F401  (moved unchanged, fil
 from serve.frontend import (CALL_END, CALL_START, EFFORT, FUNC_END, FUNC_START, THINK_END, ChatTemplate, Event,  # noqa: E402
                             Hy4OutputParser, InklingOutputParser, JsonOutputParser, OutputParser,
                             parser_for_template, anthropic_to_messages, anthropic_tools,
-                            forced_call, images_of, literal_tags, mark_think_literals, openai_to_messages, require_messages,
+                            forced_call, images_of, literal_tags, mark_think_literals, openai_to_messages, remember_call_order,
+                            require_messages,
                             tool_choice_of, unmark_think_literals, thinking_enabled)
 from serve.mcp import McpCancelled, hub_from_config, resolve_image_results  # noqa: E402
 from serve import appendlog  # noqa: E402
@@ -4054,6 +4055,11 @@ def drafting_vram_mib(cfg: dict, backend: str | None, archs) -> float | None:
         arch = str((list(archs or [""]) or [""])[0]).lower()
         if len(gl) > 1 or arch in HIP_IGPU_ARCHS or arch == "sm_121":
             return None
+        if backend == "sycl":                                # Intel Arc: an iGPU that shares the computer's memory counts as "not known" (Auto then starts plain, qwen4_fit.mtp_auto_off_build)
+            from serve.telemetry import gpu_reader
+            g = gpu_reader((gl or [0])[0], amd=False)
+            if g.ok() and (g.read() or {}).get("unified"):
+                return None
         got = gpu_vram_mib(gl or [0], hip=(backend == "hip"))
         return float(next(iter(got.values()))) if got else None
     except Exception:                                        # noqa: BLE001 - an unreadable card keeps the plain 0.35, never stops a start
@@ -4105,7 +4111,14 @@ def engine_args(cfg: dict, exe: str | None = None, *, announce: bool = True) -> 
     if qwen4_kind.is_strata_build(cfg) and not cfg.get(qwen4_kind.SPLIT_MARK):        # a .strata build runs on the standalone strata-q4-lite: its own, short flag list (an unknown flag is exit 2)
         return qwen4_kind.strata_engine_args(cfg, exe, announce=announce)
     if qwen4_kind.is_qwen4(cfg) and not cfg.get(qwen4_kind.SPLIT_MARK):    # Qwen4-35B-A3B runs on the Strata engine program: the generic start, then its sidecar / Loop / picture flags (serve/qwen4_kind.py)
-        return qwen4_kind.extra_args(cfg, engine_args(qwen4_kind.split_config(cfg), exe, announce=announce), exe, announce=announce)
+        args = qwen4_kind.extra_args(cfg, engine_args(qwen4_kind.split_config(cfg), exe, announce=announce), exe, announce=announce)
+        if "--mtp" in args and "--spec-min-p" in args:
+            # The Qwen4 sidecar supplies its default after user_args were applied. Restore only this explicit choice;
+            # the sidecar's availability and the other drafter choices remain authoritative.
+            choices = [g for g in user_args.groups(user_args.capture(cfg)) if user_args.flag_of(g) == "--spec-min-p" and len(g) == 2]
+            if choices:
+                args = user_args.merge(args, choices[-1])
+        return args
     if hy4_kind.is_hy4(cfg):                     # the Hy4-Flash engine takes none of the Flash-Next flags below (serve/hy4_kind.py)
         return hy4_kind.engine_args(cfg, exe, announce=announce)
     if inkling_kind.is_inkling(cfg):             # the Inkling-2-Mini engine takes its own flags (serve/inkling_kind.py)
@@ -4845,6 +4858,7 @@ class Service(LoopGuardService):
     def set_family(self, family: str | None) -> None:
         """The model family (None: the Qwen form this server was written for)."""
         self.family = family
+        self.wrap_up = qwen4_dialect.REASONING_WRAP_UP if family == "qwen4" else None
         if family == "hy4-flash":
             # hy4-flash writes `<think:TK>` and `<tool_call:TK>NAME<arg_key:TK>...`, and TK is set by the TEMPLATE
             # (`{%- set HYTK = ':6124c78e' %}`) rather than by the grammar - so it is read from the template
@@ -4871,6 +4885,12 @@ class Service(LoopGuardService):
         _frontend.use_family(family)
 
     _force_text = None
+    wrap_up = None          # the family's own wrap-up of a thinking budget (set_family); None: the Qwen form's
+
+    def wrap_up_text(self, parser) -> str:
+        """What closes the thinking when its budget is spent: the parser's own (Inkling), the family's (Qwen4), else the Qwen form's.  It has to
+        end the thinking the way the chat template renders it: the next turn's history then continues the stream the engine holds."""
+        return getattr(parser, "wrap_up", None) or self.wrap_up or REASONING_WRAP_UP.replace(THINK_END, self.think_end)
 
     def force_text(self, force):
         """forced_call's opening of the call the reply must make, in this model's spelling."""
@@ -6636,7 +6656,14 @@ class Service(LoopGuardService):
                 gate.acquire(getattr(cancel, "_strata_key", None), cancel=cancel,
                              deadline=None if self.queue_timeout_s is None else time.monotonic() + self.queue_timeout_s)
                 counted = True
-            yield from self._run(ids, thinking, tools, max_new, sampling, cancel, force, declared_only, deferred)
+            events = self._run(ids, thinking, tools, max_new, sampling, cancel, force, declared_only, deferred)
+            try:
+                for item in events:
+                    if item[0] == "event" and item[1].kind == "tool_call":
+                        remember_call_order(item[1].call)   # #8394: the history that echoes it back renders it in this order
+                    yield item
+            finally:
+                events.close()
         finally:
             if counted:
                 gate.release(getattr(cancel, "_strata_key", None))
@@ -7475,7 +7502,7 @@ class Service(LoopGuardService):
                                     opener = INKLING_ANSWER_OPENER
                             else:
                                 budget = st["thinking_budget"] = None
-                            text = (getattr(parser, "wrap_up", None) or REASONING_WRAP_UP.replace(THINK_END, self.think_end)) + opener + (force or "")
+                            text = self.wrap_up_text(parser) + opener + (force or "")
                         else:
                             text = "\n" * (2 - (len(tail) - len(tail.rstrip("\n")))) + force
                         force = None
