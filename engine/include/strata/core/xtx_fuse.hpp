@@ -19,6 +19,9 @@
 //       4096  the router's top-8 and the all-resident plan in one launch
 //       8192  the expert kernels compiled for at most 120 registers (iq_xtx_fused.cuh)
 //      32768  the shared expert's SwiGLU and down projection inside the experts' launches (with 256)
+//     131072  the norm + rotation of the keys, the queries and the indexer's queries in one launch (with 64 and 2048)
+//     262144  the QSA gate and the q8_1 image of its rows in one launch
+//  134217728  the indexer tail's snapshot inside 131072's launch
 #pragma once
 
 #include <cstdlib>

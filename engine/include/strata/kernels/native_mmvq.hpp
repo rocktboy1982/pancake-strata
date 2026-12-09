@@ -49,6 +49,7 @@ bool ad102_qsa_gate_quantize(const float* a, const float* q, void* dst, int rows
 void native_quantize_q8_1(const float* x, void* x_q8_1, int n_in, int ncols,
                           void* stream);
 
+void native_qsa_gate_quantize(const float* attn, const float* q_full, void* x_q8_1, int n_head, int head_dim, void* stream);
 void native_swiglu_quantize_q8_1(const float* gate, const float* up, void* x_q8_1,
                                  int n_in, int ncols, void* stream);
 
