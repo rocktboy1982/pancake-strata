@@ -23,6 +23,8 @@
 //     262144  the QSA gate and the q8_1 image of its rows in one launch
 //    1048576  the combine inside the experts' down launch (with 32768)
 //    2097152  the router's launch plans the layer as well (with 256 and 4096)
+//    4194304  the hyper-connection read with its memory loads side by side (rdna_gr.cu)
+//   67108864  4 rows a wave instead of 2 in 4194304's down launch
 //  134217728  the indexer tail's snapshot inside 131072's launch
 #pragma once
 
