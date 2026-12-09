@@ -18,6 +18,7 @@
 //       2048  the indexer's key / query projections in the q + k + v launch (with 64)
 //       4096  the router's top-8 and the all-resident plan in one launch
 //       8192  the expert kernels compiled for at most 120 registers (iq_xtx_fused.cuh)
+//      32768  the shared expert's SwiGLU and down projection inside the experts' launches (with 256)
 #pragma once
 
 #include <cstdlib>

@@ -110,7 +110,13 @@ bool native_expert_grouped_atomic_r97(const NativeExpertLayout& L, const unsigne
 bool xtx_expert_slim(const NativeExpertLayout& L, const unsigned long long* grp_ptr, const int32_t* grp_start, const int32_t* n_groups,
                      const int32_t* ent_dst, const int32_t* ent_tok, int64_t cap_groups, int64_t cap_entries, const void* x_q8_1, void* scratch,
                      float* out, void* stream);
+/// HIP: native_expert_grouped with the shared expert's SwiGLU + quantize + Q8_0 down (512 -> 2048, from its gate / up values) in the same
+/// launches.  false: not covered, nothing launched.
 bool xtx_expert_shared_supported(int gu_type, int d_type, int64_t n_embd, int64_t n_ff);
+bool xtx_expert_shared(const NativeExpertLayout& L, const unsigned long long* grp_ptr, const int32_t* grp_start, const int32_t* n_groups,
+                       const int32_t* ent_dst, const int32_t* ent_tok, int64_t cap_groups, int64_t cap_entries, const void* x_q8_1,
+                       void* scratch, float* out, const float* sh_gate, const float* sh_up, const void* sh_down, float* sh_out, int n_tok,
+                       void* stream);
 /// OWN-I8 (research, off by default): the same call as `native_expert_grouped` on our own int8 dot-product kernels - a tile of
 /// 64 weight rows x 32..64 entries per block, each weight sub-block decoded once per tile into int8 in shared memory, `dp4a`
 /// products, SwiGLU and the q8_1 quantization of H in the gate/up epilogue (gate/up never go to memory).  For cards with no
