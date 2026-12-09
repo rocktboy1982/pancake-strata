@@ -21,6 +21,7 @@
 #include "strata/core/tp2_comm.hpp"
 #endif
 #include "strata/core/r9700_q4.hpp"
+#include "strata/core/xtx_fuse.hpp"
 #include "strata/core/kqp_parallel.hpp"
 #include "strata/core/r9700_q4_draft.hpp"
 #include "strata/core/kqp_amd.hpp"
@@ -3469,11 +3470,23 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 strata::dispatch::notef("gdn layer: side_gates=%ld side_proj=%ld df_branch=%ld", (long) sidem, (long) side_proj, (long) br);
 #endif
                 strata::dispatch::notef("gdn layer: conv+ab fused=%ld batch_rows=%ld", (long) fuse_ab, (long) batch_rec_);
-                bool gdn_z_fused = false;
+                bool gdn_z_fused = false;   // qkv and z were computed in one launch
 #ifdef STRATA_WITH_LOOP
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+                if ((xtx_fuse() & 8) != 0 && !gdn_side_proj && !gdn_qkvz_fused && !gdn_br && !has_gdn_l && n <= 8) {
+                    float* const y_qkv = qkv + (size_t) tb * C;
+                    float* const y_z = z_ + (size_t) tb * ZV;
+                    if (wqkv->native_type == 8 && wg->native_type == 8) {
+                        const void* sw[2] = {wqkv->native_data, wg->native_data};
+                        float* sy[2] = {y_qkv, y_z};
+                        const int so[2] = {(int) C, (int) ZV};
+                        if (!gdn_z_fused) gdn_z_fused = strata::kernels::rdna_q80_seg_mmvq(sw, sy, so, 2, xq_, (int) N, n, cs);
+                    }
+                }
+#endif
                 if (!gdn_side_proj && !gdn_qkvz_fused) {   // with side_proj: above, first
 #if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
-                    if (!gdn_br) {
+                    if (!gdn_br && !gdn_z_fused) {
                         const DenseI8SegR97 segs[2] = {
                             {wqkv->native_type, wqkv->native_data, qkv + (size_t) tb * C, (int) C},
                             {wg->native_type, wg->native_data, z_ + (size_t) tb * ZV, (int) ZV},
@@ -3485,9 +3498,21 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 }
                 if (has_gdn_l) loop_lora_add(xm, (int) N, qkv + (size_t) tb * C, (int) C, pass, l, LoopTarget::kGdnQkv, n, cs);
 #else
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+                if ((xtx_fuse() & 8) != 0 && !side_proj && !gdn_qkvz_fused && !br && n <= 8) {
+                    float* const y_qkv = qkv + (size_t) tb * C;
+                    float* const y_z = z_ + (size_t) tb * ZV;
+                    if (wqkv->native_type == 8 && wg->native_type == 8) {
+                        const void* sw[2] = {wqkv->native_data, wg->native_data};
+                        float* sy[2] = {y_qkv, y_z};
+                        const int so[2] = {(int) C, (int) ZV};
+                        if (!gdn_z_fused) gdn_z_fused = strata::kernels::rdna_q80_seg_mmvq(sw, sy, so, 2, xq_, (int) N, n, cs);
+                    }
+                }
+#endif
                 if (!side_proj && !gdn_qkvz_fused) {   // with side_proj: above, first
 #if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
-                    if (!br) {
+                    if (!br && !gdn_z_fused) {
                         const DenseI8SegR97 segs[2] = {
                             {wqkv->native_type, wqkv->native_data, qkv + (size_t) tb * C, (int) C},
                             {wg->native_type, wg->native_data, z_ + (size_t) tb * ZV, (int) ZV},
@@ -4472,6 +4497,15 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 }
 #endif
                 if (!sidem && !qsa_idx_fused) idx_key(cs);
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+                if ((xtx_fuse() & 64) != 0 && !qsa_qkv_fused && !side_proj && !qbr && wq->native_type == 8 && wk->native_type == 8 &&
+                    wv->native_type == 8 && n <= 8) {
+                    const void* sw[3] = {wq->native_data, wk->native_data, wv->native_data};
+                    float* sy[3] = {qfull_ + tb * NH * 2 * HD, kcur_ + tb * NKV * HD, vcur_ + tb * NKV * HD};
+                    const int so[3] = {(int) (NH * 2 * HD), (int) (NKV * HD), (int) (NKV * HD)};
+                    if (!qsa_qkv_fused) qsa_qkv_fused = strata::kernels::rdna_q80_seg_mmvq(sw, sy, so, 3, xq_, (int) N, n, cs);
+                }
+#endif
                 stamp(l, 7, grp);
                 if (!qsa_qkv_fused) {
                     mm(wk, kcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
@@ -5491,7 +5525,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 !strata::kernels::cpu::expert_layout().fmt[(size_t) l].had_gu &&
                 strata::kernels::shared_expert_w64_tc_enabled();
 #elif defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
-                (strata::core::r9700_q4_active() || strata::core::kqp_amd_dec()) && q8_ffn && n >= 1 &&
+                (strata::core::r9700_q4_active() || strata::core::kqp_amd_dec() || ((xtx_fuse() & 2) != 0 && !sh_fork)) && q8_ffn && n >= 1 &&
                 strata::kernels::cpu::expert_layout().native &&
                 (size_t) l < strata::kernels::cpu::expert_layout().fmt.size() &&
                 !strata::kernels::cpu::expert_layout().fmt[(size_t) l].had_gu;

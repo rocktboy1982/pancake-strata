@@ -117612,6 +117612,37 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_XTX_FUSE",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/include/strata/core/xtx_fuse.hpp",
+     "line": 21,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "number",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/AMD_HIP.md:357",
+    "docs/AMD_HIP.md:360"
+   ],
+   "status": "opt-in",
+   "owner": "",
+   "note": "a sum of bits, one per joined launch (engine/include/strata/core/xtx_fuse.hpp); 0 = off",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_XTX_Q4",
    "backends": [
     "cuda-hip"

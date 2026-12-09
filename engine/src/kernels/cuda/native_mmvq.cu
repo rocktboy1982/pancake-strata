@@ -52,6 +52,7 @@
 #include "strata/core/halo_q4.hpp"
 #include "strata/core/r9700_q4.hpp"
 #include "strata/core/kqp_amd.hpp"
+#include "strata/core/xtx_fuse.hpp"
 #include "strata/core/kqp_cuda.hpp"
 #include "strata/core/kqp_parallel.hpp"
 #include "strata/core/q4_opt.hpp"
@@ -6328,6 +6329,11 @@ void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
     }
     if (q8_packed_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q8_PACKED=1 tensors
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    if ((strata::core::xtx_fuse() & 32) != 0 && ncols >= 1 && ncols <= 8 && n_out > 0 &&
+        rdna_q80_seg_mmvq(&weights, &y, &n_out, 1, x_q8_1, n_in, ncols, stream)) {
+        launch_check();
+        return;
+    }
     if (ncols == 1 && n_in == 512 && n_out > 0 && (strata::core::r9700_q4_mmvq_lds() || strata::core::kqp_amd_dec() || strata::core::rdna23_active())) {
         const auto* w = static_cast<const Q80Block*>(weights);
         const auto* x = static_cast<const Q81Block*>(x_q8_1);

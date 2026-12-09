@@ -247,4 +247,8 @@ bool native_q8_0_tc_exact_w32_multi(const void* x_q8_1, int n_in, int ncols,
                                     const void* w2, float* y2, int n2,
                                     void* stream);
 
+/// HIP (gfx11/12 wave32; STRATA_XTX_FUSE): up to three Q8_0 matrices [n_out[i]][n_in] on one q8_1 input in one launch,
+/// y[i] = [ncols][n_out[i]].  A row does not depend on ncols (1..8) or its segment.  false: not taken (nothing launched).
+bool rdna_q80_seg_mmvq(const void* const* w, float* const* y, const int* n_out, int nseg, const void* xq, int n_in, int ncols,
+                       void* stream);
 } // namespace strata::kernels

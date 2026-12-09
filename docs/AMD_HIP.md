@@ -354,6 +354,18 @@ warm server, median of 9 answers of 128 tokens: 5,433 -> 5,923 expert slots, dec
 93.7 -> 97.2 tok/s without, 8K prompt 2,851 -> 3,083 tok/s. A pack with few Q8_0 dense matrices has little to win back (ISTA-DASLab
 IQ3_S: 6 matrices, 51 MiB). It stays opt-in; it was measured on this one card only.
 
+### Opt-in joined launches for the decode window (`STRATA_XTX_FUSE`)
+
+One decode window of Qwen4-35B-A3B is several hundred short GPU launches, and on RDNA3 the start and the end of each one cost time of
+their own. `STRATA_XTX_FUSE=<number>` joins launches that sit next to each other. The number is a sum of bits, one per joined group; 0
+(the default) leaves every path as it was. The table of the bits is in `engine/include/strata/core/xtx_fuse.hpp`.
+
+- The matrix bits also need `STRATA_HIP_FAST_DEC=1`, `STRATA_RDNA_Q6K=1` or `STRATA_RDNA23=1` (not its exact mode).
+- The bits that join the shared expert to the routed ones need `STRATA_LFUSE=1`. They do nothing while `STRATA_SH_STREAM=1` or
+  `STRATA_SIDE_MIXER` runs those parts beside each other.
+- A bit whose tensors have other types or shapes is skipped, and the layer keeps its own launches.
+- Some joined launches add the same numbers in another order, so the last bits of an answer can differ from the default's.
+
 ### Opt-in chunked prompt GDN on gfx11
 
 `STRATA_GDN_CHUNKED=1` runs the prompt's gated DeltaNet recurrence in 16-token chunks on the gfx11 matrix cores, with FP16

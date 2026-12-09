@@ -11,12 +11,14 @@
 #include "strata/core/rdna23_opt.hpp"
 #include "strata/core/halo_q4.hpp"
 #include "strata/core/r9700_q4.hpp"
+#include "strata/kernels/native_mmvq.hpp"
 #define GGML_COMMON_DECL_CUDA
 #define GGML_COMMON_IMPL_CUDA
 #include "strata/quant/strata-quant-common.h"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -37,6 +39,8 @@ bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, 
                    const void* w2, float* y2, int n_out2);
 bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_q80_dpp_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
+bool rdna_q80_seg_mmvq(const void* const* w, float* const* y, const int* n_out, int nseg, const void* xq, int n_in, int ncols,
+                       void* stream);
 
 #if defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_HIP_GFX906)
 namespace {
@@ -407,6 +411,62 @@ __global__ void __launch_bounds__(256) rdna_q80_dpp_kernel(const Q80* __restrict
     }
 }
 
+// STRATA_XTX_FUSE: up to three Q8_0 matrices on one q8_1 input in ONE launch (rows of segment 0, then 1, then 2).
+// One wave32 per row, no LDS, no barrier. A row's arithmetic (lane partition, block order, DPP reduction) does not depend
+// on NC or on which segment it is in, so a verify window's row equals the one-token row bit for bit.
+// Independent projections that would each be too short to fill the card share one dispatch.
+// A matrix is its GGUF blocks or, packed in place (STRATA_Q8_INPLACE=1), the qs plane and the FP16 scale plane that replaced them: block b
+// of a row has its 32 int8 at q + b * qb and its scale at d + b * db.  PL = false: every matrix of the launch is GGUF, constant strides.
+struct SegW {
+    const uint8_t *q, *d;
+    int qb, db;
+};
+template <int NC, bool PL, int UNR = (NC <= 2 ? 4 : 2)>
+__global__ void __launch_bounds__(256) rdna_q80_seg_kernel(SegW w0, float* __restrict__ y0, int n0, SegW w1, float* __restrict__ y1, int n1,
+                                                           SegW w2, float* __restrict__ y2, int n2, const Q81* __restrict__ x, int n_in) {
+    const int lane = threadIdx.x & 31;
+    int row = blockIdx.x * 8 + (threadIdx.x >> 5);
+    SegW w = w0;
+    float* y = y0;
+    int n_out = n0;
+    if (row >= n_out) {
+        row -= n_out; w = w1; y = y1; n_out = n1;
+        if (row >= n_out) {
+            row -= n_out; w = w2; y = y2; n_out = n2;
+            if (row >= n_out) return;
+        }
+    }
+    const int nb = n_in / 32;
+    const int b_lane = lane >> 2, q_off = (lane & 3) * 8;
+    const int qb = PL ? w.qb : (int) sizeof(Q80), db = PL ? w.db : (int) sizeof(Q80);
+    const uint8_t* __restrict__ wq = w.q + ((size_t) row * nb + b_lane) * qb + q_off;
+    const uint8_t* __restrict__ wdp = w.d + ((size_t) row * nb + b_lane) * db;
+    const Q81* __restrict__ xr = x + b_lane;
+    float acc[NC];
+#pragma unroll
+    for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
+    const int steps = nb / 8;   // the launcher takes nb % 8 == 0 only
+#pragma unroll UNR
+    for (int st = 0; st < steps; ++st) {
+        const float wd = __half2float(*reinterpret_cast<const half*>(wdp + st * 8 * db));
+        const int q0 = (int) ld32_a2(wq + st * 8 * qb);
+        const int q1 = (int) ld32_a2(wq + st * 8 * qb + 4);
+#pragma unroll
+        for (int c = 0; c < NC; ++c) {
+            const Q81* xb = xr + (size_t) c * nb + st * 8;
+            const int* qp = reinterpret_cast<const int*>(xb->qs + q_off);
+            int s = dot4_s8(q0, qp[0], 0);
+            s = dot4_s8(q1, qp[1], s);
+            acc[c] = fmaf(wd * __low2float(xb->ds), (float) s, acc[c]);
+        }
+    }
+#pragma unroll
+    for (int c = 0; c < NC; ++c) {
+        const float v = wsum32(acc[c]);
+        if (lane == 0) y[(size_t) c * n_out + row] = v;
+    }
+}
+
 bool arch_is_rdna3_or_4() {
     static int ok[64] = {};
     int dev = 0;
@@ -548,6 +608,36 @@ bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n
     return true;
 }
 
+bool rdna_q80_seg_mmvq(const void* const* w, float* const* y, const int* n_out, int nseg, const void* xq, int n_in, int ncols,
+                       void* stream) {
+    if (!rdna_q6k_enabled() || nseg < 1 || nseg > 3 || ncols < 1 || ncols > 8 || n_in <= 0 || (n_in % 256) != 0) return false;
+    SegW wb[3] = {};
+    bool planes = false;
+    float* yb[3] = {nullptr, nullptr, nullptr};
+    int n[3] = {0, 0, 0};
+    long long total = 0;
+    for (int i = 0; i < nseg; ++i) {
+        if (w[i] == nullptr || y[i] == nullptr || n_out[i] <= 0) return false;
+        if (!seg_w(w[i], n_in, n_out[i], wb[i], planes)) return false;
+        yb[i] = y[i]; n[i] = n_out[i];
+        total += n_out[i];
+    }
+    const auto* x = static_cast<const Q81*>(xq);
+    const unsigned blocks = (unsigned) ((total + 7) / 8);
+    cudaStream_t s = (cudaStream_t) stream;
+#define STRATA_SEG_CASE(NC) \
+    case NC: \
+        if (planes) rdna_q80_seg_kernel<NC, true><<<blocks, 256, 0, s>>>(wb[0], yb[0], n[0], wb[1], yb[1], n[1], wb[2], yb[2], n[2], x, n_in); \
+        else rdna_q80_seg_kernel<NC, false><<<blocks, 256, 0, s>>>(wb[0], yb[0], n[0], wb[1], yb[1], n[1], wb[2], yb[2], n[2], x, n_in); \
+        break
+    switch (ncols) {
+        STRATA_SEG_CASE(1); STRATA_SEG_CASE(2); STRATA_SEG_CASE(3); STRATA_SEG_CASE(4);
+        STRATA_SEG_CASE(5); STRATA_SEG_CASE(6); STRATA_SEG_CASE(7); STRATA_SEG_CASE(8);
+    }
+#undef STRATA_SEG_CASE
+    return true;
+}
+
 bool rdna_q80_dpp_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream) {
     if (!rdna_q6k_enabled() || native_q8_0_is_inplace(w) || ncols < 1 || ncols > 7 || (n_in % 32) != 0 || n_out <= 0) return false;
     const auto* wb = static_cast<const Q80*>(w);
@@ -575,6 +665,7 @@ bool rdna_kq_mmvq(int, const void*, const void*, float*, int, int, int, void*) {
 bool rdna_kq_mmvq2(int, const void*, const void*, float*, int, int, int, void*, const void*, float*, int) { return false; }
 bool rdna_q80_wmma_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
 bool rdna_q80_dpp_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
+bool rdna_q80_seg_mmvq(const void* const*, float* const*, const int*, int, const void*, int, int, void*) { return false; }
 
 #endif
 

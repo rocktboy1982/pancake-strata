@@ -39,6 +39,7 @@
 #include "strata/core/nv8211.hpp"
 #include "strata/core/r9700_q4.hpp"
 #include "strata/core/kqp_amd.hpp"
+#include "strata/core/xtx_fuse.hpp"
 #include "strata/kernels/q8_1_finite.hpp"
 #include <atomic>
 
@@ -1942,7 +1943,18 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
     const bool use_gu_il = (nw.q8_1_il != nullptr) && (n_tok >= 2) &&
                            (native_mmvq_il_supported(nw.gate_type, n_tok, (int) n_ff) ||
                             native_mmvq_il_supported(nw.up_type, n_tok, (int) n_ff));
-    if (use_gu_il) {
+    bool gu_seg = false;
+#if defined(__HIPCC__)
+    const bool xtx_pair = (strata::core::xtx_fuse() & 16) != 0;
+    if (!gu_seg && xtx_pair && nw.gate_type == 8 && nw.up_type == 8 && n_tok <= 8) {
+        const void* sw[2] = {nw.gate_data, nw.up_data};
+        float* sy[2] = {gate, up};
+        const int so[2] = {(int) n_ff, (int) n_ff};
+        gu_seg = rdna_q80_seg_mmvq(sw, sy, so, 2, x_q8_1, (int) n_embd, n_tok, stream);
+    }
+#endif
+    if (gu_seg) {
+    } else if (use_gu_il) {
         native_q8_1_interleave(x_q8_1, nw.q8_1_il, (int) n_embd, n_tok, stream);
         native_mmvq_il(nw.gate_type, nw.gate_data, x_q8_1, nw.q8_1_il, gate, (int) n_embd, (int) n_ff, n_tok, stream);
         native_mmvq_il(nw.up_type, nw.up_data, x_q8_1, nw.q8_1_il, up, (int) n_embd, (int) n_ff, n_tok, stream);
