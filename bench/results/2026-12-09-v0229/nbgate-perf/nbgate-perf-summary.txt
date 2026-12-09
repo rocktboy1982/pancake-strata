@@ -1,0 +1,11 @@
+nbgate-perf ref: 410/600 = 68.3% (Wilson 95% [64.5, 71.9]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+nbgate-perf run cand           206/300 = 68.7%, 1.1 s per run, 229 tokens per run
+nbgate-perf run ref#a          205/300 = 68.3%, 2.1 s per run, 234 tokens per run
+nbgate-perf run ref#b          205/300 = 68.3%, 2.0 s per run, 225 tokens per run
+nbgate-perf NULL (base run 2 vs run 1, same build and settings): +0.0 pts [-2.3, +2.3]  (interval includes 0: no detectable run-to-run drift)
+nbgate-perf cand: PASS success 206/300 = 68.7%, diff +0.3 pts, 95% interval [-2.2, +2.7] (PASS, margin 5 pts), 1.1 s per run, task flips (>= 40 pts) 2
+nbgate-perf POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+nbgate-perf PROBE (first 20 tasks x 1 rep of the reference, run before the gate): 10/20 = 50.0%
+nbgate-perf GATE cand: PASS
+GATE_ENV_PROOF ok: ref [2 names] 3 pids (want >= 1) ok; cand [33 names] 2 pids (want >= 1) ok
+GATE_VERDICT perf_k4 PASS

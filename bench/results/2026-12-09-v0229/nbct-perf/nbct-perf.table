@@ -1,0 +1,64 @@
+# nbct-perf table 2026-12-09 02:29:55  head df62e37b1e87da1069e0df71a6182a70568bd7ca  tree /home/dan/clone-of-d/pancake-box/leads-test/build-perfm-102   name|class|result   (class: MUST = needed for OK, NEW = relevant, BASELINE = known failure of the unmodified tree)
+install_tiers_test|MUST|PASS
+main_manifest_test|MUST|PASS
+kv_fp8_default_test|MUST|PASS
+no_mmq_symbols|MUST|PASS
+rdna_rawbuf_parity|MUST|PASS
+mtp_geometry_error_test|NEW|PASS
+conversation_spill_test|NEW|PASS
+sampler_greedy_rule_test|NEW|PASS
+rdna_mmvq_parity|NEW|PASS
+rdna_mmvq_parity_native|NEW|PASS
+hip_prefill_fused_q36|NEW|SKIP
+hip_prefill_fused_moe|NEW|PASS
+rdna_rawbuf_parity|MUST|PASS
+ink_hip_cap_test|NEW|PASS
+ink_hip_combo_test|NEW|PASS
+ink_hip_port1_test|NEW|PASS
+ink_hip_q8trunk_test|NEW|PASS
+ink_names_test|NEW|PASS
+ink_hip_promote_policy_test|NEW|PASS
+lookup_default_test|NEW|PASS
+prefill_plan_test|NEW|PASS
+fused_tile_rule_test|NEW|PASS
+causal_order_test|NEW|PASS
+draft_policy_test|BASELINE|PASS
+pool_determinism|BASELINE|PASS
+pool_tasks_test|BASELINE|PASS
+q8k_quant_parity|BASELINE|PASS
+quant_parity|BASELINE|PASS
+dot_avx2_verify|BASELINE|PASS
+nv8211_rule_test|BASELINE|PASS
+conversation_cache_test|NEW|PASS
+conversation_segment_pool_test|NEW|PASS
+conversation_buffer_pool_test|NEW|PASS
+conversation_split_failure_test|NEW|PASS
+conversation_cache_publication_test|NEW|PASS
+conversation_memory_test|NEW|PASS
+conversation_file_test|NEW|PASS
+conversation_heap_test|NEW|PASS
+conversation_snapshot_test|NEW|PASS
+conversation_snapshot_test_ckpt_async|NEW|PASS
+conversation_snapshot_test_ckpt_vram_slots|NEW|PASS
+conversation_ckpt_race_test|NEW|PASS
+conversation_ckpt_race_test_vram_slots|NEW|PASS
+conversation_validation_test|NEW|PASS
+conversation_copy_streams_test|NEW|PASS
+rdna_mmvq_parity_maxcols16|NEW|ABSENT
+q4_limits_test|NEW|ABSENT
+pool_spin_test|NEW|ABSENT
+actq_skip_test|NEW|ABSENT
+xr_reduce_test|NEW|ABSENT
+rdna_unr_parity|NEW|ABSENT
+rdna_mmvq_parity_maxcols16|NEW|ABSENT
+switch_class_test|BASELINE|ABSENT
+check_no_ggml_default_binary|MUST|PASS
+check_no_mmq_sources|SKIPPED|NOT-RUN (no git in a tar tree)
+check_no_ggml_sources|SKIPPED|NOT-RUN (no git in a tar tree)
+pytest_tiers_manifest_final|MUST|PASS
+gen_tier_page_check|SKIPPED|NOT-RUN (no git in a tar tree)
+doc_check|SKIPPED|NOT-RUN (no git in a tar tree)
+check_links_anchors|SKIPPED|NOT-RUN (no git in a tar tree)
+settings_register_check|SKIPPED|NOT-RUN (no git in a tar tree)
+check_no_mmq_graph_mmq_build|MUST|PASS
+check_no_mmq_graph_default_build|MUST|PASS

@@ -1,0 +1,10 @@
+== SYNC per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   perf_k4        n=2 mean    159.90 spread  0.00%  values 159.9, 159.9
+  short   sync_k4        n=2 mean    160.00 spread  0.00%  values 160.0, 160.0
+  edit    perf_k4        n=2 mean    305.25 spread  0.03%  values 305.3, 305.2
+  edit    sync_k4        n=2 mean    305.40 spread  0.00%  values 305.4, 305.4
+  long3k  perf_k4        n=2 mean   3375.00 spread  0.13%  values 3377.2, 3372.8
+  long3k  sync_k4        n=2 mean   3375.35 spread  0.16%  values 3372.7, 3378.0
+SYNC_PAIR sync_k4_vs_perf_k4 short=+0.06% edit=+0.05% long3k=+0.01%   (null short 0.00% edit 0.03% long3k 0.16%)
+SYNC_VERDICT sync_k4_vs_perf_k4 DROP (worst +0.01%; bars met on none)
+SYNC_WINNER sync_k4_vs_perf_k4 short:sync_k4 edit:sync_k4 long3k:tie

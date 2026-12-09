@@ -1,0 +1,47 @@
+== STK per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   ours           n=2 mean    146.35 spread  6.42%  values 141.8, 150.9
+  short   ours_old       n=2 mean    130.05 spread  0.23%  values 130.2, 129.9
+  short   psync_k4       n=2 mean    160.00 spread  0.00%  values 160.0, 160.0
+  short   stock_default  n=2 mean    122.70 spread  0.00%  values 122.7, 122.7
+  short   stock_new_mtp  n=2 mean    130.00 spread  0.00%  values 130.0, 130.0
+  edit    ours           n=2 mean    192.90 spread 19.70%  values 210.2, 175.6
+  edit    ours_old       n=2 mean    202.90 spread  0.89%  values 203.8, 202.0
+  edit    psync_k4       n=2 mean    305.40 spread  0.07%  values 305.5, 305.3
+  edit    stock_default  n=2 mean    188.45 spread  0.80%  values 189.2, 187.7
+  edit    stock_new_mtp  n=2 mean    193.90 spread  0.10%  values 194.0, 193.8
+  long3k  ours           n=2 mean   1800.85 spread  0.90%  values 1792.8, 1808.9
+  long3k  ours_old       n=2 mean   1799.50 spread  0.17%  values 1798.0, 1801.0
+  long3k  psync_k4       n=2 mean   3337.95 spread  1.48%  values 3313.5, 3362.4
+  long3k  stock_default  n=2 mean   1379.95 spread  0.17%  values 1381.1, 1378.8
+  long3k  stock_new_mtp  n=2 mean   1384.40 spread  0.12%  values 1385.2, 1383.6
+  long10k ours           n=2 mean   2527.70 spread  0.57%  values 2520.5, 2534.9
+  long10k ours_old       n=2 mean   2542.40 spread  0.47%  values 2536.5, 2548.3
+  long10k psync_k4       n=2 mean   3729.65 spread  0.34%  values 3723.4, 3735.9
+  long10k stock_default  n=2 mean   1556.05 spread  0.12%  values 1557.0, 1555.1
+  long10k stock_new_mtp  n=2 mean   1555.55 spread  0.01%  values 1555.5, 1555.6
+  long64k ours           n=2 mean   3047.60 spread  0.01%  values 3047.5, 3047.7
+  long64k ours_old       n=2 mean   3047.15 spread  0.10%  values 3048.6, 3045.7
+  long64k psync_k4       n=2 mean   3952.05 spread  0.02%  values 3952.4, 3951.7
+  long64k stock_default  n=2 mean   1682.05 spread  0.03%  values 1682.3, 1681.8
+  long64k stock_new_mtp  n=2 mean   1682.25 spread  0.03%  values 1682.5, 1682.0
+STK_PAIR psync_k4_vs_stock_default short=+30.40% edit=+62.06% long3k=+141.89% long10k=+139.69% long64k=+134.95%   (null short 0.00% edit 0.80% long3k 1.48% long10k 0.34% long64k 0.03%)
+STK_VERDICT psync_k4_vs_stock_default PROMOTE (worst +30.40%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_stock_default short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR psync_k4_vs_stock_new_mtp short=+23.08% edit=+57.50% long3k=+141.11% long10k=+139.76% long64k=+134.93%   (null short 0.00% edit 0.10% long3k 1.48% long10k 0.34% long64k 0.03%)
+STK_VERDICT psync_k4_vs_stock_new_mtp PROMOTE (worst +23.08%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_stock_new_mtp short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR psync_k4_vs_ours short=+9.33% edit=+58.32% long3k=+85.35% long10k=+47.55% long64k=+29.68%   (null short 6.42% edit 19.70% long3k 1.48% long10k 0.57% long64k 0.02%)
+STK_VERDICT psync_k4_vs_ours PROMOTE (worst +9.33%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_ours short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR psync_k4_vs_ours_old short=+23.03% edit=+50.52% long3k=+85.49% long10k=+46.70% long64k=+29.70%   (null short 0.23% edit 0.89% long3k 1.48% long10k 0.47% long64k 0.10%)
+STK_VERDICT psync_k4_vs_ours_old PROMOTE (worst +23.03%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER psync_k4_vs_ours_old short:psync_k4 edit:psync_k4 long3k:psync_k4 long10k:psync_k4 long64k:psync_k4
+STK_PAIR ours_vs_stock_default short=+19.27% edit=+2.36% long3k=+30.50% long10k=+62.44% long64k=+81.18%   (null short 6.42% edit 19.70% long3k 0.90% long10k 0.57% long64k 0.03%)
+STK_VERDICT ours_vs_stock_default PROMOTE (worst +2.36%; bars met on short,long3k,long10k,long64k)
+STK_WINNER ours_vs_stock_default short:ours edit:tie long3k:ours long10k:ours long64k:ours
+STK_PAIR ours_old_vs_stock_default short=+5.99% edit=+7.67% long3k=+30.40% long10k=+63.39% long64k=+81.16%   (null short 0.23% edit 0.89% long3k 0.17% long10k 0.47% long64k 0.10%)
+STK_VERDICT ours_old_vs_stock_default PROMOTE (worst +5.99%; bars met on short,edit,long3k,long10k,long64k)
+STK_WINNER ours_old_vs_stock_default short:ours_old edit:ours_old long3k:ours_old long10k:ours_old long64k:ours_old
+STK_PAIR stock_new_mtp_vs_stock_default short=+5.95% edit=+2.89% long3k=+0.32% long10k=-0.03% long64k=+0.01%   (null short 0.00% edit 0.80% long3k 0.17% long10k 0.12% long64k 0.03%)
+STK_VERDICT stock_new_mtp_vs_stock_default PROMOTE (worst -0.03%; bars met on short)
+STK_WINNER stock_new_mtp_vs_stock_default short:stock_new_mtp edit:stock_new_mtp long3k:stock_new_mtp long10k:tie long64k:tie

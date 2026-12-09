@@ -1,0 +1,1 @@
+spec cost: 12 arms main_s1,dev_s1,dev_s2,main_s2,main_s3,dev_s3,dev_s4,main_s4,main_s5,dev_s5,dev_s6,main_s6 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbcost-card.spec/cost.json

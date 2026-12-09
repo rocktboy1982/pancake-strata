@@ -1,0 +1,16 @@
+MM_PROOF main_new main_new-r0-a0.engine.log: ok
+MM_PROOF main_new main_new-r1-a0.engine.log: ok
+MM_PROOF d29d_new d29d_new-r0-a0.engine.log: ok
+MM_PROOF d29d_new d29d_new-r1-a0.engine.log: ok
+MM_PROOF d29d_old d29d_old-r0-a0.engine.log: ok
+MM_PROOF d29d_old d29d_old-r1-a0.engine.log: ok
+MM_PROOF main_old main_old-r0-a0.engine.log: ok
+MM_PROOF main_old main_old-r1-a0.engine.log: ok
+MM_PROOF d29b_new d29b_new-r0-a0.engine.log: ok
+MM_PROOF d29b_new d29b_new-r1-a0.engine.log: ok
+MM_PROOF d29c_new d29c_new-r0-a0.engine.log: ok
+MM_PROOF d29c_new d29c_new-r1-a0.engine.log: ok
+MM_PROOF d29b_old d29b_old-r0-a0.engine.log: ok
+MM_PROOF d29b_old d29b_old-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+BIS_ENV_PROOF ok: main_new+main_old [2 names] 4 pids (want >= 4) ok; d29d_new+d29d_old [2 names] 4 pids (want >= 4) ok; d29b_new+d29b_old [2 names] 4 pids (want >= 4) ok; d29c_new [2 names] 2 pids (want >= 2) ok

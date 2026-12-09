@@ -1,0 +1,4 @@
+MM_PROOF ours ours-r0-a0.engine.log: ok
+MM_PROOF perf_k4 perf_k4-r0-a0.engine.log: ok
+MM_PROOF ours2 ours2-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

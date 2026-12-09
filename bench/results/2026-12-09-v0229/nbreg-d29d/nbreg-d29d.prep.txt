@@ -1,0 +1,1 @@
+spec reg: arms main,dev29 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbreg-d29d.spec/reg.json

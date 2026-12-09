@@ -1,0 +1,10 @@
+health adm_theirenv-r0-a0.engine.log: non-finite 0, fatal 0
+health adm_theirenv-r1-a0.engine.log: non-finite 0, fatal 0
+health fork_theirenv-r0-a0.engine.log: non-finite 0, fatal 0
+health fork_theirenv-r1-a0.engine.log: non-finite 0, fatal 0
+health ours-r0-a0.engine.log: non-finite 0, fatal 0
+health ours-r1-a0.engine.log: non-finite 0, fatal 0
+health perf_k4-r0-a0.engine.log: non-finite 0, fatal 0
+health perf_k4-r1-a0.engine.log: non-finite 0, fatal 0
+health perf_theirenv-r0-a0.engine.log: non-finite 0, fatal 0
+health perf_theirenv-r1-a0.engine.log: non-finite 0, fatal 0

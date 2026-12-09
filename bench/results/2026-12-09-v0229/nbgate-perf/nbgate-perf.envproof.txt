@@ -1,0 +1,1 @@
+GATE_ENV_PROOF ok: ref [2 names] 3 pids (want >= 1) ok; cand [33 names] 2 pids (want >= 1) ok

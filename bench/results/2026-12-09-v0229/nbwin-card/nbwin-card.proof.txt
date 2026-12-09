@@ -1,0 +1,14 @@
+MM_PROOF main_new main_new-r0-a0.engine.log: ok
+MM_PROOF main_new main_new-r1-a0.engine.log: ok
+MM_PROOF d29d_new d29d_new-r0-a0.engine.log: ok
+MM_PROOF d29d_new d29d_new-r1-a0.engine.log: ok
+MM_PROOF main_fixed main_fixed-r0-a0.engine.log: ok
+MM_PROOF main_fixed main_fixed-r1-a0.engine.log: ok
+MM_PROOF d29d_fixed d29d_fixed-r0-a0.engine.log: ok
+MM_PROOF d29d_fixed d29d_fixed-r1-a0.engine.log: ok
+MM_PROOF main_nosuf main_nosuf-r0-a0.engine.log: ok
+MM_PROOF main_nosuf main_nosuf-r1-a0.engine.log: ok
+MM_PROOF d29d_nosuf d29d_nosuf-r0-a0.engine.log: ok
+MM_PROOF d29d_nosuf d29d_nosuf-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+WIN_ENV_PROOF ok: main_new+main_nosuf [2 names] 4 pids (want >= 4) ok; d29d_new+d29d_nosuf [2 names] 4 pids (want >= 4) ok; main_fixed [4 names] 2 pids (want >= 2) ok; d29d_fixed [4 names] 2 pids (want >= 2) ok
