@@ -141,7 +141,7 @@ class DraftingFlagsReachTheEngine(unittest.TestCase):
 
     def test_the_drafting_flags_are_in_the_serve_table(self):
         for flag in ("--lookup", "--lookup-max-t", "--lookup-cons", "--num-draft",
-                     "--mtp-tail", "--mtp-vocab", "--mtp-conf", "--mtp-screen",
+                     "--mtp-tail", "--mtp-vocab", "--mtp-conf",     # --mtp-screen takes no value: the Strix Halo overlay exposes it (tests/terminal/test_halo_q4_control.py)
                      "--spec-min-p", "--spec-eager", "--spec-host"):
             self.assertIn(flag, F.STRATA_SERVE_FLAGS, f"{flag} would be dropped silently")
 
