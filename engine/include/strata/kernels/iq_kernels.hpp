@@ -106,6 +106,11 @@ bool native_expert_grouped_atomic_r97(const NativeExpertLayout& L, const unsigne
                                       const int32_t* ent_dst, const int32_t* ent_tok, const float* ent_w,
                                       int64_t cap_groups, int64_t cap_entries, const void* x_q8_1,
                                       void* scratch, float* bo_out, void* stream);
+/// HIP (STRATA_XTX_FUSE & 8192): native_expert_grouped on kernels of at most 120 registers (iq_xtx_fused.cuh).  false: not covered.
+bool xtx_expert_slim(const NativeExpertLayout& L, const unsigned long long* grp_ptr, const int32_t* grp_start, const int32_t* n_groups,
+                     const int32_t* ent_dst, const int32_t* ent_tok, int64_t cap_groups, int64_t cap_entries, const void* x_q8_1, void* scratch,
+                     float* out, void* stream);
+bool xtx_expert_shared_supported(int gu_type, int d_type, int64_t n_embd, int64_t n_ff);
 /// OWN-I8 (research, off by default): the same call as `native_expert_grouped` on our own int8 dot-product kernels - a tile of
 /// 64 weight rows x 32..64 entries per block, each weight sub-block decoded once per tile into int8 in shared memory, `dp4a`
 /// products, SwiGLU and the q8_1 quantization of H in the gate/up epilogue (gate/up never go to memory).  For cards with no

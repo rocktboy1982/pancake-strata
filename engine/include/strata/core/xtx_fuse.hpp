@@ -17,6 +17,7 @@
 //       1024  the GDN gates (alpha / beta) in the qkv + z launch (with 8, Q8_0 qkv / z)
 //       2048  the indexer's key / query projections in the q + k + v launch (with 64)
 //       4096  the router's top-8 and the all-resident plan in one launch
+//       8192  the expert kernels compiled for at most 120 registers (iq_xtx_fused.cuh)
 #pragma once
 
 #include <cstdlib>
