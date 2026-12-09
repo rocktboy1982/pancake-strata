@@ -5213,6 +5213,10 @@ bool native_proj(Gemm& gm, const core::WeightRef* w, const uint16_t* X, float* Y
     if (ct) g_cold.end("native", name, T, w->ne1, w->ne0);
     return true;
 }
+static bool pf_hc_expand() {   // see the hyper-connection read
+    static const bool on = [] { const char* e = std::getenv("STRATA_PF_HC_EXPAND"); return e != nullptr && e[0] == '1'; }();
+    return on;
+}
 bool bf16_proj(Gemm& gm, const core::WeightRef* w, const uint16_t* X, float* Y, int64_t T, const std::string& name,
                std::string& err, int64_t ldy = 0, const uint16_t* X_lo = nullptr, int64_t ldx = 0,
                void* stream = nullptr, bool x_f16 = false) {
@@ -7125,6 +7129,32 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     wd = &wd_q8; wu = &wu_q8;
                 }
 #endif
+                // STRATA_PF_HC_EXPAND=1: STRATA_HC_REQ8 keeps only int8 rows, which shuts this read's fast paths (the exact-order
+                // down, STRATA_PF_HCDOWN, STRATA_HC_UPMIX) and re-expands the rows inside every GEMM call; expand the down and up rows
+                // once per half into two scratch matrices instead, and run the BF16 paths on them (decode keeps its int8 rows)
+                core::WeightRef wd_x, wu_x;
+                if (pf_hc_expand() && wd->q8_scale != nullptr && wu->q8_scale != nullptr && wd->data && wu->data) {
+                    static uint16_t* xs[2] = {nullptr, nullptr};
+                    static int64_t xcap[2] = {0, 0};
+                    const core::WeightRef* src[2] = {wd, wu};
+                    core::WeightRef* dst[2] = {&wd_x, &wu_x};
+                    bool ok_x = true;
+                    for (int i = 0; i < 2 && ok_x; ++i) {
+                        const int64_t n = (int64_t) src[i]->elements;
+                        if (xcap[i] < n) {
+                            if (xs[i]) { cudaStreamSynchronize(m.cs); cudaFree(xs[i]); }
+                            xs[i] = nullptr; xcap[i] = 0;
+                            if (cudaMalloc((void**) &xs[i], (size_t) n * 2) != cudaSuccess) { xs[i] = nullptr; ok_x = false; break; }
+                            xcap[i] = n;
+                        }
+                        strata::kernels::hc_q8_to_bf16(src[i]->data, src[i]->q8_scale, xs[i], (long long) n, m.cs);
+                        *dst[i] = *src[i];
+                        dst[i]->data = xs[i];
+                        dst[i]->q8_scale = nullptr;
+                    }
+                    if (ok_x) { wd = &wd_x; wu = &wu_x; }
+                    else (void) cudaGetLastError();
+                }
                 pt.mark(kPfHc, cs);
                 if (gr_unfused()) {
                     gr_norm(m.R, (const float*) wn->data, EPS, m.xn, m.xn16, T, m.cs, m.xn16_lo, xf16);

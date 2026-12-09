@@ -74706,6 +74706,36 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PF_HC_EXPAND",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 5217,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/DETAILS.md:1446"
+   ],
+   "status": "opt-in",
+   "owner": "",
+   "note": "With STRATA_HC_REQ8=1: a prompt expands the int8 hyper-connection rows to BF16 once per half, so the exact-order down, STRATA_PF_HCDOWN and STRATA_HC_UPMIX run; default off.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PF_HC_REGION",
    "backends": [
     "cuda",
