@@ -32,7 +32,10 @@ int main() {
     // the old rule and the new one agree everywhere except NaN and (0, floor)
     for (float t : {-2.0f, -0.0f, 0.0f, kSamplerMinTemperature, 0.5f, 1.0f, 3.0f})
         check(sampler_temperature_greedy(t) == (t <= 0.0f), "same as t <= 0 outside NaN and (0, floor)", t);
-    check(!(nan <= 0.0f) && sampler_temperature_greedy(nan), "NaN: the old rule sampled, the new one is greedy", nan);
+    // MSVC folds `!(nan <= 0.0f)` of a constant NaN to false: the NaN goes through a volatile so that the comparison is made at run time
+    volatile float runtime_nan = nan;
+    const float old_rule_input = runtime_nan;
+    check(!(old_rule_input <= 0.0f) && sampler_temperature_greedy(old_rule_input), "NaN: the old rule sampled, the new one is greedy", nan);
     std::printf("sampler greedy rule: %d checks, %d failures: %s\n", checks, failures, failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }
