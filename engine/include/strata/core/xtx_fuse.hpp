@@ -14,6 +14,7 @@
 //         64  the QSA q, k and v projections in one launch
 //        128  the VRAM-hit plan and the doorbell in one launch
 //        256  the router, the shared expert's gate row and its gate / up in one launch (with 2)
+//        512  the draft layer's step: int8 hyper-connections, fewer launches (mtp.cpp)
 //       1024  the GDN gates (alpha / beta) in the qkv + z launch (with 8, Q8_0 qkv / z)
 //       2048  the indexer's key / query projections in the q + k + v launch (with 64)
 //       4096  the router's top-8 and the all-resident plan in one launch
@@ -24,6 +25,7 @@
 //    1048576  the combine inside the experts' down launch (with 32768)
 //    2097152  the router's launch plans the layer as well (with 256 and 4096)
 //    4194304  the hyper-connection read with its memory loads side by side (rdna_gr.cu)
+//   33554432  the draft layer's input projections, norms and Q4_0 head on fused kernels (with 512)
 //   67108864  4 rows a wave instead of 2 in 4194304's down launch
 //  134217728  the indexer tail's snapshot inside 131072's launch
 #pragma once
