@@ -1,0 +1,8 @@
+MM_PROOF main_new main_new-r0-a0.engine.log: ok
+MM_PROOF main_new main_new-r1-a0.engine.log: ok
+MM_PROOF d29d_new d29d_new-r0-a0.engine.log: ok
+MM_PROOF d29d_new d29d_new-r1-a0.engine.log: ok
+MM_PROOF kbis_qsa kbis_qsa-r0-a0.engine.log: ok
+MM_PROOF kbis_qsa kbis_qsa-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+KB_ENV_PROOF ok: main_new [2 names] 2 pids (want >= 2) ok; d29d_new [2 names] 2 pids (want >= 2) ok; kbis_qsa [2 names] 2 pids (want >= 2) ok

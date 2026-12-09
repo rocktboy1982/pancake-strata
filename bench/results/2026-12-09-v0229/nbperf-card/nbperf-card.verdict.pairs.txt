@@ -1,0 +1,38 @@
+== PERF per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   adm_theirenv   n=2 mean    154.20 spread  0.26%  values 154.0, 154.4
+  short   fork_theirenv  n=2 mean    153.90 spread  0.13%  values 154.0, 153.8
+  short   ours           n=2 mean    141.75 spread  0.07%  values 141.8, 141.7
+  short   perf_k4        n=2 mean    159.65 spread  0.44%  values 159.3, 160.0
+  short   perf_theirenv  n=2 mean    154.15 spread  0.06%  values 154.1, 154.2
+  edit    adm_theirenv   n=2 mean    288.75 spread  0.03%  values 288.7, 288.8
+  edit    fork_theirenv  n=2 mean    287.45 spread  0.10%  values 287.6, 287.3
+  edit    ours           n=2 mean    210.00 spread  0.00%  values 210.0, 210.0
+  edit    perf_k4        n=2 mean    305.10 spread  0.07%  values 305.0, 305.2
+  edit    perf_theirenv  n=2 mean    288.85 spread  0.10%  values 288.7, 289.0
+  long3k  adm_theirenv   n=2 mean   3289.60 spread  0.66%  values 3278.7, 3300.5
+  long3k  fork_theirenv  n=2 mean   3320.85 spread  1.06%  values 3303.4, 3338.3
+  long3k  ours           n=2 mean   1803.10 spread  0.57%  values 1798.0, 1808.2
+  long3k  perf_k4        n=2 mean   3360.00 spread  0.84%  values 3345.9, 3374.1
+  long3k  perf_theirenv  n=2 mean   3325.10 spread  0.17%  values 3322.2, 3328.0
+  long10k adm_theirenv   n=2 mean   3717.05 spread  0.39%  values 3709.8, 3724.3
+  long10k fork_theirenv  n=2 mean   3716.75 spread  0.35%  values 3710.3, 3723.2
+  long10k ours           n=2 mean   2524.55 spread  0.47%  values 2518.6, 2530.5
+  long10k perf_k4        n=2 mean   3729.60 spread  0.31%  values 3723.9, 3735.3
+  long10k perf_theirenv  n=2 mean   3722.95 spread  0.00%  values 3722.9, 3723.0
+  long64k adm_theirenv   n=2 mean   3946.85 spread  0.09%  values 3945.1, 3948.6
+  long64k fork_theirenv  n=2 mean   3946.00 spread  0.05%  values 3945.0, 3947.0
+  long64k ours           n=2 mean   3044.50 spread  0.11%  values 3042.8, 3046.2
+  long64k perf_k4        n=2 mean   3951.45 spread  0.04%  values 3952.2, 3950.7
+  long64k perf_theirenv  n=2 mean   3946.45 spread  0.05%  values 3945.4, 3947.5
+PERF_PAIR fork_theirenv_vs_ours short=+8.57% edit=+36.88% long3k=+84.17% long10k=+47.22% long64k=+29.61%   (null short 0.13% edit 0.10% long3k 1.06% long10k 0.47% long64k 0.11%)
+PERF_VERDICT fork_theirenv_vs_ours PROMOTE (worst +8.57%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER fork_theirenv_vs_ours short:fork_theirenv edit:fork_theirenv long3k:fork_theirenv long10k:fork_theirenv long64k:fork_theirenv
+PERF_PAIR adm_theirenv_vs_ours short=+8.78% edit=+37.50% long3k=+82.44% long10k=+47.24% long64k=+29.64%   (null short 0.26% edit 0.03% long3k 0.66% long10k 0.47% long64k 0.11%)
+PERF_VERDICT adm_theirenv_vs_ours PROMOTE (worst +8.78%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER adm_theirenv_vs_ours short:adm_theirenv edit:adm_theirenv long3k:adm_theirenv long10k:adm_theirenv long64k:adm_theirenv
+PERF_PAIR perf_theirenv_vs_ours short=+8.75% edit=+37.55% long3k=+84.41% long10k=+47.47% long64k=+29.63%   (null short 0.07% edit 0.10% long3k 0.57% long10k 0.47% long64k 0.11%)
+PERF_VERDICT perf_theirenv_vs_ours PROMOTE (worst +8.75%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER perf_theirenv_vs_ours short:perf_theirenv edit:perf_theirenv long3k:perf_theirenv long10k:perf_theirenv long64k:perf_theirenv
+PERF_PAIR perf_k4_vs_ours short=+12.63% edit=+45.29% long3k=+86.35% long10k=+47.73% long64k=+29.79%   (null short 0.44% edit 0.07% long3k 0.84% long10k 0.47% long64k 0.11%)
+PERF_VERDICT perf_k4_vs_ours PROMOTE (worst +12.63%; bars met on short,edit,long3k,long10k,long64k)
+PERF_WINNER perf_k4_vs_ours short:perf_k4 edit:perf_k4 long3k:perf_k4 long10k:perf_k4 long64k:perf_k4

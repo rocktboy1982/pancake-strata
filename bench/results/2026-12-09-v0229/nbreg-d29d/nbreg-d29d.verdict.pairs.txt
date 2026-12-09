@@ -1,0 +1,12 @@
+== REG per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   dev29          n=2 mean    141.45 spread  0.07%  values 141.4, 141.5
+  short   main           n=2 mean    141.70 spread  0.00%  values 141.7, 141.7
+  edit    dev29          n=2 mean    172.55 spread  0.06%  values 172.6, 172.5
+  edit    main           n=2 mean    209.90 spread  0.19%  values 209.7, 210.1
+  long3k  dev29          n=2 mean   1805.10 spread  1.28%  values 1816.6, 1793.6
+  long3k  main           n=2 mean   1806.40 spread  0.96%  values 1797.8, 1815.0
+  long64k dev29          n=2 mean   3058.25 spread  0.01%  values 3058.4, 3058.1
+  long64k main           n=2 mean   3058.00 spread  0.16%  values 3055.5, 3060.5
+REG_PAIR dev29_vs_main short=-0.18% edit=-17.79% long3k=-0.07% long64k=+0.01%   (null short 0.07% edit 0.19% long3k 1.28% long64k 0.16%)
+REG_VERDICT dev29_vs_main REGRESS (worst -17.79%; bars met on none)
+REG_WINNER dev29_vs_main short:main edit:main long3k:tie long64k:tie

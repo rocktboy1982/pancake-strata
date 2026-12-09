@@ -1,0 +1,6 @@
+MM_PROOF main main-r0-a0.engine.log: ok
+MM_PROOF main main-r1-a0.engine.log: ok
+MM_PROOF dev29 dev29-r0-a0.engine.log: ok
+MM_PROOF dev29 dev29-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+REG_ENV_PROOF ok: main [2 names] 2 pids (want >= 2) ok; dev29 [2 names] 2 pids (want >= 2) ok

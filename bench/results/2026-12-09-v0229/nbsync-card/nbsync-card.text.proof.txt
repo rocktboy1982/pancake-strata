@@ -1,0 +1,4 @@
+MM_PROOF perf_k4 perf_k4-r0-a0.engine.log: ok
+MM_PROOF sync_k4 sync_k4-r0-a0.engine.log: ok
+MM_PROOF perf_k4b perf_k4b-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
