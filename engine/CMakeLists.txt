@@ -10,7 +10,7 @@
 # building for a pre-Ampere arch would produce a binary that runs and is wrong about its own performance, which is
 # the worst of both outcomes.
 cmake_minimum_required(VERSION 3.24)
-project(strata VERSION 0.1.77 LANGUAGES CXX)
+project(strata VERSION 0.1.78 LANGUAGES CXX)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/strata_geometry.cmake)   # -DSTRATA_GEOMETRY=<name>: the model shape the kernels are compiled for (default flash_next, no flag added)
 # The build is cut by backend (cleanup 5.4): each file below only DEFINES macros (strata_<part>()), which run here, in this scope, at the place their
 # block used to be - so this file reads in the order the old single CMakeLists.txt evaluated.
@@ -576,6 +576,10 @@ if(STRATA_BUILD_TESTS)
   add_executable(mtp_head_rule_test tests/core/mtp_head_rule_test.cpp)
   target_include_directories(mtp_head_rule_test PRIVATE include)
   add_test(NAME mtp_head_rule_test COMMAND mtp_head_rule_test)
+  # MTP sidecar geometry diagnostics (header-only, no GPU)
+  add_executable(mtp_geometry_error_test tests/core/mtp_geometry_error_test.cpp)
+  target_include_directories(mtp_geometry_error_test PRIVATE include)
+  add_test(NAME mtp_geometry_error_test COMMAND mtp_geometry_error_test)
   # #5822: the batch indexer append names the predicate that failed, with its values (header-only, no GPU)
   add_executable(qsa_batch_check_test tests/prefill/qsa_batch_check_test.cpp)
   target_include_directories(qsa_batch_check_test PRIVATE include)

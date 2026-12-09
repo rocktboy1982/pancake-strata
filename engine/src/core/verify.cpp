@@ -236,7 +236,7 @@ inline bool select_long_on() {
         const char* v = std::getenv("STRATA_SELECT_LONG");
         if (v == nullptr || v[0] != '1') return false;
         if (strata::kernels::qsa_topk_multi_scratch_ints(1) <= 0) {   // a build without the multi-CTA kernels: no second graphs
-            std::fprintf(stderr, "strata verify: STRATA_SELECT_LONG=1 needs the CUDA build with STRATA_EXPERIMENTAL_SM60; "
+            std::fprintf(stderr, "strata verify: STRATA_SELECT_LONG=1 needs the CUDA SM60 or Wave32 HIP build; "
                                  "ignored\n");
             return false;
         }
@@ -2516,9 +2516,24 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #endif
                 strata::dispatch::notef("gdn layer: conv+ab fused=%ld batch_rows=%ld", (long) fuse_ab, (long) batch_rec_);
 #ifdef STRATA_WITH_LOOP
-                if (!gdn_side_proj) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
+                static const bool fuse_dense_mmvq = [] {
+                    const char* v = std::getenv("STRATA_FUSE_DENSE_MMVQ");
+                    return v != nullptr && v[0] != '\0' && v[0] != '0';
+                }();
+                bool gdn_z_fused = false;
+                if (!gdn_side_proj) {
+                    if (fuse_dense_mmvq && !gdn_br && wqkv->native_type == wg->native_type &&
+                        strata::kernels::native_mmvq_pair_diff(
+                            wqkv->native_type, wqkv->native_data, (int) C, wg->native_data, (int) ZV,
+                            xq_, qkv + (size_t) tb * C, z_ + (size_t) tb * ZV, (int) N, n, cs)) {
+                        gdn_z_fused = true;
+                    } else {
+                        mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
+                    }
+                }
                 if (has_gdn_l) loop_lora_add(xm, (int) N, qkv + (size_t) tb * C, (int) C, pass, l, LoopTarget::kGdnQkv, n, cs);
 #else
+                bool gdn_z_fused = false;
                 if (!side_proj) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
 #endif
                 stamp(l, 2, grp);
@@ -2591,10 +2606,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                              n, cs);
                 stamp(l, 4, grp);
 #ifdef STRATA_WITH_LOOP
-                if (!gdn_side_proj) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
+                if (!gdn_side_proj && !gdn_z_fused) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
                 if (has_gdn_l) loop_lora_add(xm, (int) N, z_ + (size_t) tb * ZV, (int) ZV, pass, l, LoopTarget::kGdnZ, n, cs);
 #else
-                if (!side_proj) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
+                if (!side_proj && !gdn_z_fused) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
 #endif
                 stamp(l, 5, grp);
 #ifdef STRATA_WITH_LOOP
@@ -3106,8 +3121,17 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 }
                 if (!sidem) idx_key(cs);
                 stamp(l, 7, grp);
-                mm(wk, kcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
-                mm(wv, vcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
+                static const bool fuse_kv_mmvq = [] {
+                    const char* v = std::getenv("STRATA_FUSE_DENSE_MMVQ");
+                    return v != nullptr && v[0] != '\0' && v[0] != '0';
+                }();
+                if (!(fuse_kv_mmvq && wk->native_type == wv->native_type &&
+                      strata::kernels::native_mmvq_pair(wk->native_type, wk->native_data, wv->native_data, xq_,
+                                                        kcur_ + tb * NKV * HD, vcur_ + tb * NKV * HD,
+                                                        (int) N, (int) (NKV * HD), n, cs))) {
+                    mm(wk, kcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
+                    mm(wv, vcur_ + tb * NKV * HD, (int) N, (int) (NKV * HD));
+                }
 #ifdef STRATA_WITH_LOOP
                 if (has_qsa_l) {
                     loop_lora_add(xm, (int) N, kcur_ + (size_t) tb * NKV * HD, (int) (NKV * HD), pass, l,
@@ -4249,7 +4273,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             FusedGrArgs fa[kFusedGrWideT];
             for (int t = h0; t < h0 + HT; ++t) {
                 FusedGrArgs& a = fa[t - h0];
-                a.R = Rt(t); a.R_out = Rt(t); a.apply = false;
+                a.R = Rt(t); a.R_out = Rt(t); a.apply = fuse_head_gr;
+                if (fuse_head_gr) {
+                    a.bo_prev = bo_ + t * N; a.inj_prev = inj2_ + t * HC;
+                    a.inject_out = head_inj_;
+                }
                 a.w_norm = (const float*) hn->data; a.w_down = (const uint16_t*) hd->data;
                 a.w_up = (const uint16_t*) hu->data; a.w_inject = nullptr;
                 a.q8_down = (const uint8_t*) hd->hc_q8; a.q8_up = (const uint8_t*) hu->hc_q8;
@@ -5672,6 +5700,23 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         return false;
     }
 #endif
+    static const bool async_sample = [] {
+        const char* v = std::getenv("STRATA_VERIFY_ASYNC_SAMPLE");
+        return v != nullptr && v[0] == '1';
+    }();
+    const bool sampled = !sampling_.greedy && !strata::kernels::sampler_temperature_greedy(sampling_.temperature);   // T-573: the kernels' greedy rule (port: moved here, the fork's pre_sampled path reads it too)
+    bool pre_sampled = false;
+    if (async_sample && !measure &&
+#ifdef STRATA_WITH_LOOP
+        cvis == nullptr &&
+#endif
+        le_ == g.n_layers && head_sampling_ && (sampled || hist_d_ != nullptr || sampling_.logit_bias != nullptr) &&
+        !(sampled && spec_q_ != nullptr && spec_nq_ > 0 && T > 1) && !head_bitplane_used_ && head_logits_ != nullptr) {
+        SamplerParams sp = sampling_;
+        sp.counter = (uint64_t) pos0;
+        sample_tokens(head_logits_, T, (int) n_vocab_, hist_d_, hist_len_, sp, m_out_, cs_);
+        pre_sampled = true;
+    }
     trace_ev("SYNC", -1, -1, 0);
     const cudaError_t se = cudaStreamSynchronize(cs_);
     trace_ev("SYNCED", -1, -1, (int64_t) se);
@@ -5715,8 +5760,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         if (tap_split_ && !batch_rec_) tap_write(T, tokens, pos0);
         return true;
     }
-    const bool sampled = !sampling_.greedy && !strata::kernels::sampler_temperature_greedy(sampling_.temperature);   // T-573: the kernels' greedy rule
-    if (head_sampling_ && (sampled || hist_d_ != nullptr || sampling_.logit_bias != nullptr)) {
+    if (!pre_sampled && head_sampling_ && (sampled || hist_d_ != nullptr || sampling_.logit_bias != nullptr)) {
         ensure_full_logits(T, false);
         ensure_head_logits(T);
         SamplerParams sp = sampling_;
