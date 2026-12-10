@@ -58698,6 +58698,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PLE_FUSE4",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/native_ple_postops.cu",
+     "line": 217,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3164e1e294",
+   "first_date": "2026-12-09",
+   "since": null,
+   "last_commit": "3164e1e294",
+   "last_date": "2026-12-09",
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "Fuses the verify window's PLE post-ops (native_ple_postops_batch_snap / _slot_batch): the two per-row RMS norms run as one launch (grid y = 2) and the broadcast-multiply and the third RMS norm as one launch, 5 launches become 3, same per-element arithmetic and reduction order (E0 by reading; box: verify_batch_parity). 1 = on. Unset: off, the five launches as before. Port of AlligatorDan/Strata-7900XTX 3164e1e294 (upstream PR #8894, claimed 128/128 bit-exact; claimed gain at most 0.07 ms per verify window on an RX 7900 XTX, not measured here).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PLE_GGUF",
    "backends": [
     "cuda-hip",
