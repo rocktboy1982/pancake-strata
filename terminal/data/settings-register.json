@@ -47568,6 +47568,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MMVF_ROWS1",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/native_bf16.cu",
+     "line": 408,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "single-token BF16 GEMV (bf16_gemv_fp32_mmvf, the T = 1 router among them, n_out >= 64): the one-token call takes bf16_f32_mmvf_rows_kernel<B, 1, 4> (four output rows a block) instead of one row a block. LEADS.md Part A small exact bundle. Exact class E0: per output the same weight pairs, the same two ordered FMAs, the same warp and block reductions as bf16_f32_mmvf_kernel (author's mmvf_rows_parity: 432 cases bitwise); the n_in == 2560 constant-trip variant of the one-row kernel has the same FMA order. Unset: off, the launch as it was. Separate from STRATA_MMVF_ROWS (multi-token). Ported from 3283035e5 (ryan4yin/Strata aa2509dc60: 2560 x 512 router 25.8 -> 10.2 us on an R9700). Earlier screen on the old line (Flash-Next, spec 87, n=2): -24.6 % short, +1.1 % edit, dropped there (TEST_LEDGER.md T-612); never run on the Qwen4 product line.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_MMVQ_A2",
    "backends": [
     "sycl"
@@ -69276,6 +69309,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_RDNA_KQ_CHAINS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/rdna_mmvq.cu",
+     "line": 598,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "Q4_K / Q5_K / IQ4_XS / IQ3_S RDNA decode GEMV (rdna_kq_kernel, 1..8 columns a slice, one- and two-matrix launch; LEADS.md Part U U7, hcharbonnier W41a idea): the lane's i32 dot of a superblock is split into independent sudot4 chains joined by an i32 add (Q4_K / Q5_K: four sudot4 in flight a column), and every column's integer dots are issued before the first f32 fold. Exact class E0: i32 addition modulo 2^32 is associative and the f32 folds are the same expressions in the same column order, so the output is bitwise the default kernel's (host test rdna_chain_split_test; GPU A/B inside rdna_mmvq_parity; not run on a GPU yet). Not applied on the STRATA_RDNA_MMVQ_WIDE=3 path nor with STRATA_HIP_RAW_BUFFER_WEIGHTS (their kernels win); the slice-major split-K walk of the source idea has no counterpart here (one wave per row, no split-K). Unset: off, the kernels as they were. Code of the pre-0.2.27 line 2e6306075 (STRATA_VERIFY_GEMV_CHAINS=2|4), re-ported by hand onto v0.2.29; no ledger row yet.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_RDNA_MMVQ_WAVE",
    "backends": [
     "cuda-hip"
@@ -70870,6 +70936,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ROWS_LOADS_FIRST",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/elementwise.cu",
+     "line": 284,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "verify CPU-rows copy (copy_rows_from_mapped, copy_rows_from_mapped_after; LEADS.md Part A small exact bundle): each thread reads up to eight float4 of the mapped row into registers before it stores any, so the PCIe reads are in flight together. Exact class E0: the same values land in the same places (host-mapped source, no arithmetic); tail elements use the original loop. Unset: off, the kernel as it was (instruction-identical in the device code). Ported from f3f1c2fa4 (2026-11-15). Earlier measurement on the old line (Flash-Next, spec 81 screen and spec 102 confirm: no gain, TEST_LEDGER.md T-604, T-845); never run on the Qwen4 product line.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ROW_PF",
    "backends": [
     "cpu"
@@ -71094,6 +71193,45 @@
    "status": "research",
    "owner": "kernels/cuda",
    "note": "[auto] off unless set, not documented for users",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_SAMPLER_X8",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/sampler.cu",
+     "line": 1293,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/kernels/cuda/verify_kernels.cu",
+     "line": 1699,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "eight logit loads in flight a thread in the one-block argmax scans: sampler_greedy_kernel (also with penalties or a logit bias), sampler_one_block_kernel's k top-k rounds, argmax_rows / argmax_rows_val_idx and row_top_prob_split (the last two only where STRATA_MULTI_BLOCK_ARGMAX=1 turns the multi-block head ops on); the cluster greedy kernel and the split sampler are untouched. LEADS.md Part A small exact bundle. Exact class E0: the same elements are compared in the same ascending order with the same strict greater-than (same pick, same list; the exp sums add in the same order). Unset: off, the kernels as they were (instruction-identical in the device code). Ported from d580eab2b (freapsy/strata-mi50 509bded8c5, gfx906: argmax ~110 us per round with one load in flight). Earlier screen on the old line (Flash-Next, spec 87, n=2): -10.1 / -22.5 % short / edit, dropped there (TEST_LEDGER.md T-612); never run on the Qwen4 product line.",
    "retire_after": "",
    "retired_in": ""
   },

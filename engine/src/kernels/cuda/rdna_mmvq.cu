@@ -8,6 +8,7 @@
 // Enabled via STRATA_RDNA_Q6K=1 or STRATA_HIP_FAST_DEC=1 on gfx1100..gfx1151 (zero rocWMMA dependency).
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/raw_buffer.hpp"
+#include "strata/kernels/rdna_chain_split.hpp"
 #include "strata/core/rdna23_opt.hpp"
 #include "strata/core/halo_q4.hpp"
 #define GGML_COMMON_DECL_CUDA
@@ -30,6 +31,7 @@ namespace strata::kernels {
 
 bool rdna_q6k_enabled();
 void rdna_rawbuf_test_override(int mode);
+void rdna_kq_chains_test_override(int mode);
 bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_q6k_mmvq2(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream,
                     const void* w2, float* y2, int n_out2);
@@ -221,7 +223,16 @@ template <> struct KFmt<13> { static constexpr int B = 176; };
 template <> struct KFmt<23> { static constexpr int B = 136; };
 template <> struct KFmt<21> { static constexpr int B = 110; };
 
-template <int FMT, int NC, int UNR = (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)), int RB = 0>   // RB = STRATA_HIP_RAW_BUFFER_WEIGHTS
+// STRATA_RDNA_KQ_CHAINS=1 (LEADS.md Part U U7; default off, CHN = false is the kernel as it was): the lane's i32 dots of a superblock as independent
+// sudot4 chains (strata/kernels/rdna_chain_split.hpp: an exact integer re-association, tested on the host).  Each 2-step dot (w0, w1) becomes two
+// independent single-step dots joined by an i32 add (Q4_K / Q5_K: the weight dot and the activation-sum dot, four sudot4 in flight per column), and
+// every column's integer dots of the superblock are issued before the first f32 fold (all NC columns' sudot4 independent); the folds keep the
+// original column order and the original per-column expression, so the f32 result is unchanged.
+struct ChainDevDot {
+    __device__ __forceinline__ static int dot4(int w, int q, int acc) { return dot4_s8(w, q, acc); }
+};
+
+template <int FMT, int NC, int UNR = (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)), int RB = 0, bool CHN = false>   // RB = STRATA_HIP_RAW_BUFFER_WEIGHTS, CHN = STRATA_RDNA_KQ_CHAINS
 __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict__ w, const Q81* __restrict__ x,
                                                       float* __restrict__ y, int n_in, int n_out,
                                                       const uint8_t* __restrict__ w2, float* __restrict__ y2, int n_out2) {
@@ -314,17 +325,36 @@ __global__ void __launch_bounds__(256) rdna_kq_kernel(const uint8_t* __restrict_
             f1 = dm.x * (float) sc;
             f2 = dm.y * (float) m;
         }
+        if constexpr (!CHN) {
 #pragma unroll
-        for (int c = 0; c < NC; ++c) {
-            const Q81* xb8 = x + (size_t) c * xs + sb * 8 + j;
-            const int* q = reinterpret_cast<const int*>(xb8->qs) + (l0 >> 2);
-            const float d8 = __low2float(xb8->ds);
-            const int s1 = dot2(w0, w1, q, 0);
-            if constexpr (FMT == 23 || FMT == 21) {
-                acc[c] = fmaf(d8 * f1, (float) s1, acc[c]);
-            } else {
-                const int s2 = dot2(0x01010101, 0x01010101, q, 0);
-                acc[c] = fmaf(d8, f1 * (float) s1 - f2 * (float) s2, acc[c]);
+            for (int c = 0; c < NC; ++c) {
+                const Q81* xb8 = x + (size_t) c * xs + sb * 8 + j;
+                const int* q = reinterpret_cast<const int*>(xb8->qs) + (l0 >> 2);
+                const float d8 = __low2float(xb8->ds);
+                const int s1 = dot2(w0, w1, q, 0);
+                if constexpr (FMT == 23 || FMT == 21) {
+                    acc[c] = fmaf(d8 * f1, (float) s1, acc[c]);
+                } else {
+                    const int s2 = dot2(0x01010101, 0x01010101, q, 0);
+                    acc[c] = fmaf(d8, f1 * (float) s1 - f2 * (float) s2, acc[c]);
+                }
+            }
+        } else {   // STRATA_RDNA_KQ_CHAINS: every column's integer dots first (independent chains), then the folds in the original order
+            int d1[NC], d2[NC];
+#pragma unroll
+            for (int c = 0; c < NC; ++c) {
+                const Q81* xb8 = x + (size_t) c * xs + sb * 8 + j;
+                const int* q = reinterpret_cast<const int*>(xb8->qs) + (l0 >> 2);
+                d1[c] = rdna_chain::dot8<true, ChainDevDot>(w0, w1, q[0], q[1]);
+                if constexpr (FMT == 23 || FMT == 21) d2[c] = 0;
+                else d2[c] = rdna_chain::dot8<true, ChainDevDot>(0x01010101, 0x01010101, q[0], q[1]);
+            }
+#pragma unroll
+            for (int c = 0; c < NC; ++c) {
+                const Q81* xb8 = x + (size_t) c * xs + sb * 8 + j;
+                const float d8 = __low2float(xb8->ds);
+                if constexpr (FMT == 23 || FMT == 21) acc[c] = fmaf(d8 * f1, (float) d1[c], acc[c]);
+                else acc[c] = fmaf(d8, f1 * (float) d1[c] - f2 * (float) d2[c], acc[c]);
             }
         }
     }
@@ -556,6 +586,29 @@ void kq_launch_rb(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, in
     else rdna_kq_kernel<FMT, NC, (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)), 1><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2);
 }
 
+// STRATA_RDNA_KQ_CHAINS=1 (read once; rdna_kq_chains_test_override: tests, -1 = the environment): rdna_kq_kernel's CHN = true instances for
+// Q4_K / Q5_K / IQ4_XS / IQ3_S, 1..8 columns a slice, the single- and two-matrix launches alike.  Bitwise the default kernel's result (the i32 dots
+// are re-associated, the f32 folds are the same expressions in the same order), so no lossy line.  Not on the STRATA_RDNA_MMVQ_WIDE=3 path
+// (rdna_kq_mmvq2 takes that first) and not with STRATA_HIP_RAW_BUFFER_WEIGHTS (the raw-buffer instances win).
+std::atomic<int> g_kqch_test{-1};
+inline bool rdna_kq_chains() {
+    const int t = g_kqch_test.load(std::memory_order_relaxed);
+    if (t >= 0) return t != 0;
+    static const bool v = [] {
+        const bool on = rdna_chain::parse_chains(std::getenv("STRATA_RDNA_KQ_CHAINS"));
+        if (on)
+            std::fprintf(stderr, "strata: STRATA_RDNA_KQ_CHAINS=1: the RDNA K-quant decode GEMVs (Q4_K, Q5_K, IQ4_XS, IQ3_S; up to 8 columns a slice) split the lane's i32 dots into "
+                                 "independent chains (bitwise the default kernels' result; the raw-buffer and STRATA_RDNA_MMVQ_WIDE=3 paths keep their own kernels)\n");
+        return on;
+    }();
+    return v;
+}
+template <int FMT, int NC>
+void kq_launch_chain(unsigned blocks, const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, cudaStream_t s, const uint8_t* w2, float* y2,
+                     int n_out2) {
+    rdna_kq_kernel<FMT, NC, (FMT == 21 ? 2 : (NC <= 2 ? 5 : NC <= 4 ? 3 : 2)), 0, true><<<blocks, 256, 0, s>>>(wb, x, y, n_in, n_out, w2, y2, n_out2);
+}
+
 template <int FMT>
 void kq_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_out, int ncols, cudaStream_t s,
                      const uint8_t* w2, float* y2, int n_out2) {
@@ -570,6 +623,19 @@ void kq_launch_slice(const uint8_t* wb, const Q81* x, float* y, int n_in, int n_
             case 6: kq_launch_rb<FMT, 6>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, rb); break;
             case 7: kq_launch_rb<FMT, 7>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, rb); break;
             default: kq_launch_rb<FMT, 8>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2, rb); break;
+        }
+        return;
+    }
+    if (rdna_kq_chains()) {   // STRATA_RDNA_KQ_CHAINS
+        switch (ncols) {
+            case 1: kq_launch_chain<FMT, 1>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            case 2: kq_launch_chain<FMT, 2>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            case 3: kq_launch_chain<FMT, 3>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            case 4: kq_launch_chain<FMT, 4>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            case 5: kq_launch_chain<FMT, 5>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            case 6: kq_launch_chain<FMT, 6>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            case 7: kq_launch_chain<FMT, 7>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
+            default: kq_launch_chain<FMT, 8>(blocks, wb, x, y, n_in, n_out, s, w2, y2, n_out2); break;
         }
         return;
     }
@@ -786,7 +852,8 @@ bool arch_is_gfx11_wmma() {
 
 }  // namespace
 
-void rdna_rawbuf_test_override(int mode) { g_rb_test.store(mode, std::memory_order_relaxed); }   // tests: -1 = the environment, 0 / 1 / 2 = the mode
+void rdna_rawbuf_test_override(int mode) { g_rb_test.store(mode, std::memory_order_relaxed); }
+void rdna_kq_chains_test_override(int mode) { g_kqch_test.store(mode, std::memory_order_relaxed); }   // tests: -1 = the environment, 0 / 1 = off / on   // tests: -1 = the environment, 0 / 1 / 2 = the mode
 
 bool rdna_q6k_enabled() {
     static const int env = [] {
@@ -974,6 +1041,7 @@ bool rdna_q40_dpp_mmvq(const void* w, const void* xq, float* y, int n_in, int n_
 #else
 
 void rdna_rawbuf_test_override(int) {}
+void rdna_kq_chains_test_override(int) {}
 bool rdna_q6k_enabled() { return false; }
 bool rdna_q6k_mmvq(const void*, const void*, float*, int, int, int, void*) { return false; }
 bool rdna_q6k_mmvq2(const void*, const void*, float*, int, int, int, void*, const void*, float*, int) { return false; }
