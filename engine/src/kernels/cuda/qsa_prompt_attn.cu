@@ -8,6 +8,7 @@
 #include "strata/core/gfx12_platform_defaults.hpp"
 #include <cstdlib>
 #include <cstring>
+#include "strata/kernels/lds_barrier.hpp"
 #include "strata/kernels/qsa_prompt_attn.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/kv_q8.hpp"
@@ -2473,15 +2474,25 @@ __device__ __forceinline__ wh8 i8_to_h(const uint32_t* x) {   // PA_KL codes, ex
 // body is shared by prompt_attn_wmma_kernel and the VGPR-capped copies prompt_attn_wmma_nv<N> (STRATA_PA_NV, experiment:
 // amdgpu_num_vgpr(N) needs a literal, so one stamped kernel per cap).  They only move loads and registers around: the
 // arithmetic, its order and the output bits are the same.
-template <bool SPLIT, bool GATE, bool RPF, int TR>
+// VAR (0 = the kernel as it was; the other values are instantiated only for RPF = true, TR = 2 and chosen by the host from
+// STRATA_LDS_ONLY_BARRIER / STRATA_ATTN_LAZY_RESCALE / STRATA_ATTN_LAZY_NOSKIP, see pa_launch): bit 0 = the two barriers of the
+// chunk loop are LDS-only (lds_barrier.hpp; exact, scheduling only); bit 1 = lazy online-softmax maximum (LEADS.md Part P
+// lead L4, hipfire attention_verify_wmma.gfx1100.hip VW_THRESH, Apache-2.0, idea only): the running maximum moves only when a
+// chunk exceeds it by more than `lzt` (log2 units, 1..8), so p = 2^(x - m) stays below 2^lzt and the accumulator rescale
+// (alpha = 2^(m_old - m_new)) is exactly 1 on most chunks; a lane group whose 8 alphas are all 1 adds without the multiply.
+// The V scale headroom shrinks by 2^lzt (vtop) so p * vs * vup still fits FP16.  Exact algebra, different rounding (E1); the
+// (m, l) contract the merge kernels read is unchanged.  bit 2 (with bit 1) = NOSKIP: the lazy maximum only, the accumulate
+// stays the fmaf (no extra registers: the variant to try if the skip form spills).
+template <bool SPLIT, bool GATE, bool RPF, int TR, int VAR = 0>
 __device__ __forceinline__ void prompt_attn_wmma_body(const float* __restrict__ q, QsaAttnPools p,
                                                                    const int32_t* __restrict__ ids,
                                                                    const int32_t* __restrict__ steps, int n_kv_heads,
                                                                    int page_size, float scale_log2,
                                                                    float* __restrict__ attn, int cap,
                                                                    const float* __restrict__ qf,
-                                                                   uint16_t* __restrict__ o16, int64_t ld16) {
+                                                                   uint16_t* __restrict__ o16, int64_t ld16, int lzt = 0) {
 #if STRATA_PA_WMMA
+    constexpr bool LBAR = (VAR & 1) != 0, LAZY = (VAR & 2) != 0, LSKIP = LAZY && (VAR & 4) == 0;
     __shared__ SmemWT<TR ? G : 16, TR >= 2 ? 72 : WVS> S;
     const int qi = blockIdx.x, kvh = blockIdx.y;
     const int n_head = n_kv_heads * G;
@@ -2618,7 +2629,7 @@ __device__ __forceinline__ void prompt_attn_wmma_body(const float* __restrict__ 
 #pragma unroll
             for (int i = 0; i < 8; ++i) if (!TR || PA_ROW(i, half) < G) S.part[warp][PA_ROW(i, half)][nt * 16 + col] = s[i] * cd.ksc[nt];
         }
-        __syncthreads();
+        if constexpr (LBAR) pa_lds_only_barrier(); else __syncthreads();
         // online softmax over the four groups' sum (fixed order): row t/8, 4 cells per thread
         if (!TR || t < G * 8) {   // (TR: the 4th wave has only the padding rows 12..15 and skips: a whole wave, so the shuffles stay uniform)
             const int r = t >> 3, sub = t & 7;
@@ -2634,7 +2645,8 @@ __device__ __forceinline__ void prompt_attn_wmma_body(const float* __restrict__ 
 #pragma unroll
             for (int o = 1; o < 8; o <<= 1) mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, o));
             const float m_old = S.mrow[r];
-            const float m_new = fmaxf(m_old, mx);
+            float m_new = fmaxf(m_old, mx);
+            if constexpr (LAZY) m_new = (m_old == -INFINITY || mx > m_old + (float) lzt) ? m_new : m_old;
             float sum = 0.0f;
 #pragma unroll
             for (int j = 0; j < 4; ++j) {
@@ -2651,13 +2663,21 @@ __device__ __forceinline__ void prompt_attn_wmma_body(const float* __restrict__ 
                 S.mrow[r] = m_new;
             }
         }
-        __syncthreads();
+        if constexpr (LBAR) pa_lds_only_barrier(); else __syncthreads();
         // p.v over this wave's 64 dims: 4 tiles of 16 dims, 2 k-steps of 16 cells
         {
             float vmax = S.vs[warp][lane];
 #pragma unroll
             for (int o = 16; o > 0; o >>= 1) vmax = fmaxf(vmax, __shfl_xor_sync(0xffffffffu, vmax, o));
-            const float vup = vmax > 0.0f ? 16384.0f / vmax : 0.0f, vdown = vmax * (1.0f / 16384.0f);
+            float vup, vdown;
+            if constexpr (LAZY) {
+                const float vtop = ldexpf(16384.0f, -lzt);   // 16384 / 2^lzt, exact
+                vup = vmax > 0.0f ? vtop / vmax : 0.0f;
+                vdown = vmax * (1.0f / vtop);
+            } else {
+                vup = vmax > 0.0f ? 16384.0f / vmax : 0.0f;
+                vdown = vmax * (1.0f / 16384.0f);
+            }
             wf8 tmp[4];
 #pragma unroll
             for (int j = 0; j < 4; ++j) tmp[j] = wf8{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
@@ -2685,10 +2705,28 @@ __device__ __forceinline__ void prompt_attn_wmma_body(const float* __restrict__ 
             float a[8];
 #pragma unroll
             for (int i = 0; i < 8; ++i) a[i] = S.alpha[PA_ROW(i, half)];
+            if constexpr (LSKIP) {
+                int resc = 0;   // any row of this lane group rescaled (alpha != 1)
 #pragma unroll
-            for (int j = 0; j < 4; ++j)
+                for (int i = 0; i < 8; ++i) resc |= (!TR || PA_ROW(i, half) < G) && a[i] != 1.0f;   // (TR: the padding rows 12..15 are never written)
 #pragma unroll
-                for (int i = 0; i < 8; ++i) acc[j][i] = fmaf(acc[j][i], a[i], tmp[j][i] * vdown);
+                for (int o = 16; o > 0; o >>= 1) resc |= __shfl_xor_sync(0xffffffffu, resc, o);
+                if (resc != 0) {   // rare with the lazy maximum
+#pragma unroll
+                    for (int j = 0; j < 4; ++j)
+#pragma unroll
+                        for (int i = 0; i < 8; ++i) acc[j][i] *= a[i];
+                }
+#pragma unroll
+                for (int j = 0; j < 4; ++j)
+#pragma unroll
+                    for (int i = 0; i < 8; ++i) acc[j][i] += tmp[j][i] * vdown;
+            } else {
+#pragma unroll
+                for (int j = 0; j < 4; ++j)
+#pragma unroll
+                    for (int i = 0; i < 8; ++i) acc[j][i] = fmaf(acc[j][i], a[i], tmp[j][i] * vdown);
+            }
         }
         // no barrier here: `v`/`vs` are this wave's own, and `p`/`alpha`/`valid` are rewritten only after the next
         // chunk's first barrier (which every wave reaches after its p.v)
@@ -2745,6 +2783,18 @@ __global__ void __launch_bounds__(THREADS) prompt_attn_wmma_kernel(const float* 
                                                                    const float* __restrict__ qf = nullptr,
                                                                    uint16_t* __restrict__ o16 = nullptr, int64_t ld16 = 0) {
     prompt_attn_wmma_body<SPLIT, GATE, RPF, TR>(q, p, ids, steps, n_kv_heads, page_size, scale_log2, attn, cap, qf, o16, ld16);
+}
+// The scheduling / rounding variants of the same body (see VAR there): their own kernel, so prompt_attn_wmma_kernel above keeps its
+// signature and its code (default path byte-identical).  Always RPF = true, TR = 2, the defaults of pa_launch.
+template <bool SPLIT, bool GATE, int VAR>
+__global__ void __launch_bounds__(THREADS) prompt_attn_wmma_var_kernel(const float* __restrict__ q, QsaAttnPools p,
+                                                                       const int32_t* __restrict__ ids,
+                                                                       const int32_t* __restrict__ steps, int n_kv_heads,
+                                                                       int page_size, float scale_log2,
+                                                                       float* __restrict__ attn, int cap,
+                                                                       const float* __restrict__ qf,
+                                                                       uint16_t* __restrict__ o16, int64_t ld16, int lzt) {
+    prompt_attn_wmma_body<SPLIT, GATE, true, 2, VAR>(q, p, ids, steps, n_kv_heads, page_size, scale_log2, attn, cap, qf, o16, ld16, lzt);
 }
 
 // gfx12 (RDNA4): on by default on Linux (148-amd; STRATA_HIP_WMMA=0 turns it off; Windows: opt-in with =1 until tested there).  gfx11 (RDNA3 / RDNA3.5): only on request
@@ -2839,15 +2889,59 @@ bool hip_wmma_usable(int64_t n_q, int64_t cap) {
 // the kernel's LDS and load-order variants.  The same arithmetic in the same order: the output bits are the same (the
 // checksum of hip_prompt_attn_wmma is equal across them), only the blocks resident a WGP and the load timing change.
 constexpr int PA_TRIM_DEFAULT = 2;
+// STRATA_LDS_ONLY_BARRIER=1 (E0: the chunk loop's two barriers wait LDS only), STRATA_ATTN_LAZY_RESCALE=T (1..8, E1: lazy online-softmax
+// maximum) and STRATA_ATTN_LAZY_NOSKIP=1 (with the lazy one: keep the fmaf accumulate): all default off, read once, one startup line
+// each when on.  They select a variant of prompt_attn_wmma_body (VAR) that exists for the default STRATA_PA_TRIM and STRATA_PA_RPF
+// only; with another trim / rpf the switches are ignored (said once).
+struct PaVariant { int var; int lzt; };
+inline PaVariant pa_variant(int trim, bool rpf) {
+    static const PaVariant v = [] {
+        PaVariant r{0, 0};
+        const char* b = std::getenv("STRATA_LDS_ONLY_BARRIER");
+        const char* l = std::getenv("STRATA_ATTN_LAZY_RESCALE");
+        const char* n = std::getenv("STRATA_ATTN_LAZY_NOSKIP");
+        if (b != nullptr && b[0] == '1') r.var |= 1;
+        const int t = l != nullptr && l[0] != '\0' ? std::atoi(l) : 0;
+        if (t >= 1 && t <= 8) { r.var |= 2; r.lzt = t; if (n != nullptr && n[0] == '1') r.var |= 4; }
+        else if (l != nullptr && l[0] != '\0' && l[0] != '0') std::fprintf(stderr, "strata: STRATA_ATTN_LAZY_RESCALE=%s ignored (1..8, or 0)\n", l);
+        if (r.var & 1)
+            std::fprintf(stderr, "strata: STRATA_LDS_ONLY_BARRIER: the prompt attention's chunk-loop barriers wait LDS only (gfx11; exact, scheduling only)\n");
+        if (r.var & 2)
+            std::fprintf(stderr, "strata: STRATA_ATTN_LAZY_RESCALE=%d%s: lazy online-softmax maximum in the matrix-core prompt attention "
+                                 "(rounding differs from the default: quality-gate it before it is ever a default)\n", r.lzt, (r.var & 4) ? " (NOSKIP)" : "");
+        return r;
+    }();
+    if (v.var != 0 && (trim < 2 || !rpf)) {
+        static bool told = false;
+        if (!told) {
+            told = true;
+            std::fprintf(stderr, "strata: STRATA_LDS_ONLY_BARRIER / STRATA_ATTN_LAZY_RESCALE ignored: they need the default STRATA_PA_TRIM and STRATA_PA_RPF\n");
+        }
+        return PaVariant{0, 0};
+    }
+    return v;
+}
 template <bool SPLIT, bool GATE>
 void pa_launch(dim3 grid, cudaStream_t st, const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                int n_kv_heads, int page_size, float scale_log2, float* attn, int cap, const float* qf, uint16_t* o16, int64_t ld16) {
     static const int trim = [] { const char* e = std::getenv("STRATA_PA_TRIM"); return e != nullptr && e[0] != '\0' ? std::atoi(e) : PA_TRIM_DEFAULT; }();
     static const bool rpf = [] { const char* e = std::getenv("STRATA_PA_RPF"); return !(e != nullptr && e[0] == '0'); }();
 #define STRATA_PA_L(R, T) prompt_attn_wmma_kernel<SPLIT, GATE, R, T><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, n_kv_heads, page_size, scale_log2, attn, cap, qf, o16, ld16)
-    if (trim >= 2) { if (rpf) STRATA_PA_L(true, 2); else STRATA_PA_L(false, 2); }
+#define STRATA_PA_V(V) prompt_attn_wmma_var_kernel<SPLIT, GATE, V><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, n_kv_heads, page_size, scale_log2, attn, cap, qf, o16, ld16, pv.lzt)
+    const PaVariant pv = pa_variant(trim, rpf);
+    if (pv.var != 0) {
+        switch (pv.var) {   // bit 0 barrier, bit 1 lazy, bit 2 noskip (with lazy): 1, 2, 3, 6, 7
+            case 1: STRATA_PA_V(1); break;
+            case 2: STRATA_PA_V(2); break;
+            case 3: STRATA_PA_V(3); break;
+            case 6: STRATA_PA_V(6); break;
+            default: STRATA_PA_V(7); break;
+        }
+    }
+    else if (trim >= 2) { if (rpf) STRATA_PA_L(true, 2); else STRATA_PA_L(false, 2); }
     else if (trim == 1) { if (rpf) STRATA_PA_L(true, 1); else STRATA_PA_L(false, 1); }
     else { if (rpf) STRATA_PA_L(true, 0); else STRATA_PA_L(false, 0); }
+#undef STRATA_PA_V
 #undef STRATA_PA_L
 }
 

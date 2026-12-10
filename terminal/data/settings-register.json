@@ -2126,6 +2126,62 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_LAZY_NOSKIP",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+     "line": 2902,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "int",
+   "default_state": null,
+   "code_default": "0",
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "1 with STRATA_ATTN_LAZY_RESCALE: keep the fmaf accumulate (alpha is exactly 1 on most chunks) instead of skipping the multiply: the lazy maximum only, no extra registers (bit 2 of the VAR of prompt_attn_wmma_body); same exactness class as the lazy rescale (E1); ignored without it; off unless set; compile-checked only, never run on a GPU [engine/src/kernels/cuda/qsa_prompt_attn.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_ATTN_LAZY_RESCALE",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+     "line": 2901,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "T = 1..8 (0 or unset: off): lazy online-softmax maximum in the matrix-core prompt attention of gfx11 / gfx12 (prompt_attn_wmma_body variant, bit 1 of its VAR; LEADS.md Part P L4, the idea of hipfire VW_THRESH): the running maximum moves only when a chunk exceeds it by more than T (log2 units), so the accumulator rescale is skipped on most chunks and the V scale headroom shrinks by 2^T; exact algebra, different rounding (E1, lossy class: prints a startup line, needs a quality gate before it can be a default); needs the default STRATA_PA_TRIM and STRATA_PA_RPF; off unless set; CODED 2026-12-10, compile-checked only, never run on a GPU [engine/src/kernels/cuda/qsa_prompt_attn.cu, engine/src/kernels/cpu/lazy_softmax_test.cpp]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ATTN_MERGE_ACTIVE",
    "backends": [
     "sycl"
@@ -43008,6 +43064,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_LDS_ONLY_BARRIER",
+   "backends": [
+    "hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+     "line": 2900,
+     "backend": "hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "string",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "1: the two barriers inside the chunk loop of the gfx11 / gfx12 matrix-core prompt attention are `s_waitcnt lgkmcnt(0); s_barrier` between scheduling fences (include/strata/kernels/lds_barrier.hpp; LEADS.md Part P L6, the idea of hipfire VW_BAR) instead of __syncthreads(); scheduling only, E0 (bitwise: the output checksum of hip_prompt_attn_wmma must equal the default's); needs the default STRATA_PA_TRIM and STRATA_PA_RPF; on clang 24 / gfx1100 the default barrier already waits lgkmcnt only, so a gain is doubtful; off unless set; compile-checked only, never run on a GPU [engine/src/kernels/cuda/qsa_prompt_attn.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_LEND_MIRROR",
    "backends": [
     "sycl"
@@ -53720,6 +53804,34 @@
    "status": "default",
    "owner": "sycl/prefill",
    "note": "[auto] on unless set to 0 (sycl/src/prefill/prefill.cpp:4576)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_PF_DQ_OVERLAP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/prefill/prefill.cpp",
+     "line": 927,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "prefill",
+   "note": "1: the dequantization of an FP16-path expert (the two dequant launches into the DQ ring, 2 buffer sets) runs on a side stream while the compute stream runs the previous expert's products (LEADS.md FK-36b / AC17; the idea of android-imdad 8a2f38aaad, which tied it to PF_GU_EXACT groups: here it is the plain FP16 expert walk of run_impl); same kernels on the same inputs, only their order across two streams changes, E0 (bitwise by construction); the layer-major walk keeps its serial form; inert where no layer takes the FP16 expert path (the Qwen4 q4_lite engine does not use prefill.cpp); off unless set; compile-checked only, never run on a GPU [engine/src/prefill/prefill.cpp]",
    "retire_after": "",
    "retired_in": ""
   },

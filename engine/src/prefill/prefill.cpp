@@ -916,6 +916,17 @@ inline int ring_slots(size_t T) {
 // and taken through this one place, so the bytes the prompt path borrows cover every buffer it writes.
 inline int stage_slots(size_t T) { return std::max(ring_slots(T), STAGE_GRP); }
 constexpr int DQ = 2;              // dequantized-expert ring (FP16 gate/up + down)
+// STRATA_PF_DQ_OVERLAP=1 (opt-in, exact, E0 bitwise by construction; LEADS.md FK-36b / AC17, idea of android-imdad/Strata-7900xtx 8a2f38aaad, where it is
+// tied to PF_GU_EXACT's expert groups - dropped, T-607 - so this is the same idea on the plain FP16 expert walk): in the FP16 expert path of run_impl's
+// per-layer walk an expert's dequantization (the two iq_dequant / blob_dequant_f16 launches into dq_gu[q] / dq_d[q], q = j % DQ) runs on a side
+// stream, while the compute stream still runs the previous expert's gate/up, SwiGLU and down products from the other buffer set.  The same kernels
+// on the same inputs: only their order across two streams changes.  Events: dq_free[q] (cs: the products that read buffer set q have run, recorded after
+// the down product) before the side stream overwrites set q; the blob's copy event (the side stream waits it as cs would); dq_ready[q] (side stream:
+// set q is dequantized) before cs reads it.  Read once; the layer-major walk (the second dequant site) keeps its serial form.
+inline bool pf_dq_overlap() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_PF_DQ_OVERLAP"); return v != nullptr && v[0] == '1'; }();
+    return on;
+}
 // The BF16-weight projections (hyper-connection, SSM alpha/beta, indexer, router, shared gate, PLE key/value) take
 // BF16 activations here and FP32 ones in decode. STRATA_PREFILL_BF16X2=1 adds each activation's BF16 remainder as a
 // second GEMM (Y = W.hi + W.lo, ~16 mantissa bits): a router that picks its top 10 from the same x decode would.
@@ -1627,6 +1638,9 @@ struct Prefill::Impl {
     int64_t T = 0, T_max = 0;
     bool borrowed = false, borrow_spill = false;
     cudaStream_t cs = nullptr, copy = nullptr;
+    // STRATA_PF_DQ_OVERLAP: the dequant stream and its events (null / unused when the switch is off)
+    cudaStream_t dq_st = nullptr;
+    cudaEvent_t dq_ready[DQ] = {}, dq_free[DQ] = {};
     Gemm gemm;
     std::vector<void*> owned;
     // chunk buffers
@@ -1950,6 +1964,11 @@ void Prefill::release() {
     }
     if (impl_->p2p_ev) cudaEventDestroy(impl_->p2p_ev);
     if (impl_->copy) cudaStreamDestroy(impl_->copy);
+    if (impl_->dq_st) { (void) cudaStreamSynchronize(impl_->dq_st); (void) cudaStreamDestroy(impl_->dq_st); }   // STRATA_PF_DQ_OVERLAP
+    for (int i = 0; i < DQ; ++i) {
+        if (impl_->dq_ready[i]) (void) cudaEventDestroy(impl_->dq_ready[i]);
+        if (impl_->dq_free[i]) (void) cudaEventDestroy(impl_->dq_free[i]);
+    }
     if (impl_->fr_xq) cudaFree(impl_->fr_xq);
     if (impl_->fr_rec) cudaFree(impl_->fr_rec);
     if (impl_->fr_scr) cudaFree(impl_->fr_scr);
@@ -2672,6 +2691,19 @@ bool Prefill::init(const core::WeightTable& wt, const core::ModelGeometry& g, co
         m.tok_up.init((size_t) chunk);
     }
     if (cudaStreamCreateWithFlags(&m.copy, cudaStreamNonBlocking) != cudaSuccess) { err = "prefill: copy stream"; return false; }
+    if (pf_dq_overlap() && m.dq_st == nullptr) {   // STRATA_PF_DQ_OVERLAP: a failure leaves it off (the walk then keeps its serial form)
+        bool qok = cudaStreamCreateWithFlags(&m.dq_st, cudaStreamNonBlocking) == cudaSuccess;
+        for (int i = 0; qok && i < DQ; ++i)
+            qok = cudaEventCreateWithFlags(&m.dq_ready[i], cudaEventDisableTiming) == cudaSuccess &&
+                  cudaEventCreateWithFlags(&m.dq_free[i], cudaEventDisableTiming) == cudaSuccess;
+        if (!qok) {
+            (void) cudaGetLastError();
+            if (m.dq_st) { (void) cudaStreamDestroy(m.dq_st); m.dq_st = nullptr; }
+            std::fprintf(stderr, "strata: STRATA_PF_DQ_OVERLAP: no side stream for the dequantization; running without it\n");
+        } else {
+            std::fprintf(stderr, "strata: STRATA_PF_DQ_OVERLAP: the FP16 experts' dequantization runs on a side stream (same kernels, same bits; exact)\n");
+        }
+    }
     const size_t T = (size_t) chunk;
     m.T_max = chunk;
     m.borrowed = borrow != nullptr;
@@ -5259,9 +5291,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
         // the compute stream waits for entry k's copy: on its slot's event (`slot`, as before this switch existed), or
         // (sparse_copied) on the first recorded entry at or after it.  That event's slot cannot be re-recorded before k
         // is given back (the issuer stays a ring ahead).
-        auto wait_copied = [&](size_t k, size_t slot) {
+        // (`on`: the stream that waits, cs when null - STRATA_PF_DQ_OVERLAP's dequant stream passes its own)
+        auto wait_copied = [&](size_t k, size_t slot, cudaStream_t on = nullptr) {
+            const cudaStream_t ws_ = on ? on : m.cs;
             if (!sparse_copied) {
-                cudaStreamWaitEvent(m.cs, m.copied[slot], 0);
+                cudaStreamWaitEvent(ws_, m.copied[slot], 0);
                 return;
             }
             while (a_rec.load(std::memory_order_acquire) <= k) std::this_thread::yield();
@@ -5270,7 +5304,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
             const size_t r = strata::prefill::copy_event_entry(k, hi, [&](size_t e) {
                 return rec_of[e % (size_t) m.ring].load(std::memory_order_acquire) == (int64_t) e;
             });
-            cudaStreamWaitEvent(m.cs, m.copied[r % (size_t) m.ring], 0);
+            cudaStreamWaitEvent(ws_, m.copied[r % (size_t) m.ring], 0);
         };
         size_t given_upto = 0;   // STRATA_I8_DEFER: the last count handed back to the stager
         auto give_back = [&](size_t upto) {
@@ -7844,6 +7878,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                         // Few-row experts (fewrows.hpp): research switch STRATA_PF_FEWROWS, off unless set
                         static const bool fr_env = fewrows_switch(std::getenv("STRATA_PF_FEWROWS"), gp100_fp16_default(std::getenv("STRATA_PREFILL_MMQ")));
                         bool fr_q_done = false;   // the layer's rows quantized to q8_1 (once per layer)
+                        bool dq_synced = false;   // STRATA_PF_DQ_OVERLAP: the layer's first dequant took cs's progress as its starting point
                         auto compute = [&](size_t j, const uint8_t* blob_dev, int slot, int32_t cslot) -> bool {
                             const int32_t e = order[j];
 #if STRATA_EXPERT_NIBBLE_BUILT
@@ -8108,19 +8143,37 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                 }
                             }
                             const int q = (int) (j % DQ);
+                            // STRATA_PF_DQ_OVERLAP: the dequantization on the side stream (not for a grouped walk: its copy waits are the group's)
+                            const bool side = m.dq_st != nullptr && !group_gather && !group_resident;
+                            const cudaStream_t dqs = side ? m.dq_st : m.cs;
+                            if (side) {
+                                if (!dq_synced) {   // everything cs ran before this layer's walk (the other dequant site, other layers) is behind the buffers' last use
+                                    dq_synced = true;
+                                    for (int i = 0; i < DQ; ++i) cudaEventRecord(m.dq_free[i], m.cs);
+                                }
+                                cudaStreamWaitEvent(dqs, m.dq_free[q], 0);   // the products that read set q have run
+                                if (slot >= 0) {                              // the blob has landed
+                                    if (stream_all) wait_copied(cur_entry, (size_t) slot, dqs);
+                                    else cudaStreamWaitEvent(dqs, m.copied[slot], 0);
+                                }
+                            }
                             if (lay.native) {
                                 // plan v0.3 P6: a native pack's layer, dequantized by llama.cpp's own formulas
                                 const auto& f = lay.fmt[(size_t) l];
                                 constexpr int kNvfp4 = (int) strata::quant::Type::NVFP4;
                                 strata::kernels::iq_dequant_gu_f16(f.gu_type, blob_dev, blob_dev + f.up_off, f.n_ff, f.n_embd,
-                                                                   m.dq_gu[q], m.cs,
+                                                                   m.dq_gu[q], dqs,
                                                                    (f.gu_type == kNvfp4 && f.tail_off) ? (const float*) (blob_dev + f.tail_off) : nullptr);
-                                strata::kernels::iq_dequant_f16(f.d_type, blob_dev + f.down_off, f.n_embd * f.n_ff, m.dq_d[q], m.cs,
+                                strata::kernels::iq_dequant_f16(f.d_type, blob_dev + f.down_off, f.n_embd * f.n_ff, m.dq_d[q], dqs,
                                                                 (f.d_type == kNvfp4 && f.tail_off) ? (const float*) (blob_dev + f.tail_off) + 2 : nullptr);
                             } else {
-                                blob_dequant_f16(blob_dev, m.dq_gu[q], m.dq_d[q], m.cs);
+                                blob_dequant_f16(blob_dev, m.dq_gu[q], m.dq_d[q], dqs);
                             }
-                            if (slot >= 0) { cudaEventRecord(m.used[slot], m.cs); m.used_of[slot] = slot; }
+                            if (slot >= 0) { cudaEventRecord(m.used[slot], dqs); m.used_of[slot] = slot; }
+                            if (side) {
+                                cudaEventRecord(m.dq_ready[q], dqs);
+                                cudaStreamWaitEvent(m.cs, m.dq_ready[q], 0);   // cs reads set q only once it is dequantized
+                            }
                             const int64_t o0 = m.off[(size_t) e], ne = m.cnt[(size_t) e];
                             pt.mark(kPfGemmGU, cs);
                             m.gemm.f16(m.Xs + o0 * N, m.dq_gu[q], m.GU + o0 * kFF2, ne, kFF2, N);
@@ -8136,6 +8189,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             if (had_d) strata::kernels::hadamard_rows_f16(m.Hh + o0 * kFF, ne, kFF, had_block, had_sh, m.cs);
                             pt.mark(kPfGemmD, cs);
                             m.gemm.f16(m.Hh + o0 * kFF, m.dq_d[q], m.Dm + o0 * N, ne, N, kFF);
+                            if (side) cudaEventRecord(m.dq_free[q], m.cs);   // set q may be dequantized into again
                             return true;
                         };
                         if (ws_layer) {
