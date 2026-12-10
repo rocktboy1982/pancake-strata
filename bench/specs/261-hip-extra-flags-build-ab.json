@@ -17,9 +17,12 @@
     "extra-ilp": {
       "exe": "/mnt/pancake/hipflags/build-extra-ilp/strata"
     },
+    "extra-memclause": {
+      "exe": "/mnt/pancake/hipflags/build-extra-memclause/strata"
+    },
     "extra-cumode": {
       "exe": "/mnt/pancake/hipflags/build-extra-cumode/strata"
     }
   },
-  "note": "LEADS.md Part T T8 (STRATA_HIP_EXTRA_FLAGS) build-vs-build; edit the arms to the flags that hipflags-probe.v1.sh reported ACCEPT. Template builds: HF_TAG=extra-ilp HF_EXTRA='-mllvm -amdgpu-sched-strategy=max-ilp' ; HF_TAG=extra-cumode HF_EXTRA=-mcumode (scope mmq by default; HF_EXTRA_SCOPE=all for every HIP source). Flag names unverified for LLVM 24. NOT RUN."
+  "note": "LEADS.md Part T T8 (STRATA_HIP_EXTRA_FLAGS) build-vs-build. Arms and flag sets, each checked on 2026-12-10 against ROCm 10.2's clang 24 (hipflags-probe.v1.sh: the flag is accepted AND changes the generated code of src/prefill/moe_f16_kq.cu): extra-ilp = -mllvm -amdgpu-sched-strategy=max-ilp; extra-memclause = -mllvm -amdgpu-sched-strategy=max-memory-clause; extra-cumode = -mcumode. Build each with HF_ARM=<arm> sh tools/pancake/box_chains/hipflags-build.v1.sh (scope all = every HIP source, geometry q4_lite by default). The flag sets are E0 by intent (scheduling / wave-launch mode only) but are NOT proven bitwise: run the *_parity ctests on both builds and the drift check. The base config is the Flash-Next stock one of the old spec; for the Qwen4 product line replace it with the psync_k4 recipe config of the box and take the cases short, edit, long3k, long10k, long64k. NOT RUN."
 }

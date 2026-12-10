@@ -231,6 +231,27 @@ ctest --test-dir build-hip --output-on-failure --timeout 60 -E '^(ple_parity|pla
 
 `ple_parity` needs an external model fixture. `platform_memory_test` needs a memlock limit above the shell's default.
 
+### HIP compiler-flag build options (opt-in, default off)
+
+Three CMake options add compiler flags to the HIP-language sources of a `-DSTRATA_ENABLE_HIP=ON` build. With the defaults no flag is added
+and the compile commands are byte-identical to a tree without the options (checked on 584 commands, 2026-12-10).
+
+| option | values | adds |
+|---|---|---|
+| `STRATA_HIP_VOPD` | `default` (no flag), `off`, `on` | `-mllvm -amdgpu-enable-vopd=false` / `=true` |
+| `STRATA_HIP_EXTRA_FLAGS` | empty (default) or plain compiler flags | the string as given (no `;` `$` `<` `>` `(` `)` or backtick) |
+| `STRATA_HIP_EXTRA_FLAGS_SCOPE` | `all` (default), `mmq` | `all`: every HIP-language source; `mmq`: the `strata_mmq` target only (needs `-DSTRATA_MMQ=ON`) |
+
+Flag sets worth an A/B (each checked with ROCm 10.2's clang 24 on `src/prefill/moe_f16_kq.cu`, gfx1100: accepted and the assembly changes):
+`STRATA_HIP_VOPD=off` (clang 24 pairs VOPD instructions by default: 1,054 `v_dual_*` in that unit, 0 with the flag; `on` is the same code as
+`default`), `-mllvm -amdgpu-sched-strategy=max-ilp`, `-mllvm -amdgpu-sched-strategy=max-memory-clause`, `-mcumode` (CU instead of WGP mode).
+An unknown *value* of `-amdgpu-sched-strategy` is silently ignored, only an unknown option name is an error, so judge a flag by its effect
+(`tools/pancake/box_chains/hipflags-probe.v1.sh`), not by "it compiled". ROCm 6.2's clang 19 rejects `-amdgpu-sched-strategy`. The flags
+change scheduling, not arithmetic, but no run has shown the binaries bitwise equal: run the `*_parity` tests on both builds.
+`tools/pancake/box_chains/hipflags-build.v1.sh` (`HF_ARM=default|vopd-off|extra-ilp|extra-memclause|extra-cumode`) builds one arm into its own
+directory; `hipflags-repeat.v1.sh` checks that two compiles of the same unit repeat.
+
+
 ### Hy4-Flash: experts on multiple AMD GPUs
 
 `strata-hy4 --gpus 0,1` (or `--gpus 2` / `--devices 0,1`) distributes routed experts across all selected AMD GPUs by default (`HY4_HIP_PEERS=1`). When PCIe peer access (`hipDeviceCanAccessPeer`) is available, partial activations transfer directly with `hipMemcpyPeerAsync`; when peer access is unavailable (or disabled with `HY4_PEER_NO_P2P=1`), the runner falls back automatically to async pinned host bounce buffers.
