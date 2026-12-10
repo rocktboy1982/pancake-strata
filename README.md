@@ -372,7 +372,7 @@ The evidence rules in one table (AGENTS.md rule 15 and the flag testing protocol
 
 | rule | value |
 |---|---|
-| keep candidate | prefill >= +2% or decode >= +5%, and above the measured noise floor of that case |
+| keep candidate | prefill >= +2% or decode >= +2% (decode bar lowered from +5% by the owner on 2026-12-10), and above the measured noise floor of that case |
 | no case worse than | -3% |
 | effort per feature | one screen, one confirm (n=3 paired), one quality check for a lossy switch; exact winners get a parity test once |
 | rows that count | fast-regime rows only (a slow start is redone; fewer than 2 fast starts is MUDDY) |
