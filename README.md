@@ -150,6 +150,14 @@ Read these numbers with these limits:
 - **Intel / SYCL code.** The merge of the 62 upstream Intel Arc / SYCL commits is verified only for this card: builds, the test table and the speed card are identical to the tree without them (T-2394, T-2395); the SYCL code itself was never compiled or run here.
 - Two starts per arm; the `ours` bridge arm had one start in the slow mode (null 19.7% on edit), so its edit ratio is not used above.
 
+**Opt-in setting: a shorter MTP draft chain (off by default; not part of any tier, preset or of the recipe above).** Set both variables in the environment of the serve process, next to the recipe's environment; nothing else changes. If either is unset, the build behaves as the published build (MEASURED, T-2435):
+
+```
+STRATA_MTP_DROP_TAIL=1 STRATA_MTP_MIN_CUM_P=0.3
+```
+
+Exact by construction: only the MTP draft chain length changes, every draft is still verified. `STRATA_MTP_DROP_TAIL=1` drops the low-confidence tail of the chain; `STRATA_MTP_MIN_CUM_P` stops the chain when the running product of the draft probabilities falls below the value (0 = off). MEASURED on one card only: RX 7900 XT (gfx1100), ROCm 10.2, Qwen4-35B-A3B UD-IQ4_XS (q4_lite), the psync_k4 recipe (fork environment, K=4, mtp-rt-1207, `--prefill 8192`, tuned table, lookup 10,12,16), the published positives build as the reference, n=5 of 6 starts in the same draft band (edit >= 290 tok/s): short decode +10.3% (null 0.2%), edit decode +10.3% (null 0.4%), prefill 3K +0.3% (null 1.6%), 10K +0.1% (null 6.0%). One of the six starts landed in a slow draft mode (edit 223, short 158 tok/s); with that start included the plain means are short +8.4% and edit +4.1%. With both variables unset the new build equals the published build (short +0.0%, edit +0.0%, n=6 of 6). T-2435; the first card of the switch on the Waves build is T-2433. Other GPUs, quants and models are unmeasured, and the original author measured the switch negative on another model (tokens per round 2.47 -> 2.27), so do not set it elsewhere without measuring. Quality: token forcing (48 requests, margin 0.5 pt) PASSED on the Waves build: the three arms mismatch 12.763%, 12.806% and 12.816% against the two stock scorings 12.837% and 12.795%, differences -0.053 / -0.011 / -0.000 pt, 90% intervals about +-0.18 pt, 0 large-margin events (T-2434). The same gate on the positives build is queued, NOT RUN. Greedy text is not bit-stable across engine starts (ref against ref2 differs in 5 of 25 requests), so token forcing is the exactness evidence, not a text diff. Whether this setting should reach users by default (set by the setup for gfx1100 only, or as an engine default) is an open owner decision (MOD_PLAN.md section 1); until then it is documented only.
+
 **Table 1. Default-safe wins** (exact, or text within the run-to-run null; on by default or one documented setting)
 
 | model / pack | how | reference arm | result (MEASURED n=3) | text vs reference | source |
