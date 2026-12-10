@@ -578,6 +578,14 @@ std::string DraftPolicy::cost_table_text() const {
     return out;
 }
 
+int DraftPolicy::probe_after_env() {
+    static const int v = [] {
+        const char* e = std::getenv("STRATA_LOOKUP_PROBE_AFTER");
+        return e != nullptr ? std::max(0, std::atoi(e)) : 0;
+    }();
+    return v;
+}
+
 bool DraftPolicy::stale(int t) const { return !fixed_ && cost_n_[bk_][t] > 0 && rounds_ - last_[bk_][t] > kStaleRounds; }
 
 double DraftPolicy::mtp_tokens(int t) const {
@@ -589,7 +597,8 @@ DraftPolicy::Pick DraftPolicy::choose(int t_mtp, int lookup_k, int match, int pa
     Pick p;
     p.t = std::clamp(t_mtp, 1, max_t_);
     if (lookup_k <= 0) return p;
-    if (learning_ && !fixed_) {   // a learning stretch measures the sizes it has too few rounds of, when a proposal is long enough for one
+    const bool probe = probe_after_ <= 0 || match_seen_;   // STRATA_LOOKUP_PROBE_AFTER: no probing of lookup sizes before the first match
+    if (probe && learning_ && !fixed_) {   // a learning stretch measures the sizes it has too few rounds of, when a proposal is long enough for one
         const int s = explore_size(lookup_k, pad_cap);
         if (s > 0) {
             p.lookup = true;
@@ -614,12 +623,12 @@ DraftPolicy::Pick DraftPolicy::choose(int t_mtp, int lookup_k, int match, int pa
         p.lookup = true;
         p.t = best_t;
         // a wider size whose cost has gone stale is re-measured, so one slow stretch cannot price it out for good
-        if (best_t < t_full && q >= 0.85 && stale(t_full)) p.t = t_full;
+        if (probe && best_t < t_full && q >= 0.85 && stale(t_full)) p.t = t_full;
         return p;
     }
     // a guessed cost can keep the policy from ever measuring a size: the first few times a confident lookup would
     // need a size not measured yet, it is tried (verification keeps the output; only the one round's speed is at stake)
-    if (!fixed_ && t_full > p.t && t_full > 1 && (cost_n_[bk_][t_full] - delayed_n_[bk_][t_full] + tried_[bk_][t_full] < kProbes || stale(t_full)) && q >= 0.85) {
+    if (probe && !fixed_ && t_full > p.t && t_full > 1 && (cost_n_[bk_][t_full] - delayed_n_[bk_][t_full] + tried_[bk_][t_full] < kProbes || stale(t_full)) && q >= 0.85) {
         p.lookup = true;
         p.t = t_full;
     }
@@ -691,6 +700,7 @@ void DraftPolicy::observe(bool lookup, int t, int accepted, int match, double ro
     if (lookup) {
         const int b = bucket(match);
         ok_[b] = kDecay * ok_[b] + accepted;
+        if (accepted > 0) match_seen_ = true;   // STRATA_LOOKUP_PROBE_AFTER: a lookup window has now paid in this request
         bad_[b] = kDecay * bad_[b] + (accepted < t - 1 ? 1.0 : 0.0);
     } else {
         const double got = accepted + 1.0;
@@ -927,6 +937,7 @@ void DraftPolicy::observe_committed(bool lookup, int t, int accepted, int match)
         last_[bk_][t] = rounds_;   // tried now: not stale within this generation
         const int b = bucket(match);
         ok_[b] = kDecay * ok_[b] + accepted;
+        if (accepted > 0) match_seen_ = true;   // STRATA_LOOKUP_PROBE_AFTER: a lookup window has now paid in this request
         bad_[b] = kDecay * bad_[b] + (accepted < t - 1 ? 1.0 : 0.0);
     } else {
         const double got = accepted + 1.0;

@@ -43749,6 +43749,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_LOOKUP_PROBE_AFTER",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/spec/draft_policy.cpp",
+     "line": 583,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "number",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-10",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-10",
+   "status": "opt-in",
+   "owner": "program",
+   "note": "Draft policy (strata/spec/draft_policy.cpp, DraftPolicy::choose): 1 = a request does not probe or re-measure a lookup window size wider than the plain MTP window (the kProbes tries of each size, the stale-size retry and the learning stretch's forced sizes) until a lookup window of that request has been observed accepting at least one draft token; from then on the policy is the old one. Aim: short requests with --lookup-max-t 16 --lookup-sizes 10,12,16 stop paying the probing cost (about 9 percent of decode on a short request, 160-162 against 173-179 tok/s). Unset or 0: off, the policy is unchanged. Only the draft window that is tried changes; the verifier still decides every token, so the output stays greedy-exact (a different T can change FP rounding of the verifier, as every window size does). Cost: a lookup size is measured later, so an edit-heavy request may reach its fast window later. Read once per process. Host test: draft_policy_test.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_MANIFEST",
    "backends": [
     "cuda-hip"

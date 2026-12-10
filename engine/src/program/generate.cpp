@@ -20623,6 +20623,7 @@ int main(int argc, char** argv) {
             const bool is_gen = bgen_rewritten || geni || line.rfind("GEN ", 0) == 0;
             if (is_gen) {
                 refresh_file_tier();
+                policy.begin_request(); policy_idle.begin_request();   // STRATA_LOOKUP_PROBE_AFTER: the bypass of lookup-size probing starts again
                 if (dc_learning || dc_calib) {   // the request's arrival, before its prompt is read: a pause since the last one ended starts a new busy run
                     const Clock::time_point dc_now = Clock::now();
                     if (strata::spec::CostLearner::starts_busy_run(dc_seen_request, std::chrono::duration<double>(dc_now - dc_last_end).count(), dc_learning)) dc_busy_since = dc_now;

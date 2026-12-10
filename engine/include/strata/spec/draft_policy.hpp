@@ -241,6 +241,12 @@ public:
     /// STRATA_SPEC_COST: a round time far above what is known for that width (the first use of a width captures its graph; a stalled
     /// round) counts as a tenth of a sample, so one capture cannot price a width out of use.  Off: the cost EMA as it always was.
     void set_robust(bool on) { robust_ = on; }
+    /// STRATA_LOOKUP_PROBE_AFTER=1 (default 0 = off, the policy as it was): a request does not probe or re-measure a lookup window size
+    /// wider than the plain MTP window until a lookup window of this request has been observed accepting at least one draft token
+    /// (observe / observe_committed with lookup=true, accepted >= 1); from then on it behaves as before.  begin_request() re-arms the bypass for the next request.  Only the draft window tried changes, verify
+    /// keeps the output greedy-exact.  set_probe_after() overrides the env (tests).
+    void set_probe_after(int n) { probe_after_ = n; match_seen_ = false; }
+    void begin_request() { match_seen_ = false; }
 
     /// Fixed costs for `bucket` (round ms of the windows of 1..n rows): they replace whatever was measured, and from now on no round time
     /// changes any cost, no size is probed for its cost and no size goes stale (see the file comment).  Call once per bucket that has a table;
@@ -360,6 +366,9 @@ private:
     std::array<double, kBuckets> cok_{}, cbad_{};          // chained lookup drafts, the same (reached rounds only)
     double rounds_ = 0;                                    // rounds observed so far
     bool robust_ = false;
+    int probe_after_ = probe_after_env();                  // STRATA_LOOKUP_PROBE_AFTER, read once per process; 0 = off
+    mutable bool match_seen_ = false;                      // this request has had a lookup window that accepted a draft
+    static int probe_after_env();
     bool fixed_ = false;                                   // set_fixed_costs: no round time changes a cost
     bool learning_ = false;                                // set_learning: round times also go to learner_
     double busy_age_ = -1.0;                               // set_busy_age

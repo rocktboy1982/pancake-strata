@@ -952,6 +952,35 @@ int main() {
         std::error_code ec;
         fs::remove_all(dir, ec);
     }
+    {
+        // STRATA_LOOKUP_PROBE_AFTER: off = the old policy; on = no probing of a lookup size wider than the MTP window before the
+        // request's first lookup window that accepted a draft, then probing as before.
+        auto fresh = [](int probe_after) {
+            DraftPolicy p(6);
+            p.set_probe_after(probe_after);
+            for (int i = 0; i < 50; ++i) p.observe(false, 4, 3, 0, cost(4));   // a strong MTP, no lookup size timed yet
+            return p;
+        };
+        DraftPolicy off = fresh(0), ref(6), on = fresh(1);
+        for (int i = 0; i < 50; ++i) ref.observe(false, 4, 3, 0, cost(4));
+        bool same = true;
+        for (int i = 0; i < 12; ++i) {
+            const DraftPolicy::Pick a = off.choose(4, 5, 30), b = ref.choose(4, 5, 30);
+            same &= a.lookup == b.lookup && a.t == b.t && a.pad == b.pad;
+        }
+        check(same && off.choose(4, 5, 30).lookup, "probe-after off: the same picks as the old policy (a guessed size is probed)");
+        const DraftPolicy::Pick weak = on.choose(4, 5, 3);   // a short match
+        check(!weak.lookup && weak.t == 4, "probe-after on: no lookup probe before the first match");
+        check(!on.choose(4, 5, 30).lookup, "probe-after on: even a long match is not probed before a lookup window has paid");
+        on.observe(true, 6, 0, 30, cost(6));   // a lookup window that accepted nothing: still bypassed
+        check(!on.choose(4, 5, 30).lookup, "probe-after on: a lookup window with no accepted draft does not end the bypass");
+        on.observe(true, 6, 5, 30, cost(6));   // the first match that paid
+        const DraftPolicy::Pick strong = on.choose(4, 5, 30);
+        check(strong.lookup && strong.t == 6, "probe-after on: a paying lookup window ends the bypass; the size is probed again");
+        check(on.choose(4, 5, 3).lookup == off.choose(4, 5, 3).lookup, "probe-after on: after a match the policy is the old one");
+        on.begin_request();
+        check(!on.choose(4, 5, 3).lookup, "probe-after on: a new request starts bypassed again");
+    }
     std::printf(g_fail ? "FAIL\n" : "PASS\n");
     return g_fail ? 1 : 0;
 }
