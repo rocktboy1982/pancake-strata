@@ -1,6 +1,6 @@
 # pancake-strata
 
-<p align="center"><img src="docs/media/pancake-strata-banner.svg" alt="Pancake Strata: a stack of pancakes next to an adding machine showing the 64K prefill speed" width="900"></p>
+<p align="center"><img src="docs/media/pancake-strata-banner.svg" alt="pancake-strata against upstream Strata on an RX 7900 XT: grouped bars for decode (short chat, edit) and prompt rate (3K, 10K, 64K) with upstream main, our exact switches only, and our recipe plus opt-in switches, and a quality-gates-pass strip" width="900"></p>
 
 **A performance fork of [Strata](https://github.com/Niko1221/Strata) for running large mixture-of-experts language models on one consumer GPU with a lot of system RAM. Optimised and measured on AMD RDNA 3.**
 
