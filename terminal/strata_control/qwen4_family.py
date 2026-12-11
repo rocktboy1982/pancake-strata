@@ -288,7 +288,7 @@ PARALLEL_FLAGS = ("--parallel", "--batch", "--slots")      # the engine's spelli
 #: ENGINE FEATURES BY INSTALLED VERSION (0.2.28 ships with the released engines; the flags below are new in the engine head and the released strata-q4-lite "rejects any flag it does not know with exit 2").
 #: A feature is on when the table above says so (a development engine) OR the newest installed q4_lite component is this version or newer; an engine that cannot be read counts as the released one.
 #: When the feed delivers 0.1.75 engines the features switch on by themselves, with no Control update.
-ENGINE_FEATURE_MIN = {"parallel": "0.1.75", "ram_reserve": "0.1.75", "context_1m": "0.1.75", "vision": "0.1.75", "metal_q5_q8": "0.1.74.1", "gsq_rco": "0.1.76", "exact_defaults": "0.1.76"}
+ENGINE_FEATURE_MIN = {"parallel": "0.1.75", "ram_reserve": "0.1.75", "context_1m": "0.1.75", "vision": "0.1.75", "metal_q5_q8": "0.1.74.1", "gsq_rco": "0.1.76", "exact_defaults": "0.1.76", "lookup_dt": "0.1.79"}
 #: parallel / ram_reserve / context_1m / vision are the CUDA and HIP engines' (strata-q4-lite, 0.1.75 and newer; a 0.1.74.1 HIP engine is the released engine plus one fix and has none of them; `vision` = the
 #: picture reader of a .strata tier, `--vision Vision.strata`: the released engines exit 2 on it).  metal_q5_q8 is the Mac
 #: package's: 0.1.74.1 = the released 0.1.74 Metal engine + the hyper-connection kernel fix (UD-Q8_K_XL is NaN without it) + the 40-block streaming / arena plan fix (a UD quant that streams on a Mac stops
@@ -433,6 +433,34 @@ def exact_default_env(backend=None, *, env: dict | None = None, archs=None, comp
         return {}
     except Exception:                                        # noqa: BLE001
         return {}
+
+
+#: LOOKUP WINDOWS + DROP_TAIL BY DEFAULT on one card (owner 2026-12-10, extended after the box card nbdt-e2e 2026-12-11): a Qwen4 UD-IQ4_XS start on the program `strata` (HIP, every card a gfx1100, the draft layer on)
+#: gets `--lookup-max-t 16 --lookup-sizes 10,12,16` in its arguments and STRATA_MTP_DROP_TAIL=1 + STRATA_MTP_MIN_CUM_P=0.3 in the engine's environment (serve/qwen4_kind.lookup_dt_plan).  MEASURED on ONE card, an
+#: RX 7900 XT 20 GB (ROCm 10.2, K4 + the 1207 drafter + --prefill 8192, n=6 per arm, ABBA): edit decode 251.1 -> 336.3 tok/s (+33.9 %), short decode 179.0 -> 176.4 (-1.5 %), prefill and long3k within +-1 %.  The
+#: gain needs BOTH halves: the windows alone give edit +17 % but short -10 % and a start lottery, DROP_TAIL without them nothing, --lookup-max-t 8 alone or with DROP_TAIL is worse.  Exact: only the draft window sizes and the
+#: chain length change and every draft is verified (token forcing of DROP_TAIL on the positives build passed; the same check of the whole recipe is not landed yet).  The other gfx1100 cards (RX 7900 XTX 24 GB, GRE 16 GB, the
+#: Pro W7000 cards) are the same architecture but NOT measured; gfx1101 / gfx1102 and every other card, quant and backend get nothing.  The engine ships it with ENGINE_FEATURE_MIN["lookup_dt"] (set it to the first engine
+#: release that has STRATA_MTP_DROP_TAIL and `--lookup-sizes`); an older engine would exit 2 on an unknown flag, so it gets nothing.
+LOOKUP_DT_ARCH = "gfx1100"
+LOOKUP_DT_BUILD = "UD-IQ4_XS"
+LOOKUP_DT_ARGS = ("--lookup-max-t", "16", "--lookup-sizes", "10,12,16")
+LOOKUP_DT_ENV = {"STRATA_MTP_DROP_TAIL": "1", "STRATA_MTP_MIN_CUM_P": "0.3"}
+LOOKUP_DT_OFF_ENV = "STRATA_LOOKUP_DT_DEFAULT"            # =0 (off, false, no) turns the whole default off
+LOOKUP_DT_OWN_ENV = ("STRATA_MTP_DROP_TAIL", "STRATA_MTP_MIN_CUM_P", "STRATA_LOOKUP_MAX_T")      # a name of these in the config's env or the environment is the person's choice: nothing is added
+LOOKUP_DT_OWN_FLAGS = ("--lookup-max-t", "--lookup-sizes")                                         # a flag of these in the arguments (the config's, the person's own) likewise
+LOOKUP_DT_SPEC_K = (3, 4)                                 # the draft length of the launcher (3) and of the measured recipe (4); another K of the person's is not measured with it
+
+
+def lookup_dt_card(backend=None, *, archs=None) -> bool:
+    """True when the backend is HIP and every HIP card of this PC is a gfx1100 (a mixed set, another architecture or a card the Control cannot read: False).  Never raises."""
+    try:
+        if str(backend or "").strip().lower() != "hip":
+            return False
+        detected = _hip_archs_detected(archs)
+        return bool(detected) and all(a == LOOKUP_DT_ARCH for a in detected)
+    except Exception:                                        # noqa: BLE001
+        return False
 
 
 #: the engine's card guard (q4lite/q4_halo.hpp): gfx1151, integrated, 40 CUs (Linux) / 20 WGPs (Windows).  The 8050S (32 CUs / 16 WGPs) and the 8040S are gfx1151 too and get nothing.

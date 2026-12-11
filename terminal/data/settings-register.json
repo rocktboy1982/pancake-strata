@@ -83292,6 +83292,18 @@
    }
   },
   {
+   "name": "STRATA_LOOKUP_DT_DEFAULT",
+   "kind": "env",
+   "family": "qwen4-35b-a3b",
+   "status": "opt-in",
+   "default": "",
+   "note": "0 (also off, false, no) turns off the Control's default for a Qwen4 UD-IQ4_XS start on a Radeon gfx1100 with the draft layer on: --lookup-max-t 16 --lookup-sizes 10,12,16 in the arguments and STRATA_MTP_DROP_TAIL=1 STRATA_MTP_MIN_CUM_P=0.3 in the environment (measured on an RX 7900 XT with the launcher's own settings: edit decode +17 to +28 % in two runs (4 and 6 starts per setting, large spread), short about -1 %, prompt speed unchanged; the flags or any of the three names set by the person also stop it)",
+   "where": {
+    "terminal/strata_control/qwen4_family.py": "LOOKUP_DT_OFF_ENV = \"STRATA_LOOKUP_DT_DEFAULT\"",
+    "terminal/serve/qwen4_kind.py": "lookup_dt_plan"
+   }
+  },
+  {
    "name": "qwen4_mtp (run config key)",
    "kind": "launcher-flag",
    "family": "qwen4-35b-a3b",
