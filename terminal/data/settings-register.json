@@ -48838,6 +48838,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MTP_DROP_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 2163,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "number",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3164e1e294",
+   "first_date": "2026-12-09",
+   "since": null,
+   "last_commit": "3164e1e294",
+   "last_date": "2026-12-09",
+   "status": "opt-in",
+   "owner": "core",
+   "note": "MTP drafter (MtpDrafter::draft, the sampled/greedy chain of the 1207 head): when --spec-min-p ends the chain at step j because the step's probability is below the minimum, the sub-threshold token is not sent to the verifier. 1 = drop that tail token for j >= 1; 2 = also send no draft at all when the very first draft is below the minimum (a 0-draft round, T = 1, not exercised here). Unset or 0: off, the tail token is kept as before. The verifier still decides every token, so the output algorithm is unchanged; only the window width changes (a different T can change FP rounding of the verifier, as every spec-min-p value does). Port of upstream PR #7936 (Niko1221/Strata) as carried by AlligatorDan/Strata-7900XTX 3164e1e294; the author measured a lower tokens-per-round (2.47 to 2.27) and no gain in a 160K sampled session, so this is a lead to test, not a recommendation.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_MTP_FULL_HEAD",
    "backends": [
     "cuda-hip",
@@ -49065,6 +49098,39 @@
    "status": "opt-in",
    "owner": "program",
    "note": "[auto] documented for users (docs/MULTI_GPU.md:226)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_MTP_MIN_CUM_P",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 2164,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "number",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3164e1e294",
+   "first_date": "2026-12-09",
+   "since": null,
+   "last_commit": "3164e1e294",
+   "last_date": "2026-12-09",
+   "status": "opt-in",
+   "owner": "core",
+   "note": "MTP drafter chain: stop drafting when the product of the step probabilities falls below this value (a float, e.g. 0.3). With STRATA_MTP_DROP_TAIL >= 1 the token that crossed the floor is dropped, otherwise it is kept (as --spec-min-p does today). Unset or 0: off, the chain rule is unchanged. Port of upstream PR #7936 as carried by AlligatorDan/Strata-7900XTX 3164e1e294; not measured here.",
    "retire_after": "",
    "retired_in": ""
   },
