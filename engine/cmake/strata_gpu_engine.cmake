@@ -103,6 +103,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/rdna_mmvq.cu
                           src/kernels/cuda/megakernel_gdn.cu
                           src/kernels/cuda/vhead_bitplane.cu
+                          src/kernels/cuda/head_bound_prune.cu
                           src/kernels/cuda/dense_i8_tc.cu
                           src/kernels/ngram.cpp
                           src/ngram/ple_reader.cpp
@@ -797,6 +798,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(rdna_mmvq_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1")
     set_tests_properties(rdna_mmvq_parity_native PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=0")
     set_tests_properties(rdna_mmvq_parity rdna_mmvq_parity_native PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # STRATA_HEAD_BOUND_PRUNE (LEADS.md, the two-stage verify head with a norm bound): the exact pruned Q6_K LM head against the unpruned head
+    # (native_mmvq + argmax_rows), bitwise token and winning logit, over random and adversarial heads and windows.  GPU, synthetic, box only.
+    # No SKIP_RETURN_CODE: the test never exits 77, so a missing device or an unsupported build is a FAILED test, never a skip.
+    add_executable(head_bound_prune_parity src/kernels/head_bound_prune_parity.cpp)
+    target_include_directories(head_bound_prune_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(head_bound_prune_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+    add_test(NAME head_bound_prune_parity COMMAND head_bound_prune_parity)
+    set_tests_properties(head_bound_prune_parity PROPERTIES ENVIRONMENT "STRATA_RDNA_Q6K=1" TIMEOUT 900)
     # STRATA_HIP_RAW_BUFFER_WEIGHTS (LEADS.md Part L L11): the same RDNA decode GEMVs with raw buffer loads (modes 1 / 2) against the pointer kernels, bit for bit (GPU, synthetic; box only)
     add_executable(rdna_rawbuf_parity src/kernels/rdna_rawbuf_parity.cpp)
     target_include_directories(rdna_rawbuf_parity PRIVATE ${_strata_gpu_include_directories})

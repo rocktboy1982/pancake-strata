@@ -86,6 +86,7 @@ bool nv8211_batch_wide() {
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/megakernel.hpp"
 #include "strata/kernels/vhead_bitplane.hpp"
+#include "strata/kernels/head_bound_prune.hpp"
 #include "strata/core/dispatch_stats.hpp"
 #include "strata/kernels/native_gr_postops.hpp"
 #include "strata/kernels/native_ple_postops.hpp"
@@ -4254,6 +4255,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         static const bool logits_dump = std::getenv("STRATA_LOGITS_DUMP") != nullptr;
         const bool use_bitplane = head_ != nullptr && head_->loaded() && head_->bitplane() != nullptr &&
                                   T <= 16 && (head_->type() == 8 || head_->type() == 14 || T >= 4) && !logits_dump;
+        // STRATA_HEAD_BOUND_PRUNE (HIP, Q6_K, default off: prune() is null): the exact two-stage pruned head takes the same slot as the bit-plane head
+        const bool use_prune = head_ != nullptr && head_->loaded() && head_->prune() != nullptr && T <= 16 && !logits_dump;
         // Single-pass wide LM head + output_hc: read output_hc & output.weight ONCE for all T <= kVerifyMaxT rows!
         const bool single_pass_head = head_ != nullptr && head_->loaded() && T > kFusedGrMaxT && T <= kVerifyMaxT &&
                                       !(head_->is_split() && T <= head_->max_split_t());
@@ -4348,6 +4351,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                     if (head_->is_split() && T <= head_->max_split_t()) {
                         head_->run_verify_split(xq_, xil_, head_logits_, h0, HT, g_mmvq_il(), arg_scratch_, m_out_ + h0,
                                                 nf_dst, cs);
+                    } else if (use_prune && strata::kernels::head_prune_argmax(head_->prune(), xq_, HT, m_out_ + h0, cs,
+                                                                               nf_dst, strata::kernels::kNonfiniteBlocks)) {
+                        head_bitplane_used_ = true;
                     } else if (use_bitplane && strata::kernels::vhead_bitplane_argmax(head_->bitplane(), xq_, HT, m_out_ + h0, cs,
                                                                                nf_dst, strata::kernels::kNonfiniteBlocks)) {
                         head_bitplane_used_ = true;
@@ -4368,7 +4374,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         if (single_pass_head) {
             try {
                 uint32_t* const nf_dst = nan_guard_on() && m_nf_ != nullptr ? m_nf_ : nullptr;
-                if (use_bitplane && strata::kernels::vhead_bitplane_argmax(head_->bitplane(), xq_, T, m_out_, cs,
+                if (use_prune && strata::kernels::head_prune_argmax(head_->prune(), xq_, T, m_out_, cs,
+                                                                    nf_dst, strata::kernels::kNonfiniteBlocks)) {
+                    head_bitplane_used_ = true;
+                } else if (use_bitplane && strata::kernels::vhead_bitplane_argmax(head_->bitplane(), xq_, T, m_out_, cs,
                                                                            nf_dst, strata::kernels::kNonfiniteBlocks)) {
                     head_bitplane_used_ = true;
                 } else {
@@ -5721,6 +5730,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
     const cudaError_t se = cudaStreamSynchronize(cs_);
     trace_ev("SYNCED", -1, -1, (int64_t) se);
     if (se != cudaSuccess) { err = std::string("verify: ") + cudaGetErrorString(se); return false; }
+    if (head_ != nullptr) head_->prune_tick();   // STRATA_HEAD_BOUND_PRUNE's periodic log line (nothing without the switch)
     if (handoff_failed(err)) return false;   // a stale hand-off: nothing of this window is used
     if (ar_on() && h_plan_err_ != nullptr && *(volatile uint32_t*) h_plan_err_ != 0) {   // #871: refresh_ar saw the table whole
         *(volatile uint32_t*) h_plan_err_ = 0;
@@ -7851,7 +7861,7 @@ bool Verifier::resample_row(int t, int64_t pos0, const std::vector<float>& bias,
     // STRATA_VHEAD_BITPLANE=1: head_bitplane_used_ is set when a window size's graph is CAPTURED, so after one
     // materialization it reads false for the later replays of that graph, whose argmax still skipped head_logits_; with
     // a bit-plane head loaded the window's logits are therefore always recomputed from head_mixed_ here.
-    if (head_ != nullptr && head_->loaded() && head_->bitplane() != nullptr && last_t_ <= 16 &&
+    if (head_ != nullptr && head_->loaded() && (head_->bitplane() != nullptr || head_->prune() != nullptr) && last_t_ <= 16 &&
         !(head_->is_split() && last_t_ <= head_->max_split_t()))   // (the capture's branch order: a split head goes first)
         head_bitplane_used_ = true;
     if (head_bitplane_used_) ensure_head_logits(last_t_);

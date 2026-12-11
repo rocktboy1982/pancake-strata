@@ -233,6 +233,12 @@ if(STRATA_BUILD_CONVERSATION_TESTS)
     add_test(NAME main_manifest_test COMMAND ${Python3_EXECUTABLE} -m pytest -q -p no:cacheprovider ${CMAKE_CURRENT_SOURCE_DIR}/../terminal/tests/terminal/test_main_manifest.py)
     set_tests_properties(main_manifest_test PROPERTIES LABELS cpu)
   endif()
+  # STRATA_HEAD_BOUND_PRUNE's decision rule (header-only, no GPU): the bound, the keys, the fp16 round-up and the Q6_K plane against random and adversarial heads
+  add_executable(head_bound_prune_rule_test src/kernels/head_bound_prune_rule_test.cpp)
+  target_include_directories(head_bound_prune_rule_test PRIVATE include)
+  target_compile_features(head_bound_prune_rule_test PRIVATE cxx_std_17)
+  add_test(NAME head_bound_prune_rule_test COMMAND head_bound_prune_rule_test)
+  set_tests_properties(head_bound_prune_rule_test PROPERTIES LABELS cpu)
   # pancake STRATA_VERIFY_ECAP's drop rule (header-only): worked windows and random windows against the rule's promises
   add_executable(verify_ecap_test src/core/verify_ecap_test.cpp)
   target_include_directories(verify_ecap_test PRIVATE include)

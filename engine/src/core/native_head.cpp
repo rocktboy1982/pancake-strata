@@ -6,6 +6,7 @@
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/kernels/vhead_bitplane.hpp"
+#include "strata/kernels/head_bound_prune.hpp"
 #include "strata/platform/memory.hpp"
 
 #include <cuda_runtime.h>
@@ -49,6 +50,7 @@ NativeHead::~NativeHead() {
 
 void NativeHead::unload() {
     if (bitplane_) { strata::kernels::vhead_bitplane_destroy(bitplane_); bitplane_ = nullptr; }
+    if (prune_) { strata::kernels::head_prune_destroy(prune_); prune_ = nullptr; }
     if (peer_device_ >= 0) {
         ScopedDev on1(peer_device_);
         if (ev_done_) cudaEventDestroy((cudaEvent_t) ev_done_);
@@ -316,6 +318,38 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
                 (void) cudaGetLastError();
             }
         }
+        // STRATA_HEAD_BOUND_PRUNE=1 (default off, read once): the exact two-stage residual-norm head (HIP, Q6_K).  Its extra VRAM is a 4-bit copy of the head
+        // (about 346 MiB for 248,320 x 2,560) plus the per-window scratch; it is built only with that plus the same 1.5 GiB headroom the bit-plane head asks
+        // for free, otherwise the switch REFUSES with a line and the head stays as it was (never an allocation that can fail the start).
+        if (strata::kernels::head_prune_requested()) {
+            std::string why;
+            if (host_ != nullptr) {
+                why = "the head is held in pinned host memory";
+            } else if (bitplane_ != nullptr) {
+                why = "the exact bit-plane head (STRATA_VHEAD_BITPLANE) is active";
+            } else if (type_ == 14 && strata::kernels::native_q6_k_packed_enabled()) {
+                why = "the Q6_K head is repacked (STRATA_Q6_PACKED)";
+            } else if (strata::kernels::head_prune_supported(type_, why)) {
+                size_t free_b = 0, total_b = 0;
+                const size_t need = strata::kernels::head_prune_bytes_needed(n_in_, n_out_);
+                const size_t headroom = (size_t) 1536 << 20;
+                if (cudaMemGetInfo(&free_b, &total_b) != cudaSuccess) {
+                    (void) cudaGetLastError();
+                    why = "cannot read the free VRAM";
+                } else if (free_b < need + headroom) {
+                    why = "needs " + std::to_string(need >> 20) + " MiB plus " + std::to_string(headroom >> 20) + " MiB headroom, " + std::to_string(free_b >> 20) + " MiB free";
+                } else {
+                    prune_ = strata::kernels::head_prune_create(type_, weights_, n_in_, n_out_, why);
+                    if (prune_ != nullptr)
+                        std::fprintf(stderr, "strata: STRATA_HEAD_BOUND_PRUNE=1: exact two-stage pruned LM head enabled (%s, %d x %d, +%.1f MiB VRAM for the 4-bit plane, the norms and the window scratch, %.1f MiB were free): "
+                                             "stage 1 reads the plane and bounds every row, the surviving rows are evaluated with the head's own Q6_K arithmetic, the token is bitwise the unpruned head's; "
+                                             "a log line with the pruned-row fraction follows every 128 windows\n",
+                                     strata::gguf_type_name((uint32_t) type_), n_out_, n_in_, (double) strata::kernels::head_prune_bytes(prune_) / 1048576.0, (double) free_b / 1048576.0);
+                }
+            }
+            if (prune_ == nullptr)
+                std::fprintf(stderr, "strata: STRATA_HEAD_BOUND_PRUNE=1 refused, the head stays as before: %s\n", why.c_str());
+        }
         if (strata::core::manifest::enabled()) {   // STRATA_MANIFEST: what the head holds and where
             namespace mf = strata::core::manifest;
             mf::instance().tensors("head", strata::gguf_type_name((uint32_t) type_), 1, bytes);
@@ -332,9 +366,14 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
     }
 }
 
+void NativeHead::prune_tick() const {
+    if (prune_ != nullptr) strata::kernels::head_prune_tick(prune_);
+}
+
 bool NativeHead::to_host(std::string& err) {
     if (is_split() || weights_ == nullptr || host_ != nullptr || (type_ == 14 && strata::kernels::native_q6_k_packed_enabled()) || (type_ == 8 && std::getenv("STRATA_Q8_SM60") != nullptr)) return false;   // (repacked/split stays in VRAM)
     if (bitplane_) { strata::kernels::vhead_bitplane_destroy(bitplane_); bitplane_ = nullptr; }
+    if (prune_) { strata::kernels::head_prune_destroy(prune_); prune_ = nullptr; }
     { int d = 0; cudaDeviceProp pr{}; if (cudaGetDevice(&d) != cudaSuccess || cudaGetDeviceProperties(&pr, d) != cudaSuccess || !strata::spill_allowed(strata::kSpillMetalBuild, pr.integrated != 0)) { (void) cudaGetLastError(); return false; } }   // (Q6_K / Q8_0 may be repacked in place: those stay)
     void* hp = nullptr;
     void* dp = nullptr;

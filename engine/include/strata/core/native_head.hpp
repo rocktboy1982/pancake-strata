@@ -7,6 +7,7 @@
 
 namespace strata::kernels {
 struct BitplaneHeadHandle;
+struct HeadPruneHandle;
 }
 
 namespace strata::core {
@@ -42,6 +43,10 @@ public:
     size_t row_bytes() const { return n_out_ > 0 ? (size_t) (bytes_ / (uint64_t) n_out_) : 0; }
     /// Exact 2-stage bit-plane LM head handle (Q8_0 / Q6_K on sm_80+; nullptr if unavailable or disabled).
     strata::kernels::BitplaneHeadHandle* bitplane() const { return bitplane_; }
+    /// STRATA_HEAD_BOUND_PRUNE (HIP, Q6_K head; default off): the exact two-stage residual-norm head's handle, nullptr when off or refused.
+    strata::kernels::HeadPruneHandle* prune() const { return prune_; }
+    /// Once per window after its stream sync: the pruned head's periodic log line (no-op without a handle).
+    void prune_tick() const;
     /// 50/50 P2P output head split across primary `device()` and `peer_device()` (STRATA_PEER_HEAD_SPLIT=1).
     bool is_split() const { return peer_weights_ != nullptr; }
     int peer_device() const { return peer_device_; }
@@ -59,6 +64,7 @@ private:
     void* host_ = nullptr;   // the pinned host buffer weights_ aliases when the head did not fit in VRAM
     void* scratch_ = nullptr;
     strata::kernels::BitplaneHeadHandle* bitplane_ = nullptr;
+    strata::kernels::HeadPruneHandle* prune_ = nullptr;
     uint64_t bytes_ = 0;
     int n_in_ = 0, n_out_ = 0;
     int type_ = -1;
