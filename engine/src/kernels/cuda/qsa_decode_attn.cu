@@ -182,10 +182,33 @@ __device__ __forceinline__ int reduce12_head_of_lane(int lane) {
     return ((lane >> 4) & 1) * 8 + ((lane >> 3) & 1) * 4 + ((lane >> 2) & 1) * 2 + ((lane >> 1) & 1);
 }
 
+// One V element of pool row `row`, dimension `d` (the value loop's own thread index), per KV format.
+template <int KV_MODE>
+__device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, int d) {
+    if constexpr (KV_MODE == 0) {
+        return __half2float(__ushort_as_half(p.v_pool[row * HD + d]));
+    } else if constexpr (KV_MODE == 1) {
+        const float sc = __half2float(__ushort_as_half(p.v_scale[row * (HD / KV_Q8_GROUP) + d / KV_Q8_GROUP]));
+        return Q8_CODE(p, p.v_q[row * HD + d]) * sc;
+    } else {   // modes 2 and 3: V is rotated Q4_0 (kv_q4.hpp); the caller rotates the output back
+        constexpr int bytes_per_head = (HD / QK4_0) * sizeof(block_q4_0);
+        const int b = d / QK4_0;
+        const int rem = d % QK4_0;
+        const block_q4_0* blk = reinterpret_cast<const block_q4_0*>(p.v_q4 + row * bytes_per_head) + b;
+        const float dd = __half2float(__ushort_as_half(blk->d));
+        const int j = rem < 16 ? rem : (rem - 16);
+        const uint8_t byte = blk->qs[j];
+        const int nibble = (rem < 16) ? ((byte & 0x0F) - 8) : ((byte >> 4) - 8);
+        return (float) nibble * dd;
+    }
+}
+
 // The chunk kernel's body; `p` is the query's KV pools (the call's one set, or blockIdx.z's slot's set).
 // (the body is a device function so the batch window's rows kernel below can run it over each query's own pools without
 // the default kernel's signature, or the function-pointer types the pre-sm_75 / HIP selections build, changing)
-template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12>
+// PF (STRATA_ATTN_PAGE_PREFETCH): the same body with the K row and the V element of the next cells loaded ahead into registers (below);
+// PF = false instantiates exactly the code that was here before the parameter existed.
+template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12, bool PF = false>
 __device__ __forceinline__ void attn_chunk_body(const float* STRATA_PDL_RESTRICT_SM90 q, QsaAttnPools p,
                                                 const int32_t* STRATA_PDL_RESTRICT_SM90 ids, const int32_t* STRATA_PDL_RESTRICT_SM90 step,
                                                 int n_kv_heads, int page_size, float scale,
@@ -218,6 +241,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* STRATA_PDL_RESTRICT
     // float4 halves of lanes whose bit 2 is set, retaining 16-byte alignment and the 12 KB tile.
     // The scoring reads undo this permutation; FP operands and operation order are unchanged.
     static_assert(!QUERY_SWIZZLE || !LANE_CELL, "query swizzle is for warp scoring only");
+    static_assert(!PF || (!LANE_CELL && !QUERY_SWIZZLE && !REDUCE12), "the prefetch variant is the plain warp-scoring kernel");
     for (int i = t; i < G * HD; i += THREADS) {
         const int d = i % HD;
         const int sd = QUERY_SWIZZLE ? (d ^ ((d >> 3) & 4)) : d;
@@ -267,6 +291,49 @@ __device__ __forceinline__ void attn_chunk_body(const float* STRATA_PDL_RESTRICT
 #pragma unroll
                     for (int l = 0; l < o; ++l) a[j][l] = a[j][l] + a[j][l + o];
                 sp[h0 + j][c] = a[j][0] * scale;
+            }
+        }
+    } else if constexpr (PF) {
+        // STRATA_ATTN_PAGE_PREFETCH: scores with the K rows of the next PD cells already in registers.  The cell order of a warp
+        // (warp, warp + 8, ...), the K bytes of each cell, the lane's 8 dimensions, the dot-product expression, the warp_sum
+        // butterfly and the stores are the plain loop's below; only WHEN the 8 values of a cell are loaded changes: cell i + PD - 1
+        // is loaded before cell i is scored, so each cell's global load has PD - 1 cells of score arithmetic to hide behind (the
+        // plain loop loads a cell right before it uses it).  Static slot indices (the loop is unrolled by PD): no register moves.
+        constexpr int PD = 4;
+        constexpr int NCW = CHUNK / WARPS;   // cells per warp
+        static_assert(NCW % PD == 0, "the unrolled ring needs whole trips");
+        // The look-ahead loads are issued for every cell, unconditionally: a cell that is masked (page -1) or past the chunk reads pool row
+        // 0 instead (never scored: the score loop below applies the plain kernel's own masking), so there is no branch between the
+        // loads and the arithmetic they overlap with - a conditional load splits the block, and the compiler then waits for it
+        // (s_waitcnt vmcnt(0)) before the join instead of carrying PD - 1 loads in flight.
+        const auto prow = [&](int cc) -> long long {
+            const long long r = srow[min(cc, CHUNK - 1)];
+            return (cc < n_here && r >= 0) ? r : 0;
+        };
+        float kb[PD][8];
+#pragma unroll
+        for (int j = 0; j < PD - 1; ++j) load8<KV_MODE>(p, false, prow(warp + WARPS * j), lane * 8, kb[j]);
+#pragma unroll 1
+        for (int i0 = 0; i0 < NCW; i0 += PD) {
+#pragma unroll
+            for (int j = 0; j < PD; ++j) {
+                const int i = i0 + j;
+                const int c = warp + WARPS * i;
+                const int cn = warp + WARPS * (i + PD - 1);   // the cell loaded ahead, into the slot that was scored last
+                load8<KV_MODE>(p, false, prow(cn), lane * 8, kb[(j + PD - 1) % PD]);
+                if (c >= n_here || srow[c] < 0) {
+                    if (lane < G) sp[lane][c] = -FLT_MAX;
+                    continue;
+                }
+#pragma unroll
+                for (int h = 0; h < G; ++h) {
+                    const float4 qa = *reinterpret_cast<const float4*>(&sq[h][lane * 8]);
+                    const float4 qb = *reinterpret_cast<const float4*>(&sq[h][lane * 8 + 4]);
+                    float s = kb[j][0] * qa.x + kb[j][1] * qa.y + kb[j][2] * qa.z + kb[j][3] * qa.w +
+                              kb[j][4] * qb.x + kb[j][5] * qb.y + kb[j][6] * qb.z + kb[j][7] * qb.w;
+                    s = warp_sum(s);
+                    if (lane == 0) sp[h][c] = s * scale;
+                }
             }
         }
     } else
@@ -326,6 +393,32 @@ __device__ __forceinline__ void attn_chunk_body(const float* STRATA_PDL_RESTRICT
     float acc[G];
 #pragma unroll
     for (int h = 0; h < G; ++h) acc[h] = 0.0f;
+    if constexpr (PF) {
+        // STRATA_ATTN_PAGE_PREFETCH: the V element of the next VD cells loaded ahead into registers (load_v1 is the expression of
+        // the plain loop below, per KV format); the cells are folded in the same ascending order, masked cells skipped, with the same fmaf.
+        constexpr int VD = 4;
+        // unconditional loads, as in the score phase: a masked or absent cell loads row 0 and is never folded
+        const auto vrow = [&](int cc) -> long long {
+            const long long r = srow[min(cc, CHUNK - 1)];
+            return (cc < n_here && r >= 0) ? r : 0;
+        };
+        float vb[VD];
+#pragma unroll
+        for (int j = 0; j < VD - 1; ++j) vb[j] = load_v1<KV_MODE>(p, vrow(j), t);
+#pragma unroll 1
+        for (int c0 = 0; c0 < n_here; c0 += VD) {
+#pragma unroll
+            for (int j = 0; j < VD; ++j) {
+                const int c = c0 + j;
+                const int cn = c + VD - 1;
+                vb[(j + VD - 1) % VD] = load_v1<KV_MODE>(p, vrow(cn), t);
+                if (c >= n_here) break;
+                if (srow[c] < 0) continue;   // masked above, weight 0
+#pragma unroll
+                for (int h = 0; h < G; ++h) acc[h] = fmaf(sp[h][c], vb[j], acc[h]);
+            }
+        }
+    } else
     for (int c = 0; c < n_here; ++c) {
         if (srow[c] < 0) continue;   // masked above, weight 0
         float v;
@@ -352,16 +445,16 @@ __device__ __forceinline__ void attn_chunk_body(const float* STRATA_PDL_RESTRICT
     for (int h = 0; h < G; ++h) part_acc[((size_t) slot * G + h) * HD + t] = acc[h];
 }
 
-template <int KV_MODE, bool LANE_CELL = false, bool QUERY_SWIZZLE = false, bool REDUCE12 = false>
+template <int KV_MODE, bool LANE_CELL = false, bool QUERY_SWIZZLE = false, bool REDUCE12 = false, bool PF = false>
 __global__ void __launch_bounds__(THREADS) attn_chunk_kernel(const float* q, QsaAttnPools p,
                                                              const int32_t* ids,
                                                              const int32_t* step, int n_kv_heads,
                                                              int page_size, float scale, float* part_acc,
                                                              float* part_m, float* part_l,
                                                              int n_chunks, int cap = 0, long long scratch_stride = 0) {
-    attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12>(q, p, ids, step, n_kv_heads, page_size, scale,
-                                                                 part_acc, part_m, part_l, n_chunks, cap,
-                                                                 scratch_stride);
+    attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12, PF>(q, p, ids, step, n_kv_heads, page_size, scale,
+                                                                     part_acc, part_m, part_l, n_chunks, cap,
+                                                                     scratch_stride);
 }
 
 constexpr int kLegacyAttnSlots = 8;
@@ -634,27 +727,6 @@ template <bool DPP> __device__ __forceinline__ float reduce12(const float (&part
 }
 __device__ __forceinline__ int head_of_lane(int lane) {
     return ((lane >> 4) & 1) * 8 + ((lane >> 3) & 1) * 4 + ((lane >> 2) & 1) * 2 + ((lane >> 1) & 1);
-}
-
-// One V element of pool row `row`, dimension `d` (the value loop's own thread index), per KV format.
-template <int KV_MODE>
-__device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, int d) {
-    if constexpr (KV_MODE == 0) {
-        return __half2float(__ushort_as_half(p.v_pool[row * HD + d]));
-    } else if constexpr (KV_MODE == 1) {
-        const float sc = __half2float(__ushort_as_half(p.v_scale[row * (HD / KV_Q8_GROUP) + d / KV_Q8_GROUP]));
-        return Q8_CODE(p, p.v_q[row * HD + d]) * sc;
-    } else {   // modes 2 and 3: V is rotated Q4_0 (kv_q4.hpp); the caller rotates the output back
-        constexpr int bytes_per_head = (HD / QK4_0) * sizeof(block_q4_0);
-        const int b = d / QK4_0;
-        const int rem = d % QK4_0;
-        const block_q4_0* blk = reinterpret_cast<const block_q4_0*>(p.v_q4 + row * bytes_per_head) + b;
-        const float dd = __half2float(__ushort_as_half(blk->d));
-        const int j = rem < 16 ? rem : (rem - 16);
-        const uint8_t byte = blk->qs[j];
-        const int nibble = (rem < 16) ? ((byte & 0x0F) - 8) : ((byte >> 4) - 8);
-        return (float) nibble * dd;
-    }
 }
 
 template <int KV_MODE, int NC_ = 2, bool DPP_ = false>
@@ -1114,6 +1186,33 @@ int attn_merge_v2() {
     return env >= 0 ? env : (daily_attn() ? 1 : 0);
 }
 
+// STRATA_ATTN_PAGE_PREFETCH=1 (default off, read once): the chunk pass runs attn_chunk_kernel<M, false, false, false, true> - the
+// plain kernel with the K row and the V element of the cells ahead loaded into registers early (attn_chunk_body, PF).  It replaces
+// only the plain kernel: STRATA_ATTN_LANECELL, the Turing / gfx103x pre75 kernel, STRATA_ATTN_V3 and the gfx906 swizzle keep
+// their own kernels and the switch is inert for them (the arithmetic is the plain kernel's, bit for bit, so there is nothing
+// to choose between).
+bool page_prefetch_attn() {
+    static const bool on = [] { const char* v = std::getenv("STRATA_ATTN_PAGE_PREFETCH"); return v && v[0] == '1' && v[1] == '\0'; }();
+    return on;
+}
+bool pre75_for_pf() {
+#if defined(STRATA_ATTN_PRE75_BUILT)
+    return pre75_attn();
+#else
+    return false;
+#endif
+}
+void launch_chunks_pf(int kv_mode, dim3 grid, cudaStream_t st, const float* q, const QsaAttnPools& pools, const int32_t* ids,
+                      const int32_t* steps, int n_kv_heads, int page_size, float scale, float* part_acc, float* part_m,
+                      float* part_l, int n_chunks, int cap, long long stride) {
+#define STRATA_ATTN_PF_LAUNCH(M) launch_pdl(attn_chunk_kernel<M, false, false, false, true>, grid, dim3(THREADS), 0, st, q, pools, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l, n_chunks, cap, stride)
+    if (kv_mode == 3) STRATA_ATTN_PF_LAUNCH(3);
+    else if (kv_mode == 2) STRATA_ATTN_PF_LAUNCH(2);
+    else if (kv_mode == 1) STRATA_ATTN_PF_LAUNCH(1);
+    else STRATA_ATTN_PF_LAUNCH(0);
+#undef STRATA_ATTN_PF_LAUNCH
+}
+
 // the merge of `n_q` queries' partials: v2 = 0 attn_merge_kernel, 1 attn_merge_v2_kernel (bitwise the same output)
 void launch_merge(int v2, const float* part_acc, const float* part_m, const float* part_l, int n_chunks,
                   const int32_t* steps, float* attn, long long stride, unsigned n_head, unsigned n_q, cudaStream_t st) {
@@ -1142,7 +1241,11 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv, (unsigned) n_q);
 #if defined(STRATA_ATTN_PRE75_BUILT)
     const bool pre = kernel < 0 ? pre75_attn() : kernel == 1;
+#else
+    const bool pre = false;
 #endif
+    // STRATA_ATTN_PAGE_PREFETCH (kernel 2 = the parity harness asking for it by name)
+    const bool pf = kernel == 2 || (kernel < 0 && page_prefetch_attn() && !pre);
     // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
     const bool lane_cell = kernel < 0 && lane_cell_attn();
 #if defined(STRATA_HIP_GFX906)
@@ -1206,6 +1309,10 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
         }
     } else
 #endif
+    if (pf)
+        launch_chunks_pf(kv_mode, grid, st, q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m,
+                         part_l, n_chunks, (int) cap, stride);
+    else
     if (kv_mode == 3)
         launch_pdl(STRATA_ATTN_CHUNK_SEL(3, pre), grid, dim3(THREADS), 0, st, q, pools, ids, steps, (int) s.n_head_kv,
                    (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
@@ -1474,6 +1581,10 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
                    (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0);
     else
 #endif
+    if (page_prefetch_attn() && !pre75_for_pf())
+        launch_chunks_pf(kv_mode, grid, st, q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m,
+                         part_l, n_chunks, 0, 0);
+    else
     if (kv_mode == 3)
         launch_pdl(STRATA_ATTN_CHUNK(3), grid, dim3(THREADS), 0, st, q, pools, ids, step, (int) s.n_head_kv,
                    (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0);
@@ -1501,7 +1612,7 @@ void qsa_decode_attn_chunks_only(const float* q, const QsaAttnPools& pools, cons
                                  int64_t cap, const QsaShapes& s, float* scratch, int64_t n_q, int daily_chunk,
                                  void* stream) {
     if (n_q <= 0 || n_q > 65535 || s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch ||
-        !q || !ids || !steps || !pools.page_table || (daily_chunk != 0 && daily_chunk != 1)) {
+        !q || !ids || !steps || !pools.page_table || (daily_chunk != 0 && daily_chunk != 1 && daily_chunk != 2)) {
         std::fprintf(stderr, "qsa_decode_attn_chunks_only: unsupported geometry or missing buffers\n");
         std::exit(1);
     }

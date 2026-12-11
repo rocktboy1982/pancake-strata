@@ -7,7 +7,11 @@
 // and attn_merge_kernel (qsa_decode_attn_merge_only, v2 0).  Against it, memcmp of: attn_merge_v2_kernel on the same
 // partials; the production entry points (qsa_decode_attn_batch, and _step at n_q 1) as the environment sets them; the
 // Daily's chunk kernel (daily_chunk 1, NaN-filled scratch again) merged by both mergers.  Kernels are chosen by the
-// arguments, never by the environment, except for the production entries.  Covers:
+// arguments, never by the environment, except for the production entries.
+// STRATA_ATTN_PAGE_PREFETCH's chunk kernel (daily_chunk 2) is compared as well, partial for partial (memcmp of the whole scratch,
+// NaN fill included) and through both mergers; the production entry points follow the environment, so the ctest
+// qsa_merge_daily_parity_page_prefetch runs the sweep with STRATA_ATTN_PAGE_PREFETCH=1 and they take the prefetch kernel.
+// Covers:
 //   - the four KV formats the chunk kernel reads: fp16, int8, q4_0 (rotated or not, the merge cannot tell), k8v4;
 //   - page tables with unresident (-1) pages: scattered single pages, and one run of 64 pages (256 consecutive cells)
 //     that the window-shaped selections land on, so whole chunks inside the width are masked (m = -FLT_MAX, l = 0,
@@ -281,7 +285,40 @@ struct Harness {
                 daily_same = false;
             }
         }
-        return same && nan == 0 && entry_same && daily_same;
+        // STRATA_ATTN_PAGE_PREFETCH's chunk kernel (attn_chunk_kernel<M, false, false, false, true>, daily_chunk 2) on the same inputs,
+        // into NaN-filled scratch, merged by both mergers: the partials are compared through the merge (every partial that reaches the
+        // output) AND directly (m, l and acc of every chunk the grid wrote), against the plain kernel's.
+        bool pf_same = true;
+        {
+            std::vector<float> ref(scratch_bytes / 4), got(scratch_bytes / 4);
+            ck(cudaMemset(scratch, 0xFF, scratch_bytes), "scratch NaN refill (plain)");
+            k::qsa_decode_attn_chunks_only(q, pools.view(c.fmt, table), ids, steps, c.cap, s, scratch, c.n_q, 0, nullptr);
+            ck(cudaDeviceSynchronize(), "plain chunk sync");
+            ck(cudaMemcpy(ref.data(), scratch, scratch_bytes, cudaMemcpyDeviceToHost), "plain partials");
+            ck(cudaMemset(scratch, 0xFF, scratch_bytes), "scratch NaN refill (prefetch)");
+            k::qsa_decode_attn_chunks_only(q, pools.view(c.fmt, table), ids, steps, c.cap, s, scratch, c.n_q, 2, nullptr);
+            ck(cudaDeviceSynchronize(), "prefetch chunk sync");
+            ck(cudaMemcpy(got.data(), scratch, scratch_bytes, cudaMemcpyDeviceToHost), "prefetch partials");
+            if (std::memcmp(ref.data(), got.data(), scratch_bytes) != 0) {
+                size_t first = 0;
+                while (first < ref.size() && std::memcmp(&ref[first], &got[first], 4) == 0) ++first;
+                std::printf("FAIL STRATA_ATTN_PAGE_PREFETCH chunk kernel: partials differ from the plain kernel's (first word %zu of %zu: %.9g vs %.9g)\n",
+                            first, ref.size(), ref[first], got[first]);
+                pf_same = false;
+            }
+            for (int v2 = 0; v2 < 2; ++v2) {
+                ck(cudaMemset(attn_new, 0x7F, n * 4), "attn_new refill (prefetch)");
+                k::qsa_decode_attn_merge_only(steps, c.cap, s, scratch, attn_new, c.n_q, v2, nullptr);
+                ck(cudaDeviceSynchronize(), "prefetch merge sync");
+                ck(cudaMemcpy(b.data(), attn_new, n * 4, cudaMemcpyDeviceToHost), "prefetch output");
+                if (std::memcmp(a.data(), b.data(), n * 4) != 0) {
+                    std::printf("FAIL STRATA_ATTN_PAGE_PREFETCH chunk kernel + %s differs from upstream reference\n",
+                                v2 ? "attn_merge_v2_kernel" : "attn_merge_kernel");
+                    pf_same = false;
+                }
+            }
+        }
+        return same && nan == 0 && entry_same && daily_same && pf_same;
     }
 };
 

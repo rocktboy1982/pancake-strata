@@ -2208,6 +2208,34 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_ATTN_PAGE_PREFETCH",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "line": 1195,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "status": "opt-in",
+   "owner": "kernels/cuda",
+   "note": "1: the decode attention chunk pass (attn_chunk_kernel, the plain kernel qsa_decode_attn_batch / _step run when none of STRATA_ATTN_LANECELL, the pre75 kernel, STRATA_ATTN_V3 or the gfx906 swizzle is selected) loads the K row and the V element of the next cells into registers ahead of the cell it is scoring / folding (4 cells ahead; the unconditional loads read pool row 0 for a masked or absent cell, never used); same keys, bytes, cell order, dot-product expression and fmaf order, E0 (bitwise: the harness qsa_merge_daily_parity compares its partials with the plain kernel's byte for byte, ctest qsa_merge_daily_parity_page_prefetch); VGPRs 34-37 -> 58-65, no spill, occupancy 16 unchanged; LEADS.md Part U U8, the idea of the third-party page-run register prefetch (+6.5% decode at 3,252 tokens on a 27B whose attention is 85% staging; ours is 3% of the window, ceiling 0.3%, kill below +0.5% at longdec10k); read once, off unless set to 1; compile-checked only, never run on a GPU [engine/src/kernels/cuda/qsa_decode_attn.cu]",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_ATTN_PERCELL",
    "backends": [
     "sycl"
