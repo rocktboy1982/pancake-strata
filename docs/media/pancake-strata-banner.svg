@@ -1,124 +1,93 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-labelledby="t d">
-  <title id="t">Pancake Strata</title>
-  <desc id="d">A stack of pancakes next to a number-crunching adding machine whose display shows 1356.4 tokens per second, the Qwen3.6 64K prefill speed of the max tier against 642.8 for stock Strata.</desc>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#171d2b"/>
-      <stop offset="1" stop-color="#0d1118"/>
-    </linearGradient>
-    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f6c15a"/>
-      <stop offset="1" stop-color="#e59a2e"/>
-    </linearGradient>
-    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d98a22"/>
-      <stop offset="1" stop-color="#b8691a"/>
-    </linearGradient>
-    <linearGradient id="syrup" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8a3f10"/>
-      <stop offset="1" stop-color="#5e2a0a"/>
-    </linearGradient>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#394258"/>
-      <stop offset="1" stop-color="#252c3d"/>
-    </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
-    </pattern>
-    <g id="cake">
-      <path d="M-150 0V30A150 36 0 0 0 150 30V0Z" fill="url(#side)"/>
-      <path d="M-150 14A150 36 0 0 0 150 14" fill="none" stroke="#8f4f12" stroke-opacity="0.55" stroke-width="2"/>
-      <ellipse cx="0" cy="0" rx="150" ry="36" fill="url(#top)"/>
-      <ellipse cx="0" cy="-2" rx="118" ry="26" fill="none" stroke="#ffe3a0" stroke-opacity="0.35" stroke-width="3"/>
-    </g>
-  </defs>
-
-  <rect width="1280" height="400" rx="24" fill="url(#bg)"/>
-  <rect width="1280" height="400" rx="24" fill="url(#grid)"/>
-
-  <!-- steam made of digits -->
-  <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="20" fill="#9fb4ff" text-anchor="middle">
-    <text x="190" y="150" opacity="0.50">0 1</text>
-    <text x="236" y="118" opacity="0.38">1 0 1</text>
-    <text x="206" y="84" opacity="0.28">6 4</text>
-    <text x="262" y="58" opacity="0.20">1 3 5</text>
-    <text x="170" y="52" opacity="0.16">tok/s</text>
-  </g>
-
-  <!-- pancake stack (strata): bottom to top -->
-  <ellipse cx="230" cy="356" rx="170" ry="22" fill="#000" opacity="0.35"/>
-  <use href="#cake" x="230" y="306"/>
-  <use href="#cake" x="230" y="282"/>
-  <use href="#cake" x="230" y="258"/>
-  <use href="#cake" x="230" y="234"/>
-  <use href="#cake" x="230" y="210"/>
-  <!-- syrup on the top face -->
-  <path d="M100 206C100 176 150 168 232 168C312 168 362 176 360 208C360 222 346 224 340 214C336 240 326 240 322 214C310 216 300 218 292 208C288 250 276 250 272 206C246 214 220 214 190 208C184 232 172 232 168 210C150 214 128 222 118 214C110 226 100 222 100 206Z" fill="url(#syrup)"/>
-  <ellipse cx="205" cy="190" rx="40" ry="8" fill="#ffffff" opacity="0.10"/>
-  <!-- butter pat -->
-  <g transform="translate(232 186)">
-    <path d="M-34 -2L-24 -22H24L34 -2V14L24 22H-24L-34 14Z" fill="#ffe28a"/>
-    <path d="M-34 -2L-24 -22H24L34 -2L24 6H-24Z" fill="#fff3b8"/>
-  </g>
-
-  <!-- title block -->
-  <g font-family="'Segoe UI', Helvetica, Arial, sans-serif">
-    <text x="440" y="108" font-size="54" font-weight="800" fill="#f2f4fa" letter-spacing="-1">Pancake Strata</text>
-    <text x="442" y="146" font-size="18" fill="#b9c2d6">Large mixture-of-experts models on one consumer GPU.</text>
-    <text x="442" y="172" font-size="15" fill="#8f9bb3">A faster fork of Strata, optimised for AMD RDNA 3.</text>
-  </g>
-  <g font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600">
-    <rect x="442" y="204" width="274" height="32" rx="16" fill="#12362b" stroke="#35c79f" stroke-opacity="0.7"/>
-    <text x="460" y="225" fill="#6fe6bf">+22% decode  ·  Qwen4  ·  exact</text>
-    <rect x="442" y="246" width="338" height="32" rx="16" fill="#3a2a12" stroke="#e3a847" stroke-opacity="0.7"/>
-    <text x="460" y="267" fill="#f0c36f">+111% prefill at 64K  ·  Qwen3.6  ·  max tier</text>
-    <rect x="442" y="288" width="300" height="32" rx="16" fill="#1b2340" stroke="#7f9cf5" stroke-opacity="0.7"/>
-    <text x="460" y="309" fill="#a9bcff">3 install tiers: exact · balanced · max</text>
-  </g>
-
-  <!-- number cruncher: adding machine -->
-  <g transform="translate(44 0)">
-    <!-- paper tape -->
-    <path d="M944 24H1148V92H944Z" fill="#f4f1ea"/>
-    <path d="M944 92l8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6V92Z" fill="#f4f1ea"/>
-    <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" fill="#3b4150">
-      <text x="956" y="44">stock      642.8</text>
-      <text x="956" y="62">max       1356.4</text>
-      <text x="956" y="80" font-weight="700" fill="#0f7a54">+111.0 %</text>
-    </g>
-    <!-- body -->
-    <rect x="920" y="92" width="272" height="276" rx="22" fill="url(#body)" stroke="#4a5570" stroke-width="2"/>
-    <rect x="932" y="100" width="248" height="10" rx="5" fill="#ffffff" opacity="0.07"/>
-    <!-- display -->
-    <rect x="940" y="118" width="232" height="72" rx="10" fill="#07140f" stroke="#1f3d30" stroke-width="2"/>
-    <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">
-      <text x="952" y="137" font-size="11" fill="#4fb98a">PREFILL 64K  tok/s</text>
-      <text x="1162" y="178" font-size="40" font-weight="700" fill="#7dffb4" text-anchor="end">1356.4</text>
-    </g>
-    <!-- keys -->
-    <g fill="#434f69">
-      <rect x="940" y="206" width="52" height="32" rx="7"/><rect x="998" y="206" width="52" height="32" rx="7"/><rect x="1056" y="206" width="52" height="32" rx="7"/>
-      <rect x="940" y="244" width="52" height="32" rx="7"/><rect x="998" y="244" width="52" height="32" rx="7"/><rect x="1056" y="244" width="52" height="32" rx="7"/>
-      <rect x="940" y="282" width="52" height="32" rx="7"/><rect x="998" y="282" width="52" height="32" rx="7"/><rect x="1056" y="282" width="52" height="32" rx="7"/>
-      <rect x="940" y="320" width="52" height="32" rx="7"/><rect x="998" y="320" width="52" height="32" rx="7"/><rect x="1056" y="320" width="52" height="32" rx="7"/>
-    </g>
-    <g fill="#e3a847">
-      <rect x="1114" y="206" width="58" height="32" rx="7"/><rect x="1114" y="244" width="58" height="32" rx="7"/>
-      <rect x="1114" y="282" width="58" height="32" rx="7"/>
-    </g>
-    <rect x="1114" y="320" width="58" height="32" rx="7" fill="#35c79f"/>
-    <g font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8ecf6" text-anchor="middle">
-      <text x="966" y="228">7</text><text x="1024" y="228">8</text><text x="1082" y="228">9</text>
-      <text x="966" y="266">4</text><text x="1024" y="266">5</text><text x="1082" y="266">6</text>
-      <text x="966" y="304">1</text><text x="1024" y="304">2</text><text x="1082" y="304">3</text>
-      <text x="966" y="342">0</text><text x="1024" y="342">.</text><text x="1082" y="342">%</text>
-    </g>
-    <g font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="800" fill="#241a05" text-anchor="middle">
-      <text x="1143" y="229">×</text><text x="1143" y="267">−</text><text x="1143" y="305">+</text>
-    </g>
-    <text x="1143" y="343" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="800" fill="#052a1f" text-anchor="middle">=</text>
-  </g>
-
-  <!-- footnote -->
-  <text x="442" y="372" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#6f7b94">Measured on an RX 7900 XT against upstream Strata v0.2.27. Max tier is a lossy opt-in.</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 610" width="1280" height="610" role="img" aria-labelledby="t d">
+<title id="t">pancake-strata against upstream Strata</title>
+<desc id="d">Measured on an RX 7900 XT with Qwen4 q4_lite. With the recipe and opt-in switches decode is +61.4 % (short) and +105.2 % (edit) and prompt rate +142.7 % at 3K to +135.9 % at 64K against upstream Strata main; with only the exact switches decode is +24.1 % and +52.4 % and prompt rate +37.8 % to +98.2 %. Quality gates pass.</desc>
+<defs><linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c76a"/><stop offset="1" stop-color="#d9902f"/></linearGradient>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c47a22"/><stop offset="1" stop-color="#8f5314"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171d2b"/><stop offset="1" stop-color="#0d1118"/></linearGradient>
+<g id="cake"><path d="M-62 0V9A62 15 0 0 0 62 9V0Z" fill="url(#side)"/><ellipse cx="0" cy="0" rx="62" ry="15" fill="url(#top)"/><ellipse cx="0" cy="-1" rx="48" ry="10" fill="none" stroke="#ffe3a0" stroke-opacity="0.35" stroke-width="2"/></g></defs>
+<rect width="1280" height="610" rx="24" fill="url(#bg)"/>
+<g transform="translate(0 0.0)">
+<ellipse cx="100" cy="104" rx="76" ry="10" fill="#000" opacity="0.35"/>
+<use href="#cake" x="100" y="92"/>
+<use href="#cake" x="100" y="79"/>
+<use href="#cake" x="100" y="66"/>
+<use href="#cake" x="100" y="53"/>
+<use href="#cake" x="100" y="40"/>
+<path d="M46 30C46 20 70 17 100 17C130 17 154 20 154 30C154 36 148 36 145 31C143 41 138 41 136 31C130 33 124 33 120 30C118 44 112 44 110 30C96 33 82 33 70 31C68 40 62 40 60 32C54 34 50 36 46 30Z" fill="#7a3b12" opacity="0.9" transform="translate(0 16)"/>
+<path d="M86 30l6-9h16l6 9v8l-6 5H92l-6-5Z" fill="#ffe28a"/><path d="M86 30l6-9h16l6 9-6 4H92Z" fill="#fff3b8"/>
+<text x="196" y="52" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="42" font-weight="800" fill="#f2f4fa" letter-spacing="-1">pancake-strata</text>
+<text x="198" y="78" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#aab4ca">A faster fork of Strata: large mixture-of-experts models on one consumer GPU.</text>
+<rect x="198" y="96" width="14" height="14" rx="3" fill="#8b97b0"/><text x="219" y="108" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#f2f4fa">upstream main (defaults)</text>
+<rect x="403" y="96" width="14" height="14" rx="3" fill="#35c79f"/><text x="424" y="108" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#f2f4fa">ours, exact switches only</text>
+<rect x="618" y="96" width="14" height="14" rx="3" fill="#f2b84b"/><text x="639" y="108" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#f2f4fa">ours, recipe + opt-in switches</text>
+<rect x="850" y="18" width="195" height="96" rx="14" fill="#1a2132" stroke="#f2b84b" stroke-opacity="0.7"/>
+<text x="947.5" y="60" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="#f2b84b" text-anchor="middle">+142.7 %</text>
+<text x="947.5" y="84" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2f4fa" text-anchor="middle">prompt rate at 3K</text>
+<text x="947.5" y="102" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#aab4ca" text-anchor="middle">recipe + opt-in switches</text>
+<rect x="1055" y="18" width="195" height="96" rx="14" fill="#1a2132" stroke="#35c79f" stroke-opacity="0.7"/>
+<text x="1152.5" y="60" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="#35c79f" text-anchor="middle">+98.2 %</text>
+<text x="1152.5" y="84" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2f4fa" text-anchor="middle">prompt rate at 64K</text>
+<text x="1152.5" y="102" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#aab4ca" text-anchor="middle">exact switches only</text>
+<rect x="30" y="135" width="480" height="320" rx="16" fill="#1a2132" stroke="#2c3650"/>
+<text x="50" y="165" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" letter-spacing="1">DECODE SPEED, tok/s (higher is better)</text>
+<rect x="87.0" y="326.3" width="40" height="48.7" rx="4" fill="#8b97b0"/>
+<text x="107.0" y="320.3" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#8b97b0" text-anchor="middle">99.1</text>
+<rect x="135.0" y="313.9" width="40" height="61.1" rx="4" fill="#35c79f"/>
+<text x="155.0" y="307.9" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#35c79f" text-anchor="middle">124.2</text>
+<rect x="183.0" y="296.4" width="40" height="78.6" rx="4" fill="#f2b84b"/>
+<text x="203.0" y="290.4" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#f2b84b" text-anchor="middle">159.9</text>
+<line x1="44" y1="375" x2="496" y2="375" stroke="#44506e"/>
+<text x="155.0" y="399" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" text-anchor="middle">short chat</text>
+<text x="155.0" y="421" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#35c79f" text-anchor="middle">exact +24.1 %  <tspan font-weight="400" fill="#aab4ca">[null 0.4]</tspan></text>
+<text x="155.0" y="443" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2b84b" text-anchor="middle">recipe +61.4 %  <tspan font-weight="400" fill="#aab4ca">[null 2.3]</tspan></text>
+<rect x="317.0" y="301.9" width="40" height="73.1" rx="4" fill="#8b97b0"/>
+<text x="337.0" y="295.9" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#8b97b0" text-anchor="middle">148.7</text>
+<rect x="365.0" y="264.5" width="40" height="110.5" rx="4" fill="#35c79f"/>
+<text x="385.0" y="258.5" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#35c79f" text-anchor="middle">224.8</text>
+<rect x="413.0" y="225.0" width="40" height="150.0" rx="4" fill="#f2b84b"/>
+<text x="433.0" y="219.0" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#f2b84b" text-anchor="middle">305.1</text>
+<line x1="44" y1="375" x2="496" y2="375" stroke="#44506e"/>
+<text x="385.0" y="399" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" text-anchor="middle">edit</text>
+<text x="385.0" y="421" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#35c79f" text-anchor="middle">exact +52.4 %  <tspan font-weight="400" fill="#aab4ca">[null 0.4]</tspan></text>
+<text x="385.0" y="443" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2b84b" text-anchor="middle">recipe +105.2 %  <tspan font-weight="400" fill="#aab4ca">[null 1.8]</tspan></text>
+<rect x="530" y="135" width="720" height="320" rx="16" fill="#1a2132" stroke="#2c3650"/>
+<text x="550" y="165" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" letter-spacing="1">PROMPT RATE, tok/s (higher is better)</text>
+<rect x="588.7" y="322.6" width="40" height="52.4" rx="4" fill="#8b97b0"/>
+<text x="608.7" y="316.6" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#8b97b0" text-anchor="middle">1,381</text>
+<rect x="636.7" y="303.5" width="40" height="71.5" rx="4" fill="#35c79f"/>
+<text x="656.7" y="297.5" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#35c79f" text-anchor="middle">1,885</text>
+<rect x="684.7" y="247.8" width="40" height="127.2" rx="4" fill="#f2b84b"/>
+<text x="704.7" y="241.8" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#f2b84b" text-anchor="middle">3,351</text>
+<line x1="544" y1="375" x2="1236" y2="375" stroke="#44506e"/>
+<text x="656.7" y="399" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" text-anchor="middle">3K prompt</text>
+<text x="656.7" y="421" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#35c79f" text-anchor="middle">exact +37.8 %  <tspan font-weight="400" fill="#aab4ca">[null 2.2]</tspan></text>
+<text x="656.7" y="443" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2b84b" text-anchor="middle">recipe +142.7 %  <tspan font-weight="400" fill="#aab4ca">[null 1.0]</tspan></text>
+<rect x="822.0" y="316.0" width="40" height="59.0" rx="4" fill="#8b97b0"/>
+<text x="842.0" y="310.0" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#8b97b0" text-anchor="middle">1,554</text>
+<rect x="870.0" y="272.9" width="40" height="102.1" rx="4" fill="#35c79f"/>
+<text x="890.0" y="266.9" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#35c79f" text-anchor="middle">2,691</text>
+<rect x="918.0" y="233.1" width="40" height="141.9" rx="4" fill="#f2b84b"/>
+<text x="938.0" y="227.1" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#f2b84b" text-anchor="middle">3,739</text>
+<line x1="544" y1="375" x2="1236" y2="375" stroke="#44506e"/>
+<text x="890.0" y="399" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" text-anchor="middle">10K prompt</text>
+<text x="890.0" y="421" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#35c79f" text-anchor="middle">exact +73.4 %  <tspan font-weight="400" fill="#aab4ca">[null 0.2]</tspan></text>
+<text x="890.0" y="443" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2b84b" text-anchor="middle">recipe +140.7 %  <tspan font-weight="400" fill="#aab4ca">[null 0.3]</tspan></text>
+<rect x="1055.3" y="311.4" width="40" height="63.6" rx="4" fill="#8b97b0"/>
+<text x="1075.3" y="305.4" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#8b97b0" text-anchor="middle">1,676</text>
+<rect x="1103.3" y="249.0" width="40" height="126.0" rx="4" fill="#35c79f"/>
+<text x="1123.3" y="243.0" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#35c79f" text-anchor="middle">3,320</text>
+<rect x="1151.3" y="225.0" width="40" height="150.0" rx="4" fill="#f2b84b"/>
+<text x="1171.3" y="219.0" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="13" font-weight="700" fill="#f2b84b" text-anchor="middle">3,953</text>
+<line x1="544" y1="375" x2="1236" y2="375" stroke="#44506e"/>
+<text x="1123.3" y="399" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f4fa" text-anchor="middle">64K prompt</text>
+<text x="1123.3" y="421" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#35c79f" text-anchor="middle">exact +98.2 %  <tspan font-weight="400" fill="#aab4ca">[null 0.05]</tspan></text>
+<text x="1123.3" y="443" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#f2b84b" text-anchor="middle">recipe +135.9 %  <tspan font-weight="400" fill="#aab4ca">[null 0.1]</tspan></text>
+<rect x="30" y="467" width="1220" height="66" rx="16" fill="#12362b" stroke="#35c79f" stroke-opacity="0.7"/>
+<circle cx="66" cy="500" r="17" fill="#35c79f"/><path d="M57 500l7 7 13-14" fill="none" stroke="#0d1118" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="96" y="494" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="800" fill="#6fe6bf">QUALITY GATES PASS</text>
+<text x="96" y="515" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#f2f4fa">Task gate, 5 lossy switches, merged head: 67.0 % vs 67.3 % (-0.3 pts, 95 % [-2.7, +2.0], margin 5)</text>
+<text x="850" y="494" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#f2f4fa">Token forcing: -0.080 pt [-0.250, +0.101] margin 0.5</text>
+<text x="850" y="515" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#f2f4fa">No switch set: equals upstream within noise</text>
+<text x="30" y="562" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#aab4ca">RX 7900 XT, ROCm 10.2, Qwen4 q4_lite. Recipe + opt-in switches; exact-only numbers shown separately. Measured 2026-12, null noise shown.</text>
+<text x="30" y="584" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#aab4ca">The amber headline needs the recipe and five opt-in lossy switches (text is not identical); the teal exact-only bars are the safe ones.</text>
+</g></svg>

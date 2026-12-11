@@ -1,0 +1,116 @@
+{
+ "setup": "RX 7900 XT (gfx1100), ROCm 10.2, Ryzen 9 5950X, Qwen4 q4_lite (UD-IQ4_XS), n=2 starts per arm (forward + reverse order), MEASURED 2026-12-09/10",
+ "rows": [
+  {
+   "id": "short",
+   "group": "decode",
+   "label": "short chat",
+   "unit": "tok/s",
+   "before": 99.1,
+   "full_after": 159.9,
+   "full_pct": 61.4,
+   "full_null": 2.3,
+   "full_above_null": true,
+   "exact_after": 124.2,
+   "exact_pct": 24.1,
+   "exact_null": 0.4,
+   "exact_above_null": true,
+   "exact_implied_stock": 100.1,
+   "exact_stock_drift_pct": 1.0
+  },
+  {
+   "id": "edit",
+   "group": "decode",
+   "label": "edit",
+   "unit": "tok/s",
+   "before": 148.7,
+   "full_after": 305.1,
+   "full_pct": 105.2,
+   "full_null": 1.8,
+   "full_above_null": true,
+   "exact_after": 224.8,
+   "exact_pct": 52.4,
+   "exact_null": 0.4,
+   "exact_above_null": true,
+   "exact_implied_stock": 147.5,
+   "exact_stock_drift_pct": -0.8
+  },
+  {
+   "id": "p3k",
+   "group": "prompt",
+   "label": "3K prompt",
+   "unit": "tok/s",
+   "before": 1380.8,
+   "full_after": 3351.0,
+   "full_pct": 142.7,
+   "full_null": 1.0,
+   "full_above_null": true,
+   "exact_after": 1885.4,
+   "exact_pct": 37.8,
+   "exact_null": 2.2,
+   "exact_above_null": true,
+   "exact_implied_stock": 1368.2,
+   "exact_stock_drift_pct": -0.9
+  },
+  {
+   "id": "p10k",
+   "group": "prompt",
+   "label": "10K prompt",
+   "unit": "tok/s",
+   "before": 1553.8,
+   "full_after": 3739.3,
+   "full_pct": 140.7,
+   "full_null": 0.3,
+   "full_above_null": true,
+   "exact_after": 2690.6,
+   "exact_pct": 73.4,
+   "exact_null": 0.2,
+   "exact_above_null": true,
+   "exact_implied_stock": 1551.7,
+   "exact_stock_drift_pct": -0.1
+  },
+  {
+   "id": "p64k",
+   "group": "prompt",
+   "label": "64K prompt",
+   "unit": "tok/s",
+   "before": 1676.0,
+   "full_after": 3952.8,
+   "full_pct": 135.9,
+   "full_null": 0.1,
+   "full_above_null": true,
+   "exact_after": 3319.7,
+   "exact_pct": 98.2,
+   "exact_null": 0.05,
+   "exact_above_null": true,
+   "exact_implied_stock": 1674.9,
+   "exact_stock_drift_pct": -0.1
+  }
+ ],
+ "quality": {
+  "source": "PR #9016 body card (task gate of the five lossy switches on the merged head). The ledger row T-2418 holds the earlier pre-merge run (68.0 % vs 67.7 %, +0.3 pts [-1.5,+2.3], PASS); the merged-head run is not in the ledger yet.",
+  "task_gate": {
+   "ref_pct": 67.3,
+   "cand_pct": 67.0,
+   "diff_pts": -0.3,
+   "ci95": [
+    -2.7,
+    2.0
+   ],
+   "margin_pts": 5,
+   "verdict": "PASS"
+  },
+  "token_forcing": {
+   "diff_pts": -0.08,
+   "ci": [
+    -0.25,
+    0.101
+   ],
+   "margin_pts": 0.5,
+   "verdict": "PASS"
+  },
+  "default_path": "no switch set: equals upstream within noise (T-2413: short -0.24 %, edit -0.13 %, 3K +0.16 %)"
+ },
+ "footer": "RX 7900 XT, ROCm 10.2, Qwen4 q4_lite. Recipe + opt-in switches; exact-only numbers shown separately. Measured 2026-12, null noise shown.",
+ "warnings": []
+}
