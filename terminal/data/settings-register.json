@@ -9675,6 +9675,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DRAFT_GUESS_NO1",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/spec/draft_policy.cpp",
+     "line": 73,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "program",
+   "note": "Off by default (E1: same math, a different draft length). =1: the guessed cost of a window size that was never measured ignores size 1 when another size is measured, so the one-time first-launch cost of the 1-row window (13.3 or 17.7 ms per start) cannot tip the extrapolation to the 5-row lookup window. Independent of STRATA_DRAFT_PROBE_FULL. Not measured on a GPU yet (host unit test only); a box card is planned.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DRAFT_KEEP",
    "backends": [
     "cuda-hip"
@@ -9776,6 +9809,39 @@
    "status": "unsure",
    "owner": "fork AlligatorDan/Strata-7900XTX",
    "note": "Read by the code of the AlligatorDan/Strata-7900XTX fork head cc79a6f1d (absent from the fork's own register); carried by branch perf-v0229 as the fork has it. Status unsure until the box screens it (fork-vs-merged card).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_DRAFT_PROBE_FULL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/spec/draft_policy.cpp",
+     "line": 71,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": null,
+   "first_date": null,
+   "since": null,
+   "last_commit": null,
+   "last_date": null,
+   "status": "opt-in",
+   "owner": "program",
+   "note": "Off by default (E1: same math, a different draft length; the verified output of a greedy run is the same, speed and acceptance statistics change). =1: a lookup window that beats the MTP window no longer skips the probe of the full-size lookup window: with a confident lookup (q >= 0.85) the widest window is run up to 3 times per context bucket, so a guessed price of it is corrected by measurement. Fixes the trap where a narrower lookup window (3 rows) won on a guessed cost of the 5-row window and the 5-row window was never measured. Not measured on a GPU yet (host unit test only); a box card is planned.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -48838,6 +48904,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_MTP_DROP_TAIL",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 2163,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "number",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3164e1e294",
+   "first_date": "2026-12-09",
+   "since": null,
+   "last_commit": "3164e1e294",
+   "last_date": "2026-12-09",
+   "status": "opt-in",
+   "owner": "core",
+   "note": "MTP drafter (MtpDrafter::draft, the sampled/greedy chain of the 1207 head): when --spec-min-p ends the chain at step j because the step's probability is below the minimum, the sub-threshold token is not sent to the verifier. 1 = drop that tail token for j >= 1; 2 = also send no draft at all when the very first draft is below the minimum (a 0-draft round, T = 1, not exercised here). Unset or 0: off, the tail token is kept as before. The verifier still decides every token, so the output algorithm is unchanged; only the window width changes (a different T can change FP rounding of the verifier, as every spec-min-p value does). Port of upstream PR #7936 (Niko1221/Strata) as carried by AlligatorDan/Strata-7900XTX 3164e1e294; the author measured a lower tokens-per-round (2.47 to 2.27) and no gain in a 160K sampled session, so this is a lead to test, not a recommendation.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_MTP_FULL_HEAD",
    "backends": [
     "cuda-hip",
@@ -49065,6 +49164,39 @@
    "status": "opt-in",
    "owner": "program",
    "note": "[auto] documented for users (docs/MULTI_GPU.md:226)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
+   "name": "STRATA_MTP_MIN_CUM_P",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/mtp.cpp",
+     "line": 2164,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "number",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "3164e1e294",
+   "first_date": "2026-12-09",
+   "since": null,
+   "last_commit": "3164e1e294",
+   "last_date": "2026-12-09",
+   "status": "opt-in",
+   "owner": "core",
+   "note": "MTP drafter chain: stop drafting when the product of the step probabilities falls below this value (a float, e.g. 0.3). With STRATA_MTP_DROP_TAIL >= 1 the token that crossed the floor is dropped, otherwise it is kept (as --spec-min-p does today). Unset or 0: off, the chain rule is unchanged. Port of upstream PR #7936 as carried by AlligatorDan/Strata-7900XTX 3164e1e294; not measured here.",
    "retire_after": "",
    "retired_in": ""
   },
@@ -83223,6 +83355,18 @@
    "note": "1 lists Qwen4-35B-A3B in the model list without a source or a file (the tests and the owner use it); the release itself is the one word released in data/qwen4-sources.json",
    "where": {
     "terminal/strata_control/qwen4_family.py": "SHOW_ENV = \"STRATA_QWEN4_SHOW\""
+   }
+  },
+  {
+   "name": "STRATA_LOOKUP_DT_DEFAULT",
+   "kind": "env",
+   "family": "qwen4-35b-a3b",
+   "status": "opt-in",
+   "default": "",
+   "note": "0 (also off, false, no) turns off the Control's default for a Qwen4 UD-IQ4_XS start on a Radeon gfx1100 with the draft layer on: --lookup-max-t 16 --lookup-sizes 10,12,16 in the arguments and STRATA_MTP_DROP_TAIL=1 STRATA_MTP_MIN_CUM_P=0.3 in the environment (measured on an RX 7900 XT with the launcher's own settings: edit decode +17 to +28 % in two runs (4 and 6 starts per setting, large spread), short about -1 %, prompt speed unchanged; the flags or any of the three names set by the person also stop it)",
+   "where": {
+    "terminal/strata_control/qwen4_family.py": "LOOKUP_DT_OFF_ENV = \"STRATA_LOOKUP_DT_DEFAULT\"",
+    "terminal/serve/qwen4_kind.py": "lookup_dt_plan"
    }
   },
   {
