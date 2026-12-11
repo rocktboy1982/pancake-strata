@@ -18,8 +18,10 @@ void hc_read_fused(const float* h, const float* norm_w, const int8_t* q_down, co
                    float eps, int N, float* hn, float* rot, float* t, float* raw, float* x, cudaStream_t s);
 
 // one token, the same read over the FILE form of the three S8_K matrices (262-byte superblocks): cards without packed copies (STRATA_Q4_D_S8F=1); w_inj may be null (the final mixer)
+// inj_y / inj_raw (both non-null; STRATA_DECODE_FUSE_INJECT_NORM): the first launch also does hc_inject(h, inj_y, inj_raw) on h, which must then be the caller's mutable residual state (the
+// parameter stays const for the old callers); null (default) = the old launch sequence, unchanged.
 void hc_read_fused_f(const float* h, const float* norm_w, const uint8_t* w_down, const uint8_t* w_up, const uint8_t* w_inj, int hc, int D, int rank, float eps, float* hn, float* rot, float* t, float* raw,
-                     float* x, cudaStream_t s);
+                     float* x, cudaStream_t s, const float* inj_y = nullptr, const float* inj_raw = nullptr);
 
 // N = 1..16 tokens over the FILE form of the three S8_K matrices (262-byte superblocks), no packed qp required (Blackwell 5090/5080/5070 Ti verify windows & batched decode)
 void hc_read_fused_fn(const float* h, const float* norm_w, const uint8_t* w_down, const uint8_t* w_up, const uint8_t* w_inj, int hc, int D, int rank, float eps, int N, float* hn, float* rot, float* t,
@@ -41,8 +43,13 @@ void hc_prefill_up_mix_tc_f16(const void* trot_f16, const int8_t* q_up, const fl
                               const float* h, const float* norm_w, const float* rstd, int hc, int D, int N, float* x_out, cudaStream_t s);
 
 // STRATA_RDNA23: N = 1..16 tokens over the FILE form of the three S8_K matrices (4 positions/block up-mix, multi-token weight reuse, 0 extra VRAM)
+// inj_y / inj_raw as for hc_read_fused_f
 void hc_read_fused_f_rdna23(const float* h, const float* norm_w, const uint8_t* w_down, const uint8_t* w_up, const uint8_t* w_inj, int hc, int D, int rank, float eps, int N, float* hn, float* rot,
-                            float* t, float* raw, float* x, cudaStream_t s);
+                            float* t, float* raw, float* x, cudaStream_t s, const float* inj_y = nullptr, const float* inj_raw = nullptr);
+
+// STRATA_DECODE_FUSE_INJECT_NORM test entry points: k_hc_norm_rot alone / k_hc_inject_norm_rot (hc_inject + k_hc_norm_rot in one launch, h updated in place)
+void hc_norm_rot_ref(const float* h, const float* norm_w, int hc, int D, float eps, int N, float* hn, float* rot, cudaStream_t s);
+void hc_inject_norm_rot(float* h, const float* y, const float* raw_in, const float* norm_w, int hc, int D, float eps, int N, float* hn, float* rot, cudaStream_t s);
 
 // STRATA_HALO_Q4 (Strix Halo runs without the packed copies): the read of N = 1..64 tokens over the FILE form.  Per (row, token) the arithmetic of hc_read_fused over the packed copy
 // (k_s8_split2 / k_s8_split2_nt and k_hc_up_mix_m: the same lane sequence, butterfly and fixed combine orders), so the results are bit-identical to it; w_inj may be null.

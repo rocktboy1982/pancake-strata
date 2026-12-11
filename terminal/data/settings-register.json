@@ -6413,6 +6413,39 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DECODE_FUSE_INJECT_NORM",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/q4lite/q4_decode_fuse.hpp",
+     "line": 16,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "",
+   "first_date": "2026-12-11",
+   "since": null,
+   "last_commit": "",
+   "last_date": "2026-12-11",
+   "status": "opt-in",
+   "owner": "q4lite",
+   "note": "strata-q4-lite decode (one token, the decode graph body): the inject of the token mixer's output into the residual state (hc_inject) is done by the first launch of the MLP hyper-connection read (k_hc_inject_norm_rot = hc_inject + k_hc_norm_rot in one kernel), 1 launch less per layer, 40 per token. Exact (E0, bitwise equal to the two kernels in sequence; ctest q4_hc_inject_parity on a GPU). Only the single-token file-form reads (STRATA_RDNA23 and the N == 1 one) carry it, any other read keeps the separate inject; not with STRATA_HALO_Q4, batched/segment/capture/profile/Loop runs. Unset or 0: off, the old launch sequence. Estimate only (40 launches x about 3 us, T-809): not measured.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DECODE_TIMING",
    "backends": [
     "cuda-hip",

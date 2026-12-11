@@ -13,6 +13,7 @@
 #include "q4_mixers.hpp"
 #include "q4_loop.hpp"
 #include "q4_hc.hpp"
+#include "q4_decode_fuse.hpp"
 #include "q4_moe.hpp"
 #include "q4_router.hpp"
 #include "q4_spec.hpp"
@@ -1031,14 +1032,22 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
     };
     // hyper-connection read: h -> x (the mixed input of the sub-layer) and raw (the inject weights); optionally xr = fwht128(x)
     static const bool no_fuse = std::getenv("STRATA_Q4_NOFUSE") != nullptr;
-    auto f_hc_read = [&](const HcWeights& hw, bool want_xr, cudaStream_t st) {
+    auto f_hc_read = [&](const HcWeights& hw, bool want_xr, cudaStream_t st, bool fuse_inj = false) {
+        // STRATA_DECODE_FUSE_INJECT_NORM (fuse_inj): the caller left out hc_inject(I.h, I.y, I.raw) because the first launch of this read does it.  Only the two single-token file-form
+        // reads below (the STRATA_RDNA23 one, then the N == 1 one) carry it; the two predicates are those two branches' conditions (the N == 1 one only without STRATA_HALO_Q4, whose
+        // branch comes first there); for any other read the separate inject is issued here, before the read, as the caller would have done.
+        const bool fi_rdna23 = fuse_inj && !no_fuse && N >= 1 && N <= 16 && gpu::rdna23_hc_on(opt.device) && d_s8f_on() && !hw.down.qp && !hw.up.qp && hw.down.p && hw.up.p && hw.down.code == 8 && hw.up.code == 8 &&
+            (!hw.inject.p || (!hw.inject.qp && hw.inject.code == 8)) && gpu::hc_fused_ok(c.hc, D, c.hc_rank, HD, N) && (N == 1 || !gpu::rdna23_exact_enabled());
+        const bool fi_f = fuse_inj && !fi_rdna23 && !I.halo && !no_fuse && N == 1 && d_s8f_on() && !hw.down.qp && !hw.up.qp && hw.down.p && hw.up.p && hw.down.code == 8 && hw.up.code == 8 &&
+            (!hw.inject.p || (!hw.inject.qp && hw.inject.code == 8)) && gpu::hc_fused_ok(c.hc, D, c.hc_rank, HD, N);
+        if (fuse_inj && !fi_rdna23 && !fi_f) gpu::hc_inject(I.h, I.y, I.raw, N, c.hc, D, st);
         const bool use_win_tc = I.win_mode && N >= bw::win_tc_min_n(opt.device) && N <= 16 && bw::win_tc_on(opt.device) && c.hc == 4 && D == 2048 && c.hc_rank == 256;
         static const bool halo_hc_pf = halo_q4_env_sub("STRATA_HALO_Q4_HC_PF", true);
         static const bool halo_hc_q8 = halo_q4_env_sub("STRATA_HALO_Q4_HC_Q8", true);
         if (!no_fuse && N >= 1 && N <= 16 && gpu::rdna23_hc_on(opt.device) && d_s8f_on() && !hw.down.qp && !hw.up.qp && hw.down.p && hw.up.p && hw.down.code == 8 && hw.up.code == 8 &&
             (!hw.inject.p || (!hw.inject.qp && hw.inject.code == 8)) && gpu::hc_fused_ok(c.hc, D, c.hc_rank, HD, N) &&
             (N == 1 || !gpu::rdna23_exact_enabled())) {   // EXACT: N = 2..16 run the switch-off path's unfused chain (hc_norm, fwht128, gemv_dense, hc_down_act, hc_mix): this fused read's arithmetic differs there (mixed input x, RX 7900 XT, N = 3); N = 1 is the switch-off path's own kernel family
-            gpu::hc_read_fused_f_rdna23(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, N, I.hn, I.rot, I.t, I.raw, I.x, st);
+            gpu::hc_read_fused_f_rdna23(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, N, I.hn, I.rot, I.t, I.raw, I.x, st, fi_rdna23 ? I.y : nullptr, fi_rdna23 ? I.raw : nullptr);
         } else if (I.halo == 2 && !no_fuse && halo_hc_pf && N >= 128 && hw.down.p && hw.up.p && hw.down.code == 8 && hw.up.code == 8 &&
             (!hw.inject.p || hw.inject.code == 8) &&
             gpu::hc_read_prefill_halo(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, N, I.rot, I.u, I.t, I.trot, I.raw, I.x, st)) {
@@ -1053,7 +1062,7 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
                 gpu::hc_read_fused_fn_halo(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, N, I.hn, I.rot, I.t, I.raw, I.x, st);
         } else if (!no_fuse && N == 1 && d_s8f_on() && !hw.down.qp && !hw.up.qp && hw.down.p && hw.up.p && hw.down.code == 8 && hw.up.code == 8 && (!hw.inject.p || (!hw.inject.qp && hw.inject.code == 8)) &&
             gpu::hc_fused_ok(c.hc, D, c.hc_rank, HD, N)) {
-            gpu::hc_read_fused_f(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, I.hn, I.rot, I.t, I.raw, I.x, st);   // file-form S8_K, no packed copy
+            gpu::hc_read_fused_f(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, I.hn, I.rot, I.t, I.raw, I.x, st, fi_f ? I.y : nullptr, fi_f ? I.raw : nullptr);   // file-form S8_K, no packed copy
         } else if (!no_fuse && !use_win_tc && N > 1 && N <= 16 && (bw::s8f_on(opt.device) || (bw::enabled(opt.device) && I.win_mode)) && d_s8f_on() && !hw.down.qp && !hw.up.qp && hw.down.p && hw.up.p && hw.down.code == 8 && hw.up.code == 8 &&
                    (!hw.inject.p || (!hw.inject.qp && hw.inject.code == 8)) && gpu::hc_fused_ok(c.hc, D, c.hc_rank, HD, N) && (N <= 4 || I.win_mode || (I.batch && !I.seg && opt.max_tokens >= 16))) {
             gpu::hc_read_fused_fn(I.h, hw.norm, hw.down.p, hw.up.p, hw.inject.p, c.hc, D, c.hc_rank, c.eps, N, I.hn, I.rot, I.t, I.raw, I.x, st);
@@ -1924,6 +1933,8 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
         // STRATA_HALO_Q4: on in both exact and fast forms (attn_decode_dev runs the same kernels as attn_run at N=1); STRATA_HALO_Q4_ATTN_GRAPH=0 keeps attention eager
         const bool attn_in_graph = I.mix->decode_graph_ok() && !std::getenv("STRATA_Q4_ATTN_EAGER") && (!I.halo || halo_q4_env_sub("STRATA_HALO_Q4_ATTN_GRAPH", true));
         if (attn_in_graph && !I.mix->set_decode_pos(pos_, s, err)) return false;
+        // STRATA_DECODE_FUSE_INJECT_NORM (default off): the inject after the token mixer is done by the first launch of the MLP hyper-connection read (f_hc_read fuse_inj)
+        const bool inj_fuse = decode_fuse_inject_norm_gate(decode_fuse_inject_norm_env(), N, I.batch, I.seg, opt.capture, opt.profile, false);
         int il = 0;
         bool carry_sub1 = false;   // layer il's attention mixer has just run eagerly: its inject and the mlp half come first in the next segment
         while (il < c.n_layers && ok) {
@@ -1961,8 +1972,12 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
                             return false;
                         }
                     }
-                    f_inject(st);
-                    f_hc_read(Ly.hc_mlp, false, st);
+                    if (inj_fuse) {
+                        f_hc_read(Ly.hc_mlp, false, st, true);
+                    } else {
+                        f_inject(st);
+                        f_hc_read(Ly.hc_mlp, false, st);
+                    }
                     static const bool mi = [] { const char* e = std::getenv("STRATA_Q4_D_MI"); return !(e && e[0] == '0'); }();
                     if (mi && Ly.hc_mlp.inject.p) {   // moe_merge + hc_inject in one launch
                         f_moe(l, st, true);

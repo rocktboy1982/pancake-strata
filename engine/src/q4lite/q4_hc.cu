@@ -59,6 +59,47 @@ __global__ void __launch_bounds__(256) k_hc_norm_rot(const float* __restrict__ h
     }
 }
 
+// STRATA_DECODE_FUSE_INJECT_NORM: hc_inject (q4_glue.cu hc_inject_kernel) folded into k_hc_norm_rot.  Block (c, t) owns the whole group c of token t and the inject
+// h[t][c][d] += y[t][d] * (2 * sigmoid(raw[t][c] / hc)) touches only that group, so the block applies it to its own values, writes the new h back (h is the residual state the
+// later reads and injects use) and goes on with the group RMS of the NEW values, in the thread order of k_hc_norm_rot (E0: the same float operations).
+__global__ void __launch_bounds__(256) k_hc_inject_norm_rot(float* __restrict__ h, const float* __restrict__ y, const float* __restrict__ raw_in, const float* __restrict__ w, int hc, int D, float eps,
+                                                            float* __restrict__ hn, float* __restrict__ rot) {
+    __shared__ float sh[32];
+    __shared__ float tile[2048];
+    const size_t base = (static_cast<size_t>(blockIdx.y) * hc + blockIdx.x) * D;
+    const size_t wb = static_cast<size_t>(blockIdx.x) * D;
+    const float wgt = 2.0f * sigmoidf_(raw_in[blockIdx.y * hc + blockIdx.x] / static_cast<float>(hc));
+    const float* yt = y + static_cast<size_t>(blockIdx.y) * D;
+    float ss = 0.0f;
+    for (int d = threadIdx.x; d < D; d += blockDim.x) {
+        const float yv = yt[d];
+        h[base + d] += yv * wgt;
+        const float v = h[base + d];
+        ss += v * v;
+    }
+    for (int off = 16; off >= 1; off >>= 1) ss += __shfl_xor_sync(0xFFFFFFFFu, ss, off);
+    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+    if (lane == 0) sh[warp] = ss;
+    __syncthreads();
+    float tot = 0.0f;
+    for (int i = 0; i < (blockDim.x >> 5); ++i) tot += sh[i];   // fixed order
+    const float r = rsqrtf(tot / static_cast<float>(D) + eps);
+    for (int d = threadIdx.x; d < D; d += blockDim.x) {
+        const float v = h[base + d] * r * (1.0f + w[wb + d]);
+        hn[base + d] = v;
+        tile[d] = v;
+    }
+    __syncthreads();
+    for (int sl = warp; sl < D / 128; sl += (blockDim.x >> 5)) {
+        float v[4];
+#pragma unroll
+        for (int i = 0; i < 4; ++i) v[i] = tile[sl * 128 + lane * 4 + i];
+        dk::fwht128_warp(v, lane);
+#pragma unroll
+        for (int i = 0; i < 4; ++i) rot[base + sl * 128 + lane * 4 + i] = v[i];
+    }
+}
+
 // one row per block of 4 warps over a packed S8_K matrix with nsb = K / 256 superblocks split over the 4 warps; block b < rows_a reads matrix A, else matrix B; NT tokens share the weight reads
 template <int NT>
 __global__ void __launch_bounds__(128) k_s8_split2(const int8_t* __restrict__ qa, const float* __restrict__ epa, int rows_a, const int8_t* __restrict__ qb, const float* __restrict__ epb, int rows_b, int K,
@@ -856,7 +897,9 @@ void hc_read_fused(const float* h, const float* norm_w, const int8_t* q_down, co
 }
 
 void hc_read_fused_f(const float* h, const float* norm_w, const uint8_t* w_down, const uint8_t* w_up, const uint8_t* w_inj, int hc, int D, int rank, float eps, float* hn, float* rot, float* t, float* raw,
-                     float* x, cudaStream_t s) {
+                     float* x, cudaStream_t s, const float* inj_y, const float* inj_raw) {
+    if (inj_y && inj_raw) k_hc_inject_norm_rot<<<dim3(hc, 1), 256, 0, s>>>(const_cast<float*>(h), inj_y, inj_raw, norm_w, hc, D, eps, hn, rot);   // STRATA_DECODE_FUSE_INJECT_NORM: h is the caller's mutable residual state
+    else
     k_hc_norm_rot<<<dim3(hc, 1), 256, 0, s>>>(h, norm_w, hc, D, eps, hn, rot);
     const int K = hc * D;
     k_s8_split2f<<<rank + (w_inj ? hc : 0), 128, 0, s>>>(w_down, rank, w_inj ? w_inj : w_down, K, rot, t, raw);
@@ -2249,7 +2292,9 @@ void hc_prefill_up_mix_tc_f16(const void* trot_f16, const int8_t* q_up, const fl
 }
 
 void hc_read_fused_f_rdna23(const float* h, const float* norm_w, const uint8_t* w_down, const uint8_t* w_up, const uint8_t* w_inj, int hc, int D, int rank, float eps, int N, float* hn, float* rot,
-                            float* t, float* raw, float* x, cudaStream_t s) {
+                            float* t, float* raw, float* x, cudaStream_t s, const float* inj_y, const float* inj_raw) {
+    if (inj_y && inj_raw) k_hc_inject_norm_rot<<<dim3(hc, N), 256, 0, s>>>(const_cast<float*>(h), inj_y, inj_raw, norm_w, hc, D, eps, hn, rot);   // STRATA_DECODE_FUSE_INJECT_NORM: h is the caller's mutable residual state
+    else
     k_hc_norm_rot<<<dim3(hc, N), 256, 0, s>>>(h, norm_w, hc, D, eps, hn, rot);
     const int K = hc * D;
     switch (N) {
@@ -2291,6 +2336,14 @@ void hc_read_fused_f_rdna23(const float* h, const float* norm_w, const uint8_t* 
         case 16: k_hc_up_mix_f_m4_n<16><<<D / 4, 256, 0, s>>>(t, w_up, hn, hc, D, inv_hc, x); break;
         default: k_hc_up_mix_f_m4_n<16><<<D / 4, 256, 0, s>>>(t, w_up, hn, hc, D, inv_hc, x); break;
     }
+}
+
+// the two launches of one hc read front for the parity test (tests/q4lite/q4_hc_inject_parity.cu): the old kernel alone, and the fused hc_inject + norm + rotation
+void hc_norm_rot_ref(const float* h, const float* norm_w, int hc, int D, float eps, int N, float* hn, float* rot, cudaStream_t s) {
+    k_hc_norm_rot<<<dim3(hc, N), 256, 0, s>>>(h, norm_w, hc, D, eps, hn, rot);
+}
+void hc_inject_norm_rot(float* h, const float* y, const float* raw_in, const float* norm_w, int hc, int D, float eps, int N, float* hn, float* rot, cudaStream_t s) {
+    k_hc_inject_norm_rot<<<dim3(hc, N), 256, 0, s>>>(h, y, raw_in, norm_w, hc, D, eps, hn, rot);
 }
 
 }  // namespace strata::q4lite::gpu
