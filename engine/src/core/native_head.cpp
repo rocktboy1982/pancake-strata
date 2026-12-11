@@ -319,7 +319,8 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
             }
         }
         // STRATA_HEAD_BOUND_PRUNE=1 (default off, read once): the exact two-stage residual-norm head (HIP, Q6_K).  Its extra VRAM is a 4-bit copy of the head
-        // (about 346 MiB for 248,320 x 2,560) plus the per-window scratch; it is built only with that plus the same 1.5 GiB headroom the bit-plane head asks
+        // (about 346 MiB for 248,320 x 2,560) plus the per-window scratch, ON TOP of the head's GGUF copy and, with STRATA_Q6_PACKED, its packed copy (the plane
+        // is built from the GGUF-layout matrix, which stays resident; stage 2 reads it too); it is built only with that plus the same 1.5 GiB headroom the bit-plane head asks
         // for free, otherwise the switch REFUSES with a line and the head stays as it was (never an allocation that can fail the start).
         if (strata::kernels::head_prune_requested()) {
             std::string why;
@@ -327,9 +328,7 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
                 why = "the head is held in pinned host memory";
             } else if (bitplane_ != nullptr) {
                 why = "the exact bit-plane head (STRATA_VHEAD_BITPLANE) is active";
-            } else if (type_ == 14 && strata::kernels::native_q6_k_packed_enabled()) {
-                why = "the Q6_K head is repacked (STRATA_Q6_PACKED)";
-            } else if (strata::kernels::head_prune_supported(type_, why)) {
+            } else if (strata::kernels::head_prune_supported(type_, weights_, n_in_, n_out_, why)) {
                 size_t free_b = 0, total_b = 0;
                 const size_t need = strata::kernels::head_prune_bytes_needed(n_in_, n_out_);
                 const size_t headroom = (size_t) 1536 << 20;

@@ -140,6 +140,12 @@ void native_q8_0_sm60_release(const void* weights);
 bool native_q6_k_packed_enabled();
 bool native_q6_k_pack(const void* weights, int n_in, int n_out, const char* what);
 void native_q6_k_unpack(const void* weights);
+/// STRATA_HEAD_BOUND_PRUNE: which arithmetic native_q6_k_mmvq serves a Q6_K head `weights` with: 1 = the RDNA kernel, 2 = the packed / generic exact
+/// layout (native_q6_k_packed_kernel's), 0 = neither one the pruned head can reproduce.  native_q6_k_rows: the logits of listed rows (list[c * list_stride + i],
+/// i < cnt[c]) of `ncols` columns, a row exactly as native_q6_k_packed_kernel<1> computes it, to vals[c * val_stride + i]; grid_x blocks a column; launch only.
+int native_q6_k_head_path(const void* weights, int n_in, int n_out);
+bool native_q6_k_rows(const void* weights, const void* x_q8_1, int n_in, int ncols, const uint32_t* list, int list_stride, const uint32_t* cnt, float* vals,
+                      int val_stride, int grid_x, void* stream);
 
 void native_q8_0_f32(const void* weights, const float* x, void* scratch_q8_1,
                       float* y, int n_in, int n_out, int ncols, void* stream);

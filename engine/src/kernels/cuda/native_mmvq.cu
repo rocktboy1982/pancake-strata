@@ -3374,7 +3374,120 @@ bool q6_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in,
     launch_check();
     return true;
 }
+
+// STRATA_HEAD_BOUND_PRUNE, stage 2 for a Q6_K head served by the packed / generic kernels: the logits of a LIST of rows of one column, computed exactly as
+// native_q6_k_packed_kernel<1, TS> computes a row (the same thread ownership, the same q6_q8_dot_impl, the same per-thread order, partial sums and
+// reduction), reading the same bytes from the GGUF-layout blocks (the packed planes are those bytes: ql 128 B, qh 64 B, scales 16 B, d 2 B a block).
+// grid (x, columns): block y.. handles column c = blockIdx.y; rows list[c * list_stride + i], i < cnt[c]; the logit goes to vals[c * val_stride + i].
+template<bool TS>
+__launch_bounds__(WARPS * WARP, 1)
+__global__ void native_q6_k_rows_kernel(const uint8_t* __restrict__ w, const Q81Block* __restrict__ x, int x_col_stride,
+                                        const uint32_t* __restrict__ list, int list_stride, const uint32_t* __restrict__ cnt,
+                                        float* __restrict__ vals, int val_stride, int n_in) {
+    constexpr int NCOLS = 1;
+    const int c = int(blockIdx.y);
+    const int tid = WARP * int(threadIdx.y) + int(threadIdx.x);
+    const int nb = n_in / 256;
+    const int iqs = tid % 32;
+    const int bq8_offset = 4 * (iqs / 16) + (iqs % 16) / 8;
+    const int scale_offset = 8 * (iqs / 16) + (iqs % 16) / 4;
+    const int vh_shift = 2 * ((iqs % 16) / 8);
+    const int qh_word = 8 * (iqs / 16) + iqs % 8;
+    const unsigned count = *(volatile const uint32_t*) &cnt[c];
+    const Q81Block* xc = x + std::size_t(c) * x_col_stride;
+    __shared__ float partial[2][WARPS - 1][NCOLS][WARP];
+    int buf = 0;
+    for (unsigned i = blockIdx.x; i < count; i += gridDim.x, buf ^= 1) {
+        const std::size_t row = list[std::size_t(c) * list_stride + i];
+        float tmp[NCOLS] = {};
+        for (int kbx = tid / 32; kbx < nb; kbx += WARPS * WARP / 32) {
+            const uint8_t* b = w + (row * nb + std::size_t(kbx)) * 210;
+            const uint16_t* b16 = reinterpret_cast<const uint16_t*>(b);
+            const int vl = int(uint32_t(b16[2 * iqs]) | (uint32_t(b16[2 * iqs + 1]) << 16));
+            const int vh = int(uint32_t(b16[64 + 2 * qh_word]) | (uint32_t(b16[64 + 2 * qh_word + 1]) << 16)) >> vh_shift;
+            const int8_t* scales = reinterpret_cast<const int8_t*>(b + 192) + scale_offset;
+            const float d = *reinterpret_cast<const half*>(b + 208);
+            const int kby = kbx * 8;
+#pragma unroll
+            for (int j = 0; j < NCOLS; ++j) {
+                const Q81Block* xb = xc + std::size_t(j) * (n_in / Q8K) + kby;
+                int u[2];
+                float d8[2];
+#pragma unroll
+                for (int ii = 0; ii < 2; ++ii) {
+                    u[ii] = reinterpret_cast<const int*>(xb[bq8_offset + 2 * ii].qs)[iqs % 8];
+                    d8[ii] = __low2float(xb[bq8_offset + 2 * ii].ds);
+                }
+                tmp[j] += q6_q8_dot_impl(vl, vh, u, scales, d, d8);
+            }
+        }
+        if (threadIdx.y > 0) {
+#pragma unroll
+            for (int j = 0; j < NCOLS; ++j) partial[buf][threadIdx.y - 1][j][threadIdx.x] = tmp[j];
+        }
+        __syncthreads();
+        if (TS && threadIdx.y == 0) {
+            constexpr int P = s26ts::pow2_ceil(NCOLS);
+            float v[P];
+#pragma unroll
+            for (int j = 0; j < NCOLS; ++j) {
+#pragma unroll
+                for (int l = 0; l < WARPS - 1; ++l) tmp[j] += partial[buf][l][j][threadIdx.x];
+                v[j] = tmp[j];
+            }
+#pragma unroll
+            for (int j = NCOLS; j < P; ++j) v[j] = 0.0f;
+            const float sum = s26ts::tsum<P>(v, int(threadIdx.x));
+            const int j = s26ts::tsum_token<P>(int(threadIdx.x));
+            if (int(threadIdx.x) == s26ts::tsum_lane<P>(j) && j < NCOLS) vals[std::size_t(c) * val_stride + i] = sum;
+        } else if (threadIdx.y == 0) {
+#pragma unroll
+            for (int j = 0; j < NCOLS; ++j) {
+#pragma unroll
+                for (int l = 0; l < WARPS - 1; ++l) tmp[j] += partial[buf][l][j][threadIdx.x];
+                tmp[j] = warp_sum(tmp[j]);
+                if (threadIdx.x == 0) vals[std::size_t(c) * val_stride + i] = tmp[j];
+            }
+        }
+    }
+}
 } // namespace
+
+// STRATA_HEAD_BOUND_PRUNE: which arithmetic serves a Q6_K head's logits through native_q6_k_mmvq (the order of its dispatch): 1 = the RDNA kernel (rdna_q6k_kernel),
+// 2 = the packed / generic exact layout (native_q6_k_packed_kernel's arithmetic), 0 = none the pruned head reproduces.
+int native_q6_k_head_path(const void* weights, int n_in, int n_out) {
+    if (n_in <= 0 || n_in % 256 != 0 || n_out <= 0) return 0;
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+    const bool rdna = rdna_q6k_enabled();
+    if (strata::core::halo_q4_fast() && rdna) return 1;
+#else
+    const bool rdna = false;
+#endif
+    auto& registry = q6_packed_registry();
+    if (!registry.empty() && !g_q6_bypass) {
+        const auto found = registry.find(weights);
+        if (found != registry.end() && found->second.n_in == n_in && found->second.n_out == n_out) return g_multi_exact ? 2 : 0;
+    }
+    if (rdna) return 1;
+    if (!g_multi_exact || n_in / 256 < WARPS * WARP / 32) return 0;
+    return 2;
+}
+
+// the logits of the listed rows of ncols columns (see native_q6_k_rows_kernel); `grid_x` blocks a column
+bool native_q6_k_rows(const void* weights, const void* x_q8_1, int n_in, int ncols, const uint32_t* list, int list_stride, const uint32_t* cnt,
+                      float* vals, int val_stride, int grid_x, void* stream) {
+    if (!weights || !x_q8_1 || ncols < 1 || ncols > 16 || n_in % 256 != 0 || grid_x < 1) return false;
+    const auto s = static_cast<cudaStream_t>(stream);
+    const auto* x = static_cast<const Q81Block*>(x_q8_1);
+    const dim3 grid = dim3(unsigned(grid_x), unsigned(ncols));
+    if (s26_tsum_on())
+        native_q6_k_rows_kernel<true><<<grid, dim3(WARP, WARPS), 0, s>>>(static_cast<const uint8_t*>(weights), x, n_in / Q8K, list, list_stride, cnt, vals,
+                                                                         val_stride, n_in);
+    else
+        native_q6_k_rows_kernel<false><<<grid, dim3(WARP, WARPS), 0, s>>>(static_cast<const uint8_t*>(weights), x, n_in / Q8K, list, list_stride, cnt, vals,
+                                                                          val_stride, n_in);
+    return true;
+}
 
 bool native_q8_0_packed_enabled() {
     static const bool enabled = [] {

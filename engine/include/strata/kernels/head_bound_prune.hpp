@@ -21,9 +21,10 @@ struct HeadPruneHandle;
 /// STRATA_HEAD_BOUND_PRUNE=1 (read once; unset or anything else: off).
 bool head_prune_requested();
 
-/// Can the build and the device run it for this head type: a HIP wave32 (gfx11) build, ggml type 14 (Q6_K), and the RDNA Q6_K decode kernels active
-/// (STRATA_RDNA_Q6K / STRATA_HIP_FAST_DEC), since the stage-2 arithmetic is theirs.  False with the reason in `why`.
-bool head_prune_supported(int ggml_type, std::string& why);
+/// Can the build and the device run it for this head: a HIP wave32 (gfx11) build, ggml type 14 (Q6_K), and a Q6_K decode path whose arithmetic the pruned head
+/// reproduces bitwise: the RDNA kernel (STRATA_RDNA_Q6K / STRATA_HIP_FAST_DEC) or the packed / generic exact layout (STRATA_Q6_PACKED, the default of the
+/// gfx11 product recipe).  `weights` is the GGUF-layout Q6_K matrix (the packed copy, if any, is registered under it).  False with the reason in `why`.
+bool head_prune_supported(int ggml_type, const void* weights, int n_in, int n_out, std::string& why);
 
 /// Device bytes the handle will hold for an [n_out x n_in] head: the plane, the scales, the norms and the per-window scratch.
 size_t head_prune_bytes_needed(int n_in, int n_out);
@@ -33,6 +34,8 @@ size_t head_prune_bytes_needed(int n_in, int n_out);
 HeadPruneHandle* head_prune_create(int ggml_type, const void* d_weights, int n_in, int n_out, std::string& why);
 void head_prune_destroy(HeadPruneHandle* h);   ///< safe on nullptr; prints the totals once if the switch ran
 size_t head_prune_bytes(const HeadPruneHandle* h);
+/// The arithmetic stage 2 reproduces: 1 = rdna_q6k_kernel, 2 = native_q6_k_packed_kernel (packed or generic exact layout); 0 for nullptr.
+int head_prune_mode(const HeadPruneHandle* h);
 
 /// Exact greedy argmax over all rows for `T` (1..16) columns of q8_1 blocks (`x_q8_1`: T contiguous columns of n_in / 32 blocks of 36 bytes, as
 /// native_quantize_q8_1 writes them).  Writes the winning row of each column to out_tokens[0..T-1] (lowest row on a tie, NaN / -inf never win, token 0

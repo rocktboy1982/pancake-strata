@@ -32,11 +32,12 @@ bool vhead_bitplane_argmax(BitplaneHeadHandle*, const void*, int, int32_t*, void
 
 // STRATA_HEAD_BOUND_PRUNE is a HIP (RDNA3) switch: Metal refuses it
 bool head_prune_requested() { return false; }
-bool head_prune_supported(int, std::string& why) { why = "Metal build"; return false; }
+bool head_prune_supported(int, const void*, int, int, std::string& why) { why = "Metal build"; return false; }
 size_t head_prune_bytes_needed(int, int) { return 0; }
 HeadPruneHandle* head_prune_create(int, const void*, int, int, std::string& why) { why = "Metal build"; return nullptr; }
 void head_prune_destroy(HeadPruneHandle*) {}
 size_t head_prune_bytes(const HeadPruneHandle*) { return 0; }
+int head_prune_mode(const HeadPruneHandle*) { return 0; }
 bool head_prune_argmax(HeadPruneHandle*, const void*, int, int32_t*, void*, uint32_t*, int) { return false; }
 void head_prune_tick(HeadPruneHandle*) {}
 bool head_prune_last_values(HeadPruneHandle*, int, float*) { return false; }

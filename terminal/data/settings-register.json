@@ -18843,7 +18843,7 @@
    "reads": [
     {
      "file": "engine/src/kernels/cuda/head_bound_prune.cu",
-     "line": 32,
+     "line": 33,
      "backend": "cuda-hip",
      "fn": "getenv"
     }
@@ -18864,7 +18864,7 @@
    "last_date": "2026-12-11",
    "status": "opt-in",
    "owner": "core",
-   "note": "HIP / RDNA3 (gfx11, wave32), Q6_K head (the Qwen4 q4_lite head, 248,320 x 2,560), default off, exact: the two-stage residual-norm verify head (lead 'two-stage verify head with a norm bound'; the HIP port of upstream's CUDA-only vhead_bitplane, which current_cc() == 0 keeps off here). A 4-bit plane copy of the head (about 346 MiB of extra VRAM at that shape; refused with a startup line, never an OOM, when that plus 1.5 GiB headroom is not free) gives every row an approximate logit and a rigorous slack from per-256-weight residual norms; rows whose upper bound is below a lower bound of the best logit are pruned, the survivors are evaluated with the head's own Q6_K arithmetic, so the token and its logit are bitwise the unpruned head's (ctest head_bound_prune_parity on the box; the rule: ctest head_bound_prune_rule_test). Needs the RDNA Q6_K decode kernels active (STRATA_RDNA_Q6K=1 or STRATA_HIP_FAST_DEC=1). Logs the pruned-row fraction and the survivor count a column every 128 windows (and the totals at unload). Offline model: ceiling about 0.8% of a decode window, so this switch exists to MEASURE it; kill below +0.5% decode or below 60% pruned. Not run on a GPU yet (compile-checked on ROCm 10.2 for gfx1100 only).",
+   "note": "HIP / RDNA3 (gfx11, wave32), Q6_K head (the Qwen4 q4_lite head, 248,320 x 2,560), default off, exact: the two-stage residual-norm verify head (lead 'two-stage verify head with a norm bound'; the HIP port of upstream's CUDA-only vhead_bitplane, which current_cc() == 0 keeps off here). A 4-bit plane copy of the head (about 346 MiB of extra VRAM at that shape; refused with a startup line, never an OOM, when that plus 1.5 GiB headroom is not free) gives every row an approximate logit and a rigorous slack from per-256-weight residual norms; rows whose upper bound is below a lower bound of the best logit are pruned, the survivors are evaluated with the head's own Q6_K arithmetic, so the token and its logit are bitwise the unpruned head's (ctest head_bound_prune_parity on the box; the rule: ctest head_bound_prune_rule_test). Works with the head's real decode kernel: the packed Q6_K head (STRATA_Q6_PACKED, the gfx11 product default, native_q6_k_packed_kernel's arithmetic), the generic exact layout, or the RDNA Q6_K kernel (STRATA_RDNA_Q6K / STRATA_HIP_FAST_DEC); the plane is built from the GGUF-layout head, which stays resident (extra VRAM is the plane on top of the GGUF and packed copies). Logs the pruned-row fraction and the survivor count a column every 128 windows (and the totals at unload). Offline model with a 2.6% head share: ceiling about 0.8% of a decode window; with the census share of the packed head (about 11.6% of the wall) the ceiling is about 3 to 3.5%; so this switch exists to MEASURE it; kill below +0.5% decode or below 60% pruned. Not run on a GPU yet (compile-checked on ROCm 10.2 for gfx1100 only).",
    "retire_after": "",
    "retired_in": ""
   },

@@ -10,6 +10,9 @@
 // activation random / heavy-tailed / tiny / huge / zero, planted winners at row 0, the last row and the middle, EQUAL rows (the lowest index must win), a
 // one-level-off near tie, a per-column winner, every row equal, x = 0; and the 248,320 x 2,560 shape of the Qwen4 head with a trained-like head and with a
 // random one (T = 1, 4, 5, 8, 9, 16), with the timing of both heads (information, not a verdict).
+// Run in three configurations (ctest): STRATA_RDNA_Q6K=1 (stage 2 = rdna_q6k_kernel), STRATA_RDNA_Q6K=0 STRATA_Q6_PACKED=1 (the heads are packed with the engine's own
+// native_q6_k_pack and native_mmvq serves them from the packed planes: stage 2 = native_q6_k_packed_kernel's arithmetic; STRATA_TSUM=0 and 1), and with neither
+// (the generic exact kernels, the arithmetic the packed layout is documented to equal).
 // The test NEVER exits 77: a device without the kernels, a build without them or a refused switch is a FAILED test (ctest here has no SKIP_RETURN_CODE).
 // Exit 0: pass, 1: fail.
 #include "strata/kernels/head_bound_prune.hpp"
@@ -36,6 +39,8 @@ namespace hbp = strata::kernels::hbp;
 namespace {
 
 int g_fail = 0, g_cases = 0;
+int g_refused = 0;
+int g_modes[4][2] = {};   // [stage-2 arithmetic: 1 rdna, 2 packed / generic][the head was packed by native_q6_k_pack]
 long long g_rows_cmp = 0;
 #define FAILF(...)                           \
     do {                                     \
@@ -262,12 +267,21 @@ int run_small(uint32_t seed, int idx, const SmallCase& sc, int T, int wmode, int
     ck(cudaMemcpy(d.w, w.data(), w_bytes, cudaMemcpyHostToDevice), "H2D w");
     ck(cudaMemcpy(d.x, x.data(), (size_t) T * sc.n_in * sizeof(float), cudaMemcpyHostToDevice), "H2D x");
     std::string why;
+    const bool packed = k::native_q6_k_packed_enabled() && k::native_q6_k_pack(d.w, sc.n_in, sc.n_out, "parity test head");   // the engine's own packer (false: not eligible, the generic kernels serve)
+    if (sc.n_in / 256 < 4 && !k::head_prune_supported(14, d.w, sc.n_in, sc.n_out, why)) {   // a row narrower than the packed kernel's 4 warps: the switch must refuse (rdna config: it does not)
+        ++g_refused;
+        if (packed) k::native_q6_k_unpack(d.w);
+        free_dev(d);
+        return 0;
+    }
     k::HeadPruneHandle* h = k::head_prune_create(14, d.w, sc.n_in, sc.n_out, why);
     if (h == nullptr) {
         FAILF("create failed (n_in %d n_out %d): %s", sc.n_in, sc.n_out, why.c_str());
+        if (packed) k::native_q6_k_unpack(d.w);
         free_dev(d);
         return 1;
     }
+    ++g_modes[k::head_prune_mode(h) & 3][packed ? 1 : 0];
     cudaStream_t st = nullptr;
     ck(cudaStreamCreate(&st), "stream");
     char label[160];
@@ -278,6 +292,7 @@ int run_small(uint32_t seed, int idx, const SmallCase& sc, int T, int wmode, int
     ++g_cases;
     cudaStreamDestroy(st);
     k::head_prune_destroy(h);
+    if (packed) k::native_q6_k_unpack(d.w);
     free_dev(d);
     return bad;
 }
@@ -313,12 +328,15 @@ void big_case(bool trained, bool timing) {
     const size_t need = k::head_prune_bytes_needed(n_in, n_out);
     std::printf("  plane + scratch need %.1f MiB (%zu bytes); free VRAM now %.1f MiB\n", (double) need / 1048576.0, need, (double) free_b / 1048576.0);
     std::string why;
+    const bool packed = k::native_q6_k_packed_enabled() && k::native_q6_k_pack(d.w, n_in, n_out, "parity test big head");
     k::HeadPruneHandle* h = k::head_prune_create(14, d.w, n_in, n_out, why);
     if (h == nullptr) {
         FAILF("big create failed: %s", why.c_str());
+        if (packed) k::native_q6_k_unpack(d.w);
         free_dev(d);
         return;
     }
+    std::printf("  stage-2 arithmetic: %s; head packed by the engine's packer: %s\n", k::head_prune_mode(h) == 1 ? "rdna_q6k_kernel" : "native_q6_k_packed_kernel", packed ? "yes" : "no");
     std::printf("  handle holds %.1f MiB\n", (double) k::head_prune_bytes(h) / 1048576.0);
     cudaStream_t st = nullptr;
     ck(cudaStreamCreate(&st), "stream");
@@ -367,6 +385,7 @@ void big_case(bool trained, bool timing) {
     g_fail += 0;
     cudaStreamDestroy(st);
     k::head_prune_destroy(h);
+    if (packed) k::native_q6_k_unpack(d.w);
     free_dev(d);
 }
 
@@ -378,12 +397,7 @@ int main() {
         std::fprintf(stderr, "head_bound_prune_parity: FAIL: no device (this test never skips)\n");
         return 1;
     }
-    std::string why;
-    if (!k::head_prune_supported(14, why)) {
-        std::fprintf(stderr, "head_bound_prune_parity: FAIL: STRATA_HEAD_BOUND_PRUNE cannot run here: %s (this test never skips)\n", why.c_str());
-        return 1;
-    }
-    const SmallCase shapes[] = {{256, 1}, {256, 7}, {512, 8}, {512, 9}, {768, 33}, {1024, 1000}, {2560, 4099}, {512, 300}};
+    const SmallCase shapes[] = {{256, 1}, {256, 7}, {512, 8}, {512, 9}, {768, 33}, {1024, 1000}, {2560, 4099}, {512, 300}, {1024, 2049}, {1024, 2300}};
     const int Tlist[] = {1, 2, 3, 4, 5, 8, 9, 16, 6, 7, 12, 10};
     uint32_t seed = 1000;
     int idx = 0, bad = 0;
@@ -395,6 +409,9 @@ int main() {
                     const int xmode = (idx + rep) % 8;
                     bad += run_small(++seed, idx++, sc, T, wmode, xmode, structure);
                 }
+    std::printf("stage-2 arithmetic of the small heads: rdna %d (packed %d), packed/generic kernels %d (of which packed by the engine's packer %d)\n", g_modes[1][0] + g_modes[1][1],
+                g_modes[1][1], g_modes[2][0] + g_modes[2][1], g_modes[2][1]);
+    std::printf("refused (a narrow row with no RDNA kernel): %d heads\n", g_refused);
     std::printf("small cases: %d windows run twice each, %lld logits compared, failures so far %d\n", g_cases, g_rows_cmp, g_fail);
     big_case(true, true);
     big_case(false, false);

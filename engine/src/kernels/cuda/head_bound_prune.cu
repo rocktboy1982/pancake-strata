@@ -18,6 +18,7 @@
 //   extract  token ids, non-finite flags, the window's winning logits, the totals for the log line
 #include "strata/kernels/head_bound_prune.hpp"
 #include "strata/kernels/head_bound_prune_rule.hpp"
+#include "strata/kernels/native_mmvq.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -168,6 +169,9 @@ struct Scratch {
     float* up;                  // [kSlice][n_out]
     uint32_t* list;             // [kSlice][n_out]
     float* val;                 // [kMaxT] the window's winning logits
+    uint32_t* seed_row;         // [kSlice] mode 2: the seed row, evaluated by the packed arithmetic
+    uint32_t* seed_cnt;         // [kSlice] 1 if there is a seed
+    float* seed_val;            // [kSlice] its logit
     unsigned long long* stats;  // [6]
 };
 
@@ -276,6 +280,47 @@ __global__ void __launch_bounds__(32) hbp_seed_kernel(const uint8_t* __restrict_
     }
 }
 
+// mode 2 (the packed / generic head arithmetic, native_q6_k_rows): the seed row goes through that kernel, these three kernels wrap it
+__global__ void __launch_bounds__(32) hbp_seed_prep_kernel(int ncols, Scratch s) {
+    const int c = (int) threadIdx.x;
+    if (c >= ncols) return;
+    const unsigned long long key = s.seed[c];
+    s.seed_row[c] = key != 0ull ? hbp::key_row(key) : 0u;
+    s.seed_cnt[c] = key != 0ull ? 1u : 0u;
+    s.lo_pre[c] = s.lo[c];
+}
+
+__global__ void __launch_bounds__(32) hbp_seed_fold_kernel(int ncols, Scratch s) {
+    const int c = (int) threadIdx.x;
+    if (c >= ncols || s.seed_cnt[c] == 0u) return;
+    const float L = s.seed_val[c];
+    const uint32_t row = s.seed_row[c];
+    if (hbp::finite(L)) {
+        const int32_t o = hbp::f2o(L);
+        if (o > s.lo[c]) s.lo[c] = o;
+    } else {
+        s.nf[c] = 1u;
+    }
+    if (hbp::can_win(L)) {
+        const unsigned long long k = hbp::pack_key(L, row);
+        if (k > s.best[c]) s.best[c] = k;
+    }
+}
+
+// mode 2: the survivors' logits are in vals (native_q6_k_rows); the best (value, lowest row) key
+__global__ void __launch_bounds__(256) hbp_reduce_kernel(int n_out, Scratch s, const float* __restrict__ vals) {
+    const int c = (int) blockIdx.y;
+    const unsigned count = *(volatile uint32_t*) &s.cnt[c];
+    for (unsigned i = blockIdx.x * 256u + threadIdx.x; i < count; i += gridDim.x * 256u) {
+        const float L = vals[(size_t) c * n_out + i];
+        if (!hbp::finite(L)) s.nf[c] = 1u;
+        if (hbp::can_win(L)) {
+            const unsigned long long k = hbp::pack_key(L, s.list[(size_t) c * n_out + i]);
+            if (k > *(volatile unsigned long long*) &s.best[c]) atomicMax(&s.best[c], k);
+        }
+    }
+}
+
 __global__ void __launch_bounds__(256) hbp_compact_kernel(int n_out, Scratch s) {
     const int c = (int) blockIdx.y;
     const int v = (int) (blockIdx.x * 256 + threadIdx.x);
@@ -344,6 +389,7 @@ struct HeadPruneHandle {
     void* scratch_blob = nullptr;
     hbp_dev::Scratch s{};
     size_t bytes = 0;
+    int mode = 1;   // 1: stage 2 is rdna_q6k_kernel's arithmetic, 2: native_q6_k_packed_kernel's (native_q6_k_head_path)
     int ticks = 0;
     unsigned long long last[6] = {0, 0, 0, 0, 0, 0};
     unsigned long long logged = 0;
@@ -380,7 +426,7 @@ void launch_stage1(HeadPruneHandle* h, const hbp_dev::Q81* x, cudaStream_t st) {
 
 }  // namespace
 
-bool head_prune_supported(int ggml_type, std::string& why) {
+bool head_prune_supported(int ggml_type, const void* weights, int n_in, int n_out, std::string& why) {
     if (ggml_type != 14) {
         why = "the head is not Q6_K (ggml type " + std::to_string(ggml_type) + ")";
         return false;
@@ -396,17 +442,17 @@ bool head_prune_supported(int ggml_type, std::string& why) {
         why = "not a wave32 device";
         return false;
     }
-    if (!rdna_q6k_enabled()) {
-        why = "the RDNA Q6_K decode kernels are off (STRATA_RDNA_Q6K / STRATA_HIP_FAST_DEC): the pruned head's exact stage is their arithmetic";
+    if (native_q6_k_head_path(weights, n_in, n_out) == 0) {
+        why = "the head's decode kernel is neither the RDNA Q6_K kernel nor the packed / generic exact layout (STRATA_MMVQ multi-column layout off, or a narrow row)";
         return false;
     }
     return true;
 }
 
-size_t head_prune_bytes_needed(int n_in, int n_out) { return n_in > 0 && n_out > 0 ? sizes_for(n_in, n_out).total + 512 : 0; }   // + the pieces' 16-byte alignment
+size_t head_prune_bytes_needed(int n_in, int n_out) { return n_in > 0 && n_out > 0 ? sizes_for(n_in, n_out).total + 1024 : 0; }   // + the pieces' 16-byte alignment
 
 HeadPruneHandle* head_prune_create(int ggml_type, const void* d_weights, int n_in, int n_out, std::string& why) {
-    if (!head_prune_supported(ggml_type, why)) return nullptr;
+    if (!head_prune_supported(ggml_type, d_weights, n_in, n_out, why)) return nullptr;
     if (d_weights == nullptr || n_in <= 0 || n_out <= 0 || (n_in % 256) != 0) {
         why = "unsupported head shape " + std::to_string(n_out) + " x " + std::to_string(n_in);
         return nullptr;
@@ -417,6 +463,7 @@ HeadPruneHandle* head_prune_create(int ggml_type, const void* d_weights, int n_i
     h->nsb = n_in / 256;
     h->nb32 = n_in / 32;
     h->raw_w = static_cast<const uint8_t*>(d_weights);
+    h->mode = native_q6_k_head_path(d_weights, n_in, n_out);
     const Sizes z = sizes_for(n_in, n_out);
     uint8_t* blob = nullptr;
     // one allocation: the plane (hi, d32, rho, wn) then the scratch; 16-byte aligned pieces
@@ -425,8 +472,8 @@ HeadPruneHandle* head_prune_create(int ggml_type, const void* d_weights, int n_i
                  o_xt = up16(o_xn + z.xn), o_seed = up16(o_xt + z.xn_tot), o_best = up16(o_seed + hbp_dev::kSlice * sizeof(unsigned long long)),
                  o_lo = up16(o_best + hbp_dev::kSlice * sizeof(unsigned long long)), o_lop = up16(o_lo + hbp_dev::kSlice * 4),
                  o_cnt = up16(o_lop + hbp_dev::kSlice * 4), o_cntp = up16(o_cnt + hbp_dev::kSlice * 4), o_nf = up16(o_cntp + hbp_dev::kSlice * 4),
-                 o_up = up16(o_nf + hbp_dev::kSlice * 4), o_list = up16(o_up + z.up), o_val = up16(o_list + z.list), o_stats = up16(o_val + z.val),
-                 total = up16(o_stats + z.stats);
+                 o_up = up16(o_nf + hbp_dev::kSlice * 4), o_list = up16(o_up + z.up), o_val = up16(o_list + z.list), o_stats = up16(o_val + z.val), o_srow = up16(o_stats + z.stats), o_scnt = up16(o_srow + hbp_dev::kSlice * 4),
+                 o_sval = up16(o_scnt + hbp_dev::kSlice * 4), total = up16(o_sval + hbp_dev::kSlice * 4);
     if (cudaMalloc((void**) &blob, total) != cudaSuccess) {
         (void) cudaGetLastError();
         why = "cudaMalloc of " + std::to_string(total >> 20) + " MiB failed";
@@ -452,6 +499,9 @@ HeadPruneHandle* head_prune_create(int ggml_type, const void* d_weights, int n_i
     h->s.list = reinterpret_cast<uint32_t*>(blob + o_list);
     h->s.val = reinterpret_cast<float*>(blob + o_val);
     h->s.stats = reinterpret_cast<unsigned long long*>(blob + o_stats);
+    h->s.seed_row = reinterpret_cast<uint32_t*>(blob + o_srow);
+    h->s.seed_cnt = reinterpret_cast<uint32_t*>(blob + o_scnt);
+    h->s.seed_val = reinterpret_cast<float*>(blob + o_sval);
     if (cudaMemset(h->s.stats, 0, z.stats) != cudaSuccess) {
         (void) cudaGetLastError();
         why = "cudaMemset failed";
@@ -469,6 +519,7 @@ HeadPruneHandle* head_prune_create(int ggml_type, const void* d_weights, int n_i
 }
 
 size_t head_prune_bytes(const HeadPruneHandle* h) { return h ? h->bytes : 0; }
+int head_prune_mode(const HeadPruneHandle* h) { return h ? h->mode : 0; }
 
 static void print_totals(HeadPruneHandle* h, bool final_line) {
     unsigned long long cur[6];
@@ -481,9 +532,9 @@ static void print_totals(HeadPruneHandle* h, bool final_line) {
     const double n = (double) h->n_out;
     const double pre = (double) (cur[2] - h->last[2]) / (double) dc, fin = (double) (cur[3] - h->last[3]) / (double) dc;
     std::fprintf(stderr,
-                 "strata: STRATA_HEAD_BOUND_PRUNE %s: %llu passes, %llu columns: survivors a column %.1f before the seed row, %.1f after (max %llu of %d rows): "
+                 "strata: STRATA_HEAD_BOUND_PRUNE %s (stage 2 = %s): %llu passes, %llu columns: survivors a column %.1f before the seed row, %.1f after (max %llu of %d rows): "
                  "pruned %.2f%% of the rows (%.2f%% before the seed row); non-finite columns %llu\n",
-                 final_line ? "total" : "window log", (unsigned long long) ds, (unsigned long long) dc, pre, fin, (unsigned long long) cur[4], h->n_out,
+                 final_line ? "total" : "window log", h->mode == 1 ? "rdna_q6k_kernel" : "native_q6_k_packed_kernel", (unsigned long long) ds, (unsigned long long) dc, pre, fin, (unsigned long long) cur[4], h->n_out,
                  100.0 * (1.0 - fin / n), 100.0 * (1.0 - pre / n), (unsigned long long) (cur[5] - h->last[5]));
     for (int i = 0; i < 4; ++i) h->last[i] = cur[i];
     h->last[5] = cur[5];
@@ -523,9 +574,18 @@ bool head_prune_argmax(HeadPruneHandle* h, const void* x_q8_1, int T, int32_t* o
             case 7: launch_stage1<7>(h, xc, st); break;
             default: launch_stage1<8>(h, xc, st); break;
         }
-        hbp_dev::hbp_seed_kernel<<<(unsigned) nc, 32, 0, st>>>(h->raw_w, xc, h->n_in, h->s);
-        hbp_dev::hbp_compact_kernel<<<dim3((unsigned) ((h->n_out + 255) / 256), (unsigned) nc), 256, 0, st>>>(h->n_out, h->s);
-        hbp_dev::hbp_exact_kernel<<<dim3((unsigned) hbp_dev::kExactBlocks, (unsigned) nc), 256, 0, st>>>(h->raw_w, xc, h->n_in, h->n_out, h->s);
+        if (h->mode == 1) {
+            hbp_dev::hbp_seed_kernel<<<(unsigned) nc, 32, 0, st>>>(h->raw_w, xc, h->n_in, h->s);
+            hbp_dev::hbp_compact_kernel<<<dim3((unsigned) ((h->n_out + 255) / 256), (unsigned) nc), 256, 0, st>>>(h->n_out, h->s);
+            hbp_dev::hbp_exact_kernel<<<dim3((unsigned) hbp_dev::kExactBlocks, (unsigned) nc), 256, 0, st>>>(h->raw_w, xc, h->n_in, h->n_out, h->s);
+        } else {
+            hbp_dev::hbp_seed_prep_kernel<<<1, 32, 0, st>>>(nc, h->s);
+            native_q6_k_rows(h->raw_w, xc, h->n_in, nc, h->s.seed_row, 1, h->s.seed_cnt, h->s.seed_val, 1, 1, stream);
+            hbp_dev::hbp_seed_fold_kernel<<<1, 32, 0, st>>>(nc, h->s);
+            hbp_dev::hbp_compact_kernel<<<dim3((unsigned) ((h->n_out + 255) / 256), (unsigned) nc), 256, 0, st>>>(h->n_out, h->s);
+            native_q6_k_rows(h->raw_w, xc, h->n_in, nc, h->s.list, h->n_out, h->s.cnt, h->s.up, h->n_out, hbp_dev::kExactBlocks, stream);   // up is free: compact has read it
+            hbp_dev::hbp_reduce_kernel<<<dim3((unsigned) hbp_dev::kExactBlocks, (unsigned) nc), 256, 0, st>>>(h->n_out, h->s, h->s.up);
+        }
         hbp_dev::hbp_extract_kernel<<<1, 32, 0, st>>>(nc, c0, h->n_out, out_tokens + c0,
                                                       out_nonfinite != nullptr ? out_nonfinite + (size_t) c0 * (size_t) nonfinite_stride : nullptr,
                                                       out_nonfinite != nullptr ? nonfinite_stride : 0, h->s);
@@ -549,7 +609,7 @@ bool head_prune_stats(HeadPruneHandle* h, unsigned long long out[6]) {
 
 namespace strata::kernels {
 struct HeadPruneHandle {};
-bool head_prune_supported(int, std::string& why) {
+bool head_prune_supported(int, const void*, int, int, std::string& why) {
     why = "this build is not HIP for a wave32 (gfx11) device";
     return false;
 }
@@ -560,6 +620,7 @@ HeadPruneHandle* head_prune_create(int, const void*, int, int, std::string& why)
 }
 void head_prune_destroy(HeadPruneHandle*) {}
 size_t head_prune_bytes(const HeadPruneHandle*) { return 0; }
+int head_prune_mode(const HeadPruneHandle*) { return 0; }
 bool head_prune_argmax(HeadPruneHandle*, const void*, int, int32_t*, void*, uint32_t*, int) { return false; }
 void head_prune_tick(HeadPruneHandle*) {}
 bool head_prune_last_values(HeadPruneHandle*, int, float*) { return false; }
