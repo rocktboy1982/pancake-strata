@@ -354,6 +354,12 @@ def extra_args(cfg: dict, base_args: list, exe: str | None = None, *, announce: 
                 args += pair
         if announce:
             print(f"[strata] Qwen4-35B-A3B: {qwen4_family.LOOP_WORDS}", flush=True)
+    if "--mtp" in args and not df2_active:                               # the draft layer is in this start (not DFlash2, not a Loop / Off start): the one card the lookup windows were measured on
+        plan = lookup_dt_plan(cfg, args, {**os.environ, **{str(k): str(v) for k, v in (cfg.get("env") or {}).items()}})
+        if plan:
+            args += plan["args"]
+            if announce:
+                print(f"[strata] Qwen4-35B-A3B: {LOOKUP_DT_NOTE}", flush=True)
     return with_windows_vram_rule(cfg, args, announce=announce)
 
 
@@ -494,6 +500,54 @@ def with_exact_default_env(cfg: dict, env: dict, *, archs=None, announce: bool =
         if announce:
             print(f"[strata] Qwen4-35B-A3B: {EXACT_DEFAULT_NOTE.format(names=' '.join(sorted(add)))}", flush=True)
         env.update(add)
+    return env
+
+
+LOOKUP_DT_NOTE = ("this card (a Radeon RX 7000 gfx1100, measured on an RX 7900 XT) starts with the longer lookup draft windows (--lookup-max-t 16 --lookup-sizes 10,12,16) and STRATA_MTP_DROP_TAIL=1 "
+                  "STRATA_MTP_MIN_CUM_P=0.3: +34 % edit decode and -1.5 % short decode in this build's benchmark, the same text (every draft is verified); set STRATA_LOOKUP_DT_DEFAULT=0 in this model's "
+                  "environment to turn it off, or name any of --lookup-max-t / --lookup-sizes / STRATA_MTP_DROP_TAIL / STRATA_MTP_MIN_CUM_P / STRATA_LOOKUP_MAX_T yourself to keep your own")
+
+
+def lookup_dt_plan(cfg: dict, args: list, env: dict, *, archs=None, components=None) -> dict | None:
+    """The default of one card (qwen4_family.LOOKUP_DT_*): {"args": [...lookup flags], "env": {STRATA_MTP_DROP_TAIL, STRATA_MTP_MIN_CUM_P}} for a Qwen4 UD-IQ4_XS start on the program `strata` (HIP, every card a
+    gfx1100) whose draft layer is on, or None.  None as well when: the engine is older than ENGINE_FEATURE_MIN["lookup_dt"], STRATA_LOOKUP_DT_DEFAULT is 0 / off / false / no, the person named any of the two flags
+    (in the arguments, the config's or their own) or any of STRATA_MTP_DROP_TAIL / STRATA_MTP_MIN_CUM_P / STRATA_LOOKUP_MAX_T (config env or environment, any value: their choice, so nothing of the pair is added),
+    the run config's K is neither 3 nor 4, or the drafter file is gone.  `env` is the environment the start has (the process's and the config's); `args` the start's arguments.  Never raises."""
+    try:
+        from strata_control import qwen4_family as F
+        if not is_qwen4(cfg) or is_strata_build(cfg) or str(cfg.get("backend") or "").lower() != "hip":
+            return None
+        if F.build_of_config(cfg, args) != F.LOOKUP_DT_BUILD:
+            return None
+        off = env.get(F.LOOKUP_DT_OFF_ENV)
+        if off is not None and str(off).strip().lower() in ("0", "false", "off", "no"):
+            return None
+        if any(k in env for k in F.LOOKUP_DT_OWN_ENV) or any(str(a) in F.LOOKUP_DT_OWN_FLAGS for a in args or []):
+            return None
+        mtp = cfg.get(F.MTP_CONFIG_KEY)
+        if not mtp or draft_layer_off(cfg) or F.mtp_files_missing(mtp, gguf=True):
+            return None
+        if F.loop_drops_mtp(F.LOOKUP_DT_BUILD, "hip", cfg.get(F.LOOP_CONFIG_KEY)):
+            return None
+        k = cfg.get(F.MTP_SPEC_CONFIG_KEY)
+        if k is not None and (isinstance(k, bool) or k not in F.LOOKUP_DT_SPEC_K):
+            return None
+        if not F.lookup_dt_card("hip", archs=archs) or not F.engine_has("lookup_dt", components):
+            return None
+        return {"args": list(F.LOOKUP_DT_ARGS), "env": dict(F.LOOKUP_DT_ENV)}
+    except Exception:                                        # noqa: BLE001
+        return None
+
+
+def with_lookup_dt_env(cfg: dict, env: dict, *, archs=None) -> dict:
+    """env with STRATA_MTP_DROP_TAIL=1 and STRATA_MTP_MIN_CUM_P=0.3 when lookup_dt_plan says this start gets the card's default (the same decision as the lookup flags that extra_args adds to the arguments; a name of
+    either in env, the person's, stops the whole default).  Silent: extra_args prints the one line."""
+    if not is_qwen4(cfg):
+        return env
+    from strata_control import user_args
+    plan = lookup_dt_plan(cfg, user_args.merge([str(a) for a in cfg.get("args") or []], user_args.capture(cfg)), env, archs=archs)
+    if plan:
+        env.update(plan["env"])
     return env
 
 

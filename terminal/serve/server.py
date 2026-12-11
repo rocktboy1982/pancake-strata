@@ -4532,6 +4532,7 @@ def child_env(cfg: dict, *, offline: bool = False) -> dict:
             _install_tiers.runtime_env(cfg, env, os.environ, say=_tier_say_once)
         except ImportError:
             pass
+    qwen4_kind.with_lookup_dt_env(cfg, env)         # a Qwen4 UD-IQ4_XS start on a gfx1100 with the draft layer: DROP_TAIL + the 0.3 floor (the lookup flags come with the arguments; the person's own value of either, or STRATA_LOOKUP_DT_DEFAULT=0, stops it)
     qwen4_kind.with_exact_default_env(cfg, env)      # a .strata build on a matched Strix Halo / a gfx1100: the engine's EXACT switches (a name of the person's in the environment or the config wins, =0 too)
     if qwen4_kind.is_qwen4(cfg):                     # #8413: a Windows start of the GGUF build keeps RAM free for the system (STRATA_RAM_KEEP_GIB; a value of the person's stays)
         qwen4_kind.with_ram_keep_env(cfg, user_args.merge(list(cfg.get("args") or []), user_args.capture(cfg)), env)
