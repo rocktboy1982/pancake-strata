@@ -504,7 +504,7 @@ def with_exact_default_env(cfg: dict, env: dict, *, archs=None, announce: bool =
 
 
 LOOKUP_DT_NOTE = ("this card (a Radeon RX 7000 gfx1100) starts with longer lookup draft windows (--lookup-max-t 16 --lookup-sizes 10,12,16) and STRATA_MTP_DROP_TAIL=1 STRATA_MTP_MIN_CUM_P=0.3: "
-                  "measured on an RX 7900 XT with this launcher's own settings: about +28 % edit decode (4 starts per setting, large spread), about -1 % short, prompt speed unchanged; "
+                  "measured on an RX 7900 XT with this launcher's own settings: edit decode +17 to +28 % in two runs (4 and 6 starts per setting, large spread), short about -1 %, prompt speed unchanged; "
                   "opt out: STRATA_LOOKUP_DT_DEFAULT=0")
 
 

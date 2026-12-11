@@ -92,7 +92,7 @@ class LookupDtDefault(unittest.TestCase):
             self.start(announce=True)
         lines = [l for l in out.getvalue().splitlines() if "lookup" in l]
         self.assertEqual(len(lines), 1)
-        for word in ("--lookup-max-t 16", "10,12,16", "STRATA_MTP_DROP_TAIL=1", "0.3", "RX 7900 XT", "about +28 % edit decode", "about -1 % short", "prompt speed unchanged", "opt out: STRATA_LOOKUP_DT_DEFAULT=0"):
+        for word in ("--lookup-max-t 16", "10,12,16", "STRATA_MTP_DROP_TAIL=1", "0.3", "RX 7900 XT", "edit decode +17 to +28 % in two runs", "short about -1 %", "prompt speed unchanged", "opt out: STRATA_LOOKUP_DT_DEFAULT=0"):
             self.assertIn(word, lines[0])
 
     def test_child_env_carries_the_pair(self):
