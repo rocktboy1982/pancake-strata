@@ -5,6 +5,35 @@ This file is the ONE status / decision / queue document. Layout (consolidated 20
 
 ## 0. STATE NOW (box clock 2026-12-08 about 03:00; the box clock = local EET after the reboot of 2026-12-07; every time in this file is box clock; the older state-note headers '12-08 hh:mm' from 00:00 on ran 3-4 h ahead of the real clock, T-2329, T-2351)
 
+**STATE 2026-12-12, docs pass 6 (upstream pull-request series of 2026-12-12; this block comes first and adds to the STATE blocks below it, which stay valid for every measured result; NO measurement was made in this pass, so NO new ledger rows; all PRs are on Niko1221/Strata unless stated).**
+- **Owner order: split our big PR #9016 into themed PRs, no re-measuring, numbers taken from the ledger with their base.** 21 PRs OPENED 2026-12-12, three of them drafts (#9505, #9509, #9510):
+  - #9476 [Engine] draft-policy probe fix (STRATA_DRAFT_PROBE_FULL / STRATA_DRAFT_GUESS_NO1).
+  - #9478 [Other] mtp_fetch watchdog.
+  - #9479 [Other] Windows port probe.
+  - #9480 [Engine] launcher keeps the drafting / lookup flags the person sets (credit AIandI0x1; closed #8469).
+  - #9481 [Engine] gfx1100 hipBLASLt 73-row table for ROCm 10.2, opt-in (ledger T-2032, T-2033, T-2095, T-2127; NOT measured on Qwen4).
+  - #9482 [Engine] ARENA_THP_SLACK.
+  - #9485 sampler NaN greedy.
+  - #9486 ConversationCache::put transaction.
+  - #9487 --draft dflash2 lookup clamp.
+  - #9488 GDN_AB_MULTI_EXACT.
+  - #9489 TOPK_REG_MIN_BLOCKS_FAST.
+  - #9491 Qwen3.6 WMMA flash attention for the prompt (storm-ace's work, MIT, owner-confirmed).
+  - #9492 HIP raw buffer weights (end to end in the noise, T-2253: opened on owner order).
+  - #9493 PleReader re-open hang.
+  - #9494 DFlash-2 on gfx1100 (HEAD_Q4, HEAD_Q6P, GEMM_WMMA; KV_F16 left out: overlaps draft PR #8854).
+  - #9495 Inkling-2-Mini gfx11 (ECAP and DF2_KV_COST removed: dropped in the ledger T-2119).
+  - #9496 DF2_COUPLED standalone.
+  - #9505 DRAFT dense MMQ (-DSTRATA_MMQ=ON; reverses the maintainers' 0.2.16 removal of ggml-cuda, commit 3e26b4e15; 33 vendored llama.cpp files MIT, hash-checked; question asked on #9016, no answer).
+  - #9506 WMMA_GEMM=auto (the gate is ours; the T<=256 policy is moro-mugi's closed #8433).
+  - #9509 DRAFT prompt GEMM BK64 small tiles + 64x64 HC-down tile (the three kernels are moro-mugi's closed #8433: credited; question asked on #8433, no answer).
+  - #9510 DRAFT HIP wave32 IQ2 / IQ3 decode kernels with the CMake option STRATA_HIP_WAVE32_KERNELS (code partly 3zerevelt's closed #7353: credited; question asked on #7353, no answer; the option is not proven bitwise equal on every card; no isolated number).
+- **Comments posted on other people's open PRs (their code equals ours; we send only our small gate, as a patch inside the comment, not a PR):** #7936 (xinhi6716, DROP_TAIL: our independent gfx1100 data), #7858 (mnott, conv-cache rewritten tail: gate offered; STRATA_SUPERSEDE_DEBUG is missing from the register), #8570 (syiol, MTP_NATIVE_SLOTS gate), #8528 (osnoser1, MTP_QFUSE_NATIVE gate), #8346 (kk1987, Q4_OPT HIP forced), #8432 (moro-mugi, WAVE32 guards on his MMVQ kernels), #8430 (moro-mugi, dequant guard), #8433 and #7353 (courtesy questions), #9016 (question to the maintainers about splitting; no answer). The gate patch for CONV_REWRITTEN_TAIL is kept as a patch until #7858 merges.
+- **NOT PREPARED, with the reason:** P07 rest (HEAD_Q4, GR_UP / GR_DOWN_HIP, ROUTER_HIP: no ledger row, lossy); P07b GDN_FUSE and the HIP V3 attention (no ledger row); P05 DPP shuffle (no end-to-end number); P18 SPILL_STREAM; P19 grammar guard; P20 program controls; P21 ECAP / deferred fold (no evidence / not speed); SELECT_F16, Q8P_GRID, DQ_FAST (no isolated positive); STRATA_KV_FP8_BUILD (covered by #9012 per an independent measurement); DROP_TAIL (it is #7936).
+- **What we wait for:** no answer yet from Niko1221, giphoo, moro-mugi, 3zerevelt (the maintainers on #9016, #9505 and the splitting question; moro-mugi on #8433 and #9509; 3zerevelt on #7353 and #9510). The GPU box has been unreachable since 2026-12-11 evening (no ping): nothing runs, nothing was measured in this pass.
+- **OWNER ITEMS (decisions pending):** (1) MMQ and the split with the maintainers: #9505 reverses their 0.2.16 removal of ggml-cuda and is a draft; the owner decides whether it stays a draft, is closed or goes ahead once the maintainers answer on #9016. (2) Courtesy answers: whether to follow up on #8433 / #9509 (moro-mugi) and #7353 / #9510 (3zerevelt) if there is still no answer; #9510 carries the open claim that the CMake option is not proven bitwise equal on every card. (3) The box: it is unreachable (no ping since 2026-12-11 evening); the owner checks power / network before any queue item is run. (4) Review and merge of the 21 PRs stay with the maintainers; this pass opened and pushed nothing. The earlier open items of the STATE blocks below stay as they are.
+- **Not verified here:** the PR numbers and states were taken from the owner's order of 2026-12-12 and were not re-read from GitHub in this pass; no PR head was read.
+
 **STATE 2026-12-11, docs pass 5 (box results of 2026-12-10 / 11; this block supersedes the STATE blocks below it, which stay as history; ledger T-2437 .. T-2450; box clock, about 1 h behind the PC clock; all numbers RX 7900 XT gfx1100, ROCm 10.2, Qwen4-35B-A3B UD-IQ4_XS q4_lite; same-band reader band F = edit >= 290 tok/s, M 230-290, S < 230, plus all-starts means; argv + environ proof OK; token forcing = 48-request set-v2, 9,410 scored tokens, margin 0.5 pt).**
 - **Heads read in this pass:** `origin/main` `2b5cffd9b`. Fork PRs: #15 MERGED; #16, #17, #18 OPEN (list in section 4, open items below). Upstream PR #9016 head `5d5388ed1`. Not re-read here: the upstream main head.
 - **State of the box:** the queue is EMPTY and the box has been idle since 14:58 box clock; nothing is running or queued (section 4).
