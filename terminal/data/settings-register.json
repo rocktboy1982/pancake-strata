@@ -42948,6 +42948,37 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_KV_HOST_LAZY",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/layer.cpp",
+     "line": 658,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "hand-added",
+   "first_date": "2026-12-13",
+   "since": null,
+   "last_commit": "hand-added",
+   "last_date": "2026-12-13",
+   "status": "opt-in",
+   "owner": "weak-gpu research (ledger-weak-2026-12-13)",
+   "note": "off (default off, untested; port of upstream Niko1221/Strata PR 8734 commit b0482cf54 by Dmitry Zubakin, MIT; LEADS.md research 2026-12-13): a streamed state's host KV copy is reserved with mmap and pinned in page-aligned steps on demand; Linux only; claimed -2.4 to -12 GiB start RSS on an RTX 5090 box (AUTHOR), not measured by us"
+  },
+  {
    "name": "STRATA_KV_HOST_REGISTER",
    "backends": [
     "cuda-hip"
@@ -42982,6 +43013,37 @@
    "note": "[reviewed] Documented override of pinning order (WSL2 auto-detected). [phaseA-tests/split145/v1/docs/DETAILS.md:86]",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_KV_HOST_SHRINK",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/layer.cpp",
+     "line": 923,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "hand-added",
+   "first_date": "2026-12-13",
+   "since": null,
+   "last_commit": "hand-added",
+   "last_date": "2026-12-13",
+   "status": "opt-in",
+   "owner": "weak-gpu research (ledger-weak-2026-12-13)",
+   "note": "off (default off, untested; port of upstream PR 8734 commit b0482cf54 by Dmitry Zubakin, MIT): requires STRATA_KV_HOST_LAZY=1; remaps and unpins the host KV tail past a shrunk conversation; claimed -0.24 to -0.56 GiB pinned RAM after 35k -> 64 turns (AUTHOR), not measured by us"
   },
   {
    "name": "STRATA_KV_MAIN_OFF",
@@ -75941,6 +76003,37 @@
    "note": "[auto] off unless set, not documented for users",
    "retire_after": "",
    "retired_in": ""
+  },
+  {
+   "name": "STRATA_ROPE_TABLE_SKIP",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/layer.cpp",
+     "line": 980,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "hand-added",
+   "first_date": "2026-12-13",
+   "since": null,
+   "last_commit": "hand-added",
+   "last_date": "2026-12-13",
+   "status": "opt-in",
+   "owner": "weak-gpu research (ledger-weak-2026-12-13)",
+   "note": "off (default off, untested; port of upstream PR 8734 commits 8c3660999 (Dmitry Zubakin, MIT) + 6f2dcec4e + de8e05caa (Zachary Blasczyk)): omit QsaState cos_tab/sin_tab when native RoPE and the native QSA indexer are active and STRATA_ROPE_TABLE=1 is unset; claimed -64 MiB VRAM per session = +20 Q8_0 expert slots (AUTHOR). NOTE: the q4_lite attention setup sets STRATA_ROPE_TABLE=1 itself (q4_attn.cu), so the switch may be inert on q4_lite: the start log decides"
   },
   {
    "name": "STRATA_ROUTER_BLOCK",
