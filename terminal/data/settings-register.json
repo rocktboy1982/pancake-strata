@@ -85692,6 +85692,37 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_TIER_READ_WEIGHT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/expert_source.cpp",
+     "line": 6194,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "hand-added",
+   "first_date": "2026-12-13",
+   "since": null,
+   "last_commit": "hand-added",
+   "last_date": "2026-12-13",
+   "status": "opt-in",
+   "owner": "weak-gpu research (ledger-weak-2026-12-13)",
+   "note": "off (default off, untested; LEADS.md research 2026-12-13, idea of fork aiordanescu/Strata 31094bc4c 'tier counts slab reads, not picks'): in a multi-row window an expert counts once (one slab read) instead of once per row that picked it; one-row windows unchanged; placement only, output exact"
+  },
+  {
    "name": "STRATA_TIER_REWARM",
    "backends": [
     "cuda-hip"

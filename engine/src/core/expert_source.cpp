@@ -6185,9 +6185,27 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
     pt("begin");
     d.src->begin_layer(d.layers, ids, n_tok * k);
     pt("begun");
-    if (!d.usage.empty())
-        for (int64_t i = 0; i < n_tok * k; ++i)
-            if (ids[i] >= 0 && ids[i] < d.n_expert) d.usage[(size_t) d.layers * (size_t) d.n_expert + (size_t) ids[i]] += 1.0f;
+    if (!d.usage.empty()) {
+        // STRATA_TIER_READ_WEIGHT=1 (default off; LEADS.md, idea of fork aiordanescu/Strata 31094bc4c "tier counts slab reads, not
+        // picks"): an expert counts ONCE per window (one slab read) however many of the window's rows picked it, so a many-row
+        // window does not outvote the single-row decode steps.  One row per window: identical to the pick count.  Placement only
+        // (which experts sit where): the arithmetic and the output are unchanged.
+        static const bool read_weight = [] {
+            const char* v = std::getenv("STRATA_TIER_READ_WEIGHT");
+            return v != nullptr && v[0] != '\0' && v[0] != '0';
+        }();
+        if (read_weight && n_tok > 1) {
+            for (int64_t i = 0; i < n_tok * k; ++i) {
+                if (ids[i] < 0 || ids[i] >= d.n_expert) continue;
+                bool seen = false;
+                for (int64_t j = 0; j < i && !seen; ++j) seen = ids[j] == ids[i];
+                if (!seen) d.usage[(size_t) d.layers * (size_t) d.n_expert + (size_t) ids[i]] += 1.0f;
+            }
+        } else {
+            for (int64_t i = 0; i < n_tok * k; ++i)
+                if (ids[i] >= 0 && ids[i] < d.n_expert) d.usage[(size_t) d.layers * (size_t) d.n_expert + (size_t) ids[i]] += 1.0f;
+        }
+    }
     // ---- plan v0.3 P6: the GPU's share, decided and published FIRST so the GPU starts while the CPU works.
     // Distinct experts in routing order; resident ones and the last pcie_num/256 of the missed ones go to the GPU.
     const int64_t n = n_tok * k;
