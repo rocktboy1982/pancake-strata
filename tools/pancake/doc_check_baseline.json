@@ -18,6 +18,7 @@
   "engine/metal/tools/NANSCAN.md",
   "engine/src/q4lite/sycl/port/README.md",
   "engine/src/quant/UPSTREAM.md",
+  "engine/src/split/sycl/README.md",
   "engine/tests/qwen4/README.md",
   "engine/third_party/gufo/NOTICE.md",
   "engine/third_party/libstrix/NOTICE.md",
