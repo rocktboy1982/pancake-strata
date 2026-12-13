@@ -6192,7 +6192,9 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
         // (which experts sit where): the arithmetic and the output are unchanged.
         static const bool read_weight = [] {
             const char* v = std::getenv("STRATA_TIER_READ_WEIGHT");
-            return v != nullptr && v[0] != '\0' && v[0] != '0';
+            const bool on = v != nullptr && v[0] != '\0' && v[0] != '0';
+            if (on) std::fprintf(stderr, "strata generate: STRATA_TIER_READ_WEIGHT=1: the tier counts an expert once per window (slab read), not once per pick\n");
+            return on;
         }();
         if (read_weight && n_tok > 1) {
             for (int64_t i = 0; i < n_tok * k; ++i) {
