@@ -161,6 +161,7 @@
 #endif
 #include "strata/core/native_dense.hpp"
 #include "strata/program/adapt_decay.hpp"
+#include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
 #include "strata/program/batch_direct_slot.hpp"
 #include "strata/core/reference_placement.hpp"
 #include "strata/program/batch_read.hpp"
@@ -20378,6 +20379,11 @@ int main(int argc, char** argv) {
             for (float& v : drive.d.usage) v *= o.adapt_decay;
             return snap;
         };
+        int tail_cap = 0;   // STRATA_PROMPT_TAIL: the swap cap of its one round (0 = none)
+        auto swap_base = [&]() -> int {
+            const int c = o.adapt_swaps;
+            return tail_cap > 0 ? std::min(c, tail_cap) : c;
+        };
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
@@ -20390,8 +20396,8 @@ int main(int argc, char** argv) {
             const double cache_cov = (g.n_layers > 0 && g.n_expert > 0)
                 ? (double) xcache.slots() / (double) (g.n_layers * g.n_expert) : 0.5;
             const int swap_cap = zs_on
-                ? strata::core::async_promo::smooth_swap_budget(o.adapt_swaps, adapt_active_slots, cache_cov)
-                : o.adapt_swaps;
+                ? strata::core::async_promo::smooth_swap_budget(swap_base(), adapt_active_slots, cache_cov)
+                : swap_base();
             const int cd_rounds = adapt_active_slots >= 4 ? 2 : 1;
             const float admit_margin = adapt_active_slots >= 4 ? 1.15f : 1.0f;
             if (swap_cap <= 0) return true;
@@ -20870,7 +20876,7 @@ int main(int argc, char** argv) {
             std::sort(all.begin(), all.end(), [](const C& a, const C& b) { return a.gain > b.gain; });
             aswaps.clear();
             for (const C& c : all) {
-                if ((int64_t) aswaps.size() >= a_cap) break;
+                if ((int64_t) aswaps.size() >= std::min<int64_t>(a_cap, swap_base())) break;
                 const int32_t slot = a_res[(size_t) c.layer * g.n_expert + c.out];
                 if (slot < 0) continue;
 #if defined(STRATA_HAVE_Q4S)
@@ -21448,6 +21454,26 @@ int main(int argc, char** argv) {
                         n_tok, (int32_t) g.n_expert_used);
                 }
             };
+        }
+        // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1, opt-in; include/strata/program/prompt_tail.hpp): the experts the LAST prompt
+        // chunk routes to (ranks 0-1) seed the decode tier's usage after the prompt, then one blocking tier round lands them
+        // before the first window.  Null when off: none of this code runs, the default path is unchanged.
+        std::unique_ptr<strata::program::PromptTail> prompt_tail;
+        {
+            const auto ptc = strata::program::PromptTail::from_env();
+            if (ptc.on && !drive.d.usage.empty()) {
+                prompt_tail = std::make_unique<strata::program::PromptTail>(g.n_layers, g.n_expert, g.n_expert_used, ptc);
+                auto prev_routes = sp.on_routes;   // chained after the RAM policy's hook above
+                sp.on_routes = [&, prev_routes](int64_t l, const int32_t* ids, int64_t n) {
+                    if (prev_routes) prev_routes(l, ids, n);
+                    prompt_tail->record(l, ids, n);
+                };
+                std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1: the last prompt chunk's routing (ranks 0-%d, weight %.3g "
+                                     "tokens) seeds the decode tier after a prompt of %lld tokens or more, one blocking round (cap %d)\n",
+                             ptc.ranks - 1, (double) ptc.w, (long long) ptc.min_tokens, ptc.cap);
+            } else if (ptc.on) {
+                std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1 has no effect: the adaptive tier is off\n");
+            }
         }
         // STRATA_TRACE=1: one stderr line per step of a request (the log shows where a request stops)
         const bool trace = ::strata::program::RuntimeConfig::value("STRATA_TRACE") != nullptr;
@@ -31381,6 +31407,7 @@ int main(int argc, char** argv) {
             ver.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             if (pipe) ver_b.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             bool cancelled = false;
+            if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
             tr("prompt start", n - 1);
             // STRATA_KQP_COALESCE_BGEN=1 (default ON under STRATA_KQP_PARALLEL=1):
             //   - EXACT mode (default): run each waiting prompt at its exact single-prompt M via Prefill::run_into_slot
@@ -32075,6 +32102,40 @@ int main(int argc, char** argv) {
             if (mtp_room_open && room_close("prompt done") != 0) return 1;
             if (head_restore() != 0) return 1;
             tr("prompt done (slots refilled)");
+            // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1): the last chunk's routing into the tier's usage, then one blocking round
+            // (its own swap cap), on this thread with nothing in flight
+            if (prompt_tail && !cancelled && n - resume >= prompt_tail->config().min_tokens) {
+                const char* skip = drive.d.usage.empty() ? "the adaptive tier is off"
+                                 : ajob ? "--adapt-async 1"
+                                 : remote_opt ? "a remote expert cache"
+                                 : !pending.empty() ? "a tier round is in flight"
+                                 : prompt_tail->layers_seen() == 0 ? "no layer's routing reached the host (layer-major or GPU-side grouping)"
+                                 : nullptr;
+                if (skip != nullptr) {
+                    static int said = 0;
+                    if (said++ < 2) std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1: skipped (%s)\n", skip);
+                } else {
+                    const auto ptw0 = Clock::now();
+                    const double mass = prompt_tail->apply(drive.d.usage);
+                    const std::vector<float> ptsnap = drive.d.usage;   // no decay, no heat: the round only reads it
+                    const int64_t nsw0 = adapt_nswaps;
+                    tail_cap = prompt_tail->config().cap;
+                    const bool pt_ok = adapt(ptsnap);
+                    tail_cap = 0;
+                    const int64_t nsw = adapt_nswaps - nsw0;
+                    adapt_nswaps = nsw0;   // the decode timing line's swaps/window counts the decode rounds only
+                    if (!pt_ok) {
+                        std::printf("ERR the prompt-tail tier round after the prompt failed\n");
+                        return 1;
+                    }
+                    apply_pending(true);   // the copies land and the tables follow (the first window plans from them)
+                    std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL: %lld-token prompt, %lld layers, %.1f usage added, %lld "
+                                         "swaps into the decode tier in %.1f ms\n", (long long) (n - resume),
+                                 (long long) prompt_tail->layers_seen(), mass, (long long) nsw,
+                                 std::chrono::duration<double, std::milli>(Clock::now() - ptw0).count());
+                }
+            }
+            if (il_parts > 0)
             if (il_parts > 0)
                 std::fprintf(stderr, "strata batch: the prompt was read in %lld parts, the slots decoding %.0f ms between "
                                      "them\n", (long long) il_parts + 1, il_ms);
