@@ -266,6 +266,61 @@ __device__ __forceinline__ void gdn_ab_body(const int bx, const float* __restric
     }
 }
 
+// Opt-in STRATA_GDN_AB_HIP=1: 4 warps (128 threads) per row, 2*h_v blocks (64 blocks = 256 waves across 96 CUs),
+// exact T=1..8 specializations, zero register spill (vs 32 blocks x 64 threads with acc[16] spill at T=7..8).
+template <int T>
+__global__ void __launch_bounds__(128) gdn_ab_hip_w4_kernel(const float* __restrict__ x, const uint16_t* __restrict__ wa,
+                                                            const uint16_t* __restrict__ wb, const float* __restrict__ dt,
+                                                            const float* __restrict__ ssm_a, float* __restrict__ gate,
+                                                            float* __restrict__ beta, int n, int h_v) {
+    const int row = (int) blockIdx.x;
+    const bool is_beta = row >= h_v;
+    const int r = is_beta ? row - h_v : row;
+    const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
+    const uint4* w4 = reinterpret_cast<const uint4*>((is_beta ? wb : wa) + (size_t) r * n);
+    float acc[T];
+#pragma unroll
+    for (int k = 0; k < T; ++k) acc[k] = 0.0f;
+    for (int j = t; j < n / 8; j += 128) {
+        const uint4 wv = __ldg(w4 + j);
+        const float w0 = __uint_as_float(wv.x << 16), w1 = __uint_as_float(wv.x & 0xffff0000u);
+        const float w2 = __uint_as_float(wv.y << 16), w3 = __uint_as_float(wv.y & 0xffff0000u);
+        const float w4f = __uint_as_float(wv.z << 16), w5 = __uint_as_float(wv.z & 0xffff0000u);
+        const float w6 = __uint_as_float(wv.w << 16), w7 = __uint_as_float(wv.w & 0xffff0000u);
+#pragma unroll
+        for (int k = 0; k < T; ++k) {
+            const float* xt = x + (size_t) k * n;
+            const float4 xa = __ldg(reinterpret_cast<const float4*>(xt + j * 8));
+            const float4 xb = __ldg(reinterpret_cast<const float4*>(xt + j * 8 + 4));
+            float a = acc[k];
+            a = fmaf(w0, xa.x, a); a = fmaf(w1, xa.y, a);
+            a = fmaf(w2, xa.z, a); a = fmaf(w3, xa.w, a);
+            a = fmaf(w4f, xb.x, a); a = fmaf(w5, xb.y, a);
+            a = fmaf(w6, xb.z, a); a = fmaf(w7, xb.w, a);
+            acc[k] = a;
+        }
+    }
+    __shared__ float sm[4][T];
+#pragma unroll
+    for (int k = 0; k < T; ++k) {
+        float a = acc[k];
+#pragma unroll
+        for (int o = 16; o > 0; o >>= 1) a += __shfl_xor_sync(0xffffffffu, a, o);
+        if (lane == 0) sm[warp][k] = a;
+    }
+    __syncthreads();
+    if (t < T) {
+        const float a = sm[0][t] + sm[1][t] + sm[2][t] + sm[3][t];
+        if (is_beta) {
+            beta[(size_t) t * h_v + r] = 1.0f / (1.0f + __expf(-a));
+        } else {
+            const float v = a + dt[r];
+            const float sp = v > 20.0f ? v : log1pf(__expf(v));
+            gate[(size_t) t * h_v + r] = sp * ssm_a[r];
+        }
+    }
+}
+
 template <int MAX_T = kVerifyNarrowT, bool EXACT_T = false>
 __global__ void __launch_bounds__(64) gdn_ab_multi_kernel(const float* __restrict__ x, const uint16_t* __restrict__ wa,
                                                           const uint16_t* __restrict__ wb,
@@ -2392,6 +2447,28 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
             }
         }
         check("gdn_ab_wmma_r97");
+        return;
+    }
+#endif
+#if defined(__HIPCC__)
+    static const bool ab_hip_w4 = [] {
+        const char* v = std::getenv("STRATA_GDN_AB_HIP");
+        return v != nullptr && v[0] == '1';
+    }();
+    cudaStream_t ab_st = (cudaStream_t) stream;
+    if (ab_hip_w4 && n_tok >= 1 && n_tok <= 8 && n_embd % 8 == 0) {
+        const unsigned rblocks = (unsigned) (2 * h_v);
+        switch (n_tok) {
+            case 1: gdn_ab_hip_w4_kernel<1><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            case 2: gdn_ab_hip_w4_kernel<2><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            case 3: gdn_ab_hip_w4_kernel<3><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            case 4: gdn_ab_hip_w4_kernel<4><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            case 5: gdn_ab_hip_w4_kernel<5><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            case 6: gdn_ab_hip_w4_kernel<6><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            case 7: gdn_ab_hip_w4_kernel<7><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+            default: gdn_ab_hip_w4_kernel<8><<<rblocks, 128, 0, ab_st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v); break;
+        }
+        check("gdn_ab_hip_w4");
         return;
     }
 #endif
