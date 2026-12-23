@@ -161,6 +161,7 @@
 #endif
 #include "strata/core/native_dense.hpp"
 #include "strata/program/adapt_decay.hpp"
+#include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/batch_direct_slot.hpp"
 #include "strata/core/reference_placement.hpp"
 #include "strata/program/batch_read.hpp"
@@ -16150,7 +16151,9 @@ int main(int argc, char** argv) {
         if (resident_ok) {
             // --adapt-async: twice the exchange buffers - the second half bounces the copies in whose source is not
             // page-locked (an asynchronous copy instead of the driver's staged, synchronous one)
-            const int64_t ex_want = std::min<int64_t>(o.adapt_swaps, 192);
+            // STRATA_ADAPT_SWAPS_AUTO=1 (default off): the online budget may grow to 192 swaps a round
+            const int64_t sw_top = std::getenv("STRATA_ADAPT_SWAPS_AUTO") != nullptr ? 192 : o.adapt_swaps;
+            const int64_t ex_want = std::min<int64_t>(sw_top, 192);
             if (o.adapt_async && !src.reserve_exchanges(2 * ex_want, err, ex_want)) {
                 if (ex_want > 96 && src.reserve_exchanges(2 * 96, err, 96)) {
                     if (!o.adapt_swaps_given) o.adapt_swaps = 96;
@@ -16163,7 +16166,7 @@ int main(int argc, char** argv) {
             if (o.adapt_async && !src.exchange_pinned())
                 adapt_async_off("the exchange buffers could not be page-locked");
             if (o.adapt_every > 0 && o.adapt_swaps > 0 &&
-                !src.reserve_exchanges(std::min<int64_t>(o.adapt_swaps, 192), err)) {
+                !src.reserve_exchanges(std::min<int64_t>(sw_top, 192), err)) {
                 if (o.adapt_swaps > 96 && src.reserve_exchanges(96, err)) {
                     if (!o.adapt_swaps_given) o.adapt_swaps = 96;
                 } else {
@@ -20378,9 +20381,15 @@ int main(int argc, char** argv) {
             for (float& v : drive.d.usage) v *= o.adapt_decay;
             return snap;
         };
+        strata::program::SwapBudget sbud = strata::program::SwapBudget::from_env(o.adapt_swaps, 192);   // STRATA_ADAPT_SWAPS_AUTO
+        auto swap_base = [&]() -> int {
+            const int c = sbud.on() ? sbud.swaps() : o.adapt_swaps;
+            return c;
+        };
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
+            sbud.round(o.adapt_every);
             if (remote_opt && !remote_opt->adapt(usage_snap, host_res, pending, o.adapt_swaps, *srcp)) return false;
             const bool zs_on = adapt_zero_stall;
             if (zs_on) {
@@ -20390,8 +20399,8 @@ int main(int argc, char** argv) {
             const double cache_cov = (g.n_layers > 0 && g.n_expert > 0)
                 ? (double) xcache.slots() / (double) (g.n_layers * g.n_expert) : 0.5;
             const int swap_cap = zs_on
-                ? strata::core::async_promo::smooth_swap_budget(o.adapt_swaps, adapt_active_slots, cache_cov)
-                : o.adapt_swaps;
+                ? strata::core::async_promo::smooth_swap_budget(swap_base(), adapt_active_slots, cache_cov)
+                : swap_base();
             const int cd_rounds = adapt_active_slots >= 4 ? 2 : 1;
             const float admit_margin = adapt_active_slots >= 4 ? 1.15f : 1.0f;
             if (swap_cap <= 0) return true;
@@ -20800,7 +20809,8 @@ int main(int argc, char** argv) {
         // exchange buffers, no RAM moves (see a_arena below)
         const bool a_arena = srcp == &arena_src;
         // as the blocking tier's exchange buffers; the arena has none, so its rounds are as large as the blocking tier's
-        const int64_t a_cap = a_arena ? o.adapt_swaps : std::min<int64_t>(o.adapt_swaps, 192);
+        const int64_t a_top = sbud.on() ? std::max<int64_t>(o.adapt_swaps, 192) : o.adapt_swaps;   // STRATA_ADAPT_SWAPS_AUTO: room to grow
+        const int64_t a_cap = a_arena ? a_top : std::min<int64_t>(a_top, 192);
         const auto a_env = [](const char* name, int def) {
             const char* v = ::strata::program::RuntimeConfig::value(name);
             return v != nullptr && *v != 0 ? std::atoi(v) : def;
@@ -20870,7 +20880,7 @@ int main(int argc, char** argv) {
             std::sort(all.begin(), all.end(), [](const C& a, const C& b) { return a.gain > b.gain; });
             aswaps.clear();
             for (const C& c : all) {
-                if ((int64_t) aswaps.size() >= a_cap) break;
+                if ((int64_t) aswaps.size() >= std::min<int64_t>(a_cap, swap_base())) break;
                 const int32_t slot = a_res[(size_t) c.layer * g.n_expert + c.out];
                 if (slot < 0) continue;
 #if defined(STRATA_HAVE_Q4S)
@@ -21034,6 +21044,7 @@ int main(int argc, char** argv) {
                     a_last = a_win;
                     ++a_rounds;
                     a_t0 = Clock::now();
+                    sbud.round(o.adapt_every);
                     a_usage = drive.d.usage;
                     a_res = host_res;
                     // #477: the routing counted, as adapt() counts it (--expert-profile-save; else `heat` is empty)
