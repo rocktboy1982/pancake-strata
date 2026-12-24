@@ -1,0 +1,15 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       90 100.0% [95.9, 100.0]     100.0%          1.4s      1.5s
+                       time-AUC 0.743 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 46.7% / 97.8% / 100.0% / 100.0%)
+                       by kind: code_edit 100% (n=40)  tool_call 100% (n=35)  qa 100% (n=15)
+ecap-res                  90 100.0% [95.9, 100.0]     100.0%          1.3s      1.3s  success  +0.0 pts [ +0.0,  +0.0] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.763 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 66.7% / 98.9% / 98.9% / 100.0%)  vs base +0.021 [-0.008, +0.047]
+                       by kind: code_edit 100% (n=40)  tool_call 100% (n=35)  qa 100% (n=15)
+arena-exact               90 100.0% [95.9, 100.0]     100.0%          1.5s      1.4s  success  +0.0 pts [ +0.0,  +0.0] PASS; validity  +0.0 [ +0.0,  +0.0] PASS  => PASS
+                       time-AUC 0.757 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 50.0% / 98.9% / 100.0% / 100.0%)  vs base +0.014 [-0.004, +0.035]
+                       by kind: code_edit 100% (n=40)  tool_call 100% (n=35)  qa 100% (n=15)
+arena-ecap                90  97.8% [92.3,  99.4]     100.0%          1.2s      1.3s  success  -2.2 pts [ -8.9,  +0.0] INCONCLUSIVE; validity  +0.0 [ +0.0,  +0.0] PASS  => INCONCLUSIVE
+                       time-AUC 0.765 (horizon 6 s; success within 25% / 50% / 75% / 100% of it: 62.2% / 96.7% / 97.8% / 97.8%)  vs base +0.022 [-0.029, +0.057]
+                       by kind: code_edit 100% (n=40)  tool_call 94% (n=35)  qa 100% (n=15)
+                         tc-pick-tool           arm  60%  base 100%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks and repetitions

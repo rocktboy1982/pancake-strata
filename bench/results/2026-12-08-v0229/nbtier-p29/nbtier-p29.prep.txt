@@ -1,0 +1,2 @@
+spec p29 tier: arms exact_old,exact_p29,bal_p29,max_p29 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbtier-p29.spec/tier.json
+spec p29 tier_txt: arms exact_old,exact_p29,bal_p29,max_p29,exact_old2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbtier-p29.spec/tier_txt.json

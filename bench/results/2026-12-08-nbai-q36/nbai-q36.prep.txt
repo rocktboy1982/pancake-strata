@@ -1,0 +1,1 @@
+spec q36: arms base,allin cases short,long32k,long64k reps 2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-q36.spec/spec.json

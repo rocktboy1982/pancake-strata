@@ -1,0 +1,145 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-08T13:57:37 prev_run_s=NA gap_s=NA rd_sect=7355862832 wr_sect=193809760 io_ticks_ms=4837912 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=453056 mlocked_kb=112 memavail_kb=60724976 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-08T14:00:41 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 bal_old              short 134.1 edit 205.5 long3k 130.3/1830p 2906t long64k 110.9/3072p 65211t  foreign CPU 2% [('sh', 2), ('kworker/u133:3-KFD IH', 1), ('rcu_preempt', 0)]  gpu 1903/1249 MHz 54C 155W gtt 482M cpu 2626MHz 55C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:01:25 prev_run_s=223 gap_s=228 rd_sect=7355881904 wr_sect=193811832 io_ticks_ms=4838118 d_rd_sect=19072 d_wr_sect=2072 d_io_ticks_ms=206 cached_kb=32624632 mlocked_kb=112 memavail_kb=60673700 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:03:26 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 bal_ours_newmtp      short 152.4 edit 176.9 long3k 136.0/1835p 2906t long64k 130.1/3072p 65211t  foreign CPU 2% [('sh', 2), ('dbus-daemon', 0), ('kworker/u133:7-KFD IH', 0)]  gpu 1909/1249 MHz 54C 156W gtt 482M cpu 2557MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:04:10 prev_run_s=160 gap_s=165 rd_sect=7355882064 wr_sect=193812464 io_ticks_ms=4838122 d_rd_sect=160 d_wr_sect=632 d_io_ticks_ms=4 cached_kb=33524312 mlocked_kb=112 memavail_kb=60673244 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:06:11 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 bal_p29_oldmtp       short 133.9 edit 206.7 long3k 129.8/1830p 2906t long64k 133.2/3080p 65211t  foreign CPU 2% [('udisksd', 2), ('sh', 2), ('systemd', 0)]  gpu 2037/1249 MHz 54C 163W gtt 482M cpu 2742MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:06:55 prev_run_s=160 gap_s=165 rd_sect=7355882224 wr_sect=193813184 io_ticks_ms=4838126 d_rd_sect=160 d_wr_sect=720 d_io_ticks_ms=4 cached_kb=33526484 mlocked_kb=112 memavail_kb=60683492 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:08:56 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 bal_p29_newmtp       short 152.0 edit 176.5 long3k 137.2/1844p 2906t long64k 131.0/3083p 65211t  foreign CPU 2% [('sh', 2), ('systemd', 0), ('kworker/u133:7-KFD IH', 0)]  gpu 2038/1249 MHz 54C 162W gtt 482M cpu 2700MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:09:40 prev_run_s=160 gap_s=165 rd_sect=7355882400 wr_sect=193813840 io_ticks_ms=4838134 d_rd_sect=176 d_wr_sect=656 d_io_ticks_ms=8 cached_kb=33526536 mlocked_kb=112 memavail_kb=60661852 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:11:41 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 bal_old_late         short 134.0 edit 207.0 long3k 137.6/1826p 2906t long64k 135.4/3072p 65212t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('kworker/u133:7-KFD IH', 0)]  gpu 1911/1249 MHz 54C 156W gtt 482M cpu 2677MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:12:25 prev_run_s=160 gap_s=165 rd_sect=7355882584 wr_sect=193814608 io_ticks_ms=4838140 d_rd_sect=184 d_wr_sect=768 d_io_ticks_ms=6 cached_kb=33526676 mlocked_kb=112 memavail_kb=60692516 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T14:14:25 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 bal_old_late         short 134.1 edit 205.6 long3k 138.5/1803p 2907t long64k 134.5/3073p 65212t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('dbus-daemon', 0)]  gpu 2037/1249 MHz 54C 163W gtt 482M cpu 2521MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:15:08 prev_run_s=159 gap_s=164 rd_sect=7355882728 wr_sect=193815288 io_ticks_ms=4838144 d_rd_sect=144 d_wr_sect=680 d_io_ticks_ms=4 cached_kb=33526768 mlocked_kb=112 memavail_kb=60668584 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:17:10 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 bal_p29_newmtp       short 152.1 edit 176.6 long3k 129.0/1837p 2907t long64k 113.0/3080p 65212t  foreign CPU 2% [('sh', 2), ('kworker/31:1-mm_percpu_wq', 0), ('kworker/0:1-mm_percpu_wq', 0)]  gpu 2041/1249 MHz 54C 163W gtt 482M cpu 2611MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:17:53 prev_run_s=160 gap_s=165 rd_sect=7355882920 wr_sect=193815984 io_ticks_ms=4838149 d_rd_sect=192 d_wr_sect=696 d_io_ticks_ms=5 cached_kb=33526824 mlocked_kb=112 memavail_kb=60677012 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:19:55 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 bal_p29_oldmtp       short 134.1 edit 205.6 long3k 138.6/1838p 2907t long64k 140.4/3083p 65212t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('migration/28', 0)]  gpu 1903/1249 MHz 54C 155W gtt 482M cpu 2606MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:20:39 prev_run_s=160 gap_s=165 rd_sect=7355883072 wr_sect=193816752 io_ticks_ms=4838151 d_rd_sect=152 d_wr_sect=768 d_io_ticks_ms=2 cached_kb=33526876 mlocked_kb=112 memavail_kb=60686516 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:22:40 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 bal_ours_newmtp      short 152.2 edit 176.9 long3k 136.1/1821p 2907t long64k 124.8/3071p 65212t  foreign CPU 2% [('sh', 3), ('kworker/u133:6-KFD IH', 1), ('kworker/14:2-events', 0)]  gpu 1904/1249 MHz 54C 155W gtt 482M cpu 2747MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:23:24 prev_run_s=160 gap_s=165 rd_sect=7355883232 wr_sect=193817456 io_ticks_ms=4838163 d_rd_sect=160 d_wr_sect=704 d_io_ticks_ms=12 cached_kb=33526936 mlocked_kb=112 memavail_kb=60628160 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:25:25 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 bal_old              short 134.1 edit 207.0 long3k 139.4/1820p 2907t long64k 133.4/3073p 65212t  foreign CPU 2% [('sh', 2), ('migration/24', 0), ('gnome-shell', 0)]  gpu 1902/1249 MHz 54C 155W gtt 482M cpu 2619MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:26:08 prev_run_s=160 gap_s=165 rd_sect=7355883392 wr_sect=193818096 io_ticks_ms=4838173 d_rd_sect=160 d_wr_sect=640 d_io_ticks_ms=10 cached_kb=33527152 mlocked_kb=112 memavail_kb=60590596 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:28:10 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 2 bal_old              short 134.0 edit 206.8 long3k 137.6/1834p 2907t long64k 120.5/3073p 65212t  foreign CPU 2% [('sh', 3), ('NetworkManager', 0), ('gsd-housekeepin', 0)]  gpu 1915/1249 MHz 54C 154W gtt 482M cpu 2661MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:28:53 prev_run_s=160 gap_s=165 rd_sect=7355883560 wr_sect=193818840 io_ticks_ms=4838179 d_rd_sect=168 d_wr_sect=744 d_io_ticks_ms=6 cached_kb=33527348 mlocked_kb=112 memavail_kb=60671624 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:30:54 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 2 bal_ours_newmtp      short 152.4 edit 177.0 long3k 135.1/1823p 2907t long64k 129.0/3071p 65212t  foreign CPU 2% [('sh', 3), ('dbus-daemon', 0), ('kworker/20:0-events', 0)]  gpu 1904/1249 MHz 54C 155W gtt 482M cpu 2676MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:31:38 prev_run_s=160 gap_s=165 rd_sect=7355883720 wr_sect=193819472 io_ticks_ms=4838197 d_rd_sect=160 d_wr_sect=632 d_io_ticks_ms=18 cached_kb=33527464 mlocked_kb=112 memavail_kb=60681940 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:33:39 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 2 bal_p29_oldmtp       short 133.9 edit 207.0 long3k 130.6/1837p 2907t long64k 142.8/3082p 65212t  foreign CPU 2% [('sh', 3), ('ksoftirqd/21', 0), ('kworker/u133:2-KFD IH', 0)]  gpu 1900/1249 MHz 54C 155W gtt 482M cpu 2692MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:34:23 prev_run_s=160 gap_s=165 rd_sect=7355883896 wr_sect=193820192 io_ticks_ms=4838220 d_rd_sect=176 d_wr_sect=720 d_io_ticks_ms=23 cached_kb=33527620 mlocked_kb=112 memavail_kb=60651264 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:36:24 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 2 bal_p29_newmtp       short 152.1 edit 176.5 long3k 147.0/1830p 2907t long64k 121.9/3080p 65212t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('dbus-daemon', 0)]  gpu 2038/1249 MHz 54C 163W gtt 482M cpu 2653MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T14:37:08 prev_run_s=160 gap_s=165 rd_sect=7355884056 wr_sect=193820840 io_ticks_ms=4838223 d_rd_sect=160 d_wr_sect=648 d_io_ticks_ms=3 cached_kb=33527660 mlocked_kb=112 memavail_kb=60686860 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T14:39:09 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 2 bal_old_late         short 134.1 edit 205.7 long3k 129.9/1820p 2907t long64k 133.2/3071p 65212t  foreign CPU 2% [('sh', 2), ('kworker/u133:5-KFD IH', 1), ('ksoftirqd/1', 0)]  gpu 1914/1249 MHz 54C 157W gtt 482M cpu 2820MHz 57C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  bal_old                 134.1 +-   0.1  (n=3)
+                              drafts accepted 0.74
+  short  bal_ours_newmtp         152.3 +-   0.3  (n=3)   vs bal_old: +13.6% +-  0.3%  -> better
+                              drafts accepted 0.83
+  short  bal_p29_oldmtp          134.0 +-   0.3  (n=3)   vs bal_old:  -0.1% +-  0.2%  -> no difference
+                              drafts accepted 0.74
+  short  bal_p29_newmtp          152.1 +-   0.1  (n=3)   vs bal_old: +13.4% +-  0.2%  -> better
+                              drafts accepted 0.83
+  short  bal_old_late            134.1 +-   0.1  (n=3)   vs bal_old:  +0.0% +-  0.2%  -> no difference
+                              drafts accepted 0.74
+  edit   bal_old                 206.4 +-   2.0  (n=3)
+                              drafts accepted 0.97
+  edit   bal_ours_newmtp         176.9 +-   0.1  (n=3)   vs bal_old: -14.3% +-  1.0%  -> worse
+                              drafts accepted 0.98
+  edit   bal_p29_oldmtp          206.4 +-   1.8  (n=3)   vs bal_old:  -0.0% +-  1.6%  -> no difference
+                              drafts accepted 0.97
+  edit   bal_p29_newmtp          176.5 +-   0.1  (n=3)   vs bal_old: -14.5% +-  0.9%  -> worse
+                              drafts accepted 0.98
+  edit   bal_old_late            206.1 +-   1.9  (n=3)   vs bal_old:  -0.2% +-  1.9%  -> no difference
+                              drafts accepted 0.96
+  long3k bal_old                1827.9 +-  17.9  (n=3)
+  long3k bal_ours_newmtp        1826.4 +-  19.0  (n=3)   vs bal_old:  -0.1% +-  1.1%  -> no difference
+  long3k bal_p29_oldmtp         1835.1 +-  10.6  (n=3)   vs bal_old:  +0.4% +-  1.3%  -> no difference
+  long3k bal_p29_newmtp         1837.2 +-  16.6  (n=3)   vs bal_old:  +0.5% +-  1.5%  -> no difference
+  long3k bal_old_late           1816.0 +-  29.6  (n=3)   vs bal_old:  -0.6% +-  0.9%  -> no difference
+  long64k bal_old                3072.5 +-   1.7  (n=3)
+  long64k bal_ours_newmtp        3071.4 +-   2.0  (n=3)   vs bal_old:  -0.0% +-  0.1%  -> no difference
+  long64k bal_p29_oldmtp         3081.8 +-   3.8  (n=3)   vs bal_old:  +0.3% +-  0.1%  -> better
+  long64k bal_p29_newmtp         3081.1 +-   4.0  (n=3)   vs bal_old:  +0.3% +-  0.2%  -> better
+  long64k bal_old_late           3071.9 +-   3.1  (n=3)   vs bal_old:  -0.0% +-  0.1%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  bal_ours_newmtp      DIFFERENT text -> lossy or placement-dependent: quality gate
+  bal_p29_oldmtp       identical on every case -> exact
+  bal_p29_newmtp       DIFFERENT text -> lossy or placement-dependent: quality gate
+  bal_old_late         identical on every case -> exact

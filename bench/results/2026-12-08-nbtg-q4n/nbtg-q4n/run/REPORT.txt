@@ -1,0 +1,16 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      600  67.5% [63.7,  71.1]       n/a           1.8s      3.2s
+                       time-AUC 0.507 (horizon 8 s; success within 25% / 50% / 75% / 100% of it: 42.0% / 65.5% / 67.0% / 67.5%)
+                       by kind: code_edit 68% (n=600)
+bal_new                  300  67.7% [62.2,  72.7]       n/a           1.7s      3.0s  success  +0.2 pts [ -2.7,  +2.8] PASS  => PASS
+                       time-AUC 0.516 (horizon 8 s; success within 25% / 50% / 75% / 100% of it: 45.7% / 66.7% / 67.7% / 67.7%)  vs base +0.009 [-0.010, +0.027]
+                       by kind: code_edit 68% (n=300)
+                         hist-strata-control-tune-apply-args-to-argv arm  33%  base 100%
+                         impl-image-qimage-cmake-defs arm  67%  base   0%
+                         impl-serve-responses-text-format arm 100%  base  33%
+max_new                  300  68.7% [63.2,  73.7]       n/a           1.7s      2.9s  success  +1.2 pts [ -0.7,  +3.2] PASS  => PASS
+                       time-AUC 0.524 (horizon 8 s; success within 25% / 50% / 75% / 100% of it: 48.3% / 67.0% / 68.7% / 68.7%)  vs base +0.017 [+0.005, +0.031]
+                       by kind: code_edit 69% (n=300)
+                         impl-serve-split-split-spec arm 100%  base  50%
+base run 2 vs run 1: -0.3 pts [-3.0, +2.3]
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

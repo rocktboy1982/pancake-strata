@@ -1,0 +1,56 @@
+meta arch=gfx1100 hipblaslt_version=100401 ws_mib=32 iters=5 reps=3 warm_ms=800 rot_mib=256 all=0 rocblas_sweep=1 pfg=0
+case dtype=bf16 T=8192 N=10240 K=2560 ldy=10240 nrot=3 heuristic_ok=9 getAllAlgos=0 lt_candidates=9 (ws cap 32 MiB)
+  rocblas solutions: 2
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               6.9027 ms   62.22 TFLOPS rel_l2=2.39e-06 heur#4
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32              10.5209 ms   40.82 TFLOPS rel_l2=2.39e-06 heur#5
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32              15.4855 ms   27.74 TFLOPS rel_l2=2.39e-06 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32              15.7708 ms   27.23 TFLOPS rel_l2=2.39e-06 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32              22.5421 ms   19.05 TFLOPS rel_l2=2.39e-06 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4               37.4637 ms   11.46 TFLOPS rel_l2=2.39e-06 heur#0
+RESULT dtype=bf16 T=8192 N=10240 K=2560 ldy=10240 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 6.9027 ms | blas_default 43.6885 ms (x6.33) | best_rocblas=rocblas:-289 43.4406 ms | pfg 0.0000 ms | best_lt_vs_rocblas=6.293 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=8192 N=320 K=10240 ldy=320 nrot=2 heuristic_ok=9 getAllAlgos=0 lt_candidates=9 (ws cap 32 MiB)
+  rocblas solutions: 7
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               1.0854 ms   49.46 TFLOPS rel_l2=1.45e-05 heur#5
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               1.6004 ms   33.55 TFLOPS rel_l2=1.45e-05 heur#4
+  #3 lt:1033:MT32x32x32_GSU1_WGM8_SU32               2.0133 ms   26.67 TFLOPS rel_l2=1.44e-05 heur#7
+  #4 lt:1034:MT32x32x32_GSU1_WGM8_SU32               2.0696 ms   25.94 TFLOPS rel_l2=1.44e-05 heur#8
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32               2.9733 ms   18.06 TFLOPS rel_l2=1.44e-05 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4                4.9056 ms   10.94 TFLOPS rel_l2=1.44e-05 heur#0
+RESULT dtype=bf16 T=8192 N=320 K=10240 ldy=320 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 1.0854 ms | blas_default 5.6143 ms (x5.17) | best_rocblas=rocblas:-290 5.2950 ms | pfg 0.0000 ms | best_lt_vs_rocblas=4.879 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=8192 N=10240 K=320 ldy=10240 nrot=8 heuristic_ok=9 getAllAlgos=0 lt_candidates=9 (ws cap 32 MiB)
+  rocblas solutions: 2
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               1.0159 ms   52.85 TFLOPS rel_l2=2.03e-07 heur#4
+  #2 lt:1034:MT32x32x32_GSU1_WGM8_SU32               2.1254 ms   25.26 TFLOPS rel_l2=2.03e-07 heur#8
+  #3 lt:1033:MT32x32x32_GSU1_WGM8_SU32               2.3805 ms   22.55 TFLOPS rel_l2=2.03e-07 heur#7
+  #4 lt:1037:MT64x16x64_GSU1_WGM8_SU32               2.9697 ms   18.08 TFLOPS rel_l2=2.03e-07 heur#6
+  #5 lt:1046:MT32x32x64_GSU1_WGM8_SU4                5.1607 ms   10.40 TFLOPS rel_l2=2.03e-07 heur#0
+  #6 rocblas:-289                                    5.2361 ms   10.25 TFLOPS rel_l2=0.00e+00 
+RESULT dtype=bf16 T=8192 N=10240 K=320 ldy=10240 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 1.0159 ms | blas_default 5.2899 ms (x5.21) | best_rocblas=rocblas:-289 5.2361 ms | pfg 0.0000 ms | best_lt_vs_rocblas=5.154 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=8192 N=2560 K=2560 ldy=2560 nrot=5 heuristic_ok=9 getAllAlgos=0 lt_candidates=9 (ws cap 32 MiB)
+  rocblas solutions: 2
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               1.8038 ms   59.53 TFLOPS rel_l2=2.39e-06 heur#4
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               2.6844 ms   40.00 TFLOPS rel_l2=2.39e-06 heur#5
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32               3.8933 ms   27.58 TFLOPS rel_l2=2.39e-06 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32               4.0750 ms   26.35 TFLOPS rel_l2=2.39e-06 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32               5.6831 ms   18.89 TFLOPS rel_l2=2.39e-06 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4                9.3788 ms   11.45 TFLOPS rel_l2=2.39e-06 heur#0
+RESULT dtype=bf16 T=8192 N=2560 K=2560 ldy=2560 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 1.8038 ms | blas_default 10.3424 ms (x5.73) | best_rocblas=rocblas:-289 10.2498 ms | pfg 0.0000 ms | best_lt_vs_rocblas=5.682 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=f16 T=8192 N=10240 K=2560 ldy=10240 nrot=3 heuristic_ok=7 getAllAlgos=0 lt_candidates=7 (ws cap 32 MiB)
+  rocblas solutions: 2
+  #1 lt:2106:MT96x96x32_GSU1_WGM8_SU32               7.1549 ms   60.03 TFLOPS rel_l2=7.98e-06 heur#4
+  #2 lt:2105:MT96x32x32_GSU1_WGM8_SU32              11.7204 ms   36.65 TFLOPS rel_l2=7.99e-06 heur#5
+  #3 lt:2104:MT32x32x32_GSU1_WGM8_SU32              15.9014 ms   27.01 TFLOPS rel_l2=7.99e-06 heur#6
+  #4 rocblas:-250                                   37.2328 ms   11.54 TFLOPS rel_l2=0.00e+00 
+  #5 lt:2115:MT32x32x64_GSU1_WGM8_SU4               37.5440 ms   11.44 TFLOPS rel_l2=7.99e-06 heur#0
+  #6 blas:default                                   37.8626 ms   11.34 TFLOPS rel_l2=0.00e+00 
+RESULT dtype=f16 T=8192 N=10240 K=2560 ldy=10240 best_lt=lt:2106:MT96x96x32_GSU1_WGM8_SU32 7.1549 ms | blas_default 37.8626 ms (x5.29) | best_rocblas=rocblas:-250 37.2328 ms | pfg 0.0000 ms | best_lt_vs_rocblas=5.204 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=f16 T=8192 N=2560 K=6144 ldy=2560 nrot=3 heuristic_ok=7 getAllAlgos=0 lt_candidates=7 (ws cap 32 MiB)
+  rocblas solutions: 2
+  #1 lt:2106:MT96x96x32_GSU1_WGM8_SU32               3.9793 ms   64.76 TFLOPS rel_l2=1.91e-05 heur#4
+  #2 lt:2105:MT96x32x32_GSU1_WGM8_SU32               7.2750 ms   35.42 TFLOPS rel_l2=1.91e-05 heur#5
+  #3 lt:2104:MT32x32x32_GSU1_WGM8_SU32              10.2903 ms   25.04 TFLOPS rel_l2=1.91e-05 heur#6
+  #4 lt:2115:MT32x32x64_GSU1_WGM8_SU4               22.5355 ms   11.44 TFLOPS rel_l2=1.91e-05 heur#0
+  #5 blas:default                                   22.6064 ms   11.40 TFLOPS rel_l2=0.00e+00 
+  #6 rocblas:-250                                   22.7531 ms   11.33 TFLOPS rel_l2=0.00e+00 
+RESULT dtype=f16 T=8192 N=2560 K=6144 ldy=2560 best_lt=lt:2106:MT96x96x32_GSU1_WGM8_SU32 3.9793 ms | blas_default 22.6064 ms (x5.68) | best_rocblas=rocblas:-250 22.7531 ms | pfg 0.0000 ms | best_lt_vs_rocblas=5.718 best_lt_vs_pfg=0.000 (>1: library faster)
+HL_H2H_DONE

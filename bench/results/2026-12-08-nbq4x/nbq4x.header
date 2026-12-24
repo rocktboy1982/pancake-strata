@@ -1,0 +1,4 @@
+NBQ4X_HEADER stamp=20261208-032340
+binary_base=/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata binary_nofp8=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata sha256=689b52efdb3be570ebcddead42429d970c6471b02bd933040c566033f528c30c
+table=/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt sha256=5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59 rows=101
+harness=/home/dan/clone-of-d/pancake-box/leads-test/pos27wt (be191c5ba6d doc_check: baseline the 3 upstream markdown files that arrived with ) rocm=/opt/rocm/core-10.2 hdd_free_gib=82 nvme_free_gib=58

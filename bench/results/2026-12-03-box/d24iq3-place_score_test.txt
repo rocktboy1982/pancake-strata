@@ -1,0 +1,1 @@
+place_score_test: all passed

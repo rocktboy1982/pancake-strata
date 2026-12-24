@@ -1,0 +1,4 @@
+NBMMQ_Q4B_HEADER stamp=20261207-235525
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-mmq-102/strata sha256=088fd076e6e6669ba703a88732740ec5d90fd87a84f58baa4a87411c5f549b58 head=117c554a849 settings register: the --loop help line is the one Loop sentence
+table=/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt sha256=5de5444f83d15cdf9adcefdb5a810912edd2f2728aa8764d71a6ee187b320a59
+spec=/home/dan/clone-of-d/pancake-box/leads-test/results/nbmmq-q4b.spec/spec.json harness=/home/dan/clone-of-d/pancake-box/leads-test/pos27wt (be191c5ba6d doc_check: baseline the 3 upstream markdown files that arrived with ) rocm=/opt/rocm/core-10.2 memlock_kb=unlimited hdd_free_gib=82 nvme_free_gib=58

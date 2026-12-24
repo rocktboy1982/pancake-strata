@@ -1,0 +1,2 @@
+iq3s_mr_parity: variants run: 2 (gather x vnni: no AVX-VNNI)
+iq3s_mr_parity: 41070 token-row vectors compared bit for bit, 0 failures

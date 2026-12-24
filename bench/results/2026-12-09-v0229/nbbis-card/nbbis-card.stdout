@@ -1,0 +1,109 @@
+STARTDIAG 2026-12-09T04:48:48 prev_run_s=NA gap_s=NA rd_sect=7380444304 wr_sect=217945888 io_ticks_ms=4953326 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=637688 mlocked_kb=112 memavail_kb=60630156 nvme_temp_c=38 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-09T04:51:53 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_new             short 141.8 edit 210.0  foreign CPU 2% [('sh', 2), ('kworker/20:0-events', 0)]  gpu 2066/1249 MHz 52C 165W gtt 500M cpu 3380MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:52:12 prev_run_s=199 gap_s=204 rd_sect=7380459584 wr_sect=217946552 io_ticks_ms=4953421 d_rd_sect=15280 d_wr_sect=664 d_io_ticks_ms=95 cached_kb=32804768 mlocked_kb=112 memavail_kb=60584512 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:54:13 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 d29d_new             short 141.3 edit 172.4  foreign CPU 2% [('sh', 2), ('gnome-shell', 0), ('kworker/24:0-mm_percpu_wq', 0)]  gpu 2068/1249 MHz 52C 165W gtt 500M cpu 3698MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:54:32 prev_run_s=135 gap_s=140 rd_sect=7380460320 wr_sect=217947176 io_ticks_ms=4953430 d_rd_sect=736 d_wr_sect=624 d_io_ticks_ms=9 cached_kb=32804444 mlocked_kb=112 memavail_kb=60568248 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:56:33 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 d29d_old             short 129.7 edit 199.3  foreign CPU 2% [('sh', 2), ('systemd', 1)]  gpu 2068/1249 MHz 52C 165W gtt 500M cpu 3558MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:56:53 prev_run_s=136 gap_s=141 rd_sect=7380460480 wr_sect=217947648 io_ticks_ms=4953434 d_rd_sect=160 d_wr_sect=472 d_io_ticks_ms=4 cached_kb=33707336 mlocked_kb=112 memavail_kb=60584940 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:58:54 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_old             short 130.0 edit 202.1  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('ksoftirqd/19', 0)]  gpu 2066/1249 MHz 52C 168W gtt 500M cpu 3702MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:59:15 prev_run_s=136 gap_s=141 rd_sect=7380460648 wr_sect=217948384 io_ticks_ms=4953453 d_rd_sect=168 d_wr_sect=736 d_io_ticks_ms=19 cached_kb=33707632 mlocked_kb=112 memavail_kb=60588500 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:01:16 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 d29b_new             short 141.5 edit 172.7  foreign CPU 2% [('sh', 3), ('kworker/u133:14-KFD IH', 0)]  gpu 2064/1249 MHz 52C 166W gtt 500M cpu 3556MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:01:35 prev_run_s=135 gap_s=140 rd_sect=7380460808 wr_sect=217948856 io_ticks_ms=4953457 d_rd_sect=160 d_wr_sect=472 d_io_ticks_ms=4 cached_kb=33707812 mlocked_kb=112 memavail_kb=60587224 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:03:36 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 d29c_new             short 141.2 edit 172.5  foreign CPU 1% [('sh', 2), ('kworker/u133:13-KFD IH', 0)]  gpu 2066/1249 MHz 52C 166W gtt 500M cpu 3510MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:03:55 prev_run_s=135 gap_s=140 rd_sect=7380460960 wr_sect=217949448 io_ticks_ms=4953474 d_rd_sect=152 d_wr_sect=592 d_io_ticks_ms=17 cached_kb=33706420 mlocked_kb=112 memavail_kb=60588632 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:05:56 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 d29b_old             short 129.9 edit 199.3  foreign CPU 2% [('sh', 2), ('migration/10', 0), ('migration/14', 0)]  gpu 2069/1249 MHz 52C 156W gtt 500M cpu 3424MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:06:16 prev_run_s=136 gap_s=141 rd_sect=7380461120 wr_sect=217950048 io_ticks_ms=4953481 d_rd_sect=160 d_wr_sect=600 d_io_ticks_ms=7 cached_kb=33708032 mlocked_kb=112 memavail_kb=60621028 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:08:18 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 d29b_old             short 129.8 edit 199.2  foreign CPU 1% [('sh', 3), ('kworker/u133:12-KFD IH', 0)]  gpu 2066/1249 MHz 52C 165W gtt 500M cpu 3433MHz 53C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:08:38 prev_run_s=136 gap_s=141 rd_sect=7380461288 wr_sect=217950632 io_ticks_ms=4953485 d_rd_sect=168 d_wr_sect=584 d_io_ticks_ms=4 cached_kb=33708092 mlocked_kb=112 memavail_kb=60592944 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:10:39 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 d29c_new             short 141.5 edit 172.6  foreign CPU 2% [('sh', 3), ('kworker/7:0-mm_percpu_wq', 0), ('kworker/u133:12-KFD IH', 0)]  gpu 2066/1249 MHz 52C 167W gtt 500M cpu 3380MHz 53C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:10:58 prev_run_s=135 gap_s=140 rd_sect=7380461424 wr_sect=217951232 io_ticks_ms=4953488 d_rd_sect=136 d_wr_sect=600 d_io_ticks_ms=3 cached_kb=33708712 mlocked_kb=112 memavail_kb=60525264 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:12:59 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 d29b_new             short 141.4 edit 172.6  foreign CPU 2% [('sh', 3), ('gnome-shell', 0)]  gpu 2066/1249 MHz 52C 165W gtt 500M cpu 3790MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:13:18 prev_run_s=135 gap_s=140 rd_sect=7380461568 wr_sect=217951944 io_ticks_ms=4953494 d_rd_sect=144 d_wr_sect=712 d_io_ticks_ms=6 cached_kb=33708756 mlocked_kb=112 memavail_kb=60614596 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:15:19 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 main_old             short 130.0 edit 203.6  foreign CPU 3% [('sh', 3), ('rcu_preempt', 0), ('kworker/18:2-events', 0)]  gpu 2067/1249 MHz 52C 160W gtt 500M cpu 3845MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:15:40 prev_run_s=136 gap_s=141 rd_sect=7380461728 wr_sect=217952544 io_ticks_ms=4953517 d_rd_sect=160 d_wr_sect=600 d_io_ticks_ms=23 cached_kb=33708804 mlocked_kb=112 memavail_kb=60596688 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:17:41 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 d29d_old             short 133.1 edit 200.0  foreign CPU 2% [('sh', 3)]  gpu 2067/1249 MHz 52C 162W gtt 500M cpu 3744MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:18:00 prev_run_s=136 gap_s=141 rd_sect=7380461880 wr_sect=217953136 io_ticks_ms=4953522 d_rd_sect=152 d_wr_sect=592 d_io_ticks_ms=5 cached_kb=33708968 mlocked_kb=112 memavail_kb=60602036 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:20:01 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 d29d_new             short 141.3 edit 172.3  foreign CPU 2% [('sh', 2), ('gnome-shell', 0), ('kworker/26:1-mm_percpu_wq', 0)]  gpu 2067/1249 MHz 52C 166W gtt 500M cpu 3699MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T05:20:21 prev_run_s=135 gap_s=140 rd_sect=7380462048 wr_sect=217953592 io_ticks_ms=4953535 d_rd_sect=168 d_wr_sect=456 d_io_ticks_ms=13 cached_kb=33709036 mlocked_kb=112 memavail_kb=60613840 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T05:22:22 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 1 main_new             short 141.6 edit 210.0  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('migration/10', 0)]  gpu 2065/1249 MHz 52C 168W gtt 500M cpu 3420MHz 52C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  main_new                141.7 +-   1.3  (n=2)
+                              drafts accepted 0.78
+  short  d29d_new                141.3 +-   0.0  (n=2)   vs main_new:  -0.3% +-  0.9%  -> no difference
+                              drafts accepted 0.79
+  short  d29d_old                131.4 +-  21.6  (n=2)   vs main_new:  -7.3% +- 16.1%  -> no difference
+                              drafts accepted 0.75
+  short  main_old                130.0 +-   0.0  (n=2)   vs main_new:  -8.3% +-  0.9%  -> worse
+                              drafts accepted 0.74
+  short  d29b_new                141.4 +-   0.6  (n=2)   vs main_new:  -0.2% +-  0.4%  -> no difference
+                              drafts accepted 0.79
+  short  d29c_new                141.3 +-   1.9  (n=2)   vs main_new:  -0.2% +-  2.2%  -> no difference
+                              drafts accepted 0.79
+  short  d29b_old                129.9 +-   0.6  (n=2)   vs main_new:  -8.4% +-  0.4%  -> worse
+                              drafts accepted 0.75
+  edit   main_new                210.0 +-   0.0  (n=2)
+                              drafts accepted 0.98
+  edit   d29d_new                172.4 +-   0.6  (n=2)   vs main_new: -17.9% +-  0.3%  -> worse
+                              drafts accepted 0.99
+  edit   d29d_old                199.7 +-   4.4  (n=2)   vs main_new:  -4.9% +-  2.1%  -> worse
+                              drafts accepted 0.95
+  edit   main_old                202.8 +-   9.5  (n=2)   vs main_new:  -3.4% +-  4.5%  -> no difference
+                              drafts accepted 0.96
+  edit   d29b_new                172.6 +-   0.6  (n=2)   vs main_new: -17.8% +-  0.3%  -> worse
+                              drafts accepted 0.99
+  edit   d29c_new                172.6 +-   0.6  (n=2)   vs main_new: -17.8% +-  0.3%  -> worse
+                              drafts accepted 0.99
+  edit   d29b_old                199.2 +-   0.6  (n=2)   vs main_new:  -5.1% +-  0.3%  -> worse
+                              drafts accepted 0.95
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  d29d_new             DIFFERENT text -> lossy or placement-dependent: quality gate
+  d29d_old             DIFFERENT text -> lossy or placement-dependent: quality gate
+  main_old             DIFFERENT text -> lossy or placement-dependent: quality gate
+  d29b_new             DIFFERENT text -> lossy or placement-dependent: quality gate
+  d29c_new             DIFFERENT text -> lossy or placement-dependent: quality gate
+  d29b_old             DIFFERENT text -> lossy or placement-dependent: quality gate

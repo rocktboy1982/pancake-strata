@@ -1,0 +1,15 @@
+health bal_old-r0-a0.engine.log: non-finite 0, fatal 0
+health bal_old-r1-a0.engine.log: non-finite 0, fatal 0
+health bal_old-r2-a0.engine.log: non-finite 0, fatal 0
+health bal_old_late-r0-a0.engine.log: non-finite 0, fatal 0
+health bal_old_late-r1-a0.engine.log: non-finite 0, fatal 0
+health bal_old_late-r2-a0.engine.log: non-finite 0, fatal 0
+health bal_ours_newmtp-r0-a0.engine.log: non-finite 0, fatal 0
+health bal_ours_newmtp-r1-a0.engine.log: non-finite 0, fatal 0
+health bal_ours_newmtp-r2-a0.engine.log: non-finite 0, fatal 0
+health bal_p29_newmtp-r0-a0.engine.log: non-finite 0, fatal 0
+health bal_p29_newmtp-r1-a0.engine.log: non-finite 0, fatal 0
+health bal_p29_newmtp-r2-a0.engine.log: non-finite 0, fatal 0
+health bal_p29_oldmtp-r0-a0.engine.log: non-finite 0, fatal 0
+health bal_p29_oldmtp-r1-a0.engine.log: non-finite 0, fatal 0
+health bal_p29_oldmtp-r2-a0.engine.log: non-finite 0, fatal 0

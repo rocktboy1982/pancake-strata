@@ -1,0 +1,8 @@
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-q4-102/strata: bytes 2 HITS; nm 1 HITS
+    bytes: _ZGVZN6strata7kernels3cpu17native_gu_rows_q4ERKNS1_9NativeFmtEPKhPKPKviPKPfiiNS1_16NativeArithmeticEE10ggml_exact
+    bytes: _ZZN6strata7kernels3cpu17native_gu_rows_q4ERKNS1_9NativeFmtEPKhPKPKviPKPfiiNS1_16NativeArithmeticEE10ggml_exact
+    nm: ::ggml_exact
+    mentions in messages (no symbol; --strict-mentions makes them hits): GGML, ggml, ggml-cpu, llama.cpp
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-q4-102/libstrata_pf_own.a: bytes CLEAN; nm CLEAN
+    mentions in messages (no symbol; --strict-mentions makes them hits): llama.cpp
+no ggml / llama.cpp symbol in 1 of 2 files

@@ -1,0 +1,4 @@
+tgiq3sh ref: 207/300 = 69.0% (Wilson 95% [63.6, 74.0])
+tgiq3sh ecap-res: INCONCLUSIVE success 199/300 = 66.3%, diff -2.7 pts, 95% interval [-6.3, +1.0] (INCONCLUSIVE, margin 5 pts), s/success 6.8, task flips (>= 40 pts) 4
+tgiq3sh arena-exact: PASS success 204/300 = 68.0%, diff -1.0 pts, 95% interval [-3.0, +0.7] (PASS, margin 5 pts), s/success 6.1, task flips (>= 40 pts) 1
+tgiq3sh arena-ecap: INCONCLUSIVE success 197/300 = 65.7%, diff -3.3 pts, 95% interval [-6.7, -0.0] (INCONCLUSIVE, margin 5 pts), s/success 5.4, task flips (>= 40 pts) 3

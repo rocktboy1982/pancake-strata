@@ -1,3 +1,5 @@
+> **pancake fork:** see [PANCAKE-MAIN.md](PANCAKE-MAIN.md).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="app/host/public/brand/strata-lockup-dark.svg">

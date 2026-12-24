@@ -1,0 +1,47 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-08T04:51:10 prev_run_s=NA gap_s=NA rd_sect=7345518432 wr_sect=182855160 io_ticks_ms=4795586 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=32668936 mlocked_kb=112 memavail_kb=60644656 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T04:53:11 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 exact                short 122.9 edit 188.7 long3k 113.8/1814p 2905t long64k 121.4/3048p 65210t  foreign CPU 2% [('sh', 2), ('systemd', 0), ('ksoftirqd/13', 0)]  gpu 1965/1249 MHz 55C 156W gtt 498M cpu 2571MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T04:53:55 prev_run_s=160 gap_s=165 rd_sect=7345518576 wr_sect=182855824 io_ticks_ms=4795592 d_rd_sect=144 d_wr_sect=664 d_io_ticks_ms=6 cached_kb=32668988 mlocked_kb=112 memavail_kb=60655128 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T04:55:56 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 kbenv                short 134.2 edit 204.0 long3k 134.4/1812p 2905t long64k 124.8/3054p 65210t  foreign CPU 2% [('sh', 2), ('udisksd', 2), ('gvfs-udisks2-vo', 0)]  gpu 1933/1249 MHz 54C 156W gtt 502M cpu 2572MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-08T04:56:40 prev_run_s=160 gap_s=165 rd_sect=7345518712 wr_sect=182856504 io_ticks_ms=4795595 d_rd_sect=136 d_wr_sect=680 d_io_ticks_ms=3 cached_kb=32669148 mlocked_kb=112 memavail_kb=60678100 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T04:58:41 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 pair                 short 130.2 edit 202.2 long3k 126.7/1791p 2905t long64k 129.6/3050p 65210t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('kworker/u133:4-KFD IH', 0)]  gpu 1945/1249 MHz 54C 157W gtt 502M cpu 2679MHz 57C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  exact                   122.9 +-   nan  (n=1)
+                              drafts accepted 0.74
+  short  kbenv                   134.2 +-   nan  (n=1)   vs exact:  +9.2% +-  nan%  -> no difference
+                              drafts accepted 0.74
+  short  pair                    130.2 +-   nan  (n=1)   vs exact:  +5.9% +-  nan%  -> no difference
+                              drafts accepted 0.74
+  edit   exact                   188.7 +-   nan  (n=1)
+                              drafts accepted 0.96
+  edit   kbenv                   204.0 +-   nan  (n=1)   vs exact:  +8.1% +-  nan%  -> no difference
+                              drafts accepted 0.95
+  edit   pair                    202.2 +-   nan  (n=1)   vs exact:  +7.2% +-  nan%  -> no difference
+                              drafts accepted 0.95
+  long3k exact                  1813.5 +-   nan  (n=1)
+  long3k kbenv                  1811.5 +-   nan  (n=1)   vs exact:  -0.1% +-  nan%  -> no difference
+  long3k pair                   1791.3 +-   nan  (n=1)   vs exact:  -1.2% +-  nan%  -> no difference
+  long64k exact                  3047.6 +-   nan  (n=1)
+  long64k kbenv                  3054.2 +-   nan  (n=1)   vs exact:  +0.2% +-  nan%  -> no difference
+  long64k pair                   3050.2 +-   nan  (n=1)   vs exact:  +0.1% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  kbenv                DIFFERENT text -> lossy or placement-dependent: quality gate
+  pair                 DIFFERENT text -> lossy or placement-dependent: quality gate

@@ -1,0 +1,4 @@
+  dup cap     0 B: copy backs 4000, without 0 of 4000 swaps
+  dup cap   768 B: copy backs 3020, without 980 of 4000 swaps
+  dup cap  4032 B: copy backs 0, without 4000 of 4000 swaps
+resident_dup_test: 64 checks passed

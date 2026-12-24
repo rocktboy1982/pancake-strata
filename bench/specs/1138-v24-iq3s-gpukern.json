@@ -1,0 +1,331 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "GPU DECODE-KERNEL SCREEN on the dev24 build + branch dev24-iq3-gpu (owner order 2026-12-03, secondary goal: develop technologies from our research to improve performance; code lead J, the GPU decode path; written by the PC session, NOT RUN). QUESTION: do three exact, default-off variants of the mode-8 gate/up + SwiGLU kernel and the LDS down kernel (native_gu_fused_kernel, native_down_lds_kernel: the kernels the IQ2_XS / IQ3_S verify window runs for every MoE layer) move decode on this box? (1) STRATA_GPU_GLOBAL_WEIGHTS=1: the expert weights are read with global_load instead of flat_load. In the default build every weight load of these kernels is a flat_load (ISA of the base: 120 flat loads and 2 global loads in native_gu_fused<22>, 48 of 49 in native_down_lds<42>); on RDNA3 a flat load counts against vmcnt AND lgkmcnt, so each LDS wait (staged grid, q8_1 rows) also waits for the weight loads in flight. The build macro STRATA_HIP_GLOBAL_WEIGHTS did this at compile time (T-050: flat_load 13,119 -> 108, GPU A/B never run); this is the per-launch form. Same bytes, same bits. (2) STRATA_GPU_DPP_SHFL=1: the lane-xor reductions of the same kernels as DPP row moves instead of ds_bpermute (190 / 160 ds_bpermute in the two kernels' ISA); a register move of the word the shuffle reads. Same bits. Expected: small (about 2-3% of the instructions). (3) STRATA_GPU_MOE_WAVES=12: the two kernels compiled for 12 waves per execution unit (128 VGPRs; the default kernels use 127..135 and 10 waves). Allocation only. A related fork attempt (dardeaw/strata-mxfp4-rdna fbb22b8b5c, waves_per_eu cap on gfx11 MXFP4) was reverted by its author (ee78a7270a): EXPECT FLAT or negative. DESIGN: reference iq3s-stack = the 1135 reference on build-d24 rebuilt from dev24-iq3-gpu (every new switch is default off, so it must reproduce 1135 within noise); arms: gw, dpp, waves (each alone) and all (the three together); iq2xs-stack and iq2xs-all repeat the reference and the bundle on the IQ2_XS pack, the model of the T-1987 census and the T-2008 window split (69% of the window is GPU wait there). drift_check is on: base-late = the late repeat of iq3s-stack. PROOF: each switch prints its startup line at the first mode-8 launch ('STRATA_GPU_GLOBAL_WEIGHTS=1: the mode-8 gate/up and LDS down kernels read the expert weights with global_load', 'STRATA_GPU_DPP_SHFL=1: ... DPP row moves', 'STRATA_GPU_MOE_WAVES=12: ...'); an arm without its line is INERT; the exit line 'STRATA_GPU_GLOBAL_WEIGHTS / _DPP_SHFL / _MOE_WAVES counters: gate/up launches N variant, M default' shows how many launches took a variant kernel (graph replays are not counted; the captured windows are launched once). EXACTNESS: the output bytes must equal the reference arm's wherever the reference is deterministic (the parity test native_expert_parity compares every variant with the default kernels bit for bit); the stack itself is LOSSY (ECAP) as in 1135. Nothing here enters a default without two clean runs above the 0.2% cut. COST: 8 arms + base-late, about 10 min each = about 1.5 h; drop iq2xs-stack and iq2xs-all first if short, then waves.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "iq3s-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "gw": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata: STRATA_GPU_GLOBAL_WEIGHTS=1: the mode-8 gate/up and LDS down kernels read the expert weights with global_load instead of flat_load"
+  ],
+  "dpp": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata: STRATA_GPU_DPP_SHFL=1: the mode-8 gate/up and LDS down kernels reduce across lanes with DPP row moves instead of ds_bpermute"
+  ],
+  "waves": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata: STRATA_GPU_MOE_WAVES=12: the mode-8 gate/up and LDS down kernels are compiled for 12 waves per execution unit"
+  ],
+  "all": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata: STRATA_GPU_GLOBAL_WEIGHTS=1: the mode-8 gate/up and LDS down kernels read the expert weights with global_load instead of flat_load",
+   "strata: STRATA_GPU_DPP_SHFL=1: the mode-8 gate/up and LDS down kernels reduce across lanes with DPP row moves instead of ds_bpermute",
+   "strata: STRATA_GPU_MOE_WAVES=12: the mode-8 gate/up and LDS down kernels are compiled for 12 waves per execution unit"
+  ],
+  "iq2xs-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "iq2xs-all": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata: STRATA_GPU_GLOBAL_WEIGHTS=1: the mode-8 gate/up and LDS down kernels read the expert weights with global_load instead of flat_load",
+   "strata: STRATA_GPU_DPP_SHFL=1: the mode-8 gate/up and LDS down kernels reduce across lanes with DPP row moves instead of ds_bpermute",
+   "strata: STRATA_GPU_MOE_WAVES=12: the mode-8 gate/up and LDS down kernels are compiled for 12 waves per execution unit"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "gw",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 6.0,
+   "why": "flat -> global loads for the weights of the two MoE kernels (about 12% of the GPU kernel time of the census, T-1987 re-split on gpuprof2): a 10% faster pair is 1.2% of the kernel time, 5-7% of the window only if the whole GPU set moved by 10%; estimate, not measured"
+  },
+  {
+   "arm": "gw",
+   "case": "edit",
+   "lo": -1.0,
+   "hi": 6.0
+  },
+  {
+   "arm": "dpp",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 2.0,
+   "why": "190 ds_bpermute of about 7,100 instructions in the gate/up kernel; estimate, not measured"
+  },
+  {
+   "arm": "waves",
+   "case": "short",
+   "lo": -3.0,
+   "hi": 3.0,
+   "why": "occupancy 10 -> 12 waves; the fork's own attempt on MXFP4 was reverted (dardeaw ee78a7270a): EXPECT FLAT"
+  },
+  {
+   "arm": "all",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 7.0
+  },
+  {
+   "arm": "all",
+   "case": "longdec32k",
+   "lo": -1.0,
+   "hi": 7.0
+  },
+  {
+   "arm": "iq2xs-all",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 7.0,
+   "why": "the IQ2_XS pack's gate/up IQ2_S (type 22) and IQ2_XXS / IQ1_M layers, down Q2_0: the census model; estimate, not measured"
+  }
+ ],
+ "stop": [
+  "an arm whose proof line count is 0 did not run its switch: INERT, not a result (a missing 'STRATA_GPU_..' startup line; an exit counter line with 0 variant launches)",
+  "iq3s-stack differs from the 1135 reference row by more than 8% on short or edit: the box state changed, judge nothing against the 1135 numbers",
+  "any arm prints a bitwise MISMATCH (native_expert_parity), or the output text differs from the reference arm's on the same prompt where the reference is deterministic: stop and report (all three switches are exact by design)",
+  "gw or all slower than the reference by more than 3% on short AND edit: write NEGATIVE and do not repeat before reading the ISA (a global_load weight stream can lose on L1 / TCP behaviour)",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "iq3s-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "gw": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GPU_GLOBAL_WEIGHTS": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "dpp": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GPU_DPP_SHFL": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "waves": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GPU_MOE_WAVES": "12"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "all": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GPU_GLOBAL_WEIGHTS": "1",
+    "STRATA_GPU_DPP_SHFL": "1",
+    "STRATA_GPU_MOE_WAVES": "12"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "iq2xs-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  },
+  "iq2xs-all": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GPU_GLOBAL_WEIGHTS": "1",
+    "STRATA_GPU_DPP_SHFL": "1",
+    "STRATA_GPU_MOE_WAVES": "12"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq2_xs",
+    "--native": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq2_xs/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq2_xs"
+   }
+  }
+ }
+}

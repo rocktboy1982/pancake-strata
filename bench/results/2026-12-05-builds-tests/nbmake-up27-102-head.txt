@@ -1,0 +1,1 @@
+117c554a849 settings register: the --loop help line is the one Loop sentence

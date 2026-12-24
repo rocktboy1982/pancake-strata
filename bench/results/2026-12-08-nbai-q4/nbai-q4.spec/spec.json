@@ -1,0 +1,70 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbai-q4.spec/ai-q4-preset.json",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "long3k",
+  "long64k"
+ ],
+ "note": "AI3 nbai-q4 (box-queue agent 2026-12-07): ALL-IN round 1 of Qwen4 (q4_lite) on the ip31 head: base = the stock build-q4l-102 (upstream defaults); exact = build-ip31q4-102 (nofp8 AUTO) + the tuned q4 hipBLASLt table + --prefill 8192 (the exact stack: its arm was never measured alone: nbq4x1); allin = exact + STRATA_PF_HCDOWN=1 + STRATA_GDN_CHUNKED=1 (lossy-small). Flags of nbq4s1; confirm tier A B B A, n=3 per arm. Is the all-in additive; is the decode flat.",
+ "proof": {
+  "base": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve.* --prefill 4096 "
+  ],
+  "exact": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "allin": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "base": [
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)",
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata --serve.* --prefill 8192 "
+  ],
+  "exact": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 4096 "
+  ],
+  "allin": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 4096 "
+  ]
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING: report counts",
+  "an arm whose proof line is absent is INERT, not a result",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q4l-102/strata",
+   "env": {},
+   "args": {}
+  },
+  "exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "allin": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_PF_HCDOWN": "1",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  }
+ }
+}

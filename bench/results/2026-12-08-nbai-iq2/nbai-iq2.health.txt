@@ -1,0 +1,6 @@
+health allin-tail-r0-a0.engine.log: non-finite 0, fatal 0
+health allin-tail-r1-a0.engine.log: non-finite 0, fatal 0
+health base-r0-a0.engine.log: non-finite 0, fatal 0
+health base-r1-a0.engine.log: non-finite 0, fatal 0
+health exact-r0-a0.engine.log: non-finite 0, fatal 0
+health exact-r1-a0.engine.log: non-finite 0, fatal 0

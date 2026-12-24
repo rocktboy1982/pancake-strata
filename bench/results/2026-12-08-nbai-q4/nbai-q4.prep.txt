@@ -1,0 +1,1 @@
+spec card: arms base,exact,allin -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-q4.spec/spec.json

@@ -1,0 +1,9 @@
+T=1     ldx=10240  lo=0 f16=0  identical
+T=7     ldx=10240  lo=1 f16=0  identical
+T=64    ldx=10240  lo=0 f16=1  identical
+T=1000  ldx=10240  lo=1 f16=1  identical
+T=4097  ldx=10240  lo=0 f16=0  identical
+T=4097  ldx=10304  lo=1 f16=0  identical
+T=257   ldx=10241  lo=0 f16=0  identical
+T=257   ldx=10241  lo=1 f16=1  identical
+RESULT: identical

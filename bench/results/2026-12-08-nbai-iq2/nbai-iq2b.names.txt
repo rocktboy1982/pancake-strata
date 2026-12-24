@@ -1,0 +1,1 @@
+switch STRATA_GDN_CHUNKED in the binary: yes

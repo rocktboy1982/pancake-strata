@@ -1,0 +1,20 @@
+== NQ1207 Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine, build-ip31q4-102) Exact-tier members: exact reply-text parity vs base (greedy, 25 requests, one engine start per arm), null arm baseb
+exact vs base: 20 of 25 requests identical; differing: long16k@char135, impl-launch-access-firewall-note@char287, hist-launch-settings-slug@char181, bug-tools-iq-pack-needs-bf16-2@char294, impl-tools-check-isa-guard-judge@char144
+tab vs base: 17 of 25 requests identical; differing: long16k@char163, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, hist-tools-calibrate-worker-candidates@char357, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+p8192 vs base: 17 of 25 requests identical; differing: long16k@char0, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char287, impl-serve-rumination-close-setting@char361, hist-tools-calibrate-worker-candidates@char50, hist-launch-settings-slug@char181, bug-tools-iq-pack-needs-bf16-2@char294, impl-tools-check-isa-guard-judge@char144
+baseb vs base: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char287, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char294, impl-tools-check-isa-guard-judge@char144
+stockfp8 vs base: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char181, bug-tools-iq-pack-needs-bf16-2@char294, impl-tools-check-isa-guard-judge@char146
+baseb2 vs base: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char287, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char294, impl-tools-check-isa-guard-judge@char144
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with base; INFORMATION: the speed verdict is the confirm stage)
+base: 25 replies ok, decode tokens 2997, weighted prompt rate 356 tok/s (1.000x of base), long reads long16k 1693 tok/s
+exact: 25 replies ok, decode tokens 3001, weighted prompt rate 470 tok/s (1.321x of base), long reads long16k 3062 tok/s
+tab: 25 replies ok, decode tokens 2989, weighted prompt rate 468 tok/s (1.316x of base), long reads long16k 2223 tok/s
+p8192: 25 replies ok, decode tokens 3007, weighted prompt rate 358 tok/s (1.007x of base), long reads long16k 2336 tok/s
+baseb: 25 replies ok, decode tokens 3000, weighted prompt rate 358 tok/s (1.008x of base), long reads long16k 1693 tok/s
+stockfp8: 25 replies ok, decode tokens 3017, weighted prompt rate 361 tok/s (1.016x of base), long reads long16k 1692 tok/s
+baseb2: 25 replies ok, decode tokens 3000, weighted prompt rate 359 tok/s (1.009x of base), long reads long16k 1694 tok/s
+NQ_VERDICT exact WITHIN-NULL: differs in 5 of 25 requests, the null (baseb) in 6 of 25
+NQ_VERDICT tab MORE-THAN-NULL: differs in 8 of 25 requests, the null (baseb) in 6 of 25
+NQ_VERDICT p8192 MORE-THAN-NULL: differs in 8 of 25 requests, the null (baseb) in 6 of 25
+NQ_VERDICT stockfp8 WITHIN-NULL: differs in 6 of 25 requests, the null (baseb) in 6 of 25
+NQ_VERDICT baseb2 WITHIN-NULL: differs in 6 of 25 requests, the null (baseb) in 6 of 25

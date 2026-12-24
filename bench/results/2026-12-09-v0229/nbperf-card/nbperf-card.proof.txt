@@ -1,0 +1,12 @@
+MM_PROOF ours ours-r0-a0.engine.log: ok
+MM_PROOF ours ours-r1-a0.engine.log: ok
+MM_PROOF fork_theirenv fork_theirenv-r0-a0.engine.log: ok
+MM_PROOF fork_theirenv fork_theirenv-r1-a0.engine.log: ok
+MM_PROOF adm_theirenv adm_theirenv-r0-a0.engine.log: ok
+MM_PROOF adm_theirenv adm_theirenv-r1-a0.engine.log: ok
+MM_PROOF perf_theirenv perf_theirenv-r0-a0.engine.log: ok
+MM_PROOF perf_theirenv perf_theirenv-r1-a0.engine.log: ok
+MM_PROOF perf_k4 perf_k4-r0-a0.engine.log: ok
+MM_PROOF perf_k4 perf_k4-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+PERF_ENV_PROOF ok: ours [2 names] 4 pids (want >= 2) ok; fork_theirenv [33 names] 2 pids (want >= 2) ok; adm_theirenv [33 names] 2 pids (want >= 2) ok; perf_theirenv+perf_k4 [33 names] 5 pids (want >= 4) ok

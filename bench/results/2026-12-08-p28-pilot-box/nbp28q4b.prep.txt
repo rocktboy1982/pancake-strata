@@ -1,0 +1,1 @@
+spec p28: arms ours,theirs,theirs_stock names [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2] -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbp28q4b.spec/perf.json

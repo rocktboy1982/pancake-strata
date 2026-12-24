@@ -1,0 +1,2 @@
+summary non_top16_wins=0 of 73 cases kept_incumbent=1 needs_more_workspace=0
+phase_times warm_s=119.7 check_s=12.4 candidates_s=1275.8 wall_s=1317.0

@@ -1,0 +1,220 @@
+{
+ "arms": {
+  "ref": {
+   "stats": {
+    "n": 300,
+    "ok": 191,
+    "rate": 0.6366666666666667,
+    "lo": 0.5808305794961457,
+    "hi": 0.68904688297114,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6366666666666667
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.401,
+    "s_per_success": 5.1156910994764395,
+    "tokens_per_run": 238.77,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5329075611888111,
+    "within": {
+     "0.25": 0.5466666666666666,
+     "0.5": 0.62,
+     "0.75": 0.6366666666666667,
+     "1": 0.6366666666666667
+    }
+   }
+  },
+  "ecap": {
+   "stats": {
+    "n": 300,
+    "ok": 182,
+    "rate": 0.6066666666666667,
+    "lo": 0.5503742249074199,
+    "hi": 0.6602618433597298,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6066666666666667
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.8875,
+    "s_per_success": 4.2647637362637365,
+    "tokens_per_run": 237.15,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5269587703962704,
+    "within": {
+     "0.25": 0.5666666666666667,
+     "0.5": 0.5866666666666667,
+     "0.75": 0.6033333333333334,
+     "1": 0.6066666666666667
+    }
+   },
+   "success_diff": {
+    "diff": -0.03,
+    "lo": -0.07,
+    "hi": 0.006666666666666667,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": -0.005948790792540784,
+    "lo": -0.03899694055944056,
+    "hi": 0.024736123251748253
+   },
+   "success_verdict": "INCONCLUSIVE",
+   "verdict": "INCONCLUSIVE",
+   "task_flips": [
+    {
+     "task": "hist-strata-control-discovery-in-trash",
+     "arm": 0.0,
+     "base": 1.0
+    },
+    {
+     "task": "impl-strata-control-models-plain-issue",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "bug-strata-control-tune-session-failure-kind-2",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "bug-strata-control-dsv41-context-problem-2",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-cli-consoleinfo-decide-style",
+     "arm": 0.6666666666666666,
+     "base": 0.0
+    }
+   ]
+  },
+  "tail7": {
+   "stats": {
+    "n": 300,
+    "ok": 194,
+    "rate": 0.6466666666666666,
+    "lo": 0.5910319849316535,
+    "hi": 0.6985926089356772,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6466666666666666
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.0595,
+    "s_per_success": 4.226520618556702,
+    "tokens_per_run": 237.79666666666665,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5551272945804195,
+    "within": {
+     "0.25": 0.58,
+     "0.5": 0.63,
+     "0.75": 0.6466666666666666,
+     "1": 0.6466666666666666
+    }
+   },
+   "success_diff": {
+    "diff": 0.01,
+    "lo": -0.016666666666666666,
+    "hi": 0.03666666666666667,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.02221973339160839,
+    "lo": -0.0018722683566433696,
+    "hi": 0.04595170454545456
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "hist-strata-control-discovery-in-trash",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "impl-image-qimage-cmake-defs",
+     "arm": 1.0,
+     "base": 0.3333333333333333
+    }
+   ]
+  },
+  "tail4": {
+   "stats": {
+    "n": 300,
+    "ok": 191,
+    "rate": 0.6366666666666667,
+    "lo": 0.5808305794961457,
+    "hi": 0.68904688297114,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6366666666666667
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 1.857,
+    "s_per_success": 3.773,
+    "tokens_per_run": 235.07333333333332,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5597880244755244,
+    "within": {
+     "0.25": 0.6,
+     "0.5": 0.6333333333333333,
+     "0.75": 0.6366666666666667,
+     "1": 0.6366666666666667
+    }
+   },
+   "success_diff": {
+    "diff": 1.6653345369377347e-18,
+    "lo": -0.02666666666666667,
+    "hi": 0.02666666666666667,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.026880463286713282,
+    "lo": 0.0024051209207459094,
+    "hi": 0.0509085445804196
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "bug-strata-control-tune-session-failure-kind-2",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "impl-launch-params-check-name",
+     "arm": 1.0,
+     "base": 0.3333333333333333
+    }
+   ]
+  }
+ },
+ "margin": 0.05,
+ "validity_margin": 0.03,
+ "resample_tasks": true,
+ "resample_reps": false,
+ "warnings": [],
+ "auc_horizon_s": 18.3
+}

@@ -1,0 +1,4 @@
+rd_proof: files scanned=1 (newer than /home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbkvw-c-q6.rd-start)
+  'using hipBLASEx' lines: 0
+RD_PROOF NONE expected=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata (no 'engine started:' line and no /proc sample found)
+RT_PROOF NONE (no HIP / hipBLASLt library of an engine process was sampled: read the engine logs / maps by hand)

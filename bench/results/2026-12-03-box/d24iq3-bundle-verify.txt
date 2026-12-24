@@ -1,0 +1,6 @@
+/home/dan/clone-of-d/pancake-box/leads-test/dev24-iq3p.bundle is okay
+The bundle contains this ref:
+a7430b065f513506dc835e0f099ce871e246d93e refs/heads/dev24-iq3-place
+The bundle requires this ref:
+617b9f7095f1810fc717b958432cd911a7799cdc 
+The bundle uses this hash algorithm: sha1

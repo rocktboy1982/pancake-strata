@@ -1,0 +1,12 @@
+== TUNE per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   retuned        n=2 mean    130.05 spread  0.08%  values 130.0, 130.1
+  short   shipped        n=2 mean    130.10 spread  0.00%  values 130.1, 130.1
+  long3k  retuned        n=2 mean   1775.90 spread  0.11%  values 1774.9, 1776.9
+  long3k  shipped        n=2 mean   1762.40 spread  1.35%  values 1750.6, 1774.2
+  long64k retuned        n=2 mean   3064.10 spread  0.04%  values 3064.7, 3063.5
+  long64k shipped        n=2 mean   3063.40 spread  0.07%  values 3062.3, 3064.5
+TUNE_PAIR retuned_vs_shipped short=-0.04% long3k=+0.77% long64k=+0.02%   (null short 0.08% long3k 1.35% long64k 0.07%)
+TUNE_VERDICT retuned_vs_shipped DROP (worst -0.04%; bars met on none)
+TUNE_WINNER retuned_vs_shipped short:tie long3k:tie long64k:tie
+TEXT PHASE SKIPPED (none for this kind, no new runtime, or the perf phase used 712 s)
+TUNE_ENV_PROOF ok: shipped+retuned [2 names] 4 pids (want >= 4) ok

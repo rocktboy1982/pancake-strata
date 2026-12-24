@@ -1,0 +1,62 @@
+b2ddcfae4ee [Docs] tg31c result (Inkling gate PASS), nbq4x result (Qwen4 Exact within the null, members stay), Q2_0 profiles merged, queue and head text
+[ai_mk mmq 04:13:26] synced: /home/dan/clone-of-d/pancake-box/leads-test/ip31wt at b2ddcfae4eed174e613316d1fc0d423573bb0266 (10157 tracked files)
+[ai_mk mmq 04:13:26] build start (10.2, recipe p102ai.sh = p102_make.sh + STRATA_MMQ=ON, target strata)
+b2ddcfae4ee [Docs] tg31c result (Inkling gate PASS), nbq4x result (Qwen4 Exact within the null, members stay), Q2_0 profiles merged, queue and head text
+WARN: /home/dan/clone-of-d/pancake-box/leads-test/ip31wt HEAD b2ddcfae4eed174e613316d1fc0d423573bb0266 differs from p24make-head.txt (ac2797d7de): build-p24 and build-ip31m-102 may NOT be the same commit
+hip_DIR=/opt/rocm/core-10.2/lib/cmake/hip  hipblaslt_DIR=/opt/rocm/core-10.2/lib/cmake/hipblaslt
+  also amd_comgr_DIR=/opt/rocm/core-10.2/lib/cmake/amd_comgr
+  also AMDDeviceLibs_DIR=/opt/rocm/core-10.2/lib/cmake/AMDDeviceLibs
+  also hipblas-common_DIR=/opt/rocm/core-10.2/lib/cmake/hipblas-common
+  also hipblas_DIR=/opt/rocm/core-10.2/lib/cmake/hipblas
+  also hsa-runtime64_DIR=/opt/rocm/core-10.2/lib/cmake/hsa-runtime64
+  also rocblas_DIR=/opt/rocm/core-10.2/lib/cmake/rocblas
+options copied from build-p24: 29 (list: /home/dan/clone-of-d/pancake-box/leads-test/results/nbp102-ip31m-config.txt); STRATA_BUILD_TESTS forced ON
+CMAKE_BUILD_TYPE=Release CXX_FLAGS_RELEASE='-O3 -DNDEBUG' HIP_FLAGS_RELEASE='-O3 -DNDEBUG' HIPDEFS='' ARCH=gfx1100
+configure start 04:13:26
+purity gate OK: no core-10.0 in CMakeCache.txt / build.ninja
+CMAKE_HIP_COMPILER:UNINITIALIZED=/opt/rocm/core-10.2/lib/llvm/bin/clang++
+CMAKE_PREFIX_PATH:UNINITIALIZED=/opt/rocm/core-10.2
+hip_DIR:UNINITIALIZED=/opt/rocm/core-10.2/lib/cmake/hip
+hipblaslt_DIR:UNINITIALIZED=/opt/rocm/core-10.2/lib/cmake/hipblaslt
+build start 04:13:28
+BUILD_RC=0
+nbp102-ip31m build rc=0 duration 1 s (end 04:13:29)
+failed targets: 0
+target strata only: strata binary not built, ldd gate on the target
+-rwxrwxr-x+ 1 dan dan 54952520 2026-12-08_04:13:29 /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata
+4b85dbca5f91f5e0dbfc262451c8090e7a0d09ac83eacfd487bb366bf0f32997  /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata
+ldd OK   libamdhip64 -> /opt/rocm/core-10.2/lib/libamdhip64.so.7.17.26434-0000000
+ldd OK   libhipblaslt -> /opt/rocm/core-10.2/lib/libhipblaslt.so.1.5
+ldd OK   libhipblas -> /opt/rocm/core-10.2/lib/libhipblas.so.3.8
+ldd OK   libhsa-runtime64 -> /opt/rocm/core-10.2/lib/libhsa-runtime64.so.1.21.0
+ldd OK   librocblas -> /opt/rocm/core-10.2/lib/librocblas.so.5.8
+ldd OK   libamd_comgr -> /opt/rocm/core-10.2/lib/libamd_comgr.so.3.5.0
+hipBLASLt files in /opt/rocm/core-10.2/lib: libhipblaslt.so libhipblaslt.so.1 libhipblaslt.so.1.5 
+libamdhip64 in /opt/rocm/core-10.2/lib: libamdhip64.so libamdhip64.so.7 libamdhip64.so.7.17.26434-0000000 
+(for the record, build-p24 with the 10.0 path:)
+	librocblas.so.5 => /opt/rocm/core-10.0/lib/librocblas.so.5 (0x00007b8779400000)
+	libhipblaslt.so.1 => /opt/rocm/core-10.0/lib/libhipblaslt.so.1 (0x00007b8778c00000)
+	libamdhip64.so.7 => /opt/rocm/core-10.0/lib/libamdhip64.so.7 (0x00007b8777000000)
+P102MAKE_DONE rc=0
+[ai_mk mmq 04:13:30] p102ai rc=0 in 4 s
+census: 16 names looked up, missing: none; distinct mmq-instance sources: 13 (want 13); other MMQ-family sources: none
+check_no_mmq --ninja rc=0 (informational; the census above is the gate)
+[ai_mk mmq 04:13:30] proof string present: dense MMQ on
+[ai_mk mmq 04:13:30] proof string present: is LOSSY
+[ai_mk mmq 04:13:30] proof string present: STRATA_DENSE_MMQ
+[ai_mk mmq 04:13:30] proof string present: WMMA flash kernel
+[ai_mk mmq 04:13:30] proof string present: STRATA_Q36_ATT_GROUPED
+[ai_mk mmq 04:13:30] proof string present: STRATA_Q36_FA_HEAVY_FIRST
+[ai_mk mmq 04:13:30] proof string present: STRATA_Q36_FUSED_W11
+[ai_mk mmq 04:13:30] proof string present: STRATA_Q36_FA_FAST
+ldd OK libamdhip64 -> /opt/rocm/core-10.2/lib/libamdhip64.so.7.17.26434-0000000
+ldd OK libhipblaslt -> /opt/rocm/core-10.2/lib/libhipblaslt.so.1.5
+ldd OK libhipblas -> /opt/rocm/core-10.2/lib/libhipblas.so.3.8
+ldd OK libhsa-runtime64 -> /opt/rocm/core-10.2/lib/libhsa-runtime64.so.1.21.0
+ldd OK librocblas -> /opt/rocm/core-10.2/lib/librocblas.so.5.8
+ldd OK libamd_comgr -> /opt/rocm/core-10.2/lib/libamd_comgr.so.3.5.0
+4b85dbca5f91f5e0dbfc262451c8090e7a0d09ac83eacfd487bb366bf0f32997  /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata
+gfx1100-hipblaslt-100100.txt gfx1100-hipblaslt-100200.txt gfx1100-hipblaslt-100202.txt gfx1100-hipblaslt-100401.txt gfx1100-hipblaslt-100500-q4.txt gfx1100-hipblaslt-100500.txt 
+[ai_mk mmq 04:13:30] NOTE /home/dan/clone-of-d/pancake-box/leads-test/env-ip31m-102.sh exists: kept
+[ai_mk mmq 04:13:30] env file /home/dan/clone-of-d/pancake-box/leads-test/env-ip31m-102.sh ok; free disk after the build: 57 GiB (floor 25)
+AIMK_DONE kind=mmq rc=0

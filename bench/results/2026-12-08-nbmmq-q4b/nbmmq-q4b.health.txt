@@ -1,0 +1,6 @@
+health dense-r0-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health dense-r1-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health exactq-r0-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health exactq-r1-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health nopad-r0-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health nopad-r1-a0.engine.log: non-finite 0, fatal 0, driver pauses 0

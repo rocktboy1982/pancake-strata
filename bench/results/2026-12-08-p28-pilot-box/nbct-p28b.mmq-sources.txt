@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/dan/clone-of-d/pancake-box/leads-test/p28wt/tools/check_no_mmq.py", line 197, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/dan/clone-of-d/pancake-box/leads-test/p28wt/tools/check_no_mmq.py", line 142, in main
+    bad = source_hits(tracked_paths(a.root))
+                      ~~~~~~~~~~~~~^^^^^^^^
+  File "/home/dan/clone-of-d/pancake-box/leads-test/p28wt/tools/check_no_mmq.py", line 110, in tracked_paths
+    raise OSError("git ls-files failed in %s" % root)
+OSError: git ls-files failed in /home/dan/clone-of-d/pancake-box/leads-test/p28wt

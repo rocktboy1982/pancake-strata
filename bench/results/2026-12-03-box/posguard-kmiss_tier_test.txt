@@ -1,0 +1,6 @@
+strata serve: STRATA_ADAPT_KMISS=0,4 is not k,W with 1 <= k <= W <= 8: off
+strata serve: STRATA_ADAPT_KMISS=3,2 is not k,W with 1 <= k <= W <= 8: off
+strata serve: STRATA_ADAPT_KMISS=2,9 is not k,W with 1 <= k <= W <= 8: off
+strata serve: STRATA_ADAPT_KMISS=x is not k,W with 1 <= k <= W <= 8: off
+strata serve: STRATA_ADAPT_KMISS=2 is not k,W with 1 <= k <= W <= 8: off
+kmiss_tier_test: ok

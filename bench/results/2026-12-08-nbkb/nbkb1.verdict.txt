@@ -1,0 +1,27 @@
+== nbkb1 per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   exact   n=2 mean    122.80 spread  0.00%  values 122.8, 122.8
+  short   kbenv   n=2 mean    133.85 spread  0.37%  values 133.6, 134.1
+  short   exact2  n=2 mean    122.85 spread  0.08%  values 122.8, 122.9
+  edit    exact   n=2 mean    188.35 spread  0.37%  values 188.0, 188.7
+  edit    kbenv   n=2 mean    204.70 spread  0.78%  values 203.9, 205.5
+  edit    exact2  n=2 mean    188.75 spread  0.05%  values 188.7, 188.8
+  long3k  exact   n=2 mean   1807.75 spread  0.92%  values 1799.5, 1816.0
+  long3k  kbenv   n=2 mean   1803.60 spread  0.87%  values 1811.4, 1795.8
+  long3k  exact2  n=2 mean   1809.85 spread  0.58%  values 1804.6, 1815.1
+  long64k exact   n=2 mean   3050.10 spread  0.08%  values 3048.9, 3051.3
+  long64k kbenv   n=2 mean   3050.20 spread  0.02%  values 3049.9, 3050.5
+  long64k exact2  n=2 mean   3048.35 spread  0.19%  values 3045.4, 3051.3
+== kbenv vs exact (null = exact2 vs exact; spread = the exact starts' own)
+  short     +9.00%   null +0.04%   exact spread 0.00%
+  edit      +8.68%   null +0.21%   exact spread 0.37%
+  long3k    -0.23%   null +0.12%   exact spread 0.92%
+  long64k   +0.00%   null -0.06%   exact spread 0.08%
+KB_SCREEN_VERDICT SCREEN PROMOTE (worst case -0.23%; bars met above the null on: short,edit; prefill bar +2%, decode bar +5%, floor -3%)
+kbenv vs exact: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char386, hist-tools-calibrate-worker-candidates@char46, impl-launch-catalog-fit-on@char366, impl-tools-che
+exact2 vs exact: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char375, hist-tools-calibrate-worker-candidates@char357, hist-launch-settings-slug@char230, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-need
+exact: 25 replies ok, decode tokens 2972, weighted prompt rate 468 tok/s (1.000x of exact), long reads long16k 3069 tok/s
+kbenv: 25 replies ok, decode tokens 2989, weighted prompt rate 468 tok/s (0.999x of exact), long reads long16k 3074 tok/s
+exact2: 25 replies ok, decode tokens 3001, weighted prompt rate 468 tok/s (0.999x of exact), long reads long16k 3069 tok/s
+NQ_VERDICT kbenv WITHIN-NULL: differs in 5 of 25 requests, the null (exact2) in 6 of 25
+KB_ENV_PROOF engine pids with SH_STREAM=1: 3 (want >= 2 = the kbenv starts of phase 1, plus the kbenv text start), pids without any bundle name: 6 (want >= 3) -> ok; kept names [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2 STRATA_HIP_QUEUE_PRIME=nn STRATA_EXP_MODE=8 STRATA_VERIFY_QDEDUP=1 STRATA_GR_Q8_DOWN_MODE=1 STRATA_GR_Q8_PFS=0 STRATA_QFUSE_HC_LOCAL=0]
+KB_NAMES kept [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2 STRATA_HIP_QUEUE_PRIME=nn STRATA_EXP_MODE=8 STRATA_VERIFY_QDEDUP=1 STRATA_GR_Q8_DOWN_MODE=1 STRATA_GR_Q8_PFS=0 STRATA_QFUSE_HC_LOCAL=0]; removed: 

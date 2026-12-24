@@ -1,0 +1,14 @@
+MM_PROOF exact exact-r0-a0.engine.log: ok
+MM_PROOF exact exact-r1-a0.engine.log: ok
+MM_PROOF kbenv kbenv-r0-a0.engine.log: ok
+MM_PROOF kbenv kbenv-r1-a0.engine.log: ok
+MM_PROOF pair pair-r0-a0.engine.log: ok
+MM_PROOF pair pair-r1-a0.engine.log: ok
+MM_PROOF sh sh-r0-a0.engine.log: ok
+MM_PROOF sh sh-r1-a0.engine.log: ok
+MM_PROOF mixer mixer-r0-a0.engine.log: ok
+MM_PROOF mixer mixer-r1-a0.engine.log: ok
+MM_PROOF rest6 rest6-r0-a0.engine.log: ok
+MM_PROOF rest6 rest6-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+KB2_ENV_PROOF ok: exact: 5 engine pids with names none (want >= 3) ok; kbenv: 4 engine pids with names ['STRATA_EXP_MODE', 'STRATA_GR_Q8_DOWN_MODE', 'STRATA_GR_Q8_PFS', 'STRATA_HIP_QUEUE_PRIME', 'STRATA_QFUSE_HC_LOCAL', 'STRATA_SH_STREAM', 'STRATA_SIDE_MIXER', 'STRATA_VERIFY_QDEDUP'] (want >= 3) ok; pair: 4 engine pids with names ['STRATA_SH_STREAM', 'STRATA_SIDE_MIXER'] (want >= 3) ok; sh: 2 engine pids with names ['STRATA_SH_STREAM'] (want >= 2) ok; mixer: 2 engine pids with names ['STRATA_SIDE_MIXER'] (want >= 2) ok; rest6: 2 engine pids with names ['STRATA_EXP_MODE', 'STRATA_GR_Q8_DOWN_MODE', 'STRATA_GR_Q8_PFS', 'STRATA_HIP_QUEUE_PRIME', 'STRATA_QFUSE_HC_LOCAL', 'STRATA_VERIFY_QDEDUP'] (want >= 2) ok

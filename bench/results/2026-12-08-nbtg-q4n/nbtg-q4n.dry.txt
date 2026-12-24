@@ -1,0 +1,8 @@
+spec: base /home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/q4n-preset.json, arms ['ref', 'bal_new', 'max_new'], reps 3, temperature 0.2, margin 0.05, validity margin 0.03
+tasks: 100 from /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/repo-history.json (code_edit 100, tool_call 0, qa 0)
+arm ref: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/logs/engine-ref.log'}
+arm bal_new: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/logs/engine-bal_new.log'}
+arm max_new: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/nbtg-q4n/logs/engine-max_new.log'}
+plan: 4 server starts (base twice, 2 other arm(s)), 300 requests per start, 1200 in all; order ref#a -> bal_new -> max_new -> ref#b
+checkers: network namespace for model code not available here (limits only)
+dry run: ok (every checker passes its reference answer and fails its wrong one)

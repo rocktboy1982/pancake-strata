@@ -1,0 +1,48 @@
+[fp32] agree 10000: 128 tokens in 11 s
+[fp32] agree 32768: 128 tokens in 29 s
+[fp32] agree 65536: 128 tokens in 88 s
+[fp32] needle 32768@0.1#0: HIT (26 s)
+[fp32] needle 32768@0.5#0: HIT (26 s)
+[fp32] needle 32768@0.9#0: HIT (26 s)
+[fp32] needle 32768@0.1#1: HIT (26 s)
+[fp32] needle 32768@0.5#1: HIT (26 s)
+[fp32] needle 32768@0.9#1: HIT (26 s)
+[fp32] needle 65536@0.1#0: HIT (82 s)
+[fp32] needle 65536@0.5#0: HIT (82 s)
+[fp32] needle 65536@0.9#0: HIT (82 s)
+[fp16] agree 10000: 128 tokens in 8 s
+[fp16] agree 32768: 128 tokens in 29 s
+[fp16] agree 65536: 128 tokens in 86 s
+[fp16] needle 32768@0.1#0: HIT (26 s)
+[fp16] needle 32768@0.5#0: HIT (26 s)
+[fp16] needle 32768@0.9#0: HIT (26 s)
+[fp16] needle 32768@0.1#1: HIT (26 s)
+[fp16] needle 32768@0.5#1: HIT (26 s)
+[fp16] needle 32768@0.9#1: HIT (26 s)
+[fp16] needle 65536@0.1#0: HIT (82 s)
+[fp16] needle 65536@0.5#0: HIT (84 s)
+[fp16] needle 65536@0.9#0: HIT (84 s)
+[fp8] agree 10000: 128 tokens in 11 s
+[fp8] agree 32768: 128 tokens in 29 s
+[fp8] agree 65536: 128 tokens in 86 s
+[fp8] needle 32768@0.1#0: HIT (26 s)
+[fp8] needle 32768@0.5#0: HIT (26 s)
+[fp8] needle 32768@0.9#0: HIT (26 s)
+[fp8] needle 32768@0.1#1: HIT (26 s)
+[fp8] needle 32768@0.5#1: HIT (26 s)
+[fp8] needle 32768@0.9#1: HIT (26 s)
+[fp8] needle 65536@0.1#0: HIT (82 s)
+[fp8] needle 65536@0.5#0: HIT (82 s)
+[fp8] needle 65536@0.9#0: HIT (82 s)
+[fp32b] agree 10000: 128 tokens in 8 s
+[fp32b] agree 32768: 128 tokens in 29 s
+[fp32b] agree 65536: 128 tokens in 88 s
+== summary ==
+agreement 10000: fp16 equal-prefix 128/128; fp8 equal-prefix 54/128 (diverges at 54); fp32b equal-prefix 128/128
+agreement 32768: fp16 equal-prefix 53/128 (diverges at 53); fp8 equal-prefix 53/128 (diverges at 53); fp32b equal-prefix 128/128
+agreement 65536: fp16 equal-prefix 80/128 (diverges at 80); fp8 equal-prefix 26/128 (diverges at 26); fp32b equal-prefix 128/128
+needle fp32: 9/9 REF
+needle fp16: 9/9 PASS
+needle fp8: 9/9 PASS
+VERDICT no FAIL (read the rows: PASS/VOID/REF)
+GATE_DONE rc=0

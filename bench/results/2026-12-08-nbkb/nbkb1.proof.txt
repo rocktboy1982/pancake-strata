@@ -1,0 +1,8 @@
+MM_PROOF exact exact-r0-a0.engine.log: ok
+MM_PROOF exact exact-r1-a0.engine.log: ok
+MM_PROOF kbenv kbenv-r0-a0.engine.log: ok
+MM_PROOF kbenv kbenv-r1-a0.engine.log: ok
+MM_PROOF exact2 exact2-r0-a0.engine.log: ok
+MM_PROOF exact2 exact2-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+KB_ENV_PROOF engine pids with SH_STREAM=1: 3 (want >= 2 = the kbenv starts of phase 1, plus the kbenv text start), pids without any bundle name: 6 (want >= 3) -> ok; kept names [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2 STRATA_HIP_QUEUE_PRIME=nn STRATA_EXP_MODE=8 STRATA_VERIFY_QDEDUP=1 STRATA_GR_Q8_DOWN_MODE=1 STRATA_GR_Q8_PFS=0 STRATA_QFUSE_HC_LOCAL=0]

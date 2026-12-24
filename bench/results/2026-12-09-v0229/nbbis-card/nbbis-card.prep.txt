@@ -1,0 +1,1 @@
+spec bis: arms main_new,d29d_new,d29d_old,main_old,d29b_new,d29c_new,d29b_old -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbbis-card.spec/bis.json

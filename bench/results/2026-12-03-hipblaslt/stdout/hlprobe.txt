@@ -1,0 +1,19 @@
+hlprobe 2026-12-03 15:27:28
+switch STRATA_HIPBLASLT_HEURISTIC: d24wt gemm.cu matches=8, build-d24 binary matches=7
+switch STRATA_HIPBLASLT_WARN_MISSING: d24wt gemm.cu matches=4, build-d24 binary matches=3
+switch STRATA_HIPBLASLT_TABLE_STRICT: d24wt gemm.cu matches=1, build-d24 binary matches=3
+switch STRATA_HIPBLASLT_WARMUP: d24wt gemm.cu matches=6, build-d24 binary matches=6
+info: build-p24 (port) HEURISTIC matches=0 (expected 0)
+info: build-d24-102 does not exist yet (stage hl102make builds it)
+core-10.0 libhipblaslt: /opt/rocm/core-10.0/lib/libhipblaslt.so.1.4
+core-10.0 env names in libhipblaslt: HIPBLASLT_LOG_MASK HIPBLASLT_TUNING_OVERRIDE_FILE TENSILE_SOLUTION_SELECTION_METHOD 
+core-10.0 hipblaslt tools in bin: 
+core-10.0 rocblas-bench: 
+core-10.2 libhipblaslt: /opt/rocm/core-10.2/lib/libhipblaslt.so.1.5
+core-10.2 env names in libhipblaslt: HIPBLASLT_LOG_MASK HIPBLASLT_TUNING_CACHE_PATH HIPBLASLT_TUNING_MODE HIPBLASLT_TUNING_OVERRIDE_FILE 
+core-10.2 hipblaslt tools in bin: 
+core-10.2 rocblas-bench: 
+disk: /dev/nvme0n1p5  758G  683G   75G  91% /home/dan/clone-of-d
+gpu: GPU[0]		: GPU use (%): 0 
+tune102p header: STRATA_HIPBLASLT_TUNING_V1 gfx1100 100500 rows=73
+HLPROBE_DONE rc=0

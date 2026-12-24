@@ -1,0 +1,3 @@
+MM_PROOF ours_newmtp ours_newmtp-r0-a0.engine.log: ok
+MM_PROOF ours_newmtp ours_newmtp-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

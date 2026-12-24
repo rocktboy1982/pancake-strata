@@ -1,0 +1,5 @@
+adapt_cost_guard_test: resident-like: budget 192 -> 98, period x1, share 5.4%, 1 changes
+adapt_cost_guard_test: fixed-cost: budget 8, period x2, share 2.9%
+adapt_cost_guard_test: converged: period x8
+adapt_cost_guard_test: relax: cap none, period x1
+adapt_cost_guard_test: ok

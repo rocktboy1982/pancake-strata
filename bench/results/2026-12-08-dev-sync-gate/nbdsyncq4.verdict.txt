@@ -1,0 +1,12 @@
+== nbdsyncq4 per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   ours   n=2 mean    130.15 spread  0.23%  values 130.0, 130.3
+  short   dsync  n=2 mean    130.85 spread  3.03%  values 128.9, 132.8
+  edit    ours   n=2 mean    203.20 spread  0.39%  values 203.6, 202.8
+  edit    dsync  n=2 mean    201.75 spread  0.45%  values 201.3, 202.2
+  long3k  ours   n=2 mean   1800.65 spread  0.86%  values 1808.4, 1792.9
+  long3k  dsync  n=2 mean   1801.60 spread  0.76%  values 1794.8, 1808.4
+  long64k ours   n=2 mean   3050.20 spread  0.11%  values 3048.5, 3051.9
+  long64k dsync  n=2 mean   3047.10 spread  0.14%  values 3045.0, 3049.2
+DSYNC_PAIR dsync_vs_ours short=+0.54% edit=-0.71% long3k=+0.05% long64k=-0.10%   (null short 3.03% edit 0.45% long3k 0.86% long64k 0.14%)
+DSYNC_VERDICT NO REGRESSION (worst case -0.71%; cases below -3%: none)
+DSYNC_ENV_PROOF ok: ours pids with recipe names 2, dsync pids 2 (want >= 2 each; skipped when no recipe name is kept)

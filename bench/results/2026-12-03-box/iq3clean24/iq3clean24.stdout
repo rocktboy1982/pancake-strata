@@ -1,0 +1,182 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:03:50 prev_run_s=NA gap_s=NA rd_sect=43376366436 wr_sect=133151112 io_ticks_ms=26354667 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=14507296 mlocked_kb=0 memavail_kb=60519868 nvme_temp_c=55 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-03T03:05:59 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.20 85.9 s (0.13 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 66.9 short 75.0 edit 61.8 edit 49.9 longdec32k 37.4/1708p 31410t long64k 56.3/2278p 65198t  foreign CPU 3% [('kcompactd0', 14), ('kworker/19:1-mm_percpu_wq', 1), ('kworker/17:0-events_freezable', 1)]  gpu 2302/1218 MHz 72C 194W gtt 47M cpu 2680MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 239 s run
+STARTDIAG 2026-12-03T03:08:15 prev_run_s=239 gap_s=265 rd_sect=43537513564 wr_sect=133152248 io_ticks_ms=26470069 d_rd_sect=161147128 d_wr_sect=1136 d_io_ticks_ms=115402 cached_kb=14525556 mlocked_kb=0 memavail_kb=60516424 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:09:57 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 10.92 58.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 iq3s-stack           short 78.3 short 78.2 edit 82.5 edit 79.6 longdec32k 50.5/2139p 31410t long64k 68.6/2388p 65198t  foreign CPU 2% [('kcompactd0', 10), ('kworker/0:0-events', 2), ('udisksd', 2)]  gpu 2466/1249 MHz 74C 220W gtt 47M cpu 2937MHz 74C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 194 s run
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:11:54 prev_run_s=194 gap_s=219 rd_sect=43701697244 wr_sect=133153048 io_ticks_ms=26538711 d_rd_sect=164183680 d_wr_sect=800 d_io_ticks_ms=68642 cached_kb=14410684 mlocked_kb=0 memavail_kb=60518860 nvme_temp_c=55 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:13:38 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.19 60.8 s (0.18 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 cost-guard           short 94.2 short 98.5 edit 99.0 edit 151.7 longdec32k 64.9/2133p 31410t long64k 77.9/2399p 65198t  foreign CPU 2% [('kworker/u133:7-KFD IH', 2), ('snapd', 2), ('rcu_preempt', 0)]  gpu 2583/1249 MHz 74C 238W gtt 47M cpu 2856MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 188 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:15:27 prev_run_s=188 gap_s=213 rd_sect=43865884788 wr_sect=133153888 io_ticks_ms=26607729 d_rd_sect=164187544 d_wr_sect=840 d_io_ticks_ms=69018 cached_kb=13855940 mlocked_kb=0 memavail_kb=60483020 nvme_temp_c=55 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:17:14 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 13.03 63.6 s (0.20 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 dsp                  short 106.5 short 95.3 edit 127.8 edit 151.8 longdec32k 63.6/2089p 31410t long64k 80.8/2391p 65198t  foreign CPU 2% [('kcompactd0', 7), ('kworker/u133:3-KFD IH', 1), ('kworker/0:1-events', 1)]  gpu 2601/1249 MHz 74C 243W gtt 47M cpu 2736MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 190 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:19:02 prev_run_s=190 gap_s=215 rd_sect=44036460780 wr_sect=133154752 io_ticks_ms=26678782 d_rd_sect=170575992 d_wr_sect=864 d_io_ticks_ms=71053 cached_kb=13435672 mlocked_kb=0 memavail_kb=60512308 nvme_temp_c=55 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:20:48 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 12.19 62.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 clean-strict         short 94.9 short 114.5 edit 112.4 edit 149.9 longdec32k 64.3/2137p 31410t long64k 81.2/2382p 65199t  foreign CPU 3% [('kcompactd0', 11), ('kworker/0:1-events', 1), ('kswapd0', 1)]  gpu 2588/1249 MHz 74C 242W gtt 47M cpu 2758MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 189 s run
+STARTDIAG 2026-12-03T03:22:36 prev_run_s=189 gap_s=214 rd_sect=44205729684 wr_sect=133155760 io_ticks_ms=26750719 d_rd_sect=169268904 d_wr_sect=1008 d_io_ticks_ms=71937 cached_kb=13391260 mlocked_kb=0 memavail_kb=60517824 nvme_temp_c=55 compact_stall_d=4
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:24:21 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 12.06 61.8 s (0.20 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 clean                short 95.4 short 103.2 edit 125.8 edit 152.9 longdec32k 63.0/860p 31411t long64k 83.5/2217p 65199t  foreign CPU 24% [('kworker/0:0+events_freezable', 65), ('kcompactd0', 21), ('kswapd0', 0)]  gpu 2411/1228 MHz 72C 224W gtt 47M cpu 2928MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE clean: SLOW box state (cold 64K prefill 860, pack load None GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 219 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:26:50 prev_run_s=219 gap_s=254 rd_sect=44373479108 wr_sect=133157200 io_ticks_ms=26822450 d_rd_sect=167749424 d_wr_sect=1440 d_io_ticks_ms=71731 cached_kb=12658200 mlocked_kb=0 memavail_kb=60510844 nvme_temp_c=54 compact_stall_d=30
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 4.12 110.4 s (0.04 GiB/s; capped; waited 40.1 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-03T03:30:18 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 clean                short 87.6 short 70.5 edit 98.2 edit 112.9 longdec32k 60.4/1810p 31411t long64k 22.1/2307p 65199t  foreign CPU 2% [('kcompactd0', 8), ('kworker/u133:16-KFD IH', 3), ('kworker/17:2-events', 1)]  gpu 2563/1249 MHz 73C 226W gtt 47M cpu 2893MHz 72C igpu 0%/vcn 0% fclk 0
+REGIME-RECOVERED clean: first start prefill 860 / load None GiB/s (paused 03:26:15), second start prefill 1810 / load None GiB/s
+SETTLE 20 after a 305 s run
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:32:21 prev_run_s=305 gap_s=331 rd_sect=44530102252 wr_sect=133158200 io_ticks_ms=27015118 d_rd_sect=156623144 d_wr_sect=1000 d_io_ticks_ms=192668 cached_kb=12302448 mlocked_kb=0 memavail_kb=60496496 nvme_temp_c=55 compact_stall_d=27
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:34:02 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 10.89 57.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 clean-own            short 112.0 short 95.6 edit 121.7 edit 162.6 longdec32k 49.8/1816p 31411t long64k 66.6/2396p 65199t  foreign CPU 2% [('kcompactd0', 8), ('kworker/1:2-mm_percpu_wq', 2), ('kworker/u133:16-KFD IH', 1)]  gpu 2586/1228 MHz 74C 236W gtt 47M cpu 2798MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 188 s run
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:35:54 prev_run_s=188 gap_s=213 rd_sect=44691714196 wr_sect=133158992 io_ticks_ms=27096127 d_rd_sect=161611944 d_wr_sect=792 d_io_ticks_ms=81009 cached_kb=13394200 mlocked_kb=0 memavail_kb=60497116 nvme_temp_c=59 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 4.73 110.5 s (0.04 GiB/s; capped; waited 40.1 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-03T03:39:02 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 prior                short 75.5 short 75.4 edit 95.3 edit 160.4 longdec32k 59.0/1636p 31411t long64k 61.3/2393p 65199t  foreign CPU 4% [('kworker/20:1-mm_percpu_wq', 28), ('kcompactd0', 1), ('systemd-journal', 1)]  gpu 2537/1249 MHz 73C 229W gtt 47M cpu 2631MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 280 s run
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:40:59 prev_run_s=280 gap_s=305 rd_sect=44840720156 wr_sect=133159904 io_ticks_ms=27268215 d_rd_sect=149005960 d_wr_sect=912 d_io_ticks_ms=172088 cached_kb=13758092 mlocked_kb=0 memavail_kb=60486380 nvme_temp_c=57 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:42:46 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 12.20 63.6 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 clean-prior          short 105.7 short 112.7 edit 123.5 edit 159.4 longdec32k 65.9/2114p 31411t long64k 85.8/2396p 65199t  foreign CPU 2% [('kcompactd0', 10), ('kworker/1:1-events_freezable', 2), ('kworker/u133:15-KFD IH', 1)]  gpu 2657/1249 MHz 73C 247W gtt 47M cpu 2505MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 224 s run
+  WARNING: only 19 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T03:45:08 prev_run_s=224 gap_s=249 rd_sect=45011709732 wr_sect=133160816 io_ticks_ms=27341509 d_rd_sect=170989576 d_wr_sect=912 d_io_ticks_ms=73294 cached_kb=13249860 mlocked_kb=0 memavail_kb=60505960 nvme_temp_c=53 compact_stall_d=21
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T03:46:48 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.03 56.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 91.0 short 77.3 edit 82.5 edit 85.2 longdec32k 51.4/2124p 31411t long64k 60.7/2375p 65199t  foreign CPU 2% [('kcompactd0', 5), ('kworker/7:0-mm_percpu_wq', 1), ('kworker/u133:0-KFD IH', 1)]  gpu 2460/1249 MHz 73C 218W gtt 47M cpu 2804MHz 73C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  iq3s-stack               78.2 +-   0.6  (n=2)
+                              drafts accepted 0.82
+  short  cost-guard               96.3 +-  27.3  (n=2)   vs iq3s-stack: +23.1% +- 35.7%  -> no difference
+                              drafts accepted 0.80
+  short  dsp                     100.9 +-  71.2  (n=2)   vs iq3s-stack: +28.9% +- 90.1%  -> no difference
+                              drafts accepted 0.81
+  short  clean-strict            104.7 +- 124.6  (n=2)   vs iq3s-stack: +33.8% +- 160.0%  -> no difference
+                              drafts accepted 0.82
+  short  clean                    79.0 +- 108.7  (n=2)   vs iq3s-stack:  +1.0% +- 138.1%  -> no difference
+                              drafts accepted 0.77
+  short  clean-own               103.8 +- 104.2  (n=2)   vs iq3s-stack: +32.7% +- 132.4%  -> no difference
+                              drafts accepted 0.81
+  short  prior                    75.5 +-   0.6  (n=2)   vs iq3s-stack:  -3.6% +-  0.0%  -> worse
+                              drafts accepted 0.81
+  short  clean-prior             109.2 +-  44.5  (n=2)   vs iq3s-stack: +39.6% +- 57.7%  -> no difference
+                              drafts accepted 0.82
+  short  base-late                84.2 +-  87.1  (n=2)   vs iq3s-stack:  +7.5% +- 110.5%  -> no difference
+                              drafts accepted 0.83
+  edit   iq3s-stack               81.0 +-  18.4  (n=2)
+                              drafts accepted 0.90
+  edit   cost-guard              125.3 +- 334.9  (n=2)   vs iq3s-stack: +54.7% +- 436.0%  -> no difference
+                              drafts accepted 0.89
+  edit   dsp                     139.8 +- 152.5  (n=2)   vs iq3s-stack: +72.5% +- 210.9%  -> no difference
+                              drafts accepted 0.91
+  edit   clean-strict            131.2 +- 238.3  (n=2)   vs iq3s-stack: +61.8% +- 316.8%  -> no difference
+                              drafts accepted 0.90
+  edit   clean                   105.6 +-  93.4  (n=2)   vs iq3s-stack: +30.2% +- 138.0%  -> no difference
+                              drafts accepted 0.92
+  edit   clean-own               142.2 +- 259.9  (n=2)   vs iq3s-stack: +75.4% +- 343.4%  -> no difference
+                              drafts accepted 0.89
+  edit   prior                   127.8 +- 413.7  (n=2)   vs iq3s-stack: +57.7% +- 533.2%  -> no difference
+                              drafts accepted 0.92
+  edit   clean-prior             141.4 +- 228.1  (n=2)   vs iq3s-stack: +74.5% +- 304.2%  -> no difference
+                              drafts accepted 0.90
+  edit   base-late                83.8 +-  17.2  (n=2)   vs iq3s-stack:  +3.5% +- 43.9%  -> no difference
+                              drafts accepted 0.91
+  longdec32k iq3s-stack               50.5 +-   nan  (n=1)
+  longdec32k cost-guard               64.9 +-   nan  (n=1)   vs iq3s-stack: +28.5% +-  nan%  -> no difference
+  longdec32k dsp                      63.6 +-   nan  (n=1)   vs iq3s-stack: +25.9% +-  nan%  -> no difference
+  longdec32k clean-strict             64.3 +-   nan  (n=1)   vs iq3s-stack: +27.3% +-  nan%  -> no difference
+  longdec32k clean                    60.4 +-   nan  (n=1)   vs iq3s-stack: +19.6% +-  nan%  -> no difference
+  longdec32k clean-own                49.8 +-   nan  (n=1)   vs iq3s-stack:  -1.4% +-  nan%  -> no difference
+  longdec32k prior                    59.0 +-   nan  (n=1)   vs iq3s-stack: +16.8% +-  nan%  -> no difference
+  longdec32k clean-prior              65.9 +-   nan  (n=1)   vs iq3s-stack: +30.5% +-  nan%  -> no difference
+  longdec32k base-late                51.4 +-   nan  (n=1)   vs iq3s-stack:  +1.8% +-  nan%  -> no difference
+  long64k iq3s-stack             2388.2 +-   nan  (n=1)
+  long64k cost-guard             2399.1 +-   nan  (n=1)   vs iq3s-stack:  +0.5% +-  nan%  -> no difference
+  long64k dsp                    2391.4 +-   nan  (n=1)   vs iq3s-stack:  +0.1% +-  nan%  -> no difference
+  long64k clean-strict           2381.7 +-   nan  (n=1)   vs iq3s-stack:  -0.3% +-  nan%  -> no difference
+  long64k clean                  2306.6 +-   nan  (n=1)   vs iq3s-stack:  -3.4% +-  nan%  -> no difference
+  long64k clean-own              2396.3 +-   nan  (n=1)   vs iq3s-stack:  +0.3% +-  nan%  -> no difference
+  long64k prior                  2392.7 +-   nan  (n=1)   vs iq3s-stack:  +0.2% +-  nan%  -> no difference
+  long64k clean-prior            2396.3 +-   nan  (n=1)   vs iq3s-stack:  +0.3% +-  nan%  -> no difference
+  long64k base-late              2374.9 +-   nan  (n=1)   vs iq3s-stack:  -0.6% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  cost-guard           DIFFERENT text -> lossy or placement-dependent: quality gate
+  dsp                  DIFFERENT text -> lossy or placement-dependent: quality gate
+  clean-strict         DIFFERENT text -> lossy or placement-dependent: quality gate
+  clean                DIFFERENT text -> lossy or placement-dependent: quality gate
+  clean-own            DIFFERENT text -> lossy or placement-dependent: quality gate
+  prior                DIFFERENT text -> lossy or placement-dependent: quality gate
+  clean-prior          DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +7.5%  edit +3.5%  longdec32k +1.8%  long64k -0.6%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  cost-guard           short +18.7%  edit +52.0%  longdec32k +27.4%  long64k +0.7%  -> PROMOTE to confirm
+  dsp                  short +24.3%  edit +69.6%  longdec32k +24.8%  long64k +0.4%  -> PROMOTE to confirm
+  clean-strict         short +28.9%  edit +59.1%  longdec32k +26.2%  long64k +0.0%  -> PROMOTE to confirm
+  clean                short -2.6%  edit +28.0%  longdec32k +18.5%  long64k -3.1%  -> drop
+  clean-own            short +27.8%  edit +72.4%  longdec32k -2.3%  long64k +0.6%  -> PROMOTE to confirm
+  prior                short -7.1%  edit +55.1%  longdec32k +15.8%  long64k +0.5%  -> drop
+  clean-prior          short +34.5%  edit +71.6%  longdec32k +29.3%  long64k +0.6%  -> PROMOTE to confirm
+SCREEN_DONE rc=0 prefill-min=1000

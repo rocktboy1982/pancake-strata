@@ -1,0 +1,485 @@
+rd_patch report: tag=pos27-102 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata
+original command: sh /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpscreen.sh
+patched command : sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tpscreen.sh
+command sha256: orig 557e89a5a343bcdad7da2ea389c9e74c158ff98b082d1c869a0d414d5e361fbe patched 3b00072d1f4ca28299323f17599f97c841b97c779ed28ce14fdd4b0925430133
+copied dirs: 2  untouched dirs (no token inside): 0
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/specs-extra -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/tablepromo -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo
+files (sha256 original -> sha256 patched copy):
+  same 1000-v0223-dispatch-served-census.json da71b0e919b0 -> da71b0e919b0  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1000-v0223-dispatch-served-census.json
+  CHANGED 1010-v0223-stock-vs-pancake-short.json de2404e449c4 -> 78220982d670  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1010-v0223-stock-vs-pancake-short.json
+  CHANGED 1011-v0223-stock-vs-pancake-exact-short.json 9b811aee588e -> 18ecf8e3e6ca  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1011-v0223-stock-vs-pancake-exact-short.json
+  CHANGED 1020-v0223-tune-stack.json d924be5199fc -> 2a8292eb3e38  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1020-v0223-tune-stack.json
+  CHANGED 1020g-v0223-tune-stack-gate.json bf6c935a5557 -> ff196fe14da5  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1020g-v0223-tune-stack-gate.json
+  CHANGED 1021-v0223-tune-round2.json f4a24e9fcee4 -> 1357d4610582  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1021-v0223-tune-round2.json
+  CHANGED 1022-v0223-tune-stack-dual.json 7a4227179574 -> 7a35860351ed  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1022-v0223-tune-stack-dual.json
+  CHANGED 1023-v0223-dual-lookup12.json 0c8030f805e5 -> 4db4abf4c878  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1023-v0223-dual-lookup12.json
+  same 1024-v0223-dual-warm-cold-replay.json e8f29df7339c -> e8f29df7339c  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1024-v0223-dual-warm-cold-replay.json
+  same 1025-v0223-bandit-top.json 9be2fd1db62e -> 9be2fd1db62e  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1025-v0223-bandit-top.json
+  CHANGED 1030-v0223-longdec64k-attribution.json 077f70aa97d7 -> 0fea940ecafb  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1030-v0223-longdec64k-attribution.json
+  same 1031-v0223-ctx-gate.json 304648b6e2ad -> 304648b6e2ad  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1031-v0223-ctx-gate.json
+  CHANGED 1080-v24-stock-vs-port.json d47507498fe9 -> ac0f3b3644a3  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1080-v24-stock-vs-port.json
+  CHANGED 1081-v24-tune.json 5e6389c90fe7 -> 8e30a97f1f10  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1081-v24-tune.json
+  CHANGED 1092-v24-iq3s-vs-iq2s-stack.json f5d1bbe1aaa3 -> 21fa68f44aa4  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1092-v24-iq3s-vs-iq2s-stack.json
+  CHANGED 1100-v24-upstream-flags-combo.json 64151149aa61 -> 6b96d3d4e91b  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1100-v24-upstream-flags-combo.json
+  CHANGED 1120-v24-iq3s-tuning.json 27510483a97f -> be0549b2ae65  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1120-v24-iq3s-tuning.json
+  CHANGED 1121-v24-iq3s-arena.json 6483f7cf2bf2 -> 336ca63f0043  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1121-v24-iq3s-arena.json
+  CHANGED 1122-v24-iq3s-arena-confirm.json a00c6a4cbfc7 -> 2f0092ec8acd  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1122-v24-iq3s-arena-confirm.json
+  CHANGED 1123-v24-iq3s-arena-exact.json 4b73436ee777 -> 2d7418336b00  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1123-v24-iq3s-arena-exact.json
+  CHANGED 1140-v24-iq3s-tune.json 2ad41908fc8e -> 7ed707285894  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1140-v24-iq3s-tune.json
+  CHANGED 1151-pos-pwr.json d0e39d590c79 -> d4fd4938131d  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1151-pos-pwr.json
+  CHANGED 501f-v0223-y1-snapshot-pin-forced-pool0.json aeb8df8dbbc6 -> 40ddf49243c7  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/501f-v0223-y1-snapshot-pin-forced-pool0.json
+  same 511-v0223-s1-df2-draft-vocab.json 896ddeca1aaa -> 896ddeca1aaa  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/511-v0223-s1-df2-draft-vocab.json
+  same 512-v0223-s2-swap-budget-clock.json 454bf7041102 -> 454bf7041102  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/512-v0223-s2-swap-budget-clock.json
+  same 522-v0223-s7-spec-adapt.json 37c593bb57e4 -> 37c593bb57e4  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/522-v0223-s7-spec-adapt.json
+  same 523-v0223-s4-df2-step-microcuts.json 6a9faa76126b -> 6a9faa76126b  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/523-v0223-s4-df2-step-microcuts.json
+  same 524b-v0223-s5-hybrid-mtp-prefix.json 5f30dda66cf3 -> 5f30dda66cf3  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/524b-v0223-s5-hybrid-mtp-prefix.json
+  same 525-v0223-s6-df2-ring-f16.json 60491b6631a3 -> 60491b6631a3  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/525-v0223-s6-df2-ring-f16.json
+  CHANGED 535b-v0223-cpukern-ecap-lower-gate.json 451ce994aafa -> 4d84c7db031a  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/535b-v0223-cpukern-ecap-lower-gate.json
+  same 537-v0223-cpukern-adapt-kmiss.json 57be03da551e -> 57be03da551e  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/537-v0223-cpukern-adapt-kmiss.json
+  CHANGED 700-v0223-defer-cpu-screen.json e86fcfd498ea -> 5bcf6223bb51  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/700-v0223-defer-cpu-screen.json
+  CHANGED 753-v0223-ple-early-followups-replay.json fc9811b409be -> 1f480a9fd912  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/753-v0223-ple-early-followups-replay.json
+  CHANGED 753b-v0223-ple-early-cold-prefill.json bf213fe664e4 -> 20fa78202772  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/753b-v0223-ple-early-cold-prefill.json
+  same 950-v0223-ktune-topk.json 94201667cb45 -> 94201667cb45  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/950-v0223-ktune-topk.json
+  same 951-v0223-ktune-scores-multi.json ccc3cf2c3436 -> ccc3cf2c3436  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/951-v0223-ktune-scores-multi.json
+  same 980-v0223-recover-qsa-split-grid.json fb16861b8c81 -> fb16861b8c81  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/980-v0223-recover-qsa-split-grid.json
+  same 981-v0223-recover-decode-hooks.json 3ba94248f7fa -> 3ba94248f7fa  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/981-v0223-recover-decode-hooks.json
+  same 982-v0223-recover-verify-shared-scan.json 5adf1d7321ae -> 5adf1d7321ae  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/982-v0223-recover-verify-shared-scan.json
+  same 983-v0223-hipblaslt-warmup-nearest.json 4d638b448daf -> 4d638b448daf  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/983-v0223-hipblaslt-warmup-nearest.json
+  same 984-v0223-hipblaslt-heuristic-count.json 8e113ede6baa -> 8e113ede6baa  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/984-v0223-hipblaslt-heuristic-count.json
+  same 985-v0223-cache-policy-replay.json ba18091fca8b -> ba18091fca8b  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/985-v0223-cache-policy-replay.json
+  same 986-v0223-snap-disk-session-replay.json e29df6ec0cd1 -> e29df6ec0cd1  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/986-v0223-snap-disk-session-replay.json
+  same 987-v0223-tier-residency-rewarm.json d02e170147b1 -> d02e170147b1  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/987-v0223-tier-residency-rewarm.json
+  same 988-v0223-tier-copy-paths.json bf4cb7c4a578 -> bf4cb7c4a578  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/988-v0223-tier-copy-paths.json
+  same 989-v0223-ecap-v2-window-policy.json 60eb80ec622d -> 60eb80ec622d  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/989-v0223-ecap-v2-window-policy.json
+  same 990-v0223-prompt-kernels.json c35123b876fd -> c35123b876fd  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/990-v0223-prompt-kernels.json
+  same 991-v0223-decode-attn-wmma-vwin.json a27e00b1933d -> a27e00b1933d  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/991-v0223-decode-attn-wmma-vwin.json
+  same 992-v0223-decode-attn-misc.json b1851da20df0 -> b1851da20df0  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/992-v0223-decode-attn-misc.json
+  same 993-v0223-decode-kernels-misc.json 030400eeb39d -> 030400eeb39d  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/993-v0223-decode-kernels-misc.json
+  same 994-v0223-exp-mode-9-10.json c943e2a7ae91 -> c943e2a7ae91  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/994-v0223-exp-mode-9-10.json
+  same 995-v0223-gr-rdna-q8-a8-kqcols.json f1510289e75a -> f1510289e75a  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/995-v0223-gr-rdna-q8-a8-kqcols.json
+  same 996-v0223-ple-warm-mmap.json 1f5b2cc058d5 -> 1f5b2cc058d5  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/996-v0223-ple-warm-mmap.json
+  same 997-v0223-ckpt-stride-park-settle.json 77e28fb3ff66 -> 77e28fb3ff66  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/997-v0223-ckpt-stride-park-settle.json
+  same 998-v0223-miss-budget.json 25816b933e64 -> 25816b933e64  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/998-v0223-miss-budget.json
+  same 999-v0223-ic-warm-defer.json be54a4c9b201 -> be54a4c9b201  /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/999-v0223-ic-warm-defer.json
+  CHANGED 1190-tp-table-vs-fallback.json c7da396887ce -> d1101510b9e2  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/1190-tp-table-vs-fallback.json
+  CHANGED mkspec_tp.py fdd7c24bd756 -> 5d0047834ccb  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/mkspec_tp.py
+  SYMLINK tp.bundle 8ee09397439e -> 8ee09397439e  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tp.bundle
+  same tp.head 7099ee33b939 -> 7099ee33b939  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tp.head
+  same tp_queue.py 524a86b0984e -> 524a86b0984e  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tp_queue.py
+  CHANGED tpmake.sh 0dc67cc23816 -> 1d51b7eeea0b  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpmake.sh
+  CHANGED tpparity.sh 7016f645a6a2 -> 163156dd8e50  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpparity.sh
+  CHANGED tpscreen.sh d291dd625a1d -> 1b123c17a00b  /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpscreen.sh
+files changed: 28
+RD_RESIDUE_10_0 n=0 (lines of the copies that still name core-10.0, comments / JSON notes excluded)
+diff (unified, original -> patched):
+--- /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/1190-tp-table-vs-fallback.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/1190-tp-table-vs-fallback.json
+@@ -15 +15 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-tp-102/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -35 +35 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-tp-102/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -55 +55 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-tp-102/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -76 +76 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-tp-102/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/mkspec_tp.py
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/mkspec_tp.py
+@@ -9 +9 @@
+-exe = D + '/build-tp-102/strata'
++exe = D + '/build-pos27-102/strata'
+@@ -16 +16 @@
+-     "note": "TP1 (table promotion). QUESTION: does the packaged default route (no STRATA_HIPBLASLT_TUNING; the 73-row table found beside the binary, build-tp-102/tuning) load on ROCm 10.2 (hipBLASLt 1.5.0 = key 100500) "
++     "note": "TP1 (table promotion). QUESTION: does the packaged default route (no STRATA_HIPBLASLT_TUNING; the 73-row table found beside the binary, build-pos27-102/tuning) load on ROCm 10.2 (hipBLASLt 1.5.0 = key 100500) "
+--- /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpmake.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tpmake.sh
+@@ -2,3 +2,3 @@
+-# tpmake.sh (stage tpmake): build origin/positives (bundle $D/tablepromo/tp.bundle, made on the PC) in its OWN dirs tpwt / build-tp-102 against ROCm core-10.2 (hipBLASLt 1.5.0 = key 100500),
+-# then place the packaged tuning folder beside the binary the way the engine package does (build-tp-102/tuning/).  NOT RUN.  ESTIMATE (not measured): 20-45 min build (p102make recipe).
+-# Needs: $D/build-pos/CMakeCache.txt (REFCACHE, options copied), p24wt/bench/results/2026-12-02-arch/p102_make.sh.  Expected head in $D/tablepromo/tp.head (one line: full sha).
++# tpmake.sh (stage tpmake): build origin/positives (bundle /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tp.bundle, made on the PC) in its OWN dirs pos27wt / build-pos27-102 against ROCm core-10.2 (hipBLASLt 1.5.0 = key 100500),
++# then place the packaged tuning folder beside the binary the way the engine package does (build-pos27-102/tuning/).  NOT RUN.  ESTIMATE (not measured): 20-45 min build (p102make recipe).
++# Needs: $D/build-pos/CMakeCache.txt (REFCACHE, options copied), pos27wt/bench/results/2026-12-02-arch/p102_make.sh.  Expected head in /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tp.head (one line: full sha).
+@@ -6,2 +6,2 @@
+-P=$D/tablepromo; R=$D/results; mkdir -p $R
+-fail() { echo "ERROR tpmake: $2"; echo "$1" > $R/tpmake.rc; echo "TPMAKE_DONE rc=$1"; exit "$1"; }
++P=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo; R=$D/results; mkdir -p $R
++fail() { echo "ERROR tpmake: $2"; echo "$1" > $R/nbmake-pos27-102.rc; echo "TPMAKE_DONE rc=$1"; exit "$1"; }
+@@ -14,3 +14,3 @@
+-[ -d $D/tpwt ] || git worktree add -q --detach ../tpwt tphead || fail 2 "worktree add"
+-git -C $D/tpwt checkout -q -f --detach tphead || fail 2 "checkout"
+-git -C $D/tpwt log --oneline -1 > $R/tpmake-head.txt; cat $R/tpmake-head.txt
++[ -d $D/pos27wt ] || git worktree add -q --detach ../pos27wt tphead || fail 2 "worktree add"
++git -C $D/pos27wt checkout -q -f --detach tphead || fail 2 "checkout"
++git -C $D/pos27wt log --oneline -1 > $R/tpmake-head.txt; cat $R/tpmake-head.txt
+@@ -18,2 +18,2 @@
+-H=$D/tpwt/terminal/tools/hip
+-[ "$(git -C $D/tpwt hash-object $H/gfx1100-hipblaslt-100500.txt | cut -c1-9)" = 2b4e6129d ] || fail 2 "table blob is not 2b4e6129d"
++H=$D/pos27wt/terminal/tools/hip
++[ "$(git -C $D/pos27wt hash-object $H/gfx1100-hipblaslt-100500.txt | cut -c1-9)" = 2b4e6129d ] || fail 2 "table blob is not 2b4e6129d"
+@@ -22,2 +22,2 @@
+-cp $D/specs-extra/*.json $D/tpwt/bench/specs/ 2>/dev/null
+-SRC=$D/tpwt B=$D/build-tp-102 REFCACHE=$D/build-pos/CMakeCache.txt TAG=tpmake ALLOW_HEAD_DIFF=1 sh $D/p24wt/bench/results/2026-12-02-arch/p102_make.sh
++cp /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/*.json $D/pos27wt/bench/specs/ 2>/dev/null
++SRC=$D/pos27wt B=$D/build-pos27-102 REFCACHE=$D/build-pos/CMakeCache.txt TAG=tpmake ALLOW_HEAD_DIFF=1 sh $D/pos27wt/bench/results/2026-12-02-arch/p102_make.sh
+@@ -25 +25 @@
+-[ $rc -eq 0 ] && [ -x $D/build-tp-102/strata ] || fail 1 "build-tp-102 build failed rc=$rc"
++[ $rc -eq 0 ] && [ -x $D/build-pos27-102/strata ] || fail 1 "build-pos27-102 build failed rc=$rc"
+@@ -27,3 +27,3 @@
+-mkdir -p $D/build-tp-102/tuning && cp $H/gfx1100-hipblaslt-*.txt $D/build-tp-102/tuning/ || fail 1 "tuning folder copy"
+-ls $D/build-tp-102/tuning | tee $R/tpmake-tuning-ls.txt
+-echo "TPMAKE_DONE rc=0"; echo 0 > $R/tpmake.rc; exit 0
++mkdir -p $D/build-pos27-102/tuning && cp $H/gfx1100-hipblaslt-*.txt $D/build-pos27-102/tuning/ || fail 1 "tuning folder copy"
++ls $D/build-pos27-102/tuning | tee $R/tpmake-tuning-ls.txt
++echo "TPMAKE_DONE rc=0"; echo 0 > $R/nbmake-pos27-102.rc; exit 0
+--- /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpparity.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tpparity.sh
+@@ -2 +2 @@
+-# tpparity.sh (stage tpparity): the repo tests that cover the hipBLASLt table, on build-tp-102 (10.2 libs).  NOT RUN.  ESTIMATE (not measured): 1-3 min.
++# tpparity.sh (stage tpparity): the repo tests that cover the hipBLASLt table, on build-pos27-102 (10.2 libs).  NOT RUN.  ESTIMATE (not measured): 1-3 min.
+@@ -6,2 +6,2 @@
+-R=$D/results; O=$R/tpparity.txt; B=$D/build-tp-102
+-fail() { echo "ERROR tpparity: $2" | tee -a $O; echo "$1" > $R/tpparity.rc; echo "TPPARITY_DONE rc=$1" | tee -a $O; exit "$1"; }
++R=$D/results; O=$R/tpparity.txt; B=$D/build-pos27-102
++fail() { echo "ERROR tpparity: $2" | tee -a $O; echo "$1" > $R/nbparity-pos27-102.rc; echo "TPPARITY_DONE rc=$1" | tee -a $O; exit "$1"; }
+@@ -9 +9 @@
+-[ "$(cat $R/tpmake.rc 2>/dev/null)" = 0 ] || fail 2 "tpmake did not finish rc=0"
++[ "$(cat $R/nbmake-pos27-102.rc 2>/dev/null)" = 0 ] || fail 2 "tpmake did not finish rc=0"
+@@ -12 +12 @@
+-TBL=$D/tpwt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt
++TBL=$D/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt
+@@ -22 +22 @@
+-echo $RC > $R/tpparity.rc; echo "TPPARITY_DONE rc=$RC" | tee -a $O; exit $RC
++echo $RC > $R/nbparity-pos27-102.rc; echo "TPPARITY_DONE rc=$RC" | tee -a $O; exit $RC
+--- /home/dan/clone-of-d/pancake-box/leads-test/tablepromo/tpscreen.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/tpscreen.sh
+@@ -2 +2 @@
+-# tpscreen.sh (stage tpscreen): table promotion verification on the box.  NOT RUN.  Idle box only.  10.2 harness rule: d24wt + env-hl102d.sh (the arms carry their own exe build-tp-102/strata).
++# tpscreen.sh (stage tpscreen): table promotion verification on the box.  NOT RUN.  Idle box only.  10.2 harness rule: pos27wt + env-pos27-102.sh (the arms carry their own exe build-pos27-102/strata).
+@@ -8,5 +8,5 @@
+-[ "$(cat $R/tpmake.rc 2>/dev/null)" = 0 ] || fail 2 "tpmake not rc=0"
+-[ "$(cat $R/tpparity.rc 2>/dev/null)" = 0 ] || fail 2 "tpparity not rc=0 (parity first)"
+-[ -x $D/build-tp-102/strata ] && [ -f $D/build-tp-102/tuning/gfx1100-hipblaslt-100500.txt ] || fail 2 "no build-tp-102 binary or packaged tuning folder"
+-cmp -s $D/build-tp-102/tuning/gfx1100-hipblaslt-100500.txt $D/tpwt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt || fail 2 "packaged table differs from the repo file"
+-[ ! -f $D/build-tp-102/tuning/gfx1100-hipblaslt-100500-nightly32.txt ] || fail 2 "nightly table present as .txt in the package folder"
++[ "$(cat $R/nbmake-pos27-102.rc 2>/dev/null)" = 0 ] || fail 2 "tpmake not rc=0"
++[ "$(cat $R/nbparity-pos27-102.rc 2>/dev/null)" = 0 ] || fail 2 "tpparity not rc=0 (parity first)"
++[ -x $D/build-pos27-102/strata ] && [ -f $D/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt ] || fail 2 "no build-pos27-102 binary or packaged tuning folder"
++cmp -s $D/build-pos27-102/tuning/gfx1100-hipblaslt-100500.txt $D/pos27wt/terminal/tools/hip/gfx1100-hipblaslt-100500.txt || fail 2 "packaged table differs from the repo file"
++[ ! -f $D/build-pos27-102/tuning/gfx1100-hipblaslt-100500-nightly32.txt ] || fail 2 "nightly table present as .txt in the package folder"
+@@ -16,2 +16,2 @@
+-# (2) launcher resolver on the repo tree: BUILD.json 100500 -> the 100500 file; 100401 -> the 100401 file (python of the box venv, run from $D/tpwt/terminal)
+-T=$D/tmp/tpres; rm -rf $T; mkdir -p $T/p5 $T/p4; cp -r $D/build-tp-102/tuning $T/p5/tuning; cp -r $D/build-tp-102/tuning $T/p4/tuning
++# (2) launcher resolver on the repo tree: BUILD.json 100500 -> the 100500 file; 100401 -> the 100401 file (python of the box venv, run from $D/pos27wt/terminal)
++T=$D/tmp/tpres; rm -rf $T; mkdir -p $T/p5 $T/p4; cp -r $D/build-pos27-102/tuning $T/p5/tuning; cp -r $D/build-pos27-102/tuning $T/p4/tuning
+@@ -19 +19 @@
+-( cd $D/tpwt/terminal && python3 -I - $T <<'PY'
++( cd $D/pos27wt/terminal && python3 -I - $T <<'PY'
+@@ -33,2 +33,2 @@
+-cp $D/tablepromo/$SP.json $D/d24wt/bench/specs/ || fail 2 "spec copy"
+-. $D/env-hl102d.sh
++cp /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/tablepromo/$SP.json $D/pos27wt/bench/specs/ || fail 2 "spec copy"
++. $D/env-pos27-102.sh
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/753-v0223-ple-early-followups-replay.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/753-v0223-ple-early-followups-replay.json
+@@ -5 +5,3 @@
+- "cases": ["short"],
++ "cases": [
++  "short"
++ ],
+@@ -10 +12,7 @@
+-  "arms": ["base", "plus-ple-early", "plus-ple-row-cache-1g", "plus-ple-early-cache-1g", "base-late"],
++  "arms": [
++   "base",
++   "plus-ple-early",
++   "plus-ple-row-cache-1g",
++   "plus-ple-early-cache-1g",
++   "base-late"
++  ],
+@@ -12,5 +20,20 @@
+-   "base": ["strata timeline: engine req=\\d+", "strata prefill timing: host: chunk setup"],
+-   "plus-ple-early": ["STRATA_PLE_EARLY: the PLE rows of \\d+ read tokens", "strata timeline: engine req=\\d+"],
+-   "plus-ple-row-cache-1g": ["strata timeline: engine req=\\d+", "strata prefill timing: host: chunk setup"],
+-   "plus-ple-early-cache-1g": ["STRATA_PLE_EARLY: the PLE rows of \\d+ read tokens", "strata timeline: engine req=\\d+"],
+-   "base-late": ["strata timeline: engine req=\\d+", "strata prefill timing: host: chunk setup"]
++   "base": [
++    "strata timeline: engine req=\\d+",
++    "strata prefill timing: host: chunk setup"
++   ],
++   "plus-ple-early": [
++    "STRATA_PLE_EARLY: the PLE rows of \\d+ read tokens",
++    "strata timeline: engine req=\\d+"
++   ],
++   "plus-ple-row-cache-1g": [
++    "strata timeline: engine req=\\d+",
++    "strata prefill timing: host: chunk setup"
++   ],
++   "plus-ple-early-cache-1g": [
++    "STRATA_PLE_EARLY: the PLE rows of \\d+ read tokens",
++    "strata timeline: engine req=\\d+"
++   ],
++   "base-late": [
++    "strata timeline: engine req=\\d+",
++    "strata prefill timing: host: chunk setup"
++   ]
+@@ -20,5 +43,38 @@
+-  "base": {"env": {"STRATA_REQ_TIMELINE": "1", "STRATA_PREFILL_TIMING": "1"}},
+-  "plus-ple-early": {"env": {"STRATA_REQ_TIMELINE": "1", "STRATA_PREFILL_TIMING": "1", "STRATA_PLE_EARLY": "1"}},
+-  "plus-ple-row-cache-1g": {"env": {"STRATA_REQ_TIMELINE": "1", "STRATA_PREFILL_TIMING": "1"}, "args": {"--ple-row-cache": "11000000"}},
+-  "plus-ple-early-cache-1g": {"env": {"STRATA_REQ_TIMELINE": "1", "STRATA_PREFILL_TIMING": "1", "STRATA_PLE_EARLY": "1"}, "args": {"--ple-row-cache": "11000000"}},
+-  "base-late": {"env": {"STRATA_REQ_TIMELINE": "1", "STRATA_PREFILL_TIMING": "1"}}
++  "base": {
++   "env": {
++    "STRATA_REQ_TIMELINE": "1",
++    "STRATA_PREFILL_TIMING": "1"
++   }
++  },
++  "plus-ple-early": {
++   "env": {
++    "STRATA_REQ_TIMELINE": "1",
++    "STRATA_PREFILL_TIMING": "1",
++    "STRATA_PLE_EARLY": "1"
++   }
++  },
++  "plus-ple-row-cache-1g": {
++   "env": {
++    "STRATA_REQ_TIMELINE": "1",
++    "STRATA_PREFILL_TIMING": "1"
++   },
++   "args": {
++    "--ple-row-cache": "11000000"
++   }
++  },
++  "plus-ple-early-cache-1g": {
++   "env": {
++    "STRATA_REQ_TIMELINE": "1",
++    "STRATA_PREFILL_TIMING": "1",
++    "STRATA_PLE_EARLY": "1"
++   },
++   "args": {
++    "--ple-row-cache": "11000000"
++   }
++  },
++  "base-late": {
++   "env": {
++    "STRATA_REQ_TIMELINE": "1",
++    "STRATA_PREFILL_TIMING": "1"
++   }
++  }
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/753b-v0223-ple-early-cold-prefill.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/753b-v0223-ple-early-cold-prefill.json
+@@ -7 +7,4 @@
+- "cases": ["short", "long32k"],
++ "cases": [
++  "short",
++  "long32k"
++ ],
+@@ -12,3 +15,18 @@
+-  "plus-ple-early": {"env": {"STRATA_PLE_EARLY": "1"}},
+-  "plus-ple-row-cache-1g": {"args": {"--ple-row-cache": "11000000"}},
+-  "plus-ple-early-cache-1g": {"env": {"STRATA_PLE_EARLY": "1"}, "args": {"--ple-row-cache": "11000000"}},
++  "plus-ple-early": {
++   "env": {
++    "STRATA_PLE_EARLY": "1"
++   }
++  },
++  "plus-ple-row-cache-1g": {
++   "args": {
++    "--ple-row-cache": "11000000"
++   }
++  },
++  "plus-ple-early-cache-1g": {
++   "env": {
++    "STRATA_PLE_EARLY": "1"
++   },
++   "args": {
++    "--ple-row-cache": "11000000"
++   }
++  },
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1080-v24-stock-vs-port.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1080-v24-stock-vs-port.json
+@@ -41 +41 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata"
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata"
+@@ -44 +44 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -52 +52 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -62 +62 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -77 +77 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1092-v24-iq3s-vs-iq2s-stack.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1092-v24-iq3s-vs-iq2s-stack.json
+@@ -16 +16 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -22 +22 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -28 +28 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -56 +56 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata"
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata"
+@@ -79 +79 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata"
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata"
+@@ -103 +103 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata"
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata"
+@@ -106 +106 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1100-v24-upstream-flags-combo.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1100-v24-upstream-flags-combo.json
+@@ -66 +66 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -72 +72 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -78 +78 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -94 +94 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -112 +112 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -129 +129 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -146 +146 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -163 +163 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -182 +182 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -203 +203 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1120-v24-iq3s-tuning.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1120-v24-iq3s-tuning.json
+@@ -99 +99 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -122 +122 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -145 +145 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -168 +168 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -193 +193 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -217 +217 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -240 +240 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -262 +262 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -284 +284 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -306 +306 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -329 +329 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1121-v24-iq3s-arena.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1121-v24-iq3s-arena.json
+@@ -45 +45 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -68 +68 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -91 +91 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -115 +115 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1122-v24-iq3s-arena-confirm.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1122-v24-iq3s-arena-confirm.json
+@@ -38 +38 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -61 +61 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -84 +84 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1123-v24-iq3s-arena-exact.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1123-v24-iq3s-arena-exact.json
+@@ -38 +38 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -61 +61 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -82 +82 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1140-v24-iq3s-tune.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1140-v24-iq3s-tune.json
+@@ -93 +93 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -116 +116 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -139 +139 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -163 +163 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -189 +189 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -214 +214 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -240 +240 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -262 +262 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -285 +285 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -311 +311 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/specs-extra/1151-pos-pwr.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtpscreen/specs-extra/1151-pos-pwr.json
+@@ -38 +38 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -61 +61 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",

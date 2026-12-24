@@ -1,0 +1,6 @@
+MM_PROOF shipped shipped-r0-a0.engine.log: ok
+MM_PROOF shipped shipped-r1-a0.engine.log: ok
+MM_PROOF retuned retuned-r0-a0.engine.log: ok
+MM_PROOF retuned retuned-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+TUNE_ENV_PROOF ok: shipped+retuned [2 names] 4 pids (want >= 4) ok

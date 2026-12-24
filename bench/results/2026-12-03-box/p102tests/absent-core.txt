@@ -1,0 +1,10 @@
+hipblaslt_policy_test
+hip_decode_attn_wmma_parity
+qsa_shared_scan_parity
+qsa_shared_scan_parity_on
+rdna_mmvq_parity_maxcols16
+rdna_gr_q8_parity
+rdna_gr_q8_parity_a8
+rdna_gr_q8_parity_a8_injup
+rdna_gr_q8_parity_a8_fused
+gdn_wmma_ck_test

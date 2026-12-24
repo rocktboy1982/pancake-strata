@@ -1,0 +1,1 @@
+Q4N_ENV_PROOF ok: ref: 3 pids with 0 names (want >= 2) ok; bal_new: 2 pids with 9 names (want >= 1) ok; max_new: 1 pids with 10 names (want >= 1) ok

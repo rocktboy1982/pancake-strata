@@ -1,0 +1,6 @@
+switch STRATA_DENSE_MMQ in the binary: yes
+switch STRATA_Q36_ATT_GROUPED in the binary: yes
+switch STRATA_Q36_FA in the binary: yes
+switch STRATA_Q36_FA_FAST in the binary: yes
+switch STRATA_Q36_FA_HEAVY_FIRST in the binary: yes
+switch STRATA_Q36_FUSED_W11 in the binary: yes

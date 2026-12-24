@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102
+    Start 255: rdna_mmvq_parity_native
+1/1 Test #255: rdna_mmvq_parity_native ..........   Passed    0.80 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.80 sec

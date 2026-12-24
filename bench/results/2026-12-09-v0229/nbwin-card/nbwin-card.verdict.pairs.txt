@@ -1,0 +1,28 @@
+== WIN per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   d29d_fixed     n=2 mean    143.10 spread  0.00%  values 143.1, 143.1
+  short   d29d_new       n=2 mean    141.20 spread  0.00%  values 141.2, 141.2
+  short   d29d_nosuf     n=2 mean    141.30 spread  0.14%  values 141.4, 141.2
+  short   main_fixed     n=2 mean    130.35 spread  0.23%  values 130.5, 130.2
+  short   main_new       n=2 mean    141.55 spread  0.07%  values 141.6, 141.5
+  short   main_nosuf     n=2 mean    141.25 spread  0.07%  values 141.2, 141.3
+  edit    d29d_fixed     n=2 mean    210.00 spread  0.00%  values 210.0, 210.0
+  edit    d29d_new       n=2 mean    172.15 spread  0.06%  values 172.1, 172.2
+  edit    d29d_nosuf     n=2 mean    168.45 spread  0.18%  values 168.6, 168.3
+  edit    main_fixed     n=2 mean    208.60 spread  0.00%  values 208.6, 208.6
+  edit    main_new       n=2 mean    209.80 spread  0.00%  values 209.8, 209.8
+  edit    main_nosuf     n=2 mean    167.20 spread  0.00%  values 167.2, 167.2
+WIN_PAIR d29d_new_vs_main_new short=-0.25% edit=-17.95%   (null short 0.07% edit 0.06%)
+WIN_VERDICT d29d_new_vs_main_new REGRESS (worst -17.95%; bars met on none)
+WIN_WINNER d29d_new_vs_main_new short:main_new edit:main_new
+WIN_PAIR main_fixed_vs_main_new short=-7.91% edit=-0.57%   (null short 0.23% edit 0.00%)
+WIN_VERDICT main_fixed_vs_main_new REGRESS (worst -7.91%; bars met on none)
+WIN_WINNER main_fixed_vs_main_new short:main_new edit:main_new
+WIN_PAIR d29d_fixed_vs_main_new short=+1.10% edit=+0.10%   (null short 0.07% edit 0.00%)
+WIN_VERDICT d29d_fixed_vs_main_new DROP (worst +0.10%; bars met on none)
+WIN_WINNER d29d_fixed_vs_main_new short:d29d_fixed edit:d29d_fixed
+WIN_PAIR main_nosuf_vs_main_new short=-0.21% edit=-20.31%   (null short 0.07% edit 0.00%)
+WIN_VERDICT main_nosuf_vs_main_new REGRESS (worst -20.31%; bars met on none)
+WIN_WINNER main_nosuf_vs_main_new short:main_new edit:main_new
+WIN_PAIR d29d_nosuf_vs_main_new short=-0.18% edit=-19.71%   (null short 0.14% edit 0.18%)
+WIN_VERDICT d29d_nosuf_vs_main_new REGRESS (worst -19.71%; bars met on none)
+WIN_WINNER d29d_nosuf_vs_main_new short:main_new edit:main_new

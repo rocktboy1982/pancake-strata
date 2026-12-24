@@ -1,0 +1,12 @@
+native_grouped_parity ..........................***Failed    5.40 sec
+ple_parity .....................................***Failed    0.03 sec
+batch_rows_parity ..............................***Failed   13.88 sec
+no_ggml_symbols ................................***Failed    5.34 sec
+hip_prefill_fused_iq_h11p_parity ...............***Failed    1.68 sec
+native_expert_parity_new_q2_0_iq4_nl ...........***Failed    1.61 sec
+	262 - native_grouped_parity (Failed)
+	303 - ple_parity (Failed)
+	311 - batch_rows_parity (Failed)
+	446 - no_ggml_symbols (Failed)
+	451 - hip_prefill_fused_iq_h11p_parity (Failed)
+	479 - native_expert_parity_new_q2_0_iq4_nl (Failed)

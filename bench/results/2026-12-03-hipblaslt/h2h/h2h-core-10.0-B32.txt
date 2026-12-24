@@ -1,0 +1,58 @@
+meta arch=gfx1100 hipblaslt_version=100401 ws_mib=32 iters=20 reps=5 warm_ms=1500 rot_mib=256 all=1 rocblas_sweep=0 pfg=0
+case dtype=bf16 T=4096 N=320 K=10240 ldy=320 nrot=3 heuristic_ok=9 getAllAlgos=9 lt_candidates=9 (ws cap 32 MiB)
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               0.5832 ms   46.03 TFLOPS rel_l2=1.45e-05 heur#5
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               0.8666 ms   30.97 TFLOPS rel_l2=1.45e-05 heur#4
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32               1.0582 ms   25.37 TFLOPS rel_l2=1.44e-05 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32               1.0697 ms   25.09 TFLOPS rel_l2=1.44e-05 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32               1.4709 ms   18.25 TFLOPS rel_l2=1.44e-05 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4                2.4214 ms   11.09 TFLOPS rel_l2=1.44e-05 heur#0
+RESULT dtype=bf16 T=4096 N=320 K=10240 ldy=320 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 0.5832 ms | blas_default 2.9146 ms (x5.00) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=8192 N=320 K=10240 ldy=320 nrot=2 heuristic_ok=9 getAllAlgos=9 lt_candidates=9 (ws cap 32 MiB)
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               1.1145 ms   48.17 TFLOPS rel_l2=1.44e-05 heur#5
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               1.5607 ms   34.40 TFLOPS rel_l2=1.44e-05 heur#4
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32               2.0913 ms   25.67 TFLOPS rel_l2=1.44e-05 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32               2.1130 ms   25.41 TFLOPS rel_l2=1.44e-05 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32               2.9752 ms   18.04 TFLOPS rel_l2=1.44e-05 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4                4.8123 ms   11.16 TFLOPS rel_l2=1.44e-05 heur#0
+RESULT dtype=bf16 T=8192 N=320 K=10240 ldy=320 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 1.1145 ms | blas_default 5.6713 ms (x5.09) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=32768 N=320 K=10240 ldy=320 nrot=1 heuristic_ok=9 getAllAlgos=9 lt_candidates=9 (ws cap 32 MiB)
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               4.0620 ms   52.87 TFLOPS rel_l2=1.44e-05 heur#5
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               6.0163 ms   35.69 TFLOPS rel_l2=1.44e-05 heur#4
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32               8.8296 ms   24.32 TFLOPS rel_l2=1.44e-05 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32               8.8852 ms   24.17 TFLOPS rel_l2=1.44e-05 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32              11.7726 ms   18.24 TFLOPS rel_l2=1.44e-05 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4               19.1129 ms   11.24 TFLOPS rel_l2=1.44e-05 heur#0
+RESULT dtype=bf16 T=32768 N=320 K=10240 ldy=320 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 4.0620 ms | blas_default 22.2579 ms (x5.48) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=8192 N=2560 K=2560 ldy=2560 nrot=5 heuristic_ok=9 getAllAlgos=9 lt_candidates=9 (ws cap 32 MiB)
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               1.6548 ms   64.89 TFLOPS rel_l2=2.39e-06 heur#4
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               2.7694 ms   38.77 TFLOPS rel_l2=2.39e-06 heur#5
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32               3.9340 ms   27.29 TFLOPS rel_l2=2.39e-06 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32               3.9680 ms   27.06 TFLOPS rel_l2=2.39e-06 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32               5.6601 ms   18.97 TFLOPS rel_l2=2.39e-06 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4                9.4061 ms   11.42 TFLOPS rel_l2=2.39e-06 heur#0
+RESULT dtype=bf16 T=8192 N=2560 K=2560 ldy=2560 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 1.6548 ms | blas_default 10.6646 ms (x6.44) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=bf16 T=8192 N=512 K=2560 ldy=512 nrot=7 heuristic_ok=9 getAllAlgos=9 lt_candidates=9 (ws cap 32 MiB)
+  #1 lt:1036:MT96x96x32_GSU1_WGM8_SU32               0.3966 ms   54.15 TFLOPS rel_l2=2.39e-06 heur#5
+  #2 lt:1035:MT32x96x32_GSU1_WGM8_SU32               0.6544 ms   32.82 TFLOPS rel_l2=2.39e-06 heur#4
+  #3 lt:1034:MT32x32x32_GSU1_WGM8_SU32               0.7926 ms   27.09 TFLOPS rel_l2=2.40e-06 heur#8
+  #4 lt:1033:MT32x32x32_GSU1_WGM8_SU32               0.8408 ms   25.54 TFLOPS rel_l2=2.40e-06 heur#7
+  #5 lt:1037:MT64x16x64_GSU1_WGM8_SU32               1.1424 ms   18.80 TFLOPS rel_l2=2.39e-06 heur#6
+  #6 lt:1046:MT32x32x64_GSU1_WGM8_SU4                1.9538 ms   10.99 TFLOPS rel_l2=2.39e-06 heur#0
+RESULT dtype=bf16 T=8192 N=512 K=2560 ldy=512 best_lt=lt:1036:MT96x96x32_GSU1_WGM8_SU32 0.3966 ms | blas_default 2.1481 ms (x5.42) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=f16 T=8192 N=2560 K=6144 ldy=2560 nrot=3 heuristic_ok=7 getAllAlgos=7 lt_candidates=7 (ws cap 32 MiB)
+  #1 lt:2106:MT96x96x32_GSU1_WGM8_SU32               4.2108 ms   61.20 TFLOPS rel_l2=1.91e-05 heur#4
+  #2 lt:2105:MT96x32x32_GSU1_WGM8_SU32               7.3652 ms   34.99 TFLOPS rel_l2=1.91e-05 heur#5
+  #3 lt:2104:MT32x32x32_GSU1_WGM8_SU32              10.4648 ms   24.63 TFLOPS rel_l2=1.91e-05 heur#6
+  #4 lt:2115:MT32x32x64_GSU1_WGM8_SU4               22.5734 ms   11.42 TFLOPS rel_l2=1.91e-05 heur#0
+  #5 blas:default                                   22.9625 ms   11.22 TFLOPS rel_l2=0.00e+00 
+  #6 lt:2118:MT16x32x64_GSU1_WGM8_SU4               28.9096 ms    8.91 TFLOPS rel_l2=1.91e-05 heur#1
+RESULT dtype=f16 T=8192 N=2560 K=6144 ldy=2560 best_lt=lt:2106:MT96x96x32_GSU1_WGM8_SU32 4.2108 ms | blas_default 22.9625 ms (x5.45) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+case dtype=f16 T=8192 N=2560 K=640 ldy=2560 nrot=8 heuristic_ok=7 getAllAlgos=7 lt_candidates=7 (ws cap 32 MiB)
+  #1 lt:2106:MT96x96x32_GSU1_WGM8_SU32               0.4835 ms   55.52 TFLOPS rel_l2=2.03e-06 heur#4
+  #2 lt:2105:MT96x32x32_GSU1_WGM8_SU32               0.7743 ms   34.67 TFLOPS rel_l2=2.03e-06 heur#5
+  #3 lt:2104:MT32x32x32_GSU1_WGM8_SU32               1.0098 ms   26.58 TFLOPS rel_l2=2.03e-06 heur#6
+  #4 blas:default                                    2.4197 ms   11.09 TFLOPS rel_l2=0.00e+00 
+  #5 lt:2115:MT32x32x64_GSU1_WGM8_SU4                2.4791 ms   10.83 TFLOPS rel_l2=2.03e-06 heur#0
+  #6 lt:2117:MT32x16x64_GSU1_WGM8_SU4                3.0095 ms    8.92 TFLOPS rel_l2=2.03e-06 heur#2
+RESULT dtype=f16 T=8192 N=2560 K=640 ldy=2560 best_lt=lt:2106:MT96x96x32_GSU1_WGM8_SU32 0.4835 ms | blas_default 2.4197 ms (x5.00) | best_rocblas= 0.0000 ms | pfg 0.0000 ms | best_lt_vs_rocblas=0.000 best_lt_vs_pfg=0.000 (>1: library faster)
+HL_H2H_DONE

@@ -1,0 +1,10 @@
+MM_PROOF exact_old exact_old-r0-a0.engine.log: ok
+MM_PROOF exact_old exact_old-r1-a0.engine.log: ok
+MM_PROOF exact_p29 exact_p29-r0-a0.engine.log: ok
+MM_PROOF exact_p29 exact_p29-r1-a0.engine.log: ok
+MM_PROOF bal_p29 bal_p29-r0-a0.engine.log: ok
+MM_PROOF bal_p29 bal_p29-r1-a0.engine.log: ok
+MM_PROOF max_p29 max_p29-r0-a0.engine.log: ok
+MM_PROOF max_p29 max_p29-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+TIER_ENV_PROOF ok: exact_old [2 names] 4 pids (want >= 2) ok; exact_p29 [2 names] 3 pids (want >= 2) ok; bal_p29 [9 names] 3 pids (want >= 2) ok; max_p29 [10 names] 3 pids (want >= 2) ok

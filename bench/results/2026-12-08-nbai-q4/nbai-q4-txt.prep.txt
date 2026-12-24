@@ -1,0 +1,1 @@
+spec txt: arms base,exact,baseb -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-q4-txt.spec/spec.json

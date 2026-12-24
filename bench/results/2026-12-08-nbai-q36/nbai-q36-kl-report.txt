@@ -1,0 +1,6 @@
+prompt 4135 tokens, 65 steps
+  def      (reference)
+  def-b    mean KL 0.000000  p99 0.000000  max 0.000000  top-1 1.0000  step0 KL 0.000000
+  allin    mean KL 0.003216  p99 0.020658  max 0.022168  top-1 0.9538  step0 KL 0.000448  CONTAMINATED
+ALL-IN KL 0.003216 vs the owner's balanced limit 0.0025 (ABOVE); null def-b 0.000000; known parts: fa 0.002196, dense 0.00294, W11 0.001795, fa+dense 0.003418
+PROBLEMS: 4096:allin: CONTAMINATED (lines of another switch: ['strata-q36: prompt experts on the fused int8 kernels'])

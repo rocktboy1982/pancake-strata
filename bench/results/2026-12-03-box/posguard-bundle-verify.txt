@@ -1,0 +1,6 @@
+/home/dan/clone-of-d/pancake-box/leads-test/posguard.bundle is okay
+The bundle contains this ref:
+8aa1611e69096cfa949da64c5503a4e18b712e78 refs/heads/pos-guard-box
+The bundle requires this ref:
+ac2797d7de632d47c07a7d581e64a72c36bba4ff 
+The bundle uses this hash algorithm: sha1

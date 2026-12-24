@@ -1,0 +1,33 @@
+a7430b065f [Engine] STRATA_ADAPT_PLACE: cost-weighted admission/victim rule for the adaptive tier (default off), spec 1132
+adapt_cost_guard_test: resident-like: budget 192 -> 98, period x1, share 5.4%, 1 changes
+adapt_cost_guard_test: fixed-cost: budget 8, period x2, share 2.9%
+adapt_cost_guard_test: converged: period x8
+adapt_cost_guard_test: relax: cap none, period x1
+adapt_cost_guard_test: ok
+  dup cap     0 B: copy backs 4000, without 0 of 4000 swaps
+  dup cap   768 B: copy backs 3020, without 980 of 4000 swaps
+  dup cap  4032 B: copy backs 0, without 4000 of 4000 swaps
+resident_dup_test: 64 checks passed
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 96], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+strata serve: STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online in [8, 192], from 32
+swap_budget_test: old clock ends at 192 (peak 192); STRATA_SWAP_BUDGET_FIX=1 ends at 32 (peak 48), 0 samples clipped
+swap_budget_test: ok
+place_score_test: all passed
+resident_thp_test: 14 checks passed
+/home/dan/clone-of-d/pancake-box/leads-test/dev24-iq3p.bundle is okay
+The bundle contains this ref:
+a7430b065f513506dc835e0f099ce871e246d93e refs/heads/dev24-iq3-place
+The bundle requires this ref:
+617b9f7095f1810fc717b958432cd911a7799cdc 
+The bundle uses this hash algorithm: sha1
+0
+BUILD_RC=0
+---
+tune102p-report.txt
+tune102p.stdout

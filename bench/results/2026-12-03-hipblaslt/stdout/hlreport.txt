@@ -1,0 +1,50 @@
+hlreport 2026-12-03 16:53:33
+== ROCM_ROOT proof lines in the screen stdout: 10.2 0 (expect >= 6 starts of 10.2: 3 arms + late), 10.0 0
+== census / policy lines (stdout and any engine log beside it)
+     24 prefill gemm: hipBLASLt summary launches=0 fallbacks=0 unique_fallback_shapes=0
+     18 prefill gemm: cannot open tuning file; using hipBLASEx
+     17   "STRATA_HIPBLASLT_WARN_MISSING": "1"
+     16 prefill gemm: hipBLASLt version mismatch: file=100500 runtime=100401; using hipBLASEx
+     16 prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100401 (looked for gfx1100-hipblaslt-100401.txt; hipBLASLt version mismatch: file=100500 runtime=100401, file /home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt); keys found: gfx1100-hipblaslt-100500. The prompt GEMMs run on plain hipBLASEx (the T-096 gap, about -28% prompt speed with a table on 100401). Tune a table for this key (tools/pancake/box_chains/tune-hipblaslt-table.sh), or set STRATA_HIPBLASLT_TABLE_NEAREST=1 (older table of this card, solution ids may name other kernels), or STRATA_HIPBLASLT_HEURISTIC=1, or STRATA_HIPBLASLT_TABLE_STRICT=1 to refuse to start without a table.
+     16 prefill gemm: STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use: hipBLASLt version mismatch: file=100500 runtime=100401 (prompt GEMMs run on hipBLASEx)
+     12 prefill gemm: hipBLASLt tuning enabled (73 rows, gfx1100, version 100500)
+     10 prefill gemm: hipBLASLt summary launches=0 fallbacks=2 unique_fallback_shapes=2
+     10 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: no tuning table (cannot open tuning file): every prompt GEMM asks the hipBLASLt heuristic for its algorithm (the last bit may differ from hipBLASEx; the quality gate decides)
+     10 prefill gemm: Lt fallback; no calibration for dtype=f16 T=64 N=64 K=320 ldy=64
+     10 prefill gemm: Lt fallback; no calibration for dtype=bf16 T=64 N=64 K=320 ldy=64
+      9 prefill gemm: STRATA_HIPBLASLT_WARN_MISSING: hipBLASEx fallback shape dtype=f16 T=64 N=64 K=320 ldy=64 (2 so far)
+      9 prefill gemm: STRATA_HIPBLASLT_WARN_MISSING: hipBLASEx fallback shape dtype=bf16 T=64 N=64 K=320 ldy=64 (1 so far)
+      8 prefill gemm: hipBLASLt tuning enabled (43 rows, gfx1100, version 100401)
+      8 prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100401 (looked for gfx1100-hipblaslt-100401.txt; cannot open tuning file, file /home/dan/clone-of-d/pancake-box/leads-test/p24wt/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt); keys found: gfx1100-hipblaslt-100100, gfx1100-hipblaslt-100200, gfx1100-hipblaslt-100202, gfx1100-hipblaslt-100401, gfx1100-hipblaslt-100500, gfx1103-hipblaslt-100401, gfx1150-hipblaslt-100401, gfx1150-hipblaslt-100500, gfx1151-hipblaslt-100400, gfx1151-hipblaslt-100401, gfx1151-hipblaslt-100500, gfx1200-hipblaslt-100202, gfx1201-hipblaslt-100202, gfx1201-hipblaslt-100500. STRATA_HIPBLASLT_HEURISTIC=1: the prompt GEMMs use hipBLASLt's own heuristic choice.
+      8 prefill gemm: STRATA_HIPBLASLT_WARN_MISSING: no tuning table in use: cannot open tuning file (prompt GEMMs run on hipBLASEx)
+      6 prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100401 (looked for gfx1100-hipblaslt-100401.txt; cannot open tuning file, file /home/dan/clone-of-d/pancake-box/leads-test/p24wt/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt); keys found: gfx1100-hipblaslt-100100, gfx1100-hipblaslt-100200, gfx1100-hipblaslt-100202, gfx1100-hipblaslt-100401, gfx1100-hipblaslt-100500, gfx1103-hipblaslt-100401, gfx1150-hipblaslt-100401, gfx1150-hipblaslt-100500, gfx1151-hipblaslt-100400, gfx1151-hipblaslt-100401, gfx1151-hipblaslt-100500, gfx1200-hipblaslt-100202, gfx1201-hipblaslt-100202, gfx1201-hipblaslt-100500. The prompt GEMMs run on plain hipBLASEx (the T-096 gap, about -28% prompt speed with a table on 100401). Tune a table for this key (tools/pancake/box_chains/tune-hipblaslt-table.sh), or set STRATA_HIPBLASLT_TABLE_NEAREST=1 (older table of this card, solution ids may name other kernels), or STRATA_HIPBLASLT_HEURISTIC=1, or STRATA_HIPBLASLT_TABLE_STRICT=1 to refuse to start without a table.
+      5 prefill gemm: hipBLASLt summary launches=2 fallbacks=0 unique_fallback_shapes=0
+      4 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=f16 T=64 N=64 K=320 ldy=64 -> solution 2115, workspace 0
+      4 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=64 N=64 K=320 ldy=64 -> solution 1047, workspace 0
+      2 prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100500 (looked for gfx1100-hipblaslt-100500.txt; cannot open tuning file, file /home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt); keys found: gfx1100-hipblaslt-100100, gfx1100-hipblaslt-100200, gfx1100-hipblaslt-100202, gfx1100-hipblaslt-100401, gfx1100-hipblaslt-100500, gfx1103-hipblaslt-100401, gfx1150-hipblaslt-100401, gfx1150-hipblaslt-100500, gfx1151-hipblaslt-100400, gfx1151-hipblaslt-100401, gfx1151-hipblaslt-100500, gfx1200-hipblaslt-100202, gfx1201-hipblaslt-100202, gfx1201-hipblaslt-100500. The prompt GEMMs run on plain hipBLASEx (the T-096 gap, about -28% prompt speed with a table on 100401). Tune a table for this key (tools/pancake/box_chains/tune-hipblaslt-table.sh), or set STRATA_HIPBLASLT_TABLE_NEAREST=1 (older table of this card, solution ids may name other kernels), or STRATA_HIPBLASLT_HEURISTIC=1, or STRATA_HIPBLASLT_TABLE_STRICT=1 to refuse to start without a table.
+      2 prefill gemm: WARNING: no hipBLASLt tuning table for key gfx1100-hipblaslt-100500 (looked for gfx1100-hipblaslt-100500.txt; cannot open tuning file, file /home/dan/clone-of-d/pancake-box/leads-test/d24wt/terminal/tools/hip/absent-gfx1100-hipblaslt-table.txt); keys found: gfx1100-hipblaslt-100100, gfx1100-hipblaslt-100200, gfx1100-hipblaslt-100202, gfx1100-hipblaslt-100401, gfx1100-hipblaslt-100500, gfx1103-hipblaslt-100401, gfx1150-hipblaslt-100401, gfx1150-hipblaslt-100500, gfx1151-hipblaslt-100400, gfx1151-hipblaslt-100401, gfx1151-hipblaslt-100500, gfx1200-hipblaslt-100202, gfx1201-hipblaslt-100202, gfx1201-hipblaslt-100500. STRATA_HIPBLASLT_HEURISTIC=1: the prompt GEMMs use hipBLASLt's own heuristic choice.
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21730 N=512 K=2560 ldy=512 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21730 N=48 K=2560 ldy=96 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21730 N=4 K=10240 ldy=4 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21730 N=320 K=10240 ldy=320 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21730 N=10240 K=2560 ldy=10240 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21730 N=1 K=2560 ldy=1 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21729 N=512 K=2560 ldy=512 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21729 N=48 K=2560 ldy=96 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21729 N=4 K=10240 ldy=4 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21729 N=320 K=10240 ldy=320 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21729 N=10240 K=2560 ldy=10240 -> solution 1046, workspace 0
+      2 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21729 N=1 K=2560 ldy=1 -> solution 1046, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=f16 T=64 N=64 K=320 ldy=64 -> solution 1991, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=64 N=64 K=320 ldy=64 -> solution 982, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21731 N=512 K=2560 ldy=512 -> solution 981, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21731 N=48 K=2560 ldy=96 -> solution 981, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21731 N=4 K=10240 ldy=4 -> solution 981, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21731 N=320 K=10240 ldy=320 -> solution 981, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21731 N=10240 K=2560 ldy=10240 -> solution 981, workspace 0
+      1 prefill gemm: STRATA_HIPBLASLT_HEURISTIC: dtype=bf16 T=21731 N=1 K=2560 ldy=1 -> solution 981, workspace 0
+== verdict lines
+REGIME-PAUSE a100-heur: SLOW box state (cold 64K prefill 1627, pack load 0.58 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+REGIME-RECOVERED a100-heur: first start prefill 1627 / load 0.58 GiB/s (paused 15:43:35), second start prefill 2154 / load 0.97 GiB/s
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+SCREEN_DONE rc=0 prefill-min=1000

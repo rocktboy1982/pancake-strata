@@ -1,0 +1,4 @@
+PHANTOM-ENV  perf.json arm(padld) STRATA_DQ_Q8_PADLD: not in the settings register, engine/ or terminal/serve
+PHANTOM-ENV  perf.json arm(vec) STRATA_DQ_Q8_VEC: not in the settings register, engine/ or terminal/serve
+PHANTOM-ENV  perf.json arm(both) STRATA_DQ_Q8_PADLD: not in the settings register, engine/ or terminal/serve
+PHANTOM-ENV  perf.json arm(both) STRATA_DQ_Q8_VEC: not in the settings register, engine/ or terminal/serve

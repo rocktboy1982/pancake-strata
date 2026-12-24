@@ -1,0 +1,14 @@
+synthetic exact singleton: 0 of 1920 real gate/up rows differ from ggml
+          iq2_s avx2 gate rows vs ggml vec_dot: rel 2.87e-08
+          gate+up one token one thread: avx2 178 us (5.91 GB/s), ggml 183 us (5.74 GB/s)
+          gate+up 3 tokens one thread: avx2 272 us vs ggml 3 x 183 us
+          width invariance (1 vs 3 tokens): gate/up 0, down 0 rows differ
+          q2_0 AVX-2 down vs ggml down: rel 2.13e-04
+          v1 launches vs float reference: rel 1.311e-02; new launches: rel 1.311e-02; v1 vs new: 0 of 7680 floats differ in any bit (rel 0.00e+00)
+          gpu decode-once vs per-entry kernels: bitwise equal
+          gpu mode-8 variants (global weights, dpp shuffles, 12 waves) vs default kernels: bitwise equal (10 variant launches on gfx1100)
+          GPU dequant vs ggml to_float: rel 0.00e+00, 0 of 4915200 values differ in any bit; fp16 of it: 0 differ (max 0 ulp); embedding rows: 0 of 640 differ
+synthetic iq2_s   /q2_0    blob  1510400  cpu rel 1.37e-02  gpu rel 1.31e-02  cpu-gpu 1.43e-02  ok
+native_expert_parity: 0 failures
+strata: STRATA_GPU_GLOBAL_WEIGHTS / _DPP_SHFL / _MOE_WAVES counters: gate/up launches 5 variant, 0 default (other formats); down launches 5 variant, 0 default (graph replays are not counted)
+Warning: Resource leak detected by SharedSignalPool, 86 Signals leaked.

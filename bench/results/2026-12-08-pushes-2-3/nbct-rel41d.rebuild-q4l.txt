@@ -1,0 +1,17 @@
+5a18259a68b [Docs] nbq4n3 result (T-2362), v0.2.28 pilot row (T-2363), Qwen4 tier status words: Exact measured, Balanced and Max pending-gate
+[ai_mk q4l 06:02:15] synced: /home/dan/clone-of-d/pancake-box/leads-test/ip31wt at 5a18259a68b1f57bd39fa99c4d7d685c85dccfbb (10260 tracked files)
+[ai_mk q4l 06:02:15] configure start 06:02:15 hip_DIR=/opt/rocm/core-10.2/lib/cmake/hip hipblaslt_DIR=/opt/rocm/core-10.2/lib/cmake/hipblaslt (no fp8 option: AUTO) mmq=[off]
+[ai_mk q4l 06:02:16] compile-definition census in the build graph: STRATA_KV_FP8= lines=0 (need 0)  STRATA_KV_FP8_OFF lines=298 (need >= 1)
+[ai_mk q4l 06:02:16] build start 06:02:16
+[ai_mk q4l 06:02:16] build rc=0 duration 0 s
+[ai_mk q4l 06:02:16] binary string 'kv fp8 route off in this build': 1 match line(s) (need >= 1)
+ldd OK libamdhip64 -> /opt/rocm/core-10.2/lib/libamdhip64.so.7.17.26434-0000000
+ldd OK libhipblaslt -> /opt/rocm/core-10.2/lib/libhipblaslt.so.1.5
+ldd OK libhipblas -> /opt/rocm/core-10.2/lib/libhipblas.so.3.8
+ldd OK libhsa-runtime64 -> /opt/rocm/core-10.2/lib/libhsa-runtime64.so.1.21.0
+ldd OK librocblas -> /opt/rocm/core-10.2/lib/librocblas.so.5.8
+ldd OK libamd_comgr -> /opt/rocm/core-10.2/lib/libamd_comgr.so.3.5.0
+689b52efdb3be570ebcddead42429d970c6471b02bd933040c566033f528c30c  /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata
+-rwxrwxr-x+ 1 dan dan 42967664 2026-12-08_01:20:38 /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata
+[ai_mk q4l 06:02:16] free disk after the build: 57 GiB (floor 25)
+AIMK_DONE kind=q4l rc=0

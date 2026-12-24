@@ -1,0 +1,8 @@
+MM_PROOF base base-r0-a0.engine.log: ok
+MM_PROOF exact exact-r0-a0.engine.log: ok
+MM_PROOF tab tab-r0-a0.engine.log: ok
+MM_PROOF p8192 p8192-r0-a0.engine.log: ok
+MM_PROOF baseb baseb-r0-a0.engine.log: ok
+MM_PROOF stockfp8 stockfp8-r0-a0.engine.log: ok
+MM_PROOF baseb2 baseb2-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

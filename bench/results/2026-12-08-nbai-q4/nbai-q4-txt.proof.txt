@@ -1,0 +1,4 @@
+MM_PROOF base base-r0-a0.engine.log: ok
+MM_PROOF exact exact-r0-a0.engine.log: ok
+MM_PROOF baseb baseb-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

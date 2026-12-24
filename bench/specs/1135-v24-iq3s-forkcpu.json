@@ -1,0 +1,300 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "IQ3_S FORK-IDEAS SCREEN (CPU pool topology order, non-temporal IQ3_S weight loads, pool idle instrument) on the dev24 build + branch dev24-iq3-fork (owner order 2026-12-03: start coding the solutions and queue them for testing; code lead G; written by the PC session, NOT RUN). QUESTION: do three cheap, exact ideas from forks of Strata move decode on this box? (1) STRATA_CPU_PIN_TOPO=1: the CPU pool's workers ordered by physical core and L3 (CCD) from sysfs (RandoTeam/4gbVramStrata be70f13314, MAHDI-AQ/Strata-AGX 167a4b159c). Our pool already uses one worker per physical core, pinned, in cpu-number order; on a 5950X with the usual numbering the order is the same, so an effect needs an interleaved numbering: EXPECT FLAT; the proof line 'workers per L3: l3_0=7 l3_1=8' shows the split and the log's placement line shows the cpu list: compare it with the iq3s-stack arm's list, if it is the same list the arm is a repeat of the reference (say so, it is then a noise estimate). (2) STRATA_GPU_NT_LOADS=1: the IQ3_S gate/up decode kernel (native_gu_multi_kernel, 16-lane rows) reads its weights with __builtin_nontemporal_load so the streamed expert weights leave the Infinity Cache alone (pengin0503/Strata 2f3de354dc). Bit-exact (the parity test compares both variants); expected +0..3%, more at 32K/64K context. (3) STRATA_POOL_IDLE_LOG=1: measurement only: per request the CPU pool's layer-call wall time against the threads' busy time and the idle share by experts per call; the pool already runs a layer as one batch (STRATA_POOL_DEP, default on), so there is no single-barrier switch; the idle share decides whether any further barrier work is worth coding (under 3%: no). DESIGN: reference iq3s-stack = the 1132 reference (ECAP 0 / MIN_ROWS 5, SWAPS_AUTO, PROMPT_TAIL W64, KMISS 2,4, --adapt-every 1 --adapt-swaps 32, DECODE_TIMING 1, IQ3_S pack/native/ple-gguf) on build-d24 rebuilt from dev24-iq3-fork (every new switch is default off, so the reference must reproduce 1132 within noise); every other arm is that arm + the named switches: pin, nt, idle, pin-nt, all (pin + nt + idle). drift_check is on: base-late = the late repeat of iq3s-stack. PROOF: pin = the startup line 'STRATA_CPU_PIN_TOPO=1: N physical cores, S SMT siblings skipped, G L3 groups' and the placement line's 'expert pool topo pin: on, workers per L3'; a line saying 'no topology plan' or 'no effect on Windows' or 'hybrid CPU' = INERT. nt = the startup line and 'the first IQ3_S gate/up launch with non-temporal weight loads' (printed at the first launch; absent = the kernel shape never matched, INERT); the exit line 'IQ3_S gate/up launches N with non-temporal weight loads, M plain' is a bonus if the server lets the process exit cleanly. idle = 'strata pool-idle (request N)' lines: READ THEM (idle share, single-barrier batches must be > 0 and two-phase 0 on this stack; the by-experts row says where the idle is) and paste the numbers of every request into the ledger row; the idle arm's own speed also measures the cost of the accounting (one clock read per task). EXACTNESS: pin, nt, idle do not change the output bytes (placement, loads, counters); the stack is LOSSY (ECAP) as in 1132. Nothing here enters a default without two clean runs above the 0.2% cut. COST: 6 arms + base-late, about 10 min each = about 1.2 h; drop all, then pin-nt first.",
+ "drift_check": true,
+ "lossy": true,
+ "prefill": true,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k",
+  "long64k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "iq3s-stack": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM"
+  ],
+  "pin": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata cpu pool: STRATA_CPU_PIN_TOPO=1: [0-9]+ physical cores, [0-9]+ SMT siblings skipped, [0-9]+ L3 groups?",
+   "expert pool topo pin: on, workers per L3: l3_[0-9]+=[0-9]+"
+  ],
+  "nt": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata: STRATA_GPU_NT_LOADS=1: the IQ3_S gate/up decode kernel reads its weights with non-temporal loads",
+   "strata: STRATA_GPU_NT_LOADS: the first IQ3_S gate/up launch with non-temporal weight loads"
+  ],
+  "idle": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata cpu pool: STRATA_POOL_IDLE_LOG=1: per request",
+   "strata pool-idle \\(request [0-9]+\\): layer calls [1-9][0-9]*"
+  ],
+  "pin-nt": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata cpu pool: STRATA_CPU_PIN_TOPO=1: [0-9]+ physical cores, [0-9]+ SMT siblings skipped, [0-9]+ L3 groups?",
+   "expert pool topo pin: on, workers per L3: l3_[0-9]+=[0-9]+",
+   "strata: STRATA_GPU_NT_LOADS=1: the IQ3_S gate/up decode kernel reads its weights with non-temporal loads",
+   "strata: STRATA_GPU_NT_LOADS: the first IQ3_S gate/up launch with non-temporal weight loads"
+  ],
+  "all": [
+   "STRATA_ADAPT_SWAPS_AUTO: swaps per round chosen online",
+   "STRATA_PROMPT_TAIL: \\d+-token prompt",
+   "STRATA_ADAPT_KMISS=2,4: the tier admits",
+   "STRATA_VERIFY_ECAP=0 \\(changes the output\\)",
+   "strata generate: resident RAM mode: [0-9.]+ GiB of experts in RAM",
+   "strata cpu pool: STRATA_CPU_PIN_TOPO=1: [0-9]+ physical cores, [0-9]+ SMT siblings skipped, [0-9]+ L3 groups?",
+   "expert pool topo pin: on, workers per L3: l3_[0-9]+=[0-9]+",
+   "strata: STRATA_GPU_NT_LOADS=1: the IQ3_S gate/up decode kernel reads its weights with non-temporal loads",
+   "strata: STRATA_GPU_NT_LOADS: the first IQ3_S gate/up launch with non-temporal weight loads",
+   "strata cpu pool: STRATA_POOL_IDLE_LOG=1: per request",
+   "strata pool-idle \\(request [0-9]+\\): layer calls [1-9][0-9]*"
+  ]
+ },
+ "predict": [
+  {
+   "arm": "pin",
+   "case": "short",
+   "lo": -1.5,
+   "hi": 3.0,
+   "why": "worker order only; our pool already pins one worker per physical core in cpu order: EXPECT FLAT unless the cpu numbering is interleaved (estimate, not measured)"
+  },
+  {
+   "arm": "pin",
+   "case": "edit",
+   "lo": -1.5,
+   "hi": 3.0
+  },
+  {
+   "arm": "nt",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 3.0,
+   "why": "weights bypass the Infinity Cache; pengin0503 message has no A/B, the visible step was about +0.5% (estimate, not measured)"
+  },
+  {
+   "arm": "nt",
+   "case": "longdec32k",
+   "lo": -1.0,
+   "hi": 4.0,
+   "why": "more KV re-read hits in the cache at long context"
+  },
+  {
+   "arm": "idle",
+   "case": "short",
+   "lo": -1.0,
+   "hi": 1.0,
+   "why": "instrument only: any change is the cost of the accounting"
+  },
+  {
+   "arm": "pin-nt",
+   "case": "edit",
+   "lo": -1.0,
+   "hi": 5.0
+  }
+ ],
+ "stop": [
+  "an arm whose proof lines count 0 did not run its switch: INERT, not a result (pin: the 'no topology plan' / hybrid / Windows line, or the same cpu list as the reference; nt: no 'first IQ3_S gate/up launch' line; idle: no 'strata pool-idle (request' line)",
+  "iq3s-stack differs from the 1132 reference row by more than 8% on short or edit: the box state changed, judge nothing against the 1132 numbers",
+  "any arm prints a bitwise MISMATCH, or the output text differs from the reference arm's on the same prompt where the reference is deterministic: stop and report (the three switches are exact by design)",
+  "more than two slow-regime redos in a row: stop the stage and read the box (cold 32K prefill under 1780 on the IQ2_XS controls)"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "iq3s-stack": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "pin": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CPU_PIN_TOPO": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "nt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_GPU_NT_LOADS": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "idle": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_POOL_IDLE_LOG": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "pin-nt": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CPU_PIN_TOPO": "1",
+    "STRATA_GPU_NT_LOADS": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  },
+  "all": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-d24/strata",
+   "env": {
+    "STRATA_VERIFY_ECAP": "0",
+    "STRATA_VERIFY_ECAP_MIN_ROWS": "5",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_DECODE_TIMING": "1",
+    "STRATA_CPU_PIN_TOPO": "1",
+    "STRATA_GPU_NT_LOADS": "1",
+    "STRATA_POOL_IDLE_LOG": "1"
+   },
+   "args": {
+    "--pack": "<STRATA_DATA>/packs/iq3_s",
+    "--native": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf": "<STRATA_DATA>/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   },
+   "config": {
+    "tokenizer": "<STRATA_DATA>/packs/iq3_s/tokenizer",
+    "model_name": "qwen3.8-flash-next-iq3_s"
+   }
+  }
+ }
+}

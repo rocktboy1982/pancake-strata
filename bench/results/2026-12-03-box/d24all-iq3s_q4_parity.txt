@@ -1,0 +1,6 @@
+strata cpu: STRATA_CPU_Q4REPACK=0.0004: the CPU-evaluated IQ3_S experts used at least 2 times get a Q4-like side copy of their gate/up rows (0.03 MiB each: 24% more than the 0.03 MiB the blob holds for them), 12 slots in a 0.0004 GiB budget, never below 4 GiB of MemAvailable; the rows of up to 4 tokens run on it (bit for bit the IQ3_S rows); the blob stays the source and the fallback; one line per request
+repack: 8192 elements == ggml's dequantize_row_iq3_s, 0 differ
+store: budget 0.0004 GiB = 12 slots of 34816 B
+store: STRATA_CPU_Q4REPACK=0.0004: this request: 0 range calls on repacked experts (tokens per call 1:0 2:0 3:0 4:0; ggml order 0), 0 blocks, 0 token-blocks; 38 jobs found a repack of 9050 CPU evaluations noted; 14 repacked (0.1 ms each on average), 1 dropped by swaps, 1 traded; slots 12 of 12 ready (0.03 MiB each)
+dispatch: 12 range calls taken by the Q4-like rows and bit-equal to native_gu_rows (switch on, mt_min 2)
+iq3s_q4_parity: 1080 token-row vectors compared bit for bit, 0 failures

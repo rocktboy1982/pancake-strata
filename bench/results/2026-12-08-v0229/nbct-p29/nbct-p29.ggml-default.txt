@@ -1,0 +1,5 @@
+/home/dan/clone-of-d/pancake-box/leads-test/build-p29q4-102/strata: bytes CLEAN; nm CLEAN
+    mentions in messages (no symbol; --strict-mentions makes them hits): GGML, ggml, ggml-cpu, llama.cpp
+/home/dan/clone-of-d/pancake-box/leads-test/build-p29q4-102/libstrata_pf_own.a: bytes CLEAN; nm CLEAN
+    mentions in messages (no symbol; --strict-mentions makes them hits): llama.cpp
+no ggml / llama.cpp symbol in 2 of 2 files

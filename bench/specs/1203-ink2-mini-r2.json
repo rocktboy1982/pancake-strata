@@ -1,0 +1,159 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "note": "INKLING R2 (owner program 'Inkling' round 2, PC session 2026-12-03, branch ink-r2, NOT RUN). Engine = strata-inkling built with the ink-r2 commit on top of ink-fuse (stage inkr2make). Arms: stock; fuse31 (all ink-fuse bits, the reference); fuse32 (ink-r2 bit 32 alone: expert w2 + reduce + ShortConv + add in one launch, -48 launches, EXACT); fuse63 (31 + 32, -288 launches counted from the code); trace (STRATA_INK_ROUTE_TRACE, no output change, costs a launch per visit: a cost check, its trace is read by tools/pancake/ink_route_trace.py). Parity first: stage inkr2parity (tokens and [HASH] lines identical to stock). Judge fast-regime rows; INERT if the proof line is missing. Kill criterion: fuse32 gain under 1.5% of stock decode tok/s at short context = not worth the code: keep default off and record.",
+ "drift_check": true,
+ "lossy": false,
+ "prefill": false,
+ "cases": [
+  "short",
+  "edit",
+  "longdec32k"
+ ],
+ "reps": 1,
+ "proof": {
+  "warmup": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+"
+  ],
+  "stock": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+"
+  ],
+  "fuse31": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+",
+   "STRATA_INK_DEC_FUSE=31: exact decode fusions on"
+  ],
+  "fuse32": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+",
+   "STRATA_INK_DEC_FUSE=32: exact decode fusions on"
+  ],
+  "fuse63": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+",
+   "STRATA_INK_DEC_FUSE=63: exact decode fusions on"
+  ],
+  "trace": [
+   "\\[ink-hip\\] dispatch guard: max_prefill_chunk \\d+",
+   "STRATA_INK_ROUTE_TRACE="
+  ]
+ },
+ "stop": [
+  "an arm whose proof line count is 0 did not run its switch: INERT, not a result",
+  "any arm whose greedy tokens or [HASH] lines differ from stock in stage inkr2parity: record the first differing line and drop the arm from speed claims"
+ ],
+ "arms": {
+  "warmup": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/src/inkling2/strata-inkling",
+   "env": {},
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "off",
+    "parallel": 1
+   }
+  },
+  "stock": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/src/inkling2/strata-inkling",
+   "env": {},
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "off",
+    "parallel": 1
+   }
+  },
+  "fuse31": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/src/inkling2/strata-inkling",
+   "env": {
+    "STRATA_INK_DEC_FUSE": "31"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "off",
+    "parallel": 1
+   }
+  },
+  "fuse32": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/src/inkling2/strata-inkling",
+   "env": {
+    "STRATA_INK_DEC_FUSE": "32"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "off",
+    "parallel": 1
+   }
+  },
+  "fuse63": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/src/inkling2/strata-inkling",
+   "env": {
+    "STRATA_INK_DEC_FUSE": "63"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "off",
+    "parallel": 1
+   }
+  },
+  "trace": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/src/inkling2/strata-inkling",
+   "env": {
+    "STRATA_INK_ROUTE_TRACE": "/home/dan/clone-of-d/pancake-box/leads-test/results/ink/inkr2-spec-trace.txt"
+   },
+   "args": {
+    "--native": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-SQ-10.strata",
+    "--max-context": "131072",
+    "--vram-experts-gb": "9.81",
+    "--vision": "/home/dan/clone-of-d/Strata-data/inkling2-mini/Inkling-2-Mini-Vision-v2.strata"
+   },
+   "config": {
+    "tokenizer": "/home/dan/clone-of-d/Strata-data/inkling2-mini/tokenizer",
+    "model_name": "inkling-2-mini-sq-10",
+    "arch": "inkling2_loop",
+    "backend": "hip",
+    "drafting": "off",
+    "parallel": 1
+   }
+  }
+ }
+}

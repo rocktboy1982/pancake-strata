@@ -1,0 +1,1 @@
+spec iq2: arms base,exact,allin-tail cases short,long64k reps 2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-iq2.spec/spec.json

@@ -1,0 +1,10 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 11: main_manifest_test
+1/1 Test #11: main_manifest_test ...............   Passed    1.11 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+cpu    =   1.11 sec*proc (1 test)
+
+Total Test time (real) =   1.11 sec

@@ -1,0 +1,20 @@
+[ai_mk ink 04:13:31] build start target strata-inkling in /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102 (incremental) 04:13:31
+[ai_mk ink 04:13:31] build rc=0 duration 0 s
+[ai_mk ink 04:13:31] ink binary /home/dan/clone-of-d/pancake-box/leads-test/bin/ink-ip31m-102.bin sha256 4ac1328df6c8c8e44ead1dbeda7e654cf3583c4d159d414e7340e7ce46894dbe (from /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/src/inkling2/strata-inkling)
+[ai_mk ink 04:13:31] proof string present: combination: bit-exact against the stock build = 
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_FAST_ATTN_SWA
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_Q8_TRUNK=1 (LOSSY
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_FAST_CHUNK
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_FAST_ATTN_GLOBAL
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_FAST_LOOPCTRL
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_FAST_FLUSH
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_GFX11_FAST
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_GQA_SHARED
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_DEC_SPLITS
+[ai_mk ink 04:13:31] proof string present: STRATA_INK_DEC_FUSE
+[ai_mk ink 04:13:31] proof string present: STRATA_HIP_MOE_I8
+[ai_mk ink 04:13:31] INFO the Inkling binary has 0 line(s) with KV_INT8 (0 expected on a candidate with the KV_INT8 excision; informational, not a gate)
+ldd OK libamdhip64 -> /opt/rocm/core-10.2/lib/libamdhip64.so.7.17.26434-0000000
+ldd OK libhsa-runtime64 -> /opt/rocm/core-10.2/lib/libhsa-runtime64.so.1.21.0
+ldd OK libamd_comgr -> /opt/rocm/core-10.2/lib/libamd_comgr.so.3.5.0
+AIMK_DONE kind=ink rc=0

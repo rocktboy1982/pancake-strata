@@ -1,0 +1,2 @@
+spec sync sync: arms perf_k4,sync_k4 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbsync-card.spec/sync.json
+spec sync txt: arms perf_k4,sync_k4,perf_k4b -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbsync-card.spec/txt.json

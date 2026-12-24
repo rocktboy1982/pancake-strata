@@ -1,0 +1,41 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-09T03:58:09 prev_run_s=NA gap_s=NA rd_sect=7377456856 wr_sect=215409824 io_ticks_ms=4932587 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=598840 mlocked_kb=112 memavail_kb=60663048 nvme_temp_c=40 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-09T04:01:14 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+rep 0 perf_k4              short 159.9 edit 305.3 long3k 187.7/3377p 2904t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('kworker/29:0-events', 0)]  gpu 2042/1249 MHz 52C 184W gtt 500M cpu 2960MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:01:33 prev_run_s=199 gap_s=204 rd_sect=7377466384 wr_sect=215410584 io_ticks_ms=4932648 d_rd_sect=9528 d_wr_sect=760 d_io_ticks_ms=61 cached_kb=32746596 mlocked_kb=112 memavail_kb=60571304 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:03:34 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+rep 0 sync_k4              short 160.0 edit 305.4 long3k 188.6/3373p 2904t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0)]  gpu 2018/1249 MHz 52C 186W gtt 500M cpu 3720MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:03:53 prev_run_s=135 gap_s=140 rd_sect=7377466528 wr_sect=215411272 io_ticks_ms=4932651 d_rd_sect=144 d_wr_sect=688 d_io_ticks_ms=3 cached_kb=32752076 mlocked_kb=112 memavail_kb=60563060 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:05:54 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+rep 1 sync_k4              short 160.0 edit 305.4 long3k 187.8/3378p 2904t  foreign CPU 2% [('sh', 3), ('systemd', 0), ('kworker/26:1-events', 0)]  gpu 2042/1249 MHz 53C 180W gtt 500M cpu 3444MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T04:06:13 prev_run_s=135 gap_s=140 rd_sect=7377466680 wr_sect=215411904 io_ticks_ms=4932655 d_rd_sect=152 d_wr_sect=632 d_io_ticks_ms=4 cached_kb=32754472 mlocked_kb=112 memavail_kb=60553384 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:08:14 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+rep 1 perf_k4              short 159.9 edit 305.2 long3k 187.6/3373p 2904t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('ksoftirqd/25', 0)]  gpu 2043/1249 MHz 53C 182W gtt 500M cpu 3408MHz 51C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  perf_k4                 159.9 +-   0.0  (n=2)
+                              drafts accepted 0.64
+  short  sync_k4                 160.0 +-   0.0  (n=2)   vs perf_k4:  +0.1% +-  0.0%  -> better
+                              drafts accepted 0.64
+  edit   perf_k4                 305.2 +-   0.6  (n=2)
+                              drafts accepted 0.87
+  edit   sync_k4                 305.4 +-   0.0  (n=2)   vs perf_k4:  +0.0% +-  0.2%  -> no difference
+                              drafts accepted 0.87
+  long3k perf_k4                3375.0 +-  28.0  (n=2)
+  long3k sync_k4                3375.3 +-  33.7  (n=2)   vs perf_k4:  +0.0% +-  1.8%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  sync_k4              identical on every case -> exact

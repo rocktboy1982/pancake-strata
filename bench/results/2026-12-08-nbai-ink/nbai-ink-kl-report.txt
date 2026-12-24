@@ -1,0 +1,5 @@
+== token-forcing KL at L=32768 (ref /home/dan/clone-of-d/pancake-box/leads-test/results/ink/inkcmb/klgate/ref-L32768.bin from stock-inkling.bin); arms stockbin stock2 A C
+KL arm=stock2 L=32768 meanKLD=0.000000 top1=100.00% dNLL=+0.00000 floorKLD=0.000000 class=CONTROL proofs=yes
+KL arm=C L=32768 meanKLD=0.002370 top1=99.22% dNLL=+0.00258 floorKLD=0.000000 class=FAIL proofs=yes
+compare (MEASURED earlier, inkcmbkl, same ids/ref): bundle gfx11fast 2.35e-3 / 96.88% / -0.0114; gqa 4.44e-4 / 97.66% / +0.0045; dec16 3.93e-4 / 99.22% / +0.0012
+report: /home/dan/clone-of-d/pancake-box/leads-test/results/nbai-ink-kl-report.txt

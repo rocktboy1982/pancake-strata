@@ -1,0 +1,30 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      300  69.7% [64.2,  74.6]       n/a           3.5s      6.1s
+                       time-AUC 0.578 (horizon 23 s; success within 25% / 50% / 75% / 100% of it: 61.7% / 68.7% / 69.7% / 69.7%)
+                       by kind: code_edit 70% (n=300)
+ecap                     300  65.0% [59.4,  70.2]       n/a           2.6s      5.1s  success  -4.7 pts [ -8.7,  -0.7] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.561 (horizon 23 s; success within 25% / 50% / 75% / 100% of it: 60.0% / 64.3% / 65.0% / 65.0%)  vs base -0.017 [-0.051, +0.015]
+                       by kind: code_edit 65% (n=300)
+                         hist-strata-control-vision-reader-default-mode arm  33%  base 100%
+                         bug-strata-control-dsv41-parallel-clamp-1 arm  33%  base 100%
+                         impl-strata-control-discovery-in-trash arm  33%  base 100%
+                         hist-strata-control-tune-apply-args-to-argv arm   0%  base  67%
+                         bug-launch-runner-python-failure-2 arm   0%  base  67%
+                         bug-strata-control-tune-session-failure-kind-2 arm   0%  base  67%
+                         impl-strata-control-models-plain-issue arm 100%  base  33%
+tail7                    300  67.7% [62.2,  72.7]       n/a           2.9s      5.4s  success  -2.0 pts [ -5.7,  +1.3] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.581 (horizon 23 s; success within 25% / 50% / 75% / 100% of it: 64.0% / 67.3% / 67.3% / 67.7%)  vs base +0.003 [-0.026, +0.030]
+                       by kind: code_edit 68% (n=300)
+                         impl-strata-control-discovery-in-trash arm  33%  base 100%
+                         hist-strata-control-tune-apply-args-to-argv arm   0%  base  67%
+                         impl-strata-control-drafting-card-vram-mib arm   0%  base  67%
+                         hist-strata-control-drafting-blocked-by arm   0%  base  67%
+                         impl-strata-control-models-plain-issue arm 100%  base  33%
+tail4                    300  70.0% [64.6,  74.9]       n/a           2.7s      4.8s  success  +0.3 pts [ -2.7,  +3.3] PASS  => PASS
+                       time-AUC 0.609 (horizon 23 s; success within 25% / 50% / 75% / 100% of it: 68.0% / 69.3% / 70.0% / 70.0%)  vs base +0.032 [+0.007, +0.055]
+                       by kind: code_edit 70% (n=300)
+                         hist-strata-control-tune-apply-args-to-argv arm   0%  base  67%
+                         impl-strata-control-drafting-card-vram-mib arm   0%  base  67%
+                         impl-strata-control-presets-bad-signatures arm  67%  base   0%
+                         impl-strata-control-models-plain-issue arm 100%  base  33%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

@@ -1,0 +1,73 @@
+ref: starting server (attempt 1)
+STARTDIAG 2026-12-03T11:18:48 prev_run_s=NA gap_s=NA rd_sect=54884519588 wr_sect=173606696 io_ticks_ms=33555721 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=1841260 mlocked_kb=0 memavail_kb=60071204 nvme_temp_c=69 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 1.50 110.4 s (0.01 GiB/s; capped; waited 40.1 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-03T11:22:10 loaded NA GiB at NA GiB/s rate=NA
+  ref rep 1/3: 70/100 ok, 502 s
+  ref rep 2/3: 69/100 ok, 508 s
+  ref rep 3/3: 68/100 ok, 507 s
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 52% [('kcompactd0', 48), ('kworker/2:0-mm_percpu_wq', 3), ('rcu_preempt', 0)], reclaim 47.8%
+  quiet after 10 s
+ecap-res: starting server (attempt 1)
+STARTDIAG 2026-12-03T11:47:53 prev_run_s=1735 gap_s=1745 rd_sect=55030361212 wr_sect=173614904 io_ticks_ms=33759038 d_rd_sect=145841624 d_wr_sect=8208 d_io_ticks_ms=203317 cached_kb=13345184 mlocked_kb=0 memavail_kb=60064148 nvme_temp_c=60 compact_stall_d=59
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T11:49:34 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 10.73 57.2 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  ecap-res rep 1/3: 64/100 ok, 480 s
+  ecap-res rep 2/3: 69/100 ok, 451 s
+  ecap-res rep 3/3: 66/100 ok, 414 s
+  WARNING: only 8 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 80% [('kcompactd0', 80)], reclaim 79.6%
+  quiet after 15 s
+arena-exact: starting server (attempt 1)
+STARTDIAG 2026-12-03T12:12:30 prev_run_s=1462 gap_s=1477 rd_sect=55192613260 wr_sect=173622200 io_ticks_ms=33832031 d_rd_sect=162252048 d_wr_sect=7296 d_io_ticks_ms=72993 cached_kb=11101868 mlocked_kb=0 memavail_kb=60105712 nvme_temp_c=59 compact_stall_d=41
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T12:13:53 loaded 46.84 GiB at 0.82 GiB/s rate=0.82
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 21.38 60.1 s (0.36 GiB/s; stopped; waited 19.3 s for the arena)
+  arena-exact rep 1/3: 69/100 ok, 437 s
+  arena-exact rep 2/3: 70/100 ok, 410 s
+  arena-exact rep 3/3: 65/100 ok, 398 s
+arena-ecap: starting server (attempt 1)
+STARTDIAG 2026-12-03T12:35:07 prev_run_s=1352 gap_s=1357 rd_sect=55347147428 wr_sect=281554456 io_ticks_ms=34032226 d_rd_sect=154534168 d_wr_sect=107932256 d_io_ticks_ms=200195 cached_kb=2113020 mlocked_kb=0 memavail_kb=60084848 nvme_temp_c=61 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-03T12:37:26 loaded 46.84 GiB at 0.41 GiB/s rate=0.41
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 19.48 120.4 s (0.16 GiB/s; stopped; waited 17.9 s for the arena)
+  arena-ecap rep 1/3: 63/100 ok, 449 s
+  arena-ecap rep 2/3: 67/100 ok, 300 s
+  arena-ecap rep 3/3: 67/100 ok, 325 s
+
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      300  69.0% [63.6,  74.0]       n/a           4.1s      7.3s
+                       time-AUC 0.586 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 63.3% / 68.3% / 69.0% / 69.0%)
+                       by kind: code_edit 69% (n=300)
+ecap-res                 300  66.3% [60.8,  71.4]       n/a           3.5s      6.8s  success  -2.7 pts [ -6.3,  +1.0] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.577 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 62.3% / 66.0% / 66.3% / 66.3%)  vs base -0.009 [-0.039, +0.020]
+                       by kind: code_edit 66% (n=300)
+                         hist-strata-control-vision-reader-default-mode arm  33%  base 100%
+                         bug-serve-dsml-to-dsml-force-2 arm  33%  base 100%
+                         bug-strata-control-tune-session-failure-kind-2 arm   0%  base  67%
+                         hist-strata-control-tune-apply-args-to-argv arm  67%  base   0%
+arena-exact              300  68.0% [62.5,  73.0]       n/a           3.3s      6.1s  success  -1.0 pts [ -3.0,  +0.7] PASS  => PASS
+                       time-AUC 0.596 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 64.0% / 68.0% / 68.0% / 68.0%)  vs base +0.010 [-0.008, +0.025]
+                       by kind: code_edit 68% (n=300)
+                         impl-strata-control-hipblaslt-tuning-present-archs arm   0%  base  67%
+arena-ecap               300  65.7% [60.1,  70.8]       n/a           2.6s      5.4s  success  -3.3 pts [ -6.7,  -0.0] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.589 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 63.7% / 65.3% / 65.7% / 65.7%)  vs base +0.003 [-0.026, +0.029]
+                       by kind: code_edit 66% (n=300)
+                         bug-strata-control-dsv41-context-problem-2 arm  33%  base 100%
+                         bug-serve-dsml-to-dsml-force-2 arm  33%  base 100%
+                         bug-strata-control-tune-session-failure-kind-2 arm   0%  base  67%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only
+tgiq3sh ref: 207/300 = 69.0% (Wilson 95% [63.6, 74.0])
+tgiq3sh ecap-res: INCONCLUSIVE success 199/300 = 66.3%, diff -2.7 pts, 95% interval [-6.3, +1.0] (INCONCLUSIVE, margin 5 pts), s/success 6.8, task flips (>= 40 pts) 4
+tgiq3sh arena-exact: PASS success 204/300 = 68.0%, diff -1.0 pts, 95% interval [-3.0, +0.7] (PASS, margin 5 pts), s/success 6.1, task flips (>= 40 pts) 1
+tgiq3sh arena-ecap: INCONCLUSIVE success 197/300 = 65.7%, diff -3.3 pts, 95% interval [-6.7, -0.0] (INCONCLUSIVE, margin 5 pts), s/success 5.4, task flips (>= 40 pts) 3
+ref [engine-ref.log]: PROOF OK
+ecap-res [engine-ecap-res.log]: PROOF OK
+arena-exact [engine-arena-exact.log]: PROOF OK
+arena-ecap [engine-arena-ecap.log]: PROOF OK
+TGIQ3S_DONE rc=0 set=history

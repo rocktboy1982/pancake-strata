@@ -1,0 +1,87 @@
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-08T01:35:59 prev_run_s=NA gap_s=NA rd_sect=6019366640 wr_sect=136966520 io_ticks_ms=3760430 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=421532 mlocked_kb=112 memavail_kb=60499816 nvme_temp_c=39 compact_stall_d=NA
+STARTLOAD 2026-12-08T01:36:48 loaded 33.02 GiB at 1.00 GiB/s rate=1.00
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.25 36.9 s (0.98 GiB/s; stopped; waited 10.2 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base                 short 93.7 long64k 44.8/2290p 65195t  foreign CPU 2% [('sh', 4), ('kcompactd0', 1), ('kworker/u133:9-KFD IH', 1)]  gpu 1775/1249 MHz 58C 178W gtt 506M cpu 2698MHz 59C igpu 0%/vcn 0% fclk 0
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-08T01:37:38 prev_run_s=94 gap_s=99 rd_sect=6104781200 wr_sect=136967176 io_ticks_ms=3797304 d_rd_sect=85414560 d_wr_sect=656 d_io_ticks_ms=36874 cached_kb=19820760 mlocked_kb=112 memavail_kb=60462060 nvme_temp_c=48 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 79.6 s (0.46 GiB/s; eof; waited 14.8 s for the arena)
+STARTLOAD 2026-12-08T01:39:22 loaded 33.02 GiB at 0.41 GiB/s rate=0.41
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 exact                short 94.4 long64k 49.8/1868p 65195t  foreign CPU 3% [('kcompactd0', 7), ('sh', 3), ('kworker/0:0-events', 2)]  gpu 1864/1249 MHz 58C 184W gtt 502M cpu 2594MHz 58C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 155 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-08T01:40:39 prev_run_s=155 gap_s=181 rd_sect=6190044952 wr_sect=136968120 io_ticks_ms=3897100 d_rd_sect=85263752 d_wr_sect=944 d_io_ticks_ms=99796 cached_kb=19735104 mlocked_kb=112 memavail_kb=60472888 nvme_temp_c=54 compact_stall_d=2
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 73.5 s (0.50 GiB/s; eof; waited 13.8 s for the arena)
+STARTLOAD 2026-12-08T01:42:15 loaded 33.02 GiB at 0.45 GiB/s rate=0.45
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 allin-tail           short 107.6 long64k 61.3/1760p 65195t  foreign CPU 3% [('kcompactd0', 4), ('kswapd0', 1), ('sh', 1)]  gpu 1893/1249 MHz 57C 191W gtt 502M cpu 2689MHz 58C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 150 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-08T01:43:35 prev_run_s=150 gap_s=176 rd_sect=6275265016 wr_sect=136968992 io_ticks_ms=3991885 d_rd_sect=85220064 d_wr_sect=872 d_io_ticks_ms=94785 cached_kb=19771188 mlocked_kb=112 memavail_kb=60459468 nvme_temp_c=51 compact_stall_d=2
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T01:45:11 loaded 33.02 GiB at 0.45 GiB/s rate=0.45
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.31 78.2 s (0.46 GiB/s; stopped; waited 13.4 s for the arena)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 allin-tail           short 75.2 long64k 64.6/1809p 65195t  foreign CPU 3% [('kcompactd0', 5), ('sh', 0)]  gpu 1754/1249 MHz 58C 175W gtt 502M cpu 2549MHz 58C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 148 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+STARTDIAG 2026-12-08T01:46:29 prev_run_s=148 gap_s=173 rd_sect=6360452872 wr_sect=136969856 io_ticks_ms=4087025 d_rd_sect=85187856 d_wr_sect=864 d_io_ticks_ms=95140 cached_kb=19702360 mlocked_kb=112 memavail_kb=60457356 nvme_temp_c=50 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 76.7 s (0.48 GiB/s; eof; waited 14.4 s for the arena)
+STARTLOAD 2026-12-08T01:48:09 loaded 33.02 GiB at 0.43 GiB/s rate=0.43
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 exact                short 84.7 long64k 50.1/1860p 65195t  foreign CPU 3% [('sh', 3), ('kswapd0', 3), ('rcu_preempt', 0)]  gpu 1802/1249 MHz 57C 176W gtt 502M cpu 2704MHz 57C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 154 s run
+ROCM_ROOT /opt/rocm/core-10.2 (lib_dirs of the arm config: ['/opt/rocm/core-10.2/lib'])
+HIPBLASLT_TUNING /home/dan/clone-of-d/pancake-box/leads-test/dev27wt/terminal/tools/hip/gfx1100-hipblaslt-100401.txt (key 100401) cannot load on core-10.2: emptied = packaged table route
+STARTDIAG 2026-12-08T01:49:28 prev_run_s=154 gap_s=179 rd_sect=6445709352 wr_sect=136970776 io_ticks_ms=4190638 d_rd_sect=85256480 d_wr_sect=920 d_io_ticks_ms=103613 cached_kb=19729260 mlocked_kb=112 memavail_kb=60472312 nvme_temp_c=52 compact_stall_d=2
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf 36.53 76.6 s (0.48 GiB/s; eof; waited 12.2 s for the arena)
+STARTLOAD 2026-12-08T01:51:05 loaded 33.02 GiB at 0.43 GiB/s rate=0.43
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 1 base                 short 86.9 long64k 52.1/1864p 65195t  foreign CPU 3% [('kworker/10:1H-events_highpri', 5), ('kswapd0', 2), ('systemd', 0)]  gpu 1908/1249 MHz 58C 185W gtt 502M cpu 2571MHz 59C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  base                     90.3 +-  43.2  (n=2)
+                              drafts accepted 0.84
+  short  exact                    89.6 +-  61.6  (n=2)   vs base:  -0.8% +- 20.4%  -> no difference
+                              drafts accepted 0.84
+  short  allin-tail               91.4 +- 205.9  (n=2)   vs base:  +1.2% +- 180.2%  -> no difference
+                              drafts accepted 0.85
+  long64k base                   2077.3 +- 2705.3  (n=2)
+  long64k exact                  1864.3 +-  51.5  (n=2)   vs base: -10.3% +- 127.8%  -> no difference
+  long64k allin-tail             1784.3 +- 315.2  (n=2)   vs base: -14.1% +- 145.4%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  exact                DIFFERENT text -> lossy or placement-dependent: quality gate
+  allin-tail           DIFFERENT text -> lossy or placement-dependent: quality gate
+DISPATCH census: base arm base
+DISPATCH exact: INERT
+    STRATA_HIPBLASLT_TUNING: UNMAPPED  not in the expectation file
+    STRATA_ADAPT_SWAPS_AUTO: UNMAPPED  not in the expectation file
+    STRATA_PROMPT_TAIL: UNMAPPED  not in the expectation file
+    STRATA_PROMPT_TAIL_W: UNMAPPED  not in the expectation file
+    STRATA_ADAPT_KMISS: UNMAPPED  not in the expectation file
+    STRATA_HIP_RAW_BUFFER_WEIGHTS: UNMAPPED  not in the expectation file
+    STRATA_GDN_CHUNKED: INERT  pf.gdn.rec.wmma_chunked: 0 -> 0; pf.gdn.rec.cols_pipe+pf.gdn.rec.cols: 0 -> 0
+    --adapt-every: UNMAPPED  host policy, I/O, scheduling or a non-kernel switch: no kernel path counter to move
+    --adapt-swaps: UNMAPPED  not in the expectation file
+DISPATCH allin-tail: INERT
+    STRATA_HIPBLASLT_TUNING: UNMAPPED  not in the expectation file
+    STRATA_ADAPT_SWAPS_AUTO: UNMAPPED  not in the expectation file
+    STRATA_PROMPT_TAIL: UNMAPPED  not in the expectation file
+    STRATA_PROMPT_TAIL_W: UNMAPPED  not in the expectation file
+    STRATA_ADAPT_KMISS: UNMAPPED  not in the expectation file
+    STRATA_HIP_RAW_BUFFER_WEIGHTS: UNMAPPED  not in the expectation file
+    STRATA_GDN_CHUNKED: INERT  pf.gdn.rec.wmma_chunked: 0 -> 0; pf.gdn.rec.cols_pipe+pf.gdn.rec.cols: 0 -> 0
+    STRATA_ROUTE_TAIL_SKIP: UNMAPPED  no served() counter at the launch site this switch changes yet (see dispatch_expect.json 'unmapped': add the counter, then map it)
+    --adapt-every: UNMAPPED  host policy, I/O, scheduling or a non-kernel switch: no kernel path counter to move
+    --adapt-swaps: UNMAPPED  not in the expectation file
+DISPATCH summary: 0 ACTIVE, 2 INERT, 0 DECLINED, 0 NO-REPORT, 0 UNMAPPED of 2 arms
+RUN_DONE rc=0 cap=3000 soft-stop=2400

@@ -1,0 +1,123 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbkbp4.spec/kbp-A-perf-preset.json",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "long64k"
+ ],
+ "note": "KBP1 card A (box-queue agent 2026-12-08): KB run 12 research screen on Qwen4 UD-IQ4_XS, the new Exact recipe [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2] as the base recipe; arms base,kbp_off,padld,vec,both; confirm tier, n=2. The authors' gains are CLAIMS.",
+ "proof": {
+  "base": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ],
+  "kbp_off": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ],
+  "padld": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)",
+   "dequant: STRATA_DQ_Q8_PADLD path in use"
+  ],
+  "vec": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)",
+   "dequant: STRATA_DQ_Q8_VEC path in use"
+  ],
+  "both": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)",
+   "dequant: STRATA_DQ_Q8_PADLD path in use",
+   "dequant: STRATA_DQ_Q8_VEC path in use"
+  ]
+ },
+ "forbid": {
+  "base": [
+   "dequant: STRATA_DQ_Q8_PADLD path in use",
+   "dequant: STRATA_DQ_Q8_VEC path in use"
+  ],
+  "kbp_off": [
+   "dequant: STRATA_DQ_Q8_PADLD path in use",
+   "dequant: STRATA_DQ_Q8_VEC path in use"
+  ],
+  "padld": [
+   "dequant: STRATA_DQ_Q8_VEC path in use"
+  ],
+  "vec": [
+   "dequant: STRATA_DQ_Q8_PADLD path in use"
+  ],
+  "both": []
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING",
+  "an arm whose proof line is absent is INERT",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "kbp_off": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "padld": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2",
+    "STRATA_DQ_Q8_PADLD": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "vec": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2",
+    "STRATA_DQ_Q8_VEC": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "both": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-kbp4-q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2",
+    "STRATA_DQ_Q8_PADLD": "1",
+    "STRATA_DQ_Q8_VEC": "1"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  }
+ }
+}

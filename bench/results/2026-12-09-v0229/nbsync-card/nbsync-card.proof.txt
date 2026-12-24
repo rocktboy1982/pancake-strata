@@ -1,0 +1,6 @@
+MM_PROOF perf_k4 perf_k4-r0-a0.engine.log: ok
+MM_PROOF perf_k4 perf_k4-r1-a0.engine.log: ok
+MM_PROOF sync_k4 sync_k4-r0-a0.engine.log: ok
+MM_PROOF sync_k4 sync_k4-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+SYNC_ENV_PROOF ok: perf_k4 [33 names] 4 pids (want >= 2) ok; sync_k4 [33 names] 3 pids (want >= 2) ok

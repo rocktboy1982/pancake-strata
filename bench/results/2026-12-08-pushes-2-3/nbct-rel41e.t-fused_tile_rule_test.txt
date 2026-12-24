@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 95: fused_tile_rule_test
+1/1 Test #95: fused_tile_rule_test .............   Passed    0.07 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.08 sec

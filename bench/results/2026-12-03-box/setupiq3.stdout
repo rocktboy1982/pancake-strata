@@ -1,0 +1,42 @@
+STARTDIAG 2026-12-03T07:39:02 prev_run_s=NA gap_s=NA rd_sect=52611524612 wr_sect=146114584 io_ticks_ms=31762315 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=5064796 mlocked_kb=0 memavail_kb=60698660 nvme_temp_c=49 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T07:40:30 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 9.64 46.1 s (0.21 GiB/s; stopped; waited 40.1 s for the arena)
+rep 0 iq3s-stack           short 14.4 short 77.6 edit 82.9 edit 83.9  foreign CPU 35% [('kworker/17:1-events_freezable', 67), ('kswapd0', 14), ('kcompactd0', 13)]  gpu 2450/1249 MHz 59C 183W gtt 43M cpu 3489MHz 60C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 162 s run
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T07:42:08 prev_run_s=162 gap_s=187 rd_sect=52760089972 wr_sect=146128104 io_ticks_ms=31812576 d_rd_sect=148565360 d_wr_sect=13520 d_io_ticks_ms=50261 cached_kb=14286964 mlocked_kb=0 memavail_kb=60741312 nvme_temp_c=53 compact_stall_d=25
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T07:43:29 loaded 46.84 GiB at 0.83 GiB/s rate=0.83
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 24.09 59.2 s (0.41 GiB/s; stopped; waited 17.8 s for the arena)
+rep 0 setup-iq3            short 98.2 short 69.8 edit 157.4 edit 157.7  foreign CPU 26% [('kcompactd0', 44), ('kworker/22:1+events_freezable', 33), ('kworker/22:2+events_freezable', 25)]  gpu 2254/1130 MHz 65C 193W gtt 43M cpu 2999MHz 61C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+STARTDIAG 2026-12-03T07:44:09 prev_run_s=115 gap_s=120 rd_sect=52904213636 wr_sect=146128656 io_ticks_ms=31856959 d_rd_sect=144123664 d_wr_sect=552 d_io_ticks_ms=44383 cached_kb=3542620 mlocked_kb=0 memavail_kb=60747980 nvme_temp_c=59 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T07:45:40 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 8.03 47.8 s (0.17 GiB/s; stopped; waited 40.1 s for the arena)
+rep 0 base-late            short 90.4 short 90.0 edit 80.9 edit 82.9  foreign CPU 1% [('kworker/u133:16-KFD IH', 3), ('kcompactd0', 1), ('kworker/24:0-events_freezable', 0)]  gpu 2459/1249 MHz 62C 186W gtt 43M cpu 3420MHz 61C igpu 0%/vcn 0% fclk 0
+
+WARNING: the attempts used mix memory tiers (arena: 1 attempts (setup-iq3); mmap: 2 attempts (base-late, iq3s-stack)): compare same-tier runs only (promote.py rejects mixed-tier pairs)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  iq3s-stack               46.0 +- 401.6  (n=2)
+                              drafts accepted 0.82
+  short  setup-iq3                84.0 +- 180.5  (n=2)   vs iq3s-stack: +82.6% +- 1265.5%  -> no difference
+                              drafts accepted 0.80
+  short  base-late                90.2 +-   2.5  (n=2)   vs iq3s-stack: +96.1% +- 878.6%  -> no difference
+                              drafts accepted 0.85
+  edit   iq3s-stack               83.4 +-   6.4  (n=2)
+                              drafts accepted 0.89
+  edit   setup-iq3               157.6 +-   1.9  (n=2)   vs iq3s-stack: +88.9% +-  5.3%  -> better
+                              drafts accepted 0.93
+  edit   base-late                81.9 +-  12.7  (n=2)   vs iq3s-stack:  -1.8% +-  7.6%  -> no difference
+                              drafts accepted 0.91
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  setup-iq3            DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +96.1%  edit -1.8%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  setup-iq3            short +23.3%  edit +90.6%  -> PROMOTE to confirm
+SCREEN_DONE rc=0 prefill-min=1000

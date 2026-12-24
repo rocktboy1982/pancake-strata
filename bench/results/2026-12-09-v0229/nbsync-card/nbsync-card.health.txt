@@ -1,0 +1,4 @@
+health perf_k4-r0-a0.engine.log: non-finite 0, fatal 0
+health perf_k4-r1-a0.engine.log: non-finite 0, fatal 0
+health sync_k4-r0-a0.engine.log: non-finite 0, fatal 0
+health sync_k4-r1-a0.engine.log: non-finite 0, fatal 0

@@ -1,0 +1,255 @@
+{
+ "arms": {
+  "ref": {
+   "stats": {
+    "n": 300,
+    "ok": 209,
+    "rate": 0.6966666666666667,
+    "lo": 0.6424305301606226,
+    "hi": 0.7459297207069346,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6966666666666667
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 3.475,
+    "s_per_success": 6.056746411483253,
+    "tokens_per_run": 255.28666666666666,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5777725608442817,
+    "within": {
+     "0.25": 0.6166666666666667,
+     "0.5": 0.6866666666666666,
+     "0.75": 0.6966666666666667,
+     "1": 0.6966666666666667
+    }
+   }
+  },
+  "ecap": {
+   "stats": {
+    "n": 300,
+    "ok": 195,
+    "rate": 0.65,
+    "lo": 0.594438067475952,
+    "hi": 0.7017689035247274,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.65
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.616,
+    "s_per_success": 5.138446153846154,
+    "tokens_per_run": 252.24,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5609318687630125,
+    "within": {
+     "0.25": 0.6,
+     "0.5": 0.6433333333333333,
+     "0.75": 0.65,
+     "1": 0.65
+    }
+   },
+   "success_diff": {
+    "diff": -0.04666666666666667,
+    "lo": -0.08666666666666666,
+    "hi": -0.006666666666666665,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": -0.016840692081269305,
+    "lo": -0.05058195132457463,
+    "hi": 0.014947950319477338
+   },
+   "success_verdict": "INCONCLUSIVE",
+   "verdict": "INCONCLUSIVE",
+   "task_flips": [
+    {
+     "task": "hist-strata-control-vision-reader-default-mode",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "bug-strata-control-dsv41-parallel-clamp-1",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "impl-strata-control-discovery-in-trash",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "hist-strata-control-tune-apply-args-to-argv",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "bug-launch-runner-python-failure-2",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "bug-strata-control-tune-session-failure-kind-2",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-control-models-plain-issue",
+     "arm": 1.0,
+     "base": 0.3333333333333333
+    }
+   ]
+  },
+  "tail7": {
+   "stats": {
+    "n": 300,
+    "ok": 203,
+    "rate": 0.6766666666666666,
+    "lo": 0.6217905083935192,
+    "hi": 0.7270754796739475,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.6766666666666666
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.85,
+    "s_per_success": 5.423472906403941,
+    "tokens_per_run": 250.98333333333332,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.5805525163328308,
+    "within": {
+     "0.25": 0.64,
+     "0.5": 0.6733333333333333,
+     "0.75": 0.6733333333333333,
+     "1": 0.6766666666666666
+    }
+   },
+   "success_diff": {
+    "diff": -0.019999999999999997,
+    "lo": -0.056666666666666664,
+    "hi": 0.013333333333333338,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.0027799554885490642,
+    "lo": -0.025512958575633574,
+    "hi": 0.02963629837030655
+   },
+   "success_verdict": "INCONCLUSIVE",
+   "verdict": "INCONCLUSIVE",
+   "task_flips": [
+    {
+     "task": "impl-strata-control-discovery-in-trash",
+     "arm": 0.3333333333333333,
+     "base": 1.0
+    },
+    {
+     "task": "hist-strata-control-tune-apply-args-to-argv",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-control-drafting-card-vram-mib",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "hist-strata-control-drafting-blocked-by",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-control-models-plain-issue",
+     "arm": 1.0,
+     "base": 0.3333333333333333
+    }
+   ]
+  },
+  "tail4": {
+   "stats": {
+    "n": 300,
+    "ok": 210,
+    "rate": 0.7,
+    "lo": 0.6458814453011743,
+    "hi": 0.7490611826997313,
+    "kinds": {
+     "code_edit": {
+      "n": 300,
+      "rate": 0.7
+     }
+    },
+    "valid_n": 0,
+    "valid_rate": null,
+    "t_success_median": 2.6685,
+    "s_per_success": 4.810714285714286,
+    "tokens_per_run": 254.63666666666666,
+    "errors": 0
+   },
+   "auc": {
+    "auc": 0.6094133103596813,
+    "within": {
+     "0.25": 0.68,
+     "0.5": 0.6933333333333334,
+     "0.75": 0.7,
+     "1": 0.7
+    }
+   },
+   "success_diff": {
+    "diff": 0.003333333333333335,
+    "lo": -0.026666666666666665,
+    "hi": 0.03333333333333333,
+    "tasks": 100
+   },
+   "auc_diff": {
+    "diff": 0.031640749515399524,
+    "lo": 0.007281786201450211,
+    "hi": 0.0553172517768684
+   },
+   "success_verdict": "PASS",
+   "verdict": "PASS",
+   "task_flips": [
+    {
+     "task": "hist-strata-control-tune-apply-args-to-argv",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-control-drafting-card-vram-mib",
+     "arm": 0.0,
+     "base": 0.6666666666666666
+    },
+    {
+     "task": "impl-strata-control-presets-bad-signatures",
+     "arm": 0.6666666666666666,
+     "base": 0.0
+    },
+    {
+     "task": "impl-strata-control-models-plain-issue",
+     "arm": 1.0,
+     "base": 0.3333333333333333
+    }
+   ]
+  }
+ },
+ "margin": 0.05,
+ "validity_margin": 0.03,
+ "resample_tasks": true,
+ "resample_reps": false,
+ "warnings": [],
+ "auc_horizon_s": 23.21
+}

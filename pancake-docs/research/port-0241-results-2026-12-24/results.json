@@ -1,0 +1,382 @@
+{
+ "stock": {
+  "chat decode tok/s": 130.95,
+  "chat first token (s)": 0.28,
+  "4K prompt tok/s": 2425.95,
+  "4K first token (s)": 1.67,
+  "16K prompt tok/s": 3775.05,
+  "16K first token (s)": 4.28,
+  "32K prompt tok/s": 4077.35,
+  "32K first token (s)": 7.89,
+  "agent turn first token (s)": 1.84,
+  "agent decode tok/s": 130.55,
+  "long decode code tok/s": [
+   153.5,
+   148.3,
+   156.1,
+   155.7
+  ],
+  "long decode explain tok/s": [
+   147.5,
+   151.6,
+   143.9,
+   143.5
+  ],
+  "long decode rewrite tok/s": [
+   228.0,
+   227.6,
+   211.5,
+   152.4
+  ],
+  "long decode list tok/s": [
+   122.1,
+   123.9,
+   121.5,
+   123.8
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 28
+ },
+ "tuned": {
+  "chat decode tok/s": 134.8,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3505.15,
+  "4K first token (s)": 1.16,
+  "16K prompt tok/s": 4091.3,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4095.9,
+  "32K first token (s)": 7.87,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 136.5,
+  "long decode code tok/s": [
+   182.7,
+   183.3,
+   182.7,
+   169.8
+  ],
+  "long decode explain tok/s": [
+   175.0,
+   161.0,
+   182.7,
+   168.9
+  ],
+  "long decode rewrite tok/s": [
+   361.9,
+   363.7,
+   369.5,
+   369.0
+  ],
+  "long decode list tok/s": [
+   134.2,
+   130.0,
+   134.4,
+   126.6
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 22
+ },
+ "pancake": {
+  "chat decode tok/s": 130.9,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3505.85,
+  "4K first token (s)": 1.16,
+  "16K prompt tok/s": 4091.35,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4091.65,
+  "32K first token (s)": 7.87,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 144.2,
+  "long decode code tok/s": [
+   186.2,
+   179.9,
+   185.4,
+   189.5
+  ],
+  "long decode explain tok/s": [
+   161.2,
+   168.8,
+   172.1,
+   170.6
+  ],
+  "long decode rewrite tok/s": [
+   345.2,
+   364.5,
+   369.3,
+   317.5
+  ],
+  "long decode list tok/s": [
+   126.7,
+   132.8,
+   140.1,
+   138.2
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 27
+ },
+ "gdn-ab-hip": {
+  "chat decode tok/s": 142.05,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3547.65,
+  "4K first token (s)": 1.15,
+  "16K prompt tok/s": 4094.2,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4092.65,
+  "32K first token (s)": 7.87,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 134.15,
+  "long decode code tok/s": [
+   186.8,
+   180.8,
+   181.5,
+   185.1
+  ],
+  "long decode explain tok/s": [
+   177.0,
+   174.1,
+   170.4,
+   162.7
+  ],
+  "long decode rewrite tok/s": [
+   305.3,
+   202.6,
+   367.2,
+   366.3
+  ],
+  "long decode list tok/s": [
+   141.6,
+   131.6,
+   137.1,
+   129.6
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 19
+ },
+ "q6-min-cols": {
+  "chat decode tok/s": 142.3,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3522.8,
+  "4K first token (s)": 1.16,
+  "16K prompt tok/s": 4092.8,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4072.85,
+  "32K first token (s)": 7.91,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 145.2,
+  "long decode code tok/s": [
+   184.5,
+   186.4,
+   185.3,
+   189.5
+  ],
+  "long decode explain tok/s": [
+   172.2,
+   172.7,
+   184.2,
+   166.1
+  ],
+  "long decode rewrite tok/s": [
+   365.7,
+   312.7,
+   370.5,
+   204.9
+  ],
+  "long decode list tok/s": [
+   129.0,
+   130.0,
+   135.2,
+   135.0
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 22
+ },
+ "grammar": {
+  "chat decode tok/s": 137.3,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3500.25,
+  "4K first token (s)": 1.16,
+  "16K prompt tok/s": 4090.25,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4089.6,
+  "32K first token (s)": 7.88,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 136.75,
+  "long decode code tok/s": [
+   183.5,
+   183.6,
+   182.6,
+   170.2
+  ],
+  "long decode explain tok/s": [
+   163.0,
+   164.6,
+   182.7,
+   168.8
+  ],
+  "long decode rewrite tok/s": [
+   361.9,
+   362.0,
+   369.3,
+   369.0
+  ],
+  "long decode list tok/s": [
+   130.3,
+   127.6,
+   134.7,
+   126.6
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 28
+ },
+ "adapt-args": {
+  "chat decode tok/s": 132.4,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3499.05,
+  "4K first token (s)": 1.17,
+  "16K prompt tok/s": 4092.15,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4095.9,
+  "32K first token (s)": 7.87,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 139.35,
+  "long decode code tok/s": [
+   189.2,
+   184.5,
+   183.0,
+   176.8
+  ],
+  "long decode explain tok/s": [
+   165.5,
+   170.0,
+   162.9,
+   166.0
+  ],
+  "long decode rewrite tok/s": [
+   301.7,
+   368.9,
+   252.9,
+   364.7
+  ],
+  "long decode list tok/s": [
+   130.0,
+   136.0,
+   124.7,
+   131.5
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 20
+ },
+ "swaps-auto": {
+  "chat decode tok/s": 131.2,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3540.0,
+  "4K first token (s)": 1.15,
+  "16K prompt tok/s": 4087.55,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4089.85,
+  "32K first token (s)": 7.88,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 137.4,
+  "long decode code tok/s": [
+   187.2,
+   172.2,
+   182.9,
+   182.3
+  ],
+  "long decode explain tok/s": [
+   164.6,
+   169.8,
+   165.7,
+   174.7
+  ],
+  "long decode rewrite tok/s": [
+   364.9,
+   366.7,
+   268.3,
+   280.7
+  ],
+  "long decode list tok/s": [
+   130.2,
+   126.5,
+   130.5,
+   129.1
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 27
+ },
+ "kmiss": {
+  "chat decode tok/s": 131.65,
+  "chat first token (s)": 0.22,
+  "4K prompt tok/s": 3507.1,
+  "4K first token (s)": 1.16,
+  "16K prompt tok/s": 4091.9,
+  "16K first token (s)": 3.95,
+  "32K prompt tok/s": 4093.9,
+  "32K first token (s)": 7.87,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 134.1,
+  "long decode code tok/s": [
+   176.0,
+   173.6,
+   176.8,
+   179.0
+  ],
+  "long decode explain tok/s": [
+   169.3,
+   158.0,
+   157.2,
+   159.2
+  ],
+  "long decode rewrite tok/s": [
+   361.9,
+   364.3,
+   367.4,
+   231.9
+  ],
+  "long decode list tok/s": [
+   119.8,
+   125.0,
+   126.8,
+   128.3
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 27
+ },
+ "prompt-tail": {
+  "chat decode tok/s": 136.55,
+  "chat first token (s)": 0.21,
+  "4K prompt tok/s": 3487.0,
+  "4K first token (s)": 1.17,
+  "16K prompt tok/s": 4080.15,
+  "16K first token (s)": 3.96,
+  "32K prompt tok/s": 4079.8,
+  "32K first token (s)": 7.9,
+  "agent turn first token (s)": 0.94,
+  "agent decode tok/s": 140.6,
+  "long decode code tok/s": [
+   183.6,
+   181.3,
+   178.0,
+   180.7
+  ],
+  "long decode explain tok/s": [
+   173.5,
+   162.3,
+   167.3,
+   168.2
+  ],
+  "long decode rewrite tok/s": [
+   367.2,
+   366.1,
+   259.5,
+   206.6
+  ],
+  "long decode list tok/s": [
+   125.7,
+   122.2,
+   135.7,
+   132.3
+  ],
+  "tool calls valid, temp 0 (of 4)": 4,
+  "tool calls valid, temp 1.6-2.0 (of 40)": 25
+ }
+}

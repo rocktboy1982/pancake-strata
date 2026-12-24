@@ -1,0 +1,8 @@
+usage: native_expert_parity <shard.gguf> [layer ...]
+       native_expert_parity --synthetic GU/DOWN ...   (ggml type names, e.g. q4_K/q5_1)
+       native_expert_parity --synthetic-hadamard GU/DOWN ...   (the same, Hadamard-folded: APR)
+       native_expert_parity --q5_1-min
+       native_expert_parity --bf16-embd
+       native_expert_parity --load-check <pack> <model.gguf>  (start-up checks, no GPU load)
+       native_expert_parity --gguf-embd <model.gguf> [rows]   (token_embd rows vs to_float)
+       native_expert_parity --gguf-ple <model.gguf> [tokens]  (PLE rows via PleTable vs to_float)

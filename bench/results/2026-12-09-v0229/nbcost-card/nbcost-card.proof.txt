@@ -1,0 +1,14 @@
+MM_PROOF main_s1 main_s1-r0-a0.engine.log: ok
+MM_PROOF dev_s1 dev_s1-r0-a0.engine.log: ok
+MM_PROOF dev_s2 dev_s2-r0-a0.engine.log: ok
+MM_PROOF main_s2 main_s2-r0-a0.engine.log: ok
+MM_PROOF main_s3 main_s3-r0-a0.engine.log: ok
+MM_PROOF dev_s3 dev_s3-r0-a0.engine.log: ok
+MM_PROOF dev_s4 dev_s4-r0-a0.engine.log: ok
+MM_PROOF main_s4 main_s4-r0-a0.engine.log: ok
+MM_PROOF main_s5 main_s5-r0-a0.engine.log: ok
+MM_PROOF dev_s5 dev_s5-r0-a0.engine.log: ok
+MM_PROOF dev_s6 dev_s6-r0-a0.engine.log: ok
+MM_PROOF main_s6 main_s6-r0-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+COST_ENV_PROOF ok: main_s1+main_s2+main_s3+main_s4+main_s5+main_s6 [3 names] 6 pids (want >= 6) ok; dev_s1+dev_s2+dev_s3+dev_s4+dev_s5+dev_s6 [3 names] 6 pids (want >= 6) ok

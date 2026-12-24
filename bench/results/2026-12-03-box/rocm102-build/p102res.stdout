@@ -1,0 +1,10 @@
+p102tests MODE=gate 21:43:58
+build-p24: Total Tests: 421  (strata: 2026-12-02_17:42:06)
+build-p24-102: Total Tests: 421  (strata: 2026-12-02_21:43:31)
+absent in the port (build-p24-102), core list:
+hipblaslt_policy_test hip_decode_attn_wmma_parity qsa_shared_scan_parity qsa_shared_scan_parity_on rdna_mmvq_parity_maxcols16 rdna_gr_q8_parity rdna_gr_q8_parity_a8 rdna_gr_q8_parity_a8_injup rdna_gr_q8_parity_a8_fused gdn_wmma_ck_test 
+absent in the port (build-p24-102), iq list:
+hip_prefill_fused_iq_colskip 
+comm: /home/dan/clone-of-d/pancake-box/leads-test/results/p102tests/known-build-p24.txt: No such file or directory
+tests of build-p24 not in build-p24-102 (must be none): 0
+M102GATE_DONE

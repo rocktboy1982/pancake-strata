@@ -1,0 +1,11 @@
+MM_PROOF base base-r0-a0.engine.log: ok
+MM_PROOF base base-r0-a1.engine.log: ok
+MM_PROOF base base-r0-a2.engine.log: ok
+MM_PROOF base base-r1-a0.engine.log: ok
+MM_PROOF base base-r2-a0.engine.log: ok
+MM_PROOF gdn gdn-r0-a0.engine.log: ok
+MM_PROOF gdn gdn-r0-a1.engine.log: ok
+MM_PROOF gdn gdn-r1-a0.engine.log: ok
+MM_PROOF gdn gdn-r2-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+GDN_ENV_PROOF engine pids seen 9, with STRATA_GDN_CHUNKED=1: 4 (want >= 3 = the gdn starts), without: 5 (want >= 3 = the base starts) -> ok

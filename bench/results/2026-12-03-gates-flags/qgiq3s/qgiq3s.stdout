@@ -1,0 +1,47 @@
+  WARNING: only 18 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+generating 48 continuations with ref ...
+complete set: /home/dan/clone-of-d/pancake-box/leads-test/results/qgiq3s/set.filled.json (48 requests (0 without continuation), prompts 321 / 1474 / 64155 tokens (min / median / max), 9098 scored tokens; kinds agent 4, code 4, deep32k 4, deep64k 2, docs 4, edit-ctx 6, edit-short 6, english 4, first 4, multilingual 4, toolres 6); commit it as the set
+scoring ref (a) ...
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ref (b) ...
+  WARNING: only 14 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring ecap-res ...
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring arena-exact ...
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+scoring arena-ecap ...
+ecap-res                 PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.703%, 118 differences, 105 near-ties (margin <= 0.75): FAIL
+arena-exact              PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.758%, 113 differences, 101 near-ties (margin <= 0.75): FAIL
+arena-ecap               PASS
+      0
+     ],
+     "events_p": 1.0,
+     "event_rule": "PASS",
+     "verdict": "PASS"
+    }
+    near-tie: top-1 agreement 98.758%, 113 differences, 105 near-ties (margin <= 0.75): FAIL
+qgiq3s ecap-res: PASS (rate PASS, events PASS) diff +0.027 pt, 90% interval [-0.131, +0.195], mismatch 1.297% vs ref [1.275, 1.264]%, large-margin events 0 vs [0, 0] (p 1.0), 9098 tokens, class A NO LOSS BEYOND NOISE
+qgiq3s arena-exact: PASS (rate PASS, events PASS) diff -0.027 pt, 90% interval [-0.220, +0.157], mismatch 1.242% vs ref [1.275, 1.264]%, large-margin events 0 vs [0, 0] (p 1.0), 9098 tokens, class A NO LOSS BEYOND NOISE
+qgiq3s arena-ecap: PASS (rate PASS, events PASS) diff -0.027 pt, 90% interval [-0.187, +0.129], mismatch 1.242% vs ref [1.275, 1.264]%, large-margin events 0 vs [0, 0] (p 1.0), 9098 tokens, class A NO LOSS BEYOND NOISE
+qgiq3s arena-ecap vs ecap-res (ONE reference arm, supplementary: the arena on top of ECAP): PASS diff -0.055 pt, 90% interval [-0.211, +0.085], events 1 vs [0]
+qgiq3s noise: the two ref scorings differ by 0.011 pt (1.275% / 1.264%)
+ref [ref-a.tsv.engine.log]: PROOF OK
+ref [ref-b.tsv.engine.log]: PROOF OK
+ecap-res [ecap-res.tsv.engine.log]: PROOF OK
+arena-exact [arena-exact.tsv.engine.log]: PROOF OK
+arena-ecap [arena-ecap.tsv.engine.log]: PROOF OK
+QGIQ3S_DONE rc=0 mode=fill

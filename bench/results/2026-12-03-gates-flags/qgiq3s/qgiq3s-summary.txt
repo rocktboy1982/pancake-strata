@@ -1,0 +1,5 @@
+qgiq3s ecap-res: PASS (rate PASS, events PASS) diff +0.027 pt, 90% interval [-0.131, +0.195], mismatch 1.297% vs ref [1.275, 1.264]%, large-margin events 0 vs [0, 0] (p 1.0), 9098 tokens, class A NO LOSS BEYOND NOISE
+qgiq3s arena-exact: PASS (rate PASS, events PASS) diff -0.027 pt, 90% interval [-0.220, +0.157], mismatch 1.242% vs ref [1.275, 1.264]%, large-margin events 0 vs [0, 0] (p 1.0), 9098 tokens, class A NO LOSS BEYOND NOISE
+qgiq3s arena-ecap: PASS (rate PASS, events PASS) diff -0.027 pt, 90% interval [-0.187, +0.129], mismatch 1.242% vs ref [1.275, 1.264]%, large-margin events 0 vs [0, 0] (p 1.0), 9098 tokens, class A NO LOSS BEYOND NOISE
+qgiq3s arena-ecap vs ecap-res (ONE reference arm, supplementary: the arena on top of ECAP): PASS diff -0.055 pt, 90% interval [-0.211, +0.085], events 1 vs [0]
+qgiq3s noise: the two ref scorings differ by 0.011 pt (1.275% / 1.264%)

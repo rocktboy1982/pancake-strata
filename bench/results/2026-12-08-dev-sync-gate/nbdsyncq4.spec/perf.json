@@ -1,0 +1,57 @@
+{
+ "base": "/home/dan/clone-of-d/pancake-box/leads-test/results/nbdsyncq4.spec/ds-preset.json",
+ "drift_check": false,
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "edit",
+  "long3k",
+  "long64k"
+ ],
+ "note": "DSYNC nbdsyncq4 (box-queue agent 2026-12-08): perf sanity of the merged dev line on the delivered Qwen4 path: ours (build-ip31q4-102) vs dsync (build-dsync-q4-102), same Exact recipe [STRATA_SH_STREAM=1 STRATA_SIDE_MIXER=2].",
+ "proof": {
+  "ours": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ],
+  "dsync": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-q4-102/strata --serve.* --prefill 8192 ",
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "ours": [],
+  "dsync": []
+ },
+ "stop": [
+  "a start whose engine log shows 'fatal GPU error' or 'non-finite logits' is a FINDING",
+  "an arm whose proof line is absent is INERT",
+  "free disk on the nvme below 25 GiB: stop the stage"
+ ],
+ "arms": {
+  "ours": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  },
+  "dsync": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-q4-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/results/q4d/gfx1100-hipblaslt-100500-q4.txt",
+    "STRATA_SH_STREAM": "1",
+    "STRATA_SIDE_MIXER": "2"
+   },
+   "args": {
+    "--prefill": "8192"
+   }
+  }
+ }
+}

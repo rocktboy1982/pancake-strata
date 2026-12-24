@@ -1,0 +1,124 @@
+STARTDIAG 2026-12-09T10:34:18 prev_run_s=NA gap_s=NA rd_sect=7383442568 wr_sect=222090112 io_ticks_ms=4970804 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=517404 mlocked_kb=112 memavail_kb=60702016 nvme_temp_c=38 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-09T10:37:23 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_s1              short 141.6 edit 209.9  foreign CPU 2% [('sh', 3), ('snapd', 0)]  gpu 2066/1249 MHz 51C 164W gtt 500M cpu 3374MHz 53C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:37:42 prev_run_s=199 gap_s=204 rd_sect=7383456728 wr_sect=222090936 io_ticks_ms=4970881 d_rd_sect=14160 d_wr_sect=824 d_io_ticks_ms=77 cached_kb=32688076 mlocked_kb=112 memavail_kb=60616436 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:39:43 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 dev_s1               short 141.2 edit 172.4  foreign CPU 2% [('sh', 3), ('systemd', 0)]  gpu 2068/1249 MHz 52C 166W gtt 500M cpu 3922MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:40:03 prev_run_s=135 gap_s=140 rd_sect=7383456896 wr_sect=222091680 io_ticks_ms=4970893 d_rd_sect=168 d_wr_sect=744 d_io_ticks_ms=12 cached_kb=32684940 mlocked_kb=112 memavail_kb=60614892 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:42:04 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 dev_s2               short 141.3 edit 172.6  foreign CPU 2% [('sh', 1), ('systemd', 0), ('rcu_preempt', 0)]  gpu 2066/1249 MHz 52C 165W gtt 500M cpu 3524MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:42:23 prev_run_s=135 gap_s=140 rd_sect=7383457056 wr_sect=222092280 io_ticks_ms=4970900 d_rd_sect=160 d_wr_sect=600 d_io_ticks_ms=7 cached_kb=32685076 mlocked_kb=112 memavail_kb=60599688 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:44:24 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_s2              short 139.1 edit 204.5  foreign CPU 2% [('sh', 2), ('kworker/1:1-mm_percpu_wq', 0), ('kworker/u133:9-KFD IH', 0)]  gpu 2066/1249 MHz 52C 164W gtt 500M cpu 3388MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:44:43 prev_run_s=135 gap_s=140 rd_sect=7383457200 wr_sect=222093024 io_ticks_ms=4970903 d_rd_sect=144 d_wr_sect=744 d_io_ticks_ms=3 cached_kb=32685316 mlocked_kb=112 memavail_kb=60617552 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:46:44 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_s3              short 141.6 edit 209.9  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('kworker/u133:12-KFD IH', 0)]  gpu 2064/1249 MHz 52C 166W gtt 500M cpu 3464MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:47:04 prev_run_s=135 gap_s=140 rd_sect=7383457352 wr_sect=222093720 io_ticks_ms=4970908 d_rd_sect=152 d_wr_sect=696 d_io_ticks_ms=5 cached_kb=32689260 mlocked_kb=112 memavail_kb=60583280 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:49:05 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 dev_s3               short 141.1 edit 172.1  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('kworker/17:1H-kblockd', 0)]  gpu 2068/1249 MHz 52C 165W gtt 500M cpu 3662MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:49:24 prev_run_s=135 gap_s=140 rd_sect=7383458032 wr_sect=222094520 io_ticks_ms=4970921 d_rd_sect=680 d_wr_sect=800 d_io_ticks_ms=13 cached_kb=32692208 mlocked_kb=112 memavail_kb=60627300 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:51:25 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 dev_s4               short 141.1 edit 172.2  foreign CPU 2% [('sh', 3), ('kworker/20:1-events', 0)]  gpu 2064/1249 MHz 52C 166W gtt 500M cpu 3556MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:51:44 prev_run_s=135 gap_s=140 rd_sect=7383458200 wr_sect=222095232 io_ticks_ms=4970928 d_rd_sect=168 d_wr_sect=712 d_io_ticks_ms=7 cached_kb=32692428 mlocked_kb=112 memavail_kb=60632324 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:53:45 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_s4              short 141.5 edit 210.0  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('kworker/u129:4-flush-259:0', 0)]  gpu 2066/1249 MHz 52C 168W gtt 500M cpu 3932MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:54:05 prev_run_s=135 gap_s=140 rd_sect=7383458384 wr_sect=222096008 io_ticks_ms=4970940 d_rd_sect=184 d_wr_sect=776 d_io_ticks_ms=12 cached_kb=32692608 mlocked_kb=112 memavail_kb=60590196 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:56:06 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_s5              short 141.5 edit 210.0  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('kworker/u133:4-KFD IH', 0)]  gpu 2065/1249 MHz 52C 168W gtt 500M cpu 3938MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:56:25 prev_run_s=135 gap_s=140 rd_sect=7383458552 wr_sect=222096768 io_ticks_ms=4970948 d_rd_sect=168 d_wr_sect=760 d_io_ticks_ms=8 cached_kb=32692720 mlocked_kb=112 memavail_kb=60599108 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:58:26 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 dev_s5               short 145.7 edit 210.0  foreign CPU 2% [('sh', 3), ('ksoftirqd/29', 0), ('kworker/u133:8-KFD IH', 0)]  gpu 2065/1249 MHz 52C 168W gtt 500M cpu 3846MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:58:45 prev_run_s=135 gap_s=140 rd_sect=7383458712 wr_sect=222097512 io_ticks_ms=4970958 d_rd_sect=160 d_wr_sect=744 d_io_ticks_ms=10 cached_kb=32693436 mlocked_kb=112 memavail_kb=60588296 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T11:00:46 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 dev_s6               short 145.7 edit 209.9  foreign CPU 1% [('sh', 2), ('rcu_preempt', 0), ('kworker/u133:16-KFD IH', 0)]  gpu 2064/1249 MHz 52C 168W gtt 500M cpu 3784MHz 52C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T11:01:05 prev_run_s=135 gap_s=140 rd_sect=7383458888 wr_sect=222098256 io_ticks_ms=4970971 d_rd_sect=176 d_wr_sect=744 d_io_ticks_ms=13 cached_kb=32693620 mlocked_kb=112 memavail_kb=60579400 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T11:03:06 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+rep 0 main_s6              short 141.8 edit 209.9  foreign CPU 2% [('sh', 3), ('ksoftirqd/31', 0), ('kworker/19:0-events_freezable', 0)]  gpu 2064/1249 MHz 52C 165W gtt 500M cpu 3745MHz 51C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  main_s1                 141.6 +-   nan  (n=1)
+                              drafts accepted 0.78
+  short  dev_s1                  141.2 +-   nan  (n=1)   vs main_s1:  -0.3% +-  nan%  -> no difference
+                              drafts accepted 0.79
+  short  dev_s2                  141.3 +-   nan  (n=1)   vs main_s1:  -0.2% +-  nan%  -> no difference
+                              drafts accepted 0.79
+  short  main_s2                 139.1 +-   nan  (n=1)   vs main_s1:  -1.8% +-  nan%  -> no difference
+                              drafts accepted 0.74
+  short  main_s3                 141.6 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.78
+  short  dev_s3                  141.1 +-   nan  (n=1)   vs main_s1:  -0.4% +-  nan%  -> no difference
+                              drafts accepted 0.79
+  short  dev_s4                  141.1 +-   nan  (n=1)   vs main_s1:  -0.4% +-  nan%  -> no difference
+                              drafts accepted 0.79
+  short  main_s4                 141.5 +-   nan  (n=1)   vs main_s1:  -0.1% +-  nan%  -> no difference
+                              drafts accepted 0.78
+  short  main_s5                 141.5 +-   nan  (n=1)   vs main_s1:  -0.1% +-  nan%  -> no difference
+                              drafts accepted 0.78
+  short  dev_s5                  145.7 +-   nan  (n=1)   vs main_s1:  +2.9% +-  nan%  -> no difference
+                              drafts accepted 0.77
+  short  dev_s6                  145.7 +-   nan  (n=1)   vs main_s1:  +2.9% +-  nan%  -> no difference
+                              drafts accepted 0.77
+  short  main_s6                 141.8 +-   nan  (n=1)   vs main_s1:  +0.1% +-  nan%  -> no difference
+                              drafts accepted 0.78
+  edit   main_s1                 209.9 +-   nan  (n=1)
+                              drafts accepted 0.98
+  edit   dev_s1                  172.4 +-   nan  (n=1)   vs main_s1: -17.9% +-  nan%  -> no difference
+                              drafts accepted 0.99
+  edit   dev_s2                  172.6 +-   nan  (n=1)   vs main_s1: -17.8% +-  nan%  -> no difference
+                              drafts accepted 0.99
+  edit   main_s2                 204.5 +-   nan  (n=1)   vs main_s1:  -2.6% +-  nan%  -> no difference
+                              drafts accepted 0.98
+  edit   main_s3                 209.9 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.98
+  edit   dev_s3                  172.1 +-   nan  (n=1)   vs main_s1: -18.0% +-  nan%  -> no difference
+                              drafts accepted 0.99
+  edit   dev_s4                  172.2 +-   nan  (n=1)   vs main_s1: -18.0% +-  nan%  -> no difference
+                              drafts accepted 0.99
+  edit   main_s4                 210.0 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.98
+  edit   main_s5                 210.0 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.98
+  edit   dev_s5                  210.0 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.98
+  edit   dev_s6                  209.9 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.98
+  edit   main_s6                 209.9 +-   nan  (n=1)   vs main_s1:  +0.0% +-  nan%  -> no difference
+                              drafts accepted 0.98
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  dev_s1               DIFFERENT text -> lossy or placement-dependent: quality gate
+  dev_s2               DIFFERENT text -> lossy or placement-dependent: quality gate
+  main_s2              DIFFERENT text -> lossy or placement-dependent: quality gate
+  main_s3              identical on every case -> exact
+  dev_s3               DIFFERENT text -> lossy or placement-dependent: quality gate
+  dev_s4               DIFFERENT text -> lossy or placement-dependent: quality gate
+  main_s4              identical on every case -> exact
+  main_s5              identical on every case -> exact
+  dev_s5               DIFFERENT text -> lossy or placement-dependent: quality gate
+  dev_s6               DIFFERENT text -> lossy or placement-dependent: quality gate
+  main_s6              identical on every case -> exact

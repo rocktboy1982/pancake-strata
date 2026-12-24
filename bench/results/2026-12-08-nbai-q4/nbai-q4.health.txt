@@ -1,0 +1,6 @@
+health allin-r0-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health allin-r1-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health base-r0-a0.engine.log: non-finite 0, fatal 0, driver pauses 1
+health base-r1-a0.engine.log: non-finite 0, fatal 0, driver pauses 1
+health exact-r0-a0.engine.log: non-finite 0, fatal 0, driver pauses 0
+health exact-r1-a0.engine.log: non-finite 0, fatal 0, driver pauses 0

@@ -1,0 +1,26 @@
+[pf_cmp 12:01:30] theirs_newmtp: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:01:30 prev_run_s=NA gap_s=NA rd_sect=7355191000 wr_sect=193782696 io_ticks_ms=4835507 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=33628560 mlocked_kb=112 memavail_kb=60644544 nvme_temp_c=38 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T12:03:31 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:03:37] theirs_newmtp: long16k: prefill 3075.8 tok/s (16347 read, 0 reused), decode 118.7 tok/s, 6 s
+[pf_cmp 12:04:20] theirs: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:04:20 prev_run_s=165 gap_s=170 rd_sect=7355191224 wr_sect=193783768 io_ticks_ms=4835511 d_rd_sect=224 d_wr_sect=1072 d_io_ticks_ms=4 cached_kb=33628636 mlocked_kb=112 memavail_kb=60601392 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T12:06:21 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:06:27] theirs: long16k: prefill 3074.0 tok/s (16347 read, 0 reused), decode 115.4 tok/s, 6 s
+[pf_cmp 12:07:10] theirs2: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T12:07:10 prev_run_s=165 gap_s=170 rd_sect=7355191408 wr_sect=193784432 io_ticks_ms=4835525 d_rd_sect=184 d_wr_sect=664 d_io_ticks_ms=14 cached_kb=33628716 mlocked_kb=112 memavail_kb=60611032 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T12:09:11 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 12:09:18] theirs2: long16k: prefill 3072.5 tok/s (16347 read, 0 reused), decode 114.8 tok/s, 6 s
+== NQ1207 Qwen4 UD-IQ4_XS p29 build: old vs new MTP runtime: exact reply-text parity vs theirs (greedy, 25 requests, one engine start per arm), null arm theirs2
+theirs_newmtp vs theirs: 17 of 25 requests identical; differing: long16k@char255, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char428, impl-serve-rumination-close-setting@char386, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char205, impl-launch-catalog-fit-on@char366, impl-tools-check-isa-guard-judge@char144
+theirs2 vs theirs: 24 of 25 requests identical; differing: impl-tools-check-isa-guard-judge@char146
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with theirs; INFORMATION: the speed verdict is the confirm stage)
+theirs: 25 replies ok, decode tokens 2989, weighted prompt rate 467 tok/s (1.000x of theirs), long reads long16k 3074 tok/s
+theirs_newmtp: 25 replies ok, decode tokens 2972, weighted prompt rate 468 tok/s (1.003x of theirs), long reads long16k 3076 tok/s
+theirs2: 25 replies ok, decode tokens 2989, weighted prompt rate 469 tok/s (1.005x of theirs), long reads long16k 3072 tok/s
+NQ_VERDICT theirs_newmtp MORE-THAN-NULL: differs in 8 of 25 requests, the null (theirs2) in 1 of 25

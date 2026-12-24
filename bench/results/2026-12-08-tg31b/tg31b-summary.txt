@@ -1,0 +1,12 @@
+tg31b ref: 410/600 = 68.3% (Wilson 95% [64.5, 71.9]) over both base runs pooled; margin 5 pts, validity margin 3 pts
+tg31b run ref#a          205/300 = 68.3%, 2.7 s per run, 230 tokens per run
+tg31b run ref#b          205/300 = 68.3%, 2.7 s per run, 226 tokens per run
+tg31b run stack          204/300 = 68.0%, 2.1 s per run, 226 tokens per run
+tg31b run stackgdn       202/300 = 67.3%, 2.1 s per run, 223 tokens per run
+tg31b NULL (base run 2 vs run 1, same build and settings): +0.0 pts [-4.0, +4.0]  (interval includes 0: no detectable run-to-run drift)
+tg31b stack: PASS success 204/300 = 68.0%, diff -0.3 pts, 95% interval [-3.3, +2.5] (PASS, margin 5 pts), 2.1 s per run, task flips (>= 40 pts) 6
+tg31b stackgdn: PASS success 202/300 = 67.3%, diff -1.0 pts, 95% interval [-3.5, +1.5] (PASS, margin 5 pts), 2.1 s per run, task flips (>= 40 pts) 4
+tg31b POWER NOTE: 100 tasks x 3 repetitions, interval over tasks only. T-305 simulated 100 x 5 (100 x 3 was not simulated, expect somewhat less power): an identical arm PASSes in 72%, a loss of exactly the 5-pt margin is rejected in 0-6%, a 10-pt loss in 67%. PASS means 'not detectably worse than 5 pts', never 'equal'; the null above shows the width of one interval
+tg31b PROBE (first 20 tasks x 1 rep of the reference, run before the gate): 10/20 = 50.0%
+tg31b GATE stack: PASS
+tg31b GATE stackgdn: PASS

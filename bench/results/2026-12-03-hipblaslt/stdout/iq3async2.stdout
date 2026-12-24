@@ -1,0 +1,161 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+case long100k: 320073 chars, sha1 de7aa27b48cb, target 100000 tokens (a unique run line is prepended to every request)
+  WARNING: only 9 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T14:46:24 prev_run_s=NA gap_s=NA rd_sect=59347540836 wr_sect=410379216 io_ticks_ms=36805377 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=18852472 mlocked_kb=0 memavail_kb=60976532 nvme_temp_c=55 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T14:48:02 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.55 59.2 s (0.19 GiB/s; stopped; waited 35.9 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 warmup               short 78.4 short 78.6 edit 85.6 edit 83.7 longdec32k 51.0/2124p 31410t long64k 47.0/2356p 65198t long100k 55.8/2303p 100986t  foreign CPU 3% [('kcompactd0', 7), ('kworker/0:0-events', 1), ('kworker/17:0-events_freezable', 1)]  gpu 2476/1237 MHz 77C 229W gtt 47M cpu 2661MHz 74C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 235 s run
+  WARNING: only 16 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T14:50:44 prev_run_s=235 gap_s=260 rd_sect=59513382572 wr_sect=410380304 io_ticks_ms=36878291 d_rd_sect=165841736 d_wr_sect=1088 d_io_ticks_ms=72914 cached_kb=16027696 mlocked_kb=0 memavail_kb=60986496 nvme_temp_c=54 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-03T14:53:10 loaded 46.84 GiB at 0.40 GiB/s rate=0.40
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 39.00 120.1 s (0.32 GiB/s; stopped; waited 20.8 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-exact          short 79.3 short 70.1 edit 82.6 edit 105.2 longdec32k 70.1/1607p 31410t long64k 78.5/3139p 65198t long100k 105.9/3042p 100986t  foreign CPU 8% [('kcompactd0', 47), ('kworker/0:2+events_freezable', 34), ('kworker/0:0+events_freezable', 15)]  gpu 2469/1249 MHz 76C 236W gtt 47M cpu 2520MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE arena-exact: SLOW box state (cold 64K prefill 1607, pack load 0.4 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 265 s run
+STARTDIAG 2026-12-03T14:55:44 prev_run_s=265 gap_s=300 rd_sect=59650672780 wr_sect=410918240 io_ticks_ms=36999739 d_rd_sect=137290208 d_wr_sect=537936 d_io_ticks_ms=121448 cached_kb=3631196 mlocked_kb=0 memavail_kb=60949476 nvme_temp_c=52 compact_stall_d=2
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T14:57:00 loaded 46.84 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 40.59 55.3 s (0.73 GiB/s; stopped; waited 17.5 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-exact          short 82.3 short 64.6 edit 108.0 edit 114.1 longdec32k 71.5/1940p 31410t long64k 70.7/2820p 65198t long100k 103.6/2165p 100986t  foreign CPU 7% [('kcompactd0', 48), ('kworker/22:2-events_freezable', 16), ('kworker/22:0-events_freezable', 13)]  gpu 2261/1249 MHz 75C 228W gtt 47M cpu 2574MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-RECOVERED arena-exact: first start prefill 1607 / load 0.4 GiB/s (paused 14:55:09), second start prefill 1940 / load 0.89 GiB/s
+SETTLE 20 after a 205 s run
+STARTDIAG 2026-12-03T14:59:34 prev_run_s=205 gap_s=230 rd_sect=59788864956 wr_sect=411455728 io_ticks_ms=37088592 d_rd_sect=138192176 d_wr_sect=537488 d_io_ticks_ms=88853 cached_kb=3443524 mlocked_kb=0 memavail_kb=60938116 nvme_temp_c=57 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:00:50 loaded 46.84 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 40.78 55.4 s (0.74 GiB/s; stopped; waited 17.4 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-noov-exact     short 78.7 short 96.9 edit 94.9 edit 98.7 longdec32k 67.3/1929p 31411t long64k 71.4/3111p 65199t long100k 67.3/3011p 100987t  foreign CPU 4% [('kcompactd0', 21), ('kworker/0:2-events_freezable', 8), ('kworker/0:0-events', 4)]  gpu 2378/1220 MHz 76C 238W gtt 47M cpu 2575MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 189 s run
+STARTDIAG 2026-12-03T15:03:09 prev_run_s=189 gap_s=214 rd_sect=59927610812 wr_sect=411993424 io_ticks_ms=37144558 d_rd_sect=138745856 d_wr_sect=537696 d_io_ticks_ms=55966 cached_kb=4430036 mlocked_kb=0 memavail_kb=60954372 nvme_temp_c=54 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:04:28 loaded 46.84 GiB at 0.86 GiB/s rate=0.86
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 39.50 58.4 s (0.68 GiB/s; stopped; waited 17.4 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-async-exact    short 99.2 short 91.6 edit 67.3 edit 85.8 longdec32k 63.5/1153p 31411t long64k 73.3/2669p 65199t long100k 59.9/2180p 100987t  foreign CPU 3% [('kcompactd0', 16), ('kworker/18:0-mm_percpu_wq', 6), ('kworker/4:3-events_freezable', 4)]  gpu 2295/1222 MHz 76C 225W gtt 47M cpu 2472MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 223 s run
+STARTDIAG 2026-12-03T15:07:17 prev_run_s=223 gap_s=248 rd_sect=60063328036 wr_sect=412531048 io_ticks_ms=37247150 d_rd_sect=135717224 d_wr_sect=537624 d_io_ticks_ms=102592 cached_kb=4471004 mlocked_kb=0 memavail_kb=60959188 nvme_temp_c=56 compact_stall_d=1
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:09:10 loaded 46.84 GiB at 0.54 GiB/s rate=0.54
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 40.28 92.0 s (0.44 GiB/s; stopped; waited 17.5 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-ecap           short 110.3 short 119.2 edit 131.4 edit 172.8 longdec32k 75.2/1153p 31411t long64k 91.7/2805p 65199t long100k 62.1/2117p 100987t  foreign CPU 4% [('kcompactd0', 17), ('kworker/0:0-events', 9), ('kworker/1:0-mm_percpu_wq', 7)]  gpu 2295/1249 MHz 75C 231W gtt 47M cpu 2469MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE arena-ecap: SLOW box state (cold 64K prefill 1153, pack load 0.54 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 248 s run
+STARTDIAG 2026-12-03T15:11:59 prev_run_s=248 gap_s=283 rd_sect=60200794204 wr_sect=413068808 io_ticks_ms=37379307 d_rd_sect=137466168 d_wr_sect=537760 d_io_ticks_ms=132157 cached_kb=4369948 mlocked_kb=0 memavail_kb=60935832 nvme_temp_c=55 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:13:45 loaded 46.84 GiB at 0.58 GiB/s rate=0.58
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 39.08 85.3 s (0.46 GiB/s; stopped; waited 17.5 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-ecap           short 68.1 short 107.3 edit 181.2 edit 178.5 longdec32k 72.7/1177p 31411t long64k 22.2/2687p 65199t long100k 69.0/1961p 100987t  foreign CPU 3% [('kcompactd0', 23), ('kworker/0:0-events_freezable', 20), ('kworker/0:2-mm_percpu_wq', 4)]  gpu 2321/1234 MHz 74C 234W gtt 47M cpu 2519MHz 75C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-PAUSE arena-ecap: SLOW box state (cold 64K prefill 1177, pack load 0.58 GiB/s; limits 1000 tok/s / 0.8 GiB/s): idle 10 s with the pack read into the page cache, then this base runs again
+SETTLE 20 after a 249 s run
+STARTDIAG 2026-12-03T15:16:45 prev_run_s=249 gap_s=285 rd_sect=60336079420 wr_sect=413607088 io_ticks_ms=37522194 d_rd_sect=135285216 d_wr_sect=538280 d_io_ticks_ms=142887 cached_kb=4457048 mlocked_kb=0 memavail_kb=60943388 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:18:01 loaded 46.84 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 40.44 55.3 s (0.73 GiB/s; stopped; waited 17.3 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-ecap           short 86.4 short 68.6 edit 183.5 edit 181.9 longdec32k 79.1/1939p 31411t long64k 70.7/3088p 65199t long100k 98.4/3041p 100987t  foreign CPU 7% [('kcompactd0', 48), ('kworker/0:2+events_freezable', 20), ('kworker/0:3+events_freezable', 7)]  gpu 2361/1233 MHz 75C 240W gtt 47M cpu 2590MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+REGIME-RECOVERED arena-ecap: first start prefill 1153 / load 0.54 GiB/s (paused 15:11:24), second start prefill 1939 / load 0.89 GiB/s
+SETTLE 20 after a 185 s run
+STARTDIAG 2026-12-03T15:20:15 prev_run_s=185 gap_s=210 rd_sect=60473920388 wr_sect=414144608 io_ticks_ms=37578060 d_rd_sect=137840968 d_wr_sect=537520 d_io_ticks_ms=55866 cached_kb=3811824 mlocked_kb=0 memavail_kb=60951952 nvme_temp_c=54 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:21:31 loaded 46.84 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 40.53 55.4 s (0.73 GiB/s; stopped; waited 17.4 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 arena-async-ecap     short 104.7 short 104.9 edit 170.0 edit 175.8 longdec32k 68.3/1720p 31411t long64k 67.2/2672p 65199t long100k 18.1/2133p 100987t  foreign CPU 4% [('kcompactd0', 45), ('kworker/0:2-events_freezable', 15), ('kswapd0', 6)]  gpu 2320/1234 MHz 75C 236W gtt 47M cpu 2571MHz 77C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 204 s run
+STARTDIAG 2026-12-03T15:24:04 prev_run_s=204 gap_s=229 rd_sect=60612016260 wr_sect=414682232 io_ticks_ms=37670431 d_rd_sect=138095872 d_wr_sect=537624 d_io_ticks_ms=92371 cached_kb=3053928 mlocked_kb=0 memavail_kb=60950248 nvme_temp_c=57 compact_stall_d=3
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T15:25:20 loaded 46.84 GiB at 0.89 GiB/s rate=0.89
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 40.86 55.5 s (0.74 GiB/s; stopped; waited 17.3 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+  long100k: 101002 prompt tokens by count_tokens (target 100000)
+rep 0 base-late            short 63.6 short 96.8 edit 103.3 edit 108.7 longdec32k 68.5/1902p 31411t long64k 72.0/3142p 65199t long100k 84.9/3040p 100987t  foreign CPU 5% [('kcompactd0', 40), ('kworker/0:0-events', 12), ('kworker/0:2-events_freezable', 8)]  gpu 2431/1249 MHz 76C 244W gtt 47M cpu 2578MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+
+WARNING: the attempts used mix memory tiers (arena: 6 attempts (arena-async-ecap, arena-async-exact, arena-ecap, arena-exact, arena-noov-exact, base-late); mmap: 1 attempts (warmup)): compare same-tier runs only (promote.py rejects mixed-tier pairs)
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  arena-exact              73.4 +- 112.5  (n=2)
+                              drafts accepted 0.81
+  short  arena-noov-exact         87.8 +- 115.7  (n=2)   vs arena-exact: +19.5% +- 310.6%  -> no difference
+                              drafts accepted 0.82
+  short  arena-async-exact        95.4 +-  48.3  (n=2)   vs arena-exact: +29.9% +- 87.4%  -> no difference
+                              drafts accepted 0.85
+  short  arena-ecap               87.7 +- 249.1  (n=2)   vs arena-exact: +19.4% +- 492.3%  -> no difference
+                              drafts accepted 0.80
+  short  arena-async-ecap        104.8 +-   1.3  (n=2)   vs arena-exact: +42.7% +- 154.9%  -> no difference
+                              drafts accepted 0.84
+  short  base-late                80.2 +- 211.0  (n=2)   vs arena-exact:  +9.2% +- 440.4%  -> no difference
+                              drafts accepted 0.82
+  edit   arena-exact             111.0 +-  38.8  (n=2)
+                              drafts accepted 0.91
+  edit   arena-noov-exact         96.8 +-  24.1  (n=2)   vs arena-exact: -12.8% +- 13.2%  -> no difference
+                              drafts accepted 0.92
+  edit   arena-async-exact        76.5 +- 117.6  (n=2)   vs arena-exact: -31.1% +- 71.0%  -> no difference
+                              drafts accepted 0.93
+  edit   arena-ecap              179.8 +-  17.2  (n=2)   vs arena-exact: +62.0% +- 50.4%  -> better
+                              drafts accepted 0.92
+  edit   arena-async-ecap        172.9 +-  36.9  (n=2)   vs arena-exact: +55.7% +-  1.7%  -> better
+                              drafts accepted 0.91
+  edit   base-late               106.0 +-  34.3  (n=2)   vs arena-exact:  -4.5% +-  4.0%  -> worse
+                              drafts accepted 0.92
+  longdec32k arena-exact              71.5 +-   nan  (n=1)
+  longdec32k arena-noov-exact         67.3 +-   nan  (n=1)   vs arena-exact:  -5.9% +-  nan%  -> no difference
+  longdec32k arena-async-exact        63.5 +-   nan  (n=1)   vs arena-exact: -11.2% +-  nan%  -> no difference
+  longdec32k arena-ecap               72.7 +-   nan  (n=1)   vs arena-exact:  +1.7% +-  nan%  -> no difference
+  longdec32k arena-async-ecap         68.3 +-   nan  (n=1)   vs arena-exact:  -4.5% +-  nan%  -> no difference
+  longdec32k base-late                68.5 +-   nan  (n=1)   vs arena-exact:  -4.2% +-  nan%  -> no difference
+  long64k arena-exact            2819.8 +-   nan  (n=1)
+  long64k arena-noov-exact       3111.0 +-   nan  (n=1)   vs arena-exact: +10.3% +-  nan%  -> no difference
+  long64k arena-async-exact      2668.8 +-   nan  (n=1)   vs arena-exact:  -5.4% +-  nan%  -> no difference
+  long64k arena-ecap             2687.2 +-   nan  (n=1)   vs arena-exact:  -4.7% +-  nan%  -> no difference
+  long64k arena-async-ecap       2672.1 +-   nan  (n=1)   vs arena-exact:  -5.2% +-  nan%  -> no difference
+  long64k base-late              3142.3 +-   nan  (n=1)   vs arena-exact: +11.4% +-  nan%  -> no difference
+  long100k arena-exact            2165.2 +-   nan  (n=1)
+  long100k arena-noov-exact       3010.7 +-   nan  (n=1)   vs arena-exact: +39.0% +-  nan%  -> no difference
+  long100k arena-async-exact      2180.2 +-   nan  (n=1)   vs arena-exact:  +0.7% +-  nan%  -> no difference
+  long100k arena-ecap             1960.8 +-   nan  (n=1)   vs arena-exact:  -9.4% +-  nan%  -> no difference
+  long100k arena-async-ecap       2133.4 +-   nan  (n=1)   vs arena-exact:  -1.5% +-  nan%  -> no difference
+  long100k base-late              3039.7 +-   nan  (n=1)   vs arena-exact: +40.4% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  arena-noov-exact     DIFFERENT text -> lossy or placement-dependent: quality gate
+  arena-async-exact    DIFFERENT text -> lossy or placement-dependent: quality gate
+  arena-ecap           DIFFERENT text -> lossy or placement-dependent: quality gate
+  arena-async-ecap     DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +9.2%  edit -4.5%  longdec32k -4.2%  long64k +11.4%  long100k +40.4%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  arena-noov-exact     short +14.3%  edit -10.8%  longdec32k -3.9%  long64k +4.4%  long100k +15.7%  -> drop
+  arena-async-exact    short +24.2%  edit -29.5%  longdec32k -9.3%  long64k -10.5%  long100k -16.2%  -> drop
+  arena-ecap           short +14.2%  edit +65.7%  longdec32k +3.9%  long64k -9.9%  long100k -24.7%  -> drop
+  arena-async-ecap     short +36.4%  edit +59.3%  longdec32k -2.4%  long64k -10.4%  long100k -18.0%  -> drop
+SCREEN_DONE rc=0 prefill-min=1000

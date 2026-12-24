@@ -1,0 +1,12 @@
+MM_PROOF psync_k4 psync_k4-r0-a0.engine.log: ok
+MM_PROOF psync_k4 psync_k4-r1-a0.engine.log: ok
+MM_PROOF ours ours-r0-a0.engine.log: ok
+MM_PROOF ours ours-r1-a0.engine.log: ok
+MM_PROOF ours_old ours_old-r0-a0.engine.log: ok
+MM_PROOF ours_old ours_old-r1-a0.engine.log: ok
+MM_PROOF stock_default stock_default-r0-a0.engine.log: ok
+MM_PROOF stock_default stock_default-r1-a0.engine.log: ok
+MM_PROOF stock_new_mtp stock_new_mtp-r0-a0.engine.log: ok
+MM_PROOF stock_new_mtp stock_new_mtp-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+STK_ENV_PROOF ok: psync_k4 [33 names] 2 pids (want >= 2) ok; ours+ours_old [2 names] 4 pids (want >= 4) ok; stock_default+stock_new_mtp [0 names] 4 pids (want >= 4) ok

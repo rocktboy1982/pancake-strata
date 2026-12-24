@@ -1,0 +1,25 @@
+# nbct-rel41 table 2026-12-08 00:22:11  head 3dddf712c8b3b55e443228f143c997b2b438f53c  tree /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102   name|class|result   (class: MUST = needed for OK, NEW = relevant, BASELINE = known failure of the unmodified tree)
+install_tiers_test|MUST|PASS
+main_manifest_test|MUST|PASS
+kv_fp8_default_test|MUST|PASS
+no_mmq_symbols|MUST|PASS
+no_ggml_symbols|MUST|FAIL
+hip_prefill_fused_q36|NEW|SKIP
+hip_prefill_fused_moe|NEW|PASS
+rdna_rawbuf_parity|NEW|PASS
+ink_hip_cap_test|NEW|PASS
+ink_hip_combo_test|NEW|PASS
+ink_hip_port1_test|NEW|PASS
+ink_hip_q8trunk_test|NEW|PASS
+fused_tile_rule_test|NEW|PASS
+draft_policy_test|BASELINE|PASS
+pool_determinism|BASELINE|PASS
+pool_tasks_test|BASELINE|PASS
+q8k_quant_parity|BASELINE|PASS
+quant_parity|BASELINE|PASS
+dot_avx2_verify|BASELINE|PASS
+prefill_fused_q36_test|NEW|ABSENT
+ink_lookup|NEW|ABSENT
+ink_lookup_test|NEW|ABSENT
+check_no_mmq_graph_mmq_build|MUST|PASS
+check_no_mmq_graph_default_build|MUST|PASS

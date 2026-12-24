@@ -1,0 +1,26 @@
+[pf_cmp 02:58:57] perf_k4: starting the engine (attempt 1)
+STARTDIAG 2026-12-09T02:58:57 prev_run_s=NA gap_s=NA rd_sect=7371003744 wr_sect=210128464 io_ticks_ms=4922532 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=33038364 mlocked_kb=112 memavail_kb=60615916 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T03:00:58 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 03:01:04] perf_k4: long16k: prefill 3939.2 tok/s (16347 read, 0 reused), decode 130.9 tok/s, 5 s
+[pf_cmp 03:01:29] ours: starting the engine (attempt 1)
+STARTDIAG 2026-12-09T03:01:29 prev_run_s=147 gap_s=152 rd_sect=7371003968 wr_sect=210129384 io_ticks_ms=4922538 d_rd_sect=224 d_wr_sect=920 d_io_ticks_ms=6 cached_kb=33144444 mlocked_kb=112 memavail_kb=60565512 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T03:03:30 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 03:03:37] ours: long16k: prefill 3063.8 tok/s (16347 read, 0 reused), decode 118.9 tok/s, 6 s
+[pf_cmp 03:04:19] ours2: starting the engine (attempt 1)
+STARTDIAG 2026-12-09T03:04:19 prev_run_s=165 gap_s=170 rd_sect=7371004144 wr_sect=210130144 io_ticks_ms=4922542 d_rd_sect=176 d_wr_sect=760 d_io_ticks_ms=4 cached_kb=33135628 mlocked_kb=112 memavail_kb=60613336 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T03:06:20 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 03:06:27] ours2: long16k: prefill 3062.7 tok/s (16347 read, 0 reused), decode 119.3 tok/s, 6 s
+== NQ1207 Qwen4 UD-IQ4_XS perf-v0229 vs ours: exact reply-text parity vs ours (greedy, 25 requests, one engine start per arm), null arm ours2
+perf_k4 vs ours: 17 of 25 requests identical; differing: long16k@char135, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char399, hist-launch-settings-slug@char237, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char317, impl-tools-check-isa-guard-judge@char146
+ours2 vs ours: 21 of 25 requests identical; differing: hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char205, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with ours; INFORMATION: the speed verdict is the confirm stage)
+ours: 25 replies ok, decode tokens 3026, weighted prompt rate 477 tok/s (1.000x of ours), long reads long16k 3064 tok/s
+perf_k4: 25 replies ok, decode tokens 3003, weighted prompt rate 1466 tok/s (3.075x of ours), long reads long16k 3939 tok/s
+ours2: 25 replies ok, decode tokens 2972, weighted prompt rate 467 tok/s (0.979x of ours), long reads long16k 3063 tok/s
+NQ_VERDICT perf_k4 MORE-THAN-NULL: differs in 8 of 25 requests, the null (ours2) in 4 of 25

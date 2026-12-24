@@ -1,0 +1,39 @@
+######## nopad vs exactq
+== per arm and case (kept starts; long* = prompt tok/s, short = decode tok/s)
+  short    exactq  n=2 mean    122.55 spread  0.08%  values 122.6, 122.5
+  short    nopad   n=2 mean    122.55 spread  0.08%  values 122.6, 122.5
+  long3k   exactq  n=2 mean   1759.65 spread  0.50%  values 1755.3, 1764.0
+  long3k   nopad   n=2 mean   1772.05 spread  0.04%  values 1771.7, 1772.4
+  long64k  exactq  n=2 mean   3050.95 spread  0.06%  values 3051.9, 3050.0
+  long64k  nopad   n=2 mean   3052.05 spread  0.00%  values 3052.1, 3052.0
+== nopad vs exactq
+  short      +0.00%   (ref spread 0.08% = the null)
+  long3k     +0.70%   (ref spread 0.50% = the null)
+  long64k    +0.04%   (ref spread 0.06% = the null)
+MMQ_SCREEN_VERDICT SCREEN PROMOTE (best case +0.70%, worst +0.00%); owner +2% prefill bar: NOT MET (best long prefill +0.70%)
+######## dense vs nopad
+== per arm and case (kept starts; long* = prompt tok/s, short = decode tok/s)
+  short    nopad   n=2 mean    122.55 spread  0.08%  values 122.6, 122.5
+  short    dense   n=2 mean    122.50 spread  0.00%  values 122.5, 122.5
+  long3k   nopad   n=2 mean   1772.05 spread  0.04%  values 1771.7, 1772.4
+  long3k   dense   n=2 mean   1679.60 spread  0.05%  values 1680.0, 1679.2
+  long64k  nopad   n=2 mean   3052.05 spread  0.00%  values 3052.1, 3052.0
+  long64k  dense   n=2 mean   2768.05 spread  0.06%  values 2768.9, 2767.2
+== dense vs nopad
+  short      -0.04%   (ref spread 0.08% = the null)
+  long3k     -5.22%   (ref spread 0.04% = the null)
+  long64k    -9.31%   (ref spread 0.00% = the null)
+MMQ_SCREEN_VERDICT SCREEN DROP (best case -0.04%, worst -9.31%); owner +2% prefill bar: NOT MET (best long prefill -5.22%)
+######## dense vs exactq
+== per arm and case (kept starts; long* = prompt tok/s, short = decode tok/s)
+  short    exactq  n=2 mean    122.55 spread  0.08%  values 122.6, 122.5
+  short    dense   n=2 mean    122.50 spread  0.00%  values 122.5, 122.5
+  long3k   exactq  n=2 mean   1759.65 spread  0.50%  values 1755.3, 1764.0
+  long3k   dense   n=2 mean   1679.60 spread  0.05%  values 1680.0, 1679.2
+  long64k  exactq  n=2 mean   3050.95 spread  0.06%  values 3051.9, 3050.0
+  long64k  dense   n=2 mean   2768.05 spread  0.06%  values 2768.9, 2767.2
+== dense vs exactq
+  short      -0.04%   (ref spread 0.08% = the null)
+  long3k     -4.55%   (ref spread 0.50% = the null)
+  long64k    -9.27%   (ref spread 0.06% = the null)
+MMQ_SCREEN_VERDICT SCREEN DROP (best case -0.04%, worst -9.27%); owner +2% prefill bar: NOT MET (best long prefill -4.55%)

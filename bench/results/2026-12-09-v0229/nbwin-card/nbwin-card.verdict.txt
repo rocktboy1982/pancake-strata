@@ -1,0 +1,37 @@
+WIN_NAMES fixed-table names in both binaries: yes; --suffix-draft in both binaries: yes
+WIN_PAIR d29d_new_vs_main_new short=-0.25% edit=-17.95%   (null short 0.07% edit 0.06%)
+WIN_VERDICT d29d_new_vs_main_new REGRESS (worst -17.95%; bars met on none)
+WIN_WINNER d29d_new_vs_main_new short:main_new edit:main_new
+WIN_PAIR main_fixed_vs_main_new short=-7.91% edit=-0.57%   (null short 0.23% edit 0.00%)
+WIN_VERDICT main_fixed_vs_main_new REGRESS (worst -7.91%; bars met on none)
+WIN_WINNER main_fixed_vs_main_new short:main_new edit:main_new
+WIN_PAIR d29d_fixed_vs_main_new short=+1.10% edit=+0.10%   (null short 0.07% edit 0.00%)
+WIN_VERDICT d29d_fixed_vs_main_new DROP (worst +0.10%; bars met on none)
+WIN_WINNER d29d_fixed_vs_main_new short:d29d_fixed edit:d29d_fixed
+WIN_PAIR main_nosuf_vs_main_new short=-0.21% edit=-20.31%   (null short 0.07% edit 0.00%)
+WIN_VERDICT main_nosuf_vs_main_new REGRESS (worst -20.31%; bars met on none)
+WIN_WINNER main_nosuf_vs_main_new short:main_new edit:main_new
+WIN_PAIR d29d_nosuf_vs_main_new short=-0.18% edit=-19.71%   (null short 0.14% edit 0.18%)
+WIN_VERDICT d29d_nosuf_vs_main_new REGRESS (worst -19.71%; bars met on none)
+WIN_WINNER d29d_nosuf_vs_main_new short:main_new edit:main_new
+WIN_ACC d29d_fixed  rep0 | p=40 gen=512 142.0 tok/s acc 302/397 windows 210: 1.44 accepted, 1.89 offered per window; sfx 12 win 31/42 | p=40 gen=512 143.1 tok/s acc 295/374 windows 217: 1.36 accepted, 1.72 offered per window; sfx 10 win 28/37 | p=2215 gen=512 210.0 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+WIN_ACC d29d_fixed  rep1 | p=40 gen=512 142.0 tok/s acc 302/397 windows 210: 1.44 accepted, 1.89 offered per window; sfx 12 win 31/42 | p=40 gen=512 143.1 tok/s acc 295/374 windows 217: 1.36 accepted, 1.72 offered per window; sfx 10 win 28/37 | p=2215 gen=512 210.0 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+WIN_ACC d29d_new    rep0 | p=40 gen=512 139.1 tok/s acc 300/391 windows 212: 1.42 accepted, 1.84 offered per window; sfx 6 win 10/12 | p=40 gen=512 141.2 tok/s acc 299/380 windows 213: 1.40 accepted, 1.78 offered per window; sfx 1 win 1/2 | p=2215 gen=512 172.1 tok/s acc 347/352 windows 165: 2.10 accepted, 2.13 offered per window; sfx 75 win 171/174
+WIN_ACC d29d_new    rep1 | p=40 gen=512 139.0 tok/s acc 300/391 windows 212: 1.42 accepted, 1.84 offered per window; sfx 6 win 10/12 | p=40 gen=512 141.2 tok/s acc 299/380 windows 213: 1.40 accepted, 1.78 offered per window; sfx 1 win 1/2 | p=2215 gen=512 172.2 tok/s acc 347/352 windows 165: 2.10 accepted, 2.13 offered per window; sfx 75 win 171/174
+WIN_ACC d29d_nosuf  rep0 | p=40 gen=512 138.7 tok/s acc 298/380 windows 214: 1.39 accepted, 1.78 offered per window; sfx none | p=40 gen=512 141.4 tok/s acc 299/385 windows 213: 1.40 accepted, 1.81 offered per window; sfx none | p=2215 gen=512 168.6 tok/s acc 340/341 windows 172: 1.98 accepted, 1.98 offered per window; sfx none
+WIN_ACC d29d_nosuf  rep1 | p=40 gen=512 138.6 tok/s acc 298/380 windows 214: 1.39 accepted, 1.78 offered per window; sfx none | p=40 gen=512 141.2 tok/s acc 299/385 windows 213: 1.40 accepted, 1.81 offered per window; sfx none | p=2215 gen=512 168.3 tok/s acc 340/341 windows 172: 1.98 accepted, 1.98 offered per window; sfx none
+WIN_ACC main_fixed  rep0 | p=40 gen=512 135.7 tok/s acc 298/407 windows 214: 1.39 accepted, 1.90 offered per window; sfx 16 win 48/60 | p=40 gen=512 130.5 tok/s acc 283/412 windows 229: 1.24 accepted, 1.80 offered per window; sfx 10 win 32/40 | p=2215 gen=512 208.6 tok/s acc 394/422 windows 118: 3.34 accepted, 3.58 offered per window; sfx 94 win 348/376
+WIN_ACC main_fixed  rep1 | p=40 gen=512 135.5 tok/s acc 298/407 windows 214: 1.39 accepted, 1.90 offered per window; sfx 16 win 48/60 | p=40 gen=512 130.2 tok/s acc 283/412 windows 229: 1.24 accepted, 1.80 offered per window; sfx 10 win 32/40 | p=2215 gen=512 208.6 tok/s acc 394/422 windows 118: 3.34 accepted, 3.58 offered per window; sfx 94 win 348/376
+WIN_ACC main_new    rep0 | p=40 gen=512 139.8 tok/s acc 300/380 windows 212: 1.42 accepted, 1.79 offered per window; sfx 15 win 28/30 | p=40 gen=512 141.6 tok/s acc 300/384 windows 212: 1.42 accepted, 1.81 offered per window; sfx 18 win 36/44 | p=2215 gen=512 209.8 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+WIN_ACC main_new    rep1 | p=40 gen=512 139.6 tok/s acc 300/380 windows 212: 1.42 accepted, 1.79 offered per window; sfx 15 win 28/30 | p=40 gen=512 141.5 tok/s acc 300/384 windows 212: 1.42 accepted, 1.81 offered per window; sfx 18 win 36/44 | p=2215 gen=512 209.8 tok/s acc 392/402 windows 120: 3.27 accepted, 3.35 offered per window; sfx 82 win 318/328
+WIN_ACC main_nosuf  rep0 | p=40 gen=512 138.5 tok/s acc 298/380 windows 214: 1.39 accepted, 1.78 offered per window; sfx none | p=40 gen=512 141.2 tok/s acc 299/385 windows 213: 1.40 accepted, 1.81 offered per window; sfx none | p=2215 gen=512 167.2 tok/s acc 339/344 windows 173: 1.96 accepted, 1.99 offered per window; sfx none
+WIN_ACC main_nosuf  rep1 | p=40 gen=512 138.6 tok/s acc 298/380 windows 214: 1.39 accepted, 1.78 offered per window; sfx none | p=40 gen=512 141.3 tok/s acc 299/385 windows 213: 1.40 accepted, 1.81 offered per window; sfx none | p=2215 gen=512 167.2 tok/s acc 339/344 windows 173: 1.96 accepted, 1.99 offered per window; sfx none
+WIN_READ d29d_new   vs main_new: edit -17.9% (spread 0.1%) short -0.2% (spread 0.1%); edit accepted/window 2.10, offered/window 2.13
+WIN_READ main_fixed vs main_new: edit -0.6% (spread 0.0%) short -7.9% (spread 0.2%); edit accepted/window 3.34, offered/window 3.58
+WIN_READ d29d_fixed vs main_new: edit +0.1% (spread 0.0%) short +1.1% (spread 0.1%); edit accepted/window 3.27, offered/window 3.35
+WIN_READ main_nosuf vs main_new: edit -20.3% (spread 0.0%) short -0.2% (spread 0.1%); edit accepted/window 1.96, offered/window 1.99
+WIN_READ d29d_nosuf vs main_new: edit -19.7% (spread 0.2%) short -0.2% (spread 0.1%); edit accepted/window 1.98, offered/window 1.98
+WIN_READ edit accepted per window: main_new 3.27, d29d_new 2.10, main_fixed 3.34, d29d_fixed 3.27, main_nosuf 1.96, d29d_nosuf 1.98
+WIN_READ HYPOTHESIS 1 (cost-model feedback): with the frozen cost table the dev build jumps to 3.27 accepted per window (main_fixed 3.34) while d29d_new stays at 2.10: the MEASURED round times of the dev default-path kernels shift the window policy
+WIN_READ suffix: dev vs main edit with the suffix windows -17.9% (spread 0.1%), WITHOUT them +0.7% (spread 0.2%) -> the dev loss goes away without the prompt-lookup windows: the lookup side is the difference
+WIN_ENV_PROOF ok: main_new+main_nosuf [2 names] 4 pids (want >= 4) ok; d29d_new+d29d_nosuf [2 names] 4 pids (want >= 4) ok; main_fixed [4 names] 2 pids (want >= 2) ok; d29d_fixed [4 names] 2 pids (want >= 2) ok

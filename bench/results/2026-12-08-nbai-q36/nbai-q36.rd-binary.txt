@@ -1,0 +1,20 @@
+RD_HEADER stage=nbai-q36 target=build-ip31m-102
+binary=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata
+binary_sha256=97363752e2592e14dbd6f0352846c17b58425bf27fb4883b84c183142790f9d9
+binary_size=54952520
+binary_mtime=2026-12-08 00:15:37
+worktree_head=3dddf712c8b [Docs] MOD_PLAN, LEADS, README, AGENTS, plan.html, plan_page.py as on dev-v0227 421755305 (consolidated layout); the manifest table moves to '### MAIN DELIVERY MANIFEST 0.2.27' (section 3), candidate and 'main not yet delivered' stated
+ink_bin=none
+runtime=/opt/rocm/core-10.2  hipblaslt_lib=libhipblaslt.so.1  hipblaslt_key_expected=100500
+tuning_table=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/tuning/gfx1100-hipblaslt-100500.txt rows=73 sha256=375c98ec2fc46243cf16826af4b4de6fe4d0a2c4819f58c971bf07e2054934d0
+started=2026-12-08 00:47:55
+original_command=sh /home/dan/clone-of-d/pancake-box/leads-test/ai2/ai_card.sh nbai-q36
+patched_command=sh /home/dan/clone-of-d/pancake-box/leads-test/ai2/ai_card.sh nbai-q36
+report=/home/dan/clone-of-d/pancake-box/leads-test/results/nb/nbai-q36.rd-report.txt
+command sha256: orig a0dd03370eec9098bad9ef1eb640dc1941d69471f83cf384bfb409903b4cee65 patched a0dd03370eec9098bad9ef1eb640dc1941d69471f83cf384bfb409903b4cee65
+run_rc=0
+originals unchanged (0 files, sha256 before = after)
+RT_PROOF ok libs=6 (libamdhip64.so.7.17.26434-0000000, libhipblaslt.so.1.5)
+  hipBLASLt table lines: 73 rows, runtime version 100500 x4 OK
+  'using hipBLASEx' lines: 0
+RD_PROOF ok n=4 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata

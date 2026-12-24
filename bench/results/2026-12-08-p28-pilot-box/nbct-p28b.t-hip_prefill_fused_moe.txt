@@ -1,0 +1,7 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-p28m-102
+    Start 355: hip_prefill_fused_moe
+1/1 Test #355: hip_prefill_fused_moe ............   Passed    2.22 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   2.23 sec

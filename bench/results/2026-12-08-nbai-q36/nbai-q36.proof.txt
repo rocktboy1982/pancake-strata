@@ -1,0 +1,5 @@
+MM_PROOF base base-r0-a0.engine.log: ok
+MM_PROOF base base-r1-a0.engine.log: ok
+MM_PROOF allin allin-r0-a0.engine.log: ok
+MM_PROOF allin allin-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0

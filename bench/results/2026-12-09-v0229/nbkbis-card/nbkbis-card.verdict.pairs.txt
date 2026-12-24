@@ -1,0 +1,13 @@
+== KB per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   d29d_new       n=2 mean    143.45 spread  3.04%  values 145.6, 141.3
+  short   kbis_qsa       n=2 mean    141.40 spread  0.14%  values 141.3, 141.5
+  short   main_new       n=2 mean    141.65 spread  0.21%  values 141.8, 141.5
+  edit    d29d_new       n=2 mean    191.20 spread 21.81%  values 210.0, 172.4
+  edit    kbis_qsa       n=2 mean    172.50 spread  0.12%  values 172.4, 172.6
+  edit    main_new       n=2 mean    209.90 spread  0.00%  values 209.9, 209.9
+KB_PAIR d29d_new_vs_main_new short=+1.27% edit=-8.91%   (null short 3.04% edit 21.81%)
+KB_VERDICT d29d_new_vs_main_new REGRESS (worst -8.91%; bars met on none)
+KB_WINNER d29d_new_vs_main_new short:tie edit:tie
+KB_PAIR kbis_qsa_vs_main_new short=-0.18% edit=-17.82%   (null short 0.21% edit 0.12%)
+KB_VERDICT kbis_qsa_vs_main_new REGRESS (worst -17.82%; bars met on none)
+KB_WINNER kbis_qsa_vs_main_new short:tie edit:main_new

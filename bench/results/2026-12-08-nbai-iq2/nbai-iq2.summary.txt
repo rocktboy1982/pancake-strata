@@ -1,0 +1,32 @@
+== per arm and case (kept starts; long* = prompt tok/s, short = decode tok/s)
+  short    base    n=2 mean     90.30 spread  7.83%  values 93.7, 86.9
+  short    exact   n=2 mean     89.55 spread 11.45%  values 94.4, 84.7
+  long64k  base    n=2 mean   2077.35 spread 22.83%  values 2290.2, 1864.5
+  long64k  exact   n=2 mean   1864.35 spread  0.44%  values 1868.4, 1860.3
+== exact vs base
+  short      -0.83%   (ref spread 7.83% = the null)
+  long64k   -10.25%   (ref spread 22.83% = the null)
+MMQ_SCREEN_VERDICT SCREEN DROP (best case -0.83%, worst -10.25%); owner +2% prefill bar: NOT MET (best long prefill -10.25%)
+== census (dispatch reports; counters / counts whose key or name contains 'mmq': served-path n summed)
+  allin-tail-r0-a0.dispatch.json: no mmq counter
+  allin-tail-r1-a0.dispatch.json: no mmq counter
+  base-r0-a0.dispatch.json: no mmq counter
+  base-r1-a0.dispatch.json: no mmq counter
+  exact-r0-a0.dispatch.json: no mmq counter
+  exact-r1-a0.dispatch.json: no mmq counter
+== per arm and case (kept starts; long* = prompt tok/s, short = decode tok/s)
+  short    base    n=2 mean     90.30 spread  7.83%  values 93.7, 86.9
+  short    allin-tail n=2 mean     91.40 spread 43.09%  values 107.6, 75.2
+  long64k  base    n=2 mean   2077.35 spread 22.83%  values 2290.2, 1864.5
+  long64k  allin-tail n=2 mean   1784.30 spread  2.82%  values 1759.5, 1809.1
+== allin-tail vs base
+  short      +1.22%   (ref spread 7.83% = the null)
+  long64k   -14.11%   (ref spread 22.83% = the null)
+MMQ_SCREEN_VERDICT SCREEN DROP (best case +1.22%, worst -14.11%); owner +2% prefill bar: NOT MET (best long prefill -14.11%)
+== census (dispatch reports; counters / counts whose key or name contains 'mmq': served-path n summed)
+  allin-tail-r0-a0.dispatch.json: no mmq counter
+  allin-tail-r1-a0.dispatch.json: no mmq counter
+  base-r0-a0.dispatch.json: no mmq counter
+  base-r1-a0.dispatch.json: no mmq counter
+  exact-r0-a0.dispatch.json: no mmq counter
+  exact-r1-a0.dispatch.json: no mmq counter

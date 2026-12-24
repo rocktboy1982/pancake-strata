@@ -1,0 +1,34 @@
+[pf_cmp 04:59:25] pair: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T04:59:25 prev_run_s=NA gap_s=NA rd_sect=7345520792 wr_sect=182857088 io_ticks_ms=4795600 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=32670188 mlocked_kb=112 memavail_kb=60634752 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-08T05:01:25 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:01:32] pair: long16k: prefill 3068.7 tok/s (16347 read, 0 reused), decode 115.0 tok/s, 6 s
+[pf_cmp 05:02:14] kbenv: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:02:14 prev_run_s=164 gap_s=169 rd_sect=7345520984 wr_sect=182858032 io_ticks_ms=4795607 d_rd_sect=192 d_wr_sect=944 d_io_ticks_ms=7 cached_kb=32670900 mlocked_kb=112 memavail_kb=60661316 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T05:04:16 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:04:22] kbenv: long16k: prefill 3068.7 tok/s (16347 read, 0 reused), decode 123.4 tok/s, 6 s
+[pf_cmp 05:05:04] exact: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:05:04 prev_run_s=165 gap_s=170 rd_sect=7345521168 wr_sect=182858776 io_ticks_ms=4795610 d_rd_sect=184 d_wr_sect=744 d_io_ticks_ms=3 cached_kb=32671028 mlocked_kb=112 memavail_kb=60672980 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T05:07:05 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:07:12] exact: long16k: prefill 3070.4 tok/s (16347 read, 0 reused), decode 113.8 tok/s, 6 s
+[pf_cmp 05:07:58] exact2: starting the engine (attempt 1)
+STARTDIAG 2026-12-08T05:07:58 prev_run_s=168 gap_s=173 rd_sect=7345521344 wr_sect=182859520 io_ticks_ms=4795616 d_rd_sect=176 d_wr_sect=744 d_io_ticks_ms=6 cached_kb=32671088 mlocked_kb=112 memavail_kb=60668920 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-08T05:09:59 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 05:10:05] exact2: long16k: prefill 3068.5 tok/s (16347 read, 0 reused), decode 113.6 tok/s, 6 s
+== NQ1207 Qwen4-35B-A3B UD-IQ4_XS (q4_lite engine, build-ip31q4-102) Exact + split arms: exact reply-text parity vs exact (greedy, 25 requests, one engine start per arm), null arm exact2
+pair vs exact: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char386, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+exact2 vs exact: 17 of 25 requests identical; differing: long16k@char207, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char408
+kbenv vs exact: 18 of 25 requests identical; differing: long16k@char207, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char162
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with exact; INFORMATION: the speed verdict is the confirm stage)
+exact: 25 replies ok, decode tokens 3004, weighted prompt rate 468 tok/s (1.000x of exact), long reads long16k 3070 tok/s
+pair: 25 replies ok, decode tokens 2989, weighted prompt rate 467 tok/s (0.997x of exact), long reads long16k 3069 tok/s
+exact2: 25 replies ok, decode tokens 2978, weighted prompt rate 464 tok/s (0.992x of exact), long reads long16k 3068 tok/s
+kbenv: 25 replies ok, decode tokens 2978, weighted prompt rate 465 tok/s (0.993x of exact), long reads long16k 3069 tok/s
+NQ_VERDICT pair WITHIN-NULL: differs in 6 of 25 requests, the null (exact2) in 8 of 25
+NQ_VERDICT kbenv WITHIN-NULL: differs in 7 of 25 requests, the null (exact2) in 8 of 25

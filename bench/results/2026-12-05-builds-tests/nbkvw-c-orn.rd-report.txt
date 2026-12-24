@@ -1,0 +1,810 @@
+rd_patch report: tag=pos27-102 exe=/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata
+original command: sh /home/dan/clone-of-d/pancake-box/leads-test/q36kv/kv_speed.sh kvw-c-orn orn 1473-q36kv-conf-orn 200 5400
+patched command : sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/kv_speed.sh kvw-c-orn orn 1473-q36kv-conf-orn 200 5400
+command sha256: orig df651a32e0160cf4e77fc1d5496de236bedc15a70288039907a3e2de580e5ca6 patched 5d5ee615e2cecd931b04ae6cc43a05545873e989c5931110f51f6ac1d80fd2fc
+copied dirs: 5  untouched dirs (no token inside): 8
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/q20build -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/q20r2 -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/q36kv -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv
+  COPY /home/dan/clone-of-d/pancake-box/leads-test/tfa -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/state-q20 (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/state-tfa (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/tfa-at (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/tfa-at/cache-notab (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/tfa-at/none (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/tmp-gguf-venv/bin (no token to change)
+  KEEP /home/dan/clone-of-d/pancake-box/leads-test/tune102p (no token to change)
+files (sha256 original -> sha256 patched copy):
+  same gate_summary.py b3d786c1c75c -> b3d786c1c75c  /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/gate_summary.py
+  CHANGED iq3s-gate-spec.json f4a6e474e879 -> 1fc70a8c5250  /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/iq3s-gate-spec.json
+  CHANGED qg_iq3s.sh f3ff98c35503 -> 2d74a6acc1bb  /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/qg_iq3s.sh
+  CHANGED repo-history.json a084befc8ac5 -> dae6e7429180  /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/repo-history.json
+  CHANGED stage-lines-iq3s-gates.txt 708255e157a5 -> 57afba6709b4  /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/stage-lines-iq3s-gates.txt
+  CHANGED tg_iq3s.sh d3d379125204 -> f76c2a03f8a5  /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/tg_iq3s.sh
+  CHANGED 1302-q20-kernels.json 303774cb91db -> 431e0c76f5b5  /home/dan/clone-of-d/pancake-box/leads-test/q20build/1302-q20-kernels.json
+  CHANGED 1303-q20r2-ecap.json 1344de35beef -> 7060a9c7d279  /home/dan/clone-of-d/pancake-box/leads-test/q20build/1303-q20r2-ecap.json
+  same compat2.out bd3fb0a1a157 -> bd3fb0a1a157  /home/dan/clone-of-d/pancake-box/leads-test/q20build/compat2.out
+  SYMLINK q20-r2.bundle 5d118c1694c2 -> 5d118c1694c2  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20-r2.bundle
+  CHANGED q20_gguf_venv.sh 7c4e860473e7 -> 8fb42c30788d  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20_gguf_venv.sh
+  same q20r2_compat2.py aa0011b15a22 -> aa0011b15a22  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2_compat2.py
+  same q20r2_conv_trace.py 49bba26b5a40 -> 49bba26b5a40  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2_conv_trace.py
+  same q20r2_trace_cfg.py 898a2e5b21eb -> 898a2e5b21eb  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2_trace_cfg.py
+  CHANGED q20r2make.sh b94b15ce99f0 -> 29d251a7ee84  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2make.sh
+  CHANGED q20r2trace.sh 1b0b853b135d -> 802fff04d87f  /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2trace.sh
+  CHANGED queue_q20build.py 95465aade4e0 -> 18c00278a7bb  /home/dan/clone-of-d/pancake-box/leads-test/q20build/queue_q20build.py
+  CHANGED stage_lines_q20build.txt d6ec93404605 -> 8c14c22a5834  /home/dan/clone-of-d/pancake-box/leads-test/q20build/stage_lines_q20build.txt
+  CHANGED cfg.json 128bbd4c82b5 -> 67b15e4a1665  /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/cfg.json
+  CHANGED q20.engine.log 5b9456c5bc03 -> 81c31208a4eb  /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.engine.log
+  CHANGED q20.requests.json b31f4b1af1f9 -> 947496298259  /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.requests.json
+  SYMLINK q20.stwt fcbf9cc39dab -> fcbf9cc39dab  /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.stwt
+  SYMLINK q20.trace 638ab5d73fec -> 638ab5d73fec  /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.trace
+  CHANGED 1303-q20r2-ecap.json 18890d831321 -> 7d11f9b1c3cf  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/1303-q20r2-ecap.json
+  same compat.out 280372b6c285 -> 280372b6c285  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/compat.out
+  same q20r2_compat.py 75e777635ce6 -> 75e777635ce6  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/q20r2_compat.py
+  CHANGED q20r2_compat_insert.sh a5e70f3faf97 -> 95cd7a964730  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/q20r2_compat_insert.sh
+  CHANGED q20r2_trace.sh 20be90c8b5d2 -> 0e0cf41a365a  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/q20r2_trace.sh
+  same queue_q20r2.py 6a6aad2b6f64 -> 6a6aad2b6f64  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/queue_q20r2.py
+  CHANGED stage_lines_q20r2.txt 6efeadfda63a -> a8ce9d70bc44  /home/dan/clone-of-d/pancake-box/leads-test/q20r2/stage_lines_q20r2.txt
+  CHANGED kv_gate.sh d9f568566189 -> 4219ba1fc29d  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/kv_gate.sh
+  CHANGED kv_speed.sh 17694bd2133c -> 61ec578c0000  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/kv_speed.sh
+  CHANGED q36kv_common.sh 77517537a4f2 -> a25583eacbaa  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/q36kv_common.sh
+  same q36kv_gate.py 00b109c415ce -> 00b109c415ce  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/q36kv_gate.py
+  same q36kv_queue.py ac1b8c7302f0 -> ac1b8c7302f0  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/q36kv_queue.py
+  CHANGED 1470-q36kv-screen-q4.json 616380c20e8c -> 7d4dc2b9c0f2  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1470-q36kv-screen-q4.json
+  CHANGED 1471-q36kv-conf-q4.json 8bc33bbe4444 -> c4040005d8a5  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1471-q36kv-conf-q4.json
+  CHANGED 1472-q36kv-conf-q6.json 91abbf1fdfe4 -> b6d5c3324a8a  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1472-q36kv-conf-q6.json
+  CHANGED 1473-q36kv-conf-orn.json 9bde8878bbe8 -> 10c1dd901384  /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1473-q36kv-conf-orn.json
+  CHANGED qwen36-ud-q4_k_xl-q36-box.json cd75138a6fe9 -> 31651a7cd38e  /home/dan/clone-of-d/pancake-box/leads-test/tfa/qwen36-ud-q4_k_xl-q36-box.json
+  CHANGED 1450-tfa-a1-q20-arena-exact.json afdce27664c9 -> 7076992ada3a  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1450-tfa-a1-q20-arena-exact.json
+  CHANGED 1451-tfa-b1-iq2xs-ecap-vs-wbudget.json 74fcec27af35 -> e01e3ce9633d  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1451-tfa-b1-iq2xs-ecap-vs-wbudget.json
+  CHANGED 1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json a83e08f84d93 -> 863b46420af5  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json
+  same 1453-tfa-d1-q20-hipblaslt-selection.json b05c2c4a4951 -> b05c2c4a4951  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1453-tfa-d1-q20-hipblaslt-selection.json
+  CHANGED 1454-tfa-l1-chunk-gdn-iq2xs.json 08ca794e6141 -> 63318f4853d4  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1454-tfa-l1-chunk-gdn-iq2xs.json
+  CHANGED 1455-tfa-l2-chunk-gdn-q20.json 8d5c904f6cd7 -> d58ca0cded67  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1455-tfa-l2-chunk-gdn-q20.json
+  CHANGED 1456-tfa-c1-iq2xs-resident-costguard.json 5f5836a968df -> 5e5483e8859d  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1456-tfa-c1-iq2xs-resident-costguard.json
+  CHANGED 1460-tfa-q36-base-q4kxl.json 8f7aabaa3998 -> 26884a7a8ea6  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1460-tfa-q36-base-q4kxl.json
+  CHANGED 1461-tfa-q36-base-q6kxl.json f0c6f134eef0 -> 96bdfc95de6f  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1461-tfa-q36-base-q6kxl.json
+  CHANGED 1462-tfa-ornith-base-q4km.json 36807a2b4932 -> d56aa2d7d2b7  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1462-tfa-ornith-base-q4km.json
+  CHANGED 1463-tfa-f1-q36-kv-width.json 138e24bba42e -> cf526667a7b1  /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1463-tfa-f1-q36-kv-width.json
+  CHANGED tfa_common.sh e62fd336d898 -> 5ccf0b4ab926  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_common.sh
+  CHANGED tfa_d1_prep.sh c792a9a29175 -> 213fed2ad6d5  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_d1_prep.sh
+  same tfa_dl.sh 0b46bae59578 -> 0b46bae59578  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_dl.sh
+  same tfa_dl_start.sh 11581f93c27a -> 11581f93c27a  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_dl_start.sh
+  same tfa_dl_wait.sh 9b529200e74a -> 9b529200e74a  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_dl_wait.sh
+  CHANGED tfa_gate.sh 9d6b4dcf755c -> a1c5271ee815  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_gate.sh
+  same tfa_gatespec.py a30e50d14a47 -> a30e50d14a47  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_gatespec.py
+  CHANGED tfa_h1.sh 8b7635f52aee -> e15592090c83  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_h1.sh
+  CHANGED tfa_pre.sh 2a575a59b0e8 -> 2e636dde2ed9  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_pre.sh
+  CHANGED tfa_q36prep.sh bccfd4239a5d -> 7bfc70017316  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_q36prep.sh
+  CHANGED tfa_queue.py 9b482f765c95 -> 3080931aa6d2  /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_queue.py
+  CHANGED cfg.json 3d7fa9736129 -> dc5fc8685954  /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/cfg.json
+  CHANGED iq3.engine.log 10d683888958 -> e3b9841472e3  /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.engine.log
+  CHANGED iq3.requests.json be92aa4b8221 -> 5c16c1a47484  /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.requests.json
+  SYMLINK iq3.stwt 20700b1a5686 -> 20700b1a5686  /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.stwt
+  SYMLINK iq3.trace 4990656108c6 -> 4990656108c6  /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.trace
+files changed: 47
+RD_RESIDUE_10_0 n=3 (lines of the copies that still name core-10.0, comments / JSON notes excluded)
+  residue /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2make.sh:46: grep -q "CMAKE_HIP_ARCHITECTURES=gfx1100" "$D/build4.sh" && grep -q "core-10.0" "$D/build4.sh" || fail 2 "$D/build4.sh is not the gfx1100 / 
+  residue /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2make.sh:104: echo "$LDD" | grep -q "core-10\.0" || echo "WARNING: no library resolved to core-10.0 in ldd (static link or other path?): read $R/q20r2make
+  residue /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2trace.sh:22: . $D/env-pos27-102.sh    # ROCm 10.0 env (core-10.0), ABTEST_PYTHON, TMPDIR; cd is changed below
+diff (unified, original -> patched):
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/kv_gate.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/kv_gate.sh
+@@ -16 +16 @@
+-  say "DRY: . env-p24.sh; export Q36KV_EXE; python q36kv_gate.py --mode $MODE --gguf $G --out $OUT --expert-vram $EV ..."
++  say "DRY: . env-pos27-102.sh; export Q36KV_EXE; python q36kv_gate.py --mode $MODE --gguf $G --out $OUT --expert-vram $EV ..."
+@@ -19,2 +19,2 @@
+-. "$D/env-p24.sh" || fail "$ST" 2 "env-p24.sh"
+-cd "$D/p24wt" || fail "$ST" 2 "no p24wt"
++. "$D/env-pos27-102.sh" || fail "$ST" 2 "env-pos27-102.sh"
++cd "$D/pos27wt" || fail "$ST" 2 "no pos27wt"
+@@ -29 +29 @@
+-timeout -k 100 10800 $ABTEST_PYTHON "$K/q36kv_gate.py" $A --gguf "$G" --corpus "$D/p24wt/bench/corpus/src" --tools-dir "$D/p24wt/terminal/tools" \
++timeout -k 100 10800 $ABTEST_PYTHON "$K/q36kv_gate.py" $A --gguf "$G" --corpus "$D/pos27wt/bench/corpus/src" --tools-dir "$D/pos27wt/terminal/tools" \
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/kv_speed.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/kv_speed.sh
+@@ -4 +4 @@
+-# WRITTEN ONLY, NOT RUN.  Reads: spec $K/specs/SPECNAME.json (copied into p24wt/bench/specs), env-p24.sh.
++# WRITTEN ONLY, NOT RUN.  Reads: spec $K/specs/SPECNAME.json (copied into pos27wt/bench/specs), env-pos27-102.sh.
+@@ -9 +9 @@
+-[ "${Q36KV_DRY:-0}" = 1 ] || cp "$K/specs/$SP.json" "$D/p24wt/bench/specs/" || fail "$ST" 2 "cannot copy the spec into p24wt"
++[ "${Q36KV_DRY:-0}" = 1 ] || cp "$K/specs/$SP.json" "$D/pos27wt/bench/specs/" || fail "$ST" 2 "cannot copy the spec into pos27wt"
+@@ -11 +11 @@
+-  say "DRY: . env-p24.sh; ABTEST_SOFT_STOP_S=$SOFT; run the A/B harness on bench/specs/$SP.json --tier confirm --reps 3 --no-early-stop --regime-all --regime-prefill-min $PMIN --out $R/$ST.jsonl"
++  say "DRY: . env-pos27-102.sh; ABTEST_SOFT_STOP_S=$SOFT; run the A/B harness on bench/specs/$SP.json --tier confirm --reps 3 --no-early-stop --regime-all --regime-prefill-min $PMIN --out $R/$ST.jsonl"
+@@ -14,2 +14,2 @@
+-. "$D/env-p24.sh" || fail "$ST" 2 "env-p24.sh"
+-cd "$D/p24wt" || fail "$ST" 2 "no p24wt"
++. "$D/env-pos27-102.sh" || fail "$ST" 2 "env-pos27-102.sh"
++cd "$D/pos27wt" || fail "$ST" 2 "no pos27wt"
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/q36kv_common.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/q36kv_common.sh
+@@ -3 +3 @@
+-. "${TFA_COMMON:-/home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_common.sh}"
++. "${TFA_COMMON:-/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_common.sh}"
+@@ -5 +5 @@
+-K=$D/q36kv
++K=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv
+@@ -22 +22 @@
+-exe_p24() { echo "${Q36KV_EXE:-$D/build-p24/strata}"; }
++exe_p24() { echo "${Q36KV_EXE:-$D/build-pos27-102/strata}"; }
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1470-q36kv-screen-q4.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/specs/1470-q36kv-screen-q4.json
+@@ -33 +33 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -48 +48 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -64 +64 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1471-q36kv-conf-q4.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/specs/1471-q36kv-conf-q4.json
+@@ -34 +34 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -49 +49 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -65 +65 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1472-q36kv-conf-q6.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/specs/1472-q36kv-conf-q6.json
+@@ -34 +34 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -49 +49 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -65 +65 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/q36kv/specs/1473-q36kv-conf-orn.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q36kv/specs/1473-q36kv-conf-orn.json
+@@ -34 +34 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -49 +49 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -65 +65 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/qwen36-ud-q4_k_xl-q36-box.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/qwen36-ud-q4_k_xl-q36-box.json
+@@ -18 +18 @@
+-  "/opt/rocm/core-10.0/lib"
++  "/opt/rocm/core-10.2/lib"
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_common.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_common.sh
+@@ -7 +7 @@
+-T=$D/tfa
++T=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_d1_prep.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_d1_prep.sh
+@@ -6 +6 @@
+-sh "$T/tfa_pre.sh" $ST nvme25 q20real rc0:hlatmake-strata.rc "bin:$D/build-hb-at-102/strata" "file:$D/tune102p/gfx1100-hipblaslt-100500.txt" "file:$D/d24wt/bench/specs/1175-hl-t5-startup-autotune.json" || exit $?
++sh "$T/tfa_pre.sh" $ST nvme25 q20real rc0:hlatmake-strata.rc "bin:$D/build-hb-at-102/strata" "file:$D/tune102p/gfx1100-hipblaslt-100500.txt" "file:$D/pos27wt/bench/specs/1175-hl-t5-startup-autotune.json" || exit $?
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_gate.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_gate.sh
+@@ -14,2 +14,2 @@
+-sh "$T/tfa_pre.sh" $ST nvme25 "bin:$D/build-q20/strata" "file:$SPEC" rc0:q20r2make.rc || exit $?
+-. "$D/env-p24.sh" || fail $ST 2 "env-p24.sh"
++sh "$T/tfa_pre.sh" $ST nvme25 "bin:$D/build-pos27-102/strata" "file:$SPEC" rc0:nbmake-pos27-102.rc || exit $?
++. "$D/env-pos27-102.sh" || fail $ST 2 "env-pos27-102.sh"
+@@ -34 +34 @@
+-  tg|tgh) if [ "$KIND" = tgh ]; then TASKS=$D/gates-iq3s/repo-history.json; XTRA="--limit 100 --tasks-only"; REPS=3; else TASKS=bench/tasks/default.json; XTRA=""; REPS=5; fi
++  tg|tgh) if [ "$KIND" = tgh ]; then TASKS=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/repo-history.json; XTRA="--limit 100 --tasks-only"; REPS=3; else TASKS=bench/tasks/default.json; XTRA=""; REPS=5; fi
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_h1.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_h1.sh
+@@ -3,2 +3,2 @@
+-# Preset = arm 'ref' of spec 1452 (build-q20 binary, arena recipe); conv_trace runs from the q20-r2 worktree $D/q20wt through the audited wrapper; the engine runs inside a 58G memory scope (the IQ3_S arena is 46.9 GiB; the same cap as iq3a24*).
+-# Output $D/tfa/trace-iq3/iq3.stwt (+ iq3.trace, iq3.requests.json, iq3.engine.log, cfg.json). Estimate ~12 min (label ESTIMATE: q20r2trace est ~10 min, never run). Last line: tfa-h1 DONE rc=N
++# Preset = arm 'ref' of spec 1452 (build-pos27-102 binary, arena recipe); conv_trace runs from the q20-r2 worktree $D/pos27wt through the audited wrapper; the engine runs inside a 58G memory scope (the IQ3_S arena is 46.9 GiB; the same cap as iq3a24*).
++# Output /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/trace-iq3/iq3.stwt (+ iq3.trace, iq3.requests.json, iq3.engine.log, cfg.json). Estimate ~12 min (label ESTIMATE: q20r2trace est ~10 min, never run). Last line: tfa-h1 DONE rc=N
+@@ -7,2 +7,2 @@
+-OUT=$T/trace-iq3; WT=$D/q20wt; Q=$D/q20build
+-sh "$T/tfa_pre.sh" $ST nvme25 rc0:q20r2make.rc rc0:q20r2trace.rc "bin:$D/build-q20/strata" "file:$T/specs/1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json" "file:$Q/q20r2_trace_cfg.py" "file:$Q/q20r2_conv_trace.py" "file:$WT/tools/pancake/conv_trace.py" "file:$DATA/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf" || exit $?
++OUT=$T/trace-iq3; WT=$D/pos27wt; Q=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build
++sh "$T/tfa_pre.sh" $ST nvme25 rc0:nbmake-pos27-102.rc rc0:q20r2trace.rc "bin:$D/build-pos27-102/strata" "file:$T/specs/1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json" "file:$Q/q20r2_trace_cfg.py" "file:$Q/q20r2_conv_trace.py" "file:$WT/tools/pancake/conv_trace.py" "file:$DATA/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf" || exit $?
+@@ -11 +11 @@
+-. "$D/env-p24.sh" || fail $ST 2 "env-p24.sh"      # ROCm 10.0 env, ABTEST_PYTHON; the cd is changed below
++. "$D/env-pos27-102.sh" || fail $ST 2 "env-pos27-102.sh"      # ROCm 10.0 env, ABTEST_PYTHON; the cd is changed below
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_pre.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_pre.sh
+@@ -3 +3 @@
+-# CHECK words: nvme25 (nvme free >= 25 GiB) | q20real (Q2_0 shard 1 is a real file and state-q20/ret.ok exists) | exe:p24|q20|at (the engine binary of build-p24 / build-q20 / build-hb-at-102: an alias because stage lines must not carry the gate word) | bin:PATH | rc0:FILE (a results/ rc file holds 0)
++# CHECK words: nvme25 (nvme free >= 25 GiB) | q20real (Q2_0 shard 1 is a real file and state-q20/ret.ok exists) | exe:p24|q20|at (the engine binary of build-pos27-102 / build-pos27-102 / build-hb-at-102: an alias because stage lines must not carry the gate word) | bin:PATH | rc0:FILE (a results/ rc file holds 0)
+@@ -12 +12 @@
+-    exe:*) case "${c#exe:}" in p24) need_bin "$ST" "$D/build-p24/strata";; q20) need_bin "$ST" "$D/build-q20/strata";; at) need_bin "$ST" "$D/build-hb-at-102/strata";; *) fail "$ST" 2 "unknown exe alias $c";; esac;;
++    exe:*) case "${c#exe:}" in p24) need_bin "$ST" "$D/build-pos27-102/strata";; q20) need_bin "$ST" "$D/build-pos27-102/strata";; at) need_bin "$ST" "$D/build-hb-at-102/strata";; *) fail "$ST" 2 "unknown exe alias $c";; esac;;
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_q36prep.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_q36prep.sh
+@@ -2,2 +2,2 @@
+-# tfa_q36prep.sh : installs the Qwen3.6 box preset into the p24wt worktree and checks the model files.  Read/copy only.  NOT RUN.
+-# 1. the preset configs/pancake/qwen36-ud-q4_k_xl-q36-box.json -> $D/p24wt/configs/pancake/ (own file, nothing overwritten: refuses when a different file with that name exists)
++# tfa_q36prep.sh : installs the Qwen3.6 box preset into the pos27wt worktree and checks the model files.  Read/copy only.  NOT RUN.
++# 1. the preset configs/pancake/qwen36-ud-q4_k_xl-q36-box.json -> $D/pos27wt/configs/pancake/ (own file, nothing overwritten: refuses when a different file with that name exists)
+@@ -11,3 +11,3 @@
+-mkdir -p "$D/p24wt/configs/pancake" || fail $ST 2 "no p24wt worktree"
+-if [ -f "$D/p24wt/configs/pancake/$PRE" ] && ! cmp -s "$T/$PRE" "$D/p24wt/configs/pancake/$PRE"; then fail $ST 2 "a different $PRE exists in p24wt: not overwritten"; fi
+-cp "$T/$PRE" "$D/p24wt/configs/pancake/$PRE" || fail $ST 2 "copy failed"
++mkdir -p "$D/pos27wt/configs/pancake" || fail $ST 2 "no pos27wt worktree"
++if [ -f "$D/pos27wt/configs/pancake/$PRE" ] && ! cmp -s "$T/$PRE" "$D/pos27wt/configs/pancake/$PRE"; then fail $ST 2 "a different $PRE exists in pos27wt: not overwritten"; fi
++cp "$T/$PRE" "$D/pos27wt/configs/pancake/$PRE" || fail $ST 2 "copy failed"
+@@ -19,3 +19,3 @@
+-need_bin $ST "$D/build-p24/strata"
+-n=$(grep -a -c "strata-q36" "$D/build-p24/strata" 2>/dev/null)
+-say "build-p24 binary 'strata-q36' string matches=$n (the q36 path is compiled in when >= 1)"
++need_bin $ST "$D/build-pos27-102/strata"
++n=$(grep -a -c "strata-q36" "$D/build-pos27-102/strata" 2>/dev/null)
++say "build-pos27-102 binary 'strata-q36' string matches=$n (the q36 path is compiled in when >= 1)"
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/tfa_queue.py
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/tfa_queue.py
+@@ -19 +19 @@
+-Refuses (rc 2): an anchor missing, a needed file missing in $D/tfa, a stage command with a gate word (abtest, strata, ctest, ninja, cmake, clang, bench-, quality_gate, server.py, force_check, replay_turns, build.sh, smoke.py, task_gate).
++Refuses (rc 2): an anchor missing, a needed file missing in /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa, a stage command with a gate word (abtest, strata, ctest, ninja, cmake, clang, bench-, quality_gate, server.py, force_check, replay_turns, build.sh, smoke.py, task_gate).
+@@ -29,2 +29,2 @@
+-CPY = ' && cp %s/specs/%s %s/p24wt/bench/specs/'
+-SCR = ' && . ' + D + '/env-p24.sh && . ' + SCREENP + ' && screenp %s %s %s'
++CPY = ' && cp %s/specs/%s %s/pos27wt/bench/specs/'
++SCR = ' && . ' + D + '/env-pos27-102.sh && . ' + SCREENP + ' && screenp %s %s %s'
+@@ -46 +46 @@
+-LINES['tfa-d1'] = ('tfa-d1|5|sh %s/tfa_d1_prep.sh && cp %s/specs/1453-tfa-d1-q20-hipblaslt-selection.json %s/d24wt/bench/specs/ && . %s/env-hl102d.sh && . %s && screenp tfa-d1 1453-tfa-d1-q20-hipblaslt-selection 1000'
++LINES['tfa-d1'] = ('tfa-d1|5|sh %s/tfa_d1_prep.sh && cp %s/specs/1453-tfa-d1-q20-hipblaslt-selection.json %s/pos27wt/bench/specs/ && . %s/env-pos27-102.sh && . %s && screenp tfa-d1 1453-tfa-d1-q20-hipblaslt-selection 1000'
+@@ -48 +48 @@
+-b2chk = 'nvme25 rc0:q20r2make.rc exe:q20'
++b2chk = 'nvme25 rc0:nbmake-pos27-102.rc exe:q20'
+@@ -55,4 +55,4 @@
+-LINES['tfa-q36q4'] = ('tfa-q36q4|5|sh %s/tfa_q36prep.sh && cp %s/specs/1460-tfa-q36-base-q4kxl.json %s/p24wt/bench/specs/' % (T, T, D)
+-                      + ' && . ' + D + '/env-p24.sh && . ' + SCREENP + ' && screenp tfa-q36q4 1460-tfa-q36-base-q4kxl 200')
+-LINES['tfa-q36kv'] = ('tfa-q36kv|5|sh %s/tfa_q36prep.sh && cp %s/specs/1463-tfa-f1-q36-kv-width.json %s/p24wt/bench/specs/' % (T, T, D)
+-                      + ' && . ' + D + '/env-p24.sh && . ' + SCREENP + ' && screenp tfa-q36kv 1463-tfa-f1-q36-kv-width 200')
++LINES['tfa-q36q4'] = ('tfa-q36q4|5|sh %s/tfa_q36prep.sh && cp %s/specs/1460-tfa-q36-base-q4kxl.json %s/pos27wt/bench/specs/' % (T, T, D)
++                      + ' && . ' + D + '/env-pos27-102.sh && . ' + SCREENP + ' && screenp tfa-q36q4 1460-tfa-q36-base-q4kxl 200')
++LINES['tfa-q36kv'] = ('tfa-q36kv|5|sh %s/tfa_q36prep.sh && cp %s/specs/1463-tfa-f1-q36-kv-width.json %s/pos27wt/bench/specs/' % (T, T, D)
++                      + ' && . ' + D + '/env-pos27-102.sh && . ' + SCREENP + ' && screenp tfa-q36kv 1463-tfa-f1-q36-kv-width 200')
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1450-tfa-a1-q20-arena-exact.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1450-tfa-a1-q20-arena-exact.json
+@@ -67 +67 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -83 +83 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -99 +99 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -121 +121 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -144 +144 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1451-tfa-b1-iq2xs-ecap-vs-wbudget.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1451-tfa-b1-iq2xs-ecap-vs-wbudget.json
+@@ -60 +60 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -82 +82 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -104 +104 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -128 +128 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -151 +151 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -174 +174 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1452-tfa-b2-iq3s-arena-ecap-vs-wbudget.json
+@@ -60 +60 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -84 +84 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -108 +108 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -134 +134 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -159 +159 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -184 +184 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1454-tfa-l1-chunk-gdn-iq2xs.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1454-tfa-l1-chunk-gdn-iq2xs.json
+@@ -63 +63 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -85 +85 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -107 +107 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -130 +130 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -153 +153 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1455-tfa-l2-chunk-gdn-q20.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1455-tfa-l2-chunk-gdn-q20.json
+@@ -63 +63 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -85 +85 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -107 +107 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -130 +130 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -153 +153 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1456-tfa-c1-iq2xs-resident-costguard.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1456-tfa-c1-iq2xs-resident-costguard.json
+@@ -52 +52 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -74 +74 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -96 +96 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -119 +119 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1460-tfa-q36-base-q4kxl.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1460-tfa-q36-base-q4kxl.json
+@@ -38 +38 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -53 +53 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -68 +68 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1461-tfa-q36-base-q6kxl.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1461-tfa-q36-base-q6kxl.json
+@@ -38 +38 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -53 +53 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -68 +68 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1462-tfa-ornith-base-q4km.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1462-tfa-ornith-base-q4km.json
+@@ -38 +38 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -53 +53 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -68 +68 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/specs/1463-tfa-f1-q36-kv-width.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/specs/1463-tfa-f1-q36-kv-width.json
+@@ -48 +48 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -63 +63 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -78 +78 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -94 +94 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/cfg.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/trace-iq3/cfg.json
+@@ -2 +2 @@
+- "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++ "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -40 +40 @@
+-  "/opt/rocm/core-10.0/lib"
++  "/opt/rocm/core-10.2/lib"
+--- /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.engine.log
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/trace-iq3/iq3.engine.log
+@@ -14 +14 @@
+-strata generate: profile /home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin: 24576 ranked pairs, built for 24576 slots
++strata generate: profile /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/data/expert-profile.bin: 24576 ranked pairs, built for 24576 slots
+@@ -44 +44 @@
+-strata: STRATA_WINDOW_TRACE: verify windows -> /home/dan/clone-of-d/pancake-box/leads-test/tfa/trace-iq3/iq3.stwt (every 1, cap 2048 MiB)
++strata: STRATA_WINDOW_TRACE: verify windows -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/tfa/trace-iq3/iq3.stwt (every 1, cap 2048 MiB)
+--- /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/iq3s-gate-spec.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/iq3s-gate-spec.json
+@@ -12 +12 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -35 +35 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -60 +60 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -84 +84 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/qg_iq3s.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/qg_iq3s.sh
+@@ -3,2 +3,2 @@
+-# Needs on the box: the folder this file lives in at $D/gates-iq3s (iq3s-gate-spec.json, gate_summary.py, this file);
+-# $D/p24wt (positives + guard tree with tools/pancake/quality_gate.py, bench/quality/set-v2.json); $D/build-p24/strata.
++# Needs on the box: the folder this file lives in at /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s (iq3s-gate-spec.json, gate_summary.py, this file);
++# $D/pos27wt (positives + guard tree with tools/pancake/quality_gate.py, bench/quality/set-v2.json); $D/build-pos27-102/strata.
+@@ -9,2 +9,2 @@
+-. /home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh || exit 1      # cd $D/p24wt, ABTEST_PYTHON, rocm env, SPEC_EXE
+-G=$D/gates-iq3s; R=$D/results; O=$R/qgiq3s; SPEC=$G/iq3s-gate-spec.json
++. /home/dan/clone-of-d/pancake-box/leads-test/env-pos27-102.sh || exit 1      # cd $D/pos27wt, ABTEST_PYTHON, rocm env, SPEC_EXE
++G=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s; R=$D/results; O=$R/qgiq3s; SPEC=$G/iq3s-gate-spec.json
+--- /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/repo-history.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/repo-history.json
+@@ -204 +204 @@
+-   "prompt": "`choose_glyphs` in `strata_cli/monitor.py` was changed in this repository's history. The commit(s), newest first:\n- monitor: the classic Windows console switches to Cascadia Mono when installed, else a solid-block look with palette colours; several cards and CPUs in the Overview (totals, a Cards strip, sockets); whole card names in view 5\n- launch: terminal archive carries the installer files (shared with the app's Control staging), legacy-console glyph and box fallback, install from a bundle runs in control mode\n\nHere is the function before the change(s):\n\n```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    try:\n        '\u2581\u2588\u2591'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nimport os\n```\n\nBring it up to date so it behaves as the project's tests expect. Some of the expected results:\n- `choose_glyphs('auto', 'utf-8', 'xterm')` should raise ModuleNotFoundError (the code above returns 'unicode')\n- `choose_glyphs('auto', 'utf-8', 'dumb')` should raise ModuleNotFoundError (the code above returns 'ascii')\n\nAnswer with the complete `choose_glyphs` function in one python code block, no tests, no explanation needed.",
++   "prompt": "`choose_glyphs` in `strata_cli/monitor.py` was changed in this repository's history. The commit(s), newest first:\n- monitor: the classic Windows console switches to Cascadia Mono when installed, else a solid-block look with palette colours; several cards and CPUs in the Overview (totals, a Cards strip, sockets); whole card names in view 5\n- launch: terminal archive carries the installer files (shared with the app's Control staging), legacy-console glyph and box fallback, install from a bundle runs in control mode\n\nHere is the function before the change(s):\n\n```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    try:\n        '▁█░'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nimport os\n```\n\nBring it up to date so it behaves as the project's tests expect. Some of the expected results:\n- `choose_glyphs('auto', 'utf-8', 'xterm')` should raise ModuleNotFoundError (the code above returns 'unicode')\n- `choose_glyphs('auto', 'utf-8', 'dumb')` should raise ModuleNotFoundError (the code above returns 'ascii')\n\nAnswer with the complete `choose_glyphs` function in one python code block, no tests, no explanation needed.",
+@@ -211,4 +211,4 @@
+-    "content": "```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    from strata_cli import consoleinfo\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    if consoleinfo.legacy_console():\n        forced = os.environ.get('STRATA_GLYPHS', '').strip().lower()\n        if forced in ('ascii', 'legacy'):\n            return 'ascii'\n        if forced == 'solid':\n            return 'solid'\n        return 'unicode' if consoleinfo.classic_style()['mode'] == 'full' else 'solid'\n    try:\n        '\u2581\u2588\u2591'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```"
+-   },
+-   "wrong": {
+-    "content": "```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    try:\n        '\u2581\u2588\u2591'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```"
++    "content": "```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    from strata_cli import consoleinfo\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    if consoleinfo.legacy_console():\n        forced = os.environ.get('STRATA_GLYPHS', '').strip().lower()\n        if forced in ('ascii', 'legacy'):\n            return 'ascii'\n        if forced == 'solid':\n            return 'solid'\n        return 'unicode' if consoleinfo.classic_style()['mode'] == 'full' else 'solid'\n    try:\n        '▁█░'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```"
++   },
++   "wrong": {
++    "content": "```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    try:\n        '▁█░'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```"
+@@ -1252 +1252 @@
+-   "prompt": "`parse_done` in `strata_control/tune_engine.py` has a bug.\n\n```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable \u2014 the engine appends lookup-chain counters only when that option is\n    on \u2014 so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[2])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nimport re\nfrom typing import Any, Iterable, Sequence\nclass MeasurementError(RuntimeError):\n    \"\"\"The candidate could not be measured. The message is the engine's own reason.\"\"\"\n_DONE = re.compile('^DONE\\\\s+(.*)$')\ndef _int(text: str) -> int | None:\n    try:\n        return int(text)\n    except ValueError:\n        return None\n```\n\nThe docstring says what it should do.\n\nFix the bug without changing the signature. Answer with the complete `parse_done` function in one python code block, no tests, no explanation needed.",
++   "prompt": "`parse_done` in `strata_control/tune_engine.py` has a bug.\n\n```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable — the engine appends lookup-chain counters only when that option is\n    on — so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[2])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nimport re\nfrom typing import Any, Iterable, Sequence\nclass MeasurementError(RuntimeError):\n    \"\"\"The candidate could not be measured. The message is the engine's own reason.\"\"\"\n_DONE = re.compile('^DONE\\\\s+(.*)$')\ndef _int(text: str) -> int | None:\n    try:\n        return int(text)\n    except ValueError:\n        return None\n```\n\nThe docstring says what it should do.\n\nFix the bug without changing the signature. Answer with the complete `parse_done` function in one python code block, no tests, no explanation needed.",
+@@ -1259,4 +1259,4 @@
+-    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable \u2014 the engine appends lookup-chain counters only when that option is\n    on \u2014 so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[1])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```"
+-   },
+-   "wrong": {
+-    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable \u2014 the engine appends lookup-chain counters only when that option is\n    on \u2014 so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[2])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```"
++    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable — the engine appends lookup-chain counters only when that option is\n    on — so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[1])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```"
++   },
++   "wrong": {
++    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable — the engine appends lookup-chain counters only when that option is\n    on — so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[2])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```"
+@@ -1456,5 +1456,5 @@
+-   "prompt": "`to_dsml_force` in `serve/dsml.py` has a bug.\n\n```python\ndef to_dsml_force(force: str | None) -> str | None:\n    \"\"\"forced_call's opening of a call in the Qwen form -> the same opening in DSML (the model's own spelling).\"\"\"\n    if not force:\n        return force\n    head = _OPEN + ' calls>\\n'\n    marker = '<function='\n    at = force.find(marker)\n    name = force[at - len(marker):] if at >= 0 else ''\n    if name.endswith('>\\n'):\n        return head + f'{_OPEN} invoke name=\"{name[:-2]}\">\\n'\n    return head + f'{_OPEN} invoke name=\"{name}'\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nDSML = '\uff5cDSML\uff5c'\n_OPEN = '<' + DSML\n```\n\nThe docstring says what it should do.\n\nFix the bug without changing the signature. Answer with the complete `to_dsml_force` function in one python code block, no tests, no explanation needed.",
+-   "expect": {
+-    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    (['<tool_call>\\n<function=get_weather>\\n'], {}, 'ok', '<\uff5cDSML\uff5c calls>\\n<\uff5cDSML\uff5c invoke name=\"get_weather\">\\n'),\n    (['<tool_call>\\n<function='], {}, 'ok', '<\uff5cDSML\uff5c calls>\\n<\uff5cDSML\uff5c invoke name=\"'),\n    ([None], {}, 'ok', None),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = to_dsml_force(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: to_dsml_force raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: to_dsml_force returned {_got!r}, expected {_want!r}\"\n",
+-    "timeout": 10,
+-    "setup": "DSML = '\uff5cDSML\uff5c'\n_OPEN = '<' + DSML"
++   "prompt": "`to_dsml_force` in `serve/dsml.py` has a bug.\n\n```python\ndef to_dsml_force(force: str | None) -> str | None:\n    \"\"\"forced_call's opening of a call in the Qwen form -> the same opening in DSML (the model's own spelling).\"\"\"\n    if not force:\n        return force\n    head = _OPEN + ' calls>\\n'\n    marker = '<function='\n    at = force.find(marker)\n    name = force[at - len(marker):] if at >= 0 else ''\n    if name.endswith('>\\n'):\n        return head + f'{_OPEN} invoke name=\"{name[:-2]}\">\\n'\n    return head + f'{_OPEN} invoke name=\"{name}'\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nDSML = '｜DSML｜'\n_OPEN = '<' + DSML\n```\n\nThe docstring says what it should do.\n\nFix the bug without changing the signature. Answer with the complete `to_dsml_force` function in one python code block, no tests, no explanation needed.",
++   "expect": {
++    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    (['<tool_call>\\n<function=get_weather>\\n'], {}, 'ok', '<｜DSML｜ calls>\\n<｜DSML｜ invoke name=\"get_weather\">\\n'),\n    (['<tool_call>\\n<function='], {}, 'ok', '<｜DSML｜ calls>\\n<｜DSML｜ invoke name=\"'),\n    ([None], {}, 'ok', None),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = to_dsml_force(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: to_dsml_force raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: to_dsml_force returned {_got!r}, expected {_want!r}\"\n",
++    "timeout": 10,
++    "setup": "DSML = '｜DSML｜'\n_OPEN = '<' + DSML"
+@@ -1779 +1779 @@
+-   "prompt": "Implement `parse_done` from `strata_control/tune_engine.py`; the docstring says what it does.\n\n```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable \u2014 the engine appends lookup-chain counters only when that option is\n    on \u2014 so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    raise NotImplementedError()\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nimport re\nfrom typing import Any, Iterable, Sequence\nclass MeasurementError(RuntimeError):\n    \"\"\"The candidate could not be measured. The message is the engine's own reason.\"\"\"\n_DONE = re.compile('^DONE\\\\s+(.*)$')\ndef _int(text: str) -> int | None:\n    try:\n        return int(text)\n    except ValueError:\n        return None\n```\n\nSome expected results:\n- `parse_done('DONE 128 512 210.5 1830.0 stop 40 55 0 0 0 12 3 3.4 12 0')` should return {'produced': 128, 'prompt_tokens': 512, 'prompt_ms': 210.5, 'decode_ms': 1830.0, 'finish': 'stop', 'drafts_accepted': 40, 'drafts_offered': 55, 'tail': ['0', '0', '0', '12', '3', '3.4', '12', '0']}\n- `parse_done('DONE 8 16 10.0 20.0 stop 1 2')` should return {'produced': 8, 'prompt_tokens': 16, 'prompt_ms': 10.0, 'decode_ms': 20.0, 'finish': 'stop', 'drafts_accepted': 1, 'drafts_offered': 2, 'tail': []}\n- `parse_done('DONE 8 16 10.0 20.0 stop 1 2 3 4 5 6 7 8.0 9 10 11 12 13')` should return {'produced': 8, 'prompt_tokens': 16, 'prompt_ms': 10.0, 'decode_ms': 20.0, 'finish': 'stop', 'drafts_accepted': 1, 'drafts_offered': 2, 'tail': ['3', '4', '5', '6', '7', '8.0', '9', '10', '11', '12', '13']}\n\nAnswer with the complete `parse_done` function in one python code block, no tests, no explanation needed.",
++   "prompt": "Implement `parse_done` from `strata_control/tune_engine.py`; the docstring says what it does.\n\n```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable — the engine appends lookup-chain counters only when that option is\n    on — so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    raise NotImplementedError()\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nimport re\nfrom typing import Any, Iterable, Sequence\nclass MeasurementError(RuntimeError):\n    \"\"\"The candidate could not be measured. The message is the engine's own reason.\"\"\"\n_DONE = re.compile('^DONE\\\\s+(.*)$')\ndef _int(text: str) -> int | None:\n    try:\n        return int(text)\n    except ValueError:\n        return None\n```\n\nSome expected results:\n- `parse_done('DONE 128 512 210.5 1830.0 stop 40 55 0 0 0 12 3 3.4 12 0')` should return {'produced': 128, 'prompt_tokens': 512, 'prompt_ms': 210.5, 'decode_ms': 1830.0, 'finish': 'stop', 'drafts_accepted': 40, 'drafts_offered': 55, 'tail': ['0', '0', '0', '12', '3', '3.4', '12', '0']}\n- `parse_done('DONE 8 16 10.0 20.0 stop 1 2')` should return {'produced': 8, 'prompt_tokens': 16, 'prompt_ms': 10.0, 'decode_ms': 20.0, 'finish': 'stop', 'drafts_accepted': 1, 'drafts_offered': 2, 'tail': []}\n- `parse_done('DONE 8 16 10.0 20.0 stop 1 2 3 4 5 6 7 8.0 9 10 11 12 13')` should return {'produced': 8, 'prompt_tokens': 16, 'prompt_ms': 10.0, 'decode_ms': 20.0, 'finish': 'stop', 'drafts_accepted': 1, 'drafts_offered': 2, 'tail': ['3', '4', '5', '6', '7', '8.0', '9', '10', '11', '12', '13']}\n\nAnswer with the complete `parse_done` function in one python code block, no tests, no explanation needed.",
+@@ -1786,4 +1786,4 @@
+-    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable \u2014 the engine appends lookup-chain counters only when that option is\n    on \u2014 so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[1])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```"
+-   },
+-   "wrong": {
+-    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable \u2014 the engine appends lookup-chain counters only when that option is\n    on \u2014 so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    raise NotImplementedError()\n```"
++    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable — the engine appends lookup-chain counters only when that option is\n    on — so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    m = _DONE.match(line.strip())\n    if not m:\n        raise MeasurementError(f'not a DONE line: {line[:120]!r}')\n    parts = m.group(1).split()\n    if len(parts) < 5:\n        raise MeasurementError(f'a DONE line with fewer than 5 fields: {line[:120]!r}')\n    try:\n        produced = int(parts[0])\n        prompt_tokens = int(parts[1])\n        prompt_ms = float(parts[2])\n        decode_ms = float(parts[3])\n    except ValueError as e:\n        raise MeasurementError(f'a DONE line with an unreadable number: {line[:120]!r}') from e\n    return {'produced': produced, 'prompt_tokens': prompt_tokens, 'prompt_ms': prompt_ms, 'decode_ms': decode_ms, 'finish': parts[4], 'drafts_accepted': _int(parts[5]) if len(parts) > 5 else None, 'drafts_offered': _int(parts[6]) if len(parts) > 6 else None, 'tail': parts[7:]}\n```"
++   },
++   "wrong": {
++    "content": "```python\ndef parse_done(line: str) -> dict[str, Any]:\n    \"\"\"Parse a `DONE` line.\n\n    The line's tail is variable — the engine appends lookup-chain counters only when that option is\n    on — so the leading fields are read positionally and the rest is kept, never required.\n    \"\"\"\n    raise NotImplementedError()\n```"
+@@ -2033 +2033 @@
+-    "content": "```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    from strata_cli import consoleinfo\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    if consoleinfo.legacy_console():\n        forced = os.environ.get('STRATA_GLYPHS', '').strip().lower()\n        if forced in ('ascii', 'legacy'):\n            return 'ascii'\n        if forced == 'solid':\n            return 'solid'\n        return 'unicode' if consoleinfo.classic_style()['mode'] == 'full' else 'solid'\n    try:\n        '\u2581\u2588\u2591'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```"
++    "content": "```python\ndef choose_glyphs(requested: str, encoding: str | None, term: str | None) -> str:\n    \"\"\"Prefer readable Unicode when the output stream can encode its graph cells.\"\"\"\n    if requested != 'auto':\n        return requested\n    from strata_cli import consoleinfo\n    if term == 'dumb' or not encoding:\n        return 'ascii'\n    if consoleinfo.legacy_console():\n        forced = os.environ.get('STRATA_GLYPHS', '').strip().lower()\n        if forced in ('ascii', 'legacy'):\n            return 'ascii'\n        if forced == 'solid':\n            return 'solid'\n        return 'unicode' if consoleinfo.classic_style()['mode'] == 'full' else 'solid'\n    try:\n        '▁█░'.encode(encoding)\n    except (LookupError, UnicodeEncodeError):\n        return 'ascii'\n    return 'unicode'\n```"
+@@ -2521,3 +2521,3 @@
+-   "prompt": "Implement `decide_style` from `strata_cli/consoleinfo.py`; the docstring says what it does.\n\n```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"\u25cf\"|\"\u2022\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    raise NotImplementedError()\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nTIP = 'For the full look, use Windows Terminal (built into Windows 11)'\n```\n\nSome expected results:\n- `decide_style(legacy=False, cascadia_ok=False, font=None)` should return {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': None}\n- `decide_style(legacy=True, cascadia_ok=True, font='Cascadia Mono')` should return {'mode': 'full', 'bullet': '\u25cf', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Cascadia Mono'}\n- `decide_style(legacy=True, cascadia_ok=False, font='Consolas')` should return {'mode': 'solid', 'bullet': '\u25cf', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Consolas'}\n\nAnswer with the complete `decide_style` function in one python code block, no tests, no explanation needed.",
+-   "expect": {
+-    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    ([], {'legacy': False, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': None}),\n    ([], {'legacy': True, 'cascadia_ok': True, 'font': 'Cascadia Mono'}, 'ok', {'mode': 'full', 'bullet': '\u25cf', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Cascadia Mono'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Consolas'}, 'ok', {'mode': 'solid', 'bullet': '\u25cf', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Consolas'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Lucida Console'}, 'ok', {'mode': 'solid', 'bullet': '\u2022', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Lucida Console'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'solid', 'bullet': '\u2022', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': None}),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = decide_style(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: decide_style raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: decide_style returned {_got!r}, expected {_want!r}\"\n",
++   "prompt": "Implement `decide_style` from `strata_cli/consoleinfo.py`; the docstring says what it does.\n\n```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"●\"|\"•\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    raise NotImplementedError()\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nTIP = 'For the full look, use Windows Terminal (built into Windows 11)'\n```\n\nSome expected results:\n- `decide_style(legacy=False, cascadia_ok=False, font=None)` should return {'mode': 'none', 'bullet': '●', 'tip': None, 'font': None}\n- `decide_style(legacy=True, cascadia_ok=True, font='Cascadia Mono')` should return {'mode': 'full', 'bullet': '●', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Cascadia Mono'}\n- `decide_style(legacy=True, cascadia_ok=False, font='Consolas')` should return {'mode': 'solid', 'bullet': '●', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Consolas'}\n\nAnswer with the complete `decide_style` function in one python code block, no tests, no explanation needed.",
++   "expect": {
++    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    ([], {'legacy': False, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'none', 'bullet': '●', 'tip': None, 'font': None}),\n    ([], {'legacy': True, 'cascadia_ok': True, 'font': 'Cascadia Mono'}, 'ok', {'mode': 'full', 'bullet': '●', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Cascadia Mono'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Consolas'}, 'ok', {'mode': 'solid', 'bullet': '●', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Consolas'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Lucida Console'}, 'ok', {'mode': 'solid', 'bullet': '•', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Lucida Console'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'solid', 'bullet': '•', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': None}),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = decide_style(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: decide_style raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: decide_style returned {_got!r}, expected {_want!r}\"\n",
+@@ -2528,4 +2528,4 @@
+-    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"\u25cf\"|\"\u2022\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if not legacy:\n        return {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '\u25cf', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '\u25cf' if (font or '').lower().startswith('consolas') else '\u2022'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```"
+-   },
+-   "wrong": {
+-    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"\u25cf\"|\"\u2022\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    raise NotImplementedError()\n```"
++    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"●\"|\"•\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if not legacy:\n        return {'mode': 'none', 'bullet': '●', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '●', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '●' if (font or '').lower().startswith('consolas') else '•'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```"
++   },
++   "wrong": {
++    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"●\"|\"•\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    raise NotImplementedError()\n```"
+@@ -3337 +3337 @@
+-    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    ([{'kind': 'json_schema', 'schema': {'enum': ['a b', '\u00e9']}}], {}, 'ok', ' grammar={\"kind\":\"json_schema\",\"schema\":{\"enum\":[\"a\\\\u0020b\",\"\\\\u00e9\"]}}'),\n    ([None], {}, 'ok', ''),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = engine_key(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: engine_key raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: engine_key returned {_got!r}, expected {_want!r}\"\n",
++    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    ([{'kind': 'json_schema', 'schema': {'enum': ['a b', 'é']}}], {}, 'ok', ' grammar={\"kind\":\"json_schema\",\"schema\":{\"enum\":[\"a\\\\u0020b\",\"\\\\u00e9\"]}}'),\n    ([None], {}, 'ok', ''),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = engine_key(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: engine_key raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: engine_key returned {_got!r}, expected {_want!r}\"\n",
+@@ -3435,3 +3435,3 @@
+-   "prompt": "`decide_style` in `strata_cli/consoleinfo.py` has a bug.\n\n```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"\u25cf\"|\"\u2022\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if legacy:\n        return {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '\u25cf', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '\u25cf' if (font or '').lower().startswith('consolas') else '\u2022'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nTIP = 'For the full look, use Windows Terminal (built into Windows 11)'\n```\n\nSome calls that give the wrong result:\n- `decide_style(legacy=True, cascadia_ok=False, font=None)` should return {'mode': 'solid', 'bullet': '\u2022', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': None} (the code above returns {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': None})\n\nFix the bug without changing the signature. Answer with the complete `decide_style` function in one python code block, no tests, no explanation needed.",
+-   "expect": {
+-    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    ([], {'legacy': False, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': None}),\n    ([], {'legacy': True, 'cascadia_ok': True, 'font': 'Cascadia Mono'}, 'ok', {'mode': 'full', 'bullet': '\u25cf', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Cascadia Mono'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Consolas'}, 'ok', {'mode': 'solid', 'bullet': '\u25cf', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Consolas'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Lucida Console'}, 'ok', {'mode': 'solid', 'bullet': '\u2022', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Lucida Console'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'solid', 'bullet': '\u2022', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': None}),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = decide_style(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: decide_style raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: decide_style returned {_got!r}, expected {_want!r}\"\n",
++   "prompt": "`decide_style` in `strata_cli/consoleinfo.py` has a bug.\n\n```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"●\"|\"•\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if legacy:\n        return {'mode': 'none', 'bullet': '●', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '●', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '●' if (font or '').lower().startswith('consolas') else '•'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nTIP = 'For the full look, use Windows Terminal (built into Windows 11)'\n```\n\nSome calls that give the wrong result:\n- `decide_style(legacy=True, cascadia_ok=False, font=None)` should return {'mode': 'solid', 'bullet': '•', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': None} (the code above returns {'mode': 'none', 'bullet': '●', 'tip': None, 'font': None})\n\nFix the bug without changing the signature. Answer with the complete `decide_style` function in one python code block, no tests, no explanation needed.",
++   "expect": {
++    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    ([], {'legacy': False, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'none', 'bullet': '●', 'tip': None, 'font': None}),\n    ([], {'legacy': True, 'cascadia_ok': True, 'font': 'Cascadia Mono'}, 'ok', {'mode': 'full', 'bullet': '●', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Cascadia Mono'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Consolas'}, 'ok', {'mode': 'solid', 'bullet': '●', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Consolas'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': 'Lucida Console'}, 'ok', {'mode': 'solid', 'bullet': '•', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': 'Lucida Console'}),\n    ([], {'legacy': True, 'cascadia_ok': False, 'font': None}, 'ok', {'mode': 'solid', 'bullet': '•', 'tip': 'For the full look, use Windows Terminal (built into Windows 11)', 'font': None}),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = decide_style(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: decide_style raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: decide_style returned {_got!r}, expected {_want!r}\"\n",
+@@ -3442,4 +3442,4 @@
+-    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"\u25cf\"|\"\u2022\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if not legacy:\n        return {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '\u25cf', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '\u25cf' if (font or '').lower().startswith('consolas') else '\u2022'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```"
+-   },
+-   "wrong": {
+-    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"\u25cf\"|\"\u2022\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if legacy:\n        return {'mode': 'none', 'bullet': '\u25cf', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '\u25cf', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '\u25cf' if (font or '').lower().startswith('consolas') else '\u2022'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```"
++    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"●\"|\"•\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if not legacy:\n        return {'mode': 'none', 'bullet': '●', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '●', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '●' if (font or '').lower().startswith('consolas') else '•'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```"
++   },
++   "wrong": {
++    "content": "```python\ndef decide_style(*, legacy: bool, cascadia_ok: bool, font: str | None) -> dict:\n    \"\"\"The look for this console (pure: the tests give it the facts).\n\n    {\"mode\": \"none\"}                                      not the classic console: nothing here changes\n    {\"mode\": \"full\", \"font\": \"Cascadia Mono\", ...}        the font was switched to Cascadia Mono: the full Unicode look\n    {\"mode\": \"solid\", \"font\": face, \"bullet\": \"●\"|\"•\"}    solid blocks and palette colours; the bullet depends on the font\n    `tip` is the one line every classic console shows.\"\"\"\n    if legacy:\n        return {'mode': 'none', 'bullet': '●', 'tip': None, 'font': font}\n    if cascadia_ok:\n        return {'mode': 'full', 'bullet': '●', 'tip': TIP, 'font': 'Cascadia Mono'}\n    bullet = '●' if (font or '').lower().startswith('consolas') else '•'\n    return {'mode': 'solid', 'bullet': bullet, 'tip': TIP, 'font': font}\n```"
+@@ -3560,5 +3560,5 @@
+-   "prompt": "Implement `to_dsml_force` from `serve/dsml.py`; the docstring says what it does.\n\n```python\ndef to_dsml_force(force: str | None) -> str | None:\n    \"\"\"forced_call's opening of a call in the Qwen form -> the same opening in DSML (the model's own spelling).\"\"\"\n    raise NotImplementedError()\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nDSML = '\uff5cDSML\uff5c'\n_OPEN = '<' + DSML\n```\n\nSome expected results:\n- `to_dsml_force('<tool_call>\\n<function=get_weather>\\n')` should return '<\uff5cDSML\uff5c calls>\\n<\uff5cDSML\uff5c invoke name=\"get_weather\">\\n'\n- `to_dsml_force('<tool_call>\\n<function=')` should return '<\uff5cDSML\uff5c calls>\\n<\uff5cDSML\uff5c invoke name=\"'\n\nAnswer with the complete `to_dsml_force` function in one python code block, no tests, no explanation needed.",
+-   "expect": {
+-    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    (['<tool_call>\\n<function=get_weather>\\n'], {}, 'ok', '<\uff5cDSML\uff5c calls>\\n<\uff5cDSML\uff5c invoke name=\"get_weather\">\\n'),\n    (['<tool_call>\\n<function='], {}, 'ok', '<\uff5cDSML\uff5c calls>\\n<\uff5cDSML\uff5c invoke name=\"'),\n    ([None], {}, 'ok', None),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = to_dsml_force(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: to_dsml_force raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: to_dsml_force returned {_got!r}, expected {_want!r}\"\n",
+-    "timeout": 10,
+-    "setup": "DSML = '\uff5cDSML\uff5c'\n_OPEN = '<' + DSML"
++   "prompt": "Implement `to_dsml_force` from `serve/dsml.py`; the docstring says what it does.\n\n```python\ndef to_dsml_force(force: str | None) -> str | None:\n    \"\"\"forced_call's opening of a call in the Qwen form -> the same opening in DSML (the model's own spelling).\"\"\"\n    raise NotImplementedError()\n```\n\nThese definitions already exist next to the function; do not repeat them:\n\n```python\nDSML = '｜DSML｜'\n_OPEN = '<' + DSML\n```\n\nSome expected results:\n- `to_dsml_force('<tool_call>\\n<function=get_weather>\\n')` should return '<｜DSML｜ calls>\\n<｜DSML｜ invoke name=\"get_weather\">\\n'\n- `to_dsml_force('<tool_call>\\n<function=')` should return '<｜DSML｜ calls>\\n<｜DSML｜ invoke name=\"'\n\nAnswer with the complete `to_dsml_force` function in one python code block, no tests, no explanation needed.",
++   "expect": {
++    "test": "def _same(a, b):\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):\n        return a == b or abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) is type(b) and len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)\n    return type(a) is type(b) and a == b\n\n_CASES = [\n    (['<tool_call>\\n<function=get_weather>\\n'], {}, 'ok', '<｜DSML｜ calls>\\n<｜DSML｜ invoke name=\"get_weather\">\\n'),\n    (['<tool_call>\\n<function='], {}, 'ok', '<｜DSML｜ calls>\\n<｜DSML｜ invoke name=\"'),\n    ([None], {}, 'ok', None),\n]\nfor _i, (_a, _k, _kind, _want) in enumerate(_CASES):\n    try:\n        _got = to_dsml_force(*_a, **_k)\n    except Exception as _e:\n        assert _kind == 'raises' and type(_e).__name__ == _want, f\"case {_i}: to_dsml_force raised {type(_e).__name__}: {_e}\"\n    else:\n        assert _kind == 'ok' and _same(_got, _want), f\"case {_i}: to_dsml_force returned {_got!r}, expected {_want!r}\"\n",
++    "timeout": 10,
++    "setup": "DSML = '｜DSML｜'\n_OPEN = '<' + DSML"
+--- /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/stage-lines-iq3s-gates.txt
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/stage-lines-iq3s-gates.txt
+@@ -1,3 +1,3 @@
+-qgiq3s|1|sh /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/qg_iq3s.sh
+-tgiq3s|1|sh /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/tg_iq3s.sh
+-tgiq3sh|1|TG_SET=history sh /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/tg_iq3s.sh
++qgiq3s|1|sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/qg_iq3s.sh
++tgiq3s|1|sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/tg_iq3s.sh
++tgiq3sh|1|TG_SET=history sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/tg_iq3s.sh
+--- /home/dan/clone-of-d/pancake-box/leads-test/gates-iq3s/tg_iq3s.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s/tg_iq3s.sh
+@@ -8,2 +8,2 @@
+-. /home/dan/clone-of-d/pancake-box/leads-test/env-p24.sh || exit 1
+-G=$D/gates-iq3s; R=$D/results; SPEC=$G/iq3s-gate-spec.json
++. /home/dan/clone-of-d/pancake-box/leads-test/env-pos27-102.sh || exit 1
++G=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/gates-iq3s; R=$D/results; SPEC=$G/iq3s-gate-spec.json
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/1302-q20-kernels.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/1302-q20-kernels.json
+@@ -37 +37 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -59 +59 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -81 +81 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -105 +105 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -128 +128 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -152 +152 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/1303-q20r2-ecap.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/1303-q20r2-ecap.json
+@@ -47 +47 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -69 +69 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -91 +91 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -114 +114 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -137 +137 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -160 +160 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2make.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2make.sh
+@@ -3,4 +3,4 @@
+-# + q20-r2 (STRATA_VERIFY_ECAP_WBUDGET, q20_hybrid_plan.py); every new switch default OFF) on the box against ROCm /opt/rocm/core-10.0 into its OWN build dir $D/build-q20.
+-# NOT RUN (PC session 2026-12-03).  Written for the Q2_0 specs 1302 (kernels) and 1303 (ECAP / WBUDGET), whose arms' "exe" point at $D/build-q20/strata.
+-# NEVER touches build-p24 (the Inkling stages inkport1make / inkfusemake / inkcapmake / inkr2make / inkallmake rebuild it from other branches), build-d24*, build-mrg, build-hb-*, p24wt, d24wt, mrgwt, any queue.
+-# Own state: worktree $D/q20wt (detached), ref refs/heads/q20r2head in $D/wt (fetched from the bundle), build dir $D/build-q20, results/q20r2make*.
++# + q20-r2 (STRATA_VERIFY_ECAP_WBUDGET, q20_hybrid_plan.py); every new switch default OFF) on the box against ROCm /opt/rocm/core-10.2 into its OWN build dir $D/build-pos27-102.
++# NOT RUN (PC session 2026-12-03).  Written for the Q2_0 specs 1302 (kernels) and 1303 (ECAP / WBUDGET), whose arms' "exe" point at $D/build-pos27-102/strata.
++# NEVER touches build-pos27-102 (the Inkling stages inkport1make / inkfusemake / inkcapmake / inkr2make / inkallmake rebuild it from other branches), build-pos27-102*, build-mrg, build-hb-*, pos27wt, pos27wt, mrgwt, any queue.
++# Own state: worktree $D/pos27wt (detached), ref refs/heads/q20r2head in $D/wt (fetched from the bundle), build dir $D/build-pos27-102, results/q20r2make*.
+@@ -8 +8 @@
+-#   2. source: $D/q20build/q20-r2.bundle (FULL bundle, branch q20-r2) is verified, fetched into $D/wt as refs/heads/q20r2head, worktree $D/q20wt is checked out detached at it;
++#   2. source: /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20-r2.bundle (FULL bundle, branch q20-r2) is verified, fetched into $D/wt as refs/heads/q20r2head, worktree $D/pos27wt is checked out detached at it;
+@@ -10 +10 @@
+-#   3. configure with the build4.sh recipe (ROCm 10.0, HIP gfx1100, Release, tests ON; same cmake options as build-p24 / build-d24) and ONE TARGET per call (hlallmake lesson: a failed
++#   3. configure with the build4.sh recipe (ROCm 10.0, HIP gfx1100, Release, tests ON; same cmake options as build-pos27-102 / build-pos27-102) and ONE TARGET per call (hlallmake lesson: a failed
+@@ -12 +12 @@
+-#      results/q20r2make-<target>.rc (0 = built); the script prints "USABLE: strata=.. tests=.." at the end.  The configure options are compared with build-p24's CMakeCache (log only,
++#      results/q20r2make-<target>.rc (0 = built); the script prints "USABLE: strata=.. tests=.." at the end.  The configure options are compared with build-pos27-102's CMakeCache (log only,
+@@ -14 +14 @@
+-#   4. purity gate: ldd of the binary must resolve ROCm libraries to core-10.0 only (never core-10.2: the Q2_0 specs run through p24wt's harness, which hardcodes core-10.0)
++#   4. purity gate: ldd of the binary must resolve ROCm libraries to core-10.0 only (never core-10.2: the Q2_0 specs run through pos27wt's harness, which hardcodes core-10.0)
+@@ -20 +20 @@
+-# Output: $D/results/q20r2make.txt (also the stage stdout), q20r2make.rc (0 = strata usable AND proof strings AND every test that ran passed).  Last line: Q20R2MAKE_DONE rc=N
++# Output: $D/results/q20r2make.txt (also the stage stdout), nbmake-pos27-102.rc (0 = strata usable AND proof strings AND every test that ran passed).  Last line: Q20R2MAKE_DONE rc=N
+@@ -24,3 +24,3 @@
+-B=$D/build-q20
+-WT=$D/q20wt
+-BUNDLE=$D/q20build/q20-r2.bundle
++B=$D/build-pos27-102
++WT=$D/pos27wt
++BUNDLE=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20-r2.bundle
+@@ -31,2 +31,2 @@
+-RK=/opt/rocm/core-10.0
+-fail() { echo "ERROR q20r2make: $2" | tee -a "$OUT"; echo "$1" > "$R/q20r2make.rc"; echo "Q20R2MAKE_DONE rc=$1" | tee -a "$OUT"; exit "$1"; }
++RK=/opt/rocm/core-10.2
++fail() { echo "ERROR q20r2make: $2" | tee -a "$OUT"; echo "$1" > "$R/nbmake-pos27-102.rc"; echo "Q20R2MAKE_DONE rc=$1" | tee -a "$OUT"; exit "$1"; }
+@@ -40 +40 @@
+-[ -f "$BUNDLE" ] || fail 2 "no $BUNDLE (the PC writes it to scratchpad q20build/q20-r2.bundle; the coordinator copies it to $D/q20build/)"
++[ -f "$BUNDLE" ] || fail 2 "no $BUNDLE (the PC writes it to scratchpad q20build/q20-r2.bundle; the coordinator copies it to /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/)"
+@@ -69 +69 @@
+-if [ -f "$D/build-p24/CMakeCache.txt" ]; then
++if [ -f "$D/build-pos27-102/CMakeCache.txt" ]; then
+@@ -71,2 +71,2 @@
+-    a=$(cv "$B" "$k"); b=$(cv "$D/build-p24" "$k")
+-    if [ "$a" = "$b" ]; then echo "cache $k = $a (same as build-p24)" | tee -a "$OUT"; else echo "cache $k: build-q20=$a build-p24=$b  <-- DIFFERS" | tee -a "$OUT"; case $k in CMAKE_HIP_ARCHITECTURES|STRATA_WINDOW_MAX_T|STRATA_NATIVE_EXPERTS) fail 6 "option $k differs from build-p24: the Q2_0 arms would not be comparable";; esac; fi
++    a=$(cv "$B" "$k"); b=$(cv "$D/build-pos27-102" "$k")
++    if [ "$a" = "$b" ]; then echo "cache $k = $a (same as build-pos27-102)" | tee -a "$OUT"; else echo "cache $k: build-pos27-102=$a build-pos27-102=$b  <-- DIFFERS" | tee -a "$OUT"; case $k in CMAKE_HIP_ARCHITECTURES|STRATA_WINDOW_MAX_T|STRATA_NATIVE_EXPERTS) fail 6 "option $k differs from build-pos27-102: the Q2_0 arms would not be comparable";; esac; fi
+@@ -74 +74 @@
+-else echo "no build-p24/CMakeCache.txt to compare with (skipped)" | tee -a "$OUT"; fi
++else echo "no build-pos27-102/CMakeCache.txt to compare with (skipped)" | tee -a "$OUT"; fi
+@@ -113 +113 @@
+-echo 0 > "$R/q20r2make.rc"
++echo 0 > "$R/nbmake-pos27-102.rc"
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20r2trace.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2trace.sh
+@@ -3,4 +3,4 @@
+-# Replaces q20r2_trace.sh (in $D/q20r2/), which could not run: (a) it needs $D/q20r2/pancake-q20-trace.json "written by the coordinator" (never written), (b) it ran the stock build-p24 binary, and
+-# (c) conv_trace.py has two stale paths in the current tree (see q20r2_conv_trace.py).  Here: the preset is resolved from the q20-ref arm of spec 1303 (build-q20 binary, same flags),
+-# conv_trace runs from the q20-r2 worktree $D/q20wt through the wrapper, with STRATA_WINDOW_TRACE (+ _WEIGHTS=1) and --dump-routing.  One served engine, ~10 min est. (label ESTIMATE).
+-# Output: $D/q20build/trace/q20.stwt (window trace with weights), q20.trace (routing, unit weights), q20.requests.json, q20.engine.log, cfg.json.  Last line: Q20R2TRACE_DONE rc=N
++# Replaces q20r2_trace.sh (in /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/), which could not run: (a) it needs /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/pancake-q20-trace.json "written by the coordinator" (never written), (b) it ran the stock build-pos27-102 binary, and
++# (c) conv_trace.py has two stale paths in the current tree (see q20r2_conv_trace.py).  Here: the preset is resolved from the q20-ref arm of spec 1303 (build-pos27-102 binary, same flags),
++# conv_trace runs from the q20-r2 worktree $D/pos27wt through the wrapper, with STRATA_WINDOW_TRACE (+ _WEIGHTS=1) and --dump-routing.  One served engine, ~10 min est. (label ESTIMATE).
++# Output: /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/trace/q20.stwt (window trace with weights), q20.trace (routing, unit weights), q20.requests.json, q20.engine.log, cfg.json.  Last line: Q20R2TRACE_DONE rc=N
+@@ -9 +9 @@
+-OUT=$D/q20build/trace; R=$D/results
++OUT=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/trace; R=$D/results
+@@ -11 +11 @@
+-WT=$D/q20wt
++WT=$D/pos27wt
+@@ -14,2 +14,2 @@
+-[ "$(cat "$R/q20r2make.rc" 2>/dev/null)" = 0 ] || fail 2 "q20r2make did not finish with rc 0 (results/q20r2make.rc)"
+-[ -x "$D/build-q20/strata" ] || fail 2 "$D/build-q20/strata missing"
++[ "$(cat "$R/nbmake-pos27-102.rc" 2>/dev/null)" = 0 ] || fail 2 "q20r2make did not finish with rc 0 (results/nbmake-pos27-102.rc)"
++[ -x "$D/build-pos27-102/strata" ] || fail 2 "$D/build-pos27-102/strata missing"
+@@ -22 +22 @@
+-. $D/env-p24.sh    # ROCm 10.0 env (core-10.0), ABTEST_PYTHON, TMPDIR; cd is changed below
++. $D/env-pos27-102.sh    # ROCm 10.0 env (core-10.0), ABTEST_PYTHON, TMPDIR; cd is changed below
+@@ -25 +25 @@
+-python3 "$D/q20build/q20r2_trace_cfg.py" "$WT" "$D/q20build/1303-q20r2-ecap.json" q20-ref "$OUT/cfg.json" || fail 4 "cannot resolve the q20-ref preset"
++python3 "/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2_trace_cfg.py" "$WT" "/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/1303-q20r2-ecap.json" q20-ref "$OUT/cfg.json" || fail 4 "cannot resolve the q20-ref preset"
+@@ -28 +28 @@
+-  "$PYBIN" "$D/q20build/q20r2_conv_trace.py" "$WT" "$OUT/cfg.json" "$OUT" --max-new 384 --tag q20 --window-trace "$OUT/q20.stwt"
++  "$PYBIN" "/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2_conv_trace.py" "$WT" "$OUT/cfg.json" "$OUT" --max-new 384 --tag q20 --window-trace "$OUT/q20.stwt"
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/q20_gguf_venv.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20_gguf_venv.sh
+@@ -41 +41 @@
+-for w in "$D/q20wt" "$D/wt" "$D/p24wt" "$D/d24wt" "$D/mrgwt"; do
++for w in "$D/pos27wt" "$D/wt" "$D/pos27wt" "$D/pos27wt" "$D/mrgwt"; do
+@@ -44 +44 @@
+-[ -n "$TOOLS" ] || { [ $CREATED = 1 ] && rm -rf "$V"; done_rc 2 "no checkout with terminal/tools/gguf_reader.py + gguf_writer.dequantize_q2_0 (tried q20wt wt p24wt d24wt mrgwt under $D)"; }
++[ -n "$TOOLS" ] || { [ $CREATED = 1 ] && rm -rf "$V"; done_rc 2 "no checkout with terminal/tools/gguf_reader.py + gguf_writer.dequantize_q2_0 (tried pos27wt wt pos27wt pos27wt mrgwt under $D)"; }
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/queue_q20build.py
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/queue_q20build.py
+@@ -8 +8 @@
+-# atomic os.replace.  Refuses (rc 2) when an anchor line is missing, a needed file is missing in $D/q20build/, or a stage command contains a gate word (those only belong inside script files).
++# atomic os.replace.  Refuses (rc 2) when an anchor line is missing, a needed file is missing in /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/, or a stage command contains a gate word (those only belong inside script files).
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/stage_lines_q20build.txt
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/stage_lines_q20build.txt
+@@ -2,4 +2,4 @@
+-# Copy the files of the PC folder q20build\ to $D/q20build/ first (see README-q20build.txt).  Insert with queue_q20build.py (compat2 right after q20r2compat; the rest after q20flags).
+-# q20r2make: builds origin/q20-r2 (5e1541b0d) into its OWN build dir $D/build-q20 (never build-p24, which the Inkling make stages rebuild); writes results/q20r2make.rc (0 = usable).
+-# q20kern (spec 1302) / q20r2ecap (spec 1303): the spec copies in q20build\ have every arm's exe = $D/build-q20/strata (otherwise identical to the originals); they run through p24wt's harness
+-#   with env-p24.sh = ROCm 10.0, which is right because build-q20 is a pure 10.0 build (the 10.2 harness lesson does not apply).  Each needs: q20r2make rc 0, the Q2_0 shard a REAL file, state-q20/ret.ok.
++# Copy the files of the PC folder q20build\ to /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/ first (see README-q20build.txt).  Insert with queue_q20build.py (compat2 right after q20r2compat; the rest after q20flags).
++# q20r2make: builds origin/q20-r2 (5e1541b0d) into its OWN build dir $D/build-pos27-102 (never build-pos27-102, which the Inkling make stages rebuild); writes results/nbmake-pos27-102.rc (0 = usable).
++# q20kern (spec 1302) / q20r2ecap (spec 1303): the spec copies in q20build\ have every arm's exe = $D/build-pos27-102/strata (otherwise identical to the originals); they run through pos27wt's harness
++#   with env-pos27-102.sh = ROCm 10.0, which is right because build-pos27-102 is a pure 10.0 build (the 10.2 harness lesson does not apply).  Each needs: q20r2make rc 0, the Q2_0 shard a REAL file, state-q20/ret.ok.
+@@ -8,5 +8,5 @@
+-q20r2make|30|sh $D/q20build/q20r2make.sh
+-q20kern|5|. $D/env-p24.sh && grep -qx 0 $D/results/q20r2make.rc && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp $D/q20build/1302-q20-kernels.json $D/p24wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20kern 1302-q20-kernels 1000
+-q20r2ecap|5|. $D/env-p24.sh && grep -qx 0 $D/results/q20r2make.rc && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp $D/q20build/1303-q20r2-ecap.json $D/p24wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20r2ecap 1303-q20r2-ecap 1000
+-q20r2trace|5|sh $D/q20build/q20r2trace.sh
+-q20r2compat2|1|sh $D/q20build/q20_gguf_venv.sh && [ -r /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -r /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf ] && $D/tmp-gguf-venv/bin/python -B -I $D/q20build/q20r2_compat2.py --tools @$D/results/q20gguf-tools.txt /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf > $D/q20build/compat2.out 2>&1
++q20r2make|30|sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2make.sh
++q20kern|5|. $D/env-pos27-102.sh && grep -qx 0 $D/results/nbmake-pos27-102.rc && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/1302-q20-kernels.json $D/pos27wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20kern 1302-q20-kernels 1000
++q20r2ecap|5|. $D/env-pos27-102.sh && grep -qx 0 $D/results/nbmake-pos27-102.rc && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/1303-q20r2-ecap.json $D/pos27wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20r2ecap 1303-q20r2-ecap 1000
++q20r2trace|5|sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2trace.sh
++q20r2compat2|1|sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20_gguf_venv.sh && [ -r /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -r /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf ] && $D/tmp-gguf-venv/bin/python -B -I /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/q20r2_compat2.py --tools @$D/results/q20gguf-tools.txt /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf > /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/compat2.out 2>&1
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/cfg.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/trace/cfg.json
+@@ -2 +2 @@
+- "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-q20/strata",
++ "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -40 +40 @@
+-  "/opt/rocm/core-10.0/lib"
++  "/opt/rocm/core-10.2/lib"
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.engine.log
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/trace/q20.engine.log
+@@ -14 +14 @@
+-strata generate: profile /home/dan/clone-of-d/pancake-box/leads-test/q20wt/terminal/data/expert-profile.bin: 24576 ranked pairs, built for 24576 slots
++strata generate: profile /home/dan/clone-of-d/pancake-box/leads-test/pos27wt/terminal/data/expert-profile.bin: 24576 ranked pairs, built for 24576 slots
+@@ -42 +42 @@
+-strata: STRATA_WINDOW_TRACE: verify windows -> /home/dan/clone-of-d/pancake-box/leads-test/q20build/trace/q20.stwt (every 1, cap 2048 MiB)
++strata: STRATA_WINDOW_TRACE: verify windows -> /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20build/trace/q20.stwt (every 1, cap 2048 MiB)
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20r2/1303-q20r2-ecap.json
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/1303-q20r2-ecap.json
+@@ -47 +47 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -69 +69 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -91 +91 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -114 +114 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -137 +137 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+@@ -160 +160 @@
+-   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-p24/strata",
++   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-pos27-102/strata",
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20r2/q20r2_compat_insert.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/q20r2_compat_insert.sh
+@@ -4 +4 @@
+-python3 -c "import ast,sys; ast.parse(open('$D/q20r2/q20r2_compat.py').read())" && echo compat.py parses
++python3 -c "import ast,sys; ast.parse(open('/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/q20r2_compat.py').read())" && echo compat.py parses
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20r2/q20r2_trace.sh
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/q20r2_trace.sh
+@@ -4 +4 @@
+-# Output: $D/q20r2/trace/q20.stwt (window trace with weights), q20.requests.json, q20.engine.log.  Needs the Q2_0 shard on the nvme (stage q20ret).
++# Output: /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/trace/q20.stwt (window trace with weights), q20.requests.json, q20.engine.log.  Needs the Q2_0 shard on the nvme (stage q20ret).
+@@ -7 +7 @@
+-OUT=$D/q20r2/trace
++OUT=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/trace
+@@ -13,2 +13,2 @@
+-. $D/env-p24.sh
+-CFG=$D/q20r2/pancake-q20-trace.json      # the resolved preset of the q20-ref arm of spec 1303 (written by the coordinator from the spec; same flags, plus the two trace variables below)
++. $D/env-pos27-102.sh
++CFG=/home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/pancake-q20-trace.json      # the resolved preset of the q20-ref arm of spec 1303 (written by the coordinator from the spec; same flags, plus the two trace variables below)
+@@ -16 +16 @@
+-cd $D/p24wt
++cd $D/pos27wt
+--- /home/dan/clone-of-d/pancake-box/leads-test/q20r2/stage_lines_q20r2.txt
++++ /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/stage_lines_q20r2.txt
+@@ -1 +1 @@
+-# name|quiet_min|command  (Q2_0 round 2; NOT QUEUED).  D=/home/dan/clone-of-d/pancake-box/leads-test.  Copy all files of this folder to $D/q20r2/ first.
++# name|quiet_min|command  (Q2_0 round 2; NOT QUEUED).  D=/home/dan/clone-of-d/pancake-box/leads-test.  Copy all files of this folder to /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/ first.
+@@ -3,4 +3,4 @@
+-# q20r2ecap: spec 1303 (needs a build of branch q20-r2 as build-p24), ~35 min est. (up to 60); lossy arms: quality gates decide afterwards (stage lines gates of the q20 plan).
+-q20r2compat|1|python3 $D/q20r2/q20r2_compat.py /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf > $D/q20r2/compat.out 2>&1
+-q20r2trace|5|sh $D/q20r2/q20r2_trace.sh
+-q20r2ecap|5|. $D/env-p24.sh && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp $D/q20r2/1303-q20r2-ecap.json $D/p24wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20r2ecap 1303-q20r2-ecap 1000
++# q20r2ecap: spec 1303 (needs a build of branch q20-r2 as build-pos27-102), ~35 min est. (up to 60); lossy arms: quality gates decide afterwards (stage lines gates of the q20 plan).
++q20r2compat|1|python3 /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/q20r2_compat.py /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf /home/dan/clone-of-d/Strata-data/models/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf > /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/compat.out 2>&1
++q20r2trace|5|sh /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/q20r2_trace.sh
++q20r2ecap|5|. $D/env-pos27-102.sh && [ ! -L /home/dan/clone-of-d/Strata-data/models/Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf ] && [ -f $D/state-q20/ret.ok ] && cp /home/dan/clone-of-d/pancake-box/leads-test/rd/nbkvw-c-orn/q20r2/1303-q20r2-ecap.json $D/pos27wt/bench/specs/ && . $D/mrgwt/bench/results/2026-12-02-arch/screenp.sh && screenp q20r2ecap 1303-q20r2-ecap 1000

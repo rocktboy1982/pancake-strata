@@ -1,0 +1,1 @@
+spec kb: arms main_new,d29d_new,kbis_qsa -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbkbis-card.spec/kb.json

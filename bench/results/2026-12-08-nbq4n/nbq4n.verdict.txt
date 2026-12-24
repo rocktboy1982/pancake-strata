@@ -1,0 +1,35 @@
+== nbq4n per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   exact_old n=2 mean    122.80 spread  0.00%  values 122.8, 122.8
+  short   exact_new n=2 mean    130.15 spread  0.08%  values 130.2, 130.1
+  short   bal_new   n=2 mean    134.15 spread  0.07%  values 134.2, 134.1
+  short   max_new   n=2 mean    134.10 spread  0.15%  values 134.2, 134.0
+  edit    exact_old n=2 mean    188.35 spread  0.27%  values 188.6, 188.1
+  edit    exact_new n=2 mean    203.05 spread  0.94%  values 202.1, 204.0
+  edit    bal_new   n=2 mean    207.05 spread  0.05%  values 207.1, 207.0
+  edit    max_new   n=2 mean    203.40 spread  0.59%  values 202.8, 204.0
+  long3k  exact_old n=2 mean   1801.35 spread  0.19%  values 1803.1, 1799.6
+  long3k  exact_new n=2 mean   1816.20 spread  0.24%  values 1818.4, 1814.0
+  long3k  bal_new   n=2 mean   1822.00 spread  0.05%  values 1822.5, 1821.5
+  long3k  max_new   n=2 mean   1856.05 spread  1.13%  values 1866.5, 1845.6
+  long64k exact_old n=2 mean   3050.50 spread  0.00%  values 3050.5, 3050.5
+  long64k exact_new n=2 mean   3050.10 spread  0.10%  values 3048.6, 3051.6
+  long64k bal_new   n=2 mean   3072.05 spread  0.00%  values 3072.0, 3072.1
+  long64k max_new   n=2 mean   3225.45 spread  0.04%  values 3226.1, 3224.8
+== null: exact_old first vs last start: short 0.00% edit 0.27% long3k 0.19% long64k 0.00%
+Q4N_ARM exact_new short=+5.99% edit=+7.80% long3k=+0.82% long64k=-0.01%   (n=2; own spreads short 0.08% edit 0.94% long3k 0.24% long64k 0.10%)
+Q4N_ARM bal_new short=+9.24% edit=+9.93% long3k=+1.15% long64k=+0.71%   (n=2; own spreads short 0.07% edit 0.05% long3k 0.05% long64k 0.00%)
+Q4N_ARM max_new short=+9.20% edit=+7.99% long3k=+3.04% long64k=+5.74%   (n=2; own spreads short 0.15% edit 0.59% long3k 1.13% long64k 0.04%)
+Q4N_VERDICT exact_new: worst -0.01%, beyond the null on short+6.0%,edit+7.8%; bal_new: worst +0.71%, beyond the null on short+9.2%,edit+9.9%,long3k+1.1%; max_new: worst +3.04%, beyond the null on short+9.2%,edit+8.0%,long3k+3.0%,long64k+5.7%
+Q4N_TEXT exact_new 6/25 (null 9/25) WITHIN-NULL
+Q4N_TEXT bal_new 7/25 (null 9/25) WITHIN-NULL
+Q4N_TEXT max_new 7/25 (null 9/25) WITHIN-NULL
+exact_new vs exact_old: 19 of 25 requests identical; differing: impl-launch-access-firewall-note@char375, hist-tools-calibrate-worker-candidates@char46, hist-launch-settings-slug@char181, impl-launch-
+bal_new vs exact_old: 18 of 25 requests identical; differing: long16k@char255, impl-launch-access-firewall-note@char391, impl-serve-rumination-close-setting@char361, hist-tools-calibrate-worker-candid
+max_new vs exact_old: 18 of 25 requests identical; differing: long16k@char135, impl-launch-access-firewall-note@char391, impl-serve-rumination-close-setting@char386, hist-tools-calibrate-worker-candid
+exact_old2 vs exact_old: 16 of 25 requests identical; differing: long16k@char207, impl-strata-cli-bench-standard-same-json@char174, impl-launch-access-firewall-note@char251, impl-serve-rumination-clos
+exact_old: 25 replies ok, decode tokens 3001, weighted prompt rate 471 tok/s (1.000x of exact_old), long reads long16k 3072 tok/s
+exact_new: 25 replies ok, decode tokens 2967, weighted prompt rate 469 tok/s (0.994x of exact_old), long reads long16k 3068 tok/s
+bal_new: 25 replies ok, decode tokens 2976, weighted prompt rate 471 tok/s (1.000x of exact_old), long reads long16k 3090 tok/s
+max_new: 25 replies ok, decode tokens 3009, weighted prompt rate 478 tok/s (1.013x of exact_old), long reads long16k 3249 tok/s
+exact_old2: 25 replies ok, decode tokens 2978, weighted prompt rate 464 tok/s (0.985x of exact_old), long reads long16k 3072 tok/s
+Q4N_ENV_PROOF ok: exact_old: 4 pids with 0 names (want >= 2) ok; exact_new: 3 pids with 2 names (want >= 2) ok; bal_new: 3 pids with 9 names (want >= 2) ok; max_new: 3 pids with 10 names (want >= 2) ok

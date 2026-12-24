@@ -1,0 +1,4 @@
+tune-hipblaslt: ROCM=/opt/rocm/core-10.2 MODE=full TOKENS=8192,16384,32768 cases=73 out=/home/dan/clone-of-d/pancake-box/leads-test/tune102p
+tune-hipblaslt: tuned in 205 s
+tune-hipblaslt: 73 rows in /home/dan/clone-of-d/pancake-box/leads-test/tune102p/gfx1100-hipblaslt-100500.txt (header: STRATA_HIPBLASLT_TUNING_V1 gfx1100 100500)
+TUNE_HIPBLASLT_DONE

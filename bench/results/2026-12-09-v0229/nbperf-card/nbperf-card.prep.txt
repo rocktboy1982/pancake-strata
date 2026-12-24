@@ -1,0 +1,2 @@
+spec perf perf: arms ours,fork_theirenv,adm_theirenv,perf_theirenv,perf_k4 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbperf-card.spec/perf.json
+spec perf txt: arms ours,perf_k4,ours2 -> /home/dan/clone-of-d/pancake-box/leads-test/results/nbperf-card.spec/txt.json

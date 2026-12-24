@@ -1,0 +1,127 @@
+case long3k: 9673 chars, sha1 8f6da3a2b99a, target 3000 tokens (a unique run line is prepended to every request)
+case long10k: 32073 chars, sha1 35c546a8b467, target 10000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-09T10:03:16 prev_run_s=NA gap_s=NA rd_sect=7383127720 wr_sect=222082720 io_ticks_ms=4970420 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=559172 mlocked_kb=112 memavail_kb=60669452 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-09T10:06:21 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 psync_k4             short 160.0 edit 305.5 long3k 187.2/3314p 2902t long10k 155.2/3723p 10331t long64k 116.6/3952p 65207t  foreign CPU 3% [('sh', 2), ('udisksd', 2), ('ksoftirqd/24', 0)]  gpu 1976/1249 MHz 55C 189W gtt 500M cpu 2531MHz 51C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:06:58 prev_run_s=217 gap_s=222 rd_sect=7383135984 wr_sect=222083728 io_ticks_ms=4970452 d_rd_sect=8264 d_wr_sect=1008 d_io_ticks_ms=32 cached_kb=32704760 mlocked_kb=112 memavail_kb=60610012 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:08:59 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 ours                 short 141.8 edit 210.2 long3k 141.2/1793p 2902t long10k 132.9/2520p 10331t long64k 128.2/3048p 65207t  foreign CPU 2% [('sh', 2), ('kworker/u133:9-KFD IH', 1), ('rcu_preempt', 0)]  gpu 2004/1249 MHz 54C 158W gtt 500M cpu 2683MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:09:46 prev_run_s=163 gap_s=168 rd_sect=7383136128 wr_sect=222084448 io_ticks_ms=4970456 d_rd_sect=144 d_wr_sect=720 d_io_ticks_ms=4 cached_kb=32718564 mlocked_kb=112 memavail_kb=60632584 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:11:47 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 ours_old             short 130.2 edit 203.8 long3k 127.1/1798p 2902t long10k 125.0/2536p 10331t long64k 122.7/3049p 65207t  foreign CPU 2% [('sh', 3), ('kworker/u133:5-KFD IH', 1), ('rcu_preempt', 0)]  gpu 2027/1249 MHz 54C 159W gtt 500M cpu 2572MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:12:34 prev_run_s=163 gap_s=168 rd_sect=7383136296 wr_sect=222085080 io_ticks_ms=4970459 d_rd_sect=168 d_wr_sect=632 d_io_ticks_ms=3 cached_kb=33623068 mlocked_kb=112 memavail_kb=60626724 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:14:35 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 stock_default        short 122.7 edit 189.2 long3k 113.9/1381p 2903t long10k 123.3/1557p 10332t long64k 115.4/1682p 65208t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('kworker/u133:8-KFD IH', 0)]  gpu 2048/1249 MHz 54C 150W gtt 496M cpu 2526MHz 54C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:15:44 prev_run_s=185 gap_s=190 rd_sect=7383136400 wr_sect=222085688 io_ticks_ms=4970462 d_rd_sect=104 d_wr_sect=608 d_io_ticks_ms=3 cached_kb=33628972 mlocked_kb=112 memavail_kb=60595020 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:17:45 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 0 stock_new_mtp        short 130.0 edit 194.0 long3k 134.4/1385p 2903t long10k 136.2/1556p 10332t long64k 112.1/1682p 65208t  foreign CPU 2% [('sh', 3), ('kworker/u133:12-KFD IH', 0)]  gpu 2037/1249 MHz 53C 149W gtt 496M cpu 2449MHz 54C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:18:53 prev_run_s=184 gap_s=189 rd_sect=7383136528 wr_sect=222086280 io_ticks_ms=4970469 d_rd_sect=128 d_wr_sect=592 d_io_ticks_ms=7 cached_kb=33629028 mlocked_kb=112 memavail_kb=60631680 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:20:54 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 stock_new_mtp        short 130.0 edit 193.8 long3k 134.3/1384p 2903t long10k 122.8/1556p 10332t long64k 119.9/1682p 65208t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('systemd-oomd', 0)]  gpu 2036/1249 MHz 54C 149W gtt 496M cpu 2529MHz 54C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:22:02 prev_run_s=184 gap_s=189 rd_sect=7383136656 wr_sect=222086944 io_ticks_ms=4970478 d_rd_sect=128 d_wr_sect=664 d_io_ticks_ms=9 cached_kb=33629088 mlocked_kb=112 memavail_kb=60615152 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:24:03 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 stock_default        short 122.7 edit 187.7 long3k 120.8/1379p 2903t long10k 129.9/1555p 10332t long64k 130.1/1682p 65208t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('systemd-oomd', 0)]  gpu 2047/1249 MHz 54C 150W gtt 496M cpu 2590MHz 54C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:25:11 prev_run_s=185 gap_s=190 rd_sect=7383136768 wr_sect=222087512 io_ticks_ms=4970492 d_rd_sect=112 d_wr_sect=568 d_io_ticks_ms=14 cached_kb=33629276 mlocked_kb=112 memavail_kb=60621644 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:27:12 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 ours_old             short 129.9 edit 202.0 long3k 134.9/1801p 2903t long10k 110.5/2548p 10332t long64k 118.9/3046p 65208t  foreign CPU 2% [('sh', 3), ('kworker/u133:7-KFD IH', 1), ('kworker/18:2-events', 0)]  gpu 2028/1249 MHz 54C 160W gtt 500M cpu 2613MHz 57C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:27:59 prev_run_s=163 gap_s=168 rd_sect=7383136904 wr_sect=222088168 io_ticks_ms=4970501 d_rd_sect=136 d_wr_sect=656 d_io_ticks_ms=9 cached_kb=33629316 mlocked_kb=112 memavail_kb=60619580 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:30:00 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 ours                 short 150.9 edit 175.6 long3k 137.3/1809p 2903t long10k 134.3/2535p 10332t long64k 120.3/3048p 65208t  foreign CPU 2% [('sh', 3), ('rcu_preempt', 0), ('migration/8', 0)]  gpu 2012/1249 MHz 54C 159W gtt 500M cpu 2598MHz 56C igpu 0%/vcn 0% fclk 0
+STARTDIAG 2026-12-09T10:30:47 prev_run_s=163 gap_s=168 rd_sect=7383137072 wr_sect=222088768 io_ticks_ms=4970514 d_rd_sect=168 d_wr_sect=600 d_io_ticks_ms=13 cached_kb=33629444 mlocked_kb=112 memavail_kb=60649412 nvme_temp_c=38 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T10:32:48 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+  long3k: 2880 prompt tokens by count_tokens (target 3000)
+  long10k: 10309 prompt tokens by count_tokens (target 10000)
+  long64k: 65185 prompt tokens by count_tokens (target 64000)
+rep 1 psync_k4             short 160.0 edit 305.3 long3k 172.4/3362p 2903t long10k 180.3/3736p 10332t long64k 124.2/3952p 65208t  foreign CPU 2% [('sh', 2), ('rcu_preempt', 0), ('migration/11', 0)]  gpu 1976/1249 MHz 56C 190W gtt 500M cpu 2702MHz 52C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  psync_k4                160.0 +-   0.0  (n=2)
+                              drafts accepted 0.64
+  short  ours                    146.4 +-  57.8  (n=2)   vs psync_k4:  -8.5% +- 36.1%  -> no difference
+                              drafts accepted 0.80
+  short  ours_old                130.1 +-   1.9  (n=2)   vs psync_k4: -18.7% +-  1.2%  -> worse
+                              drafts accepted 0.74
+  short  stock_default           122.7 +-   0.0  (n=2)   vs psync_k4: -23.3% +-  0.0%  -> worse
+                              drafts accepted 0.74
+  short  stock_new_mtp           130.0 +-   0.0  (n=2)   vs psync_k4: -18.8% +-  0.0%  -> worse
+                              drafts accepted 0.74
+  edit   psync_k4                305.4 +-   1.3  (n=2)
+                              drafts accepted 0.87
+  edit   ours                    192.9 +- 219.9  (n=2)   vs psync_k4: -36.8% +- 71.6%  -> no difference
+                              drafts accepted 0.98
+  edit   ours_old                202.9 +-  11.4  (n=2)   vs psync_k4: -33.6% +-  3.3%  -> worse
+                              drafts accepted 0.96
+  edit   stock_default           188.4 +-   9.5  (n=2)   vs psync_k4: -38.3% +-  2.7%  -> worse
+                              drafts accepted 0.96
+  edit   stock_new_mtp           193.9 +-   1.3  (n=2)   vs psync_k4: -36.5% +-  0.0%  -> worse
+                              drafts accepted 0.98
+  long3k psync_k4               3337.9 +- 310.8  (n=2)
+  long3k ours                   1800.8 +- 102.3  (n=2)   vs psync_k4: -46.0% +-  6.2%  -> worse
+  long3k ours_old               1799.5 +-  19.1  (n=2)   vs psync_k4: -46.1% +-  8.7%  -> worse
+  long3k stock_default          1379.9 +-  14.6  (n=2)   vs psync_k4: -58.7% +-  9.7%  -> worse
+  long3k stock_new_mtp          1384.4 +-  10.2  (n=2)   vs psync_k4: -58.5% +-  9.6%  -> worse
+  long10k psync_k4               3729.7 +-  79.4  (n=2)
+  long10k ours                   2527.7 +-  91.5  (n=2)   vs psync_k4: -32.2% +-  0.3%  -> worse
+  long10k ours_old               2542.4 +-  75.0  (n=2)   vs psync_k4: -31.8% +-  0.1%  -> worse
+  long10k stock_default          1556.0 +-  12.1  (n=2)   vs psync_k4: -58.3% +-  2.5%  -> worse
+  long10k stock_new_mtp          1555.5 +-   0.6  (n=2)   vs psync_k4: -58.3% +-  2.1%  -> worse
+  long64k psync_k4               3952.1 +-   4.4  (n=2)
+  long64k ours                   3047.6 +-   1.3  (n=2)   vs psync_k4: -22.9% +-  0.1%  -> worse
+  long64k ours_old               3047.1 +-  18.4  (n=2)   vs psync_k4: -22.9% +-  0.4%  -> worse
+  long64k stock_default          1682.0 +-   3.2  (n=2)   vs psync_k4: -57.4% +-  0.0%  -> worse
+  long64k stock_new_mtp          1682.2 +-   3.2  (n=2)   vs psync_k4: -57.4% +-  0.0%  -> worse
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  ours                 DIFFERENT text -> lossy or placement-dependent: quality gate
+  ours_old             DIFFERENT text -> lossy or placement-dependent: quality gate
+  stock_default        DIFFERENT text -> lossy or placement-dependent: quality gate
+  stock_new_mtp        DIFFERENT text -> lossy or placement-dependent: quality gate

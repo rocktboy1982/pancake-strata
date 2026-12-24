@@ -1,0 +1,32 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 11 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T07:18:25 prev_run_s=NA gap_s=NA rd_sect=52057061700 wr_sect=146100240 io_ticks_ms=31541743 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=13653960 mlocked_kb=0 memavail_kb=60651324 nvme_temp_c=54 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T07:20:07 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 10.88 59.0 s (0.18 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 79.0 short 85.5 edit 82.8 edit 88.2 longdec32k 50.3/2120p 31412t long64k 42.7/2371p 65200t  foreign CPU 2% [('kcompactd0', 4), ('kswapd0', 1), ('kworker/u133:13-KFD IH', 1)]  gpu 2463/1249 MHz 77C 231W gtt 47M cpu 2852MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 194 s run
+  WARNING: only 20 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+STARTDIAG 2026-12-03T07:22:04 prev_run_s=194 gap_s=219 rd_sect=52219994308 wr_sect=146101400 io_ticks_ms=31609243 d_rd_sect=162932608 d_wr_sect=1160 d_io_ticks_ms=67500 cached_kb=15008204 mlocked_kb=0 memavail_kb=60652032 nvme_temp_c=54 compact_stall_d=3
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T07:23:48 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 12.36 60.8 s (0.20 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 stack                short 93.0 short 87.9 edit 81.4 edit 81.1 longdec32k 40.5/2116p 31412t long64k 49.9/2368p 65200t  foreign CPU 2% [('kcompactd0', 3), ('kswapd0', 2), ('kworker/0:0-events', 1)]  gpu 2477/1249 MHz 78C 230W gtt 47M cpu 2766MHz 73C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  stack                    90.5 +-  32.4  (n=2)
+                              drafts accepted 0.86
+  edit   stack                    81.2 +-   1.9  (n=2)
+                              drafts accepted 0.92
+  longdec32k stack                    40.5 +-   nan  (n=1)
+  long64k stack                  2367.5 +-   nan  (n=1)
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+SCREEN_DONE rc=0 prefill-min=1000

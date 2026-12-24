@@ -1,0 +1,10 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                       20  50.0% [29.9,  70.1]       n/a           2.1s      5.2s
+                       time-AUC 0.360 (horizon 9 s; success within 25% / 50% / 75% / 100% of it: 30.0% / 45.0% / 50.0% / 50.0%)
+                       by kind: code_edit 50% (n=20)
+fast-moe8                 20  60.0% [38.7,  78.1]       n/a           1.6s      3.9s  success +10.0 pts [ +0.0, +25.0] PASS  => PASS
+                       time-AUC 0.453 (horizon 9 s; success within 25% / 50% / 75% / 100% of it: 40.0% / 55.0% / 60.0% / 60.0%)  vs base +0.093 [+0.006, +0.220]
+                       by kind: code_edit 60% (n=20)
+                         hist-strata-cli-monitor-choose-glyphs arm 100%  base   0%
+                         impl-launch-params-check-name arm 100%  base   0%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

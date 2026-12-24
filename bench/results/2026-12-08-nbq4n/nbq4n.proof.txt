@@ -1,0 +1,10 @@
+MM_PROOF exact_old exact_old-r0-a0.engine.log: ok
+MM_PROOF exact_old exact_old-r1-a0.engine.log: ok
+MM_PROOF exact_new exact_new-r0-a0.engine.log: ok
+MM_PROOF exact_new exact_new-r1-a0.engine.log: ok
+MM_PROOF bal_new bal_new-r0-a0.engine.log: ok
+MM_PROOF bal_new bal_new-r1-a0.engine.log: ok
+MM_PROOF max_new max_new-r0-a0.engine.log: ok
+MM_PROOF max_new max_new-r1-a0.engine.log: ok
+MM_PROOF_SUMMARY bad_starts=0
+Q4N_ENV_PROOF ok: exact_old: 4 pids with 0 names (want >= 2) ok; exact_new: 3 pids with 2 names (want >= 2) ok; bal_new: 3 pids with 9 names (want >= 2) ok; max_new: 3 pids with 10 names (want >= 2) ok

@@ -1,0 +1,33 @@
+== BIS per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   d29b_new       n=2 mean    141.45 spread  0.07%  values 141.5, 141.4
+  short   d29b_old       n=2 mean    129.85 spread  0.08%  values 129.9, 129.8
+  short   d29c_new       n=2 mean    141.35 spread  0.21%  values 141.2, 141.5
+  short   d29d_new       n=2 mean    141.30 spread  0.00%  values 141.3, 141.3
+  short   d29d_old       n=2 mean    131.40 spread  2.62%  values 129.7, 133.1
+  short   main_new       n=2 mean    141.70 spread  0.14%  values 141.8, 141.6
+  short   main_old       n=2 mean    130.00 spread  0.00%  values 130.0, 130.0
+  edit    d29b_new       n=2 mean    172.65 spread  0.06%  values 172.7, 172.6
+  edit    d29b_old       n=2 mean    199.25 spread  0.05%  values 199.3, 199.2
+  edit    d29c_new       n=2 mean    172.55 spread  0.06%  values 172.5, 172.6
+  edit    d29d_new       n=2 mean    172.35 spread  0.06%  values 172.4, 172.3
+  edit    d29d_old       n=2 mean    199.65 spread  0.35%  values 199.3, 200.0
+  edit    main_new       n=2 mean    210.00 spread  0.00%  values 210.0, 210.0
+  edit    main_old       n=2 mean    202.85 spread  0.74%  values 202.1, 203.6
+BIS_PAIR d29d_new_vs_main_new short=-0.28% edit=-17.93%   (null short 0.14% edit 0.06%)
+BIS_VERDICT d29d_new_vs_main_new REGRESS (worst -17.93%; bars met on none)
+BIS_WINNER d29d_new_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29d_old_vs_main_new short=-7.27% edit=-4.93%   (null short 2.62% edit 0.35%)
+BIS_VERDICT d29d_old_vs_main_new REGRESS (worst -7.27%; bars met on none)
+BIS_WINNER d29d_old_vs_main_new short:main_new edit:main_new
+BIS_PAIR main_old_vs_main_new short=-8.26% edit=-3.40%   (null short 0.14% edit 0.74%)
+BIS_VERDICT main_old_vs_main_new REGRESS (worst -8.26%; bars met on none)
+BIS_WINNER main_old_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29b_new_vs_main_new short=-0.18% edit=-17.79%   (null short 0.14% edit 0.06%)
+BIS_VERDICT d29b_new_vs_main_new REGRESS (worst -17.79%; bars met on none)
+BIS_WINNER d29b_new_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29c_new_vs_main_new short=-0.25% edit=-17.83%   (null short 0.21% edit 0.06%)
+BIS_VERDICT d29c_new_vs_main_new REGRESS (worst -17.83%; bars met on none)
+BIS_WINNER d29c_new_vs_main_new short:main_new edit:main_new
+BIS_PAIR d29b_old_vs_main_new short=-8.36% edit=-5.12%   (null short 0.14% edit 0.05%)
+BIS_VERDICT d29b_old_vs_main_new REGRESS (worst -8.36%; bars met on none)
+BIS_WINNER d29b_old_vs_main_new short:main_new edit:main_new

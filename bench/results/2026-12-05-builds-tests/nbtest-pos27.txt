@@ -1,0 +1,1170 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-pos27
+        Start 193: iq_parity_fixtures
+        Start   1: dequant_vectors_test
+  1/430 Test   #1: dequant_vectors_test .........................   Passed    0.01 sec
+        Start   2: rope_yarn_golden_test
+  2/430 Test   #2: rope_yarn_golden_test ........................   Passed    0.01 sec
+        Start   3: dp4a_rdna1_host_test
+  3/430 Test #193: iq_parity_fixtures ...........................   Passed    0.15 sec
+        Start   4: expert_oracle_parts_test
+  4/430 Test   #4: expert_oracle_parts_test .....................   Passed    0.22 sec
+        Start   5: conversation_cache_test
+  5/430 Test   #5: conversation_cache_test ......................   Passed    0.31 sec
+        Start   6: conversation_segment_pool_test
+  6/430 Test   #3: dp4a_rdna1_host_test .........................   Passed    0.96 sec
+        Start   7: conversation_buffer_pool_test
+  7/430 Test   #6: conversation_segment_pool_test ...............   Passed    0.43 sec
+        Start   8: park_pool_policy_test
+  8/430 Test   #8: park_pool_policy_test ........................   Passed    0.00 sec
+        Start   9: verify_ecap_test
+  9/430 Test   #9: verify_ecap_test .............................   Passed    0.04 sec
+        Start  10: defer_rank_test
+ 10/430 Test  #10: defer_rank_test ..............................   Passed    0.01 sec
+        Start  11: conversation_spill_test
+ 11/430 Test  #11: conversation_spill_test ......................   Passed    0.55 sec
+        Start  12: prompt_checkpoint_grid_test
+ 12/430 Test  #12: prompt_checkpoint_grid_test ..................   Passed    0.00 sec
+        Start  13: conversation_split_failure_test
+ 13/430 Test  #13: conversation_split_failure_test ..............   Passed    0.00 sec
+        Start  14: conversation_cache_publication_test
+ 14/430 Test  #14: conversation_cache_publication_test ..........   Passed    0.07 sec
+        Start  15: conversation_memory_test
+ 15/430 Test  #15: conversation_memory_test .....................   Passed    0.00 sec
+        Start  16: conversation_file_test
+ 16/430 Test   #7: conversation_buffer_pool_test ................   Passed    1.11 sec
+        Start  17: session_save_reclaim_test
+ 17/430 Test  #17: session_save_reclaim_test ....................   Passed    0.00 sec
+        Start  18: batch_telemetry_test
+ 18/430 Test  #18: batch_telemetry_test .........................   Passed    0.00 sec
+        Start  19: conversation_heap_test
+ 19/430 Test  #19: conversation_heap_test .......................   Passed    0.62 sec
+        Start  20: residency_trim_test
+ 20/430 Test  #20: residency_trim_test ..........................   Passed    0.00 sec
+        Start  21: stream_watch_test
+ 21/430 Test  #21: stream_watch_test ............................   Passed    0.00 sec
+        Start  22: gpu_pause_time_test
+ 22/430 Test  #22: gpu_pause_time_test ..........................   Passed    0.15 sec
+        Start  23: reader_room_test
+ 23/430 Test  #23: reader_room_test .............................   Passed    0.00 sec
+        Start  24: device_error_exit_test
+ 24/430 Test  #24: device_error_exit_test .......................   Passed    0.01 sec
+        Start  25: kv_grow_rules_test
+ 25/430 Test  #25: kv_grow_rules_test ...........................   Passed    0.00 sec
+        Start  26: kv_dtype_guard_test
+ 26/430 Test  #26: kv_dtype_guard_test ..........................   Passed    0.00 sec
+        Start  27: ink_batch_budget_test
+ 27/430 Test  #27: ink_batch_budget_test ........................   Passed    0.00 sec
+        Start  28: ink_elastic_sec4_test
+ 28/430 Test  #28: ink_elastic_sec4_test ........................   Passed    0.61 sec
+        Start  29: ink_cold_lane_test
+ 29/430 Test  #29: ink_cold_lane_test ...........................   Passed    0.00 sec
+        Start  30: ink_kv_grow_test
+ 30/430 Test  #30: ink_kv_grow_test .............................   Passed    0.00 sec
+        Start  31: arch_probe_test
+ 31/430 Test  #31: arch_probe_test ..............................   Passed    0.00 sec
+        Start  32: ink_caps_test
+ 32/430 Test  #32: ink_caps_test ................................   Passed    0.00 sec
+        Start  33: ink_sm120_table_test
+ 33/430 Test  #33: ink_sm120_table_test .........................   Passed    0.00 sec
+        Start  34: ink_draft_rule_test
+ 34/430 Test  #34: ink_draft_rule_test ..........................   Passed    0.00 sec
+        Start  35: ink_kv_rule_test
+ 35/430 Test  #35: ink_kv_rule_test .............................   Passed    0.00 sec
+        Start  36: mapped_pages_test
+ 36/430 Test  #36: mapped_pages_test ............................   Passed    0.08 sec
+        Start  37: ink_expert_policy_test
+ 37/430 Test  #37: ink_expert_policy_test .......................   Passed    0.00 sec
+        Start  38: ink_pin_rule_test
+ 38/430 Test  #38: ink_pin_rule_test ............................   Passed    0.00 sec
+        Start  39: ink_names_test
+ 39/430 Test  #39: ink_names_test ...............................   Passed    0.00 sec
+        Start  40: ink_hip_promote_policy_test
+ 40/430 Test  #40: ink_hip_promote_policy_test ..................   Passed    0.00 sec
+        Start  41: ink_hip_port1_test
+ 41/430 Test  #41: ink_hip_port1_test ...........................   Passed    0.02 sec
+        Start  42: ink_hip_cap_test
+ 42/430 Test  #42: ink_hip_cap_test .............................   Passed    0.01 sec
+        Start  43: ink_hip_combo_test
+ 43/430 Test  #43: ink_hip_combo_test ...........................   Passed    0.00 sec
+        Start  44: ink_widen_test
+ 44/430 Test  #44: ink_widen_test ...............................   Passed    0.00 sec
+        Start  45: ink_dspark_layout_test
+ 45/430 Test  #45: ink_dspark_layout_test .......................   Passed    0.00 sec
+        Start  46: ink_kv_reserve_test
+ 46/430 Test  #46: ink_kv_reserve_test ..........................   Passed    0.00 sec
+        Start  47: ink_chunk_test
+ 47/430 Test  #47: ink_chunk_test ...............................   Passed    0.00 sec
+        Start  48: ink_sm120a_cmake
+ 48/430 Test  #48: ink_sm120a_cmake .............................   Passed    0.01 sec
+        Start  49: ink_sy_fit_test
+ 49/430 Test  #49: ink_sy_fit_test ..............................   Passed    0.00 sec
+        Start  50: ink_sample_topk_test
+ 50/430 Test  #16: conversation_file_test .......................   Passed    1.94 sec
+        Start  51: kv_host_dma_test
+ 51/430 Test  #51: kv_host_dma_test .............................   Passed    0.00 sec
+        Start  52: kfd_settle_test
+ 52/430 Test  #52: kfd_settle_test ..............................   Passed    0.00 sec
+        Start  53: kfd_quiet_test
+ 53/430 Test  #53: kfd_quiet_test ...............................   Passed    0.00 sec
+        Start  54: page_cache_drop_test
+ 54/430 Test  #54: page_cache_drop_test .........................   Passed    0.01 sec
+        Start  55: logit_bias_test
+ 55/430 Test  #55: logit_bias_test ..............................   Passed    0.01 sec
+        Start  56: gguf_reader_test
+ 56/430 Test  #56: gguf_reader_test .............................   Passed    0.00 sec
+        Start  57: gguf_split_test
+ 57/430 Test  #57: gguf_split_test ..............................   Passed    0.01 sec
+        Start  58: model_family_test
+ 58/430 Test  #58: model_family_test ............................   Passed    0.05 sec
+        Start  59: batch_read_test
+ 59/430 Test  #59: batch_read_test ..............................   Passed    0.00 sec
+        Start  60: gguf_geometry_test
+ 60/430 Test  #60: gguf_geometry_test ...........................   Passed    0.02 sec
+        Start  61: tuning_header_arch_family_test
+ 61/430 Test  #61: tuning_header_arch_family_test ...............   Passed    0.00 sec
+        Start  62: split_part_price_test
+ 62/430 Test  #62: split_part_price_test ........................   Passed    0.00 sec
+        Start  63: resident_ram_copy_test
+ 63/430 Test  #63: resident_ram_copy_test .......................   Passed    0.00 sec
+        Start  64: hy4_uma_pool_test
+ 64/430 Test  #64: hy4_uma_pool_test ............................   Passed    0.00 sec
+        Start  65: hy4_plan_math_test
+ 65/430 Test  #65: hy4_plan_math_test ...........................   Passed    0.00 sec
+        Start  66: split_rules_test
+ 66/430 Test  #66: split_rules_test .............................   Passed    0.00 sec
+        Start  67: gpu_report_test
+ 67/430 Test  #67: gpu_report_test ..............................   Passed    0.35 sec
+        Start  68: stage_reserve_test
+ 68/430 Test  #68: stage_reserve_test ...........................   Passed    0.00 sec
+        Start  69: split_walk_test
+ 69/430 Test  #69: split_walk_test ..............................   Passed    0.00 sec
+        Start  70: swap_budget_test
+ 70/430 Test  #70: swap_budget_test .............................   Passed    0.00 sec
+        Start  71: adapt_cost_guard_test
+ 71/430 Test  #71: adapt_cost_guard_test ........................   Passed    0.00 sec
+        Start  72: kmiss_tier_test
+ 72/430 Test  #72: kmiss_tier_test ..............................   Passed    0.00 sec
+        Start  73: prompt_tail_test
+ 73/430 Test  #73: prompt_tail_test .............................   Passed    0.00 sec
+        Start  74: prefill_plan_test
+ 74/430 Test  #74: prefill_plan_test ............................   Passed    0.00 sec
+        Start  75: q36_hybrid_fit_test
+ 75/430 Test  #75: q36_hybrid_fit_test ..........................   Passed    0.00 sec
+        Start  76: mtp_head_rule_test
+ 76/430 Test  #76: mtp_head_rule_test ...........................   Passed    0.00 sec
+        Start  77: qsa_batch_check_test
+ 77/430 Test  #77: qsa_batch_check_test .........................   Passed    0.00 sec
+        Start  78: qsa_query_rows_test
+ 78/430 Test  #78: qsa_query_rows_test ..........................   Passed    0.02 sec
+        Start  79: q36_context_fit_test
+ 79/430 Test  #79: q36_context_fit_test .........................   Passed    0.00 sec
+        Start  80: q36_expert_info_test
+ 80/430 Test  #80: q36_expert_info_test .........................   Passed    0.00 sec
+        Start  81: q36_metadata_test
+ 81/430 Test  #81: q36_metadata_test ............................   Passed    0.00 sec
+        Start  82: share_rules_test
+ 82/430 Test  #82: share_rules_test .............................   Passed    0.00 sec
+        Start  83: low_vram_rules_test
+ 83/430 Test  #83: low_vram_rules_test ..........................   Passed    0.00 sec
+        Start  84: sm75_series_test
+ 84/430 Test  #84: sm75_series_test .............................   Passed    0.00 sec
+        Start  85: dot_x4_policy_test
+ 85/430 Test  #85: dot_x4_policy_test ...........................   Passed    0.00 sec
+        Start  86: watchdog_limits_test
+ 86/430 Test  #86: watchdog_limits_test .........................   Passed    0.00 sec
+        Start  87: adapt_coverage_rules_test
+ 87/430 Test  #87: adapt_coverage_rules_test ....................   Passed    0.00 sec
+        Start  88: loan_rules_test
+ 88/430 Test  #88: loan_rules_test ..............................   Passed    0.00 sec
+        Start  89: equal_cut_rule_test
+ 89/430 Test  #89: equal_cut_rule_test ..........................   Passed    0.00 sec
+        Start  90: fit_out_rule_test
+ 90/430 Test  #90: fit_out_rule_test ............................   Passed    0.00 sec
+        Start  91: fused_tile_rule_test
+ 91/430 Test  #91: fused_tile_rule_test .........................   Passed    0.07 sec
+        Start  92: staged_group_rule_test
+ 92/430 Test  #92: staged_group_rule_test .......................   Passed    0.00 sec
+        Start  93: i8_expert_rule_test
+ 93/430 Test  #93: i8_expert_rule_test ..........................   Passed    0.00 sec
+        Start  94: q36_prompt_route_test
+ 94/430 Test  #94: q36_prompt_route_test ........................   Passed    0.00 sec
+        Start  95: cache_stats_test
+ 95/430 Test  #95: cache_stats_test .............................   Passed    0.00 sec
+        Start  96: req_timeline_test
+ 96/430 Test  #96: req_timeline_test ............................   Passed    0.00 sec
+        Start  97: idle_drain_test
+ 97/430 Test  #97: idle_drain_test ..............................   Passed    0.00 sec
+        Start  98: stream_floor_rule_test
+ 98/430 Test  #98: stream_floor_rule_test .......................   Passed    0.00 sec
+        Start  99: lm_walk_rule_test
+ 99/430 Test  #99: lm_walk_rule_test ............................   Passed    0.00 sec
+        Start 100: staged_fo_rule_test
+100/430 Test #100: staged_fo_rule_test ..........................   Passed    0.00 sec
+        Start 101: share_own_rule_test
+101/430 Test #101: share_own_rule_test ..........................   Passed    0.00 sec
+        Start 102: plain_floor_rule_test
+102/430 Test #102: plain_floor_rule_test ........................   Passed    0.00 sec
+        Start 103: own_only_line_test
+103/430 Test #103: own_only_line_test ...........................   Passed    0.00 sec
+        Start 104: dense_mmq_notice_test
+104/430 Test #104: dense_mmq_notice_test ........................   Passed    0.00 sec
+        Start 105: own_only_switches_test
+105/430 Test #105: own_only_switches_test .......................   Passed    0.00 sec
+        Start 106: fp16_rows_rule_test
+106/430 Test #106: fp16_rows_rule_test ..........................   Passed    0.00 sec
+        Start 107: bench_blob_layout_test
+107/430 Test #107: bench_blob_layout_test .......................   Passed    0.02 sec
+        Start 108: switch_point_rule_test
+108/430 Test #108: switch_point_rule_test .......................   Passed    0.00 sec
+        Start 109: fused_tq_default_test
+109/430 Test #109: fused_tq_default_test ........................   Passed    0.00 sec
+        Start 110: fused_tq_hip_test
+110/430 Test #110: fused_tq_hip_test ............................   Passed    0.00 sec
+        Start 111: mmq_resident_sort_test
+111/430 Test #111: mmq_resident_sort_test .......................   Passed    0.00 sec
+        Start 112: qsa_two_pass_test
+112/430 Test #112: qsa_two_pass_test ............................   Passed    1.89 sec
+        Start 113: qsa_two_pass_status_test
+113/430 Test #113: qsa_two_pass_status_test .....................   Passed    0.00 sec
+        Start 114: routed_stream_test
+114/430 Test #114: routed_stream_test ...........................   Passed    0.08 sec
+        Start 115: timer_marks_test
+115/430 Test #115: timer_marks_test .............................   Passed    0.00 sec
+        Start 116: mmq_ids_margin_test
+116/430 Test #116: mmq_ids_margin_test ..........................   Passed    0.00 sec
+        Start 117: fewrows_rule_test
+117/430 Test #117: fewrows_rule_test ............................   Passed    0.00 sec
+        Start 118: gp100_prompt_default_test
+118/430 Test #118: gp100_prompt_default_test ....................   Passed    0.00 sec
+        Start 119: adaptive_range_test
+119/430 Test #119: adaptive_range_test ..........................   Passed    0.00 sec
+        Start 120: message_cut_test
+120/430 Test #120: message_cut_test .............................   Passed    0.06 sec
+        Start 121: run_manifest_test
+121/430 Test #121: run_manifest_test ............................   Passed    0.00 sec
+        Start 122: host_limits_test
+122/430 Test #122: host_limits_test .............................   Passed    0.00 sec
+        Start 123: numa_balancing_test
+123/430 Test #123: numa_balancing_test ..........................   Passed    0.00 sec
+        Start 124: per_device_flag_test
+124/430 Test #124: per_device_flag_test .........................   Passed    0.00 sec
+        Start 125: per_device_flag_test_legacy
+125/430 Test #125: per_device_flag_test_legacy ..................   Passed    0.00 sec
+        Start 126: win_hip_risky_test
+126/430 Test #126: win_hip_risky_test ...........................   Passed    0.00 sec
+        Start 127: peer_autonomous_policy_test
+127/430 Test #127: peer_autonomous_policy_test ..................   Passed    0.00 sec
+        Start 128: io_priority_test
+128/430 Test #128: io_priority_test .............................***Skipped   0.00 sec
+        Start 129: vram_guard_test
+129/430 Test #129: vram_guard_test ..............................   Passed    0.05 sec
+        Start 130: grammar_test
+130/430 Test #130: grammar_test .................................   Passed    0.00 sec
+        Start 131: grammar_schema_test
+131/430 Test #131: grammar_schema_test ..........................   Passed    0.01 sec
+        Start 132: grammar_guard_test
+132/430 Test #132: grammar_guard_test ...........................   Passed    0.00 sec
+        Start 133: qsa_scores_gfx1100_parity
+133/430 Test  #50: ink_sample_topk_test .........................   Passed    3.55 sec
+        Start 134: qsa_select_bench
+134/430 Test #134: qsa_select_bench .............................   Passed    0.53 sec
+        Start 135: qsa_select_bench_fp32_tiled
+135/430 Test #135: qsa_select_bench_fp32_tiled ..................   Passed    1.21 sec
+        Start 136: exchange_storage_test
+136/430 Test #136: exchange_storage_test ........................   Passed    0.46 sec
+        Start 137: memory_guard_test
+137/430 Test #137: memory_guard_test ............................   Passed    0.02 sec
+        Start 138: file_expert_source_test
+138/430 Test #138: file_expert_source_test ......................   Passed    0.68 sec
+        Start 139: file_expert_source_test_rotation_gpu
+139/430 Test #139: file_expert_source_test_rotation_gpu .........   Passed    1.52 sec
+        Start 140: vmm_test
+140/430 Test #140: vmm_test .....................................   Passed    1.11 sec
+        Start 141: kv_grow_refused_test
+141/430 Test #141: kv_grow_refused_test .........................   Passed    1.20 sec
+        Start 142: expert_profile_save_test
+142/430 Test #142: expert_profile_save_test .....................   Passed    0.02 sec
+        Start 143: expert_profile_version_test
+143/430 Test #143: expert_profile_version_test ..................   Passed    0.02 sec
+        Start 144: expert_layout_test
+144/430 Test #144: expert_layout_test ...........................   Passed    1.05 sec
+        Start 145: native_dense_ple_key_test
+145/430 Test #145: native_dense_ple_key_test ....................   Passed    1.10 sec
+        Start 146: native_dense_price_test
+146/430 Test #146: native_dense_price_test ......................   Passed    1.17 sec
+        Start 147: native_dense_hc_default_test
+147/430 Test #147: native_dense_hc_default_test .................   Passed    0.02 sec
+        Start 148: expert_cache_per_layer_test
+148/430 Test #148: expert_cache_per_layer_test ..................   Passed    1.08 sec
+        Start 149: expert_cache_segmented_test
+149/430 Test #149: expert_cache_segmented_test ..................***Skipped   1.06 sec
+        Start 150: device_free_error_test
+150/430 Test #150: device_free_error_test .......................   Passed    1.08 sec
+        Start 151: pending_cuda_error_test
+151/430 Test #133: qsa_scores_gfx1100_parity ....................   Passed   14.57 sec
+        Start 152: expert_cache_slot_guard_test
+152/430 Test #151: pending_cuda_error_test ......................   Passed    1.12 sec
+        Start 156: conversation_ckpt_race_test
+153/430 Test #152: expert_cache_slot_guard_test .................   Passed    1.08 sec
+        Start 157: conversation_ckpt_race_test_vram_slots
+154/430 Test #156: conversation_ckpt_race_test ..................   Passed    4.12 sec
+        Start 158: conversation_validation_test
+155/430 Test #158: conversation_validation_test .................   Passed    0.05 sec
+        Start 159: hip_prefill_gemm
+156/430 Test #157: conversation_ckpt_race_test_vram_slots .......   Passed    4.18 sec
+        Start 160: hip_gemm_f16_io_parity
+157/430 Test #160: hip_gemm_f16_io_parity .......................   Passed    1.56 sec
+        Start 161: hip_q2_zero
+158/430 Test #161: hip_q2_zero ..................................   Passed    1.16 sec
+        Start 162: hip_qsa_nr_parity
+159/430 Test #159: hip_prefill_gemm .............................   Passed    4.69 sec
+        Start 163: hip_pf_cover_test
+160/430 Test #162: hip_qsa_nr_parity ............................   Passed   10.64 sec
+        Start 164: hip_expert_cache_staging
+161/430 Test #164: hip_expert_cache_staging .....................   Passed    1.08 sec
+        Start 165: hip_intrinsics
+162/430 Test #165: hip_intrinsics ...............................   Passed    1.09 sec
+        Start 166: hip_handoff
+163/430 Test #166: hip_handoff ..................................   Passed    1.13 sec
+        Start 167: hip_mapped_alias
+164/430 Test #167: hip_mapped_alias .............................   Passed    1.11 sec
+        Start 168: hip_native_qsa_score
+165/430 Test #168: hip_native_qsa_score .........................   Passed    1.09 sec
+        Start 169: hip_prefill_native_batch
+166/430 Test #169: hip_prefill_native_batch .....................   Passed    1.29 sec
+        Start 170: hip_gdn_rec_head
+167/430 Test #170: hip_gdn_rec_head .............................   Passed    2.45 sec
+        Start 171: hip_flag_order_test
+168/430 Test #171: hip_flag_order_test ..........................   Passed    1.56 sec
+        Start 172: hip_gdn_chunked
+169/430 Test #172: hip_gdn_chunked ..............................   Passed    7.47 sec
+        Start 173: hip_gdn_chunked_off
+170/430 Test #173: hip_gdn_chunked_off ..........................   Passed    2.27 sec
+        Start 174: hip_gdn_chunked_default
+171/430 Test #174: hip_gdn_chunked_default ......................   Passed    2.23 sec
+        Start 175: hip_prefill_wmma_gemm_parity
+172/430 Test #175: hip_prefill_wmma_gemm_parity .................   Passed    1.72 sec
+        Start 176: hip_prefill_hcd_exact_parity
+173/430 Test #176: hip_prefill_hcd_exact_parity .................***Skipped   0.08 sec
+        Start 177: hip_prefill_gr_write_norm_parity
+174/430 Test #177: hip_prefill_gr_write_norm_parity .............   Passed    3.49 sec
+        Start 178: hip_router_fast
+175/430 Test #163: hip_pf_cover_test ............................   Passed   37.28 sec
+        Start 179: hip_prompt_attn_wmma
+176/430 Test #178: hip_router_fast ..............................   Passed    1.44 sec
+        Start 180: hip_prefill_hipblaslt_gemm
+177/430 Test #180: hip_prefill_hipblaslt_gemm ...................***Skipped   0.08 sec
+        Start 181: hip_prefill_rocblas_gemm
+178/430 Test #181: hip_prefill_rocblas_gemm .....................***Skipped   0.08 sec
+        Start 182: rdna_wave_parity
+179/430 Test #182: rdna_wave_parity .............................   Passed    1.17 sec
+        Start 183: rdna_wave_parity_tsum
+180/430 Test #183: rdna_wave_parity_tsum ........................   Passed    1.34 sec
+        Start 184: rdna_wave_parity_rdna
+181/430 Test #179: hip_prompt_attn_wmma .........................   Passed    4.95 sec
+        Start 185: hip_dpp_shfl_parity
+182/430 Test #184: rdna_wave_parity_rdna ........................   Passed    1.34 sec
+        Start 186: rdna_mmvq_parity
+183/430 Test #185: hip_dpp_shfl_parity ..........................   Passed    1.08 sec
+        Start 187: rdna_mmvq_parity_native
+184/430 Test #186: rdna_mmvq_parity .............................   Passed    1.81 sec
+        Start 188: rdna_gr_parity
+185/430 Test #187: rdna_mmvq_parity_native ......................   Passed    1.77 sec
+        Start 189: rdna_gr_parity_q8
+186/430 Test #188: rdna_gr_parity ...............................   Passed    1.52 sec
+        Start 190: rdna_gr_parity_q8_fused
+187/430 Test #189: rdna_gr_parity_q8 ............................   Passed    1.47 sec
+        Start 191: dequant_s2_parity
+188/430 Test #190: rdna_gr_parity_q8_fused ......................   Passed    1.49 sec
+        Start 192: s2_gemv_parity
+189/430 Test #191: dequant_s2_parity ............................   Passed    1.14 sec
+        Start 194: iq_parity
+190/430 Test #192: s2_gemv_parity ...............................   Passed    1.10 sec
+        Start 195: dequant_wide_parity
+191/430 Test #194: iq_parity ....................................   Passed    1.21 sec
+        Start 196: dequant_fast_parity
+192/430 Test #195: dequant_wide_parity ..........................   Passed    8.19 sec
+        Start 197: iq_multi_parity
+193/430 Test #196: dequant_fast_parity ..........................   Passed   10.39 sec
+        Start 198: tq_pascal_bench
+194/430 Test #197: iq_multi_parity ..............................   Passed    3.26 sec
+        Start 199: iq_multi_parity_kq_nov2k
+195/430 Test #198: tq_pascal_bench ..............................   Passed    2.31 sec
+        Start 200: iq_multi_parity_kq_swiglu
+196/430 Test #199: iq_multi_parity_kq_nov2k .....................   Passed    3.13 sec
+        Start 201: iq_multi_parity_kq_nosub16
+197/430 Test #200: iq_multi_parity_kq_swiglu ....................   Passed    3.14 sec
+        Start 202: native_grouped_parity
+198/430 Test #201: iq_multi_parity_kq_nosub16 ...................   Passed    3.13 sec
+        Start 203: native_i8_parity
+199/430 Test #202: native_grouped_parity ........................***Failed    5.36 sec
+IQ2_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+IQ2_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ2_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84992 output floats written in all)
+IQ2_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ2_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+  IQ2_XS  /Q5_0    base 0, 3 groups, grid_groups 1: 1 of 13224 output/Q8 words differ  FAIL
+      first failure q8 word 432 (past the output): v1 0x2ade32fd  new 0x2adf32fd
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  IQ2_XS  /Q5_0    base 0, 3 groups, grid_groups 2: 1 of 13224 output/Q8 words differ  FAIL
+  IQ2_XS  /Q5_0    base 0, 3 groups, grid_groups 3: 1 of 13224 output/Q8 words differ  FAIL
+  IQ2_XS  /Q5_0    base 0, 3 groups, grid_groups 4: 1 of 13224 output/Q8 words differ  FAIL
+  IQ2_XS  /Q5_0    base 0, 5 groups, grid_groups 1: 2 of 13512 output/Q8 words differ  FAIL
+  IQ2_XS  /Q5_0    base 0, 5 groups, grid_groups 2: 2 of 13512 output/Q8 words differ  FAIL
+  IQ2_XS  /Q5_0    base 0, 5 groups, grid_groups 3: 2 of 13512 output/Q8 words differ  FAIL
+  IQ2_XS  /Q5_0    base 0, 5 groups, grid_groups 4: 2 of 13512 output/Q8 words differ  FAIL
+IQ2_XS  /Q5_0      512 x  256  84 calls: FAIL (77312 output floats written in all)
+IQ2_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ3_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ3_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ3_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ3_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ3_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ3_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+IQ2_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ4_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ4_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ4_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (85504 output floats written in all)
+IQ4_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ4_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81408 output floats written in all)
+IQ4_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ4_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ1_M   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ1_M   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ1_M   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ1_M   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+  IQ1_M   /Q8_0    base 0, 5 groups, grid_groups 1: 1 of 14016 output/Q8 words differ  FAIL
+      first failure q8 word 1341 (past the output): v1 0xc27f2e82  new 0xc2802e82
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  IQ1_M   /Q8_0    base 0, 5 groups, grid_groups 2: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 0, 5 groups, grid_groups 3: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 0, 5 groups, grid_groups 4: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 0, 8 groups, grid_groups 1: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 0, 8 groups, grid_groups 2: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 0, 8 groups, grid_groups 3: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 0, 8 groups, grid_groups 4: 1 of 14016 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 5 groups, grid_groups 1: 1 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 5 groups, grid_groups 2: 1 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 5 groups, grid_groups 3: 1 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 5 groups, grid_groups 4: 1 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 6 groups, grid_groups 1: 2 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 6 groups, grid_groups 2: 2 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 6 groups, grid_groups 3: 2 of 13512 output/Q8 words differ  FAIL
+  IQ1_M   /Q8_0    base 7, 6 groups, grid_groups 4: 2 of 13512 output/Q8 words differ  FAIL
+IQ1_M   /Q8_0      512 x  256  84 calls: FAIL (84480 output floats written in all)
+IQ1_M   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ1_M   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q2_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q2_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+Q2_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+  Q2_0    /Q8_0    base 0, 2 groups, grid_groups 1: 2 of 12648 output/Q8 words differ  FAIL
+      first failure q8 word 216 (past the output): v1 0x9f8d0c70  new 0x9f8c0c70
+      first failure q8 word 288 (past the output): v1 0x9f8d0c70  new 0x9f8c0c70
+      first failure: 2 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  Q2_0    /Q8_0    base 0, 2 groups, grid_groups 2: 2 of 12648 output/Q8 words differ  FAIL
+  Q2_0    /Q8_0    base 0, 2 groups, grid_groups 3: 2 of 12648 output/Q8 words differ  FAIL
+  Q2_0    /Q8_0    base 0, 2 groups, grid_groups 4: 2 of 12648 output/Q8 words differ  FAIL
+  Q2_0    /Q8_0    base 0, 8 groups, grid_groups 1: 2 of 13944 output/Q8 words differ  FAIL
+  Q2_0    /Q8_0    base 0, 8 groups, grid_groups 2: 2 of 13944 output/Q8 words differ  FAIL
+  Q2_0    /Q8_0    base 0, 8 groups, grid_groups 3: 2 of 13944 output/Q8 words differ  FAIL
+  Q2_0    /Q8_0    base 0, 8 groups, grid_groups 4: 2 of 13944 output/Q8 words differ  FAIL
+Q2_0    /Q8_0      512 x  256  84 calls: FAIL (80896 output floats written in all)
+Q2_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q2_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q4_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+Q4_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (72704 output floats written in all)
+Q4_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+Q4_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q4_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+Q4_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q4_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (71680 output floats written in all)
+Q5_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q5_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q5_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (74240 output floats written in all)
+Q5_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+Q5_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (75264 output floats written in all)
+Q5_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+Q5_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q6_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+Q6_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q6_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+Q6_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q6_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+  Q8_0    /IQ4_NL  base 7, 5 groups, grid_groups 1: 1 of 13512 output/Q8 words differ  FAIL
+      first failure q8 word 612 (past the output): v1 0xdb24399d  new 0xdb23399d
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  Q8_0    /IQ4_NL  base 7, 5 groups, grid_groups 2: 1 of 13512 output/Q8 words differ  FAIL
+  Q8_0    /IQ4_NL  base 7, 5 groups, grid_groups 3: 1 of 13512 output/Q8 words differ  FAIL
+  Q8_0    /IQ4_NL  base 7, 5 groups, grid_groups 4: 1 of 13512 output/Q8 words differ  FAIL
+Q8_0    /IQ4_NL    512 x  256  84 calls: FAIL (80896 output floats written in all)
+Q8_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+      first failure q8 word 3609 (past the output): v1 0xa4e51452  new 0xa4e61452
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 1: 1 of 64500 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 2: 1 of 64500 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 3: 1 of 64500 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 4: 1 of 64500 output/Q8 words differ  FAIL
+Q2_0    /Q2_0     2560 x  640  84 calls: FAIL (409600 output floats written in all)
+IQ3_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ1_M   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+IQ1_M   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+  IQ1_M   /Q5_0    base 0, 8 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+      first failure q8 word 1215 (past the output): v1 0x52b03f32  new 0x52af3f32
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  IQ1_M   /Q5_0    base 0, 8 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 0, 8 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 0, 8 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 0, 7 groups, grid_groups 1: 2 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 0, 7 groups, grid_groups 2: 2 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 0, 7 groups, grid_groups 3: 2 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 0, 7 groups, grid_groups 4: 2 of 65760 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 7, 5 groups, grid_groups 1: 1 of 64500 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 7, 5 groups, grid_groups 2: 1 of 64500 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 7, 5 groups, grid_groups 3: 1 of 64500 output/Q8 words differ  FAIL
+  IQ1_M   /Q5_0    base 7, 5 groups, grid_groups 4: 1 of 64500 output/Q8 words differ  FAIL
+IQ1_M   /Q5_0     2560 x  640  84 calls: FAIL (424960 output floats written in all)
+IQ1_M   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (427520 output floats written in all)
+IQ2_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (353280 output floats written in all)
+IQ2_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (376320 output floats written in all)
+IQ2_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (381440 output floats written in all)
+IQ2_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (419840 output floats written in all)
+IQ2_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (358400 output floats written in all)
+IQ2_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (412160 output floats written in all)
+IQ2_S   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (430080 output floats written in all)
+IQ2_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ2_S   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (389120 output floats written in all)
+IQ2_S   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+      first failure q8 word 3771 (past the output): v1 0x05701838  new 0x05711838
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 0, 7 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 1: 1 of 64140 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 2: 1 of 64140 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 3: 1 of 64140 output/Q8 words differ  FAIL
+  Q2_0    /Q2_0    base 7, 5 groups, grid_groups 4: 1 of 64140 output/Q8 words differ  FAIL
+Q2_0    /Q2_0     2560 x  640  84 calls: FAIL (371200 output floats written in all)
+  Q2_0    /IQ4_NL  base 0, 5 groups, grid_groups 1: 1 of 63240 output/Q8 words differ  FAIL
+      first failure q8 word 666 (past the output): v1 0xb03e15a8  new 0xb03f15a8
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  Q2_0    /IQ4_NL  base 0, 5 groups, grid_groups 2: 1 of 63240 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 0, 5 groups, grid_groups 3: 1 of 63240 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 0, 5 groups, grid_groups 4: 1 of 63240 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 0, 9 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 0, 9 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 0, 9 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 0, 9 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 7, 8 groups, grid_groups 1: 2 of 64500 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 7, 8 groups, grid_groups 2: 2 of 64500 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 7, 8 groups, grid_groups 3: 2 of 64500 output/Q8 words differ  FAIL
+  Q2_0    /IQ4_NL  base 7, 8 groups, grid_groups 4: 2 of 64500 output/Q8 words differ  FAIL
+Q2_0    /IQ4_NL   2560 x  640  84 calls: FAIL (394240 output floats written in all)
+  Q2_0    /Q5_0    base 0, 5 groups, grid_groups 1: 1 of 63240 output/Q8 words differ  FAIL
+      first failure q8 word 1404 (past the output): v1 0x8eaf139d  new 0x8eae139d
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  Q2_0    /Q5_0    base 0, 5 groups, grid_groups 2: 1 of 63240 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 0, 5 groups, grid_groups 3: 1 of 63240 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 0, 5 groups, grid_groups 4: 1 of 63240 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 0, 7 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 0, 7 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 0, 7 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 0, 7 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 7, 1 groups, grid_groups 1: 1 of 61800 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 7, 1 groups, grid_groups 2: 1 of 61800 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 7, 1 groups, grid_groups 3: 1 of 61800 output/Q8 words differ  FAIL
+  Q2_0    /Q5_0    base 7, 1 groups, grid_groups 4: 1 of 61800 output/Q8 words differ  FAIL
+Q2_0    /Q5_0     2560 x  640  84 calls: FAIL (355840 output floats written in all)
+Q2_0    /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (373760 output floats written in all)
+  IQ3_XXS /IQ4_NL  base 0, 5 groups, grid_groups 1: 1 of 63780 output/Q8 words differ  FAIL
+      first failure q8 word 1800 (past the output): v1 0xc6954c1d  new 0xc6964c1d
+      first failure: 1 words differ: 0 both non-finite, 0 finite output floats (max relative difference 0.000e+00)
+  IQ3_XXS /IQ4_NL  base 0, 5 groups, grid_groups 2: 1 of 63780 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 0, 5 groups, grid_groups 3: 1 of 63780 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 0, 5 groups, grid_groups 4: 1 of 63780 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 0, 7 groups, grid_groups 1: 1 of 65760 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 0, 7 groups, grid_groups 2: 1 of 65760 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 0, 7 groups, grid_groups 3: 1 of 65760 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 0, 7 groups, grid_groups 4: 1 of 65760 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 1: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 2: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 3: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 4: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 1: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 2: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 3: 1 of 64500 output/Q8 words differ  FAIL
+  IQ3_XXS /IQ4_NL  base 7, 6 groups, grid_groups 4: 1 of 64500 output/Q8 words differ  FAIL
+IQ3_XXS /IQ4_NL   2560 x  640  84 calls: FAIL (396800 output floats written in all)
+IQ3_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (407040 output floats written in all)
+IQ3_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ4_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ4_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ4_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ4_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+  IQ3_S   /IQ4_XS  base 0, 1 groups, grid_groups 1: 1121 of 61656 output/Q8 words differ  FAIL
+      first failure word 2 (row 0 col 2): v1 8462.40723 (0x460439a1)  new 8462.40527 (0x4604399f)
+      first failure word 7 (row 0 col 7): v1 -72156.9141 (0xc78cee75)  new -72156.9219 (0xc78cee76)
+      first failure word 12 (row 0 col 12): v1 15766.9473 (0x46765bca)  new 15766.9492 (0x46765bcc)
+      first failure word 17 (row 0 col 17): v1 25647.2695 (0x46c85e8a)  new 25647.2734 (0x46c85e8c)
+      first failure word 19 (row 0 col 19): v1 -203866.562 (0xc84716a4)  new -203866.594 (0xc84716a6)
+      first failure word 20 (row 0 col 20): v1 68612.5469 (0x47860246)  new 68612.5391 (0x47860245)
+      first failure: 1121 words differ: 0 both non-finite, 1121 finite output floats (max relative difference 8.432e-04)
+  IQ3_S   /IQ4_XS  base 0, 1 groups, grid_groups 2: 1121 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 1 groups, grid_groups 3: 1121 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 1 groups, grid_groups 4: 1121 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 2 groups, grid_groups 1: 7791 of 62952 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 2 groups, grid_groups 2: 7791 of 62952 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 2 groups, grid_groups 3: 7791 of 62952 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 2 groups, grid_groups 4: 7791 of 62952 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 3 groups, grid_groups 1: 6788 of 62736 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 3 groups, grid_groups 2: 6788 of 62736 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 3 groups, grid_groups 3: 6788 of 62736 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 3 groups, grid_groups 4: 6788 of 62736 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 5 groups, grid_groups 1: 15976 of 64464 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 5 groups, grid_groups 2: 15976 of 64464 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 5 groups, grid_groups 3: 15976 of 64464 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 5 groups, grid_groups 4: 15976 of 64464 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 8 groups, grid_groups 1: 27214 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 8 groups, grid_groups 2: 27214 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 8 groups, grid_groups 3: 27214 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 8 groups, grid_groups 4: 27214 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 6 groups, grid_groups 1: 27109 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 6 groups, grid_groups 2: 27109 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 6 groups, grid_groups 3: 27109 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 0, 6 groups, grid_groups 4: 27109 of 66624 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 1 groups, grid_groups 1: 1135 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 1 groups, grid_groups 2: 1135 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 1 groups, grid_groups 3: 1135 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 1 groups, grid_groups 4: 1135 of 61656 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 2 groups, grid_groups 1: 4307 of 62304 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 2 groups, grid_groups 2: 4307 of 62304 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 2 groups, grid_groups 3: 4307 of 62304 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 2 groups, grid_groups 4: 4307 of 62304 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 3 groups, grid_groups 1: 14716 of 64248 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 3 groups, grid_groups 2: 14716 of 64248 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 3 groups, grid_groups 3: 14716 of 64248 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 3 groups, grid_groups 4: 14716 of 64248 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 4 groups, grid_groups 1: 19224 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 4 groups, grid_groups 2: 19224 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 4 groups, grid_groups 3: 19224 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 4 groups, grid_groups 4: 19224 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 6 groups, grid_groups 1: 19418 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 6 groups, grid_groups 2: 19418 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 6 groups, grid_groups 3: 19418 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 6 groups, grid_groups 4: 19418 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 5 groups, grid_groups 1: 18968 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 5 groups, grid_groups 2: 18968 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 5 groups, grid_groups 3: 18968 of 65112 output/Q8 words differ  FAIL
+  IQ3_S   /IQ4_XS  base 7, 5 groups, grid_groups 4: 18968 of 65112 output/Q8 words differ  FAIL
+IQ3_S   /IQ4_XS   2560 x  768  84 calls: FAIL (371200 output floats written in all)
+native_grouped_parity: 156 failures
+
+        Start 204: mmvf_rows_parity
+200/430 Test #204: mmvf_rows_parity .............................   Passed    2.75 sec
+        Start 205: shared_expert_parity
+201/430 Test #205: shared_expert_parity .........................   Passed    1.18 sec
+        Start 206: verify_parity
+202/430 Test #206: verify_parity ................................   Passed    1.26 sec
+        Start 207: gr_parity
+203/430 Test #207: gr_parity ....................................   Passed    3.36 sec
+        Start 208: gr_parity_down_pf2
+204/430 Test #208: gr_parity_down_pf2 ...........................   Passed    3.36 sec
+        Start 209: gr_parity_down_pf3
+205/430 Test #209: gr_parity_down_pf3 ...........................   Passed    3.34 sec
+        Start 210: qsa_merge_daily_parity_default
+206/430 Test #210: qsa_merge_daily_parity_default ...............   Passed    2.71 sec
+        Start 211: qsa_merge_daily_parity_daily
+207/430 Test #211: qsa_merge_daily_parity_daily .................   Passed    2.74 sec
+        Start 212: gemm_dequant_side_parity
+208/430 Test #212: gemm_dequant_side_parity .....................   Passed    2.77 sec
+        Start 213: gdn_parity
+209/430 Test #213: gdn_parity ...................................   Passed    1.72 sec
+        Start 214: gdn_parity_split
+210/430 Test #214: gdn_parity_split .............................   Passed    1.43 sec
+        Start 215: s2_gemv_q8_parity
+211/430 Test #215: s2_gemv_q8_parity ............................   Passed    1.10 sec
+        Start 216: sampler_parity
+212/430 Test #216: sampler_parity ...............................   Passed    1.94 sec
+        Start 217: spec_verify_parity
+213/430 Test #217: spec_verify_parity ...........................   Passed    4.06 sec
+        Start 218: spec_proposal_parity
+214/430 Test #203: native_i8_parity .............................   Passed   38.36 sec
+        Start 219: sampler_parity_one_block
+215/430 Test #218: spec_proposal_parity .........................   Passed    1.13 sec
+        Start 220: sampler_parity_old
+216/430 Test #219: sampler_parity_one_block .....................   Passed    2.30 sec
+        Start 221: rope_parity
+217/430 Test #221: rope_parity ..................................   Passed    1.10 sec
+        Start 222: quantize_act_parity
+218/430 Test #222: quantize_act_parity ..........................   Passed    1.18 sec
+        Start 223: route_window_parity
+219/430 Test #223: route_window_parity ..........................   Passed    1.16 sec
+        Start 224: route_resident_parity
+220/430 Test #220: sampler_parity_old ...........................   Passed    5.96 sec
+        Start 225: route_prior_parity
+221/430 Test #224: route_resident_parity ........................   Passed    1.23 sec
+        Start 226: native_moe_gated_test
+222/430 Test #225: route_prior_parity ...........................   Passed    1.13 sec
+        Start 227: defer_fold_parity
+223/430 Test #226: native_moe_gated_test ........................   Passed    1.09 sec
+        Start 228: router_top10_parity
+224/430 Test #227: defer_fold_parity ............................   Passed    1.10 sec
+        Start 229: native_multi_parity
+225/430 Test #228: router_top10_parity ..........................   Passed    1.14 sec
+        Start 230: kv_steps_parity
+226/430 Test #229: native_multi_parity ..........................   Passed    1.22 sec
+        Start 231: resident_plan_parity
+227/430 Test #230: kv_steps_parity ..............................   Passed    1.21 sec
+        Start 232: gr_multi_parity
+228/430 Test #231: resident_plan_parity .........................   Passed    1.19 sec
+        Start 233: hc_persist_parity
+229/430 Test #232: gr_multi_parity ..............................   Passed    1.13 sec
+        Start 234: hc_persist_default_off
+230/430 Test #233: hc_persist_parity ............................   Passed    1.66 sec
+        Start 235: s_gemv_parity
+231/430 Test #234: hc_persist_default_off .......................   Passed    1.68 sec
+        Start 236: elementwise_parity
+232/430 Test #235: s_gemv_parity ................................   Passed    1.11 sec
+        Start 237: bf16_gemv_parity
+233/430 Test #236: elementwise_parity ...........................   Passed    1.14 sec
+        Start 238: s_gemv_q8k_parity
+234/430 Test #237: bf16_gemv_parity .............................   Passed    1.25 sec
+        Start 239: qsa_parity
+235/430 Test #238: s_gemv_q8k_parity ............................   Passed    1.13 sec
+        Start 240: qsa_topk_parity
+236/430 Test #239: qsa_parity ...................................   Passed    1.67 sec
+        Start 241: qsa_topk_parity_reg_always
+237/430 Test #240: qsa_topk_parity ..............................   Passed    1.77 sec
+        Start 242: ple_parity
+238/430 Test #242: ple_parity ...................................***Failed    0.02 sec
+ple_parity: required PLE table is missing or incompatible: ../../Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf (cannot open ../../Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf)
+
+        Start 243: ple_iq4nl_dequant_test
+239/430 Test #243: ple_iq4nl_dequant_test .......................   Passed    1.09 sec
+        Start 244: kv_q8_parity
+240/430 Test #241: qsa_topk_parity_reg_always ...................   Passed    1.79 sec
+        Start 245: kv_stream_parity
+241/430 Test #244: kv_q8_parity .................................   Passed    1.21 sec
+        Start 246: kv_window_parity
+242/430 Test #246: kv_window_parity .............................   Passed    8.28 sec
+        Start 247: kv_hybrid_parity
+243/430 Test #247: kv_hybrid_parity .............................   Passed    1.26 sec
+        Start 248: kv_q4_parity
+244/430 Test #248: kv_q4_parity .................................   Passed    1.11 sec
+        Start 249: verify_batch_parity
+245/430 Test #249: verify_batch_parity ..........................   Passed    1.14 sec
+        Start 250: batch_rows_parity
+246/430 Test #245: kv_stream_parity .............................   Passed   14.09 sec
+        Start 251: cvec_parity
+247/430 Test #250: batch_rows_parity ............................***Failed   13.88 sec
+sync: unspecified launch failure
+batch rows parity (#2234 kernels against the per-row launches)
+  qsa_block_scores_rows, 1 rows (own keys each)                    bitwise
+  qsa_block_topk over 1 rows == one call per row                   bitwise
+  qsa_block_scores_rows, 2 rows (own keys each)                    bitwise
+  qsa_block_topk over 2 rows == one call per row                   bitwise
+  qsa_block_scores_rows, 4 rows (own keys each)                    bitwise
+  qsa_block_topk over 4 rows == one call per row                   bitwise
+  qsa_block_scores_rows, 8 rows (own keys each)                    bitwise
+  qsa_block_topk over 8 rows == one call per row                   bitwise
+  qsa_decode_attn_batch_rows, 1 rows, int8 pools (own pools each)  bitwise
+  qsa_decode_attn_batch_rows, 1 rows, fp16 pools (own pools each)  bitwise
+  qsa_decode_attn_batch_rows, 3 rows, int8 pools (own pools each)  bitwise
+  qsa_decode_attn_batch_rows, 3 rows, fp16 pools (own pools each)  bitwise
+
+        Start 252: s2_expert_grouped_parity
+248/430 Test #252: s2_expert_grouped_parity .....................   Passed    2.28 sec
+        Start 253: platform_memory_test
+249/430 Test #253: platform_memory_test .........................***Skipped   0.13 sec
+        Start 254: pin_budget_test
+250/430 Test #254: pin_budget_test ..............................   Passed    1.01 sec
+        Start 255: pinned_alias_test
+251/430 Test #255: pinned_alias_test ............................***Skipped   0.02 sec
+        Start 257: pinned_shared_test
+252/430 Test #257: pinned_shared_test ...........................   Passed    1.03 sec
+        Start 258: ple_reader_selftest
+253/430 Test #258: ple_reader_selftest ..........................   Passed   46.64 sec
+        Start 259: ple_reader_stress
+254/430 Test #259: ple_reader_stress ............................   Passed   52.61 sec
+        Start 260: ple_residency_test
+255/430 Test #260: ple_residency_test ...........................   Passed    0.00 sec
+        Start 261: auto_cache_test
+256/430 Test #261: auto_cache_test ..............................   Passed    0.00 sec
+        Start 262: qwen35_sampling_test
+257/430 Test #262: qwen35_sampling_test .........................   Passed    0.00 sec
+        Start 263: hip_device_selftest
+258/430 Test #263: hip_device_selftest ..........................   Passed    0.08 sec
+        Start 264: arch_defaults_test
+259/430 Test #264: arch_defaults_test ...........................   Passed    0.00 sec
+        Start 265: pcie_share_rule_test
+260/430 Test #265: pcie_share_rule_test .........................   Passed    0.00 sec
+        Start 266: kpack_path_test
+261/430 Test #266: kpack_path_test ..............................   Passed    0.00 sec
+        Start 267: amd_community_test
+262/430 Test #267: amd_community_test ...........................   Passed    0.00 sec
+        Start 268: amd_community_test_dot_off
+263/430 Test #268: amd_community_test_dot_off ...................   Passed    0.00 sec
+        Start 269: gfx12_extra_test
+264/430 Test #269: gfx12_extra_test .............................   Passed    0.00 sec
+        Start 270: gfx11_extra_test
+265/430 Test #270: gfx11_extra_test .............................   Passed    0.00 sec
+        Start 271: nv_defaults_test
+266/430 Test #271: nv_defaults_test .............................   Passed    0.00 sec
+        Start 272: device_hits_plan_test
+267/430 Test #272: device_hits_plan_test ........................   Passed    0.00 sec
+        Start 273: adapt_fetch_default_test
+268/430 Test #273: adapt_fetch_default_test .....................   Passed    0.00 sec
+        Start 274: kva_test
+269/430 Test #274: kva_test .....................................   Passed    0.00 sec
+        Start 275: hipblaslt_tuning_test
+270/430 Test #275: hipblaslt_tuning_test ........................   Passed    0.00 sec
+        Start 276: adapt_async_default_test
+271/430 Test #276: adapt_async_default_test .....................   Passed    0.00 sec
+        Start 277: uma_cache_test
+272/430 Test #277: uma_cache_test ...............................   Passed    0.00 sec
+        Start 278: suffix_drafter_test
+273/430 Test #278: suffix_drafter_test ..........................   Passed    0.09 sec
+        Start 279: controller_test
+274/430 Test #279: controller_test ..............................   Passed    0.00 sec
+        Start 280: draft_policy_test
+275/430 Test #280: draft_policy_test ............................   Passed    0.00 sec
+        Start 281: window_rule_test
+276/430 Test #281: window_rule_test .............................   Passed    0.00 sec
+        Start 282: draft_vocab_test
+277/430 Test #282: draft_vocab_test .............................   Passed    0.00 sec
+        Start 283: spec_start_test
+278/430 Test #283: spec_start_test ..............................   Passed    0.00 sec
+        Start 284: message_boundary_test
+279/430 Test #284: message_boundary_test ........................   Passed    0.00 sec
+        Start 285: reply_branch_test
+280/430 Test #285: reply_branch_test ............................   Passed    0.00 sec
+        Start 286: split_ring_test
+281/430 Test #286: split_ring_test ..............................   Passed    0.00 sec
+        Start 287: split_convert_parallel_test
+282/430 Test #287: split_convert_parallel_test ..................   Passed    0.01 sec
+        Start 288: conv_cache_test
+283/430 Test #288: conv_cache_test ..............................   Passed    0.00 sec
+        Start 289: adapt_decay_test
+284/430 Test #289: adapt_decay_test .............................   Passed    0.00 sec
+        Start 290: window_limits_test
+285/430 Test #290: window_limits_test ...........................   Passed    0.01 sec
+        Start 291: serve_stop_bound_test
+286/430 Test #291: serve_stop_bound_test ........................   Passed    0.02 sec
+        Start 292: lookup_default_test
+287/430 Test #292: lookup_default_test ..........................   Passed    0.00 sec
+        Start 293: tail_skip_default_test
+288/430 Test #293: tail_skip_default_test .......................   Passed    0.00 sec
+        Start 294: cgroup_mem_test
+289/430 Test #294: cgroup_mem_test ..............................   Passed    0.00 sec
+        Start 295: volta_forever_test
+290/430 Test #295: volta_forever_test ...........................   Passed    0.00 sec
+        Start 296: nvfp4_recipe_test
+291/430 Test #296: nvfp4_recipe_test ............................   Passed    0.00 sec
+        Start 297: dot_x4_test
+292/430 Test #297: dot_x4_test ..................................   Passed    0.00 sec
+        Start 298: ssd_stream_test
+293/430 Test #298: ssd_stream_test ..............................   Passed    0.09 sec
+        Start 299: vram_request_notice_test
+294/430 Test #299: vram_request_notice_test .....................   Passed    0.00 sec
+        Start 300: window_evict_test
+295/430 Test #300: window_evict_test ............................   Passed    0.00 sec
+        Start 301: draft_kv_plan_test
+296/430 Test #301: draft_kv_plan_test ...........................   Passed    0.00 sec
+        Start 302: coupled_draft_test
+297/430 Test #302: coupled_draft_test ...........................   Passed    0.00 sec
+        Start 303: penalty_window_test
+298/430 Test #303: penalty_window_test ..........................   Passed    0.00 sec
+        Start 304: slot_history_test
+299/430 Test #304: slot_history_test ............................   Passed    0.00 sec
+        Start 305: sampler_greedy_rule_test
+300/430 Test #305: sampler_greedy_rule_test .....................   Passed    0.00 sec
+        Start 306: spec_prob_test
+301/430 Test #306: spec_prob_test ...............................   Passed    3.36 sec
+        Start 307: gated_proposal_test
+302/430 Test #307: gated_proposal_test ..........................   Passed    0.00 sec
+        Start 308: spec_admission_default
+303/430 Test #308: spec_admission_default .......................   Passed    0.01 sec
+        Start 309: spec_admission_pick
+304/430 Test #309: spec_admission_pick ..........................   Passed    0.00 sec
+        Start 310: spec_admission_top
+305/430 Test #310: spec_admission_top ...........................   Passed    0.00 sec
+        Start 311: spec_admission_exact_top_only
+306/430 Test #311: spec_admission_exact_top_only ................   Passed    0.00 sec
+        Start 312: draft_cap_test
+307/430 Test #312: draft_cap_test ...............................   Passed    0.00 sec
+        Start 313: bf16_bits_test
+308/430 Test #313: bf16_bits_test ...............................   Passed    0.88 sec
+        Start 314: batch_rows_test
+309/430 Test #314: batch_rows_test ..............................   Passed    0.00 sec
+        Start 315: batch_groups_test
+310/430 Test #315: batch_groups_test ............................   Passed    0.00 sec
+        Start 316: bdone_drafts_test
+311/430 Test #316: bdone_drafts_test ............................   Passed    0.00 sec
+        Start 317: tap_plan_test
+312/430 Test #317: tap_plan_test ................................   Passed    0.00 sec
+        Start 318: dequant_q5_1_test
+313/430 Test #318: dequant_q5_1_test ............................   Passed    0.00 sec
+        Start 319: native_arithmetic_parity
+314/430 Test #319: native_arithmetic_parity .....................   Passed    0.17 sec
+        Start 320: native_arithmetic_parity_avx
+315/430 Test #320: native_arithmetic_parity_avx .................   Passed    0.70 sec
+        Start 321: native_arithmetic_parity_kq256
+316/430 Test #321: native_arithmetic_parity_kq256 ...............   Passed    0.17 sec
+        Start 322: native_arithmetic_parity_mt1
+317/430 Test #322: native_arithmetic_parity_mt1 .................   Passed    0.15 sec
+        Start 323: native_arithmetic_parity_no512
+318/430 Test #323: native_arithmetic_parity_no512 ...............   Passed    0.17 sec
+        Start 324: native_arithmetic_parity_ggml
+319/430 Test #324: native_arithmetic_parity_ggml ................   Passed    0.17 sec
+        Start 325: native_arithmetic_parity_nvfp4_avx2
+320/430 Test #325: native_arithmetic_parity_nvfp4_avx2 ..........   Passed    0.17 sec
+        Start 326: native_arithmetic_parity_nvfp4_ggml
+321/430 Test #326: native_arithmetic_parity_nvfp4_ggml ..........   Passed    0.17 sec
+        Start 327: pool_determinism
+322/430 Test #327: pool_determinism .............................   Passed   63.32 sec
+        Start 328: pool_determinism_dep_off
+323/430 Test #328: pool_determinism_dep_off .....................   Passed   22.86 sec
+        Start 329: pool_tasks_test
+324/430 Test #329: pool_tasks_test ..............................   Passed    7.97 sec
+        Start 330: router_dot_parity
+325/430 Test #330: router_dot_parity ............................   Passed    0.04 sec
+        Start 331: router_dot_parity_avx
+326/430 Test #331: router_dot_parity_avx ........................   Passed    0.03 sec
+        Start 332: kq512_parity
+327/430 Test #332: kq512_parity .................................***Skipped   0.00 sec
+        Start 333: iq512_gather_parity_scalar
+328/430 Test #333: iq512_gather_parity_scalar ...................   Passed    0.01 sec
+        Start 334: iq512_gather_parity_gather
+329/430 Test #334: iq512_gather_parity_gather ...................   Passed    0.00 sec
+        Start 335: iq_avx2_parity
+330/430 Test #335: iq_avx2_parity ...............................   Passed    0.14 sec
+        Start 336: iq_avx2_parity_iq3s_mt1
+331/430 Test #336: iq_avx2_parity_iq3s_mt1 ......................   Passed    0.14 sec
+        Start 337: iq_avx1_parity
+332/430 Test #337: iq_avx1_parity ...............................   Passed    0.11 sec
+        Start 338: q8k_quant_parity
+333/430 Test #338: q8k_quant_parity .............................   Passed    0.01 sec
+        Start 339: q8k_quant_parity_avx
+334/430 Test #339: q8k_quant_parity_avx .........................   Passed    0.01 sec
+        Start 340: quant_selftest
+335/430 Test #340: quant_selftest ...............................   Passed    0.00 sec
+        Start 341: sk_tier_test
+336/430 Test #341: sk_tier_test .................................   Passed    0.01 sec
+        Start 342: nvfp4_decode_model_test
+337/430 Test #342: nvfp4_decode_model_test ......................   Passed    0.00 sec
+        Start 343: type_geometry_oracle
+338/430 Test #343: type_geometry_oracle .........................   Passed    0.00 sec
+        Start 344: quant_parity
+339/430 Test #344: quant_parity .................................   Passed   13.95 sec
+        Start 345: quant_golden_regen
+340/430 Test #345: quant_golden_regen ...........................***Skipped   0.00 sec
+        Start 346: no_mmq_symbols
+341/430 Test #346: no_mmq_symbols ...............................   Passed    0.27 sec
+        Start 347: no_ggml_symbols
+342/430 Test #347: no_ggml_symbols ..............................   Passed    4.56 sec
+        Start 348: hip_prefill_fused_moe
+343/430 Test #348: hip_prefill_fused_moe ........................   Passed    2.18 sec
+        Start 349: hip_prefill_fused_iq
+344/430 Test #349: hip_prefill_fused_iq .........................   Passed   69.79 sec
+        Start 350: hip_prefill_fused_iq_f16
+345/430 Test #350: hip_prefill_fused_iq_f16 .....................   Passed   90.32 sec
+        Start 351: hip_prefill_fused_q36
+346/430 Test #351: hip_prefill_fused_q36 ........................***Skipped   1.05 sec
+        Start 352: hip_prefill_expert_paths_bench
+347/430 Test #352: hip_prefill_expert_paths_bench ...............   Passed    2.19 sec
+        Start 353: hip_gr_upmix_parity
+348/430 Test #353: hip_gr_upmix_parity ..........................   Passed   19.31 sec
+        Start 354: hip_prefill_fused_iq_q8d
+349/430 Test #354: hip_prefill_fused_iq_q8d .....................   Passed   32.55 sec
+        Start 355: hip_prefill_fused_iq_q8gu
+350/430 Test #355: hip_prefill_fused_iq_q8gu ....................***Skipped   1.12 sec
+        Start 356: hip_prefill_fused_iq_q6k
+351/430 Test #356: hip_prefill_fused_iq_q6k .....................***Skipped   1.08 sec
+        Start 357: hip_prefill_fused_iq_tq
+352/430 Test #357: hip_prefill_fused_iq_tq ......................   Passed   34.39 sec
+        Start 358: hip_prefill_fused_iq_tqh
+353/430 Test #358: hip_prefill_fused_iq_tqh .....................   Passed   34.57 sec
+        Start 359: hip_prefill_decode_golden
+354/430 Test #359: hip_prefill_decode_golden ....................   Passed    1.11 sec
+        Start 360: nvfp4_cpu_parity
+355/430 Test #360: nvfp4_cpu_parity .............................   Passed    0.19 sec
+        Start 361: native_expert_parity_new_iq1_m_q2_0
+356/430 Test #361: native_expert_parity_new_iq1_m_q2_0 ..........   Passed    9.79 sec
+        Start 362: native_expert_parity_new_iq1_m_iq4_nl
+357/430 Test #362: native_expert_parity_new_iq1_m_iq4_nl ........   Passed   10.26 sec
+        Start 363: native_expert_parity_new_iq1_m_q5_0
+358/430 Test #363: native_expert_parity_new_iq1_m_q5_0 ..........   Passed    9.98 sec
+        Start 364: native_expert_parity_new_iq1_m_q8_0
+359/430 Test #364: native_expert_parity_new_iq1_m_q8_0 ..........   Passed    9.97 sec
+        Start 365: native_expert_parity_new_iq2_xxs_q2_0
+360/430 Test #365: native_expert_parity_new_iq2_xxs_q2_0 ........   Passed    2.93 sec
+        Start 366: native_expert_parity_new_iq2_xxs_iq4_nl
+361/430 Test #366: native_expert_parity_new_iq2_xxs_iq4_nl ......   Passed    3.21 sec
+        Start 367: native_expert_parity_new_iq2_xxs_q5_0
+362/430 Test #367: native_expert_parity_new_iq2_xxs_q5_0 ........   Passed    2.93 sec
+        Start 368: native_expert_parity_new_iq2_xxs_q8_0
+363/430 Test #368: native_expert_parity_new_iq2_xxs_q8_0 ........   Passed    2.90 sec
+        Start 369: native_expert_parity_new_iq2_xs_q2_0
+364/430 Test #369: native_expert_parity_new_iq2_xs_q2_0 .........   Passed    4.70 sec
+        Start 370: native_expert_parity_new_iq2_xs_iq4_nl
+365/430 Test #370: native_expert_parity_new_iq2_xs_iq4_nl .......   Passed    4.95 sec
+        Start 371: native_expert_parity_new_iq2_xs_q5_0
+366/430 Test #371: native_expert_parity_new_iq2_xs_q5_0 .........   Passed    4.65 sec
+        Start 372: native_expert_parity_new_iq2_xs_q8_0
+367/430 Test #372: native_expert_parity_new_iq2_xs_q8_0 .........   Passed    4.67 sec
+        Start 373: native_expert_parity_new_iq2_s_q2_0
+368/430 Test #373: native_expert_parity_new_iq2_s_q2_0 ..........   Passed    5.09 sec
+        Start 374: native_expert_parity_new_iq2_s_iq4_nl
+369/430 Test #374: native_expert_parity_new_iq2_s_iq4_nl ........   Passed    5.39 sec
+        Start 375: native_expert_parity_new_iq2_s_q5_0
+370/430 Test #375: native_expert_parity_new_iq2_s_q5_0 ..........   Passed    5.10 sec
+        Start 376: native_expert_parity_new_iq2_s_q8_0
+371/430 Test #376: native_expert_parity_new_iq2_s_q8_0 ..........   Passed    5.11 sec
+        Start 377: native_expert_parity_new_q2_0_q2_0
+372/430 Test #377: native_expert_parity_new_q2_0_q2_0 ...........   Passed    1.27 sec
+        Start 378: native_expert_parity_new_q2_0_iq4_nl
+373/430 Test #378: native_expert_parity_new_q2_0_iq4_nl .........   Passed    1.55 sec
+        Start 379: native_expert_parity_new_q2_0_q5_0
+374/430 Test #379: native_expert_parity_new_q2_0_q5_0 ...........   Passed    1.32 sec
+        Start 380: native_expert_parity_new_q2_0_q8_0
+375/430 Test #380: native_expert_parity_new_q2_0_q8_0 ...........   Passed    1.30 sec
+        Start 381: native_expert_parity_new_iq3_xxs_q2_0
+376/430 Test #381: native_expert_parity_new_iq3_xxs_q2_0 ........   Passed    2.40 sec
+        Start 382: native_expert_parity_new_iq3_xxs_iq4_nl
+377/430 Test #382: native_expert_parity_new_iq3_xxs_iq4_nl ......   Passed    2.64 sec
+        Start 383: native_expert_parity_new_iq3_xxs_q5_0
+378/430 Test #383: native_expert_parity_new_iq3_xxs_q5_0 ........   Passed    2.34 sec
+        Start 384: native_expert_parity_new_iq3_xxs_q8_0
+379/430 Test #384: native_expert_parity_new_iq3_xxs_q8_0 ........   Passed    2.39 sec
+        Start 385: native_expert_parity_new_iq4_xs_q2_0
+380/430 Test #385: native_expert_parity_new_iq4_xs_q2_0 .........   Passed    1.83 sec
+        Start 386: native_expert_parity_new_iq4_xs_iq4_nl
+381/430 Test #386: native_expert_parity_new_iq4_xs_iq4_nl .......   Passed    2.14 sec
+        Start 387: native_expert_parity_new_iq4_xs_q5_0
+382/430 Test #387: native_expert_parity_new_iq4_xs_q5_0 .........   Passed    1.82 sec
+        Start 388: native_expert_parity_new_iq4_xs_q8_0
+383/430 Test #388: native_expert_parity_new_iq4_xs_q8_0 .........   Passed    1.88 sec
+        Start 389: native_dense_types_parity
+384/430 Test #389: native_dense_types_parity ....................   Passed    3.43 sec
+        Start 390: pool_affinity_test
+385/430 Test #390: pool_affinity_test ...........................   Passed    0.01 sec
+        Start 391: expert_multi_test
+386/430 Test #391: expert_multi_test ............................***Skipped   0.00 sec
+        Start 392: q2_bitplane_parity
+387/430 Test #392: q2_bitplane_parity ...........................   Passed    0.00 sec
+        Start 393: native_hadamard_test
+388/430 Test #393: native_hadamard_test .........................***Skipped   0.00 sec
+        Start 394: tq_cpu_parity
+389/430 Test #394: tq_cpu_parity ................................***Skipped   0.00 sec
+        Start 395: tq_cpu_parity_avx2
+390/430 Test #395: tq_cpu_parity_avx2 ...........................***Skipped   0.01 sec
+        Start 396: tqp_cpu_test
+391/430 Test #396: tqp_cpu_test .................................   Passed    0.02 sec
+        Start 397: tqp_cpu_test_avx2
+392/430 Test #397: tqp_cpu_test_avx2 ............................   Passed    0.02 sec
+        Start 398: tqp_cpu_test_fast
+393/430 Test #398: tqp_cpu_test_fast ............................   Passed    0.02 sec
+        Start 399: tqp_cpu_test_avx2_fast
+394/430 Test #399: tqp_cpu_test_avx2_fast .......................   Passed    0.02 sec
+        Start 400: expert_parity
+395/430 Test #400: expert_parity ................................***Skipped   0.00 sec
+        Start 401: pool_test
+396/430 Test #401: pool_test ....................................***Skipped   0.00 sec
+        Start 402: pool_cores_test
+397/430 Test #402: pool_cores_test ..............................   Passed    0.03 sec
+        Start 403: pool_plan_test
+398/430 Test #403: pool_plan_test ...............................   Passed    0.00 sec
+        Start 404: numa_pool_test
+399/430 Test #404: numa_pool_test ...............................   Passed    0.00 sec
+        Start 405: cgroup_cpu_test
+400/430 Test #405: cgroup_cpu_test ..............................   Passed    0.00 sec
+        Start 406: cgroup_quota_plan_test
+401/430 Test #406: cgroup_quota_plan_test .......................   Passed    0.00 sec
+        Start 407: card_node_test
+402/430 Test #407: card_node_test ...............................   Passed    0.01 sec
+        Start 408: home_cpus_test
+403/430 Test #408: home_cpus_test ...............................   Passed    0.00 sec
+        Start 409: warm_policy_test
+404/430 Test #409: warm_policy_test .............................   Passed    0.00 sec
+        Start 410: copy_events_test
+405/430 Test #410: copy_events_test .............................   Passed    0.04 sec
+        Start 411: pool_stress
+406/430 Test #411: pool_stress ..................................   Passed    0.00 sec
+        Start 412: isa_guard_check
+407/430 Test #412: isa_guard_check ..............................   Passed    1.55 sec
+        Start 413: direct_file_async_test
+408/430 Test #413: direct_file_async_test .......................   Passed    0.00 sec
+        Start 414: aux_cpus_test
+409/430 Test #414: aux_cpus_test ................................   Passed    0.01 sec
+        Start 415: mgpu_device_set_test
+410/430 Test #415: mgpu_device_set_test .........................   Passed    0.00 sec
+        Start 416: mgpu_placement_test
+411/430 Test #416: mgpu_placement_test ..........................   Passed    0.25 sec
+        Start 417: mgpu_transport_choice_test
+412/430 Test #417: mgpu_transport_choice_test ...................   Passed    0.00 sec
+        Start 418: mgpu_pcie_link_test
+413/430 Test #418: mgpu_pcie_link_test ..........................   Passed    0.39 sec
+        Start 419: mgpu_device_guard_test
+414/430 Test #419: mgpu_device_guard_test .......................   Passed    0.04 sec
+        Start 420: mgpu_probe_test
+415/430 Test #420: mgpu_probe_test ..............................   Passed    1.13 sec
+        Start 421: mgpu_transport_test
+416/430 Test #421: mgpu_transport_test ..........................***Skipped   1.14 sec
+        Start 422: dot_avx2_verify
+417/430 Test #422: dot_avx2_verify ..............................   Passed    7.80 sec
+        Start 423: act_avx512_verify
+418/430 Test #423: act_avx512_verify ............................***Skipped   0.00 sec
+        Start 424: kq_dots_avx2_test
+419/430 Test #424: kq_dots_avx2_test ............................   Passed    0.11 sec
+        Start 425: ink_host_sk_test
+420/430 Test #425: ink_host_sk_test .............................   Passed    0.02 sec
+        Start 426: strata_reader_layout_test
+421/430 Test #426: strata_reader_layout_test ....................   Passed    0.01 sec
+        Start 427: ink_vision_policy_test
+422/430 Test #427: ink_vision_policy_test .......................   Passed    0.00 sec
+        Start 428: ink_expert_split_test
+423/430 Test #428: ink_expert_split_test ........................   Passed    1.18 sec
+        Start 429: ink_tail_skip_test
+424/430 Test #429: ink_tail_skip_test ...........................   Passed    0.00 sec
+        Start 430: ink_host_simd_test
+425/430 Test #430: ink_host_simd_test ...........................   Passed    0.01 sec

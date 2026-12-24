@@ -1,0 +1,52 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 3,
+ "cases": [
+  "short",
+  "long32k",
+  "long64k"
+ ],
+ "note": "AI nbai-iq2b (box-queue agent 2026-12-08): the corrected rerun of nbai-iq2 (void: forbid-regex slip on the 73-row table, stale gdn counter, noisy base). Question: does the Flash-Next IQ2_XS exact-tier member STRATA_GDN_CHUNKED=1 still give >= +2% long prefill (earlier +5.0% at 64K, T-2310 on the rc) on the candidate build 77c737c36 (rebuilt build-ip31m-102), no case worse than -3%? arms base / gdn (only that switch), cases short / long32k / long64k, confirm tier, 3 starts per arm; base repeats at positions 1, 4, 5 = drift control.",
+ "proof": {
+  "base": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve",
+   "prefill gemm: hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)"
+  ],
+  "gdn": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve",
+   "prefill gemm: hipBLASLt tuning enabled \\(73 rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "base": [
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
+  ],
+  "gdn": [
+   "prefill gemm: hipBLASLt tuning enabled \\(101 rows",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
+  ]
+ },
+ "stop": [
+  "a start whose engine log lacks its proof lines is INERT",
+  "a forbidden line = CONTAMINATED: VOID",
+  "free disk on the nvme below 25 GiB: stop the stage",
+  "slow-regime start (cold 32K prefill below the floor): redone twice, then flagged"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {},
+   "args": {}
+  },
+  "gdn": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {}
+  }
+ }
+}

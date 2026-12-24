@@ -1,0 +1,110 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+STARTDIAG 2026-12-03T02:00:01 prev_run_s=NA gap_s=NA rd_sect=40958085796 wr_sect=130544376 io_ticks_ms=24883240 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=17160196 mlocked_kb=0 memavail_kb=60244028 nvme_temp_c=48 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:01:41 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 10.27 56.2 s (0.18 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 78.2 short 78.2 edit 80.6 edit 84.2 longdec32k 50.5/2132p 31410t long64k 64.4/2376p 65198t  foreign CPU 2% [('kcompactd0', 11), ('kworker/u133:7-KFD IH', 1), ('kworker/4:0-events', 1)]  gpu 2463/1249 MHz 72C 218W gtt 47M cpu 2840MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 192 s run
+STARTDIAG 2026-12-03T02:03:38 prev_run_s=192 gap_s=217 rd_sect=41119846204 wr_sect=133138056 io_ticks_ms=24950323 d_rd_sect=161760408 d_wr_sect=2593680 d_io_ticks_ms=67083 cached_kb=14479384 mlocked_kb=0 memavail_kb=60505848 nvme_temp_c=49 compact_stall_d=46
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:05:19 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.20 57.6 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 iq3s-stack           short 81.6 short 84.6 edit 90.2 edit 86.6 longdec32k 52.6/2137p 31410t long64k 66.1/2389p 65198t  foreign CPU 2% [('kcompactd0', 10), ('kworker/1:0-mm_percpu_wq', 1), ('systemd-oomd', 0)]  gpu 2470/1249 MHz 73C 217W gtt 47M cpu 2942MHz 72C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 197 s run
+STARTDIAG 2026-12-03T02:07:20 prev_run_s=197 gap_s=222 rd_sect=41283110268 wr_sect=133138912 io_ticks_ms=25018497 d_rd_sect=163264064 d_wr_sect=856 d_io_ticks_ms=68174 cached_kb=14188792 mlocked_kb=0 memavail_kb=60515788 nvme_temp_c=50 compact_stall_d=10
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:09:03 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.11 59.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 dup                  short 80.4 short 84.6 edit 86.2 edit 13.1 longdec32k 54.3/2132p 31410t long64k 64.4/2296p 65198t  foreign CPU 24% [('kworker/0:0+events_freezable', 52), ('kcompactd0', 25), ('systemd', 0)]  gpu 2381/1249 MHz 72C 211W gtt 47M cpu 2864MHz 76C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 255 s run
+STARTDIAG 2026-12-03T02:12:00 prev_run_s=255 gap_s=280 rd_sect=41449676540 wr_sect=133139736 io_ticks_ms=25089265 d_rd_sect=166566272 d_wr_sect=824 d_io_ticks_ms=70768 cached_kb=12599104 mlocked_kb=0 memavail_kb=60512852 nvme_temp_c=49 compact_stall_d=14
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:13:42 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.28 58.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 spare                short 80.2 short 80.2 edit 86.4 edit 83.7 longdec32k 52.0/2139p 31410t long64k 61.1/2376p 65198t  foreign CPU 2% [('kcompactd0', 6), ('kworker/0:1-events_freezable', 2), ('kworker/1:0-mm_percpu_wq', 1)]  gpu 2476/1249 MHz 73C 220W gtt 47M cpu 2939MHz 73C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 194 s run
+STARTDIAG 2026-12-03T02:15:39 prev_run_s=194 gap_s=219 rd_sect=41614403052 wr_sect=133140528 io_ticks_ms=25164571 d_rd_sect=164726512 d_wr_sect=792 d_io_ticks_ms=75306 cached_kb=13365916 mlocked_kb=0 memavail_kb=60496540 nvme_temp_c=60 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:17:23 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.58 60.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 dup-spare            short 94.3 short 80.1 edit 89.8 edit 87.7 longdec32k 53.7/2133p 31410t long64k 64.4/2374p 65199t  foreign CPU 2% [('kcompactd0', 12), ('kworker/0:1-events', 2), ('kworker/u133:0-KFD IH', 1)]  gpu 2457/1249 MHz 74C 219W gtt 47M cpu 2813MHz 74C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 193 s run
+STARTDIAG 2026-12-03T02:19:17 prev_run_s=193 gap_s=218 rd_sect=41782577124 wr_sect=133141408 io_ticks_ms=25234367 d_rd_sect=168174072 d_wr_sect=880 d_io_ticks_ms=69796 cached_kb=13440112 mlocked_kb=0 memavail_kb=60513112 nvme_temp_c=59 compact_stall_d=3
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:21:01 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 12.03 60.8 s (0.20 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 dup-spare-place      short 79.5 short 73.9 edit 86.2 edit 83.3 longdec32k 51.0/2130p 31411t long64k 63.4/2373p 65199t  foreign CPU 2% [('kcompactd0', 6), ('kworker/0:1-events_freezable', 1), ('kworker/u133:15-KFD IH', 1)]  gpu 2478/1230 MHz 74C 220W gtt 47M cpu 2835MHz 74C igpu 0%/vcn 0% fclk 0
+SETTLE 20 after a 196 s run
+STARTDIAG 2026-12-03T02:22:58 prev_run_s=196 gap_s=221 rd_sect=41950649428 wr_sect=133142112 io_ticks_ms=25303743 d_rd_sect=168072304 d_wr_sect=704 d_io_ticks_ms=69376 cached_kb=13423952 mlocked_kb=0 memavail_kb=60502728 nvme_temp_c=58 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T02:24:38 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 10.77 56.8 s (0.19 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 base-late            short 95.1 short 87.8 edit 84.4 edit 86.5 longdec32k 53.3/1595p 31411t long64k 65.3/2386p 65199t  foreign CPU 7% [('kworker/0:1+events_freezable', 61), ('kcompactd0', 17), ('kswapd0', 2)]  gpu 2509/1249 MHz 73C 219W gtt 47M cpu 2720MHz 73C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  iq3s-stack               83.1 +-  19.1  (n=2)
+                              drafts accepted 0.82
+  short  dup                      82.5 +-  26.7  (n=2)   vs iq3s-stack:  -0.7% +-  9.2%  -> no difference
+                              drafts accepted 0.80
+  short  spare                    80.2 +-   0.0  (n=2)   vs iq3s-stack:  -3.5% +- 22.9%  -> no difference
+                              drafts accepted 0.82
+  short  dup-spare                87.2 +-  90.2  (n=2)   vs iq3s-stack:  +4.9% +- 131.5%  -> no difference
+                              drafts accepted 0.83
+  short  dup-spare-place          76.7 +-  35.6  (n=2)   vs iq3s-stack:  -7.7% +- 65.8%  -> no difference
+                              drafts accepted 0.79
+  short  base-late                91.4 +-  46.4  (n=2)   vs iq3s-stack: +10.0% +- 78.8%  -> no difference
+                              drafts accepted 0.86
+  edit   iq3s-stack               88.4 +-  22.9  (n=2)
+                              drafts accepted 0.90
+  edit   dup                      49.6 +- 464.6  (n=2)   vs iq3s-stack: -43.8% +- 499.6%  -> no difference
+                              drafts accepted 0.89
+  edit   spare                    85.1 +-  17.2  (n=2)   vs iq3s-stack:  -3.8% +-  6.5%  -> no difference
+                              drafts accepted 0.89
+  edit   dup-spare                88.8 +-  13.3  (n=2)   vs iq3s-stack:  +0.4% +- 10.8%  -> no difference
+                              drafts accepted 0.91
+  edit   dup-spare-place          84.8 +-  18.4  (n=2)   vs iq3s-stack:  -4.1% +-  5.0%  -> no difference
+                              drafts accepted 0.90
+  edit   base-late                85.5 +-  13.3  (n=2)   vs iq3s-stack:  -3.3% +- 41.0%  -> no difference
+                              drafts accepted 0.91
+  longdec32k iq3s-stack               52.6 +-   nan  (n=1)
+  longdec32k dup                      54.3 +-   nan  (n=1)   vs iq3s-stack:  +3.2% +-  nan%  -> no difference
+  longdec32k spare                    52.0 +-   nan  (n=1)   vs iq3s-stack:  -1.1% +-  nan%  -> no difference
+  longdec32k dup-spare                53.7 +-   nan  (n=1)   vs iq3s-stack:  +2.1% +-  nan%  -> no difference
+  longdec32k dup-spare-place          51.0 +-   nan  (n=1)   vs iq3s-stack:  -3.0% +-  nan%  -> no difference
+  longdec32k base-late                53.3 +-   nan  (n=1)   vs iq3s-stack:  +1.3% +-  nan%  -> no difference
+  long64k iq3s-stack             2388.8 +-   nan  (n=1)
+  long64k dup                    2295.7 +-   nan  (n=1)   vs iq3s-stack:  -3.9% +-  nan%  -> no difference
+  long64k spare                  2375.9 +-   nan  (n=1)   vs iq3s-stack:  -0.5% +-  nan%  -> no difference
+  long64k dup-spare              2373.5 +-   nan  (n=1)   vs iq3s-stack:  -0.6% +-  nan%  -> no difference
+  long64k dup-spare-place        2373.3 +-   nan  (n=1)   vs iq3s-stack:  -0.6% +-  nan%  -> no difference
+  long64k base-late              2385.5 +-   nan  (n=1)   vs iq3s-stack:  -0.1% +-  nan%  -> no difference
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+  dup                  DIFFERENT text -> lossy or placement-dependent: quality gate
+  spare                DIFFERENT text -> lossy or placement-dependent: quality gate
+  dup-spare            DIFFERENT text -> lossy or placement-dependent: quality gate
+  dup-spare-place      DIFFERENT text -> lossy or placement-dependent: quality gate
+  base-late            DIFFERENT text -> lossy or placement-dependent: quality gate
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+  base drift (late base run vs early): short +10.0%  edit -3.3%  longdec32k +1.3%  long64k -0.1%  -> ORDER EFFECT (more than 5%): arms are judged against the mean of both base runs, treat every PROMOTE below as unconfirmed
+  dup                  short -5.5%  edit -42.9%  longdec32k +2.5%  long64k -3.8%  -> drop
+  spare                short -8.1%  edit -2.2%  longdec32k -1.8%  long64k -0.5%  -> drop
+  dup-spare            short -0.1%  edit +2.1%  longdec32k +1.4%  long64k -0.6%  -> PROMOTE to confirm
+  dup-spare-place      short -12.1%  edit -2.5%  longdec32k -3.7%  long64k -0.6%  -> drop
+SCREEN_DONE rc=0 prefill-min=1000

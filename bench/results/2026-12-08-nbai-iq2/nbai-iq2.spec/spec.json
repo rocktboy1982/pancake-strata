@@ -1,0 +1,82 @@
+{
+ "base": "configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json",
+ "lossy": true,
+ "prefill": true,
+ "reps": 2,
+ "cases": [
+  "short",
+  "long64k"
+ ],
+ "note": "AI2 nbai-iq2 (box-queue agent 2026-12-07): ALL-IN round 1 of Flash-Next IQ2_XS (main engine, flash_next geometry) on build-ip31m-102. base = the stock preset, nothing added; exact = the pancake-exact preset env (table, ADAPT_SWAPS_AUTO, PROMPT_TAIL W64, ADAPT_KMISS 2,4, HIP_RAW_BUFFER_WEIGHTS=2, --adapt-every 1 --adapt-swaps 32) + STRATA_GDN_CHUNKED=1; allin-ecap = exact + the pancake preset's VERIFY_ECAP=0 (MIN_ROWS 5, lossy); allin-tail = exact + STRATA_ROUTE_TAIL_SKIP=4 (lossy): never both together (never measured together). LEAN (owner 2026-12-07): allin-ecap dropped (ECAP / tail alternatives already screened), cases short / long64k, confirm tier, n=2 per arm.",
+ "proof": {
+  "base": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve"
+  ],
+  "exact": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ],
+  "allin-tail": [
+   "engine started: /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata --serve",
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)"
+  ]
+ },
+ "forbid": {
+  "base": [
+   "prefill gemm: hipBLASLt tuning enabled \\([0-9]+ rows, gfx1100, version 100500\\)",
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
+  ],
+  "exact": [
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
+  ],
+  "allin-tail": [
+   "prefill gemm: dense MMQ on \\(STRATA_DENSE_MMQ=1\\)"
+  ]
+ },
+ "stop": [
+  "more than two slow-regime redos in a row: stop the stage and read the box",
+  "free disk on the nvme below 25 GiB at any time: stop the stage",
+  "an arm whose proof line is missing in its engine log did not act (INERT): no verdict for that arm",
+  "an arm whose engine log shows a forbidden line is CONTAMINATED: VOID"
+ ],
+ "arms": {
+  "base": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {},
+   "args": {}
+  },
+  "exact": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_HIP_RAW_BUFFER_WEIGHTS": "2",
+    "STRATA_GDN_CHUNKED": "1"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  },
+  "allin-tail": {
+   "exe": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata",
+   "env": {
+    "STRATA_HIPBLASLT_TUNING": "/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/tuning/gfx1100-hipblaslt-100500.txt",
+    "STRATA_ADAPT_SWAPS_AUTO": "1",
+    "STRATA_PROMPT_TAIL": "1",
+    "STRATA_PROMPT_TAIL_W": "64",
+    "STRATA_ADAPT_KMISS": "2,4",
+    "STRATA_HIP_RAW_BUFFER_WEIGHTS": "2",
+    "STRATA_GDN_CHUNKED": "1",
+    "STRATA_ROUTE_TAIL_SKIP": "4"
+   },
+   "args": {
+    "--adapt-every": "1",
+    "--adapt-swaps": "32"
+   }
+  }
+ }
+}

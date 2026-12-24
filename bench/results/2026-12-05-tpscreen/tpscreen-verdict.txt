@@ -1,0 +1,11 @@
+tpscreen 2026-12-05 05:39:16
+RESOLVE p5 None FAIL (want gfx1100-hipblaslt-100500.txt)
+RESOLVE p4 None FAIL (want gfx1100-hipblaslt-100401.txt)
+SCREEN rc=0
+table line count=0 (expect >= 3: warmup, packaged, packaged-late); core-10.2 proof lines=9 (expect >= 4); refusal/mismatch lines=0 (expect 0)
+LONG64K median prompt tok/s: {}
+GAIN_PCT packaged vs fallback: None (gate >= +10)
+TEXT short packaged [] fallback [] DIFFERENT (E1 allows last-bit drift: read the texts, not a failure by itself)
+TEXT edit packaged [] fallback [] DIFFERENT (E1 allows last-bit drift: read the texts, not a failure by itself)
+GATE_SPEED FAIL
+TPSCREEN_VERDICT FAIL

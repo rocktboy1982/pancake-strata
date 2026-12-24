@@ -1,0 +1,39 @@
+== TIER per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   bal_p29        n=2 mean    152.15 spread  0.07%  values 152.1, 152.2
+  short   exact_old      n=2 mean    130.20 spread  0.31%  values 130.4, 130.0
+  short   exact_p29      n=2 mean    146.20 spread  6.50%  values 141.6, 150.8
+  short   max_p29        n=2 mean    152.20 spread  0.13%  values 152.1, 152.3
+  edit    bal_p29        n=2 mean    176.55 spread  0.17%  values 176.4, 176.7
+  edit    exact_old      n=2 mean    202.70 spread  0.69%  values 203.4, 202.0
+  edit    exact_p29      n=2 mean    192.65 spread 19.79%  values 210.0, 175.3
+  edit    max_p29        n=2 mean    176.70 spread  0.23%  values 176.5, 176.9
+  long3k  bal_p29        n=2 mean   1838.40 spread  0.26%  values 1840.8, 1836.0
+  long3k  exact_old      n=2 mean   1798.75 spread  0.51%  values 1794.2, 1803.3
+  long3k  exact_p29      n=2 mean   1797.90 spread  1.80%  values 1781.9, 1813.9
+  long3k  max_p29        n=2 mean   1873.85 spread  0.22%  values 1875.9, 1871.8
+  long64k bal_p29        n=2 mean   3081.20 spread  0.05%  values 3081.9, 3080.5
+  long64k exact_old      n=2 mean   3050.40 spread  0.14%  values 3052.5, 3048.3
+  long64k exact_p29      n=2 mean   3058.50 spread  0.05%  values 3059.2, 3057.8
+  long64k max_p29        n=2 mean   3236.30 spread  0.04%  values 3236.9, 3235.7
+TIER_PAIR exact_p29_vs_exact_old short=+12.29% edit=-4.96% long3k=-0.05% long64k=+0.27%   (null short 6.50% edit 19.79% long3k 1.80% long64k 0.14%)
+TIER_VERDICT exact_p29_vs_exact_old REGRESS (worst -4.96%; bars met on short)
+TIER_WINNER exact_p29_vs_exact_old short:exact_p29 edit:tie long3k:tie long64k:exact_p29
+TIER_PAIR bal_p29_vs_exact_old short=+16.86% edit=-12.90% long3k=+2.20% long64k=+1.01%   (null short 0.31% edit 0.69% long3k 0.51% long64k 0.14%)
+TIER_VERDICT bal_p29_vs_exact_old REGRESS (worst -12.90%; bars met on short,long3k)
+TIER_WINNER bal_p29_vs_exact_old short:bal_p29 edit:exact_old long3k:bal_p29 long64k:bal_p29
+TIER_PAIR max_p29_vs_exact_old short=+16.90% edit=-12.83% long3k=+4.18% long64k=+6.09%   (null short 0.31% edit 0.69% long3k 0.51% long64k 0.14%)
+TIER_VERDICT max_p29_vs_exact_old REGRESS (worst -12.83%; bars met on short,long3k,long64k)
+TIER_WINNER max_p29_vs_exact_old short:max_p29 edit:exact_old long3k:max_p29 long64k:max_p29
+P29_TEXT exact_p29 vs exact_old 8/25 (null exact_old2 5/25) MORE-THAN-NULL
+P29_TEXT bal_p29 vs exact_old 4/25 (null exact_old2 5/25) WITHIN-NULL
+P29_TEXT max_p29 vs exact_old 7/25 (null exact_old2 5/25) MORE-THAN-NULL
+exact_p29 vs exact_old: 17 of 25 requests identical; differing: long16k@char255, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char428, impl-serve-rumination-close
+bal_p29 vs exact_old: 21 of 25 requests identical; differing: long16k@char207, hist-launch-settings-slug@char181, impl-launch-catalog-fit-on@char252, impl-tools-check-isa-guard-judge@char146
+max_p29 vs exact_old: 18 of 25 requests identical; differing: long16k@char135, impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char361, hist-launch-settings-slug@char181,
+exact_old2 vs exact_old: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char251, impl-serve-rumination-close-setting@char386, hist-launch-settings-slug@char181, impl-launch-c
+exact_old: 25 replies ok, decode tokens 2989, weighted prompt rate 468 tok/s (1.000x of exact_old), long reads long16k 3064 tok/s
+exact_p29: 25 replies ok, decode tokens 2972, weighted prompt rate 467 tok/s (0.998x of exact_old), long reads long16k 3076 tok/s
+bal_p29: 25 replies ok, decode tokens 2984, weighted prompt rate 476 tok/s (1.016x of exact_old), long reads long16k 3105 tok/s
+max_p29: 25 replies ok, decode tokens 2996, weighted prompt rate 469 tok/s (1.003x of exact_old), long reads long16k 3262 tok/s
+exact_old2: 25 replies ok, decode tokens 2967, weighted prompt rate 468 tok/s (1.000x of exact_old), long reads long16k 3069 tok/s
+TIER_ENV_PROOF ok: exact_old [2 names] 4 pids (want >= 2) ok; exact_p29 [2 names] 3 pids (want >= 2) ok; bal_p29 [9 names] 3 pids (want >= 2) ok; max_p29 [10 names] 3 pids (want >= 2) ok

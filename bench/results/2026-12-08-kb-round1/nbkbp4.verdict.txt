@@ -1,0 +1,28 @@
+== nbkbp card A per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   base     n=2 mean    130.10 spread  0.15%  values 130.2, 130.0
+  short   kbp_off  n=2 mean    130.20 spread  0.31%  values 130.4, 130.0
+  short   padld    n=2 mean    130.15 spread  0.08%  values 130.1, 130.2
+  short   vec      n=2 mean    130.00 spread  0.00%  values 130.0, 130.0
+  short   both     n=2 mean    130.10 spread  0.31%  values 130.3, 129.9
+  edit    base     n=2 mean    201.90 spread  0.10%  values 201.8, 202.0
+  edit    kbp_off  n=2 mean    202.60 spread  0.89%  values 203.5, 201.7
+  edit    padld    n=2 mean    202.10 spread  0.00%  values 202.1, 202.1
+  edit    vec      n=2 mean    201.90 spread  0.10%  values 201.8, 202.0
+  edit    both     n=2 mean    203.50 spread  0.30%  values 203.2, 203.8
+  long3k  base     n=2 mean   1801.10 spread  0.12%  values 1800.0, 1802.2
+  long3k  kbp_off  n=2 mean   1801.75 spread  0.34%  values 1798.7, 1804.8
+  long3k  padld    n=2 mean   1800.45 spread  0.85%  values 1808.1, 1792.8
+  long3k  vec      n=2 mean   1805.20 spread  0.49%  values 1800.8, 1809.6
+  long3k  both     n=2 mean   1805.25 spread  0.53%  values 1800.5, 1810.0
+  long64k base     n=2 mean   3050.25 spread  0.10%  values 3048.7, 3051.8
+  long64k kbp_off  n=2 mean   3046.45 spread  0.09%  values 3047.8, 3045.1
+  long64k padld    n=2 mean   3048.45 spread  0.00%  values 3048.5, 3048.4
+  long64k vec      n=2 mean   3048.40 spread  0.11%  values 3050.0, 3046.8
+  long64k both     n=2 mean   3046.95 spread  0.10%  values 3048.5, 3045.4
+KBP_ARM kbp_off short=+0.08% edit=+0.35% long3k=+0.04% long64k=-0.12%   (null short 0.31% edit 0.89% long3k 0.34% long64k 0.10%)
+KBP_ARM padld short=+0.04% edit=+0.10% long3k=-0.04% long64k=-0.06%   (null short 0.15% edit 0.10% long3k 0.85% long64k 0.10%)
+KBP_ARM vec short=-0.08% edit=+0.00% long3k=+0.23% long64k=-0.06%   (null short 0.15% edit 0.10% long3k 0.49% long64k 0.11%)
+KBP_ARM both short=+0.00% edit=+0.79% long3k=+0.23% long64k=-0.11%   (null short 0.31% edit 0.30% long3k 0.53% long64k 0.10%)
+KBP_VERDICT card A: padld: DROP (worst -0.06%; bars met on none); vec: DROP (worst -0.08%; bars met on none); both: DROP (worst -0.11%; bars met on none)
+TEXT PHASE SKIPPED (no PROMOTE arm, or the perf phase used 1714 s)
+KBP_ENV_PROOF ok: STRATA_DQ_Q8_PADLD: 4 pids (want >= 4) ok; STRATA_DQ_Q8_VEC: 4 pids (want >= 4) ok

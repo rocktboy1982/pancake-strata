@@ -1,0 +1,24 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 354: no_ggml_symbols
+1/1 Test #354: no_ggml_symbols ..................***Failed    4.98 sec
+/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/strata: bytes 8 HITS; nm CLEAN
+    bytes: ggml-alloc.c
+    bytes: ggml-backend-meta.cpp
+    bytes: ggml-backend.cpp
+    bytes: ggml-impl.h
+    bytes: ggml-quants.c
+    bytes: ggml-threading.cpp
+    bytes: ggml.c
+    bytes: strata-ggml
+    mentions in messages (no symbol; --strict-mentions makes them hits): GGML, ggml, ggml-cpu, ggml-cuda, llama.cpp
+/home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102/libstrata_pf_own.a: bytes CLEAN; nm CLEAN
+no ggml / llama.cpp symbol in 1 of 2 files
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   4.99 sec
+
+The following tests FAILED:
+	354 - no_ggml_symbols (Failed)
+Errors while running CTest

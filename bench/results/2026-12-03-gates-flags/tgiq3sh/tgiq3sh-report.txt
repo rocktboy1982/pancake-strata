@@ -1,0 +1,22 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      300  69.0% [63.6,  74.0]       n/a           4.1s      7.3s
+                       time-AUC 0.586 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 63.3% / 68.3% / 69.0% / 69.0%)
+                       by kind: code_edit 69% (n=300)
+ecap-res                 300  66.3% [60.8,  71.4]       n/a           3.5s      6.8s  success  -2.7 pts [ -6.3,  +1.0] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.577 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 62.3% / 66.0% / 66.3% / 66.3%)  vs base -0.009 [-0.039, +0.020]
+                       by kind: code_edit 66% (n=300)
+                         hist-strata-control-vision-reader-default-mode arm  33%  base 100%
+                         bug-serve-dsml-to-dsml-force-2 arm  33%  base 100%
+                         bug-strata-control-tune-session-failure-kind-2 arm   0%  base  67%
+                         hist-strata-control-tune-apply-args-to-argv arm  67%  base   0%
+arena-exact              300  68.0% [62.5,  73.0]       n/a           3.3s      6.1s  success  -1.0 pts [ -3.0,  +0.7] PASS  => PASS
+                       time-AUC 0.596 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 64.0% / 68.0% / 68.0% / 68.0%)  vs base +0.010 [-0.008, +0.025]
+                       by kind: code_edit 68% (n=300)
+                         impl-strata-control-hipblaslt-tuning-present-archs arm   0%  base  67%
+arena-ecap               300  65.7% [60.1,  70.8]       n/a           2.6s      5.4s  success  -3.3 pts [ -6.7,  -0.0] INCONCLUSIVE  => INCONCLUSIVE
+                       time-AUC 0.589 (horizon 30 s; success within 25% / 50% / 75% / 100% of it: 63.7% / 65.3% / 65.7% / 65.7%)  vs base +0.003 [-0.026, +0.029]
+                       by kind: code_edit 66% (n=300)
+                         bug-strata-control-dsv41-context-problem-2 arm  33%  base 100%
+                         bug-serve-dsml-to-dsml-force-2 arm  33%  base 100%
+                         bug-strata-control-tune-session-failure-kind-2 arm   0%  base  67%
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

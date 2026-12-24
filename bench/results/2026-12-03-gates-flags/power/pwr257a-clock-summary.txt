@@ -1,0 +1,13 @@
+samples 180, with gfx_cur 180
+busy samples (gfx_activity >= 50 %): 56 of 180
+gfx clock MHz (busy): min 2338  p10 2361  median 2400  mean 2537  p90 2933  max 2969
+time series, 10 s buckets: t_s  n  mean_gfx_MHz  min  max  mean_activity_%
+    0  20        1      0      9      0
+   10  20      112      0   1320      3
+   20  20        0      0      0      0
+   30  20        1      0     13      0
+   40  20        0      0     10      0
+   50  20     1806      0   2969     57
+   60  20     1331      0   2927     52
+   70  20     2390   2345   2491    100
+   80  20     1862      0   2958     75

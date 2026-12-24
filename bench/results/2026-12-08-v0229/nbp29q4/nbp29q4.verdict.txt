@@ -1,0 +1,22 @@
+== P29 per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   ours           n=2 mean    130.00 spread  0.00%  values 130.0, 130.0
+  short   theirs         n=2 mean    130.10 spread  0.00%  values 130.1, 130.1
+  short   theirs_stock   n=2 mean    122.60 spread  0.00%  values 122.6, 122.6
+  edit    ours           n=2 mean    202.65 spread  0.84%  values 201.8, 203.5
+  edit    theirs         n=2 mean    202.60 spread  0.99%  values 203.6, 201.6
+  edit    theirs_stock   n=2 mean    187.75 spread  0.05%  values 187.8, 187.7
+  long3k  ours           n=2 mean   1803.15 spread  0.48%  values 1798.8, 1807.5
+  long3k  theirs         n=2 mean   1805.10 spread  0.38%  values 1801.7, 1808.5
+  long3k  theirs_stock   n=2 mean   1369.15 spread  1.91%  values 1356.2, 1382.1
+  long64k ours           n=2 mean   3047.15 spread  0.08%  values 3045.9, 3048.4
+  long64k theirs         n=2 mean   3056.95 spread  0.10%  values 3058.5, 3055.4
+  long64k theirs_stock   n=2 mean   1682.80 spread  0.00%  values 1682.8, 1682.8
+P29_PAIR theirs_vs_ours short=+0.08% edit=-0.02% long3k=+0.11% long64k=+0.32%   (null short 0.00% edit 0.99% long3k 0.48% long64k 0.10%)
+P29_VERDICT theirs_vs_ours DROP (worst -0.02%; bars met on none)
+P29_WINNER theirs_vs_ours short:theirs edit:tie long3k:tie long64k:theirs
+P29_PAIR theirs_stock_vs_ours short=-5.69% edit=-7.35% long3k=-24.07% long64k=-44.77%   (null short 0.00% edit 0.84% long3k 1.91% long64k 0.08%)
+P29_VERDICT theirs_stock_vs_ours REGRESS (worst -44.77%; bars met on none)
+P29_WINNER theirs_stock_vs_ours short:ours edit:ours long3k:ours long64k:ours
+P29_PAIR theirs_newmtp_vs_theirs NODATA (an arm has no kept start)
+TEXT PHASE SKIPPED (none for this kind, no new runtime, or the perf phase used 1091 s)
+P29_ENV_PROOF ok: ours [2 names] 2 pids (want >= 2) ok; theirs [2 names] 2 pids (want >= 2) ok; theirs_stock [0 names] 2 pids (want >= 2) ok

@@ -1,0 +1,42 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102
+    Start 257: rdna_mmvq_parity_maxcols16
+Could not find executable /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/rdna_mmvq_parity
+Looked in the following places:
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Release/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Release/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Debug/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Debug/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/MinSizeRel/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/MinSizeRel/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/RelWithDebInfo/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/RelWithDebInfo/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Deployment/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Deployment/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Development/rdna_mmvq_parity
+/home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Development/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Release/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Release/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Debug/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Debug/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/MinSizeRel/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/MinSizeRel/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/RelWithDebInfo/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/RelWithDebInfo/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Deployment/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Deployment/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Development/rdna_mmvq_parity
+home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/Development/rdna_mmvq_parity
+Unable to find executable: /home/dan/clone-of-d/pancake-box/leads-test/build-dsync-m-102/rdna_mmvq_parity
+1/1 Test #257: rdna_mmvq_parity_maxcols16 .......***Not Run   0.00 sec
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.01 sec
+
+The following tests FAILED:
+	257 - rdna_mmvq_parity_maxcols16 (Not Run)
+Errors while running CTest

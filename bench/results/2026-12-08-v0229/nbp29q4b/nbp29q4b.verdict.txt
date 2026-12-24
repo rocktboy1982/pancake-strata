@@ -1,0 +1,30 @@
+== P29 per arm and case (kept starts; long* = prompt tok/s, short / edit = decode tok/s)
+  short   ours           n=2 mean    130.05 spread  0.08%  values 130.0, 130.1
+  short   ours_newmtp    n=2 mean    141.45 spread  0.35%  values 141.7, 141.2
+  short   theirs         n=2 mean    129.95 spread  0.08%  values 130.0, 129.9
+  short   theirs_newmtp  n=2 mean    141.70 spread  0.14%  values 141.6, 141.8
+  edit    ours           n=2 mean    202.80 spread  0.89%  values 203.7, 201.9
+  edit    ours_newmtp    n=2 mean    210.00 spread  0.10%  values 210.1, 209.9
+  edit    theirs         n=2 mean    202.85 spread  0.54%  values 202.3, 203.4
+  edit    theirs_newmtp  n=2 mean    209.85 spread  0.05%  values 209.9, 209.8
+  long3k  ours           n=2 mean   1781.50 spread  2.03%  values 1799.4, 1763.6
+  long3k  ours_newmtp    n=2 mean   1798.60 spread  0.10%  values 1799.5, 1797.7
+  long3k  theirs         n=2 mean   1798.60 spread  2.03%  values 1780.5, 1816.7
+  long3k  theirs_newmtp  n=2 mean   1815.25 spread  0.44%  values 1811.3, 1819.2
+  long64k ours           n=2 mean   3050.55 spread  0.09%  values 3049.2, 3051.9
+  long64k ours_newmtp    n=2 mean   3048.60 spread  0.07%  values 3047.5, 3049.7
+  long64k theirs         n=2 mean   3060.00 spread  0.13%  values 3062.0, 3058.0
+  long64k theirs_newmtp  n=2 mean   3059.80 spread  0.10%  values 3058.3, 3061.3
+P29_PAIR theirs_newmtp_vs_theirs short=+9.04% edit=+3.45% long3k=+0.93% long64k=-0.01%   (null short 0.14% edit 0.54% long3k 2.03% long64k 0.13%)
+P29_VERDICT theirs_newmtp_vs_theirs PROMOTE (worst -0.01%; bars met on short)
+P29_WINNER theirs_newmtp_vs_theirs short:theirs_newmtp edit:theirs_newmtp long3k:tie long64k:tie
+P29_PAIR ours_newmtp_vs_ours short=+8.77% edit=+3.55% long3k=+0.96% long64k=-0.06%   (null short 0.35% edit 0.89% long3k 2.03% long64k 0.09%)
+P29_VERDICT ours_newmtp_vs_ours PROMOTE (worst -0.06%; bars met on short)
+P29_WINNER ours_newmtp_vs_ours short:ours_newmtp edit:ours_newmtp long3k:tie long64k:tie
+P29_TEXT theirs_newmtp vs theirs 8/25 (null theirs2 1/25) MORE-THAN-NULL
+theirs_newmtp vs theirs: 17 of 25 requests identical; differing: long16k@char255, impl-strata-cli-bench-standard-same-json@char154, impl-launch-access-firewall-note@char428, impl-serve-rumination-clos
+theirs2 vs theirs: 24 of 25 requests identical; differing: impl-tools-check-isa-guard-judge@char146
+theirs: 25 replies ok, decode tokens 2989, weighted prompt rate 467 tok/s (1.000x of theirs), long reads long16k 3074 tok/s
+theirs_newmtp: 25 replies ok, decode tokens 2972, weighted prompt rate 468 tok/s (1.003x of theirs), long reads long16k 3076 tok/s
+theirs2: 25 replies ok, decode tokens 2989, weighted prompt rate 469 tok/s (1.005x of theirs), long reads long16k 3072 tok/s
+P29_ENV_PROOF ok: ours [2 names] 4 pids (want >= 2) ok; theirs+theirs_newmtp [2 names] 7 pids (want >= 4) ok

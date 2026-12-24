@@ -1,0 +1,26 @@
+[pf_cmp 04:08:33] sync_k4: starting the engine (attempt 1)
+STARTDIAG 2026-12-09T04:08:33 prev_run_s=NA gap_s=NA rd_sect=7377469584 wr_sect=215412584 io_ticks_ms=4932666 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=32759008 mlocked_kb=112 memavail_kb=60582524 nvme_temp_c=39 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:10:34 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 04:10:39] sync_k4: long16k: prefill 3948.5 tok/s (16347 read, 0 reused), decode 141.7 tok/s, 5 s
+[pf_cmp 04:11:05] perf_k4: starting the engine (attempt 1)
+STARTDIAG 2026-12-09T04:11:05 prev_run_s=147 gap_s=152 rd_sect=7377469856 wr_sect=215413456 io_ticks_ms=4932675 d_rd_sect=272 d_wr_sect=872 d_io_ticks_ms=9 cached_kb=32759280 mlocked_kb=112 memavail_kb=60561320 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:13:06 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 04:13:11] perf_k4: long16k: prefill 3947.6 tok/s (16347 read, 0 reused), decode 143.0 tok/s, 5 s
+[pf_cmp 04:13:37] perf_k4b: starting the engine (attempt 1)
+STARTDIAG 2026-12-09T04:13:37 prev_run_s=147 gap_s=152 rd_sect=7377470080 wr_sect=215414152 io_ticks_ms=4932677 d_rd_sect=224 d_wr_sect=696 d_io_ticks_ms=2 cached_kb=32759496 mlocked_kb=112 memavail_kb=60568396 nvme_temp_c=39 compact_stall_d=0
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+STARTLOAD 2026-12-09T04:15:38 loaded 16.25 GiB at 0.18 GiB/s rate=0.18
+[pf_cmp 04:15:43] perf_k4b: long16k: prefill 3945.6 tok/s (16347 read, 0 reused), decode 142.6 tok/s, 5 s
+== NQ1207 Qwen4 UD-IQ4_XS perf-sync vs perf: exact reply-text parity vs perf_k4 (greedy, 25 requests, one engine start per arm), null arm perf_k4b
+sync_k4 vs perf_k4: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char405, impl-serve-rumination-close-setting@char361, hist-launch-settings-slug@char181, bug-tools-iq-pack-needs-bf16-2@char162, impl-tools-check-isa-guard-judge@char144
+perf_k4b vs perf_k4: 20 of 25 requests identical; differing: impl-launch-access-firewall-note@char405, impl-serve-rumination-close-setting@char361, impl-launch-catalog-fit-on@char252, bug-tools-iq-pack-needs-bf16-2@char294, impl-tools-check-isa-guard-judge@char144
+-- prompt speed (engine clock, token-weighted over the prompt requests the arm shares with perf_k4; INFORMATION: the speed verdict is the confirm stage)
+perf_k4: 25 replies ok, decode tokens 3017, weighted prompt rate 1467 tok/s (1.000x of perf_k4), long reads long16k 3948 tok/s
+sync_k4: 25 replies ok, decode tokens 2984, weighted prompt rate 1470 tok/s (1.002x of perf_k4), long reads long16k 3948 tok/s
+perf_k4b: 25 replies ok, decode tokens 3017, weighted prompt rate 1467 tok/s (1.000x of perf_k4), long reads long16k 3946 tok/s
+NQ_VERDICT sync_k4 WITHIN-NULL: differs in 5 of 25 requests, the null (perf_k4b) in 5 of 25

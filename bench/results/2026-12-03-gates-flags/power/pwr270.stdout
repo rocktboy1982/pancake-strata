@@ -1,0 +1,38 @@
+case longdec32k: 102473 chars, sha1 378b3e8c2bbb, target 32000 tokens (a unique run line is prepended to every request)
+case long64k: 204873 chars, sha1 9c3c90f0e7a7, target 64000 tokens (a unique run line is prepended to every request)
+  WARNING: only 10 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 70% [('kcompactd0', 70), ('kworker/0:1-cgroup_free', 0)], reclaim 69.6%
+  quiet after 10 s
+STARTDIAG 2026-12-03T07:09:30 prev_run_s=NA gap_s=NA rd_sect=51748117340 wr_sect=146097944 io_ticks_ms=31283743 d_rd_sect=NA d_wr_sect=NA d_io_ticks_ms=NA cached_kb=14270860 mlocked_kb=0 memavail_kb=60648912 nvme_temp_c=53 compact_stall_d=NA
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+SLOWLOAD waiting for the engine: not ready, elapsed 120 s
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 5.09 110.2 s (0.05 GiB/s; capped; waited 40.0 s for the arena)
+SLOWLOAD waiting for the engine: not ready, elapsed 180 s
+STARTLOAD 2026-12-03T07:12:52 loaded NA GiB at NA GiB/s rate=NA
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 warmup               short 88.6 short 85.1 edit 72.5 edit 59.5 longdec32k 49.8/1768p 31412t long64k 60.9/2391p 65200t  foreign CPU 3% [('kcompactd0', 12), ('kswapd0', 5), ('kworker/0:2-events_freezable', 2)]  gpu 2418/1232 MHz 75C 214W gtt 47M cpu 2878MHz 72C igpu 0%/vcn 0% fclk 0  NOISY -> repeat
+SETTLE 20 after a 302 s run
+  WARNING: only 13 GiB of free RAM in 2 MiB blocks (the arena locks 33 GiB): this run may be slow or killed while loading - 'sudo tools/pancake/os_tune.sh compact' (or 'install' once)
+  waiting for a quiet machine: load 0.00, foreign CPU 21% [('kcompactd0', 20), ('systemd', 0), ('systemd-journal', 0)], reclaim 20.0%
+  quiet after 15 s
+STARTDIAG 2026-12-03T07:15:07 prev_run_s=302 gap_s=337 rd_sect=51895706812 wr_sect=146099296 io_ticks_ms=31474279 d_rd_sect=147589472 d_wr_sect=1352 d_io_ticks_ms=190536 cached_kb=15106636 mlocked_kb=0 memavail_kb=60692732 nvme_temp_c=48 compact_stall_d=59
+SLOWLOAD waiting for the engine: not ready, elapsed 60 s
+STARTLOAD 2026-12-03T07:16:48 loaded NA GiB at NA GiB/s rate=NA
+PREFETCH Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf 11.30 57.2 s (0.20 GiB/s; stopped; waited 40.1 s for the arena)
+  longdec32k: 31426 prompt tokens by count_tokens (target 32000)
+  long64k: 65214 prompt tokens by count_tokens (target 64000)
+rep 0 stack                short 80.5 short 77.5 edit 80.3 edit 81.5 longdec32k 54.3/2118p 31412t long64k 63.9/2362p 65200t  foreign CPU 2% [('kcompactd0', 11), ('kworker/0:1-events', 1), ('kworker/20:2-events_freezable', 1)]  gpu 2482/1249 MHz 75C 226W gtt 47M cpu 2812MHz 72C igpu 0%/vcn 0% fclk 0
+
+summary (decode tok/s; prompt tok/s for long* but longdec*; mean +- 95% interval over clean runs, or the quietest attempt)
+  short  stack                    79.0 +-  19.1  (n=2)
+                              drafts accepted 0.80
+  edit   stack                    80.9 +-   7.6  (n=2)
+                              drafts accepted 0.91
+  longdec32k stack                    54.3 +-   nan  (n=1)
+  long64k stack                  2362.1 +-   nan  (n=1)
+
+generated text vs base (identical = exact: no quality gate needed; long* cases are not compared: unique prompt prefix per request)
+
+screen verdict (promote: > 0% on a case and no case below -3%; else drop)
+SCREEN_DONE rc=0 prefill-min=1000

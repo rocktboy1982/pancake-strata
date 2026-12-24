@@ -1,0 +1,10 @@
+Test project /home/dan/clone-of-d/pancake-box/leads-test/build-ip31m-102
+    Start 358: hip_prefill_fused_q36
+1/1 Test #358: hip_prefill_fused_q36 ............***Skipped   0.72 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.73 sec
+
+The following tests did not run:
+	358 - hip_prefill_fused_q36 (Skipped)

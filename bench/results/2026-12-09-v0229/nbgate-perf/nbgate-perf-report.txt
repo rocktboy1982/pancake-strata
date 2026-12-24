@@ -1,0 +1,11 @@
+arm                     runs     success (95% Wilson) tool valid t_success med s/success  vs base
+ref                      600  68.3% [64.5,  71.9]       n/a           1.7s      3.0s
+                       time-AUC 0.520 (horizon 8 s; success within 25% / 50% / 75% / 100% of it: 47.0% / 67.2% / 68.0% / 68.3%)
+                       by kind: code_edit 68% (n=600)
+cand                     300  68.7% [63.2,  73.7]       n/a           0.8s      1.6s  success  +0.3 pts [ -2.2,  +2.7] PASS  => PASS
+                       time-AUC 0.601 (horizon 8 s; success within 25% / 50% / 75% / 100% of it: 64.7% / 68.3% / 68.3% / 68.7%)  vs base +0.081 [+0.059, +0.101]
+                       by kind: code_edit 69% (n=300)
+                         hist-strata-control-drafting-blocked-by arm   0%  base  67%
+                         impl-strata-control-gpu-roles-env-visible arm  33%  base  83%
+base run 2 vs run 1: +0.0 pts [-2.3, +2.3]
+verdict: success non-inferior within 5 pts, tool-call validity within 3 pts; paired by task, bootstrap over tasks only

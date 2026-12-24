@@ -1,0 +1,9 @@
+spec: base configs/pancake/flashnext-iq2_xs-v0223-stock-hip.json, arms ['ref', 'ecap', 'tail7', 'tail4'], reps 3, temperature 0.2, margin 0.05, validity margin 0.03
+tasks: 100 from /home/dan/clone-of-d/pancake-box/leads-test/rd/nbtl-iq2-tgh/gates-iq3s/repo-history.json (code_edit 100, tool_call 0, qa 0)
+arm ref: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-ref.log'}
+arm ecap: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-ecap.log'}
+arm tail7: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-tail7.log'}
+arm tail4: request {}, server config {'log': '/home/dan/clone-of-d/pancake-box/leads-test/results/tl-gates/engine-tl-iq2-tgh-tail4.log'}
+plan: 4 server starts (3 other arm(s)), 300 requests per start, 1200 in all; order ref -> ecap -> tail7 -> tail4
+checkers: network namespace for model code not available here (limits only)
+dry run: ok (every checker passes its reference answer and fails its wrong one)
