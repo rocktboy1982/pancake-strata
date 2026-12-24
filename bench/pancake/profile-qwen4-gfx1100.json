@@ -42,10 +42,6 @@
   "STRATA_HIPBLASLT_TUNING": "{here}/gfx1100-hipblaslt-100500-q4.txt"
  },
  "pancake": {
-  "env": {
-   "STRATA_GDN_AB_HIP": "1",
-   "STRATA_Q6_PACKED_MIN_COLS": "5"
-  },
   "args": {
    "--grammar": "on"
   }
