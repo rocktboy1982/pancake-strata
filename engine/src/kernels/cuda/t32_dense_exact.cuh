@@ -721,7 +721,7 @@ static bool t32_dense_exact_q6_single_impl(
         return false;
     }
     if (!stream) return false;
-    if (!q6_packed_registry().empty() && !g_q6_bypass &&
+    if (!q6_packed_registry().empty() && !g_q6_bypass && ncols >= q6_packed_min_cols() &&
         q6_packed_registry().find(weights) != q6_packed_registry().end()) {
         return false;
     }

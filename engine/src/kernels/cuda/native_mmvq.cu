@@ -4135,6 +4135,16 @@ __global__ void native_q6_k_packed_kernel(const int* __restrict__ ql, const int*
 
 bool g_q6_bypass = false;   // the load-time self-test times the GGUF-layout kernels with the copy registered
 
+// STRATA_Q6_PACKED_MIN_COLS=N (default 1): a call with fewer than N columns reads the GGUF-layout weights (the packed
+// layout is a second copy), for cards where it only pays on long verify windows.
+int q6_packed_min_cols() {
+    static const int n = [] {
+        const char* v = std::getenv("STRATA_Q6_PACKED_MIN_COLS");
+        return v != nullptr ? std::atoi(v) : 1;
+    }();
+    return n;
+}
+
 // the packed planes of one Q6_K matrix (base != nullptr: owned by native_q6_k_pack, freed by native_q6_k_unpack;
 // base == nullptr: caller-owned via native_q6_k_packed_register, only erased by native_q6_k_packed_unregister)
 struct Q6Packed { void* base; const int* ql; const int* qh; const int8_t* sc; const half* d; int n_in, n_out; };
@@ -4553,7 +4563,7 @@ void q6_packed_w1_launch(const Q6Packed& w, const int* xq, const float* xd, floa
 bool q6_packed_mmvq_il(const void* weights, const void* x_q8_1, const void* x_il, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
     auto& registry = q6_packed_registry();
-    if (registry.empty() || g_q6_bypass || ncols < 1 || ncols > 8 || (ncols > 1 && !g_multi_exact)) return false;
+    if (registry.empty() || g_q6_bypass || ncols < 1 || ncols < q6_packed_min_cols() || ncols > 8 || (ncols > 1 && !g_multi_exact)) return false;
     const auto found = registry.find(weights);
     if (found == registry.end() || found->second.n_in != n_in || found->second.n_out != n_out) return false;
     validate_shape(n_in, ncols, 256);
@@ -4936,7 +4946,7 @@ void q6_packed_launch(const Q6Packed& w, const Q81Block* x, float* y, cudaStream
 
 bool q6_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
     auto& registry = q6_packed_registry();
-    if (registry.empty() || g_q6_bypass || (ncols > 1 && !g_multi_exact)) return false;
+    if (registry.empty() || g_q6_bypass || ncols < q6_packed_min_cols() || (ncols > 1 && !g_multi_exact)) return false;
     const auto found = registry.find(weights);
     if (found == registry.end() || found->second.n_in != n_in || found->second.n_out != n_out) return false;
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)

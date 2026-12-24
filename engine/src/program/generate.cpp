@@ -63,6 +63,7 @@
 #include "strata/core/dispatch_stats.hpp"
 #include "strata/core/swarm_mtp.hpp"
 #include "strata/core/dma_batch.hpp"
+#include "strata/program/grammar/guard.hpp"   // pancake --grammar on
 #include "strata/program/adaptive_range.hpp"
 #include "strata/core/run_manifest.hpp"
 #include "strata/core/device.hpp"
@@ -161,6 +162,9 @@
 #endif
 #include "strata/core/native_dense.hpp"
 #include "strata/program/adapt_decay.hpp"
+#include "strata/program/kmiss_tier.hpp"   // STRATA_ADAPT_KMISS (LEADS.md Z14, MOD_PLAN item 14)
+#include "strata/program/prompt_tail.hpp"   // STRATA_PROMPT_TAIL (LEADS.md Part Q2)
+#include "strata/program/swap_budget.hpp"   // STRATA_ADAPT_SWAPS_AUTO (MOD_PLAN item 53)
 #include "strata/program/batch_direct_slot.hpp"
 #include "strata/core/reference_placement.hpp"
 #include "strata/program/batch_read.hpp"
@@ -1503,6 +1507,8 @@ struct Options {
     /// --mtp-q4 (opt-in): the draft layer's projections and draft head from 4-bit copies (fewer bytes per draft
     /// step); head/all need the draft head's subset (--mtp-draft-vocab FILE or rt/draft_vocab.bin) and say so without one
     std::string mtp_q4;   ///< "" (off), all, proj (the projections only) or head (the draft head only)
+    /// pancake --grammar on|off (--serve): a request's "grammar" key is enforced on its decode windows.
+    bool grammar = false;
     /// --mtp-draft-vocab FILE (opt-in): the draft head's token subset from FILE instead of <mtp>/draft_vocab.bin
     std::string mtp_draft_vocab;
     /// --draft dflash2 --draft-model PACK (opt-in, CUDA / HIP): the DFlash2 block drafter for Qwen3.8-Flash-Next (tools/dflash2_pack.py) drafts instead
@@ -4769,6 +4775,14 @@ int main(int argc, char** argv) {
         if (!parsed) {
         if (a == "--suffix-draft") o.suffix_draft = std::max(0, std::atoi(next("--suffix-draft")));
         else if (a == "--mtp-max-t") { o.mtp_max_t = std::max(0, std::atoi(next("--mtp-max-t"))); o.mtp_max_t_set = true; }
+        else if (a == "--grammar") {   // pancake T-315
+            const std::string v = next("--grammar");
+            if (v != "on" && v != "off") { std::fprintf(stderr, "--grammar: on or off\n"); return 2; }
+            o.grammar = v == "on";
+#if defined(STRATA_GPU_METAL)
+            if (o.grammar) { std::fprintf(stderr, "--grammar on: not on Metal (no masked redraw of a window row)\n"); return 2; }
+#endif
+        }
         else if (a == "--lookup-max-t") o.lookup_max_t = std::max(0, std::atoi(next("--lookup-max-t")));
         else if (a == "--lookup-sizes") o.lookup_sizes = next("--lookup-sizes");
         else if (a == "--lookup-chain") o.lookup_chain = std::clamp(std::atoi(next("--lookup-chain")), 0, 7);
@@ -11184,6 +11198,28 @@ int main(int argc, char** argv) {
     if (wo == nullptr) { std::fprintf(stderr, "strata generate: output.weight is missing\n"); return 1; }
     const int64_t n_vocab = wo->ne1;
 #endif
+    // pancake --grammar on (TEST_LEDGER.md T-315, basalt 011e13d72): the token texts the grammar walks, read from the pack's
+    // tokenizer files.  Off (the default): nothing is read and grammar_vocab stays empty.
+    std::optional<strata::program::grammar::PackVocab> grammar_vocab;
+    if (o.serve && o.grammar) {
+        auto slurp = [&](const char* name, std::string& s) {
+            std::ifstream f(std::filesystem::path(o.pack) / "tokenizer" / name, std::ios::binary);
+            s.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+            return f.good() || f.eof();
+        };
+        std::string vj, tj, gerr;
+        std::vector<int32_t> ends;
+        for (int64_t e : o.eos_ids) ends.push_back((int32_t) e);
+        strata::program::grammar::PackVocab pv;
+        if (!slurp("vocab.json", vj) || vj.empty() || !slurp("token_type.json", tj) || tj.empty() ||
+            !strata::program::grammar::vocab_from_pack(vj, tj, (size_t) n_vocab, ends, pv, gerr)) {
+            std::fprintf(stderr, "strata generate: --grammar on: the pack's tokenizer files cannot be read%s%s\n",
+                         gerr.empty() ? "" : ": ", gerr.c_str());
+            return 1;
+        }
+        grammar_vocab = std::move(pv);
+        std::fprintf(stderr, "strata generate: --grammar on: requests with a grammar are held to it on every window\n");
+    }
     strata::core::NativeHead native_head;
     if (!metal_window_slim && !o.native_head_gguf.empty() && !multi_gpu) {   // a layer split's head is on its last stage
         const auto head_t0 = std::chrono::steady_clock::now();
@@ -16297,7 +16333,9 @@ int main(int argc, char** argv) {
         if (resident_ok) {
             // --adapt-async: twice the exchange buffers - the second half bounces the copies in whose source is not
             // page-locked (an asynchronous copy instead of the driver's staged, synchronous one)
-            const int64_t ex_want = std::min<int64_t>(o.adapt_swaps, 192);
+            // STRATA_ADAPT_SWAPS_AUTO=1 (default off): the online budget may grow to 192 swaps a round
+            const int64_t sw_top = std::getenv("STRATA_ADAPT_SWAPS_AUTO") != nullptr ? 192 : o.adapt_swaps;
+            const int64_t ex_want = std::min<int64_t>(sw_top, 192);
             if (o.adapt_async && !src.reserve_exchanges(2 * ex_want, err, ex_want)) {
                 if (ex_want > 96 && src.reserve_exchanges(2 * 96, err, 96)) {
                     if (!o.adapt_swaps_given) o.adapt_swaps = 96;
@@ -16310,7 +16348,7 @@ int main(int argc, char** argv) {
             if (o.adapt_async && !src.exchange_pinned())
                 adapt_async_off("the exchange buffers could not be page-locked");
             if (o.adapt_every > 0 && o.adapt_swaps > 0 &&
-                !src.reserve_exchanges(std::min<int64_t>(o.adapt_swaps, 192), err)) {
+                !src.reserve_exchanges(std::min<int64_t>(sw_top, 192), err)) {
                 if (o.adapt_swaps > 96 && src.reserve_exchanges(96, err)) {
                     if (!o.adapt_swaps_given) o.adapt_swaps = 96;
                 } else {
@@ -20580,9 +20618,21 @@ int main(int argc, char** argv) {
             for (float& v : drive.d.usage) v *= o.adapt_decay;
             return snap;
         };
+        strata::program::SwapBudget sbud = strata::program::SwapBudget::from_env(o.adapt_swaps, 192);   // STRATA_ADAPT_SWAPS_AUTO
+        int tail_cap = 0;   // STRATA_PROMPT_TAIL: the swap cap of its one round (0 = none)
+        auto swap_base = [&]() -> int {
+            const int c = sbud.on() ? sbud.swaps() : o.adapt_swaps;
+            return tail_cap > 0 ? std::min(c, tail_cap) : c;
+        };
+        // STRATA_ADAPT_KMISS=k,W (opt-in, placement only): admission by recent misses instead of the decayed usage gain
+        strata::program::KMissTier kmiss = strata::program::KMissTier::from_env();
+        if (kmiss.on() && o.adapt_every > 0 && o.adapt_swaps > 0)
+            std::fprintf(stderr, "strata serve: STRATA_ADAPT_KMISS=%d,%d\n", kmiss.k(), kmiss.w());
         // the VRAM tier follows the conversation (the same rule as the speculative loop below)
         auto adapt = [&](const std::vector<float>& usage_snap) -> bool {
             if (!pending.empty()) return true;   // the previous swaps are still in flight
+            sbud.round(o.adapt_every);
+            if (kmiss.on()) kmiss.observe(usage_snap, host_res.data());   // the counts grown since the last round's end
             if (remote_opt && !remote_opt->adapt(usage_snap, host_res, pending, o.adapt_swaps, *srcp)) return false;
             const bool zs_on = adapt_zero_stall;
             if (zs_on) {
@@ -20592,8 +20642,8 @@ int main(int argc, char** argv) {
             const double cache_cov = (g.n_layers > 0 && g.n_expert > 0)
                 ? (double) xcache.slots() / (double) (g.n_layers * g.n_expert) : 0.5;
             const int swap_cap = zs_on
-                ? strata::core::async_promo::smooth_swap_budget(o.adapt_swaps, adapt_active_slots, cache_cov)
-                : o.adapt_swaps;
+                ? strata::core::async_promo::smooth_swap_budget(swap_base(), adapt_active_slots, cache_cov)
+                : swap_base();
             const int cd_rounds = adapt_active_slots >= 4 ? 2 : 1;
             const float admit_margin = adapt_active_slots >= 4 ? 1.15f : 1.0f;
             if (swap_cap <= 0) return true;
@@ -20616,6 +20666,17 @@ int main(int argc, char** argv) {
                     vict.clear();
                     const float* u = usage_snap.data() + l * g.n_expert;
                     const int32_t* r = host_res.data() + l * g.n_expert;
+                if (kmiss.on()) {
+                    kmiss.select(l, g.n_expert, u, r, [&](int32_t e) {
+                        return !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) &&
+                               !(fetched && srcp->pinned(l, e)) && !srcp->swap_skipped(l, e);
+                    }, cand, vict);
+                    vict.erase(std::remove_if(vict.begin(), vict.end(), [&](const std::pair<float, int32_t>& v) {
+                        return (!pinned_pair.empty() && pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) v.second] != 0) || srcp->evict_skipped(l, v.second); }), vict.end());
+                    const size_t nc = std::min(cand.size(), vict.size());
+                    for (size_t i = 0; i < nc; ++i) swaps.push_back({cand[i].first, (int32_t) l, cand[i].second, (int32_t) l, vict[i].second});
+                    continue;
+                }
                     for (int32_t e = 0; e < (int32_t) g.n_expert; ++e) {
                         if (r[e] < 0) { if (u[e] >= 2.0f && !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) && !(fetched && srcp->pinned(l, e)) && !srcp->swap_skipped(l, e)) cand.emplace_back(u[e], e); }
                         else if ((pinned_pair.empty() || pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) e] == 0) && !srcp->evict_skipped(l, e) && !(zs_on && promo_cd.protected_slot(r[e], cd_rounds))) vict.emplace_back(u[e], e);
@@ -20702,6 +20763,17 @@ int main(int argc, char** argv) {
                 vict.clear();
                 const float* u = usage_snap.data() + l * g.n_expert;
                 const int32_t* r = host_res.data() + l * g.n_expert;
+                if (kmiss.on()) {
+                    kmiss.select(l, g.n_expert, u, r, [&](int32_t e) {
+                        return !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) &&
+                               !(fetched && srcp->pinned(l, e)) && !srcp->swap_skipped(l, e);
+                    }, cand, vict);
+                    vict.erase(std::remove_if(vict.begin(), vict.end(), [&](const std::pair<float, int32_t>& v) {
+                        return (!pinned_pair.empty() && pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) v.second] != 0) || srcp->evict_skipped(l, v.second); }), vict.end());
+                    const size_t nc = std::min(cand.size(), vict.size());
+                    for (size_t i = 0; i < nc; ++i) swaps.push_back({cand[i].first, (int32_t) l, cand[i].second, vict[i].second});
+                    continue;
+                }
                 for (int32_t e = 0; e < (int32_t) g.n_expert; ++e) {
                     if (r[e] < 0) { if (u[e] >= 2.0f && !(peer.valid() && peer.has(l, e)) && !(remote_opt && remote_opt->owns(l, e)) && !helper_holds(l, e) && !(fetched && srcp->pinned(l, e)) && !srcp->swap_skipped(l, e)) cand.emplace_back(u[e], e); }
                     else if ((pinned_pair.empty() || pinned_pair[(size_t) l * (size_t) g.n_expert + (size_t) e] == 0) && !srcp->evict_skipped(l, e) && !(zs_on && promo_cd.protected_slot(r[e], cd_rounds))) vict.emplace_back(u[e], e);
@@ -20719,6 +20791,11 @@ int main(int argc, char** argv) {
                     swaps.push_back({cand[i].first - vict[i].first, (int32_t) l, cand[i].second, vict[i].second});
 #endif
                 }
+            }
+            if (kmiss.on()) {   // the round ends: the decayed counts are the next round's baseline
+                std::vector<float> nxt = usage_snap;
+                for (float& v : nxt) v *= o.adapt_decay;
+                kmiss.end_round(nxt);
             }
             std::sort(swaps.begin(), swaps.end(), [](const Swap& a, const Swap& b) { return a.gain > b.gain; });
             if ((int) swaps.size() > swap_cap) swaps.resize((size_t) swap_cap);
@@ -21002,7 +21079,8 @@ int main(int argc, char** argv) {
         // exchange buffers, no RAM moves (see a_arena below)
         const bool a_arena = srcp == &arena_src;
         // as the blocking tier's exchange buffers; the arena has none, so its rounds are as large as the blocking tier's
-        const int64_t a_cap = a_arena ? o.adapt_swaps : std::min<int64_t>(o.adapt_swaps, 192);
+        const int64_t a_top = sbud.on() ? std::max<int64_t>(o.adapt_swaps, 192) : o.adapt_swaps;   // STRATA_ADAPT_SWAPS_AUTO: room to grow
+        const int64_t a_cap = a_arena ? a_top : std::min<int64_t>(a_top, 192);
         const auto a_env = [](const char* name, int def) {
             const char* v = ::strata::program::RuntimeConfig::value(name);
             return v != nullptr && *v != 0 ? std::atoi(v) : def;
@@ -21055,6 +21133,12 @@ int main(int argc, char** argv) {
                 vict.clear();
                 const float* u = a_usage.data() + l * g.n_expert;
                 const int32_t* r = a_res.data() + l * g.n_expert;
+                if (kmiss.on()) {
+                    kmiss.select(l, g.n_expert, u, r, [&](int32_t e) { return !helper_holds(l, e); }, cand, vict);
+                    const size_t nc = std::min(cand.size(), vict.size());
+                    for (size_t i = 0; i < nc; ++i) all.push_back({cand[i].first, (int32_t) l, cand[i].second, vict[i].second});
+                    continue;
+                }
                 for (int32_t e = 0; e < (int32_t) g.n_expert; ++e) {
                     if (r[e] < 0) { if (u[e] >= 2.0f && !helper_holds(l, e)) cand.emplace_back(u[e], e); }
                     else vict.emplace_back(u[e], e);
@@ -21072,7 +21156,7 @@ int main(int argc, char** argv) {
             std::sort(all.begin(), all.end(), [](const C& a, const C& b) { return a.gain > b.gain; });
             aswaps.clear();
             for (const C& c : all) {
-                if ((int64_t) aswaps.size() >= a_cap) break;
+                if ((int64_t) aswaps.size() >= std::min<int64_t>(a_cap, swap_base())) break;
                 const int32_t slot = a_res[(size_t) c.layer * g.n_expert + c.out];
                 if (slot < 0) continue;
 #if defined(STRATA_HAVE_Q4S)
@@ -21236,11 +21320,14 @@ int main(int argc, char** argv) {
                     a_last = a_win;
                     ++a_rounds;
                     a_t0 = Clock::now();
+                    sbud.round(o.adapt_every);
+                    if (kmiss.on()) kmiss.observe(drive.d.usage, host_res.data());   // before the decay
                     a_usage = drive.d.usage;
                     a_res = host_res;
                     // #477: the routing counted, as adapt() counts it (--expert-profile-save; else `heat` is empty)
                     for (size_t i = 0; i < heat.size(); ++i) heat[i] += (double) drive.d.usage[i];
                     for (float& v : drive.d.usage) v *= o.adapt_decay;
+                    if (kmiss.on()) kmiss.end_round(drive.d.usage);
                     if (a_inline) {   // the arena: choose here (no copy back to wait for), then straight on to step 2
                         const Clock::time_point tp0 = Clock::now();
                         a_pick();
@@ -21651,6 +21738,26 @@ int main(int argc, char** argv) {
                 }
             };
         }
+        // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1, opt-in; include/strata/program/prompt_tail.hpp): the experts the LAST prompt
+        // chunk routes to (ranks 0-1) seed the decode tier's usage after the prompt, then one blocking tier round lands them
+        // before the first window.  Null when off: none of this code runs, the default path is unchanged.
+        std::unique_ptr<strata::program::PromptTail> prompt_tail;
+        {
+            const auto ptc = strata::program::PromptTail::from_env();
+            if (ptc.on && !drive.d.usage.empty()) {
+                prompt_tail = std::make_unique<strata::program::PromptTail>(g.n_layers, g.n_expert, g.n_expert_used, ptc);
+                auto prev_routes = sp.on_routes;   // chained after the RAM policy's hook above
+                sp.on_routes = [&, prev_routes](int64_t l, const int32_t* ids, int64_t n) {
+                    if (prev_routes) prev_routes(l, ids, n);
+                    prompt_tail->record(l, ids, n);
+                };
+                std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1: the last prompt chunk's routing (ranks 0-%d, weight %.3g "
+                                     "tokens) seeds the decode tier after a prompt of %lld tokens or more, one blocking round (cap %d)\n",
+                             ptc.ranks - 1, (double) ptc.w, (long long) ptc.min_tokens, ptc.cap);
+            } else if (ptc.on) {
+                std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1 has no effect: the adaptive tier is off\n");
+            }
+        }
         // STRATA_TRACE=1: one stderr line per step of a request (the log shows where a request stops)
         const bool trace = ::strata::program::RuntimeConfig::value("STRATA_TRACE") != nullptr;
         auto tr = [&](const char* what, long long a = -1, long long b = -1) {
@@ -22022,7 +22129,8 @@ int main(int argc, char** argv) {
             if (cudaGetDevice(&rdev) == cudaSuccess && strata::core::conversation_copy_stream_prewarm(rdev))
                 std::fprintf(stderr, "strata serve: conversation copy stream ready on GPU %d before the first request\n", rdev);
         }
-        std::printf("READY %lld stop hold holdb\n", (long long) o.max_context);   // "stop": this engine honours STOP; "hold": GEN hold=N:ID; "holdb": the --batch slots end at the hold too (BDONE hold)
+        std::printf("READY %lld stop hold holdb%s\n", (long long) o.max_context,
+                    grammar_vocab ? " grammar" : "");   // pancake: "grammar" = --grammar on   // "stop": this engine honours STOP; "hold": GEN hold=N:ID; "holdb": the --batch slots end at the hold too (BDONE hold)
         std::fflush(stdout);
         std::string line;
         int64_t rounds = 0;
@@ -27268,6 +27376,7 @@ int main(int argc, char** argv) {
             int req_penalty_last_n = 0;
             long long req_pen_from = -1;   // pen_from=N: this request continues one that began at token N (the last token of the original prompt): the penalty window starts there
             std::string req_bias_text;
+            std::string req_grammar_text;   // pancake grammar=<compact JSON> (--grammar on)
             bool req_bias_present = false;
             int req_cvec = 1;   // cvec=0|1: a loaded control vector for this request (on when absent)
 #ifdef STRATA_WITH_LOOP
@@ -27373,6 +27482,7 @@ int main(int argc, char** argv) {
                     else if (key == "penalty_freq") req_penalty_freq = fv;
                     else if (key == "penalty_present") req_penalty_present = fv;
                     else if (key == "seed") req_seed = std::strtoull(tok.c_str() + eq + 1, nullptr, 10);
+                    else if (key == "grammar") req_grammar_text = tok.substr(eq + 1);   // pancake
                     else if (key == "pcie_frac") { req_pcie_frac = std::clamp((double) fv, 0.0, 1.0); req_pcie_set = true; }
                     else if (key == "spec_min_p") { req_spec_min_p = std::clamp((double) fv, 0.0, 1.0); req_min_p_set = true; }
                     else if (key == "draft") req_draft = tok.substr(eq + 1);
@@ -27464,6 +27574,25 @@ int main(int argc, char** argv) {
                 continue;
             }
             const int64_t n = (int64_t) ids.size();
+            // pancake grammar=<compact JSON> (--grammar on, TEST_LEDGER.md T-315, basalt 011e13d72): the request's grammar,
+            // checked on every serial decode window's kept picks.  No key, or --grammar off: gguard stays null and nothing
+            // below changes.  --batch slots are refused (their windows are not checked); --pipeline-windows decodes such a
+            // request serially (pl_serial below).
+            std::unique_ptr<strata::program::grammar::Guard> gguard;
+            if (!req_grammar_text.empty() && grammar_vocab) {
+                std::string gerr;
+                if (o.batch != 0) gerr = "continuous batching is not supported";
+                else if (linear_on) gerr = "linear windows are not supported";
+                else {
+                    gguard = std::make_unique<strata::program::grammar::Guard>(*grammar_vocab);
+                    if (!gguard->begin(req_grammar_text, ids.data(), ids.size(), gerr) || !gguard->on()) gguard.reset();
+                }
+                if (!gerr.empty()) { std::printf("ERR grammar: %s\n", gerr.c_str()); continue; }
+            } else if (!req_grammar_text.empty()) {
+                std::fprintf(stderr, "strata grammar: the request has a grammar but this engine runs with --grammar off; ignored\n");
+            }
+            std::vector<float> grammar_bias;
+            int64_t grammar_resamples = 0;
             // --draft auto: this request's drafter.  Without the DFlash2 drafter loaded every request uses the MTP, as before.
             uint64_t bandit_key = 0;
             if (use_df2 && o.draft_auto) {
@@ -31602,6 +31731,7 @@ int main(int argc, char** argv) {
             ver.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             if (pipe) ver_b.set_history(hist_n > 0 ? d_hist : nullptr, hist_n);
             bool cancelled = false;
+            if (prompt_tail) prompt_tail->reset();   // STRATA_PROMPT_TAIL: this request's prompt starts a new tail
             tr("prompt start", n - 1);
             // STRATA_KQP_COALESCE_BGEN=1 (default ON under STRATA_KQP_PARALLEL=1):
             //   - EXACT mode (default): run each waiting prompt at its exact single-prompt M via Prefill::run_into_slot
@@ -32296,6 +32426,40 @@ int main(int argc, char** argv) {
             if (mtp_room_open && room_close("prompt done") != 0) return 1;
             if (head_restore() != 0) return 1;
             tr("prompt done (slots refilled)");
+            // LEADS.md Part Q2 (STRATA_PROMPT_TAIL=1): the last chunk's routing into the tier's usage, then one blocking round
+            // (its own swap cap), on this thread with nothing in flight
+            if (prompt_tail && !cancelled && n - resume >= prompt_tail->config().min_tokens) {
+                const char* skip = drive.d.usage.empty() ? "the adaptive tier is off"
+                                 : ajob ? "--adapt-async 1"
+                                 : remote_opt ? "a remote expert cache"
+                                 : !pending.empty() ? "a tier round is in flight"
+                                 : prompt_tail->layers_seen() == 0 ? "no layer's routing reached the host (layer-major or GPU-side grouping)"
+                                 : nullptr;
+                if (skip != nullptr) {
+                    static int said = 0;
+                    if (said++ < 2) std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL=1: skipped (%s)\n", skip);
+                } else {
+                    const auto ptw0 = Clock::now();
+                    const double mass = prompt_tail->apply(drive.d.usage);
+                    const std::vector<float> ptsnap = drive.d.usage;   // no decay, no heat: the round only reads it
+                    const int64_t nsw0 = adapt_nswaps;
+                    tail_cap = prompt_tail->config().cap;
+                    const bool pt_ok = adapt(ptsnap);
+                    tail_cap = 0;
+                    const int64_t nsw = adapt_nswaps - nsw0;
+                    adapt_nswaps = nsw0;   // the decode timing line's swaps/window counts the decode rounds only
+                    if (!pt_ok) {
+                        std::printf("ERR the prompt-tail tier round after the prompt failed\n");
+                        return 1;
+                    }
+                    apply_pending(true);   // the copies land and the tables follow (the first window plans from them)
+                    std::fprintf(stderr, "strata serve: STRATA_PROMPT_TAIL: %lld-token prompt, %lld layers, %.1f usage added, %lld "
+                                         "swaps into the decode tier in %.1f ms\n", (long long) (n - resume),
+                                 (long long) prompt_tail->layers_seen(), mass, (long long) nsw,
+                                 std::chrono::duration<double, std::milli>(Clock::now() - ptw0).count());
+                }
+            }
+            if (il_parts > 0)
             if (il_parts > 0)
                 std::fprintf(stderr, "strata batch: the prompt was read in %lld parts, the slots decoding %.0f ms between "
                                      "them\n", (long long) il_parts + 1, il_ms);
@@ -32561,7 +32725,8 @@ int main(int argc, char** argv) {
             const char* pl_serial = !pl_want ? nullptr
                                   : hist_n > 0 ? "repetition penalties (penalty_last_n)"
                                   : mtp.coupled() ? "coupled draft sampling"
-                                  : req_mask ? "a JSON response format (token mask)" : nullptr;
+                                  : req_mask ? "a JSON response format (token mask)"
+                                  : gguard != nullptr ? "a grammar (pancake --grammar on)" : nullptr;
             if (pl_serial != nullptr) {   // said once per reason
                 static std::set<std::string> said;
                 if (said.insert(pl_serial).second)
@@ -33478,10 +33643,10 @@ int main(int argc, char** argv) {
             };
             strata::spec::TreePlan16 srv_tree16{};
             bool srv_have_tree = false;
-            const bool srv_mtp_tree = serve_ubtree_ready && !req_df2 && use_mtp && req_sp.greedy && req_sp.temperature <= 0.0f &&
+            const bool srv_mtp_tree = gguard == nullptr && serve_ubtree_ready && !req_df2 && use_mtp && req_sp.greedy && req_sp.temperature <= 0.0f &&
                                       hist_n == 0 && !req_sp.logit_bias && req_logprobs < 0 && fol == nullptr &&
                                       strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_MTP_TREE", true);
-            const bool srv_ubtree_req = !batch_direct_slot && serve_ubtree_ready && (req_df2 || srv_mtp_tree) && req_sp.greedy && req_sp.temperature <= 0.0f &&
+            const bool srv_ubtree_req = gguard == nullptr && !batch_direct_slot && serve_ubtree_ready && (req_df2 || srv_mtp_tree) && req_sp.greedy && req_sp.temperature <= 0.0f &&
                                         hist_n == 0 && !req_sp.logit_bias && req_logprobs < 0 && fol == nullptr;
             const bool srv_hybrid_mtp = srv_ubtree_req && req_df2 && use_mtp && df2.tree16_mode() &&
                                         strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_HYBRID_MTP", false);
@@ -35037,6 +35202,27 @@ int main(int argc, char** argv) {
                 }
                 if (gm_on) ver.set_token_mask(nullptr, 0);
                 a = strata::core::mask_cut_accepted(outv.data(), a, gm_cut);   // free window: nothing past </think>
+                if (gguard != nullptr && gguard->on()) {
+                    // pancake --grammar on (T-315): the first kept pick the grammar refuses is drawn again under its mask, and the
+                    // window ends at that row - the same commit as a draft rejected at row + 1 (rows 0..row have the accepted
+                    // tokens as inputs).  A merged window's rows before T - 1 answer prompt tokens: only its last row is an output.
+                    const int g0 = merged ? T - 1 : 0;
+                    const int miss = gguard->scan(outv.data() + g0, a + 1 - g0);
+                    if (miss >= 0) {
+                        const int row = g0 + miss;
+                        gguard->mask_bias(req_bias, grammar_bias);
+                        int32_t gtok = 0;
+                        if (!ver.resample_row(row, p, grammar_bias, gtok, err)) {
+                            std::printf("ERR %s\n", err.c_str());
+                            return 1;
+                        }
+                        outv[(size_t) row] = gtok;
+                        a = row;
+                        if (!gguard->take(gtok))
+                            std::fprintf(stderr, "strata grammar: the masked draw at row %d of %d was token %d\n", row, T, (int) gtok);
+                        ++grammar_resamples;
+                    }
+                }
                 if (fol != nullptr && fol_lp != nullptr) {   // rows 0..a have valid logits (their inputs are the accepted tokens)
                     std::vector<int32_t> fol_tg((size_t) a + 1, -1);
                     for (int i = 0; i <= a; ++i) {
@@ -35845,6 +36031,10 @@ int main(int argc, char** argv) {
                     std::printf("T %d\n", (int) pending_token);
                     if (req_logprobs >= 0) print_lp_line(pending_logits, pending_token, req_logprobs, req_allowed);
                 }
+            if (gguard != nullptr)   // pancake --grammar on (T-315): stderr only, the DONE line is upstream's
+                std::fprintf(stderr, "strata grammar: %lld windows checked, %lld masked resamples, %.3f ms in grammar code (%.2f us/window)\n",
+                             (long long) gguard->windows(), (long long) grammar_resamples, gguard->ms(),
+                             gguard->windows() > 0 ? gguard->ms() * 1000.0 / (double) gguard->windows() : 0.0);
                 if (yielded_at >= 0) std::printf("YIELDED %d %lld\n", yielded_slot, (long long) yielded_at);
                 std::printf("DONE %lld %lld %.1f %.1f %s %lld %lld %lld %lld %lld %lld %lld %.1f %lld %lld%s chunk=%lld "
                             "experts_streamed=%lld\n",

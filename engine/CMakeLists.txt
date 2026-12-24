@@ -940,6 +940,16 @@ if(STRATA_BUILD_TESTS)
   add_executable(adaptive_range_test tests/program/adaptive_range_test.cpp)
   target_include_directories(adaptive_range_test PRIVATE include)
   add_test(NAME adaptive_range_test COMMAND adaptive_range_test)
+  # ported from pancake: STRATA_ADAPT_SWAPS_AUTO, STRATA_ADAPT_KMISS, STRATA_PROMPT_TAIL (header-only, no GPU)
+  add_executable(swap_budget_test tests/program/swap_budget_test.cpp)
+  target_include_directories(swap_budget_test PRIVATE include)
+  add_test(NAME swap_budget_test COMMAND swap_budget_test)
+  add_executable(kmiss_tier_test tests/program/kmiss_tier_test.cpp)
+  target_include_directories(kmiss_tier_test PRIVATE include)
+  add_test(NAME kmiss_tier_test COMMAND kmiss_tier_test)
+  add_executable(prompt_tail_test tests/program/prompt_tail_test.cpp)
+  target_include_directories(prompt_tail_test PRIVATE include)
+  add_test(NAME prompt_tail_test COMMAND prompt_tail_test)
 
   # P0.1 (lite): STRATA_MANIFEST, the machine-readable record of the selected paths, tensor formats, engine and budgets (header-only, no GPU)
   add_executable(run_manifest_test tests/core/run_manifest_test.cpp)
@@ -1443,4 +1453,29 @@ endif()
 option(STRATA_BUILD_DSV41 "Build strata-dsv41: DeepSeek-V4.1-Flash-1214 cleanroom CUDA/HIP + AVX2/AVX-512 engine" OFF)
 if(STRATA_BUILD_DSV41 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dsv41/CMakeLists.txt")
   add_subdirectory(src/dsv41 dsv41)
+endif()
+
+# ---- strata_grammar (pancake, TEST_LEDGER.md T-315) -------------------------
+# The GBNF grammar engine, the JSON-schema and tool-call grammar builders and the per-request window guard that
+# `strata --serve --grammar on` holds a request's tool call or JSON reply to (CPU only, no GPU code).  Ported from basalt
+# d64768699 + 02e1006fe; the grammar engine and the schema builder are credited to llama.cpp (MIT).  With --grammar off
+# (the default) nothing in it runs.
+add_library(strata_grammar STATIC src/program/grammar/grammar.cpp src/program/grammar/schema.cpp src/program/grammar/guard.cpp)
+target_include_directories(strata_grammar PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(strata_grammar PUBLIC cxx_std_17)
+target_link_libraries(strata_grammar PRIVATE strata_warnings)
+if(STRATA_BUILD_TESTS)
+  enable_testing()
+  # the grammar engine, the schema / tool-call builders and the window guard (CPU only, no model, no GPU)
+  foreach(_gt grammar_test grammar_schema_test grammar_guard_test)
+    add_executable(${_gt} tests/program/${_gt}.cpp)
+    target_link_libraries(${_gt} PRIVATE strata_grammar strata_warnings)
+    add_test(NAME ${_gt} COMMAND ${_gt})
+  endforeach()
+endif()
+
+if(TARGET strata)
+  # pancake --grammar (T-315): the serve loop's grammar guard (src/program/grammar); linked here so the GPU engine's
+  # cmake file stays upstream's
+  target_link_libraries(strata PRIVATE strata_grammar)
 endif()
