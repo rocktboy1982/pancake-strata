@@ -207,3 +207,20 @@ def test_setup_hook_end_to_end(monkeypatch):
     setup.TIER_ARGS.clear()
 
 
+
+
+def test_a_cuda_config_stays_cuda_next_to_an_amd_card(monkeypatch):
+    """A written CUDA config has no "backend" key; an AMD card in the same PC must not make it a HIP one."""
+    import setup
+    monkeypatch.setattr(setup, "amd_gpus", lambda: [{"name": "AMD", "arch": "gfx1100", "vram_gb": 20}])
+    monkeypatch.setattr(setup, "amd_problem", lambda g: None)
+    monkeypatch.setattr(setup, "gpus", lambda: [{"name": "NV", "arch": "86", "vram_gb": 24}])
+    m = setup.tier_machine_info({"model_name": NAMES["qwen4"], "args": []})
+    assert (m["backend"], m["gpu"]) == ("cuda", "NV")
+    assert setup.tier_machine_info({"backend": "hip"})["gpu"] == "AMD"
+
+
+def test_the_start_override_finds_the_shipped_table(monkeypatch):
+    cfg = {"model_name": NAMES["qwen4"], "args": [], "env": {}, "install_tier": {"tier": "balanced", "arch": "gfx1100", "env": {}}}
+    env = T.runtime_env(cfg, {}, {T.TIER_VAR: "exact"})
+    assert env.get("STRATA_HIPBLASLT_TUNING", "").replace("\\", "/").endswith("tools/hip/gfx1100-hipblaslt-100500-q4.txt")

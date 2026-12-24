@@ -382,6 +382,12 @@ def user_arg_names(cfg: dict) -> set[str]:
     return {str(x) for x in ua if str(x).startswith("--")} if isinstance(ua, list) else set()
 
 
+def _table_roots(cfg: dict) -> list[Path]:
+    """Where the tier data's table files are looked for, the same places setup uses."""
+    here = Path(__file__).resolve()
+    return [here.parents[2], here.parents[1], *([Path(cfg["exe"]).parent] if cfg.get("exe") else [])]
+
+
 def runtime_env(cfg: dict, env: dict, environ: dict | None = None, data: dict | None = None, say: Callable[[str], None] | None = None) -> dict:
     """Server start: add the config's tier env members to the engine environment `env` (in place).  A name already in the process environment
     or in the config's own "env" is never touched.  STRATA_INSTALL_TIER in the environment overrides the config's tier for the env members."""
@@ -398,7 +404,7 @@ def runtime_env(cfg: dict, env: dict, environ: dict | None = None, data: dict | 
             d = None
         if d is not None and blk is not None:
             res = resolve(d, want, cfg.get("model_name"), blk.get("arch"), "hip", explicit_env=set(environ) | own,
-                          features=build_features(environ), roots=())
+                          features=build_features(environ), roots=_table_roots(cfg))
             members = dict(res.env)
             line = res.startup_line() + "  (STRATA_INSTALL_TIER; engine options stay as setup wrote them)"
         elif d is not None:

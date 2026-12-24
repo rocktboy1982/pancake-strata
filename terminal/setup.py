@@ -8632,8 +8632,10 @@ def tier_machine_info(cfg: dict | None = None) -> dict:
         nv = gpus()
     except Exception:
         nv = []
-    g = (amd[0] if amd else (nv[0] if nv else {})) or {}
-    backend = "hip" if amd and cfg.get("backend") in (None, "hip") else (cfg.get("backend") or ("cuda" if nv else ""))
+    # a written CUDA config has no "backend" key: an AMD card in the same PC must not turn it into a HIP one
+    backend = cfg.get("backend") or ("cuda" if cfg else ("hip" if amd else ("cuda" if nv else "")))
+    found = amd if backend == "hip" else (nv if backend == "cuda" else [])
+    g = (found[0] if found else {}) or {}
     try:
         disk = free_gb(home())
     except Exception:
