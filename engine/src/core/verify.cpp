@@ -10192,7 +10192,9 @@ bool Verifier::resample_row(int t, int64_t pos0, const std::vector<float>& bias,
     }
     strata::kernels::SamplerParams sp = sampling_;
     sp.logit_bias = row_bias_device_;
-    sp.counter = (uint64_t) pos0 + (uint64_t) t;
+    // a stream of its own: the row's first draw used pos0 + t, and a number that already fell in a refused token's
+    // interval would skew the second draw
+    sp.counter = ((uint64_t) pos0 + (uint64_t) t) | (1ull << 62);
     strata::kernels::sample_tokens(head_logits_ + (size_t) t * (size_t) n_vocab_, 1, (int) n_vocab_,
                                    hist_d_ != nullptr ? hist_d_ + (size_t) t * (size_t) hist_len_ : nullptr,
                                    hist_d_ != nullptr ? hist_len_ : 0, sp, m_out_ + t, cs_);

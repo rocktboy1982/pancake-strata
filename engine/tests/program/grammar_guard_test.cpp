@@ -1,4 +1,4 @@
-// tests/program/grammar_guard_test.cpp - the pack vocabulary reader and the per-request window check (CPU only).
+// grammar_guard_test - the schema constraint of a request, on a small vocabulary of single bytes plus the tags.
 #include "strata/program/grammar/guard.hpp"
 
 #include <cmath>
@@ -8,113 +8,97 @@
 
 using namespace strata::program::grammar;
 
-static int g_fail = 0;
-#define CHECK(c)                                                              \
-    do {                                                                      \
-        if (!(c)) { std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); ++g_fail; } \
-    } while (0)
+static int fails = 0;
+#define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); ++fails; } } while (0)
 
-// ids: 0 { 1 } 2 "a" 3 : 4 1 5 True 6 <think> 7 </think> 8 <|im_end|> 9 " x" 10 "\n" 11 <tool_call> 12 hello
-static const char* kVocab =
-    "{\"{\": 0, \"}\": 1, \"\\\"a\\\"\": 2, \":\": 3, \"1\": 4, \"True\": 5, \"<think>\": 6, \"</think>\": 7, "
-    "\"<|im_end|>\": 8, \"\xC4\xA0x\": 9, \"\xC4\x8A\": 10, \"<tool_call>\": 11, \"hello\": 12}";
-static const char* kTypes = "[1, 1, 1, 1, 1, 1, 4, 4, 3, 1, 1, 4, 1]";
-static const char* kTools =
-    R"({"kind":"tools","tools":[{"type":"function","function":{"name":"f","parameters":{"type":"object",)"
-    R"("properties":{"flag":{"type":"boolean"}},"required":["flag"]}}}],"tool_choice":"auto"})";
+static PackVocab vocab() {   // ids 0..255: the bytes; 256 <tool_call> 257 </tool_call> 258 <think> 259 </think> 260 end
+    auto v = std::make_shared<Vocab>();
+    for (int b = 0; b < 256; ++b) v->bytes.push_back(std::string(1, (char) b));
+    for (const char* t : {"<tool_call>", "</tool_call>", "<think>", "</think>", ""}) v->bytes.push_back(t);
+    v->ends.insert(260);
+    return PackVocab{v, 258, 259, 256};
+}
 
-static PackVocab load() {
-    PackVocab pv;
+/// Feeds the text (bytes, the tags as their tokens); true when all of it is allowed and, with `end`, it may finish.
+static bool accepts(const std::string& request, const std::string& text, bool end = true) {
+    PackVocab pv = vocab();
+    Guard g(pv);
     std::string err;
-    CHECK(vocab_from_pack(kVocab, kTypes, 14, {8}, pv, err));
-    return pv;
+    if (!g.begin(request, nullptr, 0, err)) { std::printf("begin: %s\n", err.c_str()); return false; }
+    std::vector<int32_t> ids;
+    for (size_t i = 0; i < text.size();) {
+        size_t len = 1;
+        int32_t id = (unsigned char) text[i];
+        for (int32_t t = 256; t < 260; ++t)
+            if (text.compare(i, pv.vocab->bytes[t].size(), pv.vocab->bytes[t]) == 0) { id = t; len = pv.vocab->bytes[t].size(); }
+        ids.push_back(id);
+        i += len;
+    }
+    if (end) ids.push_back(260);
+    return g.scan(ids.data(), (int) ids.size()) < 0;
 }
 
 int main() {
-    const PackVocab pv = load();
-    CHECK(pv.vocab->bytes(0) == "{");
-    CHECK(pv.vocab->bytes(2) == "\"a\"");
-    CHECK(pv.vocab->bytes(9) == " x");
-    CHECK(pv.vocab->bytes(10) == "\n");
-    CHECK(pv.vocab->bytes(8).empty());
-    CHECK(pv.vocab->bytes(11) == "<tool_call>");
-    CHECK(pv.vocab->bytes(13).empty());
-    CHECK(pv.think_open == 6 && pv.think_close == 7);
-    {
-        PackVocab bad;
-        std::string err;
-        CHECK(!vocab_from_pack("[1]", kTypes, 14, {}, bad, err));
-        CHECK(!vocab_from_pack(kVocab, "{}", 14, {}, bad, err));
+    const std::string tools = R"({"kind":"tools","tool_choice":"auto","tools":[{"type":"function","function":{"name":"run","parameters":
+        {"type":"object","properties":{"cmd":{"type":"string"},"n":{"type":"integer"},"bg":{"type":"boolean"},
+        "level":{"enum":["low","high"]},"tags":{"type":"array","items":{"type":"string"}}},"required":["cmd"]}}}]})";
+    auto call = [](const std::string& body) { return "<tool_call>\n<function=run>\n" + body + "</function>\n</tool_call>"; };
+    auto par = [](const std::string& k, const std::string& v) { return "<parameter=" + k + ">\n" + v + "\n</parameter>\n"; };
+    CHECK(accepts(tools, "plain text <b>, no call"));
+    CHECK(accepts(tools, "ok\n" + call(par("cmd", "ls\n</x>\n\n-la"))));
+    CHECK(accepts(tools, call(par("cmd", "a") + par("n", "-12") + par("bg", "True") + par("level", "high") + par("tags", "[\"a\", \"b\"]"))));
+    CHECK(!accepts(tools, call("")));                                        // a required parameter is missing
+    CHECK(!accepts(tools, call(par("cmd", "a") + par("cwd", "/"))));          // undeclared
+    CHECK(!accepts(tools, call(par("cmd", "a") + par("cmd", "b"))));          // twice
+    CHECK(!accepts(tools, call(par("cmd", "a") + par("n", "12x"))));
+    CHECK(!accepts(tools, call(par("cmd", "a") + par("level", "urgent"))));
+    CHECK(!accepts(tools, call(par("cmd", "a") + par("tags", "[1]"))));
+    CHECK(!accepts(tools, "<tool_call>\n<function=rm>\n"));                  // unknown function
+    CHECK(!accepts(tools, "<tool_call>\n<function=run>\n<parameter=cmd>\na"));   // cannot end inside a call
+    CHECK(accepts(tools, call(par("cmd", "a")) + "\n" + call(par("cmd", "b"))));
+    CHECK(accepts(tools, call("<parameter=cmd>\n</parameter>\n" + par("n", "1"))));   // an empty value, one newline
+    CHECK(!accepts(tools, call("<parameter=cmd>\n</parameter>\n" + par("zz", "1"))));
+    {   // the tag spelled in bytes, not as its token, is ordinary text
+        Guard q(vocab());
+        std::string e;
+        CHECK(q.begin(tools, nullptr, 0, e));
+        std::vector<int32_t> ids;
+        for (const char c : std::string("write <tool_call>\n<function=rm> like that")) ids.push_back((unsigned char) c);
+        ids.push_back(260);
+        CHECK(q.scan(ids.data(), (int) ids.size()) < 0);
     }
+    std::string required = tools;
+    required.replace(required.find("\"auto\""), 6, "\"required\"");
+    CHECK(!accepts(required, "hello", false));
+    CHECK(!accepts(required, "", true));
+    CHECK(accepts(required, call(par("cmd", "a"))));
 
-    const std::string jo = R"({"kind":"json_object"})";
+    const std::string js = R"({"kind":"json_schema","schema":{"type":"object","properties":{"a":{"enum":["banana"]},
+        "n":{"type":"number"},"o":{"type":"object","properties":{"k":{"type":"null"}}}},"required":["a"],"additionalProperties":false}})";
+    CHECK(accepts(js, "{\"a\": \"banana\", \"n\": -1.5e+3, \"o\": {\"k\": null}}"));
+    CHECK(accepts(js, "{\"a\":\"banana\"}\n"));
+    CHECK(!accepts(js, "{\"a\":\"apple\"}"));
+    CHECK(!accepts(js, "{\"n\":1}"));
+    CHECK(!accepts(js, "{\"a\":\"banana\",\"z\":1}"));
+    CHECK(!accepts(js, "{\"a\":\"banana\",}"));
+    CHECK(!accepts(js, "{\"a\":\"banana\"", true));
+    CHECK(accepts(R"({"kind":"json_object"})", "{\"x\":[1,true,{\"y\":\"\\u00e9\\n\"}],\"z\":{}}"));
+    CHECK(!accepts(R"({"kind":"json_object"})", "[1]"));
+    CHECK(!accepts(R"({"kind":"json_object"})", "{\"x\":01}"));
+
+    const std::string one = R"({"kind":"json_schema","schema":{"type":"object","properties":{"a":{"type":"null"}},"required":["a","ghost"]}})";
+    CHECK(accepts(one, "{\"a\":null}"));                                        // an undeclared required name is not held
+    CHECK(!accepts(one, "{\"a\":null,", false));                                // no key left: no comma either
+
+    Guard g(vocab());                                                         // the mask after a miss
     std::string err;
-    {   // a valid object passes; a refused row is reported and its mask allows the object's opener only
-        Guard g(pv);
-        CHECK(g.begin(jo, nullptr, 0, err) && g.on());
-        const int32_t good[] = {0, 2, 3, 4, 1};
-        CHECK(g.scan(good, 5) == -1);
-    }
-    {
-        Guard g(pv);
-        CHECK(g.begin(jo, nullptr, 0, err));
-        const int32_t bad[] = {12};
-        CHECK(g.scan(bad, 1) == 0);
-        std::vector<float> bias;
-        g.mask_bias({}, bias);
-        CHECK(bias.size() == pv.vocab->size());
-        CHECK(bias[0] == 0.0f && std::isinf(bias[12]) && std::isinf(bias[8]));
-        std::vector<float> user(pv.vocab->size(), 0.0f);
-        user[0] = 5.0f;
-        g.mask_bias(user, bias);
-        CHECK(bias[0] == 5.0f);
-        CHECK(g.take(0));
-        const int32_t rest[] = {2, 3, 4, 1};
-        CHECK(g.scan(rest, 4) == -1);
-        CHECK(g.misses() == 1);
-    }
-    {   // an end token only where the object is complete
-        Guard g(pv);
-        CHECK(g.begin(jo, nullptr, 0, err));
-        const int32_t early[] = {0, 8};
-        CHECK(g.scan(early, 2) == 1);
-        Guard h(pv);
-        CHECK(h.begin(jo, nullptr, 0, err));
-        const int32_t done[] = {0, 1, 8};
-        CHECK(h.scan(done, 3) == -1);
-    }
-    {   // a prompt that ends inside a thinking block: free text until the block closes
-        Guard g(pv);
-        const int64_t prompt[] = {9, 10, 6, 10};
-        CHECK(g.begin(jo, prompt, 4, err));
-        const int32_t out[] = {12, 12, 7, 0, 1};
-        CHECK(g.scan(out, 5) == -1);
-        Guard h(pv);
-        const int64_t closed[] = {6, 10, 7, 10};
-        CHECK(h.begin(jo, closed, 4, err));
-        const int32_t first[] = {12};
-        CHECK(h.scan(first, 1) == 0);
-    }
-    {   // tools: free text passes, the opener starts the grammar, then the layout is enforced
-        Guard g(pv);
-        CHECK(g.begin(kTools, nullptr, 0, err) && g.on());
-        const int32_t text[] = {12, 9, 12};
-        CHECK(g.scan(text, 3) == -1);
-        const int32_t call[] = {11, 12};
-        CHECK(g.scan(call, 2) == 1);
-        std::vector<float> bias;
-        g.mask_bias({}, bias);
-        CHECK(bias[10] == 0.0f && std::isinf(bias[12]));
-    }
-    {   // tool_choice none: no grammar, the guard stays off
-        Guard g(pv);
-        CHECK(g.begin(R"({"kind":"tools","tools":[{"name":"f","parameters":{}}],"tool_choice":"none"})", nullptr, 0, err));
-        CHECK(!g.on());
-    }
-    {
-        Guard g(pv);
-        CHECK(!g.begin("{", nullptr, 0, err));
-    }
-    if (g_fail == 0) std::printf("grammar_guard_test: ok\n");
-    return g_fail == 0 ? 0 : 1;
+    CHECK(g.begin(js, nullptr, 0, err));
+    const int32_t open[] = {'{', '"', 'a', '"', ':', '"'};
+    CHECK(g.scan(open, 6) < 0);
+    std::vector<float> bias;
+    g.mask_bias({}, bias);
+    CHECK(bias['b'] == 0.0f && std::isinf(bias['x']) && std::isinf(bias[260]));
+    CHECK(g.take('b') && g.enforcing());
+    std::printf("grammar_guard_test: %d failures\n", fails);
+    return fails != 0;
 }

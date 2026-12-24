@@ -1445,19 +1445,14 @@ if(STRATA_BUILD_DSV41 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dsv41/CMakeLis
   add_subdirectory(src/dsv41 dsv41)
 endif()
 
-# ---- strata_grammar (pancake, TEST_LEDGER.md T-315) -------------------------
-# The GBNF grammar engine, the JSON-schema and tool-call grammar builders and the per-request window guard that
-# `strata --serve --grammar on` holds a request's tool call or JSON reply to (CPU only, no GPU code).  Ported from basalt
-# d64768699 + 02e1006fe; the grammar engine and the schema builder are credited to llama.cpp (MIT).  With --grammar off
-# (the default) nothing in it runs.
-add_library(strata_grammar STATIC src/program/grammar/grammar.cpp src/program/grammar/schema.cpp src/program/grammar/guard.cpp)
+# ---- strata_grammar: --grammar on (tool calls and JSON replies held to their schema; CPU only) ----
+add_library(strata_grammar STATIC src/program/grammar/guard.cpp)
 target_include_directories(strata_grammar PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(strata_grammar PUBLIC cxx_std_17)
 target_link_libraries(strata_grammar PRIVATE strata_warnings)
 if(STRATA_BUILD_TESTS)
   enable_testing()
-  # the grammar engine, the schema / tool-call builders and the window guard (CPU only, no model, no GPU)
-  foreach(_gt grammar_test grammar_schema_test grammar_guard_test)
+  foreach(_gt grammar_guard_test)
     add_executable(${_gt} tests/program/${_gt}.cpp)
     target_link_libraries(${_gt} PRIVATE strata_grammar strata_warnings)
     add_test(NAME ${_gt} COMMAND ${_gt})
