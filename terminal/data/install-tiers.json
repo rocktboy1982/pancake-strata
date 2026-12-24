@@ -54,7 +54,7 @@
      "evidence": [
       {
        "switch": "KV fp8 build removal (STRATA_KV_FP8_BUILD; NOT on this tree: the option was not carried onto upstream v0.2.41)",
-       "numbers": "already the dev code default on gfx1100/1101/1102 q4_lite; no switch to write",
+       "numbers": "was the default on the old dev tree; not available here",
        "ledger": "T-2298"
       },
       {
