@@ -53,7 +53,7 @@
      ],
      "evidence": [
       {
-       "switch": "KV fp8 build removal (STRATA_KV_FP8_BUILD AUTO = off on gfx11)",
+       "switch": "KV fp8 build removal (STRATA_KV_FP8_BUILD; NOT on this tree: the option was not carried onto upstream v0.2.41)",
        "numbers": "already the dev code default on gfx1100/1101/1102 q4_lite; no switch to write",
        "ledger": "T-2298"
       },
@@ -83,7 +83,7 @@
        "ledger": "T-2362"
       }
      ],
-     "summary": "nofp8 build default + tuned hipBLASLt table + --prefill 8192 + STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2; same math as the default; text within the run-to-run null (T-2352, T-2357)",
+     "summary": "tuned hipBLASLt table + --prefill 8192 + STRATA_SH_STREAM=1 + STRATA_SIDE_MIXER=2; same math as the default; text within the run-to-run null (T-2352, T-2357)",
      "stack_measured": "measured as ONE arm (nbai-q4, T-2339): short decode 100.00 -> 122.85 (+22.85%), 3K prefill +31.40%, 64K prefill +82.40% (n=2, the base is the OLD stock build, so the decode gain contains the nofp8 build change); text within the run-to-run null (nbq4x, T-2352: exact 5 of 25 vs null 6 / 6); the final Exact (with the pair) measured as an arm and for text (nbq4n3, T-2362)",
      "member_class": {
       "--prefill": "exact",
@@ -307,7 +307,7 @@
   "headline": "Optimised for AMD RDNA 3 (gfx1100: RX 7900 XT / XTX; the gfx11 family; ROCm 10.2 on Linux). Every measured tier member below was measured on one RX 7900 XT.",
   "why": [
    "RDNA 3 has wave32 matrix instructions (WMMA) but NO FP8 matrix cores, and the 7900 cards have 20-24 GB: the speed-ups are about that shape of chip.",
-   "Qwen4 nofp8 build: removes the compile-time FP8 KV code from the RDNA 3 build (measured +22% decode); the inferred cause is that this code only costs time on a chip without FP8 matrix cores (inferred, not separately proven).",
+   "Qwen4 nofp8 build: measured +22% decode on the old engine; NOT part of this tree, so no tier includes it here.",
    "Qwen3.6 FA stack: a WMMA flash-attention kernel (k_attn_fa2_wmma) for gfx11. W11 and the dense MMQ path: int8 WMMA / MMQ kernels with the RDNA 3 configurations.",
    "Inkling FAST bundle: the gfx11 fast set (gfx1100..gfx1103 only; the engine refuses it elsewhere).",
    "hipBLASLt tuning tables are per GPU and per library version (gfx1100-hipblaslt-100500...): a table is only valid for the card it was tuned on."
