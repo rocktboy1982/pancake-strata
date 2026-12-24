@@ -22,7 +22,7 @@ All fork optimizations are strictly **opt-in via environment variables or CLI fl
 
 ### Prefill & VRAM (`gfx1100`)
 - **Fused Prefill GDN Kernel (`STRATA_GDN_FUSE=1`, `STRATA_GDN_CHUNKED=2`)** (`engine/src/prefill/kernels.cu`) — Fuses prefill GDN chunk ops alongside RDNA3 WMMA prefill (`STRATA_HIP_WMMA=1`, `STRATA_PA_FAST=1`, `STRATA_SELECT_WMMA=1`, `STRATA_SELECT_F16=1`, `STRATA_PF_F16=2`, `STRATA_PF_DM16=1`, `STRATA_PF_HCDOWN=1`, `STRATA_PF_FUSED=1`).
-- **26-Shape `q4_lite` hipBLASLt Tuning Table** ([terminal/tools/hip/gfx1100-q4lite-hipblaslt-100500.txt](terminal/tools/hip/gfx1100-q4lite-hipblaslt-100500.txt)) — Custom `gfx1100` ROCm `100500` tuning table covering all `q4_lite` GEMM shapes (`N=2048`, `FF=512`, `C=8192`).
+- **26-Shape `q4_lite` hipBLASLt Tuning Table** (`terminal/tools/hip/gfx1100-q4lite-hipblaslt-100500.txt`, kept at tag `main-before-port-2026-12-24`) — Custom `gfx1100` ROCm `100500` tuning table covering all `q4_lite` GEMM shapes (`N=2048`, `FF=512`, `C=8192`). The table used now is [bench/pancake/gfx1100-hipblaslt-100500-q4.txt](bench/pancake/gfx1100-hipblaslt-100500-q4.txt).
 - **Elastic KV With Full Expert Residency (`--kv-grow`, `STRATA_KV_GROW_FLOOR=10240`)** — Starts at `16K` KV cells (`0.21 GiB`) and grows smoothly to `256K` (`2.84 GiB`) with `0` expert evictions (`10,240/10,240` experts remain 100% VRAM-resident even past `221K` context).
 
 ### Serve & Context Management
