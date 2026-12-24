@@ -1,67 +1,64 @@
-// include/strata/program/grammar/guard.hpp - one request's grammar, checked against the tokens a verify window produced.
+// include/strata/program/grammar/guard.hpp - one request's schema constraint, checked on the tokens a verify window drew.
 //
-// vocab_from_pack builds token id -> bytes from the pack's tokenizer files. A Guard holds the request's GrammarState and,
-// after each window, scans the sampled tokens in order: the first one the grammar does not allow is reported, the caller
-// resamples that row under mask_bias() and hands the new token to take(). Nothing here knows a GPU or an OS.
+// A byte-level automaton built from the request itself (the declared tools, or a JSON schema): no grammar language in
+// between.  Guard::scan feeds the sampled tokens in order and reports the first one the schema refuses; the caller draws
+// that row again under mask_bias() and hands the new token to take().  Nothing here knows a GPU or an OS.
 #pragma once
 
-#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "strata/program/grammar/grammar.hpp"
-
 namespace strata::program::grammar {
+
+struct Vocab {
+    std::vector<std::string> bytes;   ///< token id -> its text; empty: a control or unused token
+    std::set<int32_t> ends;           ///< the tokens that finish generation
+};
 
 struct PackVocab {
     std::shared_ptr<const Vocab> vocab;
-    int32_t think_open = -1;    ///< the token that opens a thinking block, or -1
-    int32_t think_close = -1;   ///< the token that closes it, or -1
+    int32_t think_open = -1, think_close = -1;   ///< the thinking tags' ids, or -1
+    int32_t call_open = -1;                      ///< <tool_call>'s id, or -1
 };
 
-/// `vocab_json` is tokenizer/vocab.json ({"token text": id}, byte-level BPE spelling), `types_json` is
-/// tokenizer/token_type.json (one type per id: 3 control, 4 user-defined added token, 5 unused, 6 byte). Ids from
-/// 0 to n_vocab - 1; an id without an entry has no text. `end_ids` are the tokens that finish generation.
+/// `vocab_json`: tokenizer/vocab.json (byte-level BPE spelling), `types_json`: tokenizer/token_type.json.
 bool vocab_from_pack(std::string_view vocab_json, std::string_view types_json, size_t n_vocab,
                      const std::vector<int32_t>& end_ids, PackVocab& out, std::string& err);
 
+struct Plan;    // the compiled request
+struct State;   // where the text stands in it
+
 class Guard {
 public:
-    Guard(PackVocab vocab) : pv_(std::move(vocab)) {}
-
-    /// Starts a request. `grammar_json` is the request's "grammar" object. `prompt` ends where generation starts: an
-    /// open thinking block there defers the grammar until the block is closed. False with `err` on an unusable grammar.
-    /// A request whose grammar is null (tool_choice "none") leaves the guard off.
-    bool begin(const std::string& grammar_json, const int64_t* prompt, size_t n_prompt, std::string& err);
+    explicit Guard(PackVocab vocab);
+    ~Guard();
+    /// `request`: {"kind":"tools"|"json_schema"|"json_object", ...} (serve/grammar.py).  `prompt` ends where generation
+    /// starts.  False with `err` on an unusable request; tool_choice "none" leaves the guard off.
+    bool begin(const std::string& request, const int64_t* prompt, size_t n_prompt, std::string& err);
     bool on() const { return on_; }
-    /// The grammar holds the next token now: on, no thinking block open and, for a lazy grammar (the tool-call one), its
-    /// trigger has fired - a tool call or a JSON reply is in progress (MOD_PLAN F5: STRATA_VERIFY_ECAP is not applied).
-    bool enforcing() const { return on_ && !thinking_ && st_.active(); }
-
-    /// Feeds out[0..rows) in order and returns the first row the grammar does not allow, or -1. The state has then
-    /// advanced over every row before it.
+    /// A call or a JSON reply is being held now (no open thinking block, past the call's trigger).
+    bool enforcing() const;
+    /// Feeds out[0..rows) and returns the first refused row, or -1; the state has advanced over the rows before it.
     int scan(const int32_t* out, int rows);
-    /// After a miss from scan(): bias[id] = user_bias[id] where the grammar allows id, else -inf. `user_bias` may be empty.
+    /// bias[id] = user_bias[id] (0 without one) where the next token may be id, else -inf.
     void mask_bias(const std::vector<float>& user_bias, std::vector<float>& bias);
-    /// The token drawn under mask_bias(). False (and the guard turns itself off) if it is not allowed after all.
+    /// The token drawn under mask_bias().  False (and the guard turns itself off) if it is refused after all.
     bool take(int32_t token);
-
     int64_t windows() const { return windows_; }
     int64_t misses() const { return misses_; }
     double ms() const { return (double) ns_ / 1e6; }
 
 private:
-    // 1: fed, 0: not allowed
     bool feed(int32_t token);
-
     PackVocab pv_;
-    GrammarState st_;
-    std::vector<uint8_t> mask_;
-    bool on_ = false;
-    bool thinking_ = false;
+    std::unique_ptr<Plan> plan_;
+    std::unique_ptr<State> st_;
+    bool on_ = false, thinking_ = false;
     int64_t windows_ = 0, misses_ = 0, ns_ = 0;
 };
 
