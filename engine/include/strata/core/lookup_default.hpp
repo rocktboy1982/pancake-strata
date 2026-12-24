@@ -29,7 +29,7 @@ inline int default_lookup_max_t(const LookupDefaultIn& in) {
 
 /// --draft dflash2 with a given --lookup-max-t: DFlash2's block, and the buffer its taps land in, hold `drafter_rows` rows, and a
 /// round hands it every row its window accepted.  A window past that ended the request with "dflash2: draft rows out of range"
-/// (HTTP 400, T-1200..T-1204), so the lookup window stops at the drafter's rows.
+/// (HTTP 400, ..), so the lookup window stops at the drafter's rows.
 inline int dflash2_lookup_cap(bool dflash2, int lookup_max_t, int drafter_rows) {
     return dflash2 && lookup_max_t > drafter_rows ? drafter_rows : lookup_max_t;
 }

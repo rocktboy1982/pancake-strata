@@ -50,11 +50,11 @@ constexpr double kKqMinAvg = 5.8;     // sm_86 class, 80-99 SMs, Flash-Next's K-
 // kq: 0, or the launch's pair is one of Flash-Next's K-quant pairs (kq_flash_kind below: 1 = a Q5_1 down, 2 = a Q8_0 down).  Defaults 0 = the rule as it was.
 constexpr Pick pick(const Card& c, int64_t n, int n_expert, bool staged = false, bool wide = false, int kq = 0) {
     const double avg = (double) n / (double) (n_expert > 1 ? n_expert : 1);
-    // GB10 (sm_121, 48 SMs): the launch's average is above 112 rows an expert for every prompt size here, so the 56-112 band never fires and the 64-row tile would be
-    // chosen everywhere.  Forcing 128 rows measured +3.7% [1.030, 1.079] and +3.4% [1.030, 1.038] at 16K in two independent order-balanced block pairs (12 samples a
-    // cell) and +4.3% at 32K in the second pair, with 4K neutral-to-slightly-worse (0.989x, 0.962x, intervals spanning 1.0).  So on this part the 128-row tile is taken from
-    // 65,536 routed rows a launch (about an 11K-token prompt at six experts) up; 4K keeps 64.
-    if (c.s121) return {n >= 65536 ? 2 : 4, Why::kS121};
+    // GB10 (sm_121, 48 SMs): 128-row tiles (with cp.async weight staging) win both in the 56-112 rows/expert band
+    // (4096-token chunks on 512-expert top-10 models = 80 rows/expert: prefill_fused_iq_test measured +17..+29% across
+    // IQ3_S/IQ4_NL, IQ3_XXS/IQ4_NL, IQ2_S/IQ4_NL, IQ2_S/Q2_0 with identical output hashes) and at n >= 65,536 routed
+    // rows (+3.4..+4.3% at 16K/32K on smaller expert counts). Below 56 rows/expert (512..2048 tokens) 64-row stays faster.
+    if (c.s121) return {(n >= 65536 || (avg > 56.0 && avg <= 112.0)) ? 2 : 4, Why::kS121};
     // Staged launches (weight staging: a gate/up kernel of IQ3_XXS / IQ3_S / IQ4_XS / Q8_0 / Q6_K) on an sm_86 or sm_120 card under 80 SMs: 128 rows from every size.  The 128-row staged kernels
     // against the 64-row unstaged ones (RTX A4000, sm_86, 48 SMs, one layer, REAL routing, ms, 2,048 / 8,192 / 20,000 tokens): IQ3_S / IQ4_NL 12.37 / 31.46 / 67.33 against 13.18 / 36.71 / 81.65,
     // IQ3_XXS / IQ4_NL 11.72 / 30.04 / 64.44 against 12.07 / 33.97 / 76.16, IQ4_XS / IQ4_NL 11.97 / 30.60 / 65.33 against 13.10 / 36.17 / 80.54, IQ3_S / Q2_0 (the Q2_0 down is not staged)
@@ -193,15 +193,6 @@ constexpr bool q36_takes(int env, const Card& c, int sm40_env, bool gate_staged,
 // a build with llama.cpp's MMQ keeps its route.  A build without MMQ has strata-q36 read an unset STRATA_PF_FUSED as 1 (q36_start_env), which is the default there; =0 is the way back (the int8
 // kernels, then the grouped ones).
 constexpr bool q36_takes_gfx12(int env, bool gfx12, bool covered) { return covered && gfx12 && env > 0; }
-// STRATA_Q36_FUSED_W11 (default off, opt-in): the same fused kernels (native_w11_kernel, v_wmma_i32_16x16x16_iu8, gfx11 fragment layout) for the Qwen3.6 engine on an RDNA3 / RDNA3.5 card
-// (gfx1100 .. gfx1151: the kernels are written for gfx11 and gfx12 alike, and were never routed on gfx11 at this shape).  A gfx11 layer takes them only when the user set the switch to a value
-// starting with '1', STRATA_PF_FUSED is on (q36_start_env: 1 in a build without MMQ) and the pair is covered; every other card and every layer keeps the rule above.
-constexpr int q36_w11_env(const char* v) { return v != nullptr && v[0] == '1' ? 1 : 0; }
-constexpr bool q36_takes_w11(int pf_env, int w11_env, bool gfx11_wmma, bool gfx12, bool covered) { return covered && gfx11_wmma && !gfx12 && w11_env > 0 && pf_env > 0; }
-/// Either rule: gfx12 by q36_takes_gfx12 alone, gfx11 by q36_takes_w11.
-constexpr bool q36_takes_any(int pf_env, int w11_env, bool gfx11_wmma, bool gfx12, bool covered) {
-    return q36_takes_gfx12(pf_env, gfx12, covered) || q36_takes_w11(pf_env, w11_env, gfx11_wmma, gfx12, covered);
-}
 // The value strata-q36 works with after its start: an unset STRATA_PF_FUSED (env -1) becomes 1 in a build without MMQ, a value the user set (0 or 1) is kept, a build with MMQ keeps what it had.
 constexpr int q36_start_env(bool mmq_built, int env) { return !mmq_built && env < 0 ? 1 : env; }
 

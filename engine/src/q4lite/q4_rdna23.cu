@@ -87,15 +87,9 @@ Rdna23DeviceConfig rdna23_check_device(int dev) {
             const bool arch_1031 = std::strncmp(p.gcnArchName, "gfx1031", 7) == 0 &&
                                    (p.gcnArchName[7] == '\0' || p.gcnArchName[7] == ':');
 
-            if (arch_1100 &&
-                (((p.multiProcessorCount == 42 || p.multiProcessorCount == 84) &&
-                  p.totalGlobalMem >= (18ull << 30) && p.totalGlobalMem <= (22ull << 30)) ||
-                 ((p.multiProcessorCount == 48 || p.multiProcessorCount == 96) &&
-                  p.totalGlobalMem >= (22ull << 30) && p.totalGlobalMem <= (26ull << 30)))) {
-                const bool is_xtx_shape = (p.multiProcessorCount == 48 || p.multiProcessorCount == 96);
-                bool id_ok = is_xtx_shape
-                                 ? (std::strstr(p.name, "7900 XTX") != nullptr)
-                                 : (std::strstr(p.name, "7900 XT") != nullptr && std::strstr(p.name, "7900 XTX") == nullptr);
+            if (arch_1100 && (p.multiProcessorCount == 42 || p.multiProcessorCount == 84) &&
+                p.totalGlobalMem >= (18ull << 30) && p.totalGlobalMem <= (22ull << 30)) {
+                bool id_ok = std::strstr(p.name, "7900 XT") != nullptr && std::strstr(p.name, "7900 XTX") == nullptr;
 #ifdef __linux__
                 if (!id_ok && is_generic_amd_name(p.name)) {
                     id_ok = read_pci_device_id(p.pciDomainID, p.pciBusID, p.pciDeviceID) == 0x744cu;
@@ -107,7 +101,21 @@ Rdna23DeviceConfig rdna23_check_device(int dev) {
                 }
             } else if (arch_1031 && (p.multiProcessorCount == 20 || p.multiProcessorCount == 40) &&
                        p.totalGlobalMem >= (10ull << 30) && p.totalGlobalMem <= (14ull << 30)) {
-                bool id_ok = std::strstr(p.name, "6700 XT") != nullptr;
+                // Navi 22 at 40 CUs: the RX 6700 XT and the RX 6750 XT (the same die at higher clocks)
+                bool id_ok = std::strstr(p.name, "6700 XT") != nullptr || std::strstr(p.name, "6750 XT") != nullptr;
+#ifdef __linux__
+                if (!id_ok && is_generic_amd_name(p.name)) {
+                    id_ok = read_pci_device_id(p.pciDomainID, p.pciBusID, p.pciDeviceID) == 0x73dfu;
+                }
+#endif
+                if (id_ok) {
+                    cfg.active = true;
+                    cfg.is_rdna2 = true;
+                }
+            } else if (arch_1031 && (p.multiProcessorCount == 18 || p.multiProcessorCount == 36) &&
+                       p.totalGlobalMem >= (9ull << 30) && p.totalGlobalMem <= (11ull << 30)) {
+                // RX 6700 (non-XT): the same Navi 22 die, 36 CUs, 10 GB (ROCm reports 18 and 9.98 GiB)
+                bool id_ok = std::strstr(p.name, "RX 6700") != nullptr && std::strstr(p.name, "6700 XT") == nullptr;
 #ifdef __linux__
                 if (!id_ok && is_generic_amd_name(p.name)) {
                     id_ok = read_pci_device_id(p.pciDomainID, p.pciBusID, p.pciDeviceID) == 0x73dfu;

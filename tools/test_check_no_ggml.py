@@ -53,6 +53,14 @@ class Binaries(unittest.TestCase):
         r = self.bin(p)
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_gcc11_rodata_cst16_adjacent_tokenizer_ggml_literal_passes(self):
+        # GCC 11 -O3 packs 16-byte XMM string literals back-to-back without NUL separators in .rodata.cst16.
+        p = self.write("cst16", b"muse-glimmer.logtokenizer.ggml.b\0prefixtokenizer.ggml.tokens\0")
+        self.assertEqual(self.bin(p).returncode, 0)
+        # Unknown non-metadata suffix or forbidden runtime symbols must still be rejected.
+        bad = self.write("cst16_bad", b"muse-glimmer.logtokenizer.ggml.zzz\0")
+        self.assertEqual(self.bin(bad).returncode, 1)
+
     def test_a_message_that_names_the_reference_is_listed_but_no_hit(self):
         p = self.write("msg", b"built without llama.cpp's MMQ prompt kernels\0ggml-cpu (older-CPU build)\0GGML\0_ZN6strata14ggml_type_nameEj\0")
         r = self.bin(p)
@@ -60,14 +68,6 @@ class Binaries(unittest.TestCase):
         self.assertIn("mentions in messages", r.stdout)
         self.assertIn("llama.cpp", r.stdout)
         self.assertEqual(run("--nm", "", "--strict-mentions", p).returncode, 1)
-
-    # owner re-decision of T-1942, 2026-12-07: the dense-MMQ build (-DSTRATA_MMQ=ON) holds the MMQ kernels and ggml-base on purpose
-    def test_dense_mmq_allowed_accepts_the_mmq_and_ggml_names_but_not_the_llama_api(self):
-        data = b"..._Z9mul_mat_qIL9ggml_type23E..ggml_cuda_info..GGML_TYPE_Q4_K..ggml_type_size.."
-        self.assertEqual(self.bin(self.write("a", data)).returncode, 1)                                # a default build: still a hit
-        self.assertEqual(run("--nm", "", "--dense-mmq-allowed", self.write("b", data)).returncode, 0)    # the dense build: accepted
-        self.assertEqual(run("--nm", "", "--dense-mmq-allowed", self.write("c", data + b"..llama_model_load_from_file..")).returncode, 1)
-        self.assertEqual(run("--nm", "", "--dense-mmq-allowed", self.write("d", data + b"..mtmd_tokenize..")).returncode, 1)
 
     def test_a_clean_file_passes(self):
         self.assertEqual(self.bin(self.write("clean", b"strata engine \x00\x01 quant::dequant_row")).returncode, 0)

@@ -41,7 +41,7 @@ def _function(tool) -> dict | None:
 
 
 def _parameters(fn: dict):
-    """The arguments' schema, as the engine reads it (schema.cpp tool_call_gbnf: `parameters`, else `input_schema`)."""
+    """The arguments' schema, as the engine reads it (guard.cpp: `parameters`, else `input_schema`)."""
     return fn["parameters"] if fn.get("parameters") is not None else fn.get("input_schema")
 
 
@@ -61,7 +61,7 @@ def _open_object(params) -> bool:
 
 def _choice(tool_choice, names: set):
     """tool_choice as sent to the engine, which reads an object's function.name, else its name, and keeps only that tool
-    (schema.cpp grammar_from_request).  A name that is none of the tools would leave it an empty list ("ERR grammar:
+    (guard.cpp Guard::begin).  A name that is none of the tools would leave it an empty list ("ERR grammar:
     tools: expected a non-empty array"): it goes as "auto", the way forced_call answers such a choice."""
     if tool_choice is None:
         return "auto"

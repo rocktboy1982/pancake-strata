@@ -39,49 +39,26 @@ macro(strata_hip_pf_own)
       src/prefill/moe_p1a.cu
       src/prefill/moe_helpers.cu)
     set_source_files_properties(${_strata_pf_own_sources} PROPERTIES LANGUAGE HIP INCLUDE_DIRECTORIES "${STRATA_HIP_COMPAT_INCLUDE_DIR}")
-    set(_strata_mmq_absent src/prefill/mmq_absent.cpp)
-    if(STRATA_MMQ)
-      set(_strata_mmq_absent "")   # moe_mmq.cu (strata_mmq, below) answers the MMQ half of moe_mmq.hpp
-    endif()
-    add_library(strata_pf_own STATIC ${_strata_pf_own_sources} ${_strata_mmq_absent} src/prefill/moe_fp4_tc_absent.cpp src/prefill/dense_fp4_tc_absent.cpp src/prefill/moe_fp8_mxf_tc_absent.cpp)
+    add_library(strata_pf_own STATIC ${_strata_pf_own_sources} src/prefill/mmq_absent.cpp src/prefill/moe_fp4_tc_absent.cpp src/prefill/dense_fp4_tc_absent.cpp src/prefill/moe_fp8_mxf_tc_absent.cpp)
     target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
+    # PP890: the fused prompt kernels' gfx1150 sections (moe_fused_iq.cu) were never compiled: the define reached strata_prefill through strata_hip_runtime but not this
+    # library.  A build without gfx1150 in its list compiles the same translation units as before.
+    if("gfx1150" IN_LIST STRATA_HIP_ARCH_LIST)
+      target_compile_definitions(strata_pf_own PRIVATE STRATA_HIP_GFX1150=1)
+    endif()
+    # STRATA_HIP_PP890_GFX1103=ON (local, opt-in): the same PP890 sections in a build for the Radeon 780M (gfx1103), and the device check lets
+    # STRATA_PP890_MOE=1 take a gfx1103 too (PP890_ALLOW_GFX1103).  Off: the same translation units as before.
+    option(STRATA_HIP_PP890_GFX1103 "PP890 prompt-expert kernels on gfx1103 (opt-in)" OFF)
+    if(STRATA_HIP_PP890_GFX1103)
+      target_compile_definitions(strata_pf_own PRIVATE STRATA_HIP_GFX1150=1 PP890_ALLOW_GFX1103=1)
+      message(STATUS "Strata: PP890 prompt-expert kernels compiled for gfx1103 (STRATA_HIP_PP890_GFX1103)")
+    endif()
     target_link_libraries(strata_pf_own PUBLIC strata_quant hip::host roc::hipblas)
     target_link_libraries(strata_prefill PUBLIC strata_pf_own)
     target_compile_definitions(strata_prefill PUBLIC STRATA_PREFILL_FUSED=1)
     set(_strata_pf_tests_lib strata_pf_own)
-    if(STRATA_MMQ)
-      strata_hip_mmq_dense()
-    else()
-      message(STATUS "Strata: no llama.cpp MMQ prompt kernels (HIP): Strata's own prompt kernels and the FP16 path")
-    endif()
-endmacro()
-
-# Dense MMQ on HIP (-DSTRATA_MMQ=ON; the owner re-decision of T-1942, 2026-12-07; restored from the tag v0.2.15, cmake/backends/hip.cmake strata_hip_mmq):
-# llama.cpp's MMQ kernels (third_party/strata-ggml/ggml/src/ggml-cuda, MIT) compiled as HIP for Gemm::native_mmq alone (STRATA_DENSE_MMQ=1 at run time).
-# Only the dense path is wired: mmq::built() is false (moe_mmq.cu), STRATA_PREFILL_MMQ is not defined, so prefill.cpp / q36_engine.cu plan no MMQ experts.
-# The K-quant instances (q4_k q5_k q5_1 q6_k) are the dense GGUF projections of the Q4_K / Q5_K / Q6_K layers; the other nine are what mul_mat_q's switch
-# in moe_mmq.cu names (a missing instance would be an undefined symbol).  Everything below is only reached with STRATA_MMQ=ON.
-macro(strata_hip_mmq_dense)
-    set(_strata_mmq "${_strata_gg}/src/ggml-cuda")
-    if(NOT EXISTS "${_strata_mmq}/common.cuh" OR NOT EXISTS "${_strata_mmq}/quantize.cu")
-      message(FATAL_ERROR "STRATA_MMQ: the vendored ggml-cuda MMQ sources are missing: ${_strata_mmq}")
-    endif()
-    set(_strata_mmq_sources src/prefill/moe_mmq.cu src/prefill/ggml_cuda_host.cu "${_strata_mmq}/quantize.cu")
-    foreach(_t IN ITEMS q2_0 iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_nl iq4_xs q8_0 q4_k q5_k q5_1 q6_k)
-      list(APPEND _strata_mmq_sources "${_strata_mmq}/template-instances/mmq-instance-${_t}.cu")
-    endforeach()
-    set_source_files_properties(${_strata_mmq_sources} PROPERTIES LANGUAGE HIP)
-    add_library(strata_mmq STATIC ${_strata_mmq_sources})
-    target_include_directories(strata_mmq
-      PRIVATE "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_mmq}"
-      PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_definitions(strata_mmq PRIVATE GGML_USE_HIP=1 STRATA_MMQ_KQUANTS=1)
-    target_link_libraries(strata_mmq PUBLIC ggml-base hip::host roc::hipblas strata_pf_own)
-    target_link_libraries(strata_prefill PUBLIC strata_mmq)
-    target_compile_definitions(strata_prefill PUBLIC STRATA_DENSE_MMQ_BUILD=1)
-    set(_strata_pf_tests_lib strata_mmq)
-    message(STATUS "Strata: DENSE MMQ on HIP (STRATA_MMQ=ON): llama.cpp's MMQ kernels for the dense prompt projections (STRATA_DENSE_MMQ=1, lossy); no MMQ experts")
+    message(STATUS "Strata: no llama.cpp MMQ prompt kernels (HIP): Strata's own prompt kernels and the FP16 path")
 endmacro()
 
 # the prompt kernels' tests on HIP: the fused experts' (linked to ${_strata_pf_tests_lib})
@@ -90,16 +67,10 @@ macro(strata_hip_prompt_tests)
     # No tool is named here: an nm found on PATH is used, and when it does not run the line says NOT RUN without failing (no exit 3)
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
-      # owner re-decision of T-1942, 2026-12-07: a -DSTRATA_MMQ=ON build holds the DENSE MMQ kernels by design: its two checks run with --dense-mmq-allowed
-      # (the dense files are an allowed, listed exception; everything else still fails).  A default build is checked strictly, as before.
-      set(_strata_mmq_check_args "")
-      if(TARGET strata_mmq)
-        set(_strata_mmq_check_args --dense-mmq-allowed)
-      endif()
-      add_test(NAME no_mmq_symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_no_mmq.py ${_strata_mmq_check_args} $<TARGET_FILE:strata> $<TARGET_FILE:strata_pf_own>)
+      add_test(NAME no_mmq_symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_no_mmq.py $<TARGET_FILE:strata> $<TARGET_FILE:strata_pf_own>)
       set_tests_properties(no_mmq_symbols PROPERTIES TIMEOUT 900)
       # the same binaries hold no ggml / llama.cpp runtime or API names (tools/check_no_ggml.py)
-      add_test(NAME no_ggml_symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_no_ggml.py ${_strata_mmq_check_args} $<TARGET_FILE:strata> $<TARGET_FILE:strata_pf_own>)
+      add_test(NAME no_ggml_symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_no_ggml.py $<TARGET_FILE:strata> $<TARGET_FILE:strata_pf_own>)
       set_tests_properties(no_ggml_symbols PROPERTIES TIMEOUT 900)
     endif()
     # Aurora: the gfx11 fused experts against the FP64 reference and MMQ (tests/cuda's test; exit 77 off gfx11)
@@ -133,6 +104,9 @@ macro(strata_hip_prompt_tests)
     add_test(NAME hip_prefill_expert_paths_bench COMMAND hip_prefill_expert_paths_bench --quick)
     set_tests_properties(hip_prefill_expert_paths_bench PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     list(APPEND _strata_hip_tests hip_prefill_expert_paths_bench)
+    add_executable(hip_kqp_wmma_exact_test tests/cuda/hip_kqp_wmma_exact_test.cpp)
+    target_link_libraries(hip_kqp_wmma_exact_test PRIVATE strata_kernels strata_hip_runtime)
+    list(APPEND _strata_hip_tests hip_kqp_wmma_exact_test)
     # the hyper-connection read's fused up projection + mix (gr_upmix, STRATA_HC_UPMIX) on gfx11: BF16 images against the default pair, and the FP16 prompt
     # path's FP16 images (STRATA_HIP_PROMPT_F16=1) against the FP64 reference; exit 77 off gfx11 / without a card
     set_source_files_properties(src/prefill/gr_upmix_parity.cu PROPERTIES LANGUAGE HIP INCLUDE_DIRECTORIES "${STRATA_HIP_COMPAT_INCLUDE_DIR}")
