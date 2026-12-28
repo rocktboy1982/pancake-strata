@@ -64,6 +64,8 @@ struct Card {
     bool kqp_r9700_h12p = false;
     bool kqp_strix = false;
     bool kqp_strix_h11p = false;
+    bool xtx_pf_fp16 = false;   // STRATA_XTX_Q4=1 on an RX 7900 XTX (STRATA_XTX_Q4_PF=fp16, the default there)
+    bool xtx_pf_int8 = false;   // the same with STRATA_XTX_Q4_PF=int8
     bool pp890_on = false;
     bool h11p_f16_2 = false;    // STRATA_PF_F16=2
     bool f16_req = false;       // STRATA_PF_F16=1
@@ -169,6 +171,7 @@ constexpr Path prompt_path(const Card& c, int gu_type, int d_type) noexcept {
 
     if (c.g11_wmma && !c.w12 && !c.rot_on && c.has_x16) {
         if (c.g1151 && c.kqp_strix_h11p && is_kqp_gu(gu_type) && is_kqp_d(d_type, c.n_ff_256)) return Path::kH11p;
+        if (c.g11 && c.xtx_pf_fp16 && is_kqp_gu(gu_type) && is_kqp_d(d_type, c.n_ff_256)) return Path::kH11p;
         if (c.h11p_f16_2) {
             if (gu_type == T_NVFP4 && d_type == T_NVFP4 && c.nvfp4_w4a8) return Path::kH11p;
             const bool h11_gu = is_iq_gu(gu_type) || gu_type == T_Q2_0 || gu_type == T_Q4_K || gu_type == T_Q5_K;
@@ -204,6 +207,9 @@ constexpr Path prompt_path(const Card& c, int gu_type, int d_type) noexcept {
         return (arch_ok && d_ok && c.q6k_on) ? Path::kW11 : Path::kFallback;
     }
     if (gu_type == T_NVFP4 || d_type == T_NVFP4) return Path::kFallback;
+
+    // STRATA_XTX_Q4_PF=int8: every K-quant pair the rules above left, on the int8 kernels
+    if (c.g11 && c.g11_wmma && !c.w12 && !c.rot_on && c.xtx_pf_int8 && is_kqp_gu(gu_type) && is_kqp_d(d_type, c.n_ff_256)) return Path::kW11;
 
     // 5. #11185 opt-in gfx11 FP16 WMMA for Q2_K / Q3_K (STRATA_PF_F16_KQ23=1 with STRATA_PF_F16=1)
     if (c.g11_wmma && !c.w12 && c.f16_req && c.f16_kq23_on && is_kq23_pair(gu_type, d_type, c.n_ff_256))

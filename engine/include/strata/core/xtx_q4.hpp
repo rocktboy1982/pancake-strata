@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
 #include <cuda_runtime.h>   // the HIP build's compat header (include/strata/hip_compat)
 #endif
 
@@ -28,7 +28,7 @@ inline bool xtx_q4_requested() {
     return r;
 }
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
 /// Is this device an RX 7900 XTX?  Pure query, no message.
 inline bool xtx_q4_props_match(const cudaDeviceProp& p) {
     const char* arch = p.gcnArchName;
@@ -45,7 +45,7 @@ inline bool xtx_q4_props_match(const cudaDeviceProp& p) {
 inline bool xtx_q4_active(int dev) {
     if (!xtx_q4_requested()) return false;
     if (dev < 0 || dev >= 64) return false;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
     static std::atomic<int> cache[64]{};   // 0 = unchecked, 1 = matched, 2 = refused
     const int st = cache[dev].load(std::memory_order_acquire);
     if (st != 0) return st == 1;
@@ -80,7 +80,7 @@ inline bool xtx_q4_active(int dev) {
 /// The switch is on AND the current active HIP device is an RX 7900 XTX.
 inline bool xtx_q4_active() {
     if (!xtx_q4_requested()) return false;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) {
         (void) cudaGetLastError();
@@ -94,6 +94,20 @@ inline bool xtx_q4_active() {
 #else
     return xtx_q4_active(0);
 #endif
+}
+
+/// The routed experts of a prompt on the grouped matrix-core kernels, K-quants included (src/prefill/moe_fused_iq.cu).
+/// STRATA_XTX_Q4_PF: fp16 = FP16 inputs (the default), int8 = int8 inputs (the arithmetic of the decode's windows),
+/// 0 = off.  Asked for the current device, as xtx_q4_active() is.
+enum class XtxPf { Off, Fp16, Int8 };
+inline XtxPf xtx_q4_pf() {
+    static const XtxPf mode = [] {
+        const char* v = std::getenv("STRATA_XTX_Q4_PF");
+        if (v == nullptr || v[0] == '\0') return XtxPf::Fp16;
+        if (v[0] == '0') return XtxPf::Off;
+        return std::strcmp(v, "int8") == 0 ? XtxPf::Int8 : XtxPf::Fp16;
+    }();
+    return xtx_q4_active() ? mode : XtxPf::Off;
 }
 
 }  // namespace strata::core

@@ -36,6 +36,7 @@
 #include "strata/core/halo_q4.hpp"
 #include "strata/core/r9700_q4_pf.hpp"
 #include "strata/core/kqp_amd.hpp"
+#include "strata/core/xtx_q4.hpp"
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/gfx12_platform_defaults.hpp"
 
@@ -3675,6 +3676,13 @@ bool kqp_strix_h11p_wanted() {
     const int m = strata::core::kqp_amd_pf_mode();
     return kqp_strix_pf_on() && (m == 0 || m == 1);
 }
+// The gfx11 cards these kernels run every K-quant pair on: Strix Halo, and the RX 7900 XTX (strata/core/xtx_q4.hpp).
+bool kqp_g11_pf_on(const DevInfo& d) {
+    return (d.g1151 && kqp_strix_pf_on()) || (d.g11 && strata::core::xtx_q4_pf() != strata::core::XtxPf::Off);
+}
+bool kqp_g11_h11p_wanted(const DevInfo& d) {
+    return (d.g1151 && kqp_strix_h11p_wanted()) || (d.g11 && strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16);
+}
 #endif
 #if defined(__HIPCC__)
 bool f16_kq23_requested();
@@ -3699,7 +3707,7 @@ bool gu_covered(int t) {
            || (t == T_Q6_K && (((dev_info().w12 || (dev_info().g11_wmma && strata::core::rdna23_rx7900xt())) && q6k_hip_requested()) || (dev_info().g1151 && strata::core::halo_q4_fast())))    // STRATA_PF_FUSED_Q6K=1 on gfx12 / RX 7900 XT fast mode; STRATA_HALO_Q4=1 fast form on gfx1151
            || (t == T_NVFP4 && dev_info().g11_wmma && !dev_info().w12 && h11p_wanted())   // gfx11 WMMA (STRATA_PF_F16=2): native_h11p_kernel<T_NVFP4>
            || (dev_info().w12 && r9700_fused_moe_on() && r9700_gu_ok(t))
-           || (((dev_info().w12 && kqp_r9700_pf_on()) || (dev_info().g1151 && kqp_strix_pf_on())) && kqp_gu_ok(t))
+           || (((dev_info().w12 && kqp_r9700_pf_on()) || kqp_g11_pf_on(dev_info())) && kqp_gu_ok(t))
 #endif
         ;
 }
@@ -3853,7 +3861,7 @@ bool d_covered_on(int t, const DevInfo& d) {
     if (t == T_TQK7 || t == T_TQ2_T) return tq_hip_device(d);   // STRATA_PF_FUSED_TQ=1 on gfx12, gfx1151 by fused_tq_hip.hpp (behind a trellis gate/up only: native_supported)
     if (t == T_NVFP4) return d.g11_wmma && !d.w12 && h11p_wanted();   // gfx11 WMMA (STRATA_PF_F16=2): behind an NVFP4 gate/up only (native_supported)
     if (d.w12 && r9700_fused_moe_on() && r9700_d_ok(t)) return true;
-    if (((d.w12 && kqp_r9700_pf_on()) || (d.g1151 && kqp_strix_pf_on())) && kqp_d_ok(t)) return true;
+    if (((d.w12 && kqp_r9700_pf_on()) || kqp_g11_pf_on(d)) && kqp_d_ok(t)) return true;
     if ((t == T_Q2_K || t == T_Q3_K) && f16kq::covers_down(t) && d.g11_wmma && !d.w12 && f16::requested() && f16_kq23_requested()) return true;
 #else
     if (d.t75 && (t == T_IQ3_S || t == T_IQ4_XS)) return (d.t75_set & t75_bit(t, false)) != 0;   // Turing: the UD-IQ3_XXS downs (dev_info)
@@ -4474,6 +4482,8 @@ bool native_supported(int gu_type, int d_type) {
         card.kqp_r9700_h12p = kqp_r9700_h12p_wanted();
         card.kqp_strix = kqp_strix_pf_on();
         card.kqp_strix_h11p = kqp_strix_h11p_wanted();
+        card.xtx_pf_fp16 = d.g11 && strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16;
+        card.xtx_pf_int8 = d.g11 && strata::core::xtx_q4_pf() == strata::core::XtxPf::Int8;
         static const bool h11p_f16_2 = [] { const char* v = std::getenv("STRATA_PF_F16"); return v != nullptr && v[0] == '2'; }();
         static const bool nvfp4_w4a8 = [] { const char* v = std::getenv("STRATA_PREFILL_NVFP4"); return v == nullptr || v[0] == '\0' || std::strcmp(v, "w4a8") == 0; }();
         card.h11p_f16_2 = h11p_f16_2;
@@ -4496,7 +4506,7 @@ bool native_supported(int gu_type, int d_type) {
         const auto p = strata::prefill::hip_prompt::prompt_path(card, gu_type, d_type);
         if (p != strata::prefill::hip_prompt::Path::kFallback) {
             if (p == strata::prefill::hip_prompt::Path::kW11 && env >= 0 && !d.w12 &&
-                !card.iqd_on && !card.q8gu_on && !card.q6k_on && !card.tq_gyro_s && !card.tq_gyro_m &&
+                !card.iqd_on && !card.q8gu_on && !card.q6k_on && !card.tq_gyro_s && !card.tq_gyro_m && !card.xtx_pf_int8 &&
                 !((gu_type == T_Q4_K || gu_type == T_Q5_K) && card.rx7900xt && !card.rdna23_exact && card.kq_on)) {
                 return requested();
             }
@@ -4585,7 +4595,7 @@ bool h11p_wanted() {
     }();
     const DevInfo& d = dev_info();
     if (d.w12 && (kqp_r9700_h12p_wanted() || r9700_h12p_wanted())) return true;
-    if (d.g1151 && !d.w12 && kqp_strix_h11p_wanted()) return true;
+    if (!d.w12 && kqp_g11_h11p_wanted(d)) return true;
     return on && d.g11_wmma && !d.w12;
 #else
     return false;
@@ -4603,7 +4613,7 @@ bool h11p_takes_pair(int gu_type, int d_type) {
 #endif
     if (dev_info().w12 && kqp_r9700_h12p_wanted()) return kqp_takes_pair(gu_type, d_type);
     if (dev_info().w12 && r9700_h12p_wanted()) return r9700_takes_pair(gu_type, d_type);
-    if (dev_info().g1151 && !dev_info().w12 && kqp_strix_h11p_wanted()) return kqp_takes_pair(gu_type, d_type);
+    if (!dev_info().w12 && kqp_g11_h11p_wanted(dev_info())) return kqp_takes_pair(gu_type, d_type);
     if (gu_type == T_NVFP4 && d_type == T_NVFP4) return true;
     const bool gu_ok = gu_type == T_IQ2_XXS || gu_type == T_IQ2_XS || gu_type == T_IQ2_S ||
                        gu_type == T_IQ3_XXS || gu_type == T_IQ3_S || gu_type == T_IQ4_XS ||
@@ -4798,7 +4808,7 @@ void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n
     const bool gu_ok = gu_covered(g.gu_type) &&
                        (!iq_down_format(g.d_type) || strata::prefill::fused_tile::default_gate_format(g.gu_type)
 #if defined(__HIPCC__)
-                        || (d.w12 && r9700_fused_moe_on()) || (d.w12 && kqp_r9700_pf_on()) || (d.g1151 && kqp_strix_pf_on())
+                        || (d.w12 && r9700_fused_moe_on()) || (d.w12 && kqp_r9700_pf_on()) || kqp_g11_pf_on(d)
 #endif
                        );
 #if defined(STRATA_HIP_GFX1150) && !defined(STRATA_FUSED_GEO_N_EMBD)

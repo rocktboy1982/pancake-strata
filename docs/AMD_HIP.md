@@ -742,6 +742,19 @@ card, or a machine with another GPU visible to strata, prints one refusal line a
 Like the CUDA Q4_OPT build it changes the answers in the last bits: the router on the logits picks the same experts as the full
 softmax, but its weights are within fp32 rounding of it, so greedy text can diverge after some tokens.
 
+It also runs a prompt's routed experts on the grouped matrix-core kernels for the K-quant and IQ4_XS pairs of the GSQ-RCO files, the
+kernels `STRATA_KQP_STRIX=1` uses on Strix Halo, instead of dequantizing every expert to FP16. `STRATA_XTX_Q4_PF=int8` gives them int8
+inputs (the arithmetic of the decode's windows) instead of FP16 ones, `STRATA_XTX_Q4_PF=0` keeps the general path.
+
+> **Measured on:** RX 7900 XTX (303 W cap), Qwen4-35B-A3B Q3_K_XL, `--kv int8`, ROCm 7.2.1, 0.2.44, two runs each.
+
+| New prompt tokens | Without | With |
+| ---: | ---: | ---: |
+| 1,000 | 0.63 s | 0.29 s |
+| 4,000 | 1.27 s | 0.75 s |
+| 16,000 | 3.98 s | 3.13 s |
+| 62,000 | 11.24 s | 9.23 s |
+
 ## gfx906 (Instinct MI50 / MI60, Radeon VII): wave64, built from source
 
 gfx906 is wave64 and has no WMMA and no packed byte arithmetic, so the wave32 backend refuses it. A separate opt-in build
