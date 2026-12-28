@@ -38,6 +38,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <type_traits>
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#include "s26_tsum.cuh"
+#endif
 
 // The gfx12 matrix-core prompt attention (STRATA_HIP_WMMA) with nothing set: on in a Linux build (kGfx12PromptDefaultsOn), and on Windows too in the
 // HIP Qwen4-35B-A3B (q4_lite) build.  Measured on a Windows R9700, b1 tree, 3 rounds: Ultra 4K / 16K prompts 2,099 / 2,257 -> 2,501 / 3,039 tok/s,
@@ -7908,15 +7911,24 @@ bool qsa_prompt_attn_matrix_cores_gfx12() {
 
 bool qsa_hip_wmma_active() { return qsa_prompt_attn_matrix_cores_requested(); }
 
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+namespace {
+#include "attn_pf_gfx1100.cuh"
+}  // namespace
+#endif
+
 bool qsa_prompt_attn_batch_gated(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                                  int64_t cap, const QsaShapes& s, const float* qf, uint16_t* o16, int64_t ld16, int64_t n_q,
-                                 void* stream, bool* out_bf16) {
+                                 void* stream, bool* out_bf16, void* scratch, uint64_t scratch_bytes) {
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     if (n_q <= 0 || qf == nullptr || o16 == nullptr || ld16 < s.n_head * HD) return false;
     if (!qsa_pools_fp8(pools) && pools.k_q != nullptr && pools.v_q != nullptr && pools.k_scale != nullptr && pools.v_scale != nullptr &&
         pools.k_q4 == nullptr && pools.v_q4 == nullptr && s.head_dim == HD && s.n_head == (int64_t) G * s.n_head_kv &&
-        cap > 0 && ids && steps && pools.page_table && hip_wmma_usable(n_q, cap))
+        cap > 0 && ids && steps && pools.page_table && hip_wmma_usable(n_q, cap)) {
+        if (scratch != nullptr && pairs_gfx1100_on() &&
+            launch_pairs_gfx1100(q, pools, ids, steps, cap, s, qf, o16, ld16, n_q, scratch, scratch_bytes, (cudaStream_t) stream)) return true;
         return launch_wmma(q, pools, ids, steps, cap, s, nullptr, n_q, (cudaStream_t) stream, qf, o16, ld16, out_bf16);
+    }
 #elif !defined(__HIPCC__)
     if constexpr (G == 8) {
         if (n_q <= 0 || qf == nullptr || o16 == nullptr || ld16 < s.n_head * HD) return false;
@@ -7990,6 +8002,7 @@ bool qsa_prompt_attn_batch_gated(const float* q, const QsaAttnPools& pools, cons
 #else
     (void) q; (void) pools; (void) ids; (void) steps; (void) cap; (void) s; (void) qf; (void) o16; (void) ld16; (void) n_q; (void) stream;
 #endif
+    (void) out_bf16; (void) scratch; (void) scratch_bytes;
     return false;
 }
 

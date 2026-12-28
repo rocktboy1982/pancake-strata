@@ -8231,7 +8231,8 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                 !strata::kernels::qsa_prompt_attn_batch_gated(
                                     m.q + off*kQW, pools, m.sel_ids + off*m.cap,
                                     m.steps_dev + off*strata::kernels::kStepCount, m.cap, s,
-                                    m.Qf + off*kQFull, m.attn_h + off*ld, ld, T-off, m.cs, qsa_o_bf16_ptr)) {
+                                    m.Qf + off*kQFull, m.attn_h + off*ld, ld, T-off, m.cs, qsa_o_bf16_ptr,
+                                    m.attn, (uint64_t) m.T * ZV * sizeof(float))) {
                                 err="16-bit terminal suffix launch failed";
                                 return false;
                             }
@@ -8247,7 +8248,8 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     if (!gated && !pruned_rows) {
                         gated = !old_attn && !st.kv_rot && !st.kv_hybrid && qsa_fuse_gate() &&
                                 strata::kernels::qsa_prompt_attn_batch_gated(m.q, pools, m.sel_ids, m.steps_dev, m.cap, s, m.Qf,
-                                                                             m.attn_h, ld_a > 0 ? ld_a : ZV, T, m.cs, qsa_o_bf16_ptr);
+                                                                             m.attn_h, ld_a > 0 ? ld_a : ZV, T, m.cs, qsa_o_bf16_ptr,
+                                                                             m.attn, (uint64_t) m.T * ZV * sizeof(float));
                     }
                     {
                         static bool told = false;   // once: which of the two fusions this run took

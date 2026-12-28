@@ -71114,6 +71114,36 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_PA_PAIRS",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/kernels/cuda/attn_pf_gfx1100.cuh",
+     "line": 266,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": null,
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/AMD_HIP.md:334"
+   ],
+   "status": "rollback",
+   "owner": "",
+   "note": "gfx1100, int8 KV, STRATA_PA_FAST=1: 0 = the general matrix-core prompt attention instead of the one for two queries at a time (attn_pf_gfx1100.cuh).",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_PA_RPF",
    "backends": [
     "hip"
