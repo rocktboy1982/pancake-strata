@@ -7132,29 +7132,38 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                 // STRATA_PF_HC_EXPAND=1: STRATA_HC_REQ8 keeps only int8 rows, which shuts this read's fast paths (the exact-order
                 // down, STRATA_PF_HCDOWN, STRATA_HC_UPMIX) and re-expands the rows inside every GEMM call; expand the down and up rows
                 // once per half into two scratch matrices instead, and run the BF16 paths on them (decode keeps its int8 rows)
+                // HIP only: the CUDA GEMM keys its MXFP8 weight cache by the matrix address, and a scratch address holds another layer's rows each time.
                 core::WeightRef wd_x, wu_x;
+#if defined(STRATA_USE_HIP)
+                strata::core::PerDeviceScratch<uint16_t>::Lease wd_lease, wu_lease;   // held until this half's launches are queued
                 if (pf_hc_expand() && wd->q8_scale != nullptr && wu->q8_scale != nullptr && wd->data && wu->data) {
-                    static uint16_t* xs[2] = {nullptr, nullptr};
-                    static int64_t xcap[2] = {0, 0};
-                    const core::WeightRef* src[2] = {wd, wu};
-                    core::WeightRef* dst[2] = {&wd_x, &wu_x};
-                    bool ok_x = true;
-                    for (int i = 0; i < 2 && ok_x; ++i) {
-                        const int64_t n = (int64_t) src[i]->elements;
-                        if (xcap[i] < n) {
-                            if (xs[i]) { cudaStreamSynchronize(m.cs); cudaFree(xs[i]); }
-                            xs[i] = nullptr; xcap[i] = 0;
-                            if (cudaMalloc((void**) &xs[i], (size_t) n * 2) != cudaSuccess) { xs[i] = nullptr; ok_x = false; break; }
-                            xcap[i] = n;
-                        }
-                        strata::kernels::hc_q8_to_bf16(src[i]->data, src[i]->q8_scale, xs[i], (long long) n, m.cs);
-                        *dst[i] = *src[i];
-                        dst[i]->data = xs[i];
-                        dst[i]->q8_scale = nullptr;
+                    static strata::core::PerDeviceScratch<uint16_t> s_down, s_up;   // per device, as bf16_proj's
+                    int hc_dev = -1;
+                    if (cudaGetDevice(&hc_dev) != cudaSuccess) { (void) cudaGetLastError(); hc_dev = -1; }
+                    const auto expand = [&](const core::WeightRef& w, strata::core::PerDeviceScratch<uint16_t>& scratch,
+                                            strata::core::PerDeviceScratch<uint16_t>::Lease& lease, core::WeightRef& out) {
+                        lease = scratch.ensure(
+                            hc_dev, w.elements, w.elements, [&] { (void) cudaStreamSynchronize((cudaStream_t) m.cs); },
+                            [](uint16_t* p) { (void) cudaFree(p); },
+                            [](uint16_t** p, int64_t elems) {
+                                if (cudaMalloc((void**) p, (size_t) elems * sizeof(uint16_t)) == cudaSuccess) return true;
+                                (void) cudaGetLastError();
+                                return false;
+                            });
+                        if (lease.ptr == nullptr) return false;   // no memory: bf16_proj expands per call, as without the switch
+                        strata::kernels::hc_q8_to_bf16(w.data, w.q8_scale, lease.ptr, (long long) w.elements, m.cs);
+                        out = w;
+                        out.data = lease.ptr;
+                        out.q8_scale = nullptr;
+                        return true;
+                    };
+                    if (expand(*wd, s_down, wd_lease, wd_x) && expand(*wu, s_up, wu_lease, wu_x)) {
+                        wd = &wd_x; wu = &wu_x;
+                        static std::atomic<bool> told{false};
+                        if (!told.exchange(true)) std::fprintf(stderr, "strata: STRATA_PF_HC_EXPAND=1: the prompt's int8 hyper-connection rows are expanded once per half\n");
                     }
-                    if (ok_x) { wd = &wd_x; wu = &wu_x; }
-                    else (void) cudaGetLastError();
                 }
+#endif
                 pt.mark(kPfHc, cs);
                 if (gr_unfused()) {
                     gr_norm(m.R, (const float*) wn->data, EPS, m.xn, m.xn16, T, m.cs, m.xn16_lo, xf16);
