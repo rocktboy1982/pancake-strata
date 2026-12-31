@@ -45,6 +45,11 @@ __device__ __forceinline__ void xtx_gu_body(const int xBX, const int xBY, const 
         sgrid[768 + tid] = (uint32_t) nib_mask((uint32_t) tid >> 4);
     }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+    if (blob == nullptr) {   // the plain kernels' null-expert guard (#8706)
+        iq_record_null_expert();
+        iq_zero_hq_tile(hq, (int) (L.n_ff / 32), xBX, e0, e1, tid, NT);
+        return;
+    }
     const float s_gate = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 0) : 1.0f;
     const float s_up   = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 1) : 1.0f;
     const int nb = (int) (L.n_embd / F::qk), xb = (int) (L.n_embd / 32), hb = (int) (L.n_ff / 32);
@@ -226,6 +231,11 @@ __device__ __forceinline__ void xtx_down_body(const int xBX, const int xBY, cons
         sgrid[768 + tid] = (uint32_t) nib_mask((uint32_t) tid >> 4);
     }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+    if (blob == nullptr) {   // the plain kernels' null-expert guard (#8706)
+        iq_record_null_expert();
+        iq_zero_down_rows(out, ent_dst, (int) L.n_embd, xBX * LDS_RB, LDS_RB, e0, e1, tid, NT);
+        return;
+    }
     const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;
     const int nb = (int) (L.n_ff / F::qk), hb = (int) (L.n_ff / 32);
     const int n_items = nb * F::ipb;
