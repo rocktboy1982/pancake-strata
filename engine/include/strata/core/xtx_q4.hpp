@@ -8,6 +8,8 @@
 // integrated GPU does not refuse STRATA_XTX_Q4=1 (#9054).  Header-only; cached per device at first use.
 #pragma once
 
+#include "strata/core/rdna23_opt.hpp"   // rdna23_match_props: the RX 7900 XT's card test
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -98,16 +100,54 @@ inline bool xtx_q4_active() {
 
 /// The routed experts of a prompt on the grouped matrix-core kernels, K-quants included (src/prefill/moe_fused_iq.cu).
 /// STRATA_XTX_Q4_PF: fp16 = FP16 inputs (the default), int8 = int8 inputs (the arithmetic of the decode's windows),
-/// 0 = off.  Asked for the current device, as xtx_q4_active() is.
+/// 0 = off.  Asked for the current device, as xtx_q4_active() is.  An RX 7900 XT (the same chip, 84 CUs, 20 GB) takes it when
+/// STRATA_XTX_Q4_PF names a mode, without STRATA_XTX_Q4 and none of its other paths.
 enum class XtxPf { Off, Fp16, Int8 };
+/// Is the current device an RX 7900 XT?  Cached per device, one line for the first match (the kernels read the CU count from the card).
+inline bool xtx_q4_pf_rx7900xt() {
+#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return false;
+    }
+    if (dev < 0 || dev >= 64) return false;
+    static std::atomic<int> cache[64]{};   // 0 = unchecked, 1 = matched, 2 = refused
+    const int st = cache[dev].load(std::memory_order_acquire);
+    if (st != 0) return st == 1;
+    cudaDeviceProp p{};
+    if (cudaGetDeviceProperties(&p, dev) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return false;
+    }
+    Rdna23Props rp{};
+    rp.integrated = p.integrated;
+    rp.warpSize = p.warpSize;
+    rp.gcnArchName = p.gcnArchName;
+    rp.multiProcessorCount = p.multiProcessorCount;
+    rp.totalGlobalMem = (uint64_t) p.totalGlobalMem;
+    rp.name = p.name;
+    rp.pci_device_id = rdna23_read_pci_id(dev);
+    const bool ok = rdna23_match_props(rp) == Rdna23Card::Rx7900Xt;
+    int exp = 0;
+    if (cache[dev].compare_exchange_strong(exp, ok ? 1 : 2, std::memory_order_acq_rel) && ok)
+        std::fprintf(stderr, "strata: STRATA_XTX_Q4_PF: device %d RX 7900 XT (gfx1100, %d CUs) matched, a prompt's experts on the matrix cores\n",
+                     dev, p.multiProcessorCount);
+    return ok;
+#else
+    return false;
+#endif
+}
+
 inline XtxPf xtx_q4_pf() {
+    static const bool named = [] { const char* v = std::getenv("STRATA_XTX_Q4_PF"); return v != nullptr && v[0] != '\0' && v[0] != '0'; }();
     static const XtxPf mode = [] {
         const char* v = std::getenv("STRATA_XTX_Q4_PF");
         if (v == nullptr || v[0] == '\0') return XtxPf::Fp16;
         if (v[0] == '0') return XtxPf::Off;
         return std::strcmp(v, "int8") == 0 ? XtxPf::Int8 : XtxPf::Fp16;
     }();
-    return xtx_q4_active() ? mode : XtxPf::Off;
+    return xtx_q4_active() || (named && xtx_q4_pf_rx7900xt()) ? mode : XtxPf::Off;
 }
 
 }  // namespace strata::core
