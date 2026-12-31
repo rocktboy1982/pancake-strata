@@ -249,7 +249,7 @@ bool window_taps(void* w, const std::vector<int>& layers, const float** tap_dev,
 #endif
 
 #if defined(STRATA_USE_HIP)
-namespace strata::kernels { bool rdna_q6k_enabled(); }   // STRATA_XTX_FUSE & 2097152
+namespace strata::kernels { bool rdna_q6k_enabled(); bool rdna_gr_enabled(); }   // STRATA_XTX_FUSE
 #endif
 namespace strata::core {
 namespace {
@@ -2174,6 +2174,22 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         } else
             strata::dispatch::note("init: all-resident graph declined: STRATA_VERIFY_ALL_RESIDENT=0");
     }
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+    static std::atomic<bool> fuse_said{false};
+    if (xtx_fuse() != 0 && !fuse_said.exchange(true)) {   // which bits the rest of the set-up leaves (xtx_fuse_left)
+        const XtxFuseSetup su{strata::kernels::rdna_q6k_enabled(), strata::kernels::rdna_gr_enabled(), g_lfuse(), sh_stream_on(), g_side_mixer()};
+        const long left = xtx_fuse_left(xtx_fuse(), su);
+        std::string why;
+        if (su.sh_stream || su.side_mixer > 0)
+            why += "; STRATA_SH_STREAM=" + std::to_string((int) su.sh_stream) + " and STRATA_SIDE_MIXER=" + std::to_string(su.side_mixer) +
+                   " put programs on branches, which goes before joining them";
+        if (!su.lfuse) why += "; STRATA_LFUSE=1 is not set";
+        if (!su.mmvq) why += "; the matrix bits need STRATA_HIP_FAST_DEC=1, STRATA_RDNA_Q6K=1 or STRATA_RDNA23=1";
+        if (!su.gr) why += "; the hyper-connection bits need STRATA_GR_RDNA=1 or STRATA_HIP_FAST_DEC=1";
+        std::fprintf(stderr, "strata verify: STRATA_XTX_FUSE=%ld: joined launches, bits %ld can run, bits %ld stay off%s\n",
+                     xtx_fuse(), left, xtx_fuse() & ~left, left == xtx_fuse() ? "" : why.c_str());
+    }
+#endif
     if (g_side_mixer() > 0 &&
         (((gprio || (green_ != nullptr && green_->active())) ? make_stream(&side_, gp_hi) : cudaStreamCreateWithFlags(&side_, cudaStreamNonBlocking)) != cudaSuccess ||
         cudaEventCreateWithFlags(&mfork_, cudaEventDisableTiming) != cudaSuccess ||

@@ -43,4 +43,41 @@ inline long xtx_fuse() {
 #endif
 }
 
+/// How the engine is set up, as far as the bits depend on it.
+struct XtxFuseSetup {
+    bool mmvq = false;        ///< rdna_q6k_enabled(): the row-per-wave matrix kernels
+    bool gr = false;          ///< rdna_gr_enabled(): the RDNA3 hyper-connection read
+    bool lfuse = false;       ///< STRATA_LFUSE=1
+    bool sh_stream = false;   ///< STRATA_SH_STREAM=1: the shared expert runs on a branch of the window
+    int side_mixer = 0;       ///< STRATA_SIDE_MIXER: 1 = the mixers' gates and the indexer on a branch, 2 = projections too
+};
+
+/// The bits of `b` that can still run.  A branch and a joined launch want the same programs, and the branch goes first.  verify.cpp and
+/// mtp.cpp test the same things where they launch; this is for the start-up line.  (Bits 4 and 128 also need
+/// STRATA_VERIFY_DEVICE_HITS=1, and bits 4096, 32768, 1048576 and 2097152 every expert in VRAM; that can change while the server runs.)
+constexpr long xtx_fuse_left(long b, const XtxFuseSetup& s) {
+    if (s.side_mixer >= 2) b &= ~(8L | 64L);
+    if (s.side_mixer >= 1) b &= ~(1024L | 2048L);
+    if (s.sh_stream) b &= ~(2L | 256L);
+    if (!s.lfuse) b &= ~(1L | 256L);
+    if (!s.mmvq) b &= ~(8L | 16L | 32L | 64L | 256L);
+    if (!s.gr) b &= ~(512L | 4194304L);
+    // a bit goes with the one it builds on
+    if ((b & 8) == 0) b &= ~1024L;
+    if ((b & 64) == 0) b &= ~2048L;
+    if ((b & 2048) == 0) b &= ~131072L;
+    if ((b & 131072) == 0) b &= ~134217728L;
+    if ((b & 2) == 0) b &= ~256L;
+    if ((b & 256) == 0) b &= ~(32768L | 2097152L);
+    if ((b & 4096) == 0) b &= ~2097152L;
+    if ((b & 32768) == 0) b &= ~1048576L;
+    if ((b & 512) == 0) b &= ~33554432L;
+    if ((b & 4194304) == 0) b &= ~67108864L;
+    return b;
+}
+static_assert(xtx_fuse_left(7782399, {true, true, true, false, 0}) == 7782399);    // nothing on branches: the author's set as it is
+static_assert(xtx_fuse_left(7782399, {true, true, true, true, 2}) == 4469429);     // both branches on
+static_assert(xtx_fuse_left(7782399, {true, true, true, true, 0}) == 4603645);     // only the shared expert on a branch
+static_assert(xtx_fuse_left(1048576, {true, true, true, false, 0}) == 0);          // a bit alone, without the ones it builds on
+
 }  // namespace strata::core
