@@ -16,9 +16,12 @@
 // numbers, so nothing is converted; the 128 comes off again with the sums of q and of p.
 //
 // A query's result does not depend on which query it is paired with.
+#if defined(__HIPCC__)
 namespace pairs1100 {
 constexpr int HEADS = 8, DIM = 256;                          // the query heads of a KV head; a head's dimensions
 constexpr int LIST = (129 + 3) * 16, LIST_BYTES = LIST * 4;  // a query's cells: 129 batches of sixteen, and the three more that a wave asks for ahead
+constexpr uint32_t GONE = 16;                                // in a cell's place in the list: its page is not resident, so its p and scales are 0.  Places are multiples of
+                                                             // 256; a load 16 bytes into the first page is still aligned and inside the pool, and its result is not used
 struct Layout { int64_t width, rows, total; };               // the parts of the scratch memory, in bytes
 inline Layout layout(int64_t nq) {
     Layout l{};
@@ -77,9 +80,9 @@ __global__ void __launch_bounds__(256) pairs_rows_gfx1100_kernel(const int32_t* 
     uint32_t* const rows = reinterpret_cast<uint32_t*>(a.scratch + a.l.rows) + (size_t) q * LIST;
     for (int i = threadIdx.x; i < LIST; i += 256) {
         const int c = (i & ~15) + ((i & 15) >> 1) + (i & 1) * 8;
-        int page = 0, cell = 0;                              // past the end: some cell, whose p will be 0
+        int page = 0, cell = 0;                              // past the end: some cell, whose p and scales will be 0
         if (c < w) { cell = ids[(size_t) q * cap + c]; page = table[cell >> 2]; }
-        rows[i] = page < 0 ? 0u : (uint32_t) (page * 8 + (cell & 3)) * DIM;
+        rows[i] = page < 0 ? GONE : (uint32_t) (page * 8 + (cell & 3)) * DIM;
     }
 }
 
@@ -163,6 +166,7 @@ __global__ void __launch_bounds__(64) pairs_attn_gfx1100_kernel(pairs1100::Args 
     want(0);
     U2 ra = na + part16, rb = nb + part16;
     kc = at<H2>(ks, own >> 5); vc = at<H2>(vs, own >> 5);
+    bool gone = (own & GONE) != 0;                           // lane j's cell of this batch is not resident
     fetch(f0, k, ra, rb); fetch(f1, k + 64, ra, rb);
     want(1);
     for (int b = 0; b < batches; ++b) {
@@ -180,17 +184,18 @@ __global__ void __launch_bounds__(64) pairs_attn_gfx1100_kernel(pairs1100::Args 
         };
         put_keys(f0); fetch(f0, v, ra, rb); keys(0);
         put_keys(f1); fetch(f1, v + 64, ra, rb); keys(1);
-        if (b >= full) {
-            const bool there = (int) (b * 16 + j) < w;
+        if (b >= full || __builtin_amdgcn_ballot_w32(gone) != 0) {
+            const bool there = (int) (b * 16 + j) < w && !gone;
 #pragma unroll
             for (int h = 0; h < 8; ++h) x[h] = there ? x[h] : -INFINITY;
+            vc = there ? vc : H2{0, 0};                      // (they are some other row's: if one is not finite, 0 times it is no 0)
         }
         lds_barrier();                                // the last batch's halves have been read
 #pragma unroll
         for (int h = 0; h < 8; ++h) *(float*) (halves[wave][0][h] + side * 512 + j * 4) = x[h];
         *(_Float16*) (scales[wave][0][0] + side * 32 + j * 2) = vc.x; *(_Float16*) (scales[wave][1][0] + side * 32 + j * 2) = vc.y;
         lds_barrier();
-        ra = na + part16; rb = nb + part16; kc = at<H2>(ks, own >> 5); vc = at<H2>(vs, own >> 5);
+        ra = na + part16; rb = nb + part16; kc = at<H2>(ks, own >> 5); vc = at<H2>(vs, own >> 5); gone = (own & GONE) != 0;
         want(b + 2);
 
         H16 p;                                               // of the lane's head and its query's sixteen cells
@@ -260,18 +265,31 @@ __global__ void __launch_bounds__(64) pairs_attn_gfx1100_kernel(pairs1100::Args 
 #endif
 }
 
-// STRATA_PA_FAST=1 on an RX 7900 (gfx1100); STRATA_PA_PAIRS=0: the general matrix-core program there too
-bool pairs_gfx1100_on() {
-    static const bool on = [] {
-        const char *const fast = std::getenv("STRATA_PA_FAST"), *const own = std::getenv("STRATA_PA_PAIRS");
-        if (!fast || fast[0] != '1' || (own && own[0] == '0')) return false;
-        int dev = 0;
-        cudaDeviceProp prop;
-        const bool ok = cudaGetDevice(&dev) == cudaSuccess && cudaGetDeviceProperties(&prop, dev) == cudaSuccess && gfx_arch_is(prop.gcnArchName, "gfx1100");
+// Per card: 0 not asked yet, 1 a gfx1100, 2 another card, or one where a launch failed.  (Another card's image has an empty kernel: never launch it there.)
+std::atomic<int> g_pairs_card[64];
+
+// On an RX 7900 (gfx1100), where the general program would run in its STRATA_PA_FAST=1 form: that switch set, and STRATA_PF_SWITCH_MIN_T queries or
+// more.  STRATA_PA_PAIRS=0: the general matrix-core program there too.
+bool pairs_gfx1100_on(int64_t n_q) {
+    static const bool asked = [] { const char* const e = std::getenv("STRATA_PA_PAIRS"); return e == nullptr || e[0] != '0'; }();
+    static const bool fast = [] { const char* const e = std::getenv("STRATA_PA_FAST"); return e != nullptr && e[0] == '1'; }();
+    if (!asked || !fast) return false;
+    static const int64_t min_q = [] { const char* const e = std::getenv("STRATA_PF_SWITCH_MIN_T"); return e != nullptr ? (int64_t) std::atoll(e) : (int64_t) 0; }();
+    if (n_q < min_q) return false;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess) { (void) cudaGetLastError(); return false; }
+    if (dev < 0 || dev >= 64) return false;
+    int card = g_pairs_card[dev].load(std::memory_order_relaxed);
+    if (card == 0) {
+        cudaDeviceProp prop{};
+        const bool ok = cudaGetDeviceProperties(&prop, dev) == cudaSuccess;
         if (!ok) (void) cudaGetLastError();
-        return ok;
-    }();
-    return on;
+        card = ok && gfx_arch_is(prop.gcnArchName, "gfx1100") ? 1 : 2;
+        g_pairs_card[dev].store(card, std::memory_order_relaxed);
+        std::fprintf(stderr, "strata: STRATA_PA_PAIRS: the prompt attention for two queries at a time %s (%s, int8 KV)\n",
+                     card == 1 ? "on" : "is for gfx1100 only: off", ok ? prop.gcnArchName : "unknown card");
+    }
+    return card == 1;
 }
 
 // False: not for these shapes, or too little scratch memory.
@@ -288,8 +306,11 @@ bool launch_pairs_gfx1100(const float* q, const QsaAttnPools& pools, const int32
     pairs_attn_gfx1100_kernel<<<dim3((unsigned) ((n_q + 1) / 2), 2), 64, 0, st>>>(a);
     if (const cudaError_t e = cudaGetLastError(); e != cudaSuccess) {
         std::fprintf(stderr, "qsa_prompt_attn_batch_gated (pairs): %s; the general program runs from here on\n", cudaGetErrorString(e));
+        int dev = 0;
+        if (cudaGetDevice(&dev) == cudaSuccess && dev >= 0 && dev < 64) g_pairs_card[dev].store(2, std::memory_order_relaxed);
         return false;
     }
     strata::dispatch::Stats::get().note("qsa_pf_attn_pairs_gfx1100");
     return true;
 }
+#endif  // __HIPCC__

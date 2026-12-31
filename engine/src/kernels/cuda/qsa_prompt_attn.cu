@@ -7925,7 +7925,7 @@ bool qsa_prompt_attn_batch_gated(const float* q, const QsaAttnPools& pools, cons
     if (!qsa_pools_fp8(pools) && pools.k_q != nullptr && pools.v_q != nullptr && pools.k_scale != nullptr && pools.v_scale != nullptr &&
         pools.k_q4 == nullptr && pools.v_q4 == nullptr && s.head_dim == HD && s.n_head == (int64_t) G * s.n_head_kv &&
         cap > 0 && ids && steps && pools.page_table && hip_wmma_usable(n_q, cap)) {
-        if (scratch != nullptr && pairs_gfx1100_on() &&
+        if (G == pairs1100::HEADS && scratch != nullptr && pairs_gfx1100_on(n_q) &&
             launch_pairs_gfx1100(q, pools, ids, steps, cap, s, qf, o16, ld16, n_q, scratch, scratch_bytes, (cudaStream_t) stream)) return true;
         return launch_wmma(q, pools, ids, steps, cap, s, nullptr, n_q, (cudaStream_t) stream, qf, o16, ld16, out_bf16);
     }
