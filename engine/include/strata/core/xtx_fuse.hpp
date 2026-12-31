@@ -8,7 +8,7 @@
 //          1  the shared expert's gate row in the router's launch without all experts resident (with STRATA_LFUSE=1)
 //          2  the shared expert reads the experts' q8_1 image of the same rows
 //          4  the VRAM experts write their rows of the parts directly
-//          8  the GDN qkv and z projections in one launch (both Q8_0)
+//          8  the GDN qkv and z projections in one launch (both Q8_0, or both the same K-quant)
 //         16  the shared expert's gate / up in one launch
 //         32  every other Q8_0 projection on the row-per-wave kernel
 //         64  the QSA q, k and v projections in one launch

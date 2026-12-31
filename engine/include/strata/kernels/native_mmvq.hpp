@@ -257,6 +257,10 @@ bool native_q8_0_tc_exact_w32_multi(const void* x_q8_1, int n_in, int ncols,
 /// y[i] = [ncols][n_out[i]].  A row does not depend on ncols (1..8) or its segment.  false: not taken (nothing launched).
 bool rdna_q80_seg_mmvq(const void* const* w, float* const* y, const int* n_out, int nseg, const void* xq, int n_in, int ncols,
                        void* stream);
+/// HIP (STRATA_XTX_FUSE & 8): two matrices of one K-quant type (12, 13 or 23; n0 % 8 == 0) on one q8_1 input in one launch, on the kernel
+/// native_q4_k_mmvq / native_q5_k_mmvq / native_iq4_xs_mmvq run one matrix at a time (the same bits).  false: not taken (nothing launched).
+bool native_kq_pair_mmvq(int ggml_type, const void* w0, float* y0, int n0, const void* w1, float* y1, int n1, const void* x_q8_1,
+                         int n_in, int ncols, void* stream);
 /// HIP (STRATA_XTX_FUSE & 256): logits [ncols][n_expert] = w_router (BF16) x, sg [ncols] = w_gate_inp (BF16) x, and the shared
 /// expert's gate / up [ncols][n_ff] (Q8_0 on xq, x's q8_1 rows), one launch.  x = [ncols][n_in] f32, 16-byte aligned.  false: not taken.
 bool rdna_route_shared(const float* x, int n_in, const uint16_t* w_router, float* logits, int n_expert, const uint16_t* w_gate_inp,

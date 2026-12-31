@@ -11374,7 +11374,7 @@ __global__ void __launch_bounds__(128) native_down_wmma_iq3s_r97_kernel(
 bool xtx_expert_shared_supported(int gu_type, int d_type, int64_t n_embd, int64_t n_ff) {
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && STRATA_EXP_LAYOUTS && defined(STRATA_Q6K_EXPERTS)
     return n_embd == 2048 && n_ff == 512 && LDS_RB == 64 && g_exp_phase == 0 && !g_grouped_v1 &&
-           ((gu_type == 12 && (d_type == 13 || d_type == 14)) || (gu_type == 13 && d_type == 14));
+           ((gu_type == 12 && (d_type == 13 || d_type == 14)) || (gu_type == 13 && d_type == 14) || (gu_type == 23 && d_type == 12));
 #else
     (void) gu_type; (void) d_type; (void) n_embd; (void) n_ff;
     return false;
@@ -11397,8 +11397,10 @@ bool xtx_expert_slim(const NativeExpertLayout& L, const unsigned long long* grp_
     const dim3 gg(16, cap), gd(32, cap);
     if (L.gu_type == 12 && cap >= 40) xtx_gu_w0<12><<<gg, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
     else if (L.gu_type == 12) xtx_gu_w12<12><<<gg, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
+    else if (L.gu_type == 23) xtx_gu_w12<23><<<gg, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
     else xtx_gu_w12<13><<<gg, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
-    if (L.d_type == 13) xtx_dn_w12<13><<<gd, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+    if (L.d_type == 12) xtx_dn_w12<12><<<gd, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+    else if (L.d_type == 13) xtx_dn_w12<13><<<gd, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
     else xtx_dn_w12<14><<<gd, 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
     check("xtx_expert_slim");
     return true;
@@ -11433,8 +11435,8 @@ bool xtx_expert_shared(const NativeExpertLayout& L, const unsigned long long* gr
 #define XD(D) do { \
         if (combine != nullptr) xtx_dn_cmb_w12<D><<<dim3(32, cap), 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, *combine); \
         else xtx_dn_w12<D><<<dim3(32, cap), 256, lds, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); } while (0)
-    if (L.gu_type == 12) XG(12); else XG(13);
-    if (L.d_type == 13) XD(13); else XD(14);
+    if (L.gu_type == 12) XG(12); else if (L.gu_type == 23) XG(23); else XG(13);
+    if (L.d_type == 12) XD(12); else if (L.d_type == 13) XD(13); else XD(14);
 #undef XG
 #undef XD
     check("xtx_expert_shared");

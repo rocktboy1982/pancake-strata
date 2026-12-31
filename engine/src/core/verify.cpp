@@ -3495,6 +3495,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                                                                   (const float*) wdt->data, (const float*) wsa->data, cs);
                         }
                         if (!gdn_z_fused) gdn_z_fused = strata::kernels::rdna_q80_seg_mmvq(sw, sy, so, 2, xq_, (int) N, n, cs);
+                    } else if (wqkv->native_type == wg->native_type) {
+                        gdn_z_fused = strata::kernels::native_kq_pair_mmvq(wqkv->native_type, wqkv->native_data, y_qkv, (int) C,
+                                                                           wg->native_data, y_z, (int) ZV, xq_, (int) N, n, cs);
                     }
                 }
 #endif
@@ -3528,6 +3531,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                                                                   (const float*) wdt->data, (const float*) wsa->data, cs);
                         }
                         if (!gdn_z_fused) gdn_z_fused = strata::kernels::rdna_q80_seg_mmvq(sw, sy, so, 2, xq_, (int) N, n, cs);
+                    } else if (wqkv->native_type == wg->native_type) {
+                        gdn_z_fused = strata::kernels::native_kq_pair_mmvq(wqkv->native_type, wqkv->native_data, y_qkv, (int) C,
+                                                                           wg->native_data, y_z, (int) ZV, xq_, (int) N, n, cs);
                     }
                 }
 #endif

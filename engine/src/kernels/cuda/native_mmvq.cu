@@ -97,6 +97,8 @@ namespace strata::kernels {
 bool rdna_q6k_enabled();
 bool rdna_q6k_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_kq_mmvq(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
+bool rdna_kq_mmvq2(int type, const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream,
+                   const void* w2, float* y2, int n_out2);
 bool rdna_q80_wmma_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 bool rdna_q80_dpp_mmvq(const void* w, const void* xq, float* y, int n_in, int n_out, int ncols, void* stream);
 
@@ -5718,6 +5720,14 @@ void native_swiglu_quantize_q8_1(const float* gate, const float* up, void* x_q8_
                                          static_cast<cudaStream_t>(stream)>>>(
         gate, up, static_cast<Q81Block*>(x_q8_1), n_total);
     launch_check();
+}
+
+bool native_kq_pair_mmvq(int ggml_type, const void* w0, float* y0, int n0, const void* w1, float* y1, int n1, const void* x_q8_1,
+                         int n_in, int ncols, void* stream) {
+    if ((ggml_type != 12 && ggml_type != 13 && ggml_type != 23) || !w0 || !y0 || !w1 || !y1 || !x_q8_1 || !stream || n0 <= 0 || n1 <= 0) return false;
+    if (!rdna_kq_mmvq2(ggml_type, w0, x_q8_1, y0, n_in, n0, ncols, stream, w1, y1, n1)) return false;
+    launch_check();
+    return true;
 }
 
 void native_q5_k_mmvq(const void* weights, const void* x_q8_1, float* y,
