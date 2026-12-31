@@ -3683,6 +3683,10 @@ bool kqp_g11_pf_on(const DevInfo& d) {
 bool kqp_g11_h11p_wanted(const DevInfo& d) {
     return (d.g1151 && kqp_strix_h11p_wanted()) || (d.g11 && strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16);
 }
+bool xtx_pf_int8_pair(const DevInfo& d, int gu_type, int d_type) {
+    return d.g11 && strata::core::xtx_q4_pf() == strata::core::XtxPf::Int8 &&
+           strata::prefill::hip_prompt::is_g11_int8_pair(gu_type, d_type, D_ROWS_K % 256 == 0);
+}
 #endif
 #if defined(__HIPCC__)
 bool f16_kq23_requested();
@@ -3853,6 +3857,9 @@ bool q6k_hip_requested() {
 #endif
 bool d_covered_on(int t, const DevInfo& d) {
 #if defined(__HIPCC__)
+    // the RX 7900 XTX, ahead of the per-format rules so that none of them says no to a pair native_supported took (a Q5_0 down: on the FP16 kernel alone)
+    if (d.g11 && strata::core::xtx_q4_pf() != strata::core::XtxPf::Off && kqp_d_ok(t) &&
+        (t != T_Q5_0 || strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16)) return true;
     if (t == T_Q5_0) return d.w12 ? q50_on(d) : q50_on(d) && f16::requested();   // gfx1151 has no int8 kernel for Q5_0 down (the F16 prompt set must be on); gfx12 has only the int8 one
     if (t == T_Q8_0 && !d.w12 && (f16::requested() || q8d_f16_default(d) || (d.g11_wmma && strata::core::rdna23_rx7900xt() && (q8gu_hip_requested() || q6k_hip_requested())))) return true;
     if ((iq_down_format(t) || t == T_IQ4_XS || t == T_Q4_K) && d.w12 && D_ROWS_K % 256 == 0 && iqd_hip_requested()) return true;
@@ -4506,7 +4513,7 @@ bool native_supported(int gu_type, int d_type) {
         const auto p = strata::prefill::hip_prompt::prompt_path(card, gu_type, d_type);
         if (p != strata::prefill::hip_prompt::Path::kFallback) {
             if (p == strata::prefill::hip_prompt::Path::kW11 && env >= 0 && !d.w12 &&
-                !card.iqd_on && !card.q8gu_on && !card.q6k_on && !card.tq_gyro_s && !card.tq_gyro_m && !card.xtx_pf_int8 &&
+                !card.iqd_on && !card.q8gu_on && !card.q6k_on && !card.tq_gyro_s && !card.tq_gyro_m && !xtx_pf_int8_pair(d, gu_type, d_type) &&
                 !((gu_type == T_Q4_K || gu_type == T_Q5_K) && card.rx7900xt && !card.rdna23_exact && card.kq_on)) {
                 return requested();
             }
@@ -5046,6 +5053,15 @@ void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n
             ck(cudaGetLastError(), "experts_native (h11p)");
             return;
         }
+        // STRATA_XTX_Q4_PF=fp16 without its FP16 rows (H too small for them): the int8 kernels below take the call, but for the pairs they have no gfx11 instance
+        // of, which they would decode as another format
+        if (d.g11 && kqp_g11_h11p_wanted(d) && kqp_takes_pair(g.gu_type, g.d_type) &&
+            !strata::prefill::hip_prompt::is_g11_int8_pair(g.gu_type, g.d_type, D_ROWS_K % 256 == 0) &&
+            !(g.d_type == T_Q5_0 && g.gu_type != T_IQ1_M && f16::requested())) {
+            std::fprintf(stderr, "prefill fused experts (native): STRATA_XTX_Q4_PF=fp16: types %d / %d need the layer's FP16 rows and a buffer for them\n",
+                         g.gu_type, g.d_type);
+            std::exit(1);
+        }
         // Strix Halo (gfx1151, STRATA_HALO_Q4=1 fast mode): Register-Direct Wave32 INT8 WMMA for UD-Q6_K_XL (Q6_K/Q6_K,
         // Q6_K/Q8_0) and UD-Q8_K_XL (Q8_0/Q8_0) routed experts (zero weight LDS, zero K-loop barriers, 118.8 TOPS INT8 WMMA).
         if (d.g1151 && !d.w12 && strata::core::halo_q4_fast() && !g_rot_on &&
@@ -5102,7 +5118,7 @@ void experts_native(const Batch& b, const NativeGeom& g, int n_expert, int64_t n
 #define STRATA_NW_GU(T) do { if (occ_gu) hip_launch_w11<T, true, true>(g_gu, b, g, tb, xa8, src, ha8, nullptr, s); else hip_launch_w11<T, true, false>(g_gu, b, g, tb, xa8, src, ha8, nullptr, s); } while (0)
         // STRATA_PF_F16=1: gfx11's F16 matrix cores - the K-quants' kernels (moe_f16_kq.cu) and native_f16_kernel for
         // f16_gu / f16_d (gfx12's WMMA layout differs, so it keeps the int8 kernels)
-        const bool f16 = !d.w12 && f16::requested();
+        const bool f16 = !d.w12 && f16::requested() && !xtx_pf_int8_pair(d, g.gu_type, g.d_type);   // (STRATA_XTX_Q4_PF=int8: the int8 kernels)
         const bool f16_kq23_gu = (g.gu_type != T_Q2_K && g.gu_type != T_Q3_K) || f16_kq23_requested();
         const bool f16_kq23_d = (g.d_type != T_Q2_K && g.d_type != T_Q3_K) || f16_kq23_requested();
         const bool f16_q8d = !f16 && g.d_type == T_Q8_0 && q8d_f16_default(d);   // (the Q8_0 down only)

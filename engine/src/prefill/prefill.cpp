@@ -922,6 +922,10 @@ int g_ring_override = 0;   // #340: set by a layer split (Prefill::set_ring_over
 // on one chunk the smaller ring only slowed it (RTX 5070, 4K prompts: Coder -15%, IQ3_S -5%, IQ3_XXS -2%).
 int g_ring_budget = 0;
 int64_t g_ring_small_max = 0;
+// The Hadamard-folded pairs the fused kernels rotate: the trellis ones at block 128 (run_impl's fold_ok).  Every other folded layer keeps the general path.
+constexpr bool fused_fold_pair(int gu_type, int d_type, int had_block) {
+    return had_block == 128 && ((gu_type == 145 && d_type == 146) || (gu_type == 144 && d_type == 144));
+}
 // #136: the fused experts (STRATA_PF_FUSED=1) launch on a batch of a layer's streamed experts at once, so the ring
 // should hold a whole layer's (~460 of 512 on Q2_0): with 384 slots a layer's last batch waits for slots its own
 // first batch frees.  Measured on the 5070, Q2_0, the 4K / 32K code-agent prompts (one run each): fused at 384 slots
@@ -956,9 +960,13 @@ inline bool fused_ring_impl(bool allow_mxf) {
     const int8_t known = per_dev[allow_mxf][dev].load(std::memory_order_relaxed);
     if (known != 0) return known == 1;
     bool all = !lay.fmt.empty();
+    // STRATA_XTX_Q4_PF: native_supported() says yes to every K-quant pair, and it is asked for the types alone.  A folded layer of those types still takes the
+    // general path, whose rows the fused layout's buffers cannot hold at the full chunk, so its pack keeps the larger ones.
+    const bool xtx_pf = strata::core::xtx_q4_pf() != strata::core::XtxPf::Off;
     for (const auto& f : lay.fmt)
-        if (!fused::native_supported(f.gu_type, f.d_type) &&
-            (!allow_mxf || f.had_gu || f.had_d || f.tail_off || !fp8_mxf_prefill_wanted(f.gu_type, f.d_type))) { all = false; break; }
+        if ((!fused::native_supported(f.gu_type, f.d_type) &&
+             (!allow_mxf || f.had_gu || f.had_d || f.tail_off || !fp8_mxf_prefill_wanted(f.gu_type, f.d_type))) ||
+            (xtx_pf && (f.had_gu || f.had_d) && !fused_fold_pair(f.gu_type, f.d_type, f.had_block))) { all = false; break; }
     per_dev[allow_mxf][dev].store(all ? 1 : 2, std::memory_order_relaxed);
     return all;
 }
@@ -1137,6 +1145,11 @@ static int64_t pf_switch_min_t() {   // S23: STRATA_PF_SWITCH_MIN_T=N - the roun
     // N or more tokens (shorter prompts keep the default numerics, and their outputs; the switches pay on long ones)
     static const int64_t v = [] { const char* e = std::getenv("STRATA_PF_SWITCH_MIN_T"); return e ? (int64_t) std::atoll(e) : (int64_t) 0; }();
     return v;
+}
+// STRATA_XTX_Q4_PF=fp16 is on here and the FP16 H rows of a call fit in H: experts_native's own test for its FP16 kernels.  Without it the int8 kernels take the
+// call, and they read the FP32 rows' int8 copy.
+inline bool xtx_pf_fp16_rows(int64_t rows, const void* mixed_h, size_t h_bytes) {
+    return strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16 && mixed_h != nullptr && (size_t) rows * (size_t) kFF * 2 <= h_bytes;
 }
 // STRATA_PF_DM16 (gfx11 + CUDA sm_80+): the down rows go to the combine as FP16 instead of FP32 (half the bytes written and read)
 #ifdef STRATA_RTX30_CUDA
@@ -7222,7 +7235,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                 if (half == 0 && strata::core::r9700_pf_fast() && r97_bf16_tap && !m.f16_io && !m.mixed_bf_lo && m.mixed_bf != nullptr) {
                     tap_bf16 = true;
                 }
-                if (half == 1 && ((strata::core::r9700_pf_fast() && r97_skip_dead_mix) || strata::core::kqp_amd_pf() || strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16) && !m.f16_io &&
+                if (half == 1 && ((strata::core::r9700_pf_fast() && r97_skip_dead_mix) || strata::core::kqp_amd_pf() || xtx_pf_fp16_rows(T * K, m.mixed_h, m.H_bytes)) && !m.f16_io &&
 #ifdef STRATA_WITH_LOOP
                     !loop_on &&
 #endif
@@ -8517,8 +8530,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     // a Hadamard-folded layer (APR / Gyro) on the fused kernels: only the trellis pairs (CUDA, STRATA_PF_FUSED_TQ=1: native_supported
                     // answers for them only with it), block 128: the gate/up input rotated into m.Xr as the MMQ path does, the down input
                     // rotated inside experts_native (fused::set_down_rotation); every other folded layer keeps MMQ
-                    const bool fold_ok = had_block == 128 && ((mmq_gt == 145 && mmq_dt == 146) || (mmq_gt == 144 && mmq_dt == 144)) &&
-                                         (!had_gu || m.Xr != nullptr);
+                    const bool fold_ok = fused_fold_pair(mmq_gt, mmq_dt, had_block) && (!had_gu || m.Xr != nullptr);
                     const bool fp8_supported = lay.native && !had_gu && !had_d && !lay.fmt[(size_t) l].tail_off && fp8_mxf_prefill_wanted(mmq_gt, mmq_dt);
                     const bool fused_nat = (use_mmq || fused_only) && stream_all && no_peer && lay.native &&
                                            ((((!had_gu && !had_d) || fold_ok) && fused::native_supported(mmq_gt, mmq_dt)) || fp8_supported);
@@ -8611,7 +8623,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             fused::quantize_act_native(m.Xr, T, N, m.Xq, m.cs);
                         } else if (fused_nat) {
                             // When native_h12p/h11p (FP16 WMMA on m.mixed_h) handles this layer, skip unused INT8 activation quant
-                            if (!((strata::core::r9700_pf_active() || ((strata::core::kqp_amd_pf() || strata::core::xtx_q4_pf() == strata::core::XtxPf::Fp16) && m.mixed_h != nullptr)) && !had_gu && !had_d && fused::h11p_wanted() && fused::h11p_takes_pair(mmq_gt, mmq_dt)))
+                            if (!((strata::core::r9700_pf_active() || (strata::core::kqp_amd_pf() && m.mixed_h != nullptr) || xtx_pf_fp16_rows(T * K, m.mixed_h, m.H_bytes)) && !had_gu && !had_d && fused::h11p_wanted() && fused::h11p_takes_pair(mmq_gt, mmq_dt)))
                                 fused::quantize_act_native(m.mixed, T, N, m.Xq, m.cs);
                         }
                         else fused::quantize_act(m.mixed, T, N, m.Xq, m.cs);

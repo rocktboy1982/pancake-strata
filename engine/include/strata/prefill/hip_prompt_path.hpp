@@ -128,6 +128,13 @@ constexpr bool is_kqp_d(int t, bool n_ff_256) noexcept {
     return n_ff_256 && (t == (int) T::Q2_K || t == (int) T::Q3_K);
 }
 
+// The pairs native_w11_kernel runs with int8 inputs on gfx11: every pair of the K-quant files but IQ1_M (no int8 instance in the launch switches) and a Q5_0 down
+// (the gfx11 int8 kernels were never set up for it: d_covered_on asks for the F16 ones).
+constexpr bool is_g11_int8_pair(int gu_type, int d_type, bool n_ff_256) noexcept {
+    using T = strata::quant::Type;
+    return is_kqp_gu(gu_type) && is_kqp_d(d_type, n_ff_256) && gu_type != (int) T::IQ1_M && d_type != (int) T::IQ1_M && d_type != (int) T::Q5_0;
+}
+
 constexpr bool is_kq23_pair(int gu_type, int d_type, bool n_ff_256) noexcept {
     using T = strata::quant::Type;
     const bool gu_k23 = gu_type == (int) T::Q2_K || gu_type == (int) T::Q3_K;
@@ -209,7 +216,7 @@ constexpr Path prompt_path(const Card& c, int gu_type, int d_type) noexcept {
     if (gu_type == T_NVFP4 || d_type == T_NVFP4) return Path::kFallback;
 
     // STRATA_XTX_Q4_PF=int8: every K-quant pair the rules above left, on the int8 kernels
-    if (c.g11 && c.g11_wmma && !c.w12 && !c.rot_on && c.xtx_pf_int8 && is_kqp_gu(gu_type) && is_kqp_d(d_type, c.n_ff_256)) return Path::kW11;
+    if (c.g11 && c.g11_wmma && !c.w12 && !c.rot_on && c.xtx_pf_int8 && is_g11_int8_pair(gu_type, d_type, c.n_ff_256)) return Path::kW11;
 
     // 5. #11185 opt-in gfx11 FP16 WMMA for Q2_K / Q3_K (STRATA_PF_F16_KQ23=1 with STRATA_PF_F16=1)
     if (c.g11_wmma && !c.w12 && c.f16_req && c.f16_kq23_on && is_kq23_pair(gu_type, d_type, c.n_ff_256))

@@ -67,7 +67,30 @@ int main() {
         require(prompt_path(c, (int) Type::Q8_0, (int) Type::Q8_0) == Path::kHaloRegDirect, "Strix Halo regdirect Q8_0/Q8_0");
     }
 
-    // 5. Explicit STRATA_PF_FUSED=0 disables all fused routes
+    // 5. RX 7900 XTX (gfx1100, STRATA_XTX_Q4=1): fp16 takes every K-quant / i-quant pair, int8 the ones its kernels have an instance for
+    {
+        Card c{};
+        c.ok = true; c.g11_wmma = true; c.g11 = true; c.n_ff_256 = true; c.has_x16 = true;
+        require(prompt_path(c, (int) Type::Q3_K, (int) Type::Q3_K) == Path::kFallback, "gfx11 Q3_K/Q3_K stays off without STRATA_XTX_Q4");
+        Card f = c;
+        f.xtx_pf_fp16 = true;
+        require(prompt_path(f, (int) Type::IQ4_XS, (int) Type::Q4_K) == Path::kH11p, "STRATA_XTX_Q4_PF=fp16 takes IQ4_XS/Q4_K");
+        require(prompt_path(f, (int) Type::Q3_K, (int) Type::Q3_K) == Path::kH11p, "STRATA_XTX_Q4_PF=fp16 takes Q3_K/Q3_K");
+        require(prompt_path(f, (int) Type::IQ1_M, (int) Type::Q5_0) == Path::kH11p, "STRATA_XTX_Q4_PF=fp16 takes IQ1_M/Q5_0");
+        f.n_ff_256 = false;
+        require(prompt_path(f, (int) Type::IQ4_XS, (int) Type::Q4_K) == Path::kFallback, "a Q4_K down needs n_ff % 256 == 0");
+        Card i = c;
+        i.xtx_pf_int8 = true;
+        require(prompt_path(i, (int) Type::IQ4_XS, (int) Type::Q4_K) == Path::kW11, "STRATA_XTX_Q4_PF=int8 takes IQ4_XS/Q4_K");
+        require(prompt_path(i, (int) Type::Q3_K, (int) Type::Q3_K) == Path::kW11, "STRATA_XTX_Q4_PF=int8 takes Q3_K/Q3_K");
+        require(prompt_path(i, (int) Type::IQ1_M, (int) Type::Q4_K) == Path::kFallback, "int8 has no IQ1_M gate/up");
+        require(prompt_path(i, (int) Type::IQ4_XS, (int) Type::IQ1_M) == Path::kFallback, "int8 has no IQ1_M down");
+        require(prompt_path(i, (int) Type::Q3_K, (int) Type::Q5_0) == Path::kFallback, "int8 has no Q5_0 down");
+        i.g11 = false; i.g1151 = true;
+        require(prompt_path(i, (int) Type::IQ4_XS, (int) Type::Q4_K) == Path::kFallback, "STRATA_XTX_Q4_PF is a discrete RDNA3 switch");
+    }
+
+    // 6. Explicit STRATA_PF_FUSED=0 disables all fused routes
     {
         Card c{};
         c.ok = true; c.w12 = true; c.r9700_moe = true; c.r9700_h12p = true; c.has_x16 = true; c.fused_env = 0;
