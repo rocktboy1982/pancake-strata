@@ -43,12 +43,6 @@
 
 #include "strata/core/geometry.hpp"
 
-#if defined(__HIPCC__)
-// ROCm 10.2 fused a*b+c differently in gr_write_norm_rs and in the two kernels it replaces, so their results were not
-// bit-equal on gfx1100 (hip_prefill_gr_write_norm_parity). No contraction in this file keeps the three in step.
-#pragma clang fp contract(off)
-#endif
-
 namespace strata::prefill {
 namespace {
 
