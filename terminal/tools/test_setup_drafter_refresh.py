@@ -210,7 +210,7 @@ class GsqDrafter(unittest.TestCase):
         trunk.write_bytes(b"trunk view")
         prepared_files.stamp(trunk, "qwen4_split_gguf", source=prepared_files.source_identity(shard, []))
         cfg = self.folder / "strata-qwen4-35b-a3b-gsq-rco-iq2_s.json"
-        cfg.write_text(json.dumps({"model_name": F.model_key(GSQ), "args": ["--native", str(trunk), "--ple-gguf", str(self.folder / "ple.gguf")], F.MTP_CONFIG_KEY: str(rt)}), encoding="utf-8")
+        cfg.write_text(json.dumps({"model_name": F.model_key(GSQ), "backend": "cuda", "args": ["--native", str(trunk), "--ple-gguf", str(self.folder / "ple.gguf")], F.MTP_CONFIG_KEY: str(rt)}), encoding="utf-8")
         return shard, rt, trunk, cfg
 
     def test_only_the_changed_stretch_is_downloaded_and_the_runtime_is_made_again(self):

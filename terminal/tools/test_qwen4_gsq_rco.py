@@ -372,7 +372,7 @@ class Files(unittest.TestCase):
                 calls.clear()
                 row = dict(F.GGUF_QUANTS["GSQ-RCO-IQ2_S"], split_args=split_args)
                 with mock.patch.dict(F.GGUF_QUANTS, {"GSQ-RCO-IQ2_S": row}), mock.patch.object(setup, "run", fake_run):
-                    setup.qwen4_gguf_prepare(folder, shard1, pack, "GSQ-RCO-IQ2_S")
+                    setup.qwen4_gguf_prepare(folder, shard1, pack, "GSQ-RCO-IQ2_S", backend="cuda")
                 self.packs = [c for c in calls if "iq_pack.py" in str(c[1])]
                 return [c for c in calls if "qwen4_split_gguf.py" in str(c[1])]
 
@@ -406,13 +406,13 @@ class Files(unittest.TestCase):
             (pack / "tokenizer" / "vocab.json").write_text("{}")
             prepared_files.stamp(pack, "iq_pack")                                                   # an earlier Strata: no trunk named
             with mock.patch.object(setup, "run", side_effect=AssertionError("a current trunk and its pack are reused")):
-                setup.qwen4_gguf_prepare(folder, shard1, pack, "GSQ-RCO-IQ2_S")
+                setup.qwen4_gguf_prepare(folder, shard1, pack, "GSQ-RCO-IQ2_S", backend="cuda")
             self.assertEqual(prepared_files.source_state(pack, trunk), "same")                      # named now
             trunk.write_bytes(b"GGUF\x03\x00\x00\x00" + b"\x00" * 16 + b"trunk BB")                                                           # another trunk under the pack
             prepared_files.stamp(trunk, "qwen4_split_gguf", source=prepared_files.source_identity(shard1))
             calls = []
             with mock.patch.object(setup, "run", lambda cmd, **kw: calls.append(list(cmd))):
-                setup.qwen4_gguf_prepare(folder, shard1, pack, "GSQ-RCO-IQ2_S")
+                setup.qwen4_gguf_prepare(folder, shard1, pack, "GSQ-RCO-IQ2_S", backend="cuda")
             self.assertEqual([Path(c[1]).name for c in calls], ["iq_pack.py"])
 
 

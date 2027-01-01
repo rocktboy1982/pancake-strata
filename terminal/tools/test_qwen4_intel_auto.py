@@ -330,19 +330,17 @@ class KvResidentUnlockedOnIntel(unittest.TestCase):
     Intel Arc now receives the same `--kv-resident` args as CUDA, HIP and Metal."""
 
     def test_the_function(self):
-        self.assertEqual(F.kv_resident_args(24, 64, 131072), ["--kv-resident", "32768"])
-        self.assertEqual(F.kv_resident_args(24, 64, 131072, backend="cuda"), ["--kv-resident", "32768"])
-        self.assertEqual(F.kv_resident_args(24, 64, 131072, backend="hip"), ["--kv-resident", "32768"])
-        self.assertEqual(F.kv_resident_args(24, 64, 131072, backend="sycl"), ["--kv-resident", "32768"])
-        self.assertEqual(F.kv_resident_args(31.79, 64, 131072, kv="int8", backend="SYCL"), ["--kv-resident", "32768"])
+        for be in (None, "cuda", "hip", "sycl"):
+            self.assertEqual(F.kv_resident_args(16, 64, 131072, backend=be), ["--kv-resident", "32768"], be)
+            self.assertEqual(F.kv_resident_args(24, 64, 131072, backend=be), [], be)      # A7.5 (#11370): from 23 GB a single chat keeps the KV on the card
+        self.assertEqual(F.kv_resident_args(15.9, 64, 131072, kv="int8", backend="SYCL"), ["--kv-resident", "32768"])
 
     def test_the_run_config_arguments(self):
         for be in ("cuda", "hip", "metal", "sycl", None):
-            args = F.gguf_engine_args("/m/trunk40.gguf", "/m/shard2.gguf", pack="/m/pack", profile="/m/profile.bin", ctx=131072, kv="int8", vram_gb=24.0, ram_gb=64.0, backend=be)
+            args = F.gguf_engine_args("/m/trunk40.gguf", "/m/shard2.gguf", pack="/m/pack", profile="/m/profile.bin", ctx=131072, kv="int8", vram_gb=16.0, ram_gb=64.0, backend=be)
             self.assertEqual(args[args.index("--kv-resident") + 1] if "--kv-resident" in args else None, "32768", be)
         sycl = F.gguf_engine_args("/m/trunk40.gguf", "/m/shard2.gguf", pack="/m/pack", profile="/m/profile.bin", ctx=131072, kv="int8", vram_gb=31.79, ram_gb=64.0, backend="sycl")
-        self.assertIn("--kv-resident", sycl)
-        self.assertEqual(sycl[sycl.index("--kv-resident") + 1], "32768")
+        self.assertNotIn("--kv-resident", sycl)                                           # A7.5: the B70's 32 GB too
         self.assertIn("--max-context", sycl)
         self.assertEqual(sycl[sycl.index("--max-context") + 1], "131072")
         tier = F.engine_args("/m/Qwen4-35B-A3B-Compact.strata", ple="/m/ple.gguf", ctx=131072, device=0, kv="int8", backend="sycl")

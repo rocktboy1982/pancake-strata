@@ -48,7 +48,8 @@ class TheFieldsAskTheGuardFirst(unittest.TestCase):
         # every keydown handler of the page that looks at Enter asks the guard first
         for name, src in (("app.js", self.app), ("chats-ui.js", self.ui)):
             for m in re.finditer(r'(?:addEventListener\("keydown", \(e\) => \{|onkeydown = \(e\) => \{)(.*?)\n\s*\}', src, re.S):
-                if '"Enter"' in m.group(1):
+                # a handler that takes Space as well as Enter activates a button-like row: a text field types the space, so it is none of these
+                if '"Enter"' in m.group(1) and 'e.key !== " "' not in m.group(1):
                     with self.subTest(script=name, at=src[:m.start()].count("\n") + 1):
                         self.assertRegex(m.group(1), r'^\s*if \((?:composerIme|imeKey)\(e\)\) return;')
 
