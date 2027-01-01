@@ -9,7 +9,7 @@ v0.2.49 itself has nine of our pull requests, among them the hit plan on the car
 For Inkling it turns our fast set and the shared K/V on by default on gfx1100 to gfx1103; `STRATA_INK_GFX11_FAST=0 STRATA_INK_GQA_SHARED=0` gives
 the older, exact path back.
 
-A short overview with the speeds per model is in [README.md](README.md). Build the engine from this tree.
+A short overview with the speeds per model is in [the fork's README](.github/README.md). Build the engine from this tree.
 
 ## Speed
 
