@@ -152,7 +152,8 @@ class TheStart(unittest.TestCase):
 
     def test_the_ways_back(self):
         self.pack()
-        for kw, want in (({"drafting": "mtp"}, ("mtp", "")), ({"drafting": "off"}, ("off", ""))):
+        for kw, want in (({"drafting": "mtp"}, ("mtp", "")),
+                         ({"drafting": "off"}, ("off", "drafting is off; dropped --mtp, --spec-min-p"))):     # #7970: what the Off took out of the arguments is named
             c = self.cfg(**kw)
             d = self.apply(c, slots=2)
             self.assertEqual((d.drafter, d.note), want, kw)

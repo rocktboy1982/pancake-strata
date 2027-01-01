@@ -8,6 +8,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from strata_cli.launch import cmd, settings as S
@@ -98,7 +99,7 @@ class LaunchMix(unittest.TestCase):
         self.assertEqual([g["name"] for g in comp.usable_gpus], ["NVIDIA GeForce RTX 5060 Ti"])
         self.assertEqual(comp.main_vram_gb, 16.0)                      # not the R9700's 32
         self.assertEqual(comp.other_vendor_note, NOTE_AMD)
-        self.assertEqual(len(flow_for(type("C", (), {"computer": comp}))), 9)       # no Cards step: one card the engine can drive
+        self.assertEqual(len(flow_for(SimpleNamespace(computer=comp, settings=SimpleNamespace(family="nvfp4", model=None)))), 9)       # no Cards step: one card the engine can drive
 
     def test_with_the_amd_engine_installed_the_r9700_counts_and_the_note_goes(self):
         with mock.patch("strata_cli.launch.catalog.Catalog.installed_backend", return_value="hip"):

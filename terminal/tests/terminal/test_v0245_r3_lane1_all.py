@@ -628,6 +628,7 @@ class TestHy41AndKvResidentLauncher(unittest.TestCase):
             mp = Path(mtd)
             exe = mp / "strata-metal"
             exe.write_bytes(b"STRATA_METAL_ARENA_GB")
+            exe.chmod(0o755)                              # find_engine takes only an executable file (Linux, macOS)
             m = mp / "Hy4.1-flash-Q4_K_M-00001-of-00002.gguf"
             m.touch()
             (mp / "Hy4.1-flash-Q4_K_M-00002-of-00002.gguf").touch()

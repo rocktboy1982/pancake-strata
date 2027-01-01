@@ -7,6 +7,7 @@ The package choice follows the card the model runs on (updater.detect_hardware r
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -56,7 +57,8 @@ class InstallStep(unittest.TestCase):
 
     def test_no_gpu_choice_leaves_the_whole_pc_to_decide(self):
         seen = self.run_fetch(gpu=None)
-        self.assertIsNone(seen["hardware"])
+        self.assertEqual(seen["environ"].get("HIP_VISIBLE_DEVICES"), os.environ.get("HIP_VISIBLE_DEVICES"))   # no card is named for it
+        self.assertEqual(seen["hardware"]["gfx"], ["gfx1100", "gfx1031"])                # #9625: what Setup detected, the whole PC
 
 
 if __name__ == "__main__":

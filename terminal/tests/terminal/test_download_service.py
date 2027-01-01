@@ -152,7 +152,9 @@ class Locate(Base):
         with self.assertRaises(ValueError):
             svc.locate(self.ident, 0, self.source, self.key)
         review = self.locate()
+        before = self.source.stat()
         self.source.write_bytes(b"wrong")
+        os.utime(self.source, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))      # same size: on Windows two writes can land on one timestamp
         with self.assertRaisesRegex(ValueError, "changed"):
             self.locate(review["key"])
         with self.assertRaisesRegex(ValueError, "checksum"):
