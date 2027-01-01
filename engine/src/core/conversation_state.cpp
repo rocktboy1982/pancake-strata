@@ -669,8 +669,16 @@ bool conversation_checkpoint_copy(const SessionState& from, SessionState& to, co
     return true;
 }
 
+#ifdef STRATA_Q4_LITE
+bool conversation_snapshot_bytes(const ConversationView& view, const SessionState& ss,
+                                 const ModelGeometry& g, const QsaState* draft, size_t& bytes, std::string& error,
+                                 const ModelGeometry* draft_g) {
+    const ModelGeometry& dg = draft_g ? *draft_g : g;
+#else
 bool conversation_snapshot_bytes(const ConversationView& view, const SessionState& ss,
                                  const ModelGeometry& g, const QsaState* draft, size_t& bytes, std::string& error) {
+    const ModelGeometry& dg = g;
+#endif
     bytes = 0;
     if (!view_validate(view, ss, g, error)) return false;
     ConversationStateSizes z;
@@ -690,12 +698,13 @@ bool conversation_snapshot_bytes(const ConversationView& view, const SessionStat
     const int64_t upto = (int64_t) view.ids.size(); // view_validate bounds this by signed max_cells
     for (uint64_t i = 0; i < qsa + (draft ? 1 : 0); ++i) {
         const auto& st = i == qsa ? *draft : owned(ss, (size_t) i);
-        const size_t n = conversation_kv_bytes(st, g, upto, i != qsa);
+        const auto& lg = i == qsa ? dg : g;
+        const size_t n = conversation_kv_bytes(st, lg, upto, i != qsa);
         if (!n || !add(bytes, n)) {
             // #4384: say which part and why - the estimate itself only goes to zero; the capture's check has the reason
             std::string why;
             size_t unused = 0;
-            if (!n) (void) conversation_kv_capture_bytes(ConversationKv{}, st, g, upto, i != qsa, unused, why);
+            if (!n) (void) conversation_kv_capture_bytes(ConversationKv{}, st, lg, upto, i != qsa, unused, why);
             const std::string what = std::string("invalid or overflowing K/V byte estimate (") +
                                      (i == qsa ? std::string("the draft part") : "layer " + std::to_string(i)) +
                                      (why.empty() ? std::string() : ": " + why) + ")";
@@ -705,10 +714,20 @@ bool conversation_snapshot_bytes(const ConversationView& view, const SessionStat
     return true;
 }
 
+#ifdef STRATA_Q4_LITE
+bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const ConversationView& view,
+                                         const SessionState& ss, const ModelGeometry& g,
+                                         const QsaState* draft, size_t& bytes, std::string& error,
+                                         const ModelGeometry* draft_g) {
+    const ModelGeometry& dg = draft_g ? *draft_g : g;
+    if (!conversation_snapshot_bytes(view, ss, g, draft, bytes, error, draft_g)) return false;
+#else
 bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const ConversationView& view,
                                          const SessionState& ss, const ModelGeometry& g,
                                          const QsaState* draft, size_t& bytes, std::string& error) {
+    const ModelGeometry& dg = g;
     if (!conversation_snapshot_bytes(view, ss, g, draft, bytes, error)) return false;
+#endif
     if (reuse.kv.empty()) return true;
     const size_t layers = owned_qsa(ss) + (draft ? 1 : 0);
     if (reuse.kv.size() != layers || reuse.unchanged_tokens < 0 ||
@@ -717,10 +736,11 @@ bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const
     for (size_t i = 0; i < layers; ++i) {
         const bool index = i < owned_qsa(ss);
         const auto& st = index ? owned(ss, i) : *draft;
-        if (!conversation_kv_validate(reuse.kv[i], st, g, reuse.captured_tokens, index, error)) return false;
-        const size_t fresh = conversation_kv_bytes(st, g, int64_t(view.ids.size()), index);
+        const auto& lg = index ? g : dg;
+        if (!conversation_kv_validate(reuse.kv[i], st, lg, reuse.captured_tokens, index, error)) return false;
+        const size_t fresh = conversation_kv_bytes(st, lg, int64_t(view.ids.size()), index);
         size_t retained = 0;
-        if (!conversation_kv_capture_bytes(reuse.kv[i], st, g, int64_t(view.ids.size()), index, retained, error)) return false;
+        if (!conversation_kv_capture_bytes(reuse.kv[i], st, lg, int64_t(view.ids.size()), index, retained, error)) return false;
         bytes -= fresh;
         if (!add(bytes, retained)) return fail(error, "retained K/V allocation overflow");
     }
@@ -734,12 +754,24 @@ bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const
 void conversation_kv_save_trace(double& attrs_ms, double& resize_ms, double& copy_ms);
 long conversation_kv_save_trace_faults();   // (E1) minor faults of the K/V buffer resizes of this park's saves
 
+#ifdef STRATA_Q4_LITE
+bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view,
+                                const SessionState& ss, const ModelGeometry& g,
+                                const QsaState* draft, std::string& error,
+                                ConversationKvReuse reuse, size_t* reused_bytes,
+                                std::vector<ConversationCheckpoint>* storage,
+                                std::vector<ConversationCheckpoint>* moved,
+                                const ModelGeometry* draft_g) {
+    const ModelGeometry& dg = draft_g ? *draft_g : g;
+#else
 bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view,
                                 const SessionState& ss, const ModelGeometry& g,
                                 const QsaState* draft, std::string& error,
                                 ConversationKvReuse reuse, size_t* reused_bytes,
                                 std::vector<ConversationCheckpoint>* storage,
                                 std::vector<ConversationCheckpoint>* moved) {
+    const ModelGeometry& dg = g;
+#endif
     static const bool ptr = std::getenv("STRATA_PARK_TRACE") != nullptr;
     auto now = [] { return std::chrono::steady_clock::now(); };
     auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
@@ -749,7 +781,11 @@ bool conversation_snapshot_save(SavedConversation& image, const ConversationView
     conversation_park_join();                // the previous park's K/V DMA
     const auto p0 = now();
     size_t estimate = 0;
+#ifdef STRATA_Q4_LITE
+    if (!conversation_snapshot_capture_bytes(reuse, view, ss, g, draft, estimate, error, draft_g) || !sync(error)) return false;
+#else
     if (!conversation_snapshot_capture_bytes(reuse, view, ss, g, draft, estimate, error) || !sync(error)) return false;
+#endif
     // Build into a new object so a failure cannot publish a partial snapshot.
     SavedConversation captured;
     captured.geometry = geometry_key(g);
@@ -803,15 +839,15 @@ bool conversation_snapshot_save(SavedConversation& image, const ConversationView
     // Under streamed KV (kv_mode != 0), parts 0..3 live in st.host.* and are never staged in VRAM;
     // only part 4 (idx_pooled, or 0 for the draft layer) is device-resident, avoiding ~9x VRAM over-reservation.
     size_t kv_need = 0;
-    auto stage_bytes = [&](const QsaState& q, bool idx) -> size_t {
-        if (q.kv_mode == 0) return conversation_kv_bytes(q, g, upto, idx);
+    auto stage_bytes = [&](const QsaState& q, const ModelGeometry& lg, bool idx) -> size_t {
+        if (q.kv_mode == 0) return conversation_kv_bytes(q, lg, upto, idx);
         std::array<uint64_t, 5> parts{};
         std::string ignore;
-        if (conversation_kv_part_sizes(q, g, upto, idx, parts, ignore)) return (size_t) parts[4];
-        return conversation_kv_bytes(q, g, upto, idx);
+        if (conversation_kv_part_sizes(q, lg, upto, idx, parts, ignore)) return (size_t) parts[4];
+        return conversation_kv_bytes(q, lg, upto, idx);
     };
-    for (size_t j = 0; j < layers; ++j) kv_need += stage_bytes(owned(ss, j), true);
-    if (draft) kv_need += stage_bytes(*draft, false);
+    for (size_t j = 0; j < layers; ++j) kv_need += stage_bytes(owned(ss, j), g, true);
+    if (draft) kv_need += stage_bytes(*draft, dg, false);
     const bool staged = conversation_park_async_begin(kv_need);
     const auto p4 = now();
     struct Abandon { bool on; ~Abandon() { if (on) conversation_park_async_abandon(); } } abandon{staged};
@@ -859,7 +895,7 @@ bool conversation_snapshot_save(SavedConversation& image, const ConversationView
     }
     // The draft's final cell may not have been computed when the output cap was
     // reached. Refresh that page even when the main prefix continued unchanged.
-    if (draft && !conversation_kv_save(captured.kv.back(), *draft, g, upto, false, error,
+    if (draft && !conversation_kv_save(captured.kv.back(), *draft, dg, upto, false, error,
                                        std::max<int64_t>(0, unchanged - 1), reused_bytes)) return false;
     abandon.on = false;
     if (staged && !conversation_park_async_launch(error)) return false;
@@ -1015,7 +1051,7 @@ bool conversation_session_read_limits(SessionReadLimits& limits, const SessionSt
 namespace {
 // `file` (STRATA_SESSION_STREAMED): the K/V layers' bytes are still in it, only their sizes are here
 bool snapshot_validate(const SavedConversation& image, const SessionStream* file, const SessionState& ss,
-                       const ModelGeometry& g, const QsaState* draft, std::string& error) {
+                       const ModelGeometry& g, const ModelGeometry& dg, const QsaState* draft, std::string& error) {
     if (!image.live.stage_parts.empty())
         return fail(error, "a running checkpoint's stage parts belong in the stage images, not in live.stage_parts");
     if (image.geometry != geometry_key(g)) return fail(error, "incompatible runtime geometry");
@@ -1033,25 +1069,33 @@ bool snapshot_validate(const SavedConversation& image, const SessionStream* file
     if (image.kv.size() != layers + (draft ? 1 : 0) || (file && file->kv.size() != image.kv.size()))
         return fail(error, "invalid K/V layer count");
     const int64_t upto = (int64_t) image.live.ids.size();
-    auto kv_ok = [&](size_t j, const QsaState& st, bool index) {
-        return file ? conversation_kv_validate(image.kv[j], file->kv[j], st, g, upto, index, error)
-                    : conversation_kv_validate(image.kv[j], st, g, upto, index, error);
+    auto kv_ok = [&](size_t j, const QsaState& st, const ModelGeometry& lg, bool index) {
+        return file ? conversation_kv_validate(image.kv[j], file->kv[j], st, lg, upto, index, error)
+                    : conversation_kv_validate(image.kv[j], st, lg, upto, index, error);
     };
     for (size_t j = 0; j < layers; ++j)
-        if (!kv_ok(j, owned(ss, j), true)) return false;
-    return !draft || kv_ok(image.kv.size() - 1, *draft, false);
+        if (!kv_ok(j, owned(ss, j), g, true)) return false;
+    return !draft || kv_ok(image.kv.size() - 1, *draft, dg, false);
 }
 } // namespace
 
+#ifdef STRATA_Q4_LITE
+bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& ss,
+                                    const ModelGeometry& g, const QsaState* draft, std::string& error,
+                                    const ModelGeometry* draft_g) {
+    return snapshot_validate(image, nullptr, ss, g, draft_g ? *draft_g : g, draft, error);
+}
+#else
 bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& ss,
                                     const ModelGeometry& g, const QsaState* draft, std::string& error) {
-    return snapshot_validate(image, nullptr, ss, g, draft, error);
+    return snapshot_validate(image, nullptr, ss, g, g, draft, error);
 }
+#endif
 
 bool conversation_snapshot_validate(const SavedConversation& image, const SessionStream& file, const SessionState& ss,
                                     const ModelGeometry& g, const QsaState* draft, std::string& error) {
     if (!session_stream_fits(ss, draft)) return fail(error, "paged K/V is not placed from a file block by block");
-    return snapshot_validate(image, &file, ss, g, draft, error);
+    return snapshot_validate(image, &file, ss, g, g, draft, error);
 }
 
 bool session_stream_fits(const SessionState& ss, const QsaState* draft) {
@@ -1213,12 +1257,24 @@ ConversationSwap conversation_snapshot_swap(ConversationSwapPlan& plan, SavedCon
     }
 }
 
+#ifdef STRATA_Q4_LITE
+ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SessionState& ss,
+                                                   const ModelGeometry& g, const QsaState* draft, std::string& error,
+                                                   const ModelGeometry* draft_g) {
+    const ModelGeometry& dg = draft_g ? *draft_g : g;
+#else
 ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SessionState& ss,
                                                    const ModelGeometry& g, const QsaState* draft, std::string& error) {
+    const ModelGeometry& dg = g;
+#endif
     conversation_checkpoint_join(ckpt_gdn(image.live).data());
     for (const auto& c : image.checkpoints) conversation_checkpoint_join(ckpt_gdn(c).data());
     conversation_park_join_for(image);   // (STRATA_PARK_VRAM_MIB: no wait when the K/V comes from its slot)
+#ifdef STRATA_Q4_LITE
+    if (!conversation_snapshot_validate(image, ss, g, draft, error, draft_g)) return ConversationRestore::invalid;
+#else
     if (!conversation_snapshot_validate(image, ss, g, draft, error)) return ConversationRestore::invalid;
+#endif
     if (!sync(error)) return ConversationRestore::transfer_failed;
     const int64_t upto = (int64_t) image.live.ids.size();
     {
@@ -1226,7 +1282,7 @@ ConversationRestore conversation_snapshot_restore(const SavedConversation& image
         for (size_t j = 0; j < owned_qsa(ss); ++j)
             if (!conversation_kv_restore(image.kv[j], owned(ss, j), g, upto, true, error))
                 return ConversationRestore::transfer_failed;
-        if (draft && !conversation_kv_restore(image.kv.back(), *draft, g, upto, false, error))
+        if (draft && !conversation_kv_restore(image.kv.back(), *draft, dg, upto, false, error))
             return ConversationRestore::transfer_failed;
         if (const cudaError_t fe = hip_batch.flush(); fe != cudaSuccess) {
             fail(error, cudaGetErrorString(fe));
@@ -1317,9 +1373,18 @@ ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation
     conversation_park_join_for(image);   // (STRATA_PARK_VRAM_MIB: no wait when the K/V comes from its slot)
     return conversation_snapshot_restore_prefix(image, upto, ss, g, &draft, error);
 }
+#ifdef STRATA_Q4_LITE
+ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
+                                                          SessionState& ss, const ModelGeometry& g,
+                                                          const QsaState* draft, std::string& error,
+                                                          const ModelGeometry* draft_g) {
+    const ModelGeometry& dg = draft_g ? *draft_g : g;
+#else
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
                                                           SessionState& ss, const ModelGeometry& g,
                                                           const QsaState* draft, std::string& error) {
+    const ModelGeometry& dg = g;
+#endif
     conversation_checkpoint_join(ckpt_gdn(image.live).data());
     for (const auto& c : image.checkpoints) conversation_checkpoint_join(ckpt_gdn(c).data());
     conversation_park_join_for(image);   // (STRATA_PARK_VRAM_MIB: no wait when the K/V comes from its slot)
@@ -1328,7 +1393,11 @@ ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation
         fail(error, "a layer split's image restored as a single session");
         return ConversationRestore::invalid;
     }
+#ifdef STRATA_Q4_LITE
+    if (!conversation_snapshot_validate(image, ss, g, draft, error, draft_g)) return ConversationRestore::invalid;
+#else
     if (!conversation_snapshot_validate(image, ss, g, draft, error)) return ConversationRestore::invalid;
+#endif
     const int64_t captured = (int64_t) image.live.ids.size();
     if (upto < 1 || upto > captured) {
         fail(error, "the borrowed prefix is not inside the parked conversation");
@@ -1340,7 +1409,7 @@ ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation
         for (size_t j = 0; j < owned_qsa(ss); ++j)
             if (!conversation_kv_restore_prefix(image.kv[j], owned(ss, j), g, captured, upto, true, error))
                 return ConversationRestore::transfer_failed;
-        if (draft && !conversation_kv_restore_prefix(image.kv.back(), *draft, g, captured, upto, false, error))
+        if (draft && !conversation_kv_restore_prefix(image.kv.back(), *draft, dg, captured, upto, false, error))
             return ConversationRestore::transfer_failed;
         if (const cudaError_t fe = hip_batch.flush(); fe != cudaSuccess) {
             fail(error, cudaGetErrorString(fe));

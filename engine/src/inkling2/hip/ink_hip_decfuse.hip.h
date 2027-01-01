@@ -302,6 +302,7 @@ __global__ void __launch_bounds__(128) k2_sconv_qrkv_kvstore_relpos_fused(
             const int slot = slot_ids[m];
             const int p = (swa_ring > 0) ? (pos[m] % swa_ring) : pos[m];
             const int phys = page_table[slot * max_pages_per_slot + (p >> 6)];
+            if (phys < 0) return;
             const size_t dst = (static_cast<size_t>(phys) * 64 + (p & 63)) * (n_kv * head_dim) + h * head_dim + tid;
             k_pool[dst] = static_cast<half_t>(v * s_fac);
         }
@@ -322,6 +323,7 @@ __global__ void __launch_bounds__(128) k2_sconv_qrkv_kvstore_relpos_fused(
             const int slot = slot_ids[m];
             const int p = (swa_ring > 0) ? (pos[m] % swa_ring) : pos[m];
             const int phys = page_table[slot * max_pages_per_slot + (p >> 6)];
+            if (phys < 0) return;
             const size_t dst = (static_cast<size_t>(phys) * 64 + (p & 63)) * (n_kv * head_dim) + h * head_dim + tid;
             v_pool[dst] = static_cast<half_t>(v * s_fac);
         }
@@ -344,7 +346,7 @@ __global__ void __launch_bounds__(256) k3_flash_splitkv_fused(
     const void* __restrict__ v_pool,
     const float* __restrict__ k_scales,
     const float* __restrict__ v_scales,
-    float* __restrict__ partials,           // [M, n_q_heads, KSPLITS, 130]
+    float* __restrict__ partials,           // [M, n_q_heads, KSPLITS, 132]
     int M, int n_q_heads, int n_kv_heads, int swa_window, int swa_ring, int max_rel,
     const float* __restrict__ gate_attn,    // [M, n_q_heads, 128] or nullptr (the reduce of k3_flash_splitkv_reduce)
     float* __restrict__ O_out,              // [M, n_q_heads, 128]
@@ -382,6 +384,7 @@ __global__ void __launch_bounds__(256) k3_flash_splitkv_fused(
     for (int kp = sp_beg + wave; kp < sp_end; kp += 8) {
         const int ring_p = (swa_window > 0) ? (kp % swa_ring) : kp;
         const int phys = pt_row[ring_p >> 6];
+        if (phys < 0) continue;
         const size_t tok_base = static_cast<size_t>(phys) * 64 + (ring_p & 63);
         const size_t base = tok_base * elems + kv_off;
 
@@ -438,7 +441,7 @@ __global__ void __launch_bounds__(256) k3_flash_splitkv_fused(
                 r2 = fmaf(wt, p.z, r2); r3 = fmaf(wt, p.w, r3);
             }
         }
-        float* dst = partials + ((static_cast<size_t>(m) * n_q_heads + qh) * KSPLITS + sp) * 130;
+        float* dst = partials + ((static_cast<size_t>(m) * n_q_heads + qh) * KSPLITS + sp) * 132;
         *reinterpret_cast<float4*>(dst + d0) = make_float4(r0, r1, r2, r3);
         if (lane == 0) { dst[128] = gmax; dst[129] = tot_s; }
 
@@ -456,19 +459,19 @@ __global__ void __launch_bounds__(256) k3_flash_splitkv_fused(
         if (last) {
             __threadfence();
             // ---- k3_flash_splitkv_reduce<KSPLITS>, body verbatim (lane == threadIdx.x & 31 == lane here: wave 0) ----
-            const float* base = partials + (static_cast<size_t>(m) * n_q_heads + qh) * KSPLITS * 130;
+            const float* base = partials + (static_cast<size_t>(m) * n_q_heads + qh) * KSPLITS * 132;
             float gmax_r = -1e30f;
 #pragma unroll
-            for (int s = 0; s < KSPLITS; ++s) gmax_r = fmaxf(gmax_r, base[s * 130 + 128]);
+            for (int s = 0; s < KSPLITS; ++s) gmax_r = fmaxf(gmax_r, base[s * 132 + 128]);
             float tot_r = 0.0f;
             float q0r = 0.0f, q1r = 0.0f, q2r = 0.0f, q3r = 0.0f;
 #pragma unroll
             for (int s = 0; s < KSPLITS; ++s) {
-                const float ls = base[s * 130 + 129];
+                const float ls = base[s * 132 + 129];
                 if (ls > 0.0f) {
-                    const float wt = __expf(base[s * 130 + 128] - gmax_r);
+                    const float wt = __expf(base[s * 132 + 128] - gmax_r);
                     tot_r += wt * ls;
-                    const float4 p = *reinterpret_cast<const float4*>(base + s * 130 + d0);
+                    const float4 p = *reinterpret_cast<const float4*>(base + s * 132 + d0);
                     q0r = fmaf(wt, p.x, q0r); q1r = fmaf(wt, p.y, q1r);
                     q2r = fmaf(wt, p.z, q2r); q3r = fmaf(wt, p.w, q3r);
                 }

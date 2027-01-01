@@ -6,7 +6,9 @@
 //   3. lookup drafts that are always accepted are taken, and the window grows with them;
 //   4. match-length buckets learn separately (short matches failing does not stop long ones);
 //   5. the policy never proposes a window beyond its cap.
+#ifdef STRATA_Q4_LITE
 #include "strata/core/q4_tier_reset.hpp"
+#endif
 #include "strata/spec/draft_policy.hpp"
 
 #include <cmath>
@@ -1097,6 +1099,7 @@ int main() {
         std::error_code ec;
         fs::remove_all(dir, ec);
     }
+#ifdef STRATA_Q4_LITE
     {   // STRATA_Q4_TIER_RESET: a value decides; unset, the reset follows STRATA_SPEC_FIXED
         using strata::core::tier_reset_wanted;
         check(!tier_reset_wanted(nullptr, nullptr) && !tier_reset_wanted("", ""), "tier reset: off when nothing is set");
@@ -1104,6 +1107,7 @@ int main() {
         check(!tier_reset_wanted(nullptr, "0"), "tier reset: off when fixed windows are turned off");
         check(tier_reset_wanted("1", nullptr) && !tier_reset_wanted("0", "1"), "tier reset: its own value wins");
     }
+#endif
     {   // STRATA_DRAFT_UFAC (set_ufac): a width never measured is priced by the fit a + b t + c u(t) over the measured widths
         const double u[8] = {8.0, 12.0, 15.0, 17.0, 18.5, 19.5, 20.0, 20.2};
         auto truth = [&](int t) { return 5.0 + 2.0 * t + 3.0 * (t <= 8 ? u[t - 1] : 20.2); };
