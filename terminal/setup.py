@@ -9896,6 +9896,13 @@ def add_custom_fields(cfg: dict) -> None:
 
 # ---- install tiers (exact / balanced / max) and tune-ups: strata_control/install_tiers.py, data/install-tiers.json
 TIER_ARGS: dict = {}          # set by main(): the --install-tier / --tune / --yes of this run
+#: setup's own options a level could also set -> the engine option or config key each one writes
+TIER_CLI = {"kv": "--kv", "context": "--max-context", "drafter": "drafting"}
+
+
+def tier_cli_args(a) -> set[str]:
+    """What the person chose on this command line: a level keeps it (user_args holds --vram-reserve-mib only)."""
+    return {flag for name, flag in TIER_CLI.items() if getattr(a, name, None) is not None}
 
 
 def tier_machine_info(cfg: dict | None = None) -> dict:
@@ -9935,9 +9942,10 @@ def tier_name_for(cfg: dict, args: dict | None = None) -> tuple[str, bool]:
     return (old if old in install_tiers.TIERS else install_tiers.DEFAULT_TIER), False
 
 
-def apply_install_tier(cfg: dict) -> None:
+def apply_install_tier(cfg: dict, written_env: dict | None = None) -> None:
     """Called by write_setup_config once the run config is complete: resolves the tier for this model / GPU, asks (interactive terminal, tier
-    not given, data covers this GPU only), writes the engine options and the "install_tier" block.  Any other GPU / model: no change at all."""
+    not given, data covers this GPU only), writes the engine options and the "install_tier" block.  Any other GPU / model: no change at all.
+    `written_env`: the "env" setup itself wrote in this run, before the person's own entries came in."""
     try:
         data = install_tiers.load()
     except (OSError, ValueError) as e:
@@ -9948,26 +9956,28 @@ def apply_install_tier(cfg: dict) -> None:
             (TIER_ARGS.get("yes") or TIER_ARGS.get("no_interactive") or not sys.stdin.isatty()):
         return                                         # the common case: nothing asked, nothing remembered, no terminal: not even a GPU probe
     machine = tier_machine_info(cfg)
-    hit = install_tiers.match_engine(data, cfg.get("model_name"))
-    covered = hit is not None and install_tiers.applicable(hit[1], machine["arch"], machine["backend"], machine["multi"])[0]
-    explicit_env = set(os.environ) | {str(k) for k in (cfg.get("env") or {})}
+    hit = install_tiers.match_engine(data, cfg)
+    covered = hit is not None and install_tiers.applicable(hit[1], machine["arch"], machine["backend"], machine["multi"], machine["vram_gb"])[0]
+    setup_env = {str(k): str(v) for k, v in (written_env or {}).items() if (cfg.get("env") or {}).get(k) == v and k not in os.environ}
+    explicit_env = set(os.environ) | {str(k) for k in (cfg.get("env") or {})} - set(setup_env)
+    explicit_args = user_args_of(cfg) | set(TIER_ARGS.get("cli_args") or ())
     roots = [ROOT.parent, ROOT, *([Path(cfg["exe"]).parent] if cfg.get("exe") else [])]
-    feats = install_tiers.build_features(os.environ, _build_json(cfg))
+    feats = install_tiers.installed_features(data, cfg, os.environ)
     tune = TIER_ARGS.get("tune") or "none"
     interactive = (covered and not asked and not TIER_ARGS.get("yes") and not TIER_ARGS.get("no_interactive")
                    and sys.stdin.isatty() and TIER_ARGS.get("output", "human") == "human")
     if interactive:
         try:
-            plan = install_tiers.wizard(data, machine, input, say, model_name=cfg.get("model_name"), tune=TIER_ARGS.get("tune"),
-                                        features=feats, explicit_env=explicit_env, explicit_args=user_args_of(cfg), roots=roots)
+            plan = install_tiers.wizard(data, machine, input, say, model_name=cfg, tune=TIER_ARGS.get("tune"),
+                                        features=feats, explicit_env=explicit_env, explicit_args=explicit_args, roots=roots, setup_env=setup_env)
         except (KeyboardInterrupt, EOFError):
             say()
             raise SystemExit("cancelled: the run config was not written")
         if plan is None:
             raise SystemExit("cancelled: the run config was not written")
         tier, tune = plan["tier"], plan["tune"]
-    res = install_tiers.resolve(data, tier, cfg.get("model_name"), machine["arch"], machine["backend"], multi=machine["multi"], features=feats,
-                                explicit_env=explicit_env, explicit_args=user_args_of(cfg), roots=roots)
+    res = install_tiers.resolve(data, tier, cfg, machine["arch"], machine["backend"], multi=machine["multi"], features=feats,
+                                explicit_env=explicit_env, explicit_args=explicit_args, roots=roots, vram_gb=machine["vram_gb"], setup_env=setup_env)
     install_tiers.apply_to_cfg(cfg, res)
     if res.applies and (asked or interactive or cfg.get("install_tier")):
         ok(res.startup_line())
@@ -10024,7 +10034,7 @@ def run_tune(mode: str, machine: dict, cfg: dict, data: dict, res) -> None:
     if mode == "large":
         state = home() / "tuning" / "large-tune-state.json"
         try:
-            rep = install_tiers.large_tune(data, machine, cfg.get("model_name"), state_path=state, measure=None,
+            rep = install_tiers.large_tune(data, machine, cfg, state_path=state, measure=None,
                                            gpu_busy=gpu_in_use, small=lambda: lines, say=say)
             say("\n".join(rep["report"]))
         except install_tiers.NotShipped as e:
@@ -10051,22 +10061,25 @@ def tier_plan_only(a) -> int:
     """--plan-json / --dry-run without an install: the machine, the tier choice (the wizard when interactive) and the plan; nothing is changed."""
     data = install_tiers.load()
     machine = tier_machine_info()
-    names = {k: e.get("plan_model_name") for k, e in data["engines"].items() if e.get("plan_model_name")}
+    family = getattr(a, "family", None)                 # an entry that names its setup family is a choice of that family only
+    names = {k: e.get("plan_model_name") for k, e in data["engines"].items() if e.get("plan_model_name") and
+             (not family or not e.get("setup_family") or e["setup_family"] == family)}
+    names = names or {k: e["plan_model_name"] for k, e in data["engines"].items() if e.get("plan_model_name")}
     model_name = None
     if a.model:
         model_name = next((n for n in names.values() if n.endswith(str(a.model).lower())), None) or str(a.model).lower()
-    elif getattr(a, "family", None):
-        model_name = next((n for n in names.values() if n.startswith(str(a.family).lower())), None)
+    elif family:
+        model_name = next((n for k, n in names.items() if data["engines"][k].get("setup_family") == family or n.startswith(str(family).lower())), None)
     feats = install_tiers.build_features(os.environ)
     tier = a.install_tier or os.environ.get(install_tiers.TIER_VAR, "").strip().lower() or None
     if a.plan_json:
         plan = install_tiers.make_plan(data, machine, model_name or next(iter(names.values())), tier or "exact", a.tune or "none", features=feats,
-                                       roots=[ROOT.parent, ROOT])
+                                       explicit_args=tier_cli_args(a), roots=[ROOT.parent, ROOT])
         print(json.dumps(plan, indent=1))
         return 0
     interactive = sys.stdin.isatty() and not a.yes and not a.no_interactive
     plan = install_tiers.wizard(data, machine, input, say, model_name=model_name, models=None if model_name else list(names.values()),
-                                tier=tier, tune=a.tune, yes=not interactive, features=feats, roots=[ROOT.parent, ROOT])
+                                tier=tier, tune=a.tune, yes=not interactive, features=feats, explicit_args=tier_cli_args(a), roots=[ROOT.parent, ROOT])
     say("(--dry-run: nothing was changed)")
     return 0 if plan is not None else 1
 
@@ -10088,6 +10101,7 @@ def write_setup_config(cfg_path: Path, cfg: dict, source: Path | None = None, ex
             pass
         if not isinstance(old, dict):
             old = None
+    written_env = dict(cfg.get("env") or {})           # setup's own entries, before the person's come in (for apply_install_tier)
     add_custom_fields(cfg)                             # a custom build: its marks and its own model name (never on an official config)
     kept = carry_over(old, cfg, explicit) if old is not None else []
     if preserve_qwen4_effort and isinstance(old, dict):
@@ -10098,7 +10112,7 @@ def write_setup_config(cfg_path: Path, cfg: dict, source: Path | None = None, ex
         carry_user_args({}, cfg, explicit)              # a first install: only what this run's command line sets (nothing to report as kept)
     if after_carry is not None:                        # a check of the finished argument list (the person's own options are in it now)
         after_carry(cfg)
-    apply_install_tier(cfg)                            # --install-tier exact|balanced|max (strata_control/install_tiers.py); no change on an unlisted GPU / model
+    apply_install_tier(cfg, written_env)               # --install-tier exact|balanced|max (strata_control/install_tiers.py); no change on an unlisted GPU / model
     state_epoch.stamp(cfg)                             # which generation of defaults these options were planned with (strata_control/state_epoch.py)
     user_args.stamp(cfg)                               # args_written: what setup wrote, for the next hand-edit check
     if "images" in cfg and cfg["images"] is None:      # --images no (or not downloaded): no image section
@@ -20054,7 +20068,7 @@ def main() -> int:
     ap.add_argument("--no-interactive", action="store_true", help="never ask the install-tier questions (the flags and --yes do the same)")
     ap.add_argument("--skip-build", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
-    TIER_ARGS.update(tier=a.install_tier, tune=a.tune, yes=a.yes, no_interactive=a.no_interactive, output=a.output)
+    TIER_ARGS.update(tier=a.install_tier, tune=a.tune, yes=a.yes, no_interactive=a.no_interactive, output=a.output, cli_args=tier_cli_args(a))
     if a.plan_json or a.dry_run:
         return tier_plan_only(a)
     if a.delta_dry_run:

@@ -168,7 +168,7 @@ def test_make_plan_is_json_and_repeatable():
 
 def test_setup_py_has_the_options_and_hook():
     src = (Path(__file__).resolve().parents[2] / "setup.py").read_text(encoding="utf-8")
-    for needle in ('"--install-tier"', '"--tune"', '"--dry-run"', '"--plan-json"', "apply_install_tier(cfg)"):
+    for needle in ('"--install-tier"', '"--tune"', '"--dry-run"', '"--plan-json"', "apply_install_tier(cfg, written_env)"):
         assert needle in src
 
 
@@ -224,3 +224,153 @@ def test_the_start_override_finds_the_shipped_table(monkeypatch):
     cfg = {"model_name": NAMES["qwen4"], "args": [], "env": {}, "install_tier": {"tier": "balanced", "arch": "gfx1100", "env": {}}}
     env = T.runtime_env(cfg, {}, {T.TIER_VAR: "exact"})
     assert env.get("STRATA_HIPBLASLT_TUNING", "").replace("\\", "/").endswith("tools/hip/gfx1100-hipblaslt-100500-q4.txt")
+
+
+# ---- several engines in one file.  The entries below are made up for the tests: no measured value
+def tier(env=None, args=(), lossy=(), **kw):
+    return {"status": "provisional", "env": dict(env or {}), "args": list(args), "lossy": bool(lossy), "lossy_members": list(lossy), **kw}
+
+
+FA = {"STRATA_Q36_FA": "1"}
+TABLE = {"env": "STRATA_HIPBLASLT_TUNING", "path": "tools/hip/gfx1100-hipblaslt-100500-rocm102.txt", "needs_hipblaslt": 100500}
+
+
+def several():
+    d = copy.deepcopy(D)
+    d["requires"] = [{"member": "STRATA_DENSE_MMQ", "needs_build": "STRATA_MMQ"}]
+    card = {"backends": ["hip"], "arches": ["gfx1100"], "vram_gb": [19, 21]}
+    d["engines"]["q36"] = {**card, "model_match": {"names": ["qwen3.6-35b-a3b-ud-q4_k_xl"], "arch": ["qwen35moe"]}, "tiers": {
+        "exact": tier(), "balanced": tier(FA, ["--kv", "fp16"], ["STRATA_Q36_FA", "--kv"]),
+        "max": tier({**FA, "STRATA_DENSE_MMQ": "1"}, ["--kv", "fp8"], ["STRATA_Q36_FA", "STRATA_DENSE_MMQ", "--kv"], build=["STRATA_MMQ"],
+                    gains_pct={"decode": 1.0})}, "reference": {"tok_s": {"decode": None}}}
+    d["engines"]["agnes"] = {**card, "model_match": {"names": ["agnes-3.1-flash-iq4_xs"], "files": ["agnes-3.1-flash"]},
+                             "tiers": {t: tier({"STRATA_SH_STREAM": "1"}) for t in T.TIERS}}
+    d["engines"]["fn"] = {**card, "model_match": {"names": ["qwen3.8-flash-next-iq2_xs"]},
+                          "tiers": {t: tier({"STRATA_SH_STREAM": "1"}, files=[TABLE]) for t in T.TIERS}}
+    return d
+
+
+Q36 = {"model_name": "qwen3.6-35b-a3b-ud-q4_k_xl", "arch": "qwen35moe", "backend": "hip",
+       "args": ["--native", "m.gguf", "--max-context", "65536", "--prefill", "auto", "--mtp", "2", "--kv", "fp32"]}
+
+
+def test_several_engines_are_valid_and_each_model_finds_its_own():
+    d = several()
+    assert T.validate(d) == []
+
+    def key(model):
+        hit = T.match_engine(d, model)
+        return hit and hit[0]
+    assert key(NAMES["qwen4"]) == "qwen4" and key(Q36) == "q36" and key(Q36["model_name"]) == "q36"
+    assert key({**Q36, "arch": "qwen4exp_q4_lite"}) is None                                     # the name alone is not enough
+    assert key("qwen3.6-35b-a3b-ud-q6_k_xl") is None and key("qwen3.8-flash-next-unsloth-iq2_xs") is None and key(None) is None
+    own = {"model_name": "qwen4-35b-a3b-custom-mine", "args": ["--native", "/x/trunk48.gguf", "--ple-gguf", "C:\\m\\Agnes-3.1-Flash-IQ4_XS-00002-of-00002.gguf"]}
+    assert key(own) == "agnes"                                                                  # a retrain under the name of its base family
+    assert key({**own, "args": []}) == "qwen4" and T.match_engine(D, own)[0] == "qwen4"          # no file to tell, or today's data: as before
+
+
+def test_level_options_replace_setups_values_and_leave_the_rest():
+    d, cfg = several(), copy.deepcopy(Q36)
+    r = T.resolve(d, "balanced", cfg, **HIP)
+    T.apply_to_cfg(cfg, r)
+    assert cfg["args"] == ["--native", "m.gguf", "--max-context", "65536", "--prefill", "auto", "--mtp", "2", "--kv", "fp16"]
+    assert "--kv" in cfg["install_tier"]["lossy"] and "--kv" in r.lossy and r.lossy_notice()
+    r = T.resolve(d, "balanced", cfg, explicit_args={"--kv"}, **HIP)                            # the person's own --kv
+    assert r.args == [] and "--kv" not in r.lossy and any("--kv" in k for k in r.kept)
+
+
+def test_a_member_of_a_special_build_is_not_promised(tmp_path):
+    d, exe = several(), tmp_path / "strata"
+    cfg = {**copy.deepcopy(Q36), "exe": str(exe)}
+    exe.write_bytes(b"an engine without the option")
+    assert T.installed_features(d, cfg, {}) == set()
+    r = T.resolve(d, "max", cfg, features=T.installed_features(d, cfg, {}), **HIP)
+    assert "STRATA_DENSE_MMQ" not in r.env and "STRATA_DENSE_MMQ" not in r.lossy and r.env == FA
+    assert any("STRATA_MMQ" in s for s in r.skipped) and r.gains_pct == {} and "STRATA_MMQ" in r.gains_note
+    exe.write_bytes(b"..." + T.BUILD_MARKERS["STRATA_MMQ"] + b"...")
+    r = T.resolve(d, "max", cfg, features=T.installed_features(d, cfg, {}), **HIP)
+    assert r.env["STRATA_DENSE_MMQ"] == "1" and r.build == ["STRATA_MMQ"] and r.gains_pct == {"decode": 1.0}
+    assert T.installed_features(D, cfg, {}) == set()                                            # no member needs a build: the program is not read
+    exe.write_bytes(b"")
+    (tmp_path / "BUILD.json").write_text('{"cmake_options": {"STRATA_MMQ": "ON"}}')
+    assert T.installed_features(d, cfg, {}) == {"STRATA_MMQ"}
+    assert T.installed_features(d, {"exe": "component:strata-engine"}, {}) == set()
+
+
+def test_the_build_marker_is_in_the_engine_source():
+    src = Path(__file__).resolve().parents[3] / "engine" / "src" / "prefill" / "gemm.cu"
+    if not src.is_file():
+        pytest.skip("no engine source here")
+    assert T.BUILD_MARKERS["STRATA_MMQ"] in src.read_bytes()
+
+
+def test_another_card_of_the_same_arch_gets_nothing():
+    d = several()
+    assert T.resolve(d, "max", Q36, vram_gb=20.0, **HIP).applies
+    for gb in (16.0, 24.0, 0.0):                                                                # GRE, XTX, unknown
+        r = T.resolve(d, "max", Q36, vram_gb=gb, **HIP)
+        assert not r.applies and not r.env and "GB" in r.why_not
+    assert T.offered_tiers(d, {**MACH, "vram_gb": 24.0}, Q36) == ["exact"] and T.offered_tiers(d, MACH, Q36) == list(T.TIERS)
+    assert not T.resolve(d, "max", Q36, "gfx1201", "hip").applies and not T.resolve(d, "max", Q36, "gfx1100", "vulkan").applies
+    assert T.resolve(D, "max", NAMES["qwen4"], vram_gb=24.0, **HIP).applies                      # Qwen4 names no size: as before
+
+
+def test_the_levels_table_replaces_setups_but_not_the_persons(tmp_path):
+    d = several()
+    t = tmp_path / TABLE["path"]
+    t.parent.mkdir(parents=True)
+    t.write_text("x")
+    base = {"model_name": "qwen3.8-flash-next-iq2_xs", "backend": "hip", "args": []}
+    mine = {"STRATA_HIPBLASLT_TUNING": "/s/tools/hip/gfx1100-hipblaslt-100500.txt"}
+    cfg = {**base, "env": dict(mine)}
+    T.apply_to_cfg(cfg, T.resolve(d, "exact", cfg, roots=[tmp_path], setup_env=mine, **HIP))
+    assert cfg["env"] == mine and cfg["install_tier"]["setup_env"] == mine
+    assert T.runtime_env(cfg, dict(mine), {})["STRATA_HIPBLASLT_TUNING"] == str(t)
+    cfg["env"] = {"STRATA_HIPBLASLT_TUNING": "/my/own.txt"}                                     # edited by the person after setup
+    assert T.runtime_env(cfg, dict(cfg["env"]), {})["STRATA_HIPBLASLT_TUNING"] == "/my/own.txt"
+    other = {"STRATA_HIPBLASLT_TUNING": "/s/tools/hip/gfx1100-hipblaslt-100401.txt"}             # another hipBLASLt: setup's table stays
+    r = T.resolve(d, "exact", base, roots=[tmp_path], setup_env=other, **HIP)
+    assert "STRATA_HIPBLASLT_TUNING" not in r.env and any("100401" in s for s in r.skipped)
+
+
+def test_a_start_override_says_which_lossy_option_stays():
+    d, cfg, said = several(), copy.deepcopy(Q36), []
+    T.apply_to_cfg(cfg, T.resolve(d, "balanced", cfg, **HIP))
+    assert T.runtime_env(cfg, {}, {T.TIER_VAR: "exact"}, data=d, say=said.append) == {}
+    assert "--kv" in said[0] and "LOSSY" in said[0]
+
+
+def test_validate_refuses_what_a_level_must_not_hold():
+    def problems(change):
+        d = several()
+        change(d, d["engines"]["q36"]["tiers"]["max"])
+        return " ".join(T.validate(d))
+    assert "never to a level" in problems(lambda d, t: t["args"].extend(["--draft", "off"]))
+    assert "never to a level" in problems(lambda d, t: t["args"].extend(["--mtp", "2"]))
+    assert "never to a level" in problems(lambda d, t: t["env"].update(HIP_VISIBLE_DEVICES="0"))
+    assert "is a path" in problems(lambda d, t: t["env"].update(STRATA_HIPBLASLT_TUNING="/x/t.txt"))
+    assert "TODO" in problems(lambda d, t: t.update(status="TODO"))
+    assert "requires" in problems(lambda d, t: d.update(requires=[]))
+    assert "lossy is false" in problems(lambda d, t: t.update(lossy=False, env={}))
+
+
+def test_setup_keeps_the_kv_named_on_the_command_line_and_replaces_its_own_env(monkeypatch):
+    import types
+    import setup
+    d = several()
+    d["engines"]["q36"]["tiers"]["max"]["env"]["STRATA_SPEC_COST"] = "0"
+    monkeypatch.setattr(T, "load", lambda path=None: d)
+    monkeypatch.setattr(setup, "tier_machine_info", lambda cfg=None: MACH)
+    for n in (T.TIER_VAR, T.BUILD_OPTS_VAR, "STRATA_SPEC_COST"):
+        monkeypatch.delenv(n, raising=False)
+    for n in ("say", "ok", "warn"):
+        monkeypatch.setattr(setup, n, lambda *a, **k: None)
+    assert setup.tier_cli_args(types.SimpleNamespace(kv="fp16", context=None)) == {"--kv"}
+    monkeypatch.setattr(setup, "TIER_ARGS", {"tier": "max", "yes": True})
+    cfg = {**copy.deepcopy(Q36), "env": {"STRATA_SPEC_COST": "1"}}
+    setup.apply_install_tier(cfg, {"STRATA_SPEC_COST": "1"})
+    assert cfg["args"][-2:] == ["--kv", "fp8"] and cfg["install_tier"]["env"]["STRATA_SPEC_COST"] == "0"
+    cfg = {**copy.deepcopy(Q36), "env": {"STRATA_SPEC_COST": "1"}}
+    setup.TIER_ARGS["cli_args"] = {"--kv"}
+    setup.apply_install_tier(cfg, {})                                                           # the person's --kv and the person's env entry
+    assert cfg["args"][-2:] == ["--kv", "fp32"] and "STRATA_SPEC_COST" not in cfg["install_tier"]["env"]

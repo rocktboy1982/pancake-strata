@@ -151,6 +151,16 @@ The [details](DETAILS.md#how-it-works) explain every part and its numbers, and t
   - `STRATA_DENSE_MMQ` (only with `-DSTRATA_MMQ=ON`): the MMQ kernels of [llama.cpp / ggml](https://github.com/ggml-org/llama.cpp), commit
     3cf03257f2, Copyright (c) 2023-2026 The ggml authors, unchanged in `engine/third_party/strata-ggml/ggml/src/ggml-cuda`; licence text:
     `engine/third_party/strata-ggml/LICENSE`. The code that calls them (`moe_mmq.cu`, `ggml_cuda_host.cu`) is from Strata v0.2.15.
+- Sources named in pancake's feature list ([bench/pancake/README.md](../bench/pancake/README.md)):
+  - `STRATA_GDN_AB_HIP`: [AlligatorDan](https://github.com/AlligatorDan/Strata-7900XTX), commit b0c441354 (MIT).
+  - `--grammar on`: written for Strata; the request format and the server side follow [basalt](https://github.com/jesdga95/basalt),
+    commits d64768699, 02e1006fe and 011e13d72 (`notices/BASALT-MIT.txt`).
+  - `STRATA_PROMPT_TAIL`: the idea is from [Strata-HotRod](https://github.com/sangharshadhyeta/Strata-HotRod), commit fd41f7174 (MIT),
+    written fresh. `STRATA_ADAPT_SWAPS_AUTO`: the idea is from Pie (UC Berkeley).
+  - `STRATA_Q36_EXPERTS_USED`: serboox/strata, commits f8fb28ca1f08 and 0f040ef5e8c8. `STRATA_Q36_SPEC_SAMPLE`: the storm-ace fork,
+    commit f74984a171.
+  - `STRATA_Q36_REQUANT_DOWN`: the idea is from ILG2021, commit 3f2818332f. `STRATA_INK_Q8_TRUNK`: upstream's Strix Halo kernels;
+    the idea is from pengin0503, commit 87e51ded2. `STRATA_TOOL_STEP_SPLIT`: the idea and first form are from DevDock-AI/Speedy.
 - Fixes carried over from pancake's older branches, each from a fork of Strata:
   - The token of a logits row that is all NaN, and the lower bound of `--hybrid-rows`, in `strata-q36`:
     [DamirLukina88/Strata](https://github.com/DamirLukina88/Strata), commit d5ba8b3333.

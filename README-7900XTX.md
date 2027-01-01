@@ -1,3 +1,6 @@
+> **History.** This file describes AlligatorDan/Strata-7900XTX, an older fork that parts of pancake come from. It does not describe this
+> repository. Current: [README.md](README.md) and [PANCAKE-MAIN.md](PANCAKE-MAIN.md).
+
 # Strata-7900XTX (`q4-turbo-gfx1100`)
 
 RX 7900 XTX (`gfx1100` / RDNA3 Wave32) optimized fork of [Niko1221/Strata](https://github.com/Niko1221/Strata), focused on **Qwen4-35B-A3B (`q4_lite`)** with 256K elastic INT8 KV context, MTP (`1207`) + coupled Gumbel / DFlash-2 speculative decoding, SSD conversation streaming, and custom ROCm/HIP Wave32 kernels.

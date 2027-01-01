@@ -1,4 +1,4 @@
-> **pancake fork:** Strata v0.2.48 tuned for the Radeon RX 7900 XT. Speeds, settings and what differs from upstream: [PANCAKE-MAIN.md](PANCAKE-MAIN.md).
+> **pancake fork:** Strata v0.2.49 tuned for the Radeon RX 7900 XT. Speeds, settings and what differs from upstream: [PANCAKE-MAIN.md](PANCAKE-MAIN.md).
 
 <p align="center">
   <picture>

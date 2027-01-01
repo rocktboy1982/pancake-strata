@@ -864,14 +864,14 @@
    "unprotected": "a parity test covers it (ctest -L gpu)"
   },
   {
-   "id": "prompt-kernels-no-contraction",
-   "what": "no a*b+c contraction in the prompt kernels under HIP, so the fused and the separate form give the same bits",
+   "id": "prompt-row-norm-rounding",
+   "what": "every row's sum of squares in the prompt kernels is rounded the same way under HIP, so the fused and the separate form give the same bits",
    "status": "carried",
    "kind": "fix",
    "origin": "fork",
    "source": "pancake",
    "where": {
-    "engine/src/prefill/kernels.cu": "#pragma clang fp contract(off)"
+    "engine/src/prefill/kernels.cu": "__forceinline__ float sq_add("
    },
    "gain_note": "exactness",
    "unprotected": "hip_prefill_gr_write_norm_parity covers it (ctest -L gpu)"
