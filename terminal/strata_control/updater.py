@@ -122,7 +122,8 @@ def crash_signal_words(returncode: int | None) -> str | None:
         sig = -rc
         if sig in _POSIX_CRASH_SIGNALS:
             return f"killed by signal {sig} ({_POSIX_CRASH_SIGNALS[sig]})"
-        return None
+        if sig < 0x1000:                   # another signal: no crash.  A larger number is a Windows status read as signed (from a log)
+            return None
     if os.name != "nt" and rc > 128 and (rc - 128) in _POSIX_CRASH_SIGNALS:
         sig = rc - 128
         return f"killed by signal {sig} ({_POSIX_CRASH_SIGNALS[sig]}, exit {rc})"

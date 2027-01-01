@@ -536,7 +536,7 @@ def _inspect_pid(pid: int, *, detail: bool = False) -> dict | None:
                 try:
                     cwd = proc.cwd()
                     if cwd:
-                        info["cwd"] = os.path.basename(cwd.rstrip("\\/")) or cwd
+                        info["cwd"] = re.split(r"[\\/]", cwd.rstrip("\\/"))[-1] or cwd      # a Windows path is cut at its backslashes on every OS
                 except Exception:
                     pass
                 if "cwd" not in info and transient_cmdline:
