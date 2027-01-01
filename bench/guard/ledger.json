@@ -1,6 +1,6 @@
 {
  "about": "Every speed feature that this fork carries or rests on: its switch, its measured gain and the case of bench/guard/cases.json that notices its loss. Checked by tools/perf_guard.py check; how to keep it: bench/guard/README.md. T-numbers are rows of TEST_LEDGER.md.",
- "upstream_base": "0ad1f3d24",
+ "upstream_base": "3a78c82f1d",
  "backends": [
   "cuda-hip",
   "hip",
@@ -745,9 +745,9 @@
     "STRATA_INK_GFX11_CHUNK": null
    },
    "where": {
-    "engine/src/inkling2/hip/ink_hip_backend.hip.cpp": "[ink-halo] STRATA_INK_GFX11_FAST=1 on"
+    "engine/src/inkling2/hip/ink_hip_backend.hip.cpp": "fused SWA prefill attention active (fp16 WMMA flash kernel"
    },
-   "log_proof": "STRATA_INK_GFX11_FAST=1 on",
+   "log_proof": "fused SWA prefill attention active",
    "gain": [
     {
      "text": "4K / 32K / 64K prompt +68.7 / +81.9 / +87.4 % (n=3)",
@@ -777,9 +777,9 @@
     "STRATA_INK_GQA_SHARED": "1"
    },
    "where": {
-    "engine/src/inkling2/hip/ink_hip_backend.hip.cpp": "[ink-hip] STRATA_INK_GQA_SHARED=1:"
+    "engine/src/inkling2/hip/ink_hip_backend.hip.cpp": "shared-K/V global attention active"
    },
-   "log_proof": "STRATA_INK_GQA_SHARED=1:",
+   "log_proof": "shared-K/V global attention active",
    "gain": [
     {
      "text": "decode after a 32K prompt +20.2 % (one start)",
