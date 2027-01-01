@@ -9,7 +9,7 @@ v0.2.49 itself has nine of our pull requests, among them the hit plan on the car
 For Inkling it turns our fast set and the shared K/V on by default on gfx1100 to gfx1103; `STRATA_INK_GFX11_FAST=0 STRATA_INK_GQA_SHARED=0` gives
 the older, exact path back.
 
-Install and use it as [README.md](README.md) describes; build the engine from this tree.
+A short overview with the speeds per model is in [README.md](README.md). Build the engine from this tree.
 
 ## Speed
 
@@ -56,16 +56,16 @@ earlier Qwen4 sets, and the final run on a build of main has not been done. "Ser
 | model | exact | balanced | performance |
 |---|---|---|---|
 | Qwen4-35B-A3B IQ4_XS | shipped exact set + device hits, `STRATA_Q8_INPLACE`, `STRATA_GR_DOWN_RPW`, suffix v2, MTP lookup skip, lookup windows 16: edit decode 270 -> 357 tok/s, other prompts +4 to +10 % (T-2537). Quality not distinguishable from the defaults (T-2548), texts differ (T-2541) | served set with `STRATA_GDN_CHUNKED=0`: quality PASS (T-2547); long prompts 6 to 9 % slower than with `=2` (T-2540) | served set (quality PASS, T-2547) + `STRATA_COPY_LANE`, `STRATA_SUFFIX_V3` (edit of a long file 226 -> 266 tok/s, T-2542) + the cache switches above |
-| Agnes 3.1 Flash IQ4_XS | Qwen4's exact set: edit +37 % against Qwen4's shipped exact tier (T-2546) | Qwen4's served set: long prompts +68 to +78 %, edit +37 %, code +18 % (T-2546); its quality run is pending | no separate run yet |
-| Inkling-2-Mini SQ-10, prompt / decode against the defaults at 4K, 32K (T-2543) | `STRATA_INK_DEC_FUSE=31`: +2 / +9, 0 / +4 % | + `STRATA_INK_GQA_SHARED`, `STRATA_HIP_MOE_I8`: +9 / +12, +4 / +25 %; quality run pending | + the `STRATA_INK_FAST_*` parts, `STRATA_INK_DEC_SPLITS=16`: +78 / +11, +78 / +24 % (with `STRATA_INK_Q8_TRUNK` +78 / +17, +88 / +17 %); quality run pending |
+| Agnes 3.1 Flash IQ4_XS | Qwen4's exact set: edit +37 % against Qwen4's shipped exact tier (T-2546) | Qwen4's served set: long prompts +68 to +78 %, edit +37 %, code +18 % (T-2546), quality PASS twice (T-2552) | no separate run yet |
+| Inkling-2-Mini SQ-10, prompt / decode against the v0.2.48 defaults at 4K, 32K (T-2543) | `STRATA_INK_DEC_FUSE=31` (on v0.2.49 also `STRATA_INK_GFX11_FAST=0 STRATA_INK_GQA_SHARED=0`): +2 / +9, 0 / +4 % | + `STRATA_INK_GQA_SHARED`, `STRATA_HIP_MOE_I8`: +9 / +12, +4 / +25 %, quality PASS (T-2549) | + the `STRATA_INK_FAST_*` parts, `STRATA_INK_DEC_SPLITS=16`: +78 / +11, +78 / +24 % (with `STRATA_INK_Q8_TRUNK` +78 / +17, +88 / +17 %), quality PASS (T-2549) |
 | Qwen3.6-35B-A3B, 32K prompt (T-2545) | engine defaults: 1,086 / 46.4 tok/s prompt / decode | flash attention stack + `STRATA_Q36_FUSED_W11`: prompt +42 %, decode -3 %; quality run pending | + `STRATA_DENSE_MMQ` (build with `-DSTRATA_MMQ=ON`): prompt +111 %, decode -1 %; the MMQ passed its quality run (T-2527), the set not yet |
 | Ornith, 32K prompt (T-2544) | engine defaults: 1,041 tok/s prompt | fused prompt attention: +24 %; quality run pending | + `STRATA_DENSE_MMQ`: +85 %, decode equal within 2 %; quality run pending |
 
-- For Qwen3.6 and Ornith, `--kv fp16` / `fp8` are being added to the levels: measured on older bases, lossy (the answers differ), final levels pending.
-  Decode after a 32K prompt: Qwen3.6 UD-Q6_K_XL +29 % / +48 % (T-2173), Ornith +31 % / +60 % (T-2213). Exact keeps fp32.
+- Qwen3.6 and Ornith gain decode speed from a smaller K/V (`--kv fp16` / `fp8`), after a 32K prompt: Qwen3.6 UD-Q4_K_XL +17 % / +41 % (T-2553), Ornith
+  +21 % / +51 % (T-2555). Lossy, quality runs pending. Exact keeps fp32.
 - The Qwen3.6, Ornith and Inkling figures were taken without drafting; a served run with drafting on is still to be done.
-- Ornith with `STRATA_Q36_FUSED_W11` and `STRATA_Q36_REQUANT_DOWN` is queued. `STRATA_Q36_REQUANT_DOWN` alone gave no gain (T-2544).
-- Flash-Next has no level run on this base yet.
+- Ornith with `STRATA_DENSE_MMQ`, `STRATA_Q36_FUSED_W11`, `STRATA_Q36_REQUANT_DOWN` and `--kv fp8`: prompt +111 %, decode +46 % (T-2555), quality run pending.
+- Qwen3.8-Flash-Next IQ2_XS: the exact set writes an edit 55 % faster and reads long prompts 4 to 9 % faster (T-2557); two lossy sets await their quality run.
 
 ## In work
 
@@ -73,7 +73,7 @@ earlier Qwen4 sets, and the final run on a build of main has not been done. "Ser
 |---|---|
 | Agnes 3.1 Flash | runs: build with `-DSTRATA_GEOMETRY=agnes31`. With its own MTP layer and the Qwen4 settings: decode code 167, after an 8K prompt 167, edit 290 tok/s, long prompts about 5,000 tok/s (T-2514, RX 7900 XT). Those settings PASS the quality check on this model twice (T-2516). Packed by hand, no catalog entry; upstream PR #12908 |
 | Qwen3.6-35B-A3B | dense MMQ on top of flash attention: prompt 2,286 tok/s at 32K and 1,649 at 64K (1,076 and 683 with the engine defaults), quality PASS (T-2527) |
-| Qwen4 drafter | DFlash2 drafters against MTP: queued, no figure yet. The earlier comparison (T-2469) ran DFlash2 with MTP's draft length, so it is not a fair figure |
+| Qwen4 drafter | MTP stays: three DFlash2 drafters were slower on edits and copies, the best one 12 % faster on new code (T-2551). DFlash2 with lookup windows of 16 is queued |
 | Mistral 5 Nano (NemoChonk) | upstream already runs it on AMD; baseline on the RX 7900 XT is next |
 
 ## The earlier fork
