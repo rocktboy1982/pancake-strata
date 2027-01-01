@@ -69701,7 +69701,7 @@
    "last_date": "2026-12-24",
    "status": "opt-in",
    "owner": "core",
-   "note": "STRATA_NH_Q4K=1: a Q4_K down takes the gfx11 F16 expert kernel (needs STRATA_PF_F16=2). Faster prompt read, but it failed the quality check (KL 0.158, top-1 83.3% against the same build with it off). Unset: off.",
+   "note": "STRATA_NH_Q4K=1: a Q4_K down takes the gfx11 F16 expert kernel (needs STRATA_PF_F16=2). Faster prompt read. The output differs from the default int8 path (next-token KL 0.22 mean, 0.012 median, top-1 85% over 52 positions); the FP16 kernel itself matches an FP64 reference (relative RMS 6e-4, int8 path 1.5e-2). No end-to-end independent reference yet. Unset: off.",
    "retire_after": "",
    "retired_in": ""
   },

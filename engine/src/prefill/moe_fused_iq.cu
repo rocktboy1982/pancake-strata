@@ -3892,13 +3892,13 @@ bool q6k_hip_requested() {
 }
 #endif
 #if defined(__HIPCC__)
-// STRATA_NH_Q4K=1 (default off) puts a Q4_K down on the gfx11 F16 expert kernel: faster prompt read, but it failed the answer-quality check
-// (KL 0.158, top-1 83.3% against the same build with it off).  The gating is from android-imdad/Carnelian, 3f5d75803, by Imdad Ismail.
+// STRATA_NH_Q4K=1 (default off) puts a Q4_K down on the gfx11 F16 expert kernel: faster prompt read, but the output differs from the default int8 path
+// (KL 0.16-0.22); the FP16 kernel matches FP64 (test: "IQ4_XS / Q4_K").  The gating is from android-imdad/Carnelian, 3f5d75803, by Imdad Ismail.
 inline bool nh_q4k_enabled() {
     static const bool on = [] {
         const char* v = std::getenv("STRATA_NH_Q4K");
         const bool e = v != nullptr && v[0] == '1';
-        if (e) std::fprintf(stderr, "strata: STRATA_NH_Q4K=1 (changes the output, failed the quality check): a Q4_K down takes the gfx11 F16 expert kernel\n");
+        if (e) std::fprintf(stderr, "strata: STRATA_NH_Q4K=1 (changes the output against the default int8 path): a Q4_K down takes the gfx11 F16 expert kernel\n");
         return e;
     }();
     return on;
