@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,9 +40,9 @@ test('an App Host answers like one, a model server or a stranger does not', asyn
   assert.equal(await appHostAnswers(slow.address().port, '127.0.0.1', { timeoutMs: 300 }), false);
 });
 
-function startHost(t, env) {
+function startHost(t, env, args = []) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'strata-8819-')));
-  const child = spawn(process.execPath, ['server/index.mjs'], { cwd, env: { ...process.env, STRATA_HOME: home, STRATA_MODELS_DIR: join(home, 'm'), STRATA_BIND: '127.0.0.1', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['server/index.mjs', ...args], { cwd, env: { ...process.env, STRATA_HOME: home, STRATA_MODELS_DIR: join(home, 'm'), STRATA_BIND: '127.0.0.1', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let err = ''; child.stderr.on('data', d => { err += d; }); child.stdout.on('data', () => {});
   const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
   t.after(() => stopAndRemove(child, home));
@@ -83,7 +83,10 @@ test('a host started with a pipe as stdin ends when the pipe is closed (the shel
 });
 
 test('a host with a window of its own: the page holds no secret, a program changes nothing, the shell may still speak; in browser mode the page has it', { timeout: 120_000 }, async t => {
-  const port = await freePort(), window = 'a'.repeat(64), shell = 'b'.repeat(64), base = `http://127.0.0.1:${port}`, host = startHost(t, { STRATA_PORT: String(port), STRATA_WINDOW_TOKEN: window, STRATA_SHUTDOWN_TOKEN: shell, STRATA_UI_MODE: 'window', STRATA_PACKAGED: '1' });
+  const port = await freePort(), window = 'a'.repeat(64), shell = 'b'.repeat(64), base = `http://127.0.0.1:${port}`, dist = realpathSync(mkdtempSync(join(tmpdir(), 'strata-8819-dist-')));   // a built page of its own: the tests run before the web build
+  writeFileSync(join(dist, 'index.html'), '<!doctype html><html><head><title>Strata</title></head><body></body></html>');
+  const host = startHost(t, { STRATA_PORT: String(port), STRATA_WINDOW_TOKEN: window, STRATA_SHUTDOWN_TOKEN: shell, STRATA_UI_MODE: 'window', STRATA_PACKAGED: '1' }, ['--dist', dist]);
+  t.after(() => rmSync(dist, { recursive: true, force: true }));
   let health = null; for (let i = 0; i < 300 && !health; i++) { try { const r = await fetch(`${base}/api/health`); health = r.ok ? await r.json() : null; } catch { await new Promise(r => setTimeout(r, 100)); } }
   assert.equal(health?.ownWindow, true, host.stderr().slice(-400)); assert.equal(await appHostAnswers(port), 'own-window');
   const post = (path, body, headers = {}) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-strata-client': 'ui', ...headers }, body: JSON.stringify(body) }), page = async () => { const r = await fetch(base + '/'); return r.ok ? r.text() : ''; };
@@ -91,7 +94,7 @@ test('a host with a window of its own: the page holds no secret, a program chang
   assert.equal((await post('/api/control/ui', { open: false })).status, 403, 'not without the secret of the shell'); assert.equal((await post('/api/control/ui', {}, { 'x-strata-shutdown': shell })).status, 200); assert.equal((await fetch(`${base}/api/health`).then(r => r.json())).ownWindow, true);
   // A second start of the app may not take this host: its window would have another secret.
   const second = startHost(t, { STRATA_PORT: String(port), STRATA_WINDOW_TOKEN: 'c'.repeat(64) }), r = await withTimeout(second.exited, 60000, 'the second start'); assert.equal(r.code, 1, second.stderr().slice(-300)); assert.match(second.stderr(), /still running from before/);
-  assert.equal((await post('/api/control/ui', { mode: 'browser', open: false }, { 'x-strata-shutdown': shell })).status, 200); assert.equal((await fetch(`${base}/api/health`).then(r => r.json())).ownWindow, undefined); const html = await page(); if (html) assert.match(html, /name="strata-token" content="a{64}"/);
+  assert.equal((await post('/api/control/ui', { mode: 'browser', open: false }, { 'x-strata-shutdown': shell })).status, 200); assert.equal((await fetch(`${base}/api/health`).then(r => r.json())).ownWindow, undefined); const html = await page(); assert.match(html, /name="strata-token" content="a{64}"/);
 });
 
 test('without the variable a closed stdin does not end the host', async t => {

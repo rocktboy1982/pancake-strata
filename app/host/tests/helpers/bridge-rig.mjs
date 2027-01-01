@@ -14,7 +14,7 @@ export const instance = id => ({ id, label: id, baseUrl: 'http://127.0.0.1:9', m
 /** `play(session, prompt)` writes the events of a turn; `on[method](session, request, args)` runs before the fake answers that call, and may answer it itself; `on.start(n)`: before the start behind n others; `on.opts`: options of the bridge; `crashed`: the rig of an app that died. */
 export function rig(t, play, on = {}, crashed = null) {
   const dir = mkdtempSync(join(tmpdir(), 'strata-stop-')), ws = crashed?.ws ?? join(dir, 'ws'); if (crashed) cpSync(crashed.dir, dir, { recursive: true }); else mkdirSync(ws);
-  const list = [instance('one')], starts = [], sessions = new Map(), calls = [], prompts = [], wakes = []; let tellHost;
+  const list = [instance('one')], starts = [], sessions = new Map(), calls = [], prompts = [], wakes = []; let tellHost, latest = null;
   const session = id => sessions.get(id) ?? sessions.set(id, { id, events: [], follows: new Set(), lists: new Set(), jobs: [], mode: null,
     emit(type, data = {}) { const event = { seq: this.events.length + 1, type, data, time: Date.now() }; this.events.push(event); for (const f of this.follows) f.onItem({ type: 'event', event }); },
     rows() { return { type: 'rows', jobs: this.jobs.map(j => ({ owner: id, ...j })) }; },
@@ -24,6 +24,7 @@ export function rig(t, play, on = {}, crashed = null) {
     await on.start?.(starts.length);
     starts.push(profile.routes.map(r => r.modelId));
     const hp = { running: true, pid: 1000 + starts.length, stop: async () => { hp.running = false; } };
+    latest = hp;
     const gw = {
       close() {},
       async answerEvent(answer) { calls.push({ method: 'answer', ...answer }); },
@@ -51,7 +52,8 @@ export function rig(t, play, on = {}, crashed = null) {
     if (said) { more.admission = bridge.reserveRequest(chatId, more.requestId ??= 'r-' + randomUUID()); more.mode = narrower(said.mode, bridge.sayMode(chatId, said)); more.admission.proceed(); }
     const frames = []; const base = { chatId, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f), ...more }; return Object.assign((message.startsWith('/goal ') ? bridge.goalCommand({ ...base, line: message.slice(6) }) : bridge.runTurn({ ...base, message })).then(() => frames.at(-1), e => ({ type: 'thrown', message: e.message })), { frames });
   };
-  return { hostEvent: value => tellHost(value), dir, ws, bridge, list, starts, calls, prompts, wakes, sessions, session, send, of: chatId => session(bridge.sessionOf(chatId)), killed: () => calls.filter(c => c.method === 'job/kill').map(c => c.jobId) };
+  /** Is a Harness up? Read from the stand-in itself: bridge.status() answers only where the real Harness is installed. */
+  return { running: () => !!latest?.running, hostEvent: value => tellHost(value), dir, ws, bridge, list, starts, calls, prompts, wakes, sessions, session, send, of: chatId => session(bridge.sessionOf(chatId)), killed: () => calls.filter(c => c.method === 'job/kill').map(c => c.jobId) };
 }
 /** The same with goals. `made(session, n, g)` runs while the n-th goal is made. Stop ends the open round. */
 export function goals(t, made = () => {}, on = {}, crashed = null) {
