@@ -40387,7 +40387,7 @@
    ],
    "status": "opt-in",
    "owner": "inkling2/hip",
-   "note": "Inkling-2-Mini on gfx11: bit set 0..3 (3 = all) of fused launches in a decode step of one token: 1 QKV projection, 2 ShortConv of K / V inside the K/V store. Written to give the same bits.",
+   "note": "Inkling-2-Mini on gfx11: bit set 0..31 (31 = all) of fused launches in a decode step of one token: 1 QKV projection, 2 ShortConv of K / V inside the K/V store, 4 split-KV attention with its reduction, 8 router with top-8, 16 the mix before the MLP. Written to give the same bits.",
    "retire_after": "",
    "retired_in": ""
   },

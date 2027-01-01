@@ -1,11 +1,13 @@
 // tests/core/ink_hip_decfuse_test.cpp - the host rules of STRATA_INK_DEC_FUSE (src/inkling2/hip/ink_hip_decfuse_rules.h): the parser, the row map
-// of the fused QKV projection against the three launches it replaces, and the K/V channels of the
-// fused ShortConv.  No GPU, no model.
+// of the fused QKV projection against the three launches it replaces, the thread layout of the router fusion, the last-block counters (one last
+// block in every arrival order, the counter is zero again) and the K/V channels of the fused ShortConv.  No GPU, no model.
 // MIT License - Copyright (c) 2026 Strata contributors
 #include "ink_hip_decfuse_rules.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <random>
 #include <vector>
 
 using namespace strata::inkling2::decfuse;
@@ -15,10 +17,11 @@ static int failed = 0;
 
 int main() {
     CHECK(dec_fuse_parse(nullptr) == 0); CHECK(dec_fuse_parse("") == 0); CHECK(dec_fuse_parse("0") == 0); CHECK(dec_fuse_parse("1") == 1);
-    CHECK(dec_fuse_parse("3") == 3); CHECK(dec_fuse_parse("2") == kFuseKvSconv); CHECK(dec_fuse_parse("4") == 0); CHECK(dec_fuse_parse("255") == 0);
+    CHECK(dec_fuse_parse("31") == 31); CHECK(dec_fuse_parse("16") == kFuseRouterMix); CHECK(dec_fuse_parse("32") == 0); CHECK(dec_fuse_parse("255") == 0);
     CHECK(dec_fuse_parse("-1") == 0); CHECK(dec_fuse_parse("+1") == 0); CHECK(dec_fuse_parse("1x") == 0); CHECK(dec_fuse_parse("x") == 0);
     CHECK(dec_fuse_parse("0x3") == 0); CHECK(dec_fuse_parse(" 1") == 0); CHECK(dec_fuse_parse("99999999999999999999") == 0);
-    CHECK((kFuseQkv | kFuseKvSconv) == kFuseAll && (kFuseQkv & kFuseKvSconv) == 0);
+    CHECK((kFuseQkv | kFuseKvSconv | kFuseAttn | kFuseRouter | kFuseRouterMix) == kFuseAll);
+    CHECK((kFuseQkv & kFuseKvSconv) == 0 && (kFuseKvSconv & kFuseAttn) == 0 && (kFuseAttn & kFuseRouter) == 0 && (kFuseRouter & kFuseRouterMix) == 0);
 
     {   // multi-input QKV gemv against the three unfused launches: qrg + sink grid (qrg_n + n_sink + 7) / 8, k grid (kv_dim + 7) / 8, v grid (kv_dim + 7) / 8
         struct Dims { int q, r, kv, ns; };
@@ -56,6 +59,47 @@ int main() {
             }
         }
         CHECK(!qkv_layout_ok(3072, 4, 1024)); CHECK(!qkv_layout_ok(3072, 384, 1020)); CHECK(!qkv_layout_ok(3070, 384, 1024));
+    }
+
+    {   // router fusion: the thread layout of the register-resident normalised input (i = tid + 256 * it, it = 0..3) is the loop order of
+        // k_f32_gemv_hiocc (for (i = tid; i < k4; i += 256)) for every D the fused kernel accepts (D % 4 == 0, D <= 4096)
+        int dims_checked = 0;
+        for (int D = 4; D <= 4096; D += 4) {
+            const int d4 = D >> 2;
+            for (int tid = 0; tid < 256; ++tid) {
+                std::vector<int> loop, regs;
+                for (int i = tid; i < d4; i += 256) loop.push_back(i);
+                for (int it = 0; it < 4; ++it) { const int i = tid + it * 256; if (i < d4) regs.push_back(i); }
+                CHECK(loop == regs);
+            }
+            ++dims_checked;
+        }
+        CHECK(dims_checked == 1024);
+        // one element past the 4 register slots would be silently dropped: D = 4100 (d4 = 1025) is outside the accepted range
+        CHECK(((4100 >> 2) - 1) / 256 >= 4);
+    }
+
+    {   // last-block ticket protocol: every arrival order gives exactly one last block (ticket n - 1), which sees all n partials, and the counter ends at 0
+        std::mt19937 rng(7);
+        const int ns[] = {4, 128};
+        for (int n : ns) {
+            for (int rep = 0; rep < 200; ++rep) {
+                std::vector<int> order(n); for (int i = 0; i < n; ++i) order[i] = i;
+                std::shuffle(order.begin(), order.end(), rng);
+                int counter = 0, lasts = 0, published = 0;
+                bool saw_all = false;
+                for (int blk : order) {
+                    (void) blk;
+                    ++published;                        // the block's partial is stored (and fenced) before its ticket
+                    const int t = counter++;            // atomicAdd returns the old value
+                    if (fuse_is_last(t, n)) { ++lasts; counter = 0; saw_all = (published == n); }
+                }
+                CHECK(lasts == 1 && saw_all && counter == 0);
+            }
+        }
+        CHECK(fuse_attn_ticket(0, 0, 24) == 0 && fuse_attn_ticket(63, 23, 24) == 63 * 24 + 23);
+        CHECK(fuse_router_ticket(0, 24) == kFuseMaxRows * 24 && fuse_router_ticket(kFuseMaxRows - 1, 24) == fuse_ticket_count(24) - 1);
+        CHECK(fuse_attn_ticket(kFuseMaxRows - 1, 23, 24) < fuse_router_ticket(0, 24));   // the two families never share a counter
     }
 
     {   // fused ShortConv: the K / V head blocks (h, tid < head_dim) cover the kv_dim channels exactly once, and head = c / (C / n_heads) = h
