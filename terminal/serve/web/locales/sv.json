@@ -271,6 +271,7 @@
   "model.unloadingTitle": "Modellen lastar av",
   "model.unsupported": "Unload är inte tillgänglig",
   "model.waiting": "Väntar på servern",
+  "prefill.notice": "Det du skriver här skickas till servern innan du trycker på Skicka, så att det kan läsas i förväg.",
   "note.return": "Tillbaka till referens {n}",
   "note.visit": "Fotnot {n}",
   "pending.afterTool": "Väntar på att verktyget ska avslutas och skickar sedan: \"{text}\"",

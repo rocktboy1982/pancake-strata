@@ -271,6 +271,7 @@
   "model.unloadingTitle": "Il modello è in scaricamento",
   "model.unsupported": "Scaricamento non disponibile",
   "model.waiting": "In attesa del server",
+  "prefill.notice": "Quello che scrive qui viene inviato al server prima che prema Invia, così può essere letto in anticipo.",
   "note.return": "Torna al riferimento {n}",
   "note.visit": "Nota a piè di pagina {n}",
   "pending.afterTool": "In attesa che lo strumento finisca, poi invio: “{text}”",

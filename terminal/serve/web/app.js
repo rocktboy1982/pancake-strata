@@ -474,7 +474,7 @@ async function loadHealth() {
     if (request !== healthEpoch || authBlocked) return;
     if (!result || typeof result !== "object" || Array.isArray(result) || result.error) throw new Error("No model information");
     health = {...result, model:result.model || "strata"};
-    $("prefill-notice").hidden = !prefillOn();                        // STRATA_PREFILL_TYPING: said before anything is sent
+    $("prefill-notice").hidden = !health.prefill_typing;                   // STRATA_PREFILL_TYPING: said before anything is sent
     renderEmptyChat();
     syncThinkingUI();
     lockThinking(false);

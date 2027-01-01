@@ -434,7 +434,7 @@ function reloadPage(messages) {
     StrataDrafts: {holdTurn: async () => nothing, singleTurn: (fn) => fn()},
     saveSingle(clean) { ctx.disk = JSON.parse(JSON.stringify(clean)); return true; }, StrataHistory: H, AbortController, TextDecoder, performance, setTimeout, clearTimeout,
     appendReply: () => ({}), updateAssistant: nothing, refreshAfterReply: nothing, setBusy: nothing, paintLive: nothing, scrollDown: nothing,
-    settlePending: nothing, toast: nothing, projectionLoaded: () => false, headers: () => ({}), requestAnimationFrame: () => 1,
+    settlePending: nothing, prefillWaiting: false, toast: nothing, projectionLoaded: () => false, headers: () => ({}), requestAnimationFrame: () => 1,
     cancelAnimationFrame: nothing, fmt: String, tr: (_k, s) => s, userText: (m) => m.text,
     fetch: async () => ({ok: true, body: {getReader: () => ({cancel: async () => {},
       read: () => new Promise((r) => { chunks.length ? r(chunks.shift()) : (feed = r); })})}})};
