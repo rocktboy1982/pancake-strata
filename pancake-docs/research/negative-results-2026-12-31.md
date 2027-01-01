@@ -1,4 +1,4 @@
-# What did not work: tests of 2026-12-29 to 2026-12-31
+# What did not work: tests of 2026-12-29 to 2027-01-01
 
 Purpose: nobody should have to test these again without a new reason. Each row says what was tried, what was measured, why it is closed, and what would reopen it.
 
@@ -9,7 +9,7 @@ Qwen4 arms ran off / on / on / off, two starts each; repeats agree to about 1 %.
 
 | idea | switch | model | result | why closed | reopen when |
 |---|---|---|---|---|---|
-| DFlash2 drafter instead of MTP | drafter `dflash2` | Qwen4 | decode 15-20 % lower, prompts about 9 % lower than MTP | MTP drafts are cheaper here and accepted often enough. The two were measured in neighbouring campaigns, not in one mirrored run | a better drafter pack for this model |
+| DFlash2 drafter instead of MTP | drafter `dflash2` | Qwen4 | decode 15-20 % lower, prompts about 9 % lower than MTP (T-2469). **Not a fair figure:** DFlash2 ran with the draft length of MTP (`--spec 2`, its own default is 6) | reopened on 2027-01-01 | now: the stock drafter with 6 and other DFlash2 drafters against MTP are queued |
 | DFlash2 Q4_K kernels | kern `df2` | Qwen4 | chat -0.7 / -0.3 %, agent -1.7 / -1.1 %, 32K prompt 0 % | no effect | - |
 | Split speculative window | `--spec-split` | Qwen4 | decode -24 to -31 % | the extra round trip costs more than it saves | - |
 | In-place Q6_K head | `STRATA_Q6_INPLACE` | Qwen4 | edit -3.6 % | slower than the packed head | - |
@@ -40,12 +40,12 @@ Qwen4 arms ran off / on / on / off, two starts each; repeats agree to about 1 %.
 
 ## 3. Void: the switch never ran
 
-These say nothing about the idea. They are closed because the served configuration never reaches the code.
+These say nothing about the idea: the served configuration never reached the code. The first two were run again on 2027-01-01 (section 6).
 
 | switch | why it never ran |
 |---|---|
 | `STRATA_GDN_REC_XOR` | `STRATA_GDN_CHUNKED=2` takes the chunk first |
-| `STRATA_WMMA_SMALL_T` | no window in the test reached the kernel |
+| `STRATA_WMMA_SMALL_T` | no window in the test reached the kernel (pieces of up to `--short-read` tokens, 64, are read by the verify windows) |
 | `STRATA_NH_Q4K`, deciding run of 12-31 | every arm logged "40 of 40 layers on the int8 kernels"; all five arms were identical |
 
 Rule taken from this: an arm counts only with a log line or a counter that proves its code ran.
@@ -97,8 +97,33 @@ Rule taken from this: an arm counts only with a log line or a counter that prove
 ## The port of 2027-01-01 (T-2520 to T-2527)
 
 - `STRATA_REFILL_OVERLAP`, alone and with `STRATA_REFILL_SDMA`: no gain on two 32K prompts (T-2526).
-- Void until repeated: `STRATA_GDN_REC_XOR` and `STRATA_WMMA_SMALL_T` never ran in T-2469. They need `STRATA_GDN_CHUNKED=0`, or `--short-read 8`.
+- `STRATA_GDN_REC_XOR` and `STRATA_WMMA_SMALL_T` never ran in T-2469; they need `STRATA_GDN_CHUNKED=0`, or `--short-read 8`. Repeated that way in T-2540: no gain (section 6).
 - `STRATA_INK_DEC_FUSE=63` is read as off; 31 is the largest useful value.
 - A check that skips names "already in the documents" skips the good ones too. The third check had to judge 421 of them again.
 - `STRATA_INK_LOOKUP` on Inkling: 6 to 8 % slower in decode, also when editing (T-2529).
 - `STRATA_CACHE_MESSAGE_BOUNDARY` on Qwen4: reads far less, but from the fourth turn on a wait for an SSD write costs more than it saves (T-2530). Solved the same day with STRATA_BOUNDARY_SUPERSEDE (T-2532): now a gain of 40 to 70 %.
+- `STRATA_REQUEST_ECAP` (T-2518, older base): no gain over `STRATA_VERIFY_ECAP`, which main has; it does keep tool calls exact.
+- `STRATA_TIER_READ_WEIGHT` (T-2519, older base): no gain.
+
+## 6. The level tuning of 2027-01-01 (T-2537 to T-2548)
+
+RX 7900 XT, ROCm 10.2, v0.2.48, two starts per arm. Qwen4 = Qwen4-35B IQ4_XS unless a row says otherwise. The levels themselves are measured, final run pending.
+
+| idea | switch | result | left |
+|---|---|---|---|
+| Bigger expert tiles in prompts | `STRATA_NH_TILE=192`, with the exact switches of the next row but one | -1.2 to +2.6 %, short decode -4.3 % (T-2540) | not in the performance level |
+| Gate/up kernels for IQ4_XS experts | `STRATA_Q4_GU_IQ4XS` + `STRATA_Q4_GU_RPW=2` + `STRATA_Q4_SWIGLU_NOH` | slower in every decode figure above 100 tokens, -1.2 to -5.6 % (T-2538) | same texts (T-2541), not in a level |
+| A set of exact switches | `STRATA_PF_TILESEL`, `STRATA_RDNA_UNR=2`, `STRATA_MMVF_ROWS_EXACT`, `STRATA_L2_PF=2`, `STRATA_IQ256_GEMM=8`; and `STRATA_XTX_FUSE=8192` alone | within the spread of the starts, -3.0 to +3.7 % decode (T-2538) | same texts, not in a level |
+| Read-ahead of PLE rows | `STRATA_PLE_WINDOW_ONLY` | does nothing with the MTP drafter (T-2538) | needs DFlash2 with `--draft-conf`; not measured there |
+| Small products on matrix cores | `STRATA_WMMA_SMALL_T`, `--short-read 8` on both sides | prompt -1.2 to +0.2 % (T-2540) | closed for Qwen4 |
+| XOR shuffles in the GDN recurrence | `STRATA_GDN_REC_XOR`, with `STRATA_GDN_CHUNKED=0` | -0.1 to -0.9 % (T-2540) | closed for Qwen4 |
+| FP16 block scorer | `STRATA_SELECT_WMMA_F16=2` | prompt after 60K +2.2 %, the rest within 1.5 % (T-2540); it printed no line in the quality runs (T-2547) | not in a level |
+| Short pieces through the matrix cores | `--short-read 8` instead of 64 | slower at 24 to 38 tokens, faster at 46 and 51, long prompts within 1.2 % (T-2539) | not for a level; 40 to be measured |
+| No chunked GDN | `STRATA_GDN_CHUNKED=0` instead of `=2` | 6 to 9 % slower long prompts (T-2540) | still the balanced candidate: quality PASS (T-2547) |
+| Down experts rewritten at load, Ornith | `STRATA_Q36_REQUANT_DOWN` | it runs (143 resident experts a layer instead of 148, 19.28 GiB instead of 18.66; its line is printed for layer 0 only) and gives no gain on top of the fused prompt attention (T-2544) | not closed: together with `STRATA_Q36_FUSED_W11` it is queued |
+| Fewer experts, Qwen3.6 | `STRATA_Q36_EXPERTS_USED=7` or `6` | +7 to +10 % decode (T-2545), lossy | small gain; its quality run decides |
+
+Two lessons:
+
+- Wider lookup windows (`--lookup-max-t 16 --lookup-sizes 10,12,16`) check every token but change the texts, because other window widths round other last bits (T-2541). Their level was decided by a token-forcing run (T-2548).
+- A missing log line is not proof that a switch did nothing: look at where it is printed and at the resident figures too (`STRATA_Q36_REQUANT_DOWN`, T-2544).
