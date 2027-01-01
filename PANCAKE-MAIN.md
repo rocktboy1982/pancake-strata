@@ -1,12 +1,13 @@
 # pancake: Strata v0.2.49, tuned for the Radeon RX 7900 XT
 
 pancake is upstream [Strata](https://github.com/Niko1221/Strata) plus speed work for AMD cards. The speed switches are off unless you set them. Without
-them it takes upstream v0.2.49's code paths, with these exceptions:
+them it takes upstream v0.2.49's code paths, with one exception:
 
-- `STRATA_VERIFY_DEVICE_HITS` is on by default for Qwen4 with `STRATA_RDNA23=1` on an RX 7900 XT, one card and one chat (upstream PR #12825).
-- The expert tier is put back before a new request only when asked for (`STRATA_Q4_TIER_RESET=1` or `STRATA_SPEC_FIXED=1`; upstream PR #12802).
-  Short prompts start 73 to 100 ms sooner (T-2507, Qwen4, RX 7900 XT); equal greedy requests can then answer differently.
 - Repairs of faults and exactness fixes that have no switch.
+
+v0.2.49 itself has nine of our pull requests, among them the hit plan on the card for Qwen4 (#12825) and the tier reset on request only (#12802).
+For Inkling it turns our fast set and the shared K/V on by default on gfx1100 to gfx1103; `STRATA_INK_GFX11_FAST=0 STRATA_INK_GQA_SHARED=0` gives
+the older, exact path back.
 
 Install and use it as [README.md](README.md) describes; build the engine from this tree.
 
