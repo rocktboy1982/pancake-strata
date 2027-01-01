@@ -5,11 +5,11 @@ This file is the ONE status / decision / queue document. Layout (consolidated 20
 
 ## 0. STATE NOW (box clock 2026-12-08 about 03:00; the box clock = local EET after the reboot of 2026-12-07; every time in this file is box clock; the older state-note headers '12-08 hh:mm' from 00:00 on ran 3-4 h ahead of the real clock, T-2329, T-2351)
 
-## TODAY, 2027-01-01 evening: everything discussed today and where it stands (read this first)
+## TODAY, 2027-01-01 and 2027-01-02: everything discussed and where it stands (read this first)
 
 | topic | state | what is left |
 |---|---|---|
-| Upstream v0.2.49 | merge into the fork begun (branch port-v0249, 28 files in conflict) | resolve, build, test, then the final Qwen4 run on that build; what was measured on 0.2.48 is not measured again |
+| Upstream v0.2.49 | port DONE 2027-01-02: all engines hold their speed (T-2559 to T-2563), the Python suites fail only where plain v0.2.49 fails too; fork pull request 54 | reading of very short Qwen4 prompts is about 30 ms slower: find out why; stock figures of v0.2.49 for the README |
 | Flash-Next levels | speed measured, T-2557: exact set g1, MTP for long prompts (g2), fast candidates g5 (TAIL_SKIP=4) and g6 (expert cap from 5 rows) | quality of g5 and g6 against g0, on the v0.2.49 build |
 | Dense MMQ for upstream | licence is MIT (llama.cpp / ggml), so reuse is legal; upstream's rule still refuses ggml, llama.cpp and MMQ code whatever its licence, and the size is 13,966 lines | new numbers and the question (exception, or a new kernel without that code) posted in #9505 on 2027-01-01; no new PR until the maintainer answers |
 | Order set by the owner, 2027-01-01 22:10 | 1. Flash-Next speed and the last comparison for another author; 2. port to v0.2.49; 3. pull requests to Strata on v0.2.49, two or three at a time | 4. the 34 functions of our own that have no measurement yet (class B3 of the inventory); 5. DFlash2 with 16-token lookup windows, quality runs, final Qwen4 run, six kinds of task, served run, all on the v0.2.49 build |
@@ -24,9 +24,9 @@ This file is the ONE status / decision / queue document. Layout (consolidated 20
 | Reddit: Krater, 370 tok/s on a 7900 XTX | read (item 16 below); three DFlash2 drafters downloaded | MTP against DFlash2 on two sets DONE (T-2551): MTP stays; the merged drafter wins on code (+12 %) and loses on copies (-19 %). Queued: DFlash2 with lookup windows of 16 (our own idea, branch df2-wide-lookup), then six kinds of task, greedy and at temperature 1.0 |
 | Reddit: LastKV | read (item 17 below), no use for us now | nothing |
 | Q4-Lite Metal build of pull request 53 | no macOS runner was free; the owner said later | start that one CI job again |
-| CI time limits (serve tests on Linux, tool tests on Windows) | also on main, no failed test seen | find out whether a test hangs, when no measurement runs |
+| CI time limits (serve tests on Linux) | FOUND: `test_vision_workdir.py` waits for a lock that it holds itself, on plain v0.2.49 too; upstream #11035 (Skyrion9) repairs it, taken over here | the tool tests on Windows |
 | Archive of the old own branches | not asked yet | ask the owner once, when all is merged |
-| Pull requests to Strata (owner: last step) | upstream v0.2.49 since 2027-01-01 19:27 UTC; nine of our pull requests shipped in it (#12865, #12864, #12863, #12858, #12856, #12825, #12802, #11483, #11481), eight are open; twelve branches and texts prepared | look at upstream's version, run the tests of each branch, then 2 to 3 at a time |
+| Pull requests to Strata | nine of ours shipped in v0.2.49; open: 11391, 11478, 11480, 12728, 12764, 12857, 12908, 12912, 13167. All 55 closed ones checked on 2027-01-02: 24 are in, 7 in part, 24 not. Worth a new one: Inkling fused decode (from #9495), expert cap for draft rows (from #9528, only after its quality run), swap cost guard (from #9529, needs a measurement). No gain or replaced: 9480, 9482, 9488, 9489, 9492, 9506, 9515, 9517, 9520, 9531 | eleven branches of measured gains are built and measured on v0.2.49 (queue gain), then opened two or three at a time |
 | Mistral 5 Nano | last (owner) | repair the AMD build, then measure |
 
 Open items that are in no queue: server checks of STARTUP_WARM, SERVER_CPUS, SIDE_QUERY_ONESHOT and TOOL_GUARD; the deciding run of fork pull request 35; context 81,920 for Qwen3.6 and Ornith; the Qwen4 baseline of perf_guard (from the final run); Agnes with DFlash2, pictures and a catalog entry; task tests for 3-bit Qwen4 and Flash-Next.

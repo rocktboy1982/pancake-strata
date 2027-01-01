@@ -30,7 +30,8 @@ Tokens per second, higher is better. A token is about three quarters of a word.
 <summary>How these numbers were measured</summary>
 
 - Radeon RX 7900 XT 20 GB, Ryzen 9 5950X, 60 GB RAM, Linux, ROCm 10.2. Two starts per setting, the first pass left out.
-- Taken on v0.2.48, the version before. The same tests on v0.2.49 are running.
+- Taken on v0.2.48, the version before. pancake on v0.2.49, checked on 2027-01-02, reading / writing: Qwen4 5,926 / 190, Agnes 4,964 / 174, Inkling
+  2,268 / 57, Flash-Next 2,345 / 81 (T-2559, T-2560, T-2562, T-2563). Plain Strata v0.2.49 is being measured; then the table moves to v0.2.49.
 - "Strata" is v0.2.48 with its own settings. For Qwen4 reading that is its install level "exact"; for Agnes, which Strata does not offer yet, it is the
   same level of Qwen4.
 - Reading: a text of about 30,000 tokens (Flash-Next: 58,000).
