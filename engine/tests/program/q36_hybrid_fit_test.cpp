@@ -7,6 +7,7 @@
 using strata::qwen35::HybridIn;
 using strata::qwen35::HybridPlan;
 using strata::qwen35::hybrid_plan;
+using strata::qwen35::hybrid_row_limit;
 
 static int failed = 0;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); ++failed; } } while (0)
@@ -71,6 +72,17 @@ int main() {
         in.slots_forced = 2;
         const HybridPlan q = hybrid_plan(in);
         CHECK(q.fits && q.dropped_staging && q.S == 2);
+    }
+    // --hybrid-rows: every batch has a path, the hybrid one (up to the limit) or the streamed one (more than 8 rows), whatever the option says
+    {
+        constexpr int gemm_t = 8;   // the engine's kGemmT
+        for (const int max_rows : {8, 9, 512})
+            for (const int asked : {-3, 0, 1, 7, 8, 9, 32, 128, max_rows, max_rows + 1}) {
+                const int limit = hybrid_row_limit(asked, gemm_t, max_rows, true);
+                for (int rows = 1; rows <= max_rows; ++rows) CHECK(rows <= limit || rows > gemm_t);
+                CHECK(limit == (asked < gemm_t ? gemm_t : asked > max_rows ? max_rows : asked));   // from 8 on as given, up to the largest batch
+                CHECK(hybrid_row_limit(asked, gemm_t, max_rows, false) == max_rows);              // no streamed path: every batch is hybrid
+            }
     }
     if (failed) { std::fprintf(stderr, "q36_hybrid_fit_test: %d failed\n", failed); return 1; }
     std::printf("q36_hybrid_fit_test: ok\n");

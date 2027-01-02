@@ -17,6 +17,13 @@
 
 namespace strata::qwen35 {
 
+/// The rows up to which a batch takes the hybrid path (the engine's hybrid_t), from --hybrid-rows.  The streamed prompt path takes a batch of more than
+/// `small_rows` rows (kGemmT) only, so a lower limit left the batches between the two without a path: their experts were read by expert number
+/// from the layer's VRAM slots, which hold only some of the experts, in slot order.  Without the streamed path every batch is hybrid.  `max_rows`: the largest batch.
+inline int hybrid_row_limit(int asked, int small_rows, int max_rows, bool streamed) {
+    return streamed ? std::min(std::max(asked, small_rows), max_rows) : max_rows;
+}
+
 struct HybridIn {
     size_t fr = 0;           // free VRAM now
     size_t budget2 = 0;      // the experts' VRAM budget (free less the reserve, or --expert-vram)

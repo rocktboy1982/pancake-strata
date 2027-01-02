@@ -4348,8 +4348,7 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
     E.main_hybrid = !mtp_only;
     if (E.main_hybrid) E.use_graph = false;   // the host takes part in every layer
     E.mtp_graph = false;                      // the MTP block's layer is hybrid either way
-    E.hybrid_t = std::max(1, std::min(hybrid_t, E.use_mmq ? E.tmax : E.tmax));
-    if (!E.use_pf) E.hybrid_t = E.tmax;   // no streamed prompt path: every batch on slots + the pool
+    E.hybrid_t = strata::qwen35::hybrid_row_limit(hybrid_t, Engine::kGemmT, E.tmax, E.use_pf);   // no streamed prompt path: every batch on slots + the pool
     // the slot count and the VRAM need (hybrid_fit.hpp); when the staging pair of the streamed prompt path does not fit the card, the plan without it (#5533)
     strata::qwen35::HybridIn hin;
     hin.fr = fr;
@@ -4527,6 +4526,9 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
             }
         }
     }
+    if (E.main_hybrid && E.use_pf && hybrid_t < E.hybrid_t)
+        std::fprintf(stderr, "strata-q36: --hybrid-rows %d is too low, %d is used: the streamed prompt path takes batches of more than %d rows only\n",
+                     hybrid_t, E.hybrid_t, Engine::kGemmT);
     E.pool = std::make_unique<C::ExpertPool>(threads);
     CK(cudaDeviceSynchronize());
     if (mtp_only)
