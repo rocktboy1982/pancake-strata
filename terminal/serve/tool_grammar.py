@@ -4,8 +4,9 @@
 
 Held: the tool's name; the parameters' names, in any order, each once (llguidance's rule parameter: one bit per parameter, so the
 grammar grows with their number and not with their orders); the required ones before the close; and the values:
-  * anything but a string is JSON, by llguidance's %json with the parameter's own schema (local $refs carried along); it wants the
-    keys of an object in the schema's order.  An object that lists `properties` and does not speak of others takes only those;
+  * anything but a string is JSON: its objects and arrays by rules of this file (keys in any order, each once), all else by
+    llguidance's %json with the value's own schema, which wants the keys of the few objects left to it (ONLY_JSON) in the
+    schema's order.  An object that lists `properties` and does not speak of others takes only those;
   * a string stands in the call as it is, so its enum / const, pattern, minLength / maxLength (to MAX_LENGTH) and the formats of
     FORMATS are written as a regex here;
   * a free string ends where the server's parser ends it (frontend.param_end): at a `</parameter>` that the next `<parameter=` or
@@ -27,6 +28,8 @@ BITS = 63                               # of llguidance's rule parameter (it has
 MAX_LENGTH, MAX_DEPTH = 512, 16
 NOTES = {"title", "description", "default", "examples", "example", "deprecated", "readOnly", "writeOnly", "$comment", "$schema", "$id",
          "$defs", "definitions"}        # keywords that say nothing about a value
+ONLY_JSON = ("enum", "const", "if", "not", "patternProperties", "propertyNames", "minProperties", "maxProperties", "dependentRequired",
+             "dependentSchemas", "dependencies", "unevaluatedProperties", "prefixItems", "contains")     # left to %json
 TYPES = ("string", "integer", "number", "boolean", "null", "array", "object")
 OPTIONS = {"lenient": True, "coerce_one_of": True, "json_allow_general_unicode_escapes": True}     # of llguidance's %json
 _DATE = r"[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
@@ -197,7 +200,7 @@ class Calls:
 
     def __init__(self, vocab, say, ok, careful: bool = False):
         self.say, self.ok, self.careful = say, ok, careful
-        self.rules, self.known, self.calls = [], {}, []
+        self.rules, self.known, self.trees, self.calls = [], {}, {}, []
         self.tag, self.end = vocab.single(CALL_START), vocab.single(CALL_END)
         if any(vocab.single(x) is not None for x in (FUNC_START, FUNC_END, PARAM_START, PARAM_END)) or (self.tag is None) != (self.end is None):
             raise ValueError("this pack writes a call's inner tags as special tokens")
@@ -212,7 +215,7 @@ class Calls:
         ws, one = r"[ \t\r\n]*", self.end is not None
         self.rules += [r"NOCLOSE: ~/(?s:.*)<\/parameter>(?s:.*)/", "WSS: /[ \\t\\r\\n]+/", r"CLOSE: /(?s:.*)<\/parameter>/",
                        r"QUOTE: /(?s:.*)<function=[^<>\s]+>\s*<parameter=/", "quote[lazy]: QUOTE", r"quoted[lazy]: /(?s:.*)<\/function>/",
-                       rf"LOST: /(?s:.*)\n<\/function>{ws}{'' if one else '<' + chr(92) + '/tool_call>'}/", "CHUNK: /(?s:.+)/",
+                       rf"LOST: /(?s:.*)\n<\/function>{ws}{'' if one else '<' + chr(92) + '/tool_call>'}/", "CHUNK: /(?s:.+)/", r"w: /[ \t\r\n]+/?",
                        rf"PARAM: /{ws}<parameter=/", rf"FEND: /{ws}<\/function>/", "close[lazy]: CLOSE",
                        f"q: quoted (WSS? {self.close})?" if one else "q: quoted", f'fe: u FEND "\\n" {self.close} | o ' + (f"LOST {self.close} | u LOSTN {self.close}" if one else "lost | u lostn"),
                        "fp: u PARAM", "fpm: um PARAM"]
@@ -270,7 +273,7 @@ class Calls:
         declared = declared if isinstance(declared, list) else [declared]
         words, types = s.get("enum") or [], s.get("type") or []
         says = lambda w, kind: "string" not in declared and kind in declared and (any(x is w for x in words) if words else kind in types)   # noqa: E731
-        return " | ".join([self._leaf(s, root, where)] + [f'"{w}"' for w, yes in (("True", says(True, "boolean")), ("False", says(False, "boolean")),
+        return " | ".join([self._tree(s, root, where)] + [f'"{w}"' for w, yes in (("True", says(True, "boolean")), ("False", says(False, "boolean")),
                                                                                 ("None", says(None, "null"))) if yes])
 
     def _leaf(self, schema, root, where: str) -> str:
@@ -287,6 +290,51 @@ class Calls:
                 return self._rule("j", body)
             self.say(f"{where}: llguidance does not take its schema: only its type is held")
         return self._rule("j", "%json {}")
+
+    def _tree(self, schema, root, where: str) -> str:
+        """A JSON value whose objects take their keys in any order.  (%json wants the schema's order: a model that begins with a
+        later key could not write an optional earlier one any more, and would leave it out.)"""
+        text = json.dumps(schema, ensure_ascii=False)
+        if '"properties"' not in text and '"$ref"' not in text:
+            return self._leaf(schema, root, where)
+        key = (text, id(root) if '"$ref"' in text else 0)
+        if key in self.trees:
+            return self.trees[key]
+        name = self.trees[key] = f"t{len(self.trees)}"
+        s, alts = _flat(schema, root), []
+        if s is not None and not any(k in s for k in ONLY_JSON):
+            either = next((k for k in ("anyOf", "oneOf") if isinstance(s.get(k), list) and s[k]), None)
+            types = s.get("type", "object" if "properties" in s else "array" if "items" in s else None)
+            if either:
+                rest = {k: v for k, v in s.items() if k != either}
+                parts = [_both(_flat(p, root), rest) for p in s[either]]
+                alts = [self._tree(p, root, where) for p in parts] if None not in parts else []
+            else:
+                for t in types if isinstance(types, list) else [types] if types else []:
+                    if t == "object" and isinstance(s.get("properties"), dict) and 0 < len(s["properties"]) <= BITS:
+                        alts.append(self._object(name, s, root, where))
+                    elif t == "array" and isinstance(s.get("items"), dict):
+                        item, lo, hi = self._tree(s["items"], root, where), s.get("minItems") or 0, s.get("maxItems")
+                        more = f'(w "," w {item})' + (f"{{{max(lo - 1, 0)},{'' if hi is None else hi - 1}}}" if lo > 1 or hi is not None else "*")
+                        alts.append('"[" w ' + ('"]"' if hi == 0 else f'{item} {more} w "]"' if lo else f'({item} {more} w)? "]"'))
+                    else:
+                        alts.append(self._leaf({**s, "type": t}, root, where))
+        self.rules.append(f"{name}: " + (" | ".join(alts) or self._leaf(schema, root, where)))
+        return name
+
+    def _object(self, name: str, s: dict, root, where: str) -> str:
+        """An object's rules: as the parameters' own (add), one bit per key."""
+        order = sorted(s["properties"], key=lambda k: k not in (s.get("required") or []))
+        r, n, extra = sum(k in (s.get("required") or []) for k in order), len(order), s.get("additionalProperties")
+        opened = bool(extra) or extra == {}
+        keys = [f'{json.dumps(json.dumps(k, ensure_ascii=False), ensure_ascii=False)} w ":" w {self._tree(s["properties"][k], root, where)} {name}n::set_bit({i}) %if bit_clear({i})'
+                for i, k in enumerate(order)]
+        if opened:
+            other = self._rule("K", r'/"(?:[^"\\\x00-\x1F\x7F]|\\["\\\/bfnrtu])*"/' + "".join(f" & ~{json.dumps(json.dumps(k, ensure_ascii=False), ensure_ascii=False)}" for k in order))
+            keys.append(f'{other} w ":" w {self._tree(extra, root, where)} {name}n::_')
+        self.rules += [f"{name}k::_: " + "\n    | ".join(keys),
+                       f'{name}n::_: w "}}"' + (f" %if is_ones([0:{r}])" if r else "") + f' | w "," w {name}k::_' + ("" if opened else f" %if bit_count_lt([0:{n}], {n})")]
+        return f'"{{" w ' + (f"{name}k::0" if r else f'({name}k::0 | "}}")')
 
     def value(self, schema, root, where: str) -> str | None:
         """The rule of a parameter's value with its `</parameter>`; None: free text."""
