@@ -123,8 +123,10 @@ RX 7900 XT, ROCm 10.2, v0.2.48, two starts per arm. Qwen4 = Qwen4-35B IQ4_XS unl
 | Down experts rewritten at load, Ornith | `STRATA_Q36_REQUANT_DOWN` | it runs (143 resident experts a layer instead of 148, 19.28 GiB instead of 18.66; its line is printed for layer 0 only) and gives no gain on top of the fused prompt attention (T-2544) | not closed: together with `STRATA_Q36_FUSED_W11` it is queued |
 | Fewer experts, Qwen3.6 | `STRATA_Q36_EXPERTS_USED=7` or `6` | +7 to +10 % decode (T-2545), lossy | small gain; its quality run decides |
 | Prompt-lookup index kept across requests, Qwen4 | `STRATA_SUFFIX_KEEP=4` | first token +34 %, decode -2.7 % (T-2567) | no pull request; reopen with a case where the same text comes back after other requests |
+| Expert memory locked before it is registered, plain v0.2.49 | `STRATA_ARENA_LOCK_FIRST=1` | no pause with or without it, same times (T-2570) | no pull request; stays in our levels because of T-2533 |
 
-Two lessons:
+Three lessons:
 
 - Wider lookup windows (`--lookup-max-t 16 --lookup-sizes 10,12,16`) check every token but change the texts, because other window widths round other last bits (T-2541). Their level was decided by a token-forcing run (T-2548).
 - A missing log line is not proof that a switch did nothing: look at where it is printed and at the resident figures too (`STRATA_Q36_REQUANT_DOWN`, T-2544).
+- Measure with the CPU left alone. Qwen3.6 and Ornith use all 16 cores, and a test suite, a download or an agent beside them made single starts up to 30 % slower (T-2569).
