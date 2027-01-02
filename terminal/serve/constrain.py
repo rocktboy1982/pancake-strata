@@ -13,6 +13,12 @@ engine that said token_mask=2 sends them); the server answers on stdin with one 
     MKN <n> <b0> ...    constrained, n rows: row i is the mask for the token after the engine's i-th draft (the same
                         encoding as MK).  Only sent in answer to `MQ d...`; an engine that knows only MK never sees it.
 
+With `mask=2` on GEN (STRATA_MASK_CHECK=1, and mask_check=1 in the engine's INFO line) nothing is asked before a window; the
+engine shows the tokens the window would keep, `MV t0 t1 ...`, and the server answers
+
+    MO                  all of them stand
+    MR <k> <base64>     t0 .. tk-1 stand; token k is drawn again under this mask, and ends the window
+
 The grammar is the request's JSON schema (json_object: any object), and with tools also "<tool_call> + anything": a
 turn that calls tools stays a tool call (the server's own parser reads it), a turn that answers is the schema's JSON
 token for token.  Leading whitespace is allowed before either.  The thinking is not constrained: the mask starts
@@ -25,7 +31,9 @@ The validation also stays ON with the mask: it is the check that the mask and th
 """
 from __future__ import annotations
 import base64
+import copy
 import json
+import os
 import re
 import threading
 
@@ -49,6 +57,22 @@ _note_lock = threading.Lock()
 
 def available() -> bool:
     return _llg is not None
+
+
+SWITCHES = ("STRATA_MASK_CHECK",)       # this file's own, off by default
+
+
+def configure(config_env) -> None:
+    """At start-up: a run config's "env" wins over the process's own environment for SWITCHES."""
+    for name in SWITCHES:
+        if name in (config_env or {}):
+            os.environ[name] = str(config_env[name])
+
+
+def gen_key(c, info) -> str:
+    """The GEN key of a request that Constraint `c` holds: masks before every window, or (mask=2) a check behind it."""
+    asked = c.check_behind or os.environ.get("STRATA_MASK_CHECK") == "1"
+    return " mask=2" if asked and str((info or {}).get("mask_check")) == "1" else " mask=1"
 
 
 def note_once(msg: str) -> None:
@@ -389,6 +413,8 @@ def masks_for_window(m, drafts, cut_ids):
 # ------------------------------------------------------------------------------------------------ one turn
 class Constraint:
     """One generation pass of one request: the matcher, and whether the answer (the constrained part) has started."""
+    check_behind = False                # mask=2 wherever the engine takes it, without STRATA_MASK_CHECK
+
     def __init__(self, vocab: Vocab, grammar_text: str, armed: bool, name_enum: bool = False,
                  custom_calls: bool = False):
         # T2a (custom_calls): the mask stays live through the whole call; the closing call-end token
@@ -445,6 +471,40 @@ class Constraint:
             return "MF"
         self.masked += 1
         return "MK " + base64.b64encode(bits).decode("ascii")
+
+    def _look_ahead(self):
+        """A copy of this turn's state to try tokens on."""
+        look = copy.copy(self)
+        look.m = self.m.deep_copy()
+        return look
+
+    def check(self, ids) -> str:
+        """The answer to the engine's `MV` line (GEN mask=2, engine/include/strata/core/token_mask.hpp): the tokens a window that
+        ran free would keep.  "MO": all stand.  "MR k <mask>": ids[k] does not; the engine draws it again under the mask.
+        No mask is computed, sent or applied for a window that follows the grammar, and the engine waits for nothing before one.
+        (Where one text alone can follow, a mask holds only its usual split into tokens; here the model's own split stands.)
+
+        What is emitted follows the grammar exactly as with the masks: each kept token was accepted by the matcher or drawn
+        under its mask.  How it is drawn: x from the free distribution q, and if x is outside the allowed set A, y from the masked
+        one p (a random number of its own).  P(y) = q(y) + q(not A) p(y).  Greedy, and sampling by temperature, penalties and
+        biases alone: p = q / q(A) on A, so P = p, the draw under the mask.  With top_k, top_p or min_p the cut is made before the
+        check where the masks make it after: a token the free cut leaves out comes up only behind a refusal.  A seed gives
+        another text than with the masks: one uniform number is read against another sum."""
+        look = self._look_ahead()                         # (feed() gets what the engine really emits)
+        for k, t in enumerate(ids):
+            if look.active():
+                if not look.m.try_consume_tokens([t]):
+                    bits = look.mask()
+                    if bits is None or (t in self.vocab.eos and self.allowed(bits, t)):
+                        return "MO"                       # (nothing to draw from: feed() gives the mask up here; or the grammar has ended)
+                    self.masked += 1
+                    return f"MR {k} " + base64.b64encode(bits).decode("ascii")
+                if t not in self.vocab.eos:
+                    look.m.rollback(1)                    # (feed() consumes it)
+            if t in self.vocab.eos:
+                break                                     # (the engine emits nothing behind it)
+            look.feed(t)
+        return "MO"
 
     # --- what came out
     def feed(self, t: int) -> None:

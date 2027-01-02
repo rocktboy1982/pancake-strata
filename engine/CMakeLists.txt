@@ -988,6 +988,11 @@ if(STRATA_BUILD_TESTS)
   target_include_directories(run_manifest_test PRIVATE include)
   add_test(NAME run_manifest_test COMMAND run_manifest_test)
 
+  # GEN mask=1 / mask=2: the server's answers about token masks (header-only, no GPU)
+  add_executable(token_mask_test tests/core/token_mask_test.cpp)
+  target_include_directories(token_mask_test PRIVATE include)
+  add_test(NAME token_mask_test COMMAND token_mask_test)
+
   # STRATA_KV_HOST_LAZY / STRATA_KV_HOST_SHRINK: lazy KV host pinning, shrink remap, and split host ranges (header-only, no GPU)
   if(UNIX)
     add_executable(kv_lazy_test tests/core/kv_lazy_test.cpp)

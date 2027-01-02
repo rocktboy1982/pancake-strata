@@ -770,7 +770,11 @@ route's JSON formats are also **grammar-constrained**: before every generation w
 advances the schema; a turn that opens a tool call leaves the grammar. On a batching engine (`--batch` / `parallel`)
 the masks work too: a constrained request runs on the engine's solo path only, never inside a batch slot and never
 with a mask on a `BGEN` line, and it waits for the slots to empty while other requests decode; constrained requests
-run one at a time, the ordinary batch of unconstrained requests is untouched. Without the engine support or the package
+run one at a time, the ordinary batch of unconstrained requests is untouched. `STRATA_MASK_CHECK=1` (environment or the
+run config's `"env"`, off by default) turns the question round on an engine that says `mask_check=1` (the serial path of CUDA and HIP,
+not with `--batch`): the window runs free, its tokens are shown to the server behind it (`MV`), and the first one that leaves the
+grammar is drawn again under its mask (`MR`). Every token that comes out is still one the grammar allows; with `top_k`, `top_p` or
+`min_p` the cut is made before the check instead of after the mask, and a seed gives another text than with the masks. Without the engine support or the package
 the server says so once and validation after the turn is all there is. Either way one generation is made per
 request, with no hidden retry. Successful responses contain a validated JSON object. Malformed JSON,
 duplicate keys, non-finite numbers, schema violations and incomplete generations return **502** with
