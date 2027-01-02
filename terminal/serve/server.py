@@ -15584,9 +15584,6 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     _cp_env = os.environ.get("STRATA_CALLER_PROC", "").strip().lower()
     svc.caller_proc = (a.caller_proc or cfg.get("caller_proc") is True
                        or (cfg.get("caller_proc") is not False and _cp_env in ("1", "true", "yes", "on")))
-    if svc.tool_turns is not None:
-        print("[strata] tool turn restore on (STRATA_TOOL_TURN_RESTORE=1): a history's merged tool calls are rendered as the "
-              "steps this server wrote, when it can prove them", flush=True)
     if svc.api_monitor:
         print("[strata] API request monitor on (/api-monitor): the last 100 requests' prompts and answers are kept in "
               "memory" + ("" if svc.api_key else "; anyone who can reach this server can read them (no API key)"),
@@ -15761,6 +15758,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         raise SystemExit(f"[strata] {e}") from None
     if svc.agent_loop.active:
         print(agent_loop.start_line(svc.agent_loop, bool(svc.loop_guard)), flush=True)
+    tool_turns.configure(svc, switches, say=lambda m: print(m, flush=True))   # STRATA_TOOL_TURN_RESTORE (off by default)
     prompt_kind.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_THINKING_POLICY (off by default)
     context_dedup.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_CONTEXT_DEDUP (off by default, lossy)
     async_compact.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_ASYNC_COMPACT (off by default, lossy)
