@@ -9,6 +9,8 @@ The text stays in the prompt, at the same place; only its turn's role changes fr
 sent when the template cannot do this, or when any message text would appear less often than before (Service.render_prompt).
 
 The text gains the weight of a system message, so the switch is for servers whose clients are all trusted.
+
+Adapted from Ben1078/Strata, commit 8b90ab8077 (MIT): the method is theirs.
 """
 from __future__ import annotations
 
