@@ -34,6 +34,7 @@
 #include "strata/prefill/moe_fused_q36.hpp"
 #include "strata/prefill/mmq_ids_margin.hpp"
 #include "strata/prefill/moe_mmq.hpp"
+#include "strata/qwen35/argmax_rule.hpp"
 #include "strata/qwen35/context_fit.hpp"
 #include "strata/qwen35/engine.hpp"
 #include "strata/qwen35/sampling.hpp"
@@ -917,7 +918,8 @@ __global__ void k_route_scatter(const int32_t* ids, int n_ent, int K_, int32_t* 
 }
 
 /// The greedy pick of one logits row: out = argmax (lowest id on ties).  Stage 1: `gridDim.x` blocks each write the
-/// best of their stride into (pv, pi); stage 2 (one block, n = the stage-1 block count) reads those.
+/// best of their stride into (pv, pi); stage 2 (one block, n = the stage-1 block count) reads those.  A row of NaN and
+/// -inf only has no best: its pick is the start id, token 0 (strata/qwen35/argmax_rule.hpp).
 __global__ void k_argmax(const float* x, int n, int32_t* out, float* pv, int32_t* pi, bool stage2) {
     __shared__ float bv[kThreads];
     __shared__ int bi[kThreads];
@@ -927,10 +929,10 @@ __global__ void k_argmax(const float* x, int n, int32_t* out, float* pv, int32_t
     pi += (size_t) blockIdx.y * 128;
     out += blockIdx.y;
     float v = -INFINITY;
-    int id = 0x7fffffff;
+    int id = strata::qwen35::kArgmaxStart;
     if (stage2) {
         for (int i = threadIdx.x; i < n; i += blockDim.x)
-            if (pv[i] > v || (pv[i] == v && pi[i] < id)) { v = pv[i]; id = pi[i]; }
+            if (strata::qwen35::argmax_wins(pv[i], pi[i], v, id)) { v = pv[i]; id = pi[i]; }
     } else {
         for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)
             if (x[i] > v) { v = x[i]; id = i; }
@@ -942,7 +944,7 @@ __global__ void k_argmax(const float* x, int n, int32_t* out, float* pv, int32_t
         if ((int) threadIdx.x < s) {
             const float ov = bv[threadIdx.x + s];
             const int oi = bi[threadIdx.x + s];
-            if (ov > bv[threadIdx.x] || (ov == bv[threadIdx.x] && oi < bi[threadIdx.x])) {
+            if (strata::qwen35::argmax_wins(ov, oi, bv[threadIdx.x], bi[threadIdx.x])) {
                 bv[threadIdx.x] = ov;
                 bi[threadIdx.x] = oi;
             }
