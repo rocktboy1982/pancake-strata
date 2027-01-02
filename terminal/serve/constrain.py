@@ -36,9 +36,11 @@ import json
 import os
 import re
 import threading
+from collections import OrderedDict
 
 # the custom_calls grammar (T2a) assembles its special tokens from the frontend constants, never from
 # text literals; frontend imports nothing from serve, so this top-level import cannot cycle.
+from serve import tool_grammar
 from serve.frontend import CALL_END, FUNC_END, FUNC_START, PARAM_END, PARAM_START
 
 try:
@@ -59,7 +61,7 @@ def available() -> bool:
     return _llg is not None
 
 
-SWITCHES = ("STRATA_MASK_CHECK",)       # this file's own, off by default
+SWITCHES = ("STRATA_MASK_CHECK", "STRATA_TOOL_MASK_ARGS")       # this file's own, off by default
 
 
 def configure(config_env) -> None:
@@ -149,6 +151,8 @@ class Vocab:
         # writes it as one special token - both end the constrained turn, so a draft at or past them is not fed
         tool = self.single(TOOL_CALL)
         self.cut_ids = list(self.cut) + ([tool] if tool is not None and tool not in self.cut else [])
+        self.tool_sets: OrderedDict = OrderedDict()      # tool_matcher()'s compiled grammars, the last used at the end
+        self.tool_lock = threading.Lock()
 
     def single(self, text: str):
         """The id of `text` when the tokenizer writes it as ONE special token (<tool_call>, </think>), else None."""
@@ -351,6 +355,74 @@ def grammar(rf: dict | None, with_tools: bool, vocab: Vocab, tool_names=None) ->
     return _llg.LLMatcher.grammar_from_lark("\n".join(lines) + "\n")
 
 
+# ------------------------------------------------------------------ a call held to its end (STRATA_TOOL_MASK_ARGS=1)
+TOOL_SETS = 16                          # compiled tool sets kept per server
+TOOL_FUEL = 1_000_000                   # llguidance's work for one mask (its default, 200,000, is short for a long maxLength)
+
+
+def tool_matcher(vocab: Vocab, tools, called=(), single: bool = False, rf: dict | None = None):
+    """The matcher of the request's tools (serve/tool_grammar.py), compiled once per set: for copies (ToolConstraint).
+    `called`: names the parser takes beside them (called earlier in the conversation), held by name only.  `single`: one
+    call at most.  `rf`: the JSON format the turn may answer in instead.  ValueError: no grammar for them."""
+    fns = [f for f in map(tool_grammar.function_of, tools or []) if f]
+    schema = None if rf is None else {"type": "object"} if rf["type"] == "json_object" else (rf.get("json_schema") or {}).get("schema")
+    if rf is not None and not isinstance(schema, dict):
+        raise ValueError("json_schema without a schema object")
+    parts = [[f["name"], f["parameters"] if f.get("parameters") is not None else f.get("input_schema")] for f in fns]
+    key = json.dumps([parts, sorted(set(called) - {f["name"] for f in fns}), single, schema], ensure_ascii=False)
+    with vocab.tool_lock:
+        made = vocab.tool_sets.get(key)
+        if made is None:
+            made = vocab.tool_sets[key] = _compile_tools(vocab, fns, sorted(set(called)), single, schema)
+            while len(vocab.tool_sets) > TOOL_SETS:
+                vocab.tool_sets.popitem(last=False)
+        vocab.tool_sets.move_to_end(key)
+        if isinstance(made, str):
+            raise ValueError(made)
+        return made
+
+
+def _dead_end(m, bits: bytes) -> bool:
+    """`bits`, just computed by `m`: no token may follow, though the grammar has not ended (llguidance then allows the end token)."""
+    return not bits.strip(b"\0") or m.stop_reason() not in ("NotStopped", "NoExtension", "NoExtensionBias", "EndOfSentence")
+
+
+def _compile_tools(vocab, fns, called, single, schema):
+    """The compiled matcher, or why there is none.  A grammar llguidance does not take is written once more with every
+    value rule tried on its own, then tool by tool: what fails is held by name only."""
+    def say(text):
+        note_once(f"STRATA_TOOL_MASK_ARGS: {text}")
+
+    def matcher(text):
+        return _llg.LLMatcher(vocab.lltok, _llg.LLMatcher.grammar_from_lark(text), log_level=0, limits=_llg.LLParserLimits(step_lexer_fuel=TOOL_FUEL))
+
+    def ok(text):
+        m = matcher(text)
+        return not m.is_error() and not _dead_end(m, m.compute_bitmask())
+
+    def build(functions, free=(), careful=True):
+        calls, seen = tool_grammar.Calls(vocab, say, ok, careful), set()
+        for fn in functions + [{"name": n} for n in called]:
+            if fn["name"] not in seen:
+                seen.add(fn["name"])
+                calls.add(fn, free=fn["name"] in free or not any(fn is f for f in functions))
+        return matcher(calls.lark(single, schema))
+    try:
+        m = build(fns, careful=False)
+        if m.is_error():
+            m = build(fns)
+        if m.is_error():
+            why = {f["name"]: w for f in fns if (w := build([f]).get_error())}
+            for name, w in why.items():
+                say(f"tool {name}: only its name is held ({w.strip().splitlines()[0][:160]})")
+            m = build(fns, free=why)
+        for w in m.get_grammar_warnings() if not m.is_error() else ():
+            say(f"llguidance: {str(w)[:200]}")
+        return m if not m.is_error() else f"tools: {(m.get_error().strip().splitlines() or ['?'])[0][:200]}"
+    except (ValueError, RecursionError) as e:
+        return f"tools: {str(e)[:200]}"
+
+
 # ------------------------------------------------------------------ a masked window with drafts (1-1)
 def masks_for_window(m, drafts, cut_ids):
     """The masks for rows 0..k of one verify window: row 0 for the token the head picks now, row i for the token
@@ -424,7 +496,7 @@ class Constraint:
         self.call_end = vocab.single(CALL_END)
 
         self.vocab, self.armed = vocab, armed
-        self.m = _llg.LLMatcher(vocab.lltok, grammar_text, log_level=0)
+        self.m = _llg.LLMatcher(vocab.lltok, grammar_text, log_level=0) if isinstance(grammar_text, str) else grammar_text
         if self.m.is_error():
             raise ValueError(f"grammar: {self.m.get_error()}")
         self.tail = b""
@@ -628,3 +700,82 @@ class Constraint:
             yield t
             if t in self.vocab.eos:
                 return
+
+
+class ToolConstraint(Constraint):
+    """A turn whose tool calls are held to their end (STRATA_TOOL_MASK_ARGS=1, tool_matcher's grammars).  Where the tag is one
+    token and no JSON format is asked, the text between calls stays free as the thinking is (`MF cut=<tool_call>`: drafts run up
+    to the tag) and the matcher follows one call at a time; else it follows the whole turn.  Drafts inside a call are looked
+    through like those of a JSON answer: no token ends the lookahead but one the grammar refuses."""
+    check_behind = True                                   # (masks before every window cost a quarter of the decode speed here)
+
+    def __init__(self, vocab: Vocab, matcher, armed: bool, single: bool = False, with_json: bool = False):
+        super().__init__(vocab, matcher.deep_copy(), armed)
+        self.unused, self.single = matcher, single        # unused: the set's own, never fed
+        self.between = self.idle = self.tool_call is not None and not with_json     # idle: outside a call, nothing to hold
+
+    def active(self) -> bool:
+        return super().active() and not self.idle
+
+    def give_up(self, why: str) -> None:
+        self.failed = (why.strip().splitlines() or ["?"])[0][:160]
+        note_once(f"STRATA_TOOL_MASK_ARGS: gave the mask up in a turn ({self.failed}); the rest of the turn is free")
+        with self.vocab.tool_lock:                        # copies share the lexer, and a limit it hit stays: the next turn compiles anew
+            for key in [k for k, made in self.vocab.tool_sets.items() if made is self.unused]:
+                del self.vocab.tool_sets[key]
+
+    def mask(self) -> bytes | None:
+        """As Constraint's; a mask that allows no token, and a matcher that hit a limit, free the turn instead."""
+        if not self.active():
+            return None
+        try:
+            bits = self.m.compute_bitmask()
+        except Exception as e:                            # noqa: BLE001 - llguidance's limits (a regex or a row too complex)
+            bits, why = b"", str(e)
+        else:
+            why = "no token may follow"
+        if not bits or _dead_end(self.m, bits):
+            self.give_up(why)
+            return None
+        return bits
+
+    def reply(self, drafts=None) -> str:
+        if self.armed and self.failed is None and self.idle:
+            return f"MF cut={self.tool_call}"
+        if not self.active():
+            return super().reply()
+        try:
+            rows, why = masks_for_window(self.m, drafts or (), ()), "no token may follow"
+        except Exception as e:                            # noqa: BLE001 - as in mask()
+            rows, why = [], str(e)
+        rows = rows[:next((i for i, b in enumerate(rows) if not b.strip(b"\0")), len(rows))]
+        if not rows or (len(rows) == 1 and _dead_end(self.m, rows[0])):
+            self.give_up(why)
+            return "MF"
+        self.masked += len(rows)
+        text = [base64.b64encode(b).decode("ascii") for b in rows]
+        return "MK " + text[0] if len(rows) == 1 else f"MKN {len(rows)} " + " ".join(text)
+
+    def feed(self, t: int) -> None:
+        if self.failed is not None or not self.armed:
+            return super().feed(t)                        # (not armed: the thinking, up to its end)
+        if self.idle:
+            if t != self.tool_call:
+                return None
+            self.idle = not self.m.reset()
+        if not self.m.consume_token(t):
+            return self.give_up(self.m.get_error() or f"token {t} is outside the grammar")
+        if self.between and not self.single and self.m.is_stopped():
+            self.idle = True                              # the call is complete
+        return None
+
+    def observe(self, ids) -> None:
+        """All of them: a forced call's opening stands behind the thinking's end."""
+        for t in ids:
+            self.feed(t)
+
+    def restart(self, ids=()) -> None:
+        """A new turn of the reply begins: `ids` stand in it already (a forced call's opening)."""
+        self.failed, self.armed, self.idle, self.m = None, True, self.between, self.unused.deep_copy()   # (an error cannot be reset)
+        self.tail = b""
+        self.observe(ids)
