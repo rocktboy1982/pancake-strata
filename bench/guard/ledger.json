@@ -1741,7 +1741,7 @@
    },
    "log_proof": "tool turn restore on (STRATA_TOOL_TURN_RESTORE=1)",
    "gain": null,
-   "gain_note": "Not measured.",
+   "gain_note": "T-2582: merged history of two steps 3,160 -> 1,365 ms, of three steps 3,500 -> 995 ms (Qwen4).",
    "unprotected": "no case sends merged tool turns"
   },
   {
@@ -1760,7 +1760,7 @@
    },
    "log_proof": "STRATA_TRAILING_REMINDER=1: on: a last user",
    "gain": null,
-   "gain_note": "Not measured.",
+   "gain_note": "T-2579: turns 2 to 5 of a chat whose reminder moves 21.5 -> 5.3 s (Flash-Next).",
    "unprotected": "no case sends a transient reminder message"
   },
   {

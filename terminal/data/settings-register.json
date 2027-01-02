@@ -123629,6 +123629,17 @@
    "where": {
     "terminal/serve/tool_turns.py": "STRATA_TOOL_TURN_RESTORE"
    }
+  },
+  {
+   "name": "STRATA_TOOL_MASK_ARGS",
+   "kind": "env",
+   "family": "qwen4-35b-a3b",
+   "status": "opt-in",
+   "default": "0",
+   "note": "1 holds a tool call to the request's tools to its end with the token masks (names, each parameter once, required ones, JSON values by their schema, strings by enum / pattern / length), forced calls too; needs llguidance and an engine with token_mask; such a request goes without STRATA_TOOL_GUARD and --grammar on; docs/DETAILS.md",
+   "where": {
+    "terminal/serve/server.py": "STRATA_TOOL_MASK_ARGS"
+   }
   }
  ]
 }

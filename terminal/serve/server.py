@@ -2271,7 +2271,10 @@ class StrataEngine:
         # "MQ d1 d2 ..." (token_mask=2): the drafts become the multi-row lookahead (serve/constrain.py 1-2);
         # a bare "MQ" is answered as before, so an older engine never sees MKN.
         drafts = [int(w) for w in line.split()[1:] if w.lstrip("-").isdigit()]
-        line = "MF" if c is None else c.reply(drafts=drafts or None)
+        if line.startswith("MV"):                        # (mask=2: the tokens of the window that ran)
+            line = "MO" if c is None else c.check(drafts)
+        else:
+            line = "MF" if c is None else c.reply(drafts=drafts or None)
         try:
             self.proc.stdin.write(line + "\n")
             self.proc.stdin.flush()
@@ -4470,7 +4473,8 @@ class StrataEngine:
             f"GEN {int(max_new)}{self._gen_keys(sampling)}{pen}{self.draft_file_key(cancel)}{class_profile.key(getattr(self, 'info', None), ids)}{held}"
         c = (sampling or {}).get(constrain.KEY) if self.supports_mask and not embeddings else None
         if c is not None:
-            head += " mask=1"                               # the engine asks MQ before every window
+            # the engine asks MQ before every window, or (mask=2) shows the tokens of each one behind it: MV, c.check()
+            head += " mask=2" if hasattr(c, "check") and str((getattr(self, "info", None) or {}).get("mask_check")) == "1" else " mask=1"
         if prefill_only:                                 # split serving (serve/split.py): read the prompt, make no token
             if embeddings or int(max_new) != 0:
                 raise ValueError("prefill_only is a text prompt and max_new 0")
@@ -4547,7 +4551,7 @@ class StrataEngine:
                 if stall_state:
                     stall_state.clear()
                     
-                if line.startswith("MQ"):                           # serve/constrain.py: the mask for the next window
+                if line.startswith(("MQ", "MV")):                   # serve/constrain.py: the mask for the next window, or a check of the last
                     self._mask_reply(c, line)
                     continue
 
@@ -4644,8 +4648,8 @@ class StrataEngine:
                     except queue.Empty:
                         raise self._silent("the engine did not finish the request after it was stopped (STOP) "
                                            f"within {allow:.0f} s") from None
-                    if line is not None and line.startswith("MQ"):   # stopped: it still waits for an answer
-                        self._mask_reply(None)
+                    if line is not None and line.startswith(("MQ", "MV")):   # stopped: it still waits for an answer
+                        self._mask_reply(None, line)
                         continue
                     if line is None or line.startswith("ERR"):
                         break
@@ -7126,11 +7130,41 @@ class Service(LoopGuardService):
         the INFO key fall back to the prompt directive and the validation after the turn."""
         return bool(getattr(self.engine, "supports_mask", False)) and constrain.available()
 
-    def _with_constraint(self, sampling, tools, thinking, force=None):
+    def _tool_constraint(self, sampling, tools, thinking, force, called):
+        """STRATA_TOOL_MASK_ARGS=1: the request's sampling with a mask that holds its tool calls to their end
+        (constrain.ToolConstraint), a forced one too; None: not switched on, or nothing it can hold (then _with_constraint goes
+        on as without the switch).  `called`: the names the parser takes; None: any name, or no calls in the XML form.  The
+        request goes without --grammar on's key and without the tool guard: one of the three holds a call."""
+        if os.environ.get("STRATA_TOOL_MASK_ARGS") != "1" or not tools or called is None or not isinstance(sampling, dict) \
+                or self.family not in (None, "qwen4") or self.parser_cls is not OutputParser or sampling.get(responses_api.CUSTOM_CALLS_KEY):
+            return None
+        fmt = constrain.format_of(sampling) if force is None else None
+        if fmt is not None and fmt["type"] == "lark":
+            return None
+        if not self.mask_available():
+            return constrain.note_once("STRATA_TOOL_MASK_ARGS=1: off: it needs an engine with token_mask=1 or 2 in its INFO line and "
+                                       "llguidance (python -m pip install llguidance)")
+        try:
+            vocab = self.__dict__.get("_llg_vocab") or self.__dict__.setdefault("_llg_vocab", constrain.Vocab(self.tok, self.stop_ids))
+            choice = sampling.get("tool_choice")
+            single = sampling.get("parallel_tool_calls") is False or (isinstance(choice, dict) and choice.get("disable_parallel_tool_use") is True)
+            c = constrain.ToolConstraint(vocab, constrain.tool_matcher(vocab, tools, called, single, fmt), armed=not thinking,
+                                         single=single, with_json=fmt is not None)
+            if force and not thinking:                   # the prompt ends with the call's opening
+                c.observe(self.tok.encode(force, parse_special=True))
+        except Exception as e:                           # noqa: BLE001 - a schema nobody thought of: the request runs as without the switch
+            return constrain.note_once(f"STRATA_TOOL_MASK_ARGS: off for a request: {(str(e).splitlines() or ['?'])[0][:200]}")
+        constrain.note_once("STRATA_TOOL_MASK_ARGS: tool calls are masked token by token to their end (llguidance)")
+        return {**{k: v for k, v in sampling.items() if k != grammar_api.REQUEST_KEY}, constrain.KEY: c}
+
+    def _with_constraint(self, sampling, tools, thinking, force=None, called=None):
         """A JSON response format on an engine that takes token masks: the request's sampling with a fresh
         serve/constrain.Constraint for this pass (the schema, and with tools also a tool call).  Anything else -
         no format, an older engine, llguidance missing, a schema llguidance cannot compile - leaves it as it was:
         the prompt directive and the validation after the turn."""
+        held = self._tool_constraint(sampling, tools, thinking, force, called)
+        if held is not None:
+            return held
         fmt = constrain.format_of(sampling) if isinstance(sampling, dict) else None
         custom_entries = sampling.get(responses_api.CUSTOM_CALLS_KEY) if isinstance(sampling, dict) else None
         custom_calls = False
@@ -10393,12 +10427,14 @@ class Service(LoopGuardService):
                     ban_next_one = False            # next pass runs 1 token with stop_ids banned, then resumes unbiased
                     for ev in opening:
                         yield "event", ev
-                    sampling = self._with_constraint(sampling, tools, thinking, force=forced)   # serve/constrain.py (or unchanged)
+                    any_name = deferred or self.undeclared_tool_calls == "call"
+                    sampling = self._with_constraint(sampling, tools, thinking, force=forced,      # serve/constrain.py (or unchanged)
+                                                     called=declared if parse_tools and not raw and not any_name else None)
                     if not raw:
                         guard = guarded_run(self, sampling, lambda: parser.state in ("reasoning", "rcall")
                                             or bool(getattr(parser, "reasoning_now", False)), raw_ids, len(ids))
                     call_guard = tool_guard.for_request(self, sampling, tools if parse_tools and not raw else None, declared,
-                                                        deferred or self.undeclared_tool_calls == "call")
+                                                        any_name)
                     pass_n = 0      # (the passes of this request sent so far)
                     # pancake --grammar on (serve/grammar.py): the request's grammar, and the think tags the engine reads it by
                     gspec = (sampling or {}).get(grammar_api.REQUEST_KEY)
@@ -10747,6 +10783,8 @@ class Service(LoopGuardService):
                                 parser.display_filter = ToolArgDisplayFilter(self.opencc)
                             detok, tail = Detokenizer(self.tok), ""
                             prompt = prompt + seg + extra
+                            if isinstance(c := (sampling or {}).get(constrain.KEY), constrain.ToolConstraint):
+                                c.restart(thinking=bool(thinking and thinks))
                             finish = "length"
                             continue
                         if (not raw and self.inkling and finish == "stop" and not close_retried and not answered and not wrap and not opens
@@ -10907,6 +10945,8 @@ class Service(LoopGuardService):
                                     if self.opencc is not None and not raw:
                                         parser.display_filter = ToolArgDisplayFilter(self.opencc)
                                     detok, tail, parser_done, force, budget = Detokenizer(self.tok), "", False, None, None
+                                    if isinstance(c := (sampling or {}).get(constrain.KEY), constrain.ToolConstraint):
+                                        c.restart(self.tok.encode(forced_text or "", parse_special=True))
                                     if forced_text:     # a forced call (tool_choice): its opening again, read as
                                         for ev in cut(parser.feed(forced_text)):     # if the model had written it
                                             yield "event", ev
@@ -15758,6 +15798,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         raise SystemExit(f"[strata] {e}") from None
     if svc.agent_loop.active:
         print(agent_loop.start_line(svc.agent_loop, bool(svc.loop_guard)), flush=True)
+    constrain.configure(cfg.get("env"))                 # STRATA_TOOL_MASK, STRATA_TOOL_MASK_ARGS (off by default)
     tool_turns.configure(svc, switches, say=lambda m: print(m, flush=True))   # STRATA_TOOL_TURN_RESTORE (off by default)
     prompt_kind.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_THINKING_POLICY (off by default)
     context_dedup.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_CONTEXT_DEDUP (off by default, lossy)
