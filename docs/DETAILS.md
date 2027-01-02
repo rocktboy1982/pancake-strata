@@ -796,7 +796,22 @@ bare-call grammar is opt-in and off by default, and like every mask
 setting it needs an engine with `token_mask` and the `llguidance` package; without them the request is
 unconstrained exactly as before.
 
-The masks leave a function tool's arguments free. `STRATA_TOOL_GUARD=1` (environment, off by default) holds a call to
+`STRATA_TOOL_MASK_ARGS=1` (environment, off by default; same engine and package) holds the whole call, for models that write
+it as `<function=...>` tags: the tool's name, the parameters' names in any order but each once, the required ones before
+the close, and the values. A value that is not a string is JSON after its own schema (`$ref`, `anyOf`, `pattern`, limits;
+`oneOf` as `anyOf`). A nested object takes its keys in any order, each once, and only the declared ones unless
+`additionalProperties` lets others in; the few that llguidance has to read whole (`patternProperties`, `minProperties`,
+`if`, `not` and the like) want the schema's order. A string is held to its `enum`, `pattern`, `minLength` / `maxLength` (to 512) and the formats date, time, date-time, uuid and ipv4, and a free one ends where the server's parser ends it. Names
+beside the declared ones are refused unless `additionalProperties` lets them in. It works for a forced `tool_choice`, for
+several calls in a turn (one at most with `parallel_tool_calls: false` or Anthropic's `disable_parallel_tool_use`) and for the
+call branch beside a JSON format. Where `<tool_call>` is one token the text around the calls stays free and drafts run up to
+the tag; inside a call they go on with `token_mask=2`. Not held: conditions over several parameters, a pattern with
+look-around, "each once" past 63 parameters; what cannot be held costs that parameter or tool alone its check, and the log
+names it. A tool set is compiled once and kept (16 sets); 30 tools of 10 parameters took 16 ms, a mask 0.02 ms in free text,
+0.1 ms in JSON and 2 ms at a tag or in a string with a `maxLength` (248K tokens, llguidance 1.11.0). A request held this way
+goes without `STRATA_TOOL_GUARD` and `--grammar on`; the loop guard (`STRATA_LOOP_GUARD`) stays. Requests with deferred tools or `"undeclared_tool_calls": "call"` are not held.
+
+Without that switch the masks leave a function tool's arguments free. `STRATA_TOOL_GUARD=1` (environment, off by default) holds a call to
 the request's tools without a package or a question per window: the engine reads along from the `<tool_call>` token on,
 and a token that leaves the tool's schema is drawn again from the tokens that stay in it. Held are the tool's name, the
 parameters' names (each once), the required parameters, and the values of integers, numbers, booleans, null and `enum`

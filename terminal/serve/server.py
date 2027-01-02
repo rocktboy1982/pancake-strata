@@ -7125,11 +7125,41 @@ class Service(LoopGuardService):
         the INFO key fall back to the prompt directive and the validation after the turn."""
         return bool(getattr(self.engine, "supports_mask", False)) and constrain.available()
 
-    def _with_constraint(self, sampling, tools, thinking, force=None):
+    def _tool_constraint(self, sampling, tools, thinking, force, called):
+        """STRATA_TOOL_MASK_ARGS=1: the request's sampling with a mask that holds its tool calls to their end
+        (constrain.ToolConstraint), a forced one too; None: not switched on, or nothing it can hold (then _with_constraint goes
+        on as without the switch).  `called`: the names the parser takes; None: any name, or no calls in the XML form.  The
+        request goes without --grammar on's key and without the tool guard: one of the three holds a call."""
+        if os.environ.get("STRATA_TOOL_MASK_ARGS") != "1" or not tools or called is None or not isinstance(sampling, dict) \
+                or self.family not in (None, "qwen4") or self.parser_cls is not OutputParser or sampling.get(responses_api.CUSTOM_CALLS_KEY):
+            return None
+        fmt = constrain.format_of(sampling) if force is None else None
+        if fmt is not None and fmt["type"] == "lark":
+            return None
+        if not self.mask_available():
+            return constrain.note_once("STRATA_TOOL_MASK_ARGS=1: off: it needs an engine with token_mask=1 or 2 in its INFO line and "
+                                       "llguidance (python -m pip install llguidance)")
+        try:
+            vocab = self.__dict__.get("_llg_vocab") or self.__dict__.setdefault("_llg_vocab", constrain.Vocab(self.tok, self.stop_ids))
+            choice = sampling.get("tool_choice")
+            single = sampling.get("parallel_tool_calls") is False or (isinstance(choice, dict) and choice.get("disable_parallel_tool_use") is True)
+            c = constrain.ToolConstraint(vocab, constrain.tool_matcher(vocab, tools, called, single, fmt), armed=not thinking,
+                                         single=single, with_json=fmt is not None)
+            if force and not thinking:                   # the prompt ends with the call's opening
+                c.observe(self.tok.encode(force, parse_special=True))
+        except Exception as e:                           # noqa: BLE001 - a schema nobody thought of: the request runs as without the switch
+            return constrain.note_once(f"STRATA_TOOL_MASK_ARGS: off for a request: {(str(e).splitlines() or ['?'])[0][:200]}")
+        constrain.note_once("STRATA_TOOL_MASK_ARGS: tool calls are masked token by token to their end (llguidance)")
+        return {**{k: v for k, v in sampling.items() if k != grammar_api.REQUEST_KEY}, constrain.KEY: c}
+
+    def _with_constraint(self, sampling, tools, thinking, force=None, called=None):
         """A JSON response format on an engine that takes token masks: the request's sampling with a fresh
         serve/constrain.Constraint for this pass (the schema, and with tools also a tool call).  Anything else -
         no format, an older engine, llguidance missing, a schema llguidance cannot compile - leaves it as it was:
         the prompt directive and the validation after the turn."""
+        held = self._tool_constraint(sampling, tools, thinking, force, called)
+        if held is not None:
+            return held
         fmt = constrain.format_of(sampling) if isinstance(sampling, dict) else None
         custom_entries = sampling.get(responses_api.CUSTOM_CALLS_KEY) if isinstance(sampling, dict) else None
         custom_calls = False
@@ -10377,12 +10407,14 @@ class Service(LoopGuardService):
                     ban_next_one = False            # next pass runs 1 token with stop_ids banned, then resumes unbiased
                     for ev in opening:
                         yield "event", ev
-                    sampling = self._with_constraint(sampling, tools, thinking, force=forced)   # serve/constrain.py (or unchanged)
+                    any_name = deferred or self.undeclared_tool_calls == "call"
+                    sampling = self._with_constraint(sampling, tools, thinking, force=forced,      # serve/constrain.py (or unchanged)
+                                                     called=declared if parse_tools and not raw and not any_name else None)
                     if not raw:
                         guard = guarded_run(self, sampling, lambda: parser.state in ("reasoning", "rcall")
                                             or bool(getattr(parser, "reasoning_now", False)), raw_ids, len(ids))
                     call_guard = tool_guard.for_request(self, sampling, tools if parse_tools and not raw else None, declared,
-                                                        deferred or self.undeclared_tool_calls == "call")
+                                                        any_name)
                     pass_n = 0      # (the passes of this request sent so far)
                     # pancake --grammar on (serve/grammar.py): the request's grammar, and the think tags the engine reads it by
                     gspec = (sampling or {}).get(grammar_api.REQUEST_KEY)
@@ -10731,6 +10763,8 @@ class Service(LoopGuardService):
                                 parser.display_filter = ToolArgDisplayFilter(self.opencc)
                             detok, tail = Detokenizer(self.tok), ""
                             prompt = prompt + seg + extra
+                            if isinstance(c := (sampling or {}).get(constrain.KEY), constrain.ToolConstraint):
+                                c.restart(thinking=bool(thinking and thinks))
                             finish = "length"
                             continue
                         if (not raw and self.inkling and finish == "stop" and not close_retried and not answered and not wrap and not opens
@@ -10891,6 +10925,8 @@ class Service(LoopGuardService):
                                     if self.opencc is not None and not raw:
                                         parser.display_filter = ToolArgDisplayFilter(self.opencc)
                                     detok, tail, parser_done, force, budget = Detokenizer(self.tok), "", False, None, None
+                                    if isinstance(c := (sampling or {}).get(constrain.KEY), constrain.ToolConstraint):
+                                        c.restart(self.tok.encode(forced_text or "", parse_special=True))
                                     if forced_text:     # a forced call (tool_choice): its opening again, read as
                                         for ev in cut(parser.feed(forced_text)):     # if the model had written it
                                             yield "event", ev
