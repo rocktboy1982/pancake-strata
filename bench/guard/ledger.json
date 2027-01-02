@@ -396,7 +396,7 @@
   {
    "id": "q36-experts-used",
    "what": "Qwen3.6: fewer routed experts per token than the file asks for (lossy)",
-   "status": "carried",
+   "status": "dropped",
    "kind": "speed",
    "origin": "fork",
    "models": [
@@ -406,16 +406,14 @@
    "env": {
     "STRATA_Q36_EXPERTS_USED": null
    },
-   "where": {
-    "engine/src/qwen35/q36_engine.cu": "of the model's %lld routed experts per token"
-   },
-   "log_proof": "routed experts per token",
-   "gain": null,
-   "gain_note": "v0.2.17 line, 2026-11-18, n=5-6: decode +17.8 / +17.9 % at 6 of 8, +12.3 / +10.8 % at 7 of 8 (T-906). The quality has not been checked; not measured again on v0.2.48",
-   "protected_by": [
-    "code decode_tps",
-    "edit decode_tps"
-   ]
+   "gain": [
+    {
+     "text": "decode +17.8 / +17.9 % at 6 of 8, +12.3 / +10.8 % at 7 of 8 (n=5-6), lossy, quality never checked",
+     "evidence": "T-906",
+     "base": "v0.2.17 line, RX 7900 XT"
+    }
+   ],
+   "reason": "taken out on 2027-01-03: it was ported from serboox/strata, whose repository is gone, so the licence cannot be checked; to be written anew from a description"
   },
   {
    "id": "q36-pf-grouped",
