@@ -30405,6 +30405,8 @@ int main(int argc, char** argv) {
                     return 1;
                 }
         }
+        strata::spec::DraftPolicy bpolicy(std::max(2, pmtp_rows_per_slot));   // one for all the slots (see STRATA_PIPED_LOOKUP below)
+        bpolicy.set_robust(true);   // (a round that waited for something else counts little, it does not price a size out)
         // the chain of slot b has landed: its proposals are the slot's next drafts (1), still drafting (0), or an error (-1)
         auto pmtp_poll_draft = [&](int b, bool wait) -> int {
             if (!pm_drafting[(size_t) b]) return 1;
@@ -30430,6 +30432,11 @@ int main(int argc, char** argv) {
                 sl.draft[(size_t) sl.n_drafts] = tok[sl.n_drafts];
                 ++sl.n_drafts;
             }
+            if (bpolicy.cost_fit() && !slot_mtp[(size_t) b]->prob()) {   // STRATA_DRAFT_COST_FIT: the whole chain is at hand
+                std::copy(tok, tok + pm_drafts, sl.draft.begin());
+                std::copy(prob, prob + pm_drafts, sl.dprob.begin());
+                sl.n_drafts = bpolicy.fit_window(1 + sl.n_drafts, 1 + pm_drafts, sl.dprob.data()) - 1;
+            }
             sl.draft_ready = true;
             return 1;
         };
@@ -30449,8 +30456,6 @@ int main(int argc, char** argv) {
                                  "rows, the prompt lookup's drafts where they promise more than the draft layer's\n",
                          pmtp_rows_per_slot);
         }
-        strata::spec::DraftPolicy bpolicy(std::max(2, pmtp_rows_per_slot));
-        bpolicy.set_robust(true);   // (a round that waited for something else counts little, it does not price a size out)
         int64_t bt_lk_windows = 0, bt_lk_drafts = 0, bt_lk_ok = 0;
         // STRATA_SLOT_READ: prompt rows the slots read themselves, turns read, windows sent ahead through an idle group
         int64_t bt_rd_rows = 0, bt_rd_turns = 0, bt_rd_ahead = 0;
@@ -30549,7 +30554,7 @@ int main(int argc, char** argv) {
                     sl.drafts_off += blk.n - 1;   // #5890: the slot's own counters, for its BDONE
                     sl.drafts_acc += blk.keep - 1;
                 }
-                if (plk && !blk.rd) {
+                if ((plk || bpolicy.cost_fit()) && !blk.rd) {
                     // The policy's sample: the window's size and what it kept, in the slot's time since its last verdict
                     // (what a window of that size costs the conversation, the other group's turn included).  Not timed:
                     // the first round after an admission, a round in which a graph was captured (a batch layout's first
@@ -30561,6 +30566,7 @@ int main(int argc, char** argv) {
                     if (sl.rounds > 0)
                         bpolicy.observe(sl.w_lk, blk.n, blk.keep - 1, sl.w_lk ? sl.lk_m : 0,
                                         caps == sl.caps && ms < 150.0 ? ms : 0.0);
+                    if (bpolicy.cost_fit() && !sl.w_lk) bpolicy.observe_probs(sl.dprob.data(), blk.n - 1, blk.keep - 1);
                     ++sl.rounds;
                     sl.t_round = now;
                     sl.caps = caps;
@@ -31602,6 +31608,7 @@ int main(int argc, char** argv) {
                 if (bt_rd_rows > 0)
                     std::fprintf(stderr, " (read in the slots: %lld prompt tokens, %lld turns, %lld windows ahead)",
                                  (long long) bt_rd_rows, (long long) bt_rd_turns, (long long) bt_rd_ahead);
+                if (pmtp && bpolicy.cost_fit()) std::fprintf(stderr, " (draft cost fit: %s)", bpolicy.fit().text().c_str());
                 std::fprintf(stderr, "\n");
                 p4.flush();
                 pa_rounds = pa_swaps = 0;
@@ -38415,6 +38422,7 @@ int main(int argc, char** argv) {
             // This request's source planner: the live policy at its start, then only committed outcomes (no round
             // times, no rows past the accepted ones: their Philox counters are drawn again by the next rounds).
             auto source_policy = policy;
+            source_policy.set_cost_fit(false);
             strata::core::MtpDrafter::DraftResult generation;
             strata::core::gated::Packet proposal; // immutable through the synchronous verifier call
             bool first_window = true;
@@ -40721,6 +40729,8 @@ int main(int argc, char** argv) {
                         bw_cs.first_window = first_window;
                         T = srv_bw_spec.choose_window(bw_cs).chosen_t;
                     }
+                    const bool fit_mtp = use_mtp && req_draft_on && !req_df2 && !srv_mtp_tree && !active_mtp().prob();   // STRATA_DRAFT_COST_FIT
+                    if (fit_mtp && !first_window && !merged) T = policy.fit_window(T, S_mtp, dprob.data());
                     if (first_window) T = merge_T > 0 ? merge_T : 1;
                     // a repeat of earlier context (prompt lookup) where the MTP's own first guess agrees: the policy takes it
                     // when its expected tokens per ms, from the measured acceptance and window costs, beat the MTP window's
@@ -41715,18 +41725,19 @@ int main(int argc, char** argv) {
 #endif
                 const GatedDraftLimit draft_limit(active_mtp(), gated_proposal, S_mtp, p + a + 1, o.max_context);
                 auto draft_mtp_only = [&]() -> bool {
+                    const float fit_floor = active_mtp().prob() ? (float) req_spec_min_p : policy.draft_floor((float) req_spec_min_p);
 #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL)
                     if (merged && solo_merge && a > 0) {   // STRATA_START_MERGE: the rows before are the prompt's and were read above; one row to draft from
                         strata::core::MtpDrafter& dm = active_mtp();
                         dm.set_source_R(ver.final_R_all() + (size_t) a * (size_t) g.hc * (size_t) g.n_embd);
-                        const bool ok = dm.draft(1, outv.data() + a, p + a, 0, drafts.data(), err, dprob.data(), (float) req_spec_min_p, nullptr,
+                        const bool ok = dm.draft(1, outv.data() + a, p + a, 0, drafts.data(), err, dprob.data(), fit_floor, nullptr,
                                                  gated_proposal ? &generation : nullptr);
                         dm.set_source_R(nullptr);
                         return ok;
                     }
 #endif
                     if (!srv_mtp_tree) {
-                        return active_mtp().draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p,
+                        return active_mtp().draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), fit_floor,
                                               nullptr, gated_proposal ? &generation : nullptr);
                     }
                     static const float mt_min_p = [] {
@@ -41910,7 +41921,7 @@ int main(int argc, char** argv) {
                     std::fprintf(df2_trace, "\n");
                     tr_k = 0;
                 }
-                if (spec_cost && use_mtp && timed_round && !from_sfx && !win_forced) policy.observe_probs(dwin_s.data(), T_mtp - 1, a);
+                if ((spec_cost || (policy.cost_fit() && !req_df2)) && use_mtp && timed_round && !from_sfx && !win_forced) policy.observe_probs(dwin_s.data(), T_mtp - 1, a);
                 if (dc_learning || dc_calib) policy.set_busy_age(std::chrono::duration<double>(Clock::now() - dc_busy_since).count());
                 if (timed_round && !eos && chain_n == 0 && ((sfx_pad > 0 && from_sfx) || win_forced))   // a window run for its size's sake: its time only
                     policy.observe_forced(T, std::chrono::duration<double, std::milli>(Clock::now() - round0).count());
@@ -43068,6 +43079,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "\n");
             }
             o.draft_adapter.finish(serving_control,o.pipeline_windows>=2?"pipeline":"serial",0);
+            if (policy.cost_fit()) std::fprintf(stderr, "strata serve: draft cost fit (since the start): %s\n", policy.fit().text().c_str());
             if (sfx_windows > 0)
                 std::fprintf(stderr, "strata serve: suffix drafts: %lld windows, %lld of %lld drafts accepted\n",
                              (long long) sfx_windows, (long long) sfx_ok, (long long) sfx_drafts);
@@ -44692,6 +44704,8 @@ int main(int argc, char** argv) {
                          cli_bpe_codec.ready() ? "on" : "off");
         strata::spec::DraftPolicy policy(o.spec);   // MTP or lookup window (see draft_policy.hpp)
         auto source_policy = policy;   // this generation's: committed outcomes only (observe_committed)
+        source_policy.set_cost_fit(false);
+        const bool fit_mtp = use_mtp && !spec_uses_df2 && !mtp.prob();   // STRATA_DRAFT_COST_FIT: deterministic MTP drafts only
         strata::spec::DraftPolicy::ChainState chain_st;
         int chain_rows = 1;   // STRATA_SPEC_COST: the window the cost-aware rule kept in the MTP chain just drafted
         if (const char* tab = ::strata::program::RuntimeConfig::value("STRATA_SPEC_COST_TABLE"); spec_cost && tab != nullptr && tab[0] != '\0') {
@@ -45280,7 +45294,8 @@ int main(int argc, char** argv) {
                 return true;
             }
 #endif
-            return mtp.draft_long(T_, outv.data(), p, a_, drafts.data(), err, dprob.data(), (float) o.spec_min_p,
+            return mtp.draft_long(T_, outv.data(), p, a_, drafts.data(), err, dprob.data(),
+                                  fit_mtp ? policy.draft_floor((float) o.spec_min_p) : (float) o.spec_min_p,
                                   nullptr, gated_proposal ? &generation : nullptr);
         };
         int win_cap = o.spec;   // the widest window the VRAM allows (lowered on an out-of-memory capture, see below)
@@ -45371,6 +45386,7 @@ int main(int argc, char** argv) {
                 bw_cs.first_window = first_window;
                 T = cli_bw_spec.choose_window(bw_cs).chosen_t;
             }
+            if (fit_mtp && draft_on && !first_window && t_cycle.empty()) T = policy.fit_window(T, S_mtp, dprob.data());
 #ifdef STRATA_Q4_OPT   // qwen4-opt: no drafter at all on the q4_lite shape = one-token windows (a lookup draft below can still widen it)
             if (first_window || (!draft_on && strata::core::q4_opt_enabled())) T = 1;
 #else
@@ -45757,7 +45773,7 @@ int main(int argc, char** argv) {
                 t_cycle_ms[(size_t) T] += round_ms;
                 ++t_cycle_n[(size_t) T];
             }
-            if (spec_cost && use_mtp && timed_round && !from_sfx) policy.observe_probs(dwin.data(), T_mtp - 1, a);
+            if ((spec_cost || (fit_mtp && policy.cost_fit())) && use_mtp && timed_round && !from_sfx) policy.observe_probs(dwin.data(), T_mtp - 1, a);
             if ((o.bw_deep_spec || cli_spec_ctrl_v2 || cli_spec_dinkelbach) && spec_uses_df2 && timed_round) {
                 double pb1 = 0.0, pb2 = 0.0, sv = 1.0;
                 const int max_dwin = (int) dwin.size();
@@ -45811,6 +45827,7 @@ int main(int argc, char** argv) {
         if (o.lookup_chain > 0)
             std::printf("%-24s %lld windows, chained drafts accepted %lld of %lld\n", "lookup chain",
                         (long long) chain_windows, (long long) chain_ok, (long long) chain_drafts);
+        if (policy.cost_fit()) std::printf("%-24s %s\n", "draft cost fit", policy.fit().text().c_str());
         if (spec_cost) std::printf("%-24s %s\n", "spec cost table", policy.cost_table_text().c_str());
         if (!t_cycle.empty()) {
             std::printf("%-24s", "window cost (ms/round)");

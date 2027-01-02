@@ -32,6 +32,8 @@
 #include <string>
 #include <vector>
 
+#include "strata/spec/draft_cost_fit.hpp"
+
 namespace strata::spec {
 
 namespace detail {
@@ -349,6 +351,17 @@ public:
     void observe_probs(const float* p, int n_window_drafts, int accepted);
     double draft_rate(double p) const;     // acceptance of an MTP draft that came with probability p
 
+    /// STRATA_DRAFT_COST_FIT=1 (read by the constructor; draft_cost_fit.hpp): the learned cost curve sizes the MTP's windows (fit_window)
+    /// and the lookup's (choose).  Out of use with fixed costs.  A generation whose drafts are drawn at random must not use it.
+    void set_cost_fit(bool on) { fit_.set_on(on); }
+    bool cost_fit() const { return fit_.on() && !fixed_; }
+    const DraftCostFit& fit() const { return fit_; }
+    /// The rows to verify of an MTP window: `old_t` = the older rule's choice (returned as it is when the fit is not in use), `cap` = the
+    /// widest window, `p` = the drafts' probabilities, 0 past the last draft computed.
+    int fit_window(int old_t, int cap, const float* p);
+    /// The minimum probability for the MTP's next chain: `min_p`, or lower when one more row is cheap enough for less likely drafts.
+    float draft_floor(float min_p) const;
+
 private:
     static int bucket(int match);
     double mtp_tokens(int t) const;
@@ -366,6 +379,7 @@ private:
     mutable std::array<int, kBuckets> declined_{};         // D3 (#8501): consecutive declined lookup offers per match bucket
     double rounds_ = 0;                                    // rounds observed so far
     bool robust_ = false;
+    mutable DraftCostFit fit_;                             // STRATA_DRAFT_COST_FIT (choose() counts its windows, as declined_)
     bool fixed_ = false;                                   // set_fixed_costs: no round time changes a cost
     bool learning_ = false;                                // set_learning: round times also go to learner_
     double busy_age_ = -1.0;                               // set_busy_age

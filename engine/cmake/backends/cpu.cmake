@@ -118,6 +118,9 @@ if(STRATA_BUILD_TESTS)
     target_link_options(draft_policy_test PRIVATE /STACK:8388608)
   endif()
   add_test(NAME draft_policy_test COMMAND draft_policy_test)
+  add_executable(draft_cost_fit_test src/spec/draft_cost_fit_test.cpp)   # STRATA_DRAFT_COST_FIT on simulated engines
+  target_link_libraries(draft_cost_fit_test PRIVATE strata_spec)
+  add_test(NAME draft_cost_fit_test COMMAND draft_cost_fit_test)
   if(NOT STRATA_GEOMETRY_FILE AND STRATA_GEOMETRY STREQUAL "q4_lite")
     add_executable(chats_rule_test src/program/chats_rule_test.cpp)   # STRATA_CHATS_DRAFTS: how many drafts each chat of a step sends
     target_include_directories(chats_rule_test PRIVATE include)

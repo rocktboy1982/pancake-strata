@@ -13374,6 +13374,41 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_DRAFT_COST_FIT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/spec/draft_policy.cpp",
+     "line": 74,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [
+    "docs/DETAILS.md:736"
+   ],
+   "first_commit": "",
+   "first_date": "",
+   "since": "",
+   "last_commit": "",
+   "last_date": "",
+   "status": "opt-in",
+   "owner": "spec",
+   "note": "=1: the number of drafts per window follows the window times this run has measured (spec/draft_cost_fit.hpp). Changes how many drafts are checked, never which token is accepted. Not used with drafts drawn at random (STRATA_SPEC_PROB=1) or with fixed draft costs. Simulated only so far, not measured on a GPU.",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_DRAFT_COUNTS",
    "backends": [
     "cuda-hip"

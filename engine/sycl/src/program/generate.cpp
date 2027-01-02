@@ -15084,6 +15084,7 @@ int main(int argc, char **argv) try {
                     wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                     T = strata::spec::choose_window(wr);
                 }
+                if (draft_on && !use_df2 && !first_window) T = policy.fit_window(T, S_mtp, dprob.data());   // STRATA_DRAFT_COST_FIT
                 if (first_window) T = 1;
                 // a repeat of earlier context (prompt lookup) where the MTP's own first guess agrees: the policy takes it
                 // when its expected tokens per ms, from the measured acceptance and window costs, beat the MTP window's
@@ -15116,6 +15117,8 @@ int main(int argc, char **argv) try {
                         chain_n = policy.chain(T, p_mtp, chain_n, cm);
                     }
                 }
+                std::array<float, 64> dwin{};   // the probabilities this window was chosen from (STRATA_DRAFT_COST_FIT)
+                std::copy_n(dprob.begin(), std::min(dprob.size(), dwin.size()), dwin.begin());
                 const int T_mtp = T;
                 T += chain_n;
                 const bool timed_round = !first_window;
@@ -15344,7 +15347,7 @@ int main(int argc, char **argv) try {
                     if (ctx_timing) std::fprintf(stderr, "strata serve: DFlash2: the request-end context update (%d rows) took %.1f ms\n", a + 1, std::chrono::duration<double, std::milli>(Clock::now() - tctx).count());
                 }
                 const bool drafted = !draft_on || eos || produced_n >= max_new ||
-                                     (use_df2 ? (defer_df2(a) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p));
+                                     (use_df2 ? (defer_df2(a) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), policy.draft_floor((float) req_spec_min_p)));
                 draft_trace.finish();
                 {
                     const Clock::time_point tw3 = Clock::now();
@@ -15362,6 +15365,7 @@ int main(int argc, char **argv) try {
                     std::printf("ERR %s\n", err.c_str());
                     return 1;
                 }
+                if (policy.cost_fit() && !use_df2 && timed_round && !from_sfx) policy.observe_probs(dwin.data(), T_mtp - 1, a);
                 if (timed_round && !eos && chain_n == 0)
                     policy.observe(from_sfx, T, a, sfx_match,
                                    std::chrono::duration<double, std::milli>(Clock::now() - round0).count());
@@ -15722,6 +15726,7 @@ int main(int argc, char **argv) try {
                              (unsigned long long) look, (double) miss * 4224.0 / 1048576.0,
                              over ? " - OVERFLOW (too few resident cells)" : "");
             }
+            if (policy.cost_fit()) std::fprintf(stderr, "strata serve: draft cost fit (since the start): %s\n", policy.fit().text().c_str());
             if (sfx_windows > 0)
                 std::fprintf(stderr, "strata serve: suffix drafts: %lld windows, %lld of %lld drafts accepted\n",
                              (long long) sfx_windows, (long long) sfx_ok, (long long) sfx_drafts);
@@ -16658,6 +16663,7 @@ int main(int argc, char **argv) try {
                 wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                 T = strata::spec::choose_window(wr);
             }
+            if (draft_on && !use_df2 && !first_window) T = policy.fit_window(T, S_mtp, dprob.data());   // STRATA_DRAFT_COST_FIT
             if (first_window) T = 1;
             bool from_sfx = false;
             int sfx_match = 0;
@@ -16687,6 +16693,8 @@ int main(int argc, char **argv) try {
                     chain_n = policy.chain(T, p_mtp, chain_n, cm);
                 }
             }
+            std::array<float, 64> dwin{};   // the probabilities this window was chosen from (STRATA_DRAFT_COST_FIT)
+            std::copy_n(dprob.begin(), std::min(dprob.size(), dwin.size()), dwin.begin());
             const int T_mtp = T;
             T += chain_n;
             const bool timed_round = !first_window;
@@ -16818,7 +16826,7 @@ int main(int argc, char **argv) try {
                 break;
             }
             const bool drafted = !draft_on || (int64_t) produced.size() >= max_new ||
-                                 (use_df2 ? (defer_df2(a) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) o.spec_min_p));
+                                 (use_df2 ? (defer_df2(a) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), policy.draft_floor((float) o.spec_min_p)));
             if (adapt_thr.joinable()) adapt_thr.join();
             if (!adapt_ok) return 1;
             if (!drafted) {
@@ -16829,6 +16837,7 @@ int main(int argc, char **argv) try {
             p += a + 1;
             const double round_ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
             total_ms += round_ms;
+            if (policy.cost_fit() && !use_df2 && timed_round && !from_sfx) policy.observe_probs(dwin.data(), T_mtp - 1, a);
             if (timed_round && chain_n == 0) policy.observe(from_sfx, T, a, sfx_match, round_ms);
             else if (timed_round) policy.observe_chain(T_mtp, chain_n, a, cm, round_ms);
             if (rounds % 64 == 0)
@@ -16853,6 +16862,7 @@ int main(int argc, char **argv) try {
             for (size_t i = 1; i < window_hist.size(); ++i) std::printf(" T%zu:%lld", i, (long long) window_hist[i]);
             std::printf("  (min draft probability %.2f)\n", o.spec_min_p);
         }
+        if (policy.cost_fit()) std::printf("%-24s %s\n", "draft cost fit", policy.fit().text().c_str());
         if (o.suffix_draft > 0)
             std::printf("%-24s %lld windows, drafts accepted %lld of %lld\n", "suffix drafts", (long long) sfx_windows,
                         (long long) sfx_ok, (long long) sfx_drafts);

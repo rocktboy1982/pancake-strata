@@ -733,6 +733,17 @@ applies at the next start. Network, key, MCP and program keys are not editable t
   correctness change, not a speed change. `spec_admission_test` enumerates the rule exactly for a two-token vocabulary,
   `gated_proposal_test` checks the proposal packet and `spec_proposal_parity` checks the GPU verifier against a CPU
   reference. A model-level distribution run is not published yet.
+- `STRATA_DRAFT_COST_FIT=1` (off by default): the number of drafts follows the window times measured in this run. With experts
+  in RAM one more draft costs less than the one before, because neighbouring tokens share experts; how much less depends on
+  the model, the text and the machine. The engine fits a curve to the times of its own windows and checks one more draft only
+  while its chance to be accepted is worth the extra time at the present tokens per second. It sizes the MTP's windows and the
+  prompt lookup's, for one chat and for the slots of `STRATA_PIPED_MTP`. Until 24 windows of two sizes are measured the usual
+  rule decides. It changes how many drafts are checked, never which token is accepted; another window length can change the last
+  bits of the logits, as it does today, and two runs can use different lengths. It is not used for drafts drawn at random
+  (`STRATA_SPEC_PROB=1`), for DFlash2's own windows and draft trees, for one chat's pipelined windows, or once a fixed cost table
+  (`--draft-costs`, `STRATA_SPEC_FIXED=1`) decides. The log says at the start that it is on and, after each request, how often it
+  chose longer or shorter than the usual rule. `draft_cost_fit_test` checks it on simulated engines; it has not been measured on a
+  GPU yet.
 - With `STRATA_SPEC_PROB=1` the CPU experts of a native (IQ) pack compute a token's rows the same way whatever the window
   width: the grouped kernels that round differently from the one-token result are replaced by the one-token arithmetic,
   and the grouped kernels that already match it stay. Prefill and every other decode keep their arithmetic.

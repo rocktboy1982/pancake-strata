@@ -68,6 +68,17 @@ const FixedEnv& fixed_env() {
     return cfg;
 }
 
+// STRATA_DRAFT_COST_FIT=1: read once per process, with one line that says so.
+bool cost_fit_env() {
+    static const bool on = [] {
+        const char* e = std::getenv("STRATA_DRAFT_COST_FIT");
+        const bool v = e != nullptr && e[0] == '1';
+        if (v) std::fprintf(stderr, "strata spec: STRATA_DRAFT_COST_FIT=1: the number of drafts follows the window times measured in this run\n");
+        return v;
+    }();
+    return on;
+}
+
 double trimmed_mean(std::vector<float> v) {
     std::sort(v.begin(), v.end());
     const size_t k = (size_t) ((double) v.size() * CostLearner::kTrim);
@@ -460,6 +471,7 @@ void mark_learned_real(CostFile& cf) {
 
 DraftPolicy::DraftPolicy(int max_t, double margin)
     : max_t_(std::clamp(max_t, 1, kMaxT)), margin_(margin) {
+    fit_.set_on(cost_fit_env());
     const FixedEnv& f = fixed_env();
     if (f.on)
         for (int k = 0; k < kCtxBuckets; ++k) set_fixed_costs(f.n > 0 ? f.ms : nullptr, f.n, k);
@@ -630,18 +642,38 @@ DraftPolicy::Pick DraftPolicy::choose(int t_mtp, int lookup_k, int match, int pa
     const double q = lookup_rate(match);
     double e = 1.0, qi = 1.0, best = 0.0;
     int best_t = 0;
+    const bool fitted = cost_fit() && fit_.ready();
+    const double price = fitted ? fit_.price() : 0.0;
+    double fit_v = 0.0, fit_e = 0.0, fit_q = 0.0;
+    int fit_t = 0;
     for (int k = 1; k <= std::min(lookup_k, max_t_ - 1); ++k) {
         qi *= q;
         e += qi;
         if (!allowed(k + 1)) continue;
         const double r = e / cost_ms(k + 1);
         if (r > best) { best = r; best_t = k + 1; }
+        if (fitted && k + 1 <= fit_.reach()) {
+            const double v = e - price * fit_.cost(k + 1);
+            if (fit_t == 0 || v > fit_v) { fit_v = v; fit_e = e; fit_q = qi; fit_t = k + 1; }
+        }
     }
     const int t_full = fit(std::min(lookup_k, max_t_ - 1) + 1);
     const bool need_probe = !fixed_ && t_full > 1 &&
                             (cost_n_[bk_][t_full] - delayed_n_[bk_][t_full] + tried_[bk_][t_full] < kProbes || lookup_stale(t_full));
     const int bkt = bucket(match);
-    if (best_t > 0 && best > base * (1.0 + margin_)) {
+    if (fitted) {   // the same question at the learned costs; a size's own trials come from the fit
+        const double own = mtp_tokens(p.t);
+        if (fit_t > 0 && fit_v > own * (1.0 + margin_) - price * fit_.cost(p.t)) {
+            const int t = fit_.probe(fit_t, t_full, t_full);
+            p.lookup = true;
+            p.t = allowed(t) && t > 1 ? t : fit_t;
+            fit_.chose(fit_t, fit_e, fit_q);
+            fit_.count(best_t > 0 && best > base * (1.0 + margin_) ? best_t : std::clamp(t_mtp, 1, max_t_), p.t);
+            declined_[(size_t) bkt] = 0;
+            return p;
+        }
+    }
+    if (!fitted && best_t > 0 && best > base * (1.0 + margin_)) {
         p.lookup = true;
         p.t = best_t;
         // a wider size that is unmeasured or whose cost has gone stale is measured, so a guessed prior or one slow stretch cannot price it out for good
@@ -651,7 +683,7 @@ DraftPolicy::Pick DraftPolicy::choose(int t_mtp, int lookup_k, int match, int pa
     }
     // a guessed cost can keep the policy from ever measuring a size: the first few times a confident lookup would
     // need a size not measured yet, it is tried (verification keeps the output; only the one round's speed is at stake)
-    if (t_full > p.t && need_probe && q >= 0.85) {
+    if (!fitted && t_full > p.t && need_probe && q >= 0.85) {
         p.lookup = true;
         p.t = t_full;
         declined_[(size_t) bkt] = 0;
@@ -736,6 +768,7 @@ void DraftPolicy::observe(bool lookup, int t, int accepted, int match, double ro
         return;
     }
     t = std::clamp(t, 1, kMaxT);
+    if (cost_fit()) fit_.observe(t, round_ms, accepted + 1.0);
     if (learning_ && round_ms > 0) learner_.add(bk_, t, round_ms, busy_age_);
     if (calib_on_ && round_ms > 0) calib_add(bk_, t, round_ms, busy_age_);
     if (round_ms > 0 && !fixed_) {
@@ -1066,7 +1099,26 @@ bool DraftPolicy::keep_draft(ChainState& st, int idx, float p, int cap) const {
     // one or two more drafts, each as likely to hold as this one did, could they beat the best width so far?
     const double v1 = (st.e + st.q * a) / cost_ms(rows + 1);
     const double v2 = rows + 2 <= cap ? (st.e + st.q * a + st.q * a * a) / cost_ms(rows + 2) : 0.0;
+    if (cost_fit() && fit_.ready()) return fit_.want_more() || fit_.pays(rows, st.q, a);   // fit_window picks among the drafts computed
     return std::max(v1, v2) > st.best_v * (1.0 + margin_ / 3.0) || (!fixed_ && cost_n_[bk_][rows + 1] < kProbes && st.q * a >= 0.15);
+}
+
+int DraftPolicy::fit_window(int old_t, int cap, const float* p) {
+    if (!cost_fit()) return old_t;
+    cap = std::clamp(cap, 1, max_t_);
+    int avail = 1;
+    while (avail < cap && p[avail - 1] > 0.0f) ++avail;
+    return fit_.window(old_t, avail, cap, [&](int j) { return draft_rate(p[j]); });
+}
+
+float DraftPolicy::draft_floor(float min_p) const {
+    constexpr float kLeast = 0.1f;   // below it a draft step is hardly ever worth its own time
+    if (!cost_fit() || min_p <= kLeast) return min_p;
+    if (fit_.want_more()) return kLeast;
+    if (!fit_.ready()) return min_p;
+    for (int b = 0; b < kPBuckets; ++b)   // the least sure drafts that could still pay for a row
+        if (fit_.pays_usually(draft_rate((b + 0.5) / kPBuckets))) return std::clamp((float) b / (float) kPBuckets, kLeast, min_p);
+    return min_p;
 }
 
 double DraftPolicy::chain_rate(int match) const {
@@ -1104,6 +1156,7 @@ int DraftPolicy::chain(int t_mtp, double p_mtp, int k_avail, int match) const {
 
 void DraftPolicy::observe_chain(int t_mtp, int k, int accepted, int match, double round_ms) {
     const int t = std::clamp(t_mtp + k, 1, kMaxT);
+    if (cost_fit()) fit_.observe(t, round_ms, accepted + 1.0);
     if (learning_ && round_ms > 0) learner_.add(bk_, t, round_ms, busy_age_);
     if (round_ms > 0 && !fixed_) {
         round_ms = clamp_sample(t, round_ms);
