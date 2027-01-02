@@ -1,0 +1,50 @@
+# One build of the Agnes 3.1 Flash engine (48-layer Qwen4 geometry) for RX 7900 cards on Linux, from commit 30729db9a (v0.2.48 + the Agnes change).
+name: Agnes gfx1100 engine
+on:
+  push:
+    branches: [ci/agnes-0248-gfx1100]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container: rocm/dev-ubuntu-24.04:7.1.1-complete
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3
+      - uses: actions/checkout@v7
+        with:
+          ref: 30729db9a04cf8b18d428e7558582576480954ac
+          persist-credentials: false
+      - name: Configure
+        run: |
+          cmake -S engine --preset hip-compile -B build \
+            -DSTRATA_GEOMETRY=agnes31 -DSTRATA_WINDOW_MAX_T=16 \
+            "-DCMAKE_HIP_ARCHITECTURES=gfx1100;gfx1101" \
+            -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm \
+            "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,'\$ORIGIN:/opt/rocm/lib' -Wl,--enable-new-dtags"
+      - name: Build
+        run: cmake --build build --target strata -j "$(nproc)"
+      - name: Check (no GPU)
+        run: |
+          test "$(./build/strata --geometry)" = agnes31
+          ./build/strata --build-info
+          python3 tools/check_no_ggml.py build/strata
+          python3 tools/check_no_mmq.py build/strata
+      - name: Package
+        run: |
+          D=strata-agnes31-v0.2.48-gfx1100-rocm7.1; mkdir -p $D
+          cp build/strata LICENSE $D/; cp -r notices $D/
+          cp terminal/tools/hip/gfx1100-hipblaslt-*.txt $D/ || true
+          strip --strip-unneeded $D/strata
+          test "$($D/strata --geometry)" = agnes31
+          tar czf $D.tar.gz $D; sha256sum $D.tar.gz $D/strata | tee SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agnes31-gfx1100
+          path: |
+            strata-agnes31-*.tar.gz
+            SHA256SUMS
