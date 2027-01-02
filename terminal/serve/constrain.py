@@ -32,6 +32,7 @@ The validation also stays ON with the mask: it is the check that the mask and th
 from __future__ import annotations
 import base64
 import json
+import os
 import re
 import threading
 from collections import OrderedDict
@@ -337,6 +338,13 @@ def grammar(rf: dict | None, with_tools: bool, vocab: Vocab, tool_names=None) ->
             lines += [f"calls: {vocab.literal(TOOL_CALL)} REST",
                       "REST: /[\\s\\S]*/"]
     return _llg.LLMatcher.grammar_from_lark("\n".join(lines) + "\n")
+
+
+def configure(config_env) -> None:
+    """At start-up: a run config's "env" wins over the process's own environment for the two mask switches, as for the others."""
+    for name in ("STRATA_TOOL_MASK", "STRATA_TOOL_MASK_ARGS"):
+        if name in (config_env or {}):
+            os.environ[name] = str(config_env[name])
 
 
 # ------------------------------------------------------------------ a call held to its end (STRATA_TOOL_MASK_ARGS=1)

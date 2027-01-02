@@ -635,5 +635,15 @@ class Unchanged(unittest.TestCase):
             self.assertEqual(C.grammar(*args), want)
 
 
+class Configure(unittest.TestCase):
+    def test_the_run_configs_env_wins(self):
+        with mock.patch.dict(os.environ, {"STRATA_TOOL_MASK_ARGS": "0"}):
+            C.configure({"STRATA_TOOL_MASK_ARGS": "1", "OTHER_SWITCH": "x"})
+            self.assertEqual(os.environ["STRATA_TOOL_MASK_ARGS"], "1")
+            self.assertNotIn("OTHER_SWITCH", os.environ)
+            C.configure(None)
+            self.assertEqual(os.environ["STRATA_TOOL_MASK_ARGS"], "1")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15798,6 +15798,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         raise SystemExit(f"[strata] {e}") from None
     if svc.agent_loop.active:
         print(agent_loop.start_line(svc.agent_loop, bool(svc.loop_guard)), flush=True)
+    constrain.configure(cfg.get("env"))                 # STRATA_TOOL_MASK, STRATA_TOOL_MASK_ARGS (off by default)
     tool_turns.configure(svc, switches, say=lambda m: print(m, flush=True))   # STRATA_TOOL_TURN_RESTORE (off by default)
     prompt_kind.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_THINKING_POLICY (off by default)
     context_dedup.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_CONTEXT_DEDUP (off by default, lossy)
