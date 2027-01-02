@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rocm: ['6.2.4', '6.3.4', '6.4.4', '7.0', '7.0.2', '7.1', '7.1.1', '7.2', '7.2.4']
+        rocm: ['7.1.1', '7.2.4']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,7 +34,7 @@ jobs:
       - name: A glimmer file with its own compat header
         run: |
           for v in plain engine; do
-            /opt/rocm/llvm/bin/clang++ -x hip --rocm-path=/opt/rocm --offload-arch=gfx1100 -O3 -std=c++20 -Wno-everything -cuid=probe --offload-device-only -I$v/include -Iengine/src -Iengine/src/glimmer -Iengine/src/glimmer/hip -S engine/src/glimmer/hip/glimmer_hip_quant.cu -o out/glimmer-$v.s && echo "glimmer $v: compiled, $(grep -c v_permlanex16 out/glimmer-$v.s) permlanex16" || echo "glimmer $v: no compile"
+            /opt/rocm/llvm/bin/clang++ -x hip --rocm-path=/opt/rocm --offload-arch=gfx1100 -O3 -std=c++20 -Wno-everything -DSTRATA_USE_HIP=1 -DSTRATA_GLIMMER_HIP=1 -DSTRATA_VISION_CUDA=1 -cuid=probe --offload-device-only -I$v/include -Iengine/src -Iengine/src/glimmer -Iengine/src/glimmer/hip -S engine/src/glimmer/hip/glimmer_hip_quant.cu -o out/glimmer-$v.s && echo "glimmer $v: compiled, $(grep -c v_permlanex16 out/glimmer-$v.s) permlanex16" || echo "glimmer $v: no compile"
           done
           cmp out/glimmer-plain.s out/glimmer-engine.s > /dev/null && echo "glimmer: same device code with and without the guard" || echo "glimmer: device code differs"
       - uses: actions/upload-artifact@v7
