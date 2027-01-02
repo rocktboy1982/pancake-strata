@@ -170,7 +170,7 @@ The [details](DETAILS.md#how-it-works) explain every part and its numbers, and t
   - `STRATA_Q36_EXPERTS_USED`: ported from serboox/strata, commits f8fb28ca1f08 and 0f040ef5e8c8; licence not verified, the repository and both
     commits are gone from GitHub. `STRATA_Q36_SPEC_SAMPLE`: copied and adapted from storm-ace/Strata, commit f74984a171 (MIT).
   - `STRATA_Q36_REQUANT_DOWN`: the idea is from ILG2021, commit 3f2818332f. `STRATA_INK_Q8_TRUNK`: upstream's Strix Halo kernels;
-    the idea is from pengin0503, commit 87e51ded2. `STRATA_TOOL_STEP_SPLIT`: the idea and first form are from DevDock-AI/Speedy. `STRATA_TRAILING_REMINDER`: adapted from Ben1078/Strata, commit 8b90ab8077 (MIT).
+    the idea is from pengin0503, commit 87e51ded2. `STRATA_TRAILING_REMINDER`: adapted from Ben1078/Strata, commit 8b90ab8077 (MIT).
 - Fixes carried over from pancake's older branches, each from a fork of Strata:
   - The token of a logits row that is all NaN, and the lower bound of `--hybrid-rows`, in `strata-q36`:
     [D.L. AI - Strata](https://github.com/DamirLukina88/D.L.-AI---Strata) by Damir Lukina, commit d5ba8b3333, under the "MIT License with

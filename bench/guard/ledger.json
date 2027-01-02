@@ -1725,26 +1725,6 @@
    ]
   },
   {
-   "id": "server-tool-step-split",
-   "what": "a tool turn that a client merged into one assistant message is split back into its steps, so the cached start of the conversation is kept",
-   "status": "carried",
-   "kind": "speed",
-   "origin": "fork",
-   "models": [
-    "flash-next"
-   ],
-   "source": "pancake",
-   "where": {
-    "terminal/serve/tool_steps.py": "STRATA_TOOL_STEP_SPLIT",
-    "terminal/serve/frontend.py": "tool_steps.split(",
-    "terminal/serve/server.py": "tool_steps.configure("
-   },
-   "log_proof": "STRATA_TOOL_STEP_SPLIT=1: on",
-   "gain": null,
-   "gain_note": "Not measured.",
-   "unprotected": "no case sends merged tool turns"
-  },
-  {
    "id": "server-trailing-reminder",
    "what": "a last user message of system-reminder blocks only goes into the system turn before the reply, so the conversation in front of it is reused",
    "status": "carried",

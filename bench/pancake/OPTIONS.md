@@ -90,7 +90,6 @@ Rows that name T-2521 to T-2548 were checked or measured on v0.2.48, on an RX 79
 | `STRATA_STARTUP_WARM` | the server sends throw-away prompts through the engine before it takes requests, so the first request after a start does not pay the first-touch costs | Not measured. |
 | `STRATA_THINKING_POLICY` | LOSSY when `on`: no thinking for requests that ask for a short direct answer; `shadow` only logs | gain not measured. |
 | `STRATA_TOOL_SNIP` | LOSSY, changes the prompt: a long tool result keeps its first and last lines and the diagnosis lines | saving not measured. |
-| `STRATA_TOOL_STEP_SPLIT` | a tool turn that a client merged into one assistant message is split back into its steps, so the cached start of the conversation is kept | Not measured. |
 | `STRATA_TRAILING_REMINDER` | a last user message of system-reminder blocks only goes into the system turn before the reply, so the conversation in front of it is reused | Not measured. |
 | `STRATA_SESSION_KEEP_ROOT` | Saved session files keep the root checkpoint, so a new chat after a restore reuses the system prompt | not measured |
 | `STRATA_SESSION_STREAMED` | Exact: a session file is read twice, once to check all of it and once to place the K/V block by block, so a restore holds no copy of the K/V in RAM | T-818: flat, but the arm could not act (its restores came from the RAM cache); the author's own figure: 198K tokens in 3.4 s. |

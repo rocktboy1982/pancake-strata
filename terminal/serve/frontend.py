@@ -35,7 +35,6 @@ from jinja2.sandbox import ImmutableSandboxedEnvironment
 
 from serve import context_dedup
 from serve import tool_snip
-from serve import tool_steps
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1089,7 +1088,7 @@ def custom_template_kwargs(ctk: dict) -> dict:
 def openai_to_messages(req: dict) -> tuple[list[dict], list[dict] | None, dict]:
     """OpenAI Chat Completions -> (template messages, template tools, template kwargs)."""
     messages = []
-    for i, m in enumerate(tool_steps.split(_object_list(req.get("messages"), "messages"))):
+    for i, m in enumerate(_object_list(req.get("messages"), "messages")):
         role = m.get("role")
         if role == "developer":
             role = "system"

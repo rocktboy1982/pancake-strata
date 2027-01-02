@@ -438,7 +438,6 @@ from serve import prompt_kind  # noqa: E402  (STRATA_THINKING_POLICY)
 from serve import tool_snip  # noqa: E402  (STRATA_TOOL_SNIP)
 from serve import agent_loop  # noqa: E402  (STRATA_TEST_BEFORE_DONE, STRATA_EXTERNALIZE_TOKENS, STRATA_EDIT_OLDSTRING_CHECK)
 from serve import structured  # noqa: E402  (STRATA_RF_TOPLEVEL_SCHEMA)
-from serve import tool_steps  # noqa: E402  (STRATA_TOOL_STEP_SPLIT)
 from serve import class_profile  # noqa: E402  (STRATA_CLASS_POLICY)
 from serve import trailing_reminder  # noqa: E402  (STRATA_TRAILING_REMINDER)
 from serve import side_query  # noqa: E402  (STRATA_SIDE_QUERY_ONESHOT)
@@ -10191,14 +10190,11 @@ class Service(LoopGuardService):
                                    and issubclass(self.parser_cls, OutputParser)))
         parser_done, markup_retried, budget_wrapped = False, None, False
         guard = None                                    # STRATA_LOOP_GUARD: this reply's GuardedRun (below)
-        step = tool_steps.new_step()                    # STRATA_TOOL_STEP_SPLIT: this response's mark in its call ids
 
         def cut(evs):
             """The events with the answer's text cut at a stop string (OpenAI stop, Anthropic stop_sequences), then
             through the tool-markup hold (a).  A finished call's written values are kept for its return in the
             history (frontend.WrittenCalls)."""
-            if step is not None:
-                step.stamp(evs)                         # before the id is remembered or sent
             for ev in evs:
                 if ev.kind == "tool_call" and ev.call is not None:
                     WRITTEN_CALLS.remember(ev.call)
@@ -10227,8 +10223,6 @@ class Service(LoopGuardService):
         forced = force                                  # a forced call keeps the mask unarmed even once the
         if force and not thinking:                      # opening has been fed (see _with_constraint)
             opening, force = parser.feed(force), None
-            if step is not None:
-                step.stamp(opening)
         tail = ""                                       # the last characters written (the newlines before a call)
         ltail = ""                                      # the last characters written (reasoning_soft_landing)
         answered, close_retried = False, False          # #1053: content or a call came out; the thinking was closed
@@ -15719,7 +15713,6 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     if a.engine == "strata":                            # STRATA_STARTUP_WARM (off by default): throw-away prompts before ready
         startup_warm.maybe_warm(engine, tok, lazy=lazy, environ=switches, say=lambda m: print(m, flush=True),
                                 skip="replicas" if groups else "split serving" if split else "")
-    tool_steps.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_TOOL_STEP_SPLIT (off by default)
     class_profile.configure(switches, tok.decode, say=lambda m: print(m, flush=True))   # STRATA_CLASS_POLICY (off by default)
     trailing_reminder.configure(                        # STRATA_TRAILING_REMINDER (off by default)
         switches, say=lambda m: print(m, flush=True),
