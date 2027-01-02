@@ -9,6 +9,9 @@ is added), one token per window.  With `mask=1` on GEN it prints
 way serve/constrain.Constraint.mock_replay does, written again here so the two are independent), under `MF cut=...`
 it honours nothing more than one token per window.  --no-mask: an older engine (no token_mask=1 in INFO; mask=1 is
 then an unknown key it skips).  Every MQ answer is appended to $FAKE_LOG when set.
+--check: INFO says mask_check=1, and a GEN with mask=2 runs windows of up to 3 script tokens: nothing is asked before one, its
+tokens are shown behind it (`MV`), and under `MR <k> <base64>` the script's tokens from the k-th on that the mask forbids are
+dropped, the next allowed one ends the window.
 The --batch N loop: the engine's own shape - a reader thread takes STOP / BSTOP / BYIELD aside, the main
 loop runs a batch window every slot_delay seconds while slots are active, and a solo GEN answers its MQ
 lines.  A masked GEN is logged as `MASKGEN N` (N: the active slots it saw; the invariant is N == 0) and
@@ -219,7 +222,7 @@ def main() -> int:
     slots = int(sys.argv[sys.argv.index("--batch") + 1]) if "--batch" in sys.argv else 0
     gen_delay = float(sys.argv[sys.argv.index("--gen-delay") + 1]) if "--gen-delay" in sys.argv else 0.0
     slot_delay = float(sys.argv[sys.argv.index("--slot-delay") + 1]) if "--slot-delay" in sys.argv else 0.05
-    info = f"INFO context={ctx} kv=fp16{' token_mask=1' if mask_ok else ''}"
+    info = f"INFO context={ctx} kv=fp16{' token_mask=1' if mask_ok else ''}{' mask_check=1' if '--check' in sys.argv else ''}"
     if is_ge2(slots):
         info += f" batch_slots={slots}"
     print(info + " engine=fake", flush=True)
@@ -237,14 +240,41 @@ def main() -> int:
         f = line.split()
         max_new = int(f[1])
         keys = {k: v for k, _, v in (x.partition("=") for x in f[2:-1]) if _}
-        masked = mask_ok and keys.get("mask") == "1"
+        masked, check = mask_ok and keys.get("mask") == "1", mask_ok and keys.get("mask") == "2"
         prompt = f[-1].split(",")
         path = os.environ.get("FAKE_SCRIPT_FILE")
         text = open(path, encoding="utf-8").read() if path else os.environ.get("FAKE_SCRIPT") or ""
         script = list(text.encode()) + [IM_END]
         print(f"REUSED 0", flush=True)
         i, n, finish = 0, 0, "length"
-        while n < max_new:
+        while check and i < len(script) and n < max_new:
+            window = script[i:i + min(3, max_new - n)]
+            print("MV " + " ".join(map(str, window)), flush=True)
+            rep = stdin.readline().rstrip("\r\n")
+            stopped = rep == "STOP"
+            while rep == "STOP":
+                rep = stdin.readline().rstrip("\r\n")
+            if log:
+                with open(log, "a", encoding="utf-8") as fh:
+                    fh.write(rep[:2] + "\n")
+            i += len(window)
+            if rep.startswith("MR "):
+                k, words = int(rep.split()[1]), base64.b64decode(rep.split()[2])
+                i += k - len(window)
+                while i < len(script) and not allowed(words, script[i]):
+                    i += 1
+                window = window[:k] + script[i:i + 1]
+                i += 1
+            for t in window:
+                print(f"T {t}", flush=True)
+                n += 1
+                if t in (IM_END, ENDOFTEXT):
+                    finish, i = "stop", len(script)
+                    break
+            if stopped:
+                finish = "cancel"
+                break
+        while n < max_new and not check:
             words = None
             if masked:
                 print("MQ", flush=True)
