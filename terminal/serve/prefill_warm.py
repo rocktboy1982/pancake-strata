@@ -15,7 +15,8 @@ API request monitor.  The server then:
   3. a newer draft, or a real request, cancels a draft read that is still queued (one that has begun reading ends, one token
      past the prompt).
 
-The answers are unchanged: the engine reads the same tokens, only earlier.  The gain is time to the first token of a long
+The engine reads the same tokens, only earlier and in two parts, which can change the last bits and so the wording of an
+answer.  The gain is time to the first token of a long
 message typed or pasted in the web page; nothing for API and agent clients, none for decode.
 """
 from __future__ import annotations
