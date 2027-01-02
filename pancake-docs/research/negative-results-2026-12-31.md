@@ -122,6 +122,7 @@ RX 7900 XT, ROCm 10.2, v0.2.48, two starts per arm. Qwen4 = Qwen4-35B IQ4_XS unl
 | No chunked GDN | `STRATA_GDN_CHUNKED=0` instead of `=2` | 6 to 9 % slower long prompts (T-2540) | still the balanced candidate: quality PASS (T-2547) |
 | Down experts rewritten at load, Ornith | `STRATA_Q36_REQUANT_DOWN` | it runs (143 resident experts a layer instead of 148, 19.28 GiB instead of 18.66; its line is printed for layer 0 only) and gives no gain on top of the fused prompt attention (T-2544) | not closed: together with `STRATA_Q36_FUSED_W11` it is queued |
 | Fewer experts, Qwen3.6 | `STRATA_Q36_EXPERTS_USED=7` or `6` | +7 to +10 % decode (T-2545), lossy | small gain; its quality run decides |
+| Prompt-lookup index kept across requests, Qwen4 | `STRATA_SUFFIX_KEEP=4` | first token +34 %, decode -2.7 % (T-2567) | no pull request; reopen with a case where the same text comes back after other requests |
 
 Two lessons:
 
