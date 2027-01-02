@@ -89,6 +89,21 @@ __global__ void byte_perm_probe(const uint32_t* inputs, uint32_t* results) {
         static_cast<uint32_t>(__vcmpne4(static_cast<int>(x), static_cast<int>(x ^ (s & 0xff00ff00u))));
 }
 
+// A wave32 sum whose result only lane 0 uses, as the kernels write it: ROCm before 7.2 moved the last exchange into the
+// branch and lost lanes 16-31 (hip_compat/permlane_pin.hpp).
+__global__ void wave_sum_probe(const float* in, float* out) {
+#if !defined(__gfx906__)
+    const int t = static_cast<int>(threadIdx.x), lane = t & 31;
+    float v = in[t] * in[t];
+    v += __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(v), 0xB1, 0xf, 0xf, false));
+    v += __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(v), 0x4E, 0xf, 0xf, false));
+    v += __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(v), 0x141, 0xf, 0xf, false));
+    v += __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(v), 0x140, 0xf, 0xf, false));
+    v += __int_as_float(__builtin_amdgcn_permlanex16(0, __float_as_int(v), 0x76543210, 0xfedcba98, false, false));
+    if (lane == 0) out[t >> 5] = v;
+#endif
+}
+
 uint32_t byte_perm_reference(uint32_t x, uint32_t y, uint32_t s) {
     const uint64_t pair = (static_cast<uint64_t>(y) << 32) | x;
     uint32_t out = 0;
@@ -269,6 +284,27 @@ int main() {
         CHECK(hipFree(device_sum_inputs));
     }
 
+    {   // the wave sums: 8 waves of small whole numbers, exact in float
+        constexpr int kWaves = 8;
+        float in[kWaves * kLanes], got[kWaves]{};
+        for (int i = 0; i < kWaves * kLanes; ++i) in[i] = static_cast<float>(i % 61 + 1);
+        float *device_in = nullptr, *device_out = nullptr;
+        CHECK(hipMalloc(reinterpret_cast<void**>(&device_in), sizeof(in)));
+        CHECK(hipMalloc(reinterpret_cast<void**>(&device_out), sizeof(got)));
+        CHECK(hipMemcpy(device_in, in, sizeof(in), hipMemcpyHostToDevice));
+        hipLaunchKernelGGL(wave_sum_probe, dim3(1), dim3(kWaves * kLanes), 0, 0, device_in, device_out);
+        CHECK(hipDeviceSynchronize());
+        CHECK(hipMemcpy(got, device_out, sizeof(got), hipMemcpyDeviceToHost));
+        for (int w = 0; w < kWaves; ++w) {
+            float want = 0.0f;
+            for (int l = 0; l < kLanes; ++l) want += in[w * kLanes + l] * in[w * kLanes + l];
+            if (got[w] != want) std::fprintf(stderr, "wave sum %d: %g, not %g\n", w, got[w], want);
+            ok = ok && got[w] == want;
+        }
+        CHECK(hipFree(device_out));
+        CHECK(hipFree(device_in));
+    }
+
     CHECK(hipFree(device_ballot));
     CHECK(hipFree(device_dot_inputs));
     CHECK(hipFree(device_double_shuffle));
@@ -278,6 +314,6 @@ int main() {
         std::fprintf(stderr, "HIP intrinsic parity failed (ballot 0x%08x)\n", ballot);
         return 1;
     }
-    std::puts("HIP intrinsics parity OK: dynamic signed dot4/overflow, signed byte sums, byte permute, packed integer boundaries, wave32 shuffles, shared-memory exchange, ballot and sleep");
+    std::puts("HIP intrinsics parity OK: dynamic signed dot4/overflow, signed byte sums, byte permute, packed integer boundaries, wave32 shuffles and sums, shared-memory exchange, ballot and sleep");
     return 0;
 }
