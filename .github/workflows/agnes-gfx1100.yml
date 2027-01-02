@@ -9,7 +9,14 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    container: rocm/dev-ubuntu-24.04:7.1.1-complete
+    container: rocm/dev-ubuntu-24.04:${{ matrix.rocm }}-complete
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rocm: '7.2.4', ref: 30729db9a04cf8b18d428e7558582576480954ac, name: v0248-rocm724 }
+          - { rocm: '7.2.4', ref: 51ae2d47877e743a55b8662ecca6bb0db9c53b31, name: v0249-rocm724 }
+          - { rocm: '7.1.1', ref: 51ae2d47877e743a55b8662ecca6bb0db9c53b31, name: v0249-rocm711 }
     steps:
       - name: Tools
         run: |
@@ -17,7 +24,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3
       - uses: actions/checkout@v7
         with:
-          ref: 30729db9a04cf8b18d428e7558582576480954ac
+          ref: ${{ matrix.ref }}
           persist-credentials: false
       - name: Configure
         run: |
@@ -36,7 +43,7 @@ jobs:
           python3 tools/check_no_mmq.py build/strata
       - name: Package
         run: |
-          D=strata-agnes31-v0.2.48-gfx1100-rocm7.1; mkdir -p $D
+          D=strata-agnes31-${{ matrix.name }}; mkdir -p $D
           cp build/strata LICENSE $D/; cp -r notices $D/
           cp terminal/tools/hip/gfx1100-hipblaslt-*.txt $D/ || true
           strip --strip-unneeded $D/strata
@@ -44,7 +51,7 @@ jobs:
           tar czf $D.tar.gz $D; sha256sum $D.tar.gz $D/strata | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: agnes31-gfx1100
+          name: agnes31-${{ matrix.name }}
           path: |
             strata-agnes31-*.tar.gz
             SHA256SUMS
