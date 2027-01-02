@@ -58,6 +58,7 @@ scores-thread-f16
 verify-device-hits-7900xt
 server-startup-warm
 server-cpus
+server-tool-turn-restore
 server-trailing-reminder
 fork-checkpoint
 iq-down-sub8

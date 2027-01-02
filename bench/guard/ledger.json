@@ -1725,6 +1725,26 @@
    ]
   },
   {
+   "id": "server-tool-turn-restore",
+   "what": "a tool turn that a client merged into one assistant message is rendered as the steps this server wrote, when its record of its own replies proves them",
+   "status": "carried",
+   "kind": "speed",
+   "origin": "fork",
+   "models": [
+    "flash-next"
+   ],
+   "source": "pancake, written from the problem description alone",
+   "where": {
+    "terminal/serve/tool_turns.py": "STRATA_TOOL_TURN_RESTORE",
+    "terminal/serve/frontend.py": "tool_turns.mark_paired(",
+    "terminal/serve/server.py": "_restore_tool_turns("
+   },
+   "log_proof": "tool turn restore on (STRATA_TOOL_TURN_RESTORE=1)",
+   "gain": null,
+   "gain_note": "Not measured.",
+   "unprotected": "no case sends merged tool turns"
+  },
+  {
    "id": "server-trailing-reminder",
    "what": "a last user message of system-reminder blocks only goes into the system turn before the reply, so the conversation in front of it is reused",
    "status": "carried",
