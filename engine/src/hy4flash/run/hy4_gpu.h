@@ -393,6 +393,7 @@ __device__ __forceinline__ const void* shfl_ptr(const void* p, int src) {
 #endif
 #include <hip/hip_fp16.h>
 #include <hip/hip_runtime.h>
+#include "strata/hip_compat/permlane_pin.hpp"   // ROCm 6.3 to 7.1.1 only
 
 #if defined(_WIN32)
 #include <cstdlib>
