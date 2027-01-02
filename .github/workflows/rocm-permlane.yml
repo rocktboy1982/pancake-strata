@@ -1,0 +1,86 @@
+# The ROCm 7.1.1 guard (hip_compat/permlane_pin.hpp): which compilers move permlanex16 into a branch, and engines with the guard.
+name: ROCm permlane guard
+on:
+  push:
+    branches: [ci/rocm711-guard]
+permissions:
+  contents: read
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    container: rocm/dev-ubuntu-24.04:${{ matrix.rocm }}
+    strategy:
+      fail-fast: false
+      matrix:
+        rocm: ['6.2.4', '6.3.4', '6.4.4', '7.0', '7.0.2', '7.1', '7.1.1', '7.2', '7.2.4']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compile the probe without and with the guard
+        run: |
+          C=/opt/rocm/llvm/bin/clang++; $C --version | head -1
+          mkdir -p out plain
+          cp -r engine/include plain/include
+          echo '#pragma once' > plain/include/strata/hip_compat/permlane_pin.hpp
+          for v in plain engine; do for g in gfx1100 gfx1030 gfx1201; do
+            F="-x hip --rocm-path=/opt/rocm --offload-arch=$g -O3 -std=c++20 -Wno-everything -I$v/include -I$v/include/strata/hip_compat -include $v/include/strata/hip_compat/cuda_runtime.h"
+            $C $F -cuid=probe --offload-device-only -S engine/tests/hip/intrinsics.cpp -o out/$v-$g.s || { echo "$g $v: no compile"; continue; }
+            awk -v n="$g $v" '/^_Z.*wave_sum_probe.*:/{p=1} p&&/v_cmpx|saveexec/{c=1} p&&/v_permlanex16/{r=c?"AFTER the branch (wrong)":"before the branch (right)"} p&&/s_endpgm/{print n": permlanex16 "r; exit}' out/$v-$g.s
+            [ $g = gfx1100 ] && $C $F engine/tests/hip/intrinsics.cpp -o out/intrinsics-$v --hip-link -L/opt/rocm/lib -lamdhip64
+          done; done
+          for g in gfx1100 gfx1030 gfx1201; do cmp out/plain-$g.s out/engine-$g.s > /dev/null && echo "$g: same device code with and without the guard" || echo "$g: device code differs"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-${{ matrix.rocm }}
+          path: out
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container: rocm/dev-ubuntu-24.04:${{ matrix.rocm }}-complete
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rocm: '7.1.1', geo: agnes31, ref: 51ae2d47877e743a55b8662ecca6bb0db9c53b31, name: agnes-fix-rocm711 }
+          - { rocm: '7.1.1', geo: q4_lite, ref: 3a78c82f1db91b6caccec3d5a8b0a4a284372aa0, name: q4-fix-rocm711 }
+          - { rocm: '7.2.4', geo: q4_lite, ref: 3a78c82f1db91b6caccec3d5a8b0a4a284372aa0, name: q4-fix-rocm724 }
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - name: The guard on top of it
+        run: |
+          git config --global --add safe.directory '*'
+          git fetch --depth=2 origin 64c2ca9ae929aadebedb4587d445c710a991996e
+          git diff 64c2ca9ae929aadebedb4587d445c710a991996e^ 64c2ca9ae929aadebedb4587d445c710a991996e | git apply
+          git status --short
+      - name: Configure
+        run: |
+          cmake -S engine --preset hip-compile -B build \
+            -DSTRATA_GEOMETRY=${{ matrix.geo }} -DSTRATA_WINDOW_MAX_T=16 \
+            "-DCMAKE_HIP_ARCHITECTURES=gfx1100;gfx1101" \
+            -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm \
+            "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,'\$ORIGIN:/opt/rocm/lib' -Wl,--enable-new-dtags"
+      - name: Build
+        run: cmake --build build --target strata -j "$(nproc)"
+      - name: Package
+        run: |
+          D=strata-${{ matrix.name }}; mkdir -p $D
+          cp build/strata LICENSE $D/; cp -r notices $D/
+          cp terminal/tools/hip/gfx1100-hipblaslt-*.txt $D/ || true
+          strip --strip-unneeded $D/strata
+          test "$($D/strata --geometry)" = ${{ matrix.geo }}
+          tar czf $D.tar.gz $D; sha256sum $D.tar.gz $D/strata | tee SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            strata-*.tar.gz
+            SHA256SUMS
