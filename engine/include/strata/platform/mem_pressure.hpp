@@ -14,7 +14,9 @@
 //                               longest ago is dropped - one per request, because avg10 lags behind what the drop gave back
 //
 // Unset, empty, not a number, 0, negative or over 100: off.  Not Linux, or no PSI file: nothing happens (the start line says so).
-// The shed rule is from Speedy C4 (DevDock-AI/Speedy), after the idea of Basalt PR #113.
+// The idea of the shed rule and the name STRATA_PSI_SHED are from Speedy C4 (DevDock-AI/Speedy 0.3.0, commit 0ccf981153 of 2026-11-01, MIT then,
+// include/strata/core/memory_pressure.hpp), after the idea of Basalt PR #113.  The code is our own: compared on 2027-01-03, no line of
+// substance is the same.
 #pragma once
 
 #include <cstdint>

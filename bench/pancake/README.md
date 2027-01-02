@@ -35,7 +35,6 @@ Options of the earlier fork that were missing here. All off by default. The figu
 
 | what it does | switch | earlier figure | output | source |
 |---|---|---|---|---|
-| Qwen3.6: fewer routed experts per token | `STRATA_Q36_EXPERTS_USED=K` | decode +18 % (K=6), +11 to +12 % (K=7) | lossy, quality not checked | serboox/strata f8fb28ca1f08, 0f040ef5e8c8 (licence not verified) |
 | Qwen3.6: a sampled request drafts too | `STRATA_Q36_SPEC_SAMPLE=1` | none | same distribution | copied and adapted from storm-ace/Strata f74984a171 (MIT) |
 | Ornith: files with a Q4_K down tensor keep the fast prompt path | `STRATA_Q36_PF_GROUPED=1` | 16K prompt x14, decode after it x0.92 | small difference (KL 0.0082) | pancake |
 | Ornith: those down rows are rewritten at load | `STRATA_Q36_REQUANT_DOWN=1` | 16K prompt x19 with flash attention, decode after it x0.88 | small difference (KL 0.0058) | idea: ILG2021 3f2818332f |
