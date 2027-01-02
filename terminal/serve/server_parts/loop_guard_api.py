@@ -381,8 +381,10 @@ class LoopGuardService:
 
 def guarded_run(svc, sampling, reasoning, raw_ids: list[int], reply_from: int):
     """The reply's GuardedRun, or None: the guard is off for it, or a grammar or a token mask holds the reply (its state follows
-    every id the engine writes, so none may be dropped)."""
-    if not svc._loop_guard_on(sampling) or any((sampling or {}).get(k) is not None for k in (constrain.KEY, grammar_api.REQUEST_KEY)):
+    every id the engine writes, so none may be dropped; the mask of STRATA_TOOL_MASK_ARGS can go back: sync)."""
+    mask = (sampling or {}).get(constrain.KEY)
+    if not svc._loop_guard_on(sampling) or (sampling or {}).get(grammar_api.REQUEST_KEY) is not None or (
+            mask is not None and not isinstance(mask, constrain.ToolConstraint)):
         return None
     return GuardedRun(svc, sampling, reasoning, raw_ids, reply_from)
 
@@ -440,6 +442,16 @@ class GuardedRun:
             guard.restart(self.raw_ids, self.reasoning())
         self.checked = -1                               # (until this pass ends here: _run may leave it at any id)
         out, held, start, added = [], [], len(self.raw_ids), None
+        mask = (sampling or {}).get(constrain.KEY)
+        follow = mask.sync if isinstance(mask, constrain.ToolConstraint) else lambda *_: None    # (the mask follows what is kept)
+        mark = len(mask.fed) if isinstance(mask, constrain.ToolConstraint) else 0
+        try:
+            yield from self._stream(prompt, left, sampling, cancel, segments, pass_n, extra, out, held, start, added, lambda: follow(mark, out + held))
+        finally:
+            follow(mark, out)
+
+    def _stream(self, prompt, left, sampling, cancel, segments, pass_n, extra, out, held, start, added, kept):
+        svc, guard = self.svc, self.guard
         while True:
             smp, n_call = guard.sampling(sampling, start + len(out), left - len(out))
             if smp is not sampling:                     # the short penalty: its window counts from the reply's start
@@ -492,6 +504,7 @@ class GuardedRun:
                 if act.kind == loop_guard.CLOSE_THINKING and guard.think_end is not None:
                     held.append(guard.think_end)
                 guard.resume(self.raw_ids + held, act)
+                kept()
                 svc._loop_noted(act, start + len(out) + len(held))
             yield from self._give(held, out)
             self.checked = len(self.raw_ids)

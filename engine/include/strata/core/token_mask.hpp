@@ -8,6 +8,11 @@
 //   MKN <n> <b0> ...   a constrained window of up to n rows: row i is the mask for the token after the engine's
 //                      i-th draft (the same encoding as MK, one after another).  `token_mask=2` engines send
 //                      "MQ d1 .. dT-1" and the server answers MKN only when it looked the drafts through.
+// With `mask=2` (an engine that says mask_check=1) nothing is asked before a window.  It runs free, and the engine shows
+// the tokens it would keep (`MV t0 t1 ..`); the server answers
+//   MO                 all of them stand
+//   MR <k> <base64>    t0 .. tk-1 stand, tk does not: row k is drawn again under this mask (Verifier::redraw_row) and ends
+//                      the window, as a refused draft would
 // Header-only and backend-neutral: the CUDA, HIP and SYCL builds use the same host code.
 #pragma once
 #include <cstdint>
@@ -111,6 +116,21 @@ inline bool mask_parse_reply_rows(const std::string& line, bool& masked, int& ro
     }
     err = "expected MK, MKN or MF after MQ, got: " + line.substr(0, 40);
     return false;
+}
+
+/// The server's answer to `MV` with `n` tokens: `row` the one to draw again under `words`, -1 when all stand.
+inline bool mask_parse_check(const std::string& line, int n, int& row, std::vector<uint32_t>& words, std::string& err) {
+    row = -1;
+    words.clear();
+    if (line == "MO") return true;
+    char* e = nullptr;
+    const long k = line.rfind("MR ", 0) == 0 ? std::strtol(line.c_str() + 3, &e, 10) : -1;
+    if (e == nullptr || *e != ' ' || k < 0 || k >= n || !mask_b64_words(e + 1, words) || words.empty()) {
+        err = "expected MO or MR after MV, got: " + line.substr(0, 40);
+        return false;
+    }
+    row = (int) k;
+    return true;
 }
 
 /// The server's answer to MQ.  `masked`: an MK line (its words in `words`); else `cut` holds the MF line's cut ids.

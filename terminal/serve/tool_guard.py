@@ -13,10 +13,11 @@ import json
 import os
 import re
 from typing import NamedTuple
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 from serve import constrain, grammar as grammar_api
 from serve.frontend import CALL_START, OutputParser
+from serve.tool_grammar import ref_target as _target
 
 KEY = "_strata_tool_guard"          # the sampling dict's key (a Spec: a client's own value under it is never one)
 MAX_PARAMETERS, MAX_WORDS, MAX_DEPTH = 256, 256, 4
@@ -40,15 +41,6 @@ def _words(values) -> list[str] | None:
         else:
             return None
     return out
-
-
-def _target(ref, root):
-    """What a local $ref names, or None."""
-    if not isinstance(ref, str) or not ref.startswith("#/"):
-        return None
-    for part in ref.split("/")[1:]:
-        root = root.get(unquote(part).replace("~1", "/").replace("~0", "~")) if isinstance(root, dict) else None
-    return root
 
 
 def _value(schema, root, depth=0) -> tuple[set, list[str]] | None:
@@ -233,7 +225,8 @@ def for_request(svc, sampling, tools, declared, any_name) -> Guard | None:
     if (sampling or {}).get(grammar_api.REQUEST_KEY):
         return constrain.note_once("STRATA_TOOL_GUARD=1: a request that the engine holds to a grammar (--grammar on) goes without the tool guard")
     mask = (sampling or {}).get(constrain.KEY)
-    if svc.family not in (None, "qwen4") or svc.parser_cls is not OutputParser or (mask and (mask.name_enum or mask.custom_calls)):
+    if svc.family not in (None, "qwen4") or svc.parser_cls is not OutputParser or (
+            mask and (mask.name_enum or mask.custom_calls or isinstance(mask, constrain.ToolConstraint))):
         return None
 
     def one(text):

@@ -26729,7 +26729,7 @@ int main(int argc, char** argv) {
                         "mtp_max=%d lookup=%d vram_free_mib=%lld cvec=%s arena_mib=%lld pool_workers=%d pcie_frac=%.2f "
                         "spec_min_p=%.2f conversation_cache_mib=%lld conversation_cache_slots=%d "
                         "conversation_cache_min_free_mib=%lld conversation_cache_min_tokens=%lld "
-                        "tail_role_token=%lld vram_elastic=%d token_mask=2 tool_guard=%d%s "
+                        "tail_role_token=%lld vram_elastic=%d token_mask=2 tool_guard=%d mask_check=%d%s "
 #ifdef STRATA_WITH_LOOP
                         "prefill_cap=%lld prefill_stages=%d stream_all_min=%lld prefill_pipe=%g%s%s engine=" STRATA_VERSION "\n",
 #else
@@ -26748,9 +26748,10 @@ int main(int argc, char** argv) {
                         (long long) o.conversation_cache_min_free_mib, (long long) o.conversation_cache_min_tokens,
                         (long long) o.tail_role_token, xcache.segmented() ? 1 : 0,
 #if defined(STRATA_GPU_METAL)
-                        0,   // (Verifier::redraw_row is the CUDA / HIP path)
+                        0, 0,   // (Verifier::redraw_row is the CUDA / HIP path)
 #else
                         o.batch > 0 || linear_on ? 0 : 1,   // the serial loop checks its windows; a batch slot's are not
+                        o.batch > 0 || linear_on ? 0 : 1,   // (mask=2, token_mask.hpp: the same place)
 #endif
                         draft_file_on ? " draft_file=1" : "",
                         // the prompt path: its chunk cap (the VRAM command's relend can lower it later), the stages a
@@ -33068,6 +33069,7 @@ int main(int argc, char** argv) {
             int64_t req_pin = 0;
             std::string req_guard;   // tool_guard=<spec>: the request's tool calls are held to it (tool_guard.hpp)
             bool req_mask = false;   // mask=1: serve/constrain.py answers MQ before every window (token_mask.hpp)
+            bool req_mask_check = false;   // mask=2: it answers MV behind every window instead
             // hold=N:ID (the server's thinking budget, GEN only): end the request after N emitted tokens unless token ID
             // (</think>) came first, with the session at exactly what was emitted (serve_hold_remaining); DONE says "hold".
             // Absent = as before.  An older engine skips the key (unknown keys are skipped), and says no "hold" in READY.
@@ -33151,7 +33153,7 @@ int main(int argc, char** argv) {
                     else if (key == "spec_min_p") { req_spec_min_p = std::clamp((double) fv, 0.0, 1.0); req_min_p_set = true; }
                     else if (key == "draft") req_draft = tok.substr(eq + 1);
                     else if (key == "tool_guard") req_guard = tok.substr(eq + 1);
-                    else if (key == "mask") req_mask = std::atoi(tok.c_str() + eq + 1) != 0;
+                    else if (key == "mask") { req_mask = std::atoi(tok.c_str() + eq + 1) != 0; req_mask_check = std::atoi(tok.c_str() + eq + 1) == 2; }
                     else if (key == "pipe") req_pipe = std::max(0.0, (double) fv);
                     else if (key == "aux_cpus") req_aux_cpus = std::atoi(tok.c_str() + eq + 1) != 0 ? 1 : 0;
                     else if (key == "cls") live_cls = std::clamp(std::atoi(tok.c_str() + eq + 1), 0, 2);   // STRATA_CLASS_POLICY
@@ -42179,7 +42181,7 @@ int main(int argc, char** argv) {
                 gm_rows = 0;
                 const Clock::time_point mq0 = Clock::now();
                 int mq_asked = 1;
-                if (req_mask) {
+                if (req_mask && !req_mask_check) {
                     std::printf("MQ");
                     for (int i = 1; i < T; ++i) std::printf(" %d", (int) window[(size_t) i]);   // T == 1: a bare MQ
                     std::printf("\n");
@@ -42199,7 +42201,7 @@ int main(int argc, char** argv) {
                     if (stop_req.load()) { finish = "cancel"; break; }
                     if (gm_on && T > gm_rows) T = gm_rows;   // 3-1/5: T = min(T_cand, rows)
                 }
-                if (req_mask && mask_stats) {   // 3-4
+                if (req_mask && !req_mask_check && mask_stats) {   // 3-4
                     ++mk_exch;
                     mk_asked += mq_asked;
                     mk_rows += gm_on ? gm_rows : 0;
@@ -42592,6 +42594,34 @@ int main(int argc, char** argv) {
                         if (!gguard->take(gtok))
                             std::fprintf(stderr, "strata grammar: the masked draw at row %d of %d was token %d\n", row, T, (int) gtok);
                         ++grammar_resamples;
+                    }
+                }
+                if (req_mask_check) {   // mask=2: the server reads the kept tokens; the first it refuses is drawn again and ends the window
+                    const int g0 = merged ? T - 1 : 0;   // (a merged window's rows before the last answer prompt tokens)
+                    const Clock::time_point mv0 = Clock::now();
+                    std::printf("MV");
+                    for (int i = g0; i <= a; ++i) std::printf(" %d", (int) outv[(size_t) i]);
+                    std::printf("\n");
+                    std::fflush(stdout);
+                    std::string mv_line, mv_err;
+                    int mv_row = -1;
+                    if (!next_line(mv_line)) { finish = "cancel"; break; }   // the server closed stdin
+                    if (!strata::core::mask_parse_check(mv_line, a + 1 - g0, mv_row, gm_words, mv_err)) {
+                        std::fprintf(stderr, "strata serve: %s; the request goes on with mask=1\n", mv_err.c_str());
+                        req_mask_check = false;
+                    }
+                    if (mv_row >= 0) {   // (a STOP that came meanwhile is seen at the next window, after this one's commit)
+                        if (!ver.redraw_row(g0 + mv_row, p, gm_words.data(), (int64_t) gm_words.size(), outv[(size_t) (g0 + mv_row)], mv_err)) {
+                            std::printf("ERR %s\n", mv_err.c_str());
+                            return 1;
+                        }
+                        a = g0 + mv_row;
+                    }
+                    if (mask_stats) {
+                        ++mk_exch;
+                        mk_asked += a + 1 - g0;
+                        mk_rows += mv_row >= 0;
+                        mk_ms += std::chrono::duration<double, std::milli>(Clock::now() - mv0).count();
                     }
                 }
                 if (tguard != nullptr) {   // the first kept token the tools' schemas refuse is drawn again and ends the window

@@ -1090,6 +1090,11 @@ if(STRATA_BUILD_TESTS)
   target_include_directories(tool_guard_test PRIVATE include)
   add_test(NAME tool_guard_test COMMAND tool_guard_test)
 
+  # GEN mask=1 / mask=2: the server's answers about token masks (header-only, no GPU)
+  add_executable(token_mask_test tests/core/token_mask_test.cpp)
+  target_include_directories(token_mask_test PRIVATE include)
+  add_test(NAME token_mask_test COMMAND token_mask_test)
+
   # P0.1 (lite): STRATA_MANIFEST, the machine-readable record of the selected paths, tensor formats, engine and budgets (header-only, no GPU)
   add_executable(run_manifest_test tests/core/run_manifest_test.cpp)
   target_include_directories(run_manifest_test PRIVATE include)
