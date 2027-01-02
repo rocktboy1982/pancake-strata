@@ -1,7 +1,7 @@
 // engine/src/inkling2/hip/ink_hip_gqa.hip.h
-// STRATA_INK_GQA_SHARED=1 (default off, NOT bit-exact: reduction order): one K/V read for the 3 query heads of a GQA group (and, in a tree-verify window,
-// for up to 4 rows) in the split-KV attention of the GLOBAL visits.  Idea: flash decoding (split-KV with a log-sum-exp merge).  No kernel here is launched
-// unless the switch is on.
+// STRATA_INK_GQA_SHARED (on by default on gfx1100..gfx1103, =0 turns it off; NOT bit-exact: reduction order): one K/V read for the 3 query heads of a GQA group (and, in a tree-verify window,
+// for up to 4 rows) in the split-KV attention of the GLOBAL visits. Idea: flash decoding (split-KV with a log-sum-exp merge). No kernel here is launched
+// when it is off.
 #pragma once
 
 #include "ink_hip_ops.hip.h"
@@ -14,6 +14,7 @@ namespace gqa {
 inline constexpr int kSplits = 16;       // most KV splits of one prefix
 inline constexpr int kChunk = 256;       // keys per split at least
 inline constexpr int kMaxRows = 16;      // most rows of a tree-verify window
+inline constexpr int kPartStride = 132;  // #7793: 16-byte aligned (128 values + max + sum + 2 pad)
 
 // Splits for a prefix of `len` keys: ceil(len / chunk) clamped to 1..n_cfg (a function of the prefix length only, so the device decides it per step
 // inside a captured graph).
@@ -39,12 +40,8 @@ constexpr KeyRange split_range(int len, int n, int sp) noexcept {
 //   decode (tmeta == nullptr):  M = 1 row, keys [0, pos], read from the paged pool (the current key is stored before the attention, as for every decode kernel).
 //   tree verify (tmeta != null): rows 0..M-1 of one slot share the committed prefix [0, base_pos); the ancestors inside the window (bitmask) come from the
 //                                FP16 tree scratch in one extra block (split index n_cfg), like k3_flash_swa_gqa_tree.
-// The shipped kernels run one block per (q head, row [, split]): the K/V of a kv head are fetched 3 x (decode) or 3 x M times (verify) and only the cache
-// dedupes them.  Here the per-key arithmetic of one (row, head) query is the one of k3_flash_splitkv_part_dyn (same dot order, same online softmax, same
-// 8-wave merge); only the split boundaries (gqa::split_range: whole 64-token pages, ceil(len / chunk) splits capped at n_cfg) differ from the shipped
-// 4 splits, so the result is NOT bit-exact to the shipped kernel and is deterministic run to run (fixed merge order).
 // KV_MODE 0 = FP16 pool, 1 = FP8-layout pool (e4m3, decoded by e4m3fn_x4_to_f32).
-// Grid (n_kv_heads, ceil(M / R), n_cfg + (tmeta ? 1 : 0)), block 256.  Partials [M, n_q_heads, n_cfg + 1, 130] (128 values, running max, running sum).
+// Grid (n_kv_heads, ceil(M / R), n_cfg + (tmeta ? 1 : 0)), block 256. Partials [M, n_q_heads, n_cfg + 1, 132] (128 values, running max, running sum, 2 pad).
 // Requires n_q_heads == 3 * n_kv_heads, head_dim 128 (the host checks).
 template <int KV_MODE, int R>
 __global__ void __launch_bounds__(256) k3_gqa_shared_part(
@@ -112,6 +109,7 @@ __global__ void __launch_bounds__(256) k3_gqa_shared_part(
         const int32_t* pt_row = page_table + static_cast<size_t>(slot) * max_pages_per_slot;
         for (int kp = kr.beg + wave; kp < kr.end; kp += 8) {
             const int phys = pt_row[kp >> 6];
+            if (phys < 0) continue;
             const size_t tok_base = static_cast<size_t>(phys) * 64 + (kp & 63);
             const size_t base = tok_base * elems + kv_off;
             float k0, k1, k2, k3, v0, v1, v2, v3;
@@ -171,7 +169,7 @@ __global__ void __launch_bounds__(256) k3_gqa_shared_part(
                     }
                 }
                 const int row = row0 + i / G, qh = kvh * G + i % G;
-                float* dst = partials + ((static_cast<size_t>(row) * n_q_heads + qh) * n_parts + sp) * 130;
+                float* dst = partials + ((static_cast<size_t>(row) * n_q_heads + qh) * n_parts + sp) * gqa::kPartStride;
                 *reinterpret_cast<float4*>(dst + d0) = make_float4(r0, r1, r2, r3);
                 if (lane == 0) { dst[128] = gmax; dst[129] = tot_s; }
             }
@@ -187,7 +185,6 @@ __global__ void __launch_bounds__(256) k3_gqa_shared_part(
         const uint32_t tmask = tmeta->mask[row];
         float ml = -1e30f, se = 0.0f, a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
         float q0 = 0.0f, q1 = 0.0f, q2 = 0.0f, q3 = 0.0f;
-        // pick this query's registers (i is wave-uniform, the arrays are indexed at run time only through this switch-free copy)
 #pragma unroll
         for (int j = 0; j < RG; ++j) {
             if (j == i) { q0 = q[j][0]; q1 = q[j][1]; q2 = q[j][2]; q3 = q[j][3]; }
@@ -213,16 +210,16 @@ __global__ void __launch_bounds__(256) k3_gqa_shared_part(
             se = fmaf(se, alpha, beta);
             ml = new_max;
         }
-        float* dst = partials + ((static_cast<size_t>(row) * n_q_heads + qh) * n_parts + n_cfg) * 130;
+        float* dst = partials + ((static_cast<size_t>(row) * n_q_heads + qh) * n_parts + n_cfg) * gqa::kPartStride;
         *reinterpret_cast<float4*>(dst + d0) = make_float4(a0, a1, a2, a3);
         if (lane == 0) { dst[128] = ml; dst[129] = se; }
     }
 }
 
 // Stage 2: merges the row's n_eff prefix partials in split order 0..n_eff-1, then the tree partial (index n_cfg) when tmeta != nullptr (fixed order,
-// deterministic run to run), and applies sigmoid(gate_attn).  Grid (n_q_heads, M), block 32.
+// deterministic run to run), and applies sigmoid(gate_attn). Grid (n_q_heads, M), block 32.
 __global__ void __launch_bounds__(32) k3_gqa_shared_reduce(
-    const float* __restrict__ partials,     // [M, n_q_heads, n_cfg + 1, 130]
+    const float* __restrict__ partials,     // [M, n_q_heads, n_cfg + 1, 132]
     const float* __restrict__ gate_attn,    // nullptr or [M, n_q_heads, 128]
     float* __restrict__ O_out,              // [M, n_q_heads, 128]
     const int32_t* __restrict__ pos,
@@ -236,22 +233,22 @@ __global__ void __launch_bounds__(32) k3_gqa_shared_reduce(
     const int len = (tmeta != nullptr) ? tmeta->base_pos : (pos[0] + 1);
     const int n_eff = gqa::n_eff(len, n_cfg, chunk);
     const int n_parts = n_cfg + 1;
-    const float* base = partials + (static_cast<size_t>(m) * n_q_heads + qh) * n_parts * 130;
+    const float* base = partials + (static_cast<size_t>(m) * n_q_heads + qh) * n_parts * gqa::kPartStride;
     const int total = n_eff + (tmeta != nullptr ? 1 : 0);
 
     float gmax = -1e30f;
     for (int s = 0; s < total; ++s) {
         const int pidx = (s < n_eff) ? s : n_cfg;
-        gmax = fmaxf(gmax, base[pidx * 130 + 128]);
+        gmax = fmaxf(gmax, base[pidx * gqa::kPartStride + 128]);
     }
     float tot_s = 0.0f, r0 = 0.0f, r1 = 0.0f, r2 = 0.0f, r3 = 0.0f;
     for (int s = 0; s < total; ++s) {
         const int pidx = (s < n_eff) ? s : n_cfg;
-        const float ls = base[pidx * 130 + 129];
+        const float ls = base[pidx * gqa::kPartStride + 129];
         if (ls > 0.0f) {
-            const float wt = __expf(base[pidx * 130 + 128] - gmax);
+            const float wt = __expf(base[pidx * gqa::kPartStride + 128] - gmax);
             tot_s += wt * ls;
-            const float4 p = *reinterpret_cast<const float4*>(base + pidx * 130 + d0);
+            const float4 p = *reinterpret_cast<const float4*>(base + pidx * gqa::kPartStride + d0);
             r0 = fmaf(wt, p.x, r0); r1 = fmaf(wt, p.y, r1);
             r2 = fmaf(wt, p.z, r2); r3 = fmaf(wt, p.w, r3);
         }

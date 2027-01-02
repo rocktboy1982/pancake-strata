@@ -719,7 +719,6 @@ def fetch(out, only, table=None):
     source = urllib.parse.urlsplit(REPO).netloc or REPO
     print("  The draft layer's tensors: %d (%.2f GB), read from %s (%s)" % (len(todo), sum(r["bytes"] for r in todo) / 1e9, source, repo_label(REPO)),
           file=sys.stderr, flush=True)
-    # the watchdog ends with this fetch: one left running would end the caller's whole process minutes later (exit SLOW)
     watchdog = Watchdog(progress, source)
     watchdog.start()
     try:
@@ -774,11 +773,11 @@ def fetch(out, only, table=None):
                 print("%s: wrong bytes (sha256 %s...), fetching it again" % (r["name"], digest[:12]), file=sys.stderr)
             manifest.append(dict(r, file=os.path.relpath(path, out), sha256=digest))
             print("%s done" % r["name"], file=sys.stderr, flush=True)
+        progress.show(force=True)
+        with open(os.path.join(out, "mtp-manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=1)
     finally:
-        watchdog.stop.set()
-    progress.show(force=True)
-    with open(os.path.join(out, "mtp-manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=1)
+        watchdog.stop.set()                         # a fetch that is over has nothing to stall: left running, it would end this process after 5 idle minutes
 
 
 def verify(out, table=None):

@@ -10,7 +10,7 @@
 # building for a pre-Ampere arch would produce a binary that runs and is wrong about its own performance, which is
 # the worst of both outcomes.
 cmake_minimum_required(VERSION 3.24)
-project(strata VERSION 0.1.100 LANGUAGES CXX)
+project(strata VERSION 0.1.101 LANGUAGES CXX)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/strata_geometry.cmake)   # -DSTRATA_GEOMETRY=<name>: the model shape the kernels are compiled for (default flash_next, no flag added)
 # The build is cut by backend (cleanup 5.4): each file below only DEFINES macros (strata_<part>()), which run here, in this scope, at the place their
 # block used to be - so this file reads in the order the old single CMakeLists.txt evaluated.
@@ -43,6 +43,12 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/strata_symbols.cmake)   # -DSTRATA_KEE
 if(MSVC AND CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT STRATA_KEEP_SYMBOLS)   # (STRATA_KEEP_SYMBOLS has its own /Z7 + /DEBUG, cmake/strata_symbols.cmake)
   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/Zi>)
   add_link_options(/DEBUG /OPT:REF /OPT:ICF)
+endif()
+
+# GCC 15 assumes by default that operator new and delete leave the program's own memory alone, and drops stores in front of
+# them. At -O3 that broke the undo of a container push whose allocation throws (conversation_cache_publication_test).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-assume-sane-operators-new-delete>)
 endif()
 
 # The prebuilt release (setup.py downloads it, so users need no compiler): ggml's CPU backend for any AVX2 CPU
@@ -430,6 +436,9 @@ if(STRATA_BUILD_TESTS)
   add_executable(side_hold_cap_test tests/core/side_hold_cap_test.cpp)
   target_include_directories(side_hold_cap_test PRIVATE include)
   add_test(NAME side_hold_cap_test COMMAND side_hold_cap_test)
+  add_executable(resident_arena_release_test tests/program/resident_arena_release_test.cpp)
+  target_include_directories(resident_arena_release_test PRIVATE include)
+  add_test(NAME resident_arena_release_test COMMAND resident_arena_release_test)
   # the elastic K/V once the expert cache is known: it always grows when the pools are elastic, from the cache only when it can give (no GPU)
   add_executable(kv_grow_rules_test tests/core/kv_grow_rules_test.cpp)
   target_include_directories(kv_grow_rules_test PRIVATE include)
@@ -783,6 +792,10 @@ if(STRATA_BUILD_TESTS)
   add_executable(adapt_coverage_rules_test src/core/adapt_coverage_rules_test.cpp)
   target_include_directories(adapt_coverage_rules_test PRIVATE include)
   add_test(NAME adapt_coverage_rules_test COMMAND adapt_coverage_rules_test)
+
+  add_executable(q4_tier_reset_test src/core/q4_tier_reset_test.cpp)
+  target_include_directories(q4_tier_reset_test PRIVATE include)
+  add_test(NAME q4_tier_reset_test COMMAND q4_tier_reset_test)
 
   # the chunk a prompt piece below the walk floor lends its buffers for (the staged layout, not the rounded chunk's streamed one): header-only rule, no GPU
   add_executable(loan_rules_test tests/prefill/loan_rules_test.cpp)

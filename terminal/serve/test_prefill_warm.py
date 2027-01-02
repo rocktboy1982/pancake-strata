@@ -154,7 +154,7 @@ class Page(unittest.TestCase):
         self.assertIn("before you press Send", html)
         self.assertIn('class="muted small" role="status" hidden data-i18n="prefill.notice"', html)   # hidden until the server says so
         script = (WEB / "app.js").read_text(encoding="utf-8")
-        self.assertIn('$("prefill-notice").hidden = !prefillOn();', script)
+        self.assertIn('$("prefill-notice").hidden = !health.prefill_typing;', script)
         self.assertIn('return !!(health && health.prefill_typing);', script)
 
 

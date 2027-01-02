@@ -1014,7 +1014,8 @@ class Catalog:
             return self.inkling_context(str(model or ""), hw)["context"]       # 128K, or the largest size that fits this computer (inkling_fit.default_context)
         return default_context.pick(self.contexts_for(family, model))
 
-    def inkling_context(self, model: str, hw: dict | None = None, ctx: int | None = None) -> dict:
+    def inkling_context(self, model: str, hw: dict | None = None, ctx: int | None = None,
+                        *, explicit_gpus: bool = False) -> dict:
         """Inkling-2-Mini's start context on this computer (owner, 2026-12-02): with `ctx` None the default, 128K or the largest size of the bucket list that fits this machine's memory
         ({"context", "stepped", "note"}: the note is the one plain line saying why it stepped down); with `ctx` named by the person, the check that refuses it with the number that would fit
         ({"fits", "fits_at", "message"}). The same planner as setup's (strata_control/inkling_fit.py); a failed look keeps 128K and accepts the named size."""
@@ -1023,9 +1024,14 @@ class Catalog:
         try:
             hw = hw or self.hardware()
             comp = Computer(ram_gb=hw.get("ram_gb"), gpus=list(hw.get("gpus") or []), engine_vendor=self.engine_vendor(hw))
-            gpus = comp.usable_gpus
+            gpus = list(hw.get("gpus") or []) if explicit_gpus else comp.usable_gpus
             g0 = gpus[0] if gpus else {}
-            unified = bool(hw.get("mac") or g0.get("unified_gb") or g0.get("uma") or g0.get("unified"))
+            if explicit_gpus:
+                unified = bool(hw.get("mac") or any(
+                    g.get("unified_gb") or g.get("uma") or g.get("unified") or g.get("unified_memory") for g in gpus
+                ))
+            else:
+                unified = bool(hw.get("mac") or g0.get("unified_gb") or g0.get("uma") or g0.get("unified") or g0.get("unified_memory"))
             ram = float(comp.ram_gb or 0.0)
             vendor = str(comp.engine_vendor or "")
             backend = "metal" if hw.get("mac") else {"amd": "hip", "intel": "sycl"}.get(vendor, "cuda" if gpus else None)
@@ -1034,7 +1040,12 @@ class Catalog:
             if unified:
                 vram = None
             else:
-                vram = max(0.0, float(comp.main_vram_gb or 0.0) - 0.75)         # the driver and the desktop keep about 0.75 GiB (as the slot plan)
+                main_vram = float(g0.get("vram_gb") or 0.0) if explicit_gpus else float(comp.main_vram_gb or 0.0)
+                vram = max(0.0, main_vram - 0.75) if gpus else 0.0               # the driver and the desktop keep about 0.75 GiB (as the slot plan)
+                if explicit_gpus:
+                    extra_vram = sum(float(g.get("vram_gb") or 0.0) for g in gpus[1:])
+                    if extra_vram > 0:
+                        kw["extra_vram_gib"] = extra_vram
                 kw["desktop"] = True
                 if inkling_fit.engine_elastic_experts(self.installed_engine_root()):      # the installed engine says "elastic_experts": true in its BUILD.json
                     kw["elastic_experts"] = True
@@ -1062,7 +1073,7 @@ class Catalog:
     def reader_state(self, family: str | None = None) -> str:
         """"present" when the installed engine carries the picture reader (strata-vision; built into strata-hy4 for Hy4-Flash), "missing" when an engine is installed without it,
         "unknown" before any engine is installed (the first launch fetches one that has it)."""
-        if family in ("hy4-flash", "inkling-2-mini", "ling-3.2-air", "nemochonk", "qwen4-35b-a3b"):
+        if family in ("glimmer", "hy4-flash", "inkling-2-mini", "ling-3.2-air", "nemochonk", "qwen4-35b-a3b"):
             return "present"
         try:
             rep = self.engine_report()
@@ -1079,7 +1090,7 @@ class Catalog:
         """The picture setting nobody chose: off for a model that cannot read pictures or an engine without the reader; else on, with the
         reader the one rule of strata_control/vision_reader.py gives: the CPU reader under 24 GB of graphics memory, the GPU reader from 24 GB,
         on every make of card (owner decision 2026-10-18); on a Mac the Metal reader (unified memory). Without a usable graphics card there is nothing to read on: the CPU reader."""
-        if family in ("hy4-flash", "inkling-2-mini", "ling-3.2-air", "nemochonk", "qwen4-35b-a3b"):
+        if family in ("glimmer", "hy4-flash", "inkling-2-mini", "ling-3.2-air", "nemochonk", "qwen4-35b-a3b"):
             return "on" if images else "off"
         from strata_control import vision_reader as VR
         if not images or self.reader_state() == "missing" or self.pictures_not_on_card():
@@ -1095,7 +1106,7 @@ class Catalog:
         """T14: an Intel Arc card on Linux whose engine does not carry the picture reader (the engine route that builds the model's pack from the files itself
         fetches none) starts the engine text-only, so offering "Yes" would say "Pictures on" and then answer "I don't see a picture" (USERTEST-LIN, A750).
         An engine that carries the reader (reader_state "present", the B-series decision of 2026-10-22; or strata-hy4's native SYCL vision) keeps pictures on."""
-        if family in ("hy4-flash", "inkling-2-mini", "ling-3.2-air", "nemochonk", "qwen4-35b-a3b") or not sys.platform.startswith("linux"):
+        if family in ("glimmer", "hy4-flash", "inkling-2-mini", "ling-3.2-air", "nemochonk", "qwen4-35b-a3b") or not sys.platform.startswith("linux"):
             return False
         try:
             return self.engine_backend() == "sycl" and self.reader_state() != "present"
@@ -1134,6 +1145,16 @@ class Catalog:
             if p.is_file():
                 return p
         return None
+
+    def app_pictures_off(self, family: str, model: str, custom_id: str | None = None) -> bool:
+        """#11697: The app's Read pictures box is off for this installed Muse-Glimmer / DeepSeek-V4.1 (ui_vision_enabled false;
+        serve then drops the reader). A launch that does not choose pictures keeps that off instead of turning them on."""
+        try:
+            path = self.installed_config(self.tag_of(family, model, custom_id))
+            cfg = json.loads(path.read_text(encoding="utf-8-sig")) if path is not None else {}
+        except Exception:                                    # noqa: BLE001 - unreadable: no choice of the person's to keep
+            return False
+        return isinstance(cfg, dict) and cfg.get("ui_vision_enabled") is False and cfg.get("arch") in ("muse-glimmer", "deepseek41")
 
     def installed_with_files(self, tag: str) -> bool:
         """Is this model on this computer, as the list's "(installed)" tag means it (#6240)?  A run config that survived its files (deleted, or the

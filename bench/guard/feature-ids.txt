@@ -25,7 +25,7 @@ ink-gqa-shared
 arena-thp-slack
 grammar
 gdn-gate-all-tokens
-prompt-kernels-no-contraction
+prompt-row-norm-rounding
 hipblaslt-table
 sh-stream-side-mixer
 prefill-8192

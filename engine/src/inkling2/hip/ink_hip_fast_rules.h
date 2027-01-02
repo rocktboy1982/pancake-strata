@@ -5,7 +5,9 @@
 
 namespace strata::inkling2::fastset {
 
-// STRATA_INK_GFX11_FAST=1 is all five; STRATA_INK_FAST_<NAME>=1 is one of them.  No kernel differs between the two: only the host conditions are split.
+// All five are on by default on gfx1100..gfx1103 (v0.2.49), and with STRATA_INK_GFX11_FAST=1; STRATA_INK_GFX11_FAST=0 turns them off.
+// STRATA_INK_FAST_<NAME>=1 asks for that part alone (several: those parts), with STRATA_INK_GFX11_FAST unset or 0.
+// No kernel differs between the two: only the host conditions are split.
 //   1  CHUNK        prefill chunk of STRATA_INK_GFX11_CHUNK rows (default 2048) and the dispatch guard's cap set to it: the shipped kernels, bigger batches
 //   2  ATTN_SWA     sliding-window visits of a contiguous single-slot prefill batch of 64 rows or more: fp16 WMMA flash kernel, fixed ring (window + 64)
 //   4  ATTN_GLOBAL  global visits of the same batches through the same fp16 kernel
@@ -16,11 +18,19 @@ inline constexpr unsigned kChunk = 1u, kAttnSwa = 2u, kAttnGlobal = 4u, kLoopCtr
 // "1" switches a flag on; unset, empty or anything else leaves it off.
 inline bool flag_on(const char* v) noexcept { return v != nullptr && v[0] == '1' && v[1] == '\0'; }
 
-// The bit set of the six switches' values: the bundle is every bit, the others add to it nothing.
+// Whether anything was asked for by name (a refusal on another card is printed only then, never for the default).
+inline bool fast_asked(const char* bundle, const char* chunk, const char* swa, const char* global, const char* ctrl, const char* flush) noexcept {
+    return flag_on(bundle) || flag_on(chunk) || flag_on(swa) || flag_on(global) || flag_on(ctrl) || flag_on(flush);
+}
+
+// The bit set of the six switches' values: the bundle is every bit, the others add to it nothing.  Without the bundle the named parts
+// decide; with none of them either, every bit is on, except for a bundle value that starts with 0 (the way back).
 inline unsigned fast_bits(const char* bundle, const char* chunk, const char* swa, const char* global, const char* ctrl, const char* flush) noexcept {
     if (flag_on(bundle)) return kAll;
-    return (flag_on(chunk) ? kChunk : 0u) | (flag_on(swa) ? kAttnSwa : 0u) | (flag_on(global) ? kAttnGlobal : 0u) |
-           (flag_on(ctrl) ? kLoopCtrl : 0u) | (flag_on(flush) ? kFlush : 0u);
+    const unsigned named = (flag_on(chunk) ? kChunk : 0u) | (flag_on(swa) ? kAttnSwa : 0u) | (flag_on(global) ? kAttnGlobal : 0u) |
+                           (flag_on(ctrl) ? kLoopCtrl : 0u) | (flag_on(flush) ? kFlush : 0u);
+    if (named != 0u) return named;
+    return (bundle != nullptr && bundle[0] == '0') ? 0u : kAll;
 }
 
 // Only the flush leaves every output bit as it was: fp16 operands (attention), another reduction order (loop controllers), other batch sizes (chunk).

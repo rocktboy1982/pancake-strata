@@ -34,7 +34,7 @@ test('a .strata pack is told --vision FILE --vision-mode cpu|gpu, a GGUF --mmpro
   assert.match(control, /nemochonk_vision:got\.mmproj,nemochonk_vision_device:device/, 'the keys follow');
 });
 
-test('a legacy --mmproj becomes --vision using the saved reader, else the graphics card (v0.2.47: every card)', () => {
+test('a legacy --mmproj becomes --vision with the saved reader or automatic GPU placement', () => {
   const old = pack(['--mmproj', V]);
   for (const [vram, want] of [[8, 'gpu'], [12, 'gpu'], [16, 'gpu'], [20, 'gpu'], [22.99, 'gpu'],
     [23, 'gpu'], [24, 'gpu'], [32, 'gpu'], [40, 'gpu'], [48, 'gpu'], [0, 'cpu']]) {

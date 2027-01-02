@@ -24,7 +24,7 @@ namespace strata::inkling2::hip {
 struct StrixHaloCfg {
     bool enabled = false;        // Master switch (STRATA_INK_STRIXHALO=1) AND real-card gate passed
     bool exact_mode = false;     // STRATA_INK_STRIXHALO_EXACT=1 -> forces ALL lossy paths OFF (bit-exact to OFF)
-    bool gfx11_fast = false;     // STRATA_INK_GFX11_FAST=1 or a STRATA_INK_FAST_<NAME>=1 on gfx1100..gfx1103: parts of the fast set on a card that is not a Strix Halo
+    bool gfx11_fast = false;     // the gfx110x fast set (on by default on gfx1100..gfx1103, STRATA_INK_GFX11_FAST=0 off, STRATA_INK_FAST_<NAME>=1 parts of it) on a card that is not a Strix Halo
     unsigned fast_bits = 0;      // ... which ones (fastset::k*); 0 without gfx11_fast
     bool default_set = false;    // STRATA_INK_STRIXHALO unset: the release default for a verified gfx1151 (fused SWA prefill attention only); =1 is the full FAST set, =0 turns everything off
     bool fused_ctrl = true;      // the fused loop controllers (B <= 16) run whenever this state exists; off only for STRATA_INK_Q8_TRUNK=1 alone, which changes nothing but the trunk weights
@@ -169,37 +169,40 @@ inline bool verify_strixhalo_device(int dev) noexcept {
     return pass;
 }
 
-// STRATA_INK_GFX11_FAST=1 (default off; idea from pengin0503/Strata 83d04b4e3) and STRATA_INK_Q8_TRUNK=1: gfx1100/1101/1102 (discrete) or gfx1103.
-// With the switch unset no HIP call is made.
-inline bool gfx110x_switch(const char* name, const char* v, int dev) noexcept {
-    if (v == nullptr || v[0] != '1' || v[1] != '\0') return false;
+// gfx1100/1101/1102 (discrete) or gfx1103.  `name`: the switch that asked, for the refusal on another card; nullptr = nobody asked (a default), say nothing.
+inline bool gfx110x_card(const char* name, int dev) noexcept {
     hipDeviceProp_t dp{};
     if (hipGetDeviceProperties(&dp, dev) != hipSuccess) return false;
     const char* a = dp.gcnArchName;   // "gfx1100", possibly with ":feature" suffixes
     const bool gfx11 = std::strncmp(a, "gfx110", 6) == 0 && a[6] >= '0' && a[6] <= '3' && (a[7] == '\0' || a[7] == ':');
     if (gfx11 && (a[6] == '3' || dp.integrated == 0)) return true;
-    std::fprintf(stderr, "[ink-hip] %s=1 ignored on GPU %d (arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103\n",
-                 name, dev, dp.gcnArchName, dp.integrated);
+    if (name != nullptr)
+        std::fprintf(stderr, "[ink-hip] %s=1 ignored on GPU %d (arch=%s, integrated=%d): needs gfx1100/1101/1102 (discrete) or gfx1103\n",
+                     name, dev, dp.gcnArchName, dp.integrated);
     return false;
 }
-// The parts of the fast set that are asked for and that this card takes (fastset::k* bits).
+// The parts of the fast set that run on this card (fastset::k* bits).  Promoted default-ON on discrete gfx1100/1101/1102 and gfx1103
+// (+57%..+73% prefill, 64/64 greedy parity on RX 7900 XT); STRATA_INK_GFX11_FAST=0 turns it off cleanly, STRATA_INK_FAST_<NAME>=1 picks parts.
+// Idea of the set from pengin0503/Strata 83d04b4e3.
 inline unsigned gfx11_fast_bits(int dev) noexcept {
-    const char* bundle = std::getenv("STRATA_INK_GFX11_FAST");
-    const unsigned bits = fastset::fast_bits(bundle, std::getenv("STRATA_INK_FAST_CHUNK"), std::getenv("STRATA_INK_FAST_ATTN_SWA"), std::getenv("STRATA_INK_FAST_ATTN_GLOBAL"),
-                                             std::getenv("STRATA_INK_FAST_LOOPCTRL"), std::getenv("STRATA_INK_FAST_FLUSH"));
+    const char* v[6] = {std::getenv("STRATA_INK_GFX11_FAST"), std::getenv("STRATA_INK_FAST_CHUNK"), std::getenv("STRATA_INK_FAST_ATTN_SWA"),
+                        std::getenv("STRATA_INK_FAST_ATTN_GLOBAL"), std::getenv("STRATA_INK_FAST_LOOPCTRL"), std::getenv("STRATA_INK_FAST_FLUSH")};
+    const unsigned bits = fastset::fast_bits(v[0], v[1], v[2], v[3], v[4], v[5]);
     if (bits == 0u) return 0u;
-    return gfx110x_switch(fastset::flag_on(bundle) ? "STRATA_INK_GFX11_FAST" : "STRATA_INK_FAST_<NAME>", "1", dev) ? bits : 0u;
+    const char* name = !fastset::fast_asked(v[0], v[1], v[2], v[3], v[4], v[5]) ? nullptr
+                       : fastset::flag_on(v[0]) ? "STRATA_INK_GFX11_FAST" : "STRATA_INK_FAST_<NAME>";
+    return gfx110x_card(name, dev) ? bits : 0u;
 }
 
 }  // namespace detail
 
 // Query Strix Halo opt-in configuration for a specific HIP ordinal `dev` (0..15).
-// Returns an all-false StrixHaloCfg with ZERO HIP calls when STRATA_INK_STRIXHALO is unset/0.
+// Returns an all-false StrixHaloCfg when STRATA_INK_STRIXHALO is unset/0 and the card takes no gfx110x part.
 inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int peer_dev = -1) noexcept {
     StrixHaloCfg cfg{};
     // STRATA_INK_GFX11_FAST: this state carries the fused prefill attention, the fused loop controllers, the non-blocking flush and a fixed prefill
     // chunk (STRATA_INK_FAST_<NAME>: the named ones of these); every other Strix Halo part stays off.  Never with the two-GPU split.
-    const bool want_q8t = !ep2_active && detail::gfx110x_switch("STRATA_INK_Q8_TRUNK", std::getenv("STRATA_INK_Q8_TRUNK"), dev);
+    const bool want_q8t = !ep2_active && fastset::flag_on(std::getenv("STRATA_INK_Q8_TRUNK")) && detail::gfx110x_card("STRATA_INK_Q8_TRUNK", dev);
     if (const unsigned fast = ep2_active ? 0u : detail::gfx11_fast_bits(dev); fast != 0u) {
         cfg.enabled = true;
         cfg.gfx11_fast = true;
@@ -212,7 +215,7 @@ inline StrixHaloCfg query_strixhalo_cfg(int dev, bool ep2_active = false, int pe
         if (want_q8t) { cfg.trunk_q8 = true; cfg.q8t_rows = true; }   // the Q8 trunk on top of the fast set
         return cfg;
     }
-    // STRATA_INK_Q8_TRUNK=1 alone: this state exists only to carry the Q8_G32 trunk; every other part of it stays at the stock choice
+    // STRATA_INK_Q8_TRUNK=1 without the fast set (STRATA_INK_GFX11_FAST=0): this state exists only to carry the Q8_G32 trunk; every other part of it stays at the stock choice
     if (want_q8t) {
         cfg.enabled = true;
         cfg.default_set = true;

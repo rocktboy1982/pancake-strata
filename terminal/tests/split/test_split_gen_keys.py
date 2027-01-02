@@ -23,7 +23,7 @@ REFUSED = {"logprobs", "allowed", "logit_bias"}
 # single-card engine (src/program/generate.cpp prints "READY <ctx> stop hold holdb"); the split engine says "READY <ctx> stop" (sfnx.cpp), so it is never sent it, and
 # the server also refuses it for a split engine by name (Service._run).  Sent to a split engine anyway, parse_gen would end the request with "GEN: unknown key hold".
 # tool_guard (STRATA_TOOL_GUARD=1, serve/tool_guard.py): sent only to an engine whose own INFO line says tool_guard=1, and never to a split engine (engine_key).
-OTHER_ENGINES = {"prefill", "hold", "tool_guard", "image", "predict", "prediction", "loop_passes", "loop_cd_omega", "loop_cd_thinking"}   # loop_*: the Loop (2 steps) adapter of Qwen4-35B-A3B (Q4-LOOP), sent only to the qwen4exp engine when Loop is on; image: Hy4-Flash only (serve/hy4_kind.py): `image=<path>`, sent only when strata_hy4_images is set, i.e. to the strata-hy4 engine
+OTHER_ENGINES = {"prefill", "hold", "image", "ignore_eos", "tool_guard", "predict", "prediction", "loop_passes", "loop_cd_omega", "loop_cd_thinking"}   # loop_*: the Loop (2 steps) adapter of Qwen4-35B-A3B (Q4-LOOP), sent only to the qwen4exp engine when Loop is on; image: Hy4-Flash / Muse-Glimmer only; ignore_eos: Muse-Glimmer only (#11760)
 
 
 def server_keys() -> set[str]:

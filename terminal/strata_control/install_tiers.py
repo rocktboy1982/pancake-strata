@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import time
 from dataclasses import dataclass, field
@@ -36,6 +37,14 @@ TIER_VAR = "STRATA_INSTALL_TIER"
 BUILD_OPTS_VAR = "STRATA_TIER_BUILD_OPTS"      # "STRATA_MMQ,..." the build options the binary has, when BUILD.json does not say
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "install-tiers.json"
 OFF = ("", "0", "off", "no", "false", "none")
+#: a switch that does nothing without a build option of the engine, and a text that only an engine built with that option holds
+BUILD_MEMBERS = {"STRATA_DENSE_MMQ": "STRATA_MMQ"}
+BUILD_MARKERS = {"STRATA_MMQ": b"takes this model's dense projections first"}      # engine/src/prefill/gemm.cu
+#: run config options that name a model file
+MODEL_FILE_ARGS = ("--native", "--native-dense-gguf", "--model", "--ple-gguf")
+#: what a level never holds: the files and cards of one PC, and the drafter choice (setup's and the person's)
+NEVER_ARGS = frozenset({*MODEL_FILE_ARGS, "--pack", "--expert-profile", "--mtp", "--draft", "--vision", "--mmproj"})
+NEVER_ENV = frozenset({"HIP_VISIBLE_DEVICES", "CUDA_VISIBLE_DEVICES", "ROCM_PATH", "LD_LIBRARY_PATH"})
 
 #: every user-facing string, in one place (translation / polish later)
 S = {
@@ -50,8 +59,10 @@ S = {
     "startup_none": "tier: {tier}: nothing applies to this GPU / model ({why}); the defaults are used",
     "kept_explicit": "{name} was set explicitly and is kept (the tier does not override it)",
     "skip_build": "{name} skipped: the binary was not built with {opt}",
+    "build_gains": "no speed is stated: the level was measured with an engine built with {opt}, and this engine lacks it",
     "skip_file": "{name} skipped: the table file {path} is not shipped with this install",
     "skip_args": "{name} skipped: not changed at a server start (run setup again with --install-tier to change engine options)",
+    "still_lossy": "{name} of the level setup wrote is still used and is LOSSY (run setup again with --install-tier to change it)",
     "q_model": "Which model?",
     "q_tier": "Which install tier?",
     "q_tune": "Tune-up for this PC?",
@@ -84,7 +95,15 @@ def validate(data: dict) -> list[str]:
     bad: list[str] = []
     conflicts = data.get("conflicts") or []
     requires = data.get("requires") or []
+    with_need = {r["member"] for r in requires if r.get("needs_build")}
+    if "TODO" in json.dumps(data):
+        bad.append("the file still holds a TODO")
     for ek, e in (data.get("engines") or {}).items():
+        m = e.get("model_match") or {}
+        if not (m.get("prefix") or m.get("names") or m.get("files")):
+            bad.append(f"{ek}: model_match names no model")
+        if any(x != str(x).lower() for x in [m.get("prefix") or "", *m.get("names", []), *m.get("files", [])]):
+            bad.append(f"{ek}: model_match is compared in lower case")
         ref = ((e.get("reference") or {}).get("tok_s")) or {}
         for t in TIERS:
             if t not in (e.get("tiers") or {}):
@@ -95,6 +114,11 @@ def validate(data: dict) -> list[str]:
                 continue
             env = {k: str(x) for k, x in (v.get("env") or {}).items()}
             bad += conflict_pairs(env, conflicts, f"{ek}/{t}", v.get("args") or [])
+            words = [str(x) for x in v.get("args") or []]
+            bad += [f"{ek}/{t}: {n} belongs to one PC or to setup, never to a level" for n in [*env, *words] if n in NEVER_ENV or n in NEVER_ARGS]
+            bad += [f"{ek}/{t}: {x} is a path (a table file goes into files)" for x in [*env.values(), *words] if "/" in x or "\\" in x]
+            bad += [f"{ek}/{t}: {n} needs an entry in requires (build option {o})" for n, o in BUILD_MEMBERS.items()
+                    if _set(env.get(n, "")) and n not in with_need]
             if v.get("profile") and v["profile"] in (e.get("dropped_members") or []):
                 bad.append(f"{ek}/{t}: profile {v['profile']} is a dropped member and must never be offered")
             for dm in e.get("dropped_members") or []:
@@ -110,7 +134,8 @@ def validate(data: dict) -> list[str]:
             for metric in (v.get("gains_pct") or {}):
                 if metric not in ref:
                     bad.append(f"{ek}/{t}: gain {metric} has no reference value (add it to reference.tok_s, null = n/m)")
-            if t != "exact" and not v.get("lossy") and v.get("env") != e["tiers"]["exact"].get("env"):
+            exact = e["tiers"].get("exact") or {}
+            if t != "exact" and not v.get("lossy") and (v.get("env") != exact.get("env") or (v.get("args") or []) != (exact.get("args") or [])):
                 bad.append(f"{ek}/{t}: members beyond exact but lossy is false")
             for n, c in (v.get("member_class") or {}).items():
                 if t == "exact" and c != "exact":
@@ -135,22 +160,50 @@ def conflict_pairs(env: dict[str, str], conflicts: Iterable[dict], where: str = 
     return out
 
 
-def match_engine(data: dict, model_name: str | None) -> tuple[str, dict] | None:
-    name = str(model_name or "").lower()
+def model_id(model: str | dict | None) -> str | None:
+    """The model's name, from a name or from a run config."""
+    return model.get("model_name") if isinstance(model, dict) else model
+
+
+def model_files(model: str | dict | None) -> list[str]:
+    """The names (no folders, lower case) of the model files a run config uses; [] for a bare model name."""
+    if not isinstance(model, dict):
+        return []
+    args = [str(x) for x in model.get("args") or []]
+    paths = [b for a, b in zip(args, args[1:]) if a in MODEL_FILE_ARGS] + [model.get("custom_source")]
+    return [str(p).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower() for p in paths if p]
+
+
+def match_engine(data: dict, model: str | dict | None) -> tuple[str, dict] | None:
+    """The engine entry of a model (its name, or its run config).  model_match: "names" (whole names), "prefix" + "contains", "files" (a part
+    of a model file's name), "arch" (the run config's arch must be in it).  A file match wins: a retrain set up from own files carries the
+    name of its base family."""
+    name, files = str(model_id(model) or "").lower(), model_files(model)
+    arch = model.get("arch") if isinstance(model, dict) else None
+    named = None
     for k, e in (data.get("engines") or {}).items():
         m = e.get("model_match") or {}
-        if m.get("prefix") and name.startswith(m["prefix"]) and all(c in name for c in m.get("contains", [])):
+        if arch and m.get("arch") and arch not in m["arch"]:
+            continue
+        if any(part in f for part in m.get("files", []) for f in files):
             return k, e
-    return None
+        if named is None and (name in m.get("names", []) or (
+                m.get("prefix") and name.startswith(m["prefix"]) and all(c in name for c in m.get("contains", [])))):
+            named = k, e
+    return named
 
 
-def applicable(engine: dict, arch: Any, backend: str, multi: bool = False) -> tuple[bool, str]:
+def applicable(engine: dict, arch: Any, backend: str, multi: bool = False, vram_gb: float | None = None) -> tuple[bool, str]:
+    """`vram_gb` None: not known, not checked.  One arch holds several cards (gfx1100: 7900 XT, XTX, GRE): "vram_gb" [low, high] tells them apart."""
     if multi:
         return False, "several GPUs share this model (measured on one card)"
     if backend not in (engine.get("backends") or []):
         return False, f"measured on {'/'.join(engine.get('backends') or [])} only, this install is {backend or 'another backend'}"
     if norm_arch(arch) not in (engine.get("arches") or []):
         return False, f"measured on {'/'.join(engine.get('arches') or [])} only, this GPU is {norm_arch(arch) or 'unknown'}"
+    span = engine.get("vram_gb")
+    if span and vram_gb is not None and not span[0] <= vram_gb <= span[1]:
+        return False, f"measured on a card with {span[0]:g} to {span[1]:g} GB only, this one has {vram_gb:g} GB"
     return True, ""
 
 
@@ -185,6 +238,7 @@ class Resolution:
     quality_evidence: str = ""
     gates_stand_in: bool = False
     alternatives: list[str] = field(default_factory=list)
+    setup_env: dict[str, str] = field(default_factory=dict)      # values setup itself put into the config's "env" that a level may replace
 
     def n_switches(self) -> int:
         return len(self.env) + len([a for a in self.args if a.startswith("--")])
@@ -193,7 +247,7 @@ class Resolution:
         """What setup writes into the run config ("install_tier")."""
         return {"tier": self.tier, "engine": self.engine, "arch": self.arch, "env": dict(self.env), "args": list(self.args),
                 "lossy": list(self.lossy), "status": self.status, "skipped": list(self.skipped),
-                "cfg_keys": dict(self.cfg_keys), "profile": self.profile}
+                "cfg_keys": dict(self.cfg_keys), "profile": self.profile, **({"setup_env": dict(self.setup_env)} if self.setup_env else {})}
 
     def startup_line(self) -> str:
         if not self.applies:
@@ -228,14 +282,40 @@ def build_features(environ: dict | None = None, build_json: dict | None = None) 
     return out
 
 
+def installed_features(data: dict, cfg: dict, environ: dict | None = None) -> set[str]:
+    """build_features of a run config's engine.  No BUILD.json names the options today, so the program is searched for the text of each
+    BUILD_MARKERS option; only when the data has a member that needs a build option, and never for a component reference."""
+    named = str(cfg.get("exe") or "")
+    if not named or named.startswith("component:"):
+        return build_features(environ)
+    exe = Path(named)
+    try:
+        info = json.loads((exe.parent / "BUILD.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        info = None
+    out = build_features(environ, info if isinstance(info, dict) else None)
+    wanted = {_opt_name(r["needs_build"]) for r in data.get("requires") or [] if r.get("needs_build")} - out
+    marks = {o: BUILD_MARKERS[o] for o in wanted if o in BUILD_MARKERS}
+    if marks and exe.is_file():
+        try:
+            program = exe.read_bytes()
+        except OSError:
+            return out
+        out |= {o for o, text in marks.items() if text in program}
+    return out
+
+
 def _opt_name(opt: str) -> str:
     return opt.upper().removeprefix("-D").split("=")[0]
 
 
-def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, backend: str, *, multi: bool = False,
+def resolve(data: dict, tier: str | None, model_name: str | dict | None, arch: Any, backend: str, *, multi: bool = False,
             features: set[str] | None = None, explicit_env: Iterable[str] = (), explicit_args: Iterable[str] = (),
-            roots: Iterable[Path] = (), hipblaslt_version: int | None = None, profiles_available: Iterable[str] | None = None) -> Resolution:
-    """The members of `tier` for this install.  Pure: nothing is read except the table files under `roots` (to see that they exist)."""
+            roots: Iterable[Path] = (), hipblaslt_version: int | None = None, profiles_available: Iterable[str] | None = None,
+            vram_gb: float | None = None, setup_env: dict[str, str] | None = None) -> Resolution:
+    """The members of `tier` for this install.  Pure: nothing is read except the table files under `roots` (to see that they exist).
+    `model_name`: the name, or the run config (then file names and arch count too).  `setup_env`: the entries of the config's "env" that setup
+    wrote, not the person: a member replaces them."""
     tier = (tier or DEFAULT_TIER).lower()
     res = Resolution(tier=tier, arch=norm_arch(arch))
     if tier not in TIERS:
@@ -247,7 +327,7 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
         return res
     key, eng = hit
     res.engine, res.reference = key, eng.get("reference") or {}
-    ok, why = applicable(eng, arch, backend, multi)
+    ok, why = applicable(eng, arch, backend, multi, vram_gb)
     if not ok:
         res.why_not = why
         return res
@@ -263,6 +343,8 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
     res.summary, res.evidence, res.gains_pct = t.get("summary", ""), t.get("evidence", []), t.get("gains_pct", {})
     feats = {f.upper() for f in (features or set())}
     exp_env, exp_args = set(explicit_env), {a for a in explicit_args}
+    members = {n for v in eng["tiers"].values() for n in [*(v.get("env") or {}), *[f["env"] for f in v.get("files") or []]]}
+    res.setup_env = {k: str(v) for k, v in (setup_env or {}).items() if k in members and k not in exp_env}
     lossy = set(t.get("lossy_members") or [])
     needs = {r["member"]: r for r in (data.get("requires") or [])}
     conflicts = data.get("conflicts") or []
@@ -301,9 +383,14 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
             res.kept.append(S["kept_explicit"].format(name=a[i]))
         else:
             res.args += a[i:j]
+            if a[i] in lossy:
+                res.lossy.append(a[i])
         i = j
     for ck, cv in (t.get("cfg_keys") or {}).items():
-        res.cfg_keys[ck] = str(cv)
+        if ck in exp_args:
+            res.kept.append(S["kept_explicit"].format(name=ck))
+        else:
+            res.cfg_keys[ck] = str(cv)
     if t.get("profile"):
         if profiles_available is None:
             try:
@@ -323,6 +410,9 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
             res.kept.append(S["kept_explicit"].format(name=f["env"]))
             continue
         want = f.get("needs_hipblaslt")
+        mine = re.search(r"-hipblaslt-(\d+)", res.setup_env.get(f["env"], ""))
+        if mine:                                           # setup chose a table for the installed library: never replaced by one for another version
+            hipblaslt_version = int(mine.group(1))
         if want and hipblaslt_version and int(hipblaslt_version) != int(want):
             res.skipped.append(f"{f['env']} skipped: the table is for hipBLASLt {want}, this install has {hipblaslt_version}")
             continue
@@ -331,6 +421,8 @@ def resolve(data: dict, tier: str | None, model_name: str | None, arch: Any, bac
             res.skipped.append(S["skip_file"].format(name=f["env"], path=f.get("path")))
         else:
             res.env[f["env"]] = str(found)
+    if res.build_missing:                                  # the level was measured with that member: its numbers are not this engine's
+        res.gains_pct, res.gains_note = {}, S["build_gains"].format(opt=", ".join(sorted(set(res.build_missing))))
     return res
 
 
@@ -394,7 +486,9 @@ def runtime_env(cfg: dict, env: dict, environ: dict | None = None, data: dict | 
     environ = os.environ if environ is None else environ
     blk = cfg.get("install_tier") if isinstance(cfg.get("install_tier"), dict) else None
     want = str(environ.get(TIER_VAR, "")).strip().lower()
-    own = {str(k) for k in (cfg.get("env") or {})}
+    by_setup = (blk or {}).get("setup_env") or {}      # still at setup's value: not the person's
+    by_setup = {k: v for k, v in by_setup.items() if str((cfg.get("env") or {}).get(k)) == str(v)}
+    own = {str(k) for k in (cfg.get("env") or {})} - set(by_setup)
     members: dict[str, str] = dict((blk or {}).get("env") or {})
     line = None
     if want in TIERS and (blk is None or want != blk.get("tier")):
@@ -403,10 +497,14 @@ def runtime_env(cfg: dict, env: dict, environ: dict | None = None, data: dict | 
         except (OSError, ValueError):
             d = None
         if d is not None and blk is not None:
-            res = resolve(d, want, cfg.get("model_name"), blk.get("arch"), "hip", explicit_env=set(environ) | own,
-                          features=build_features(environ), roots=_table_roots(cfg))
+            backend = cfg.get("backend") or ("hip" if norm_arch(blk.get("arch")).startswith("gfx") else "cuda")
+            res = resolve(d, want, cfg, blk.get("arch"), backend, explicit_env=set(environ) | own,
+                          features=installed_features(d, cfg, environ), roots=_table_roots(cfg), setup_env=by_setup)
             members = dict(res.env)
             line = res.startup_line() + "  (STRATA_INSTALL_TIER; engine options stay as setup wrote them)"
+            for a in blk.get("lossy") or []:           # a lossy option of the config's level is still in "args"
+                if str(a).startswith("--") and a not in res.lossy:
+                    line += chr(10) + S["still_lossy"].format(name=a)
         elif d is not None:
             line = f"{TIER_VAR}={want}: this config has no tier data (setup was not run with a tier on a measured GPU): nothing applied"
             members = {}
@@ -482,12 +580,14 @@ def machine_dict(*, gpu_name: str = "", arch: Any = "", vram_gb: float = 0.0, ra
             "disk_gb": round(float(disk_gb or 0), 1), "os": os_name, "backend": backend, "runtime": runtime, "multi": bool(multi)}
 
 
-def make_plan(data: dict, machine: dict, model_name: str | None, tier: str, tune: str = "none", *, features: set[str] | None = None,
+def make_plan(data: dict, machine: dict, model_name: str | dict | None, tier: str, tune: str = "none", *, features: set[str] | None = None,
               explicit_env: Iterable[str] = (), explicit_args: Iterable[str] = (), roots: Iterable[Path] = (),
-              hipblaslt_version: int | None = None, repeat_prefix: str = "python setup.py") -> dict:
+              hipblaslt_version: int | None = None, repeat_prefix: str = "python setup.py", setup_env: dict[str, str] | None = None) -> dict:
     """A JSON-able plan (`--plan-json`): the machine, the resolved tier, the tune choice and the command that repeats it."""
     res = resolve(data, tier, model_name, machine.get("arch"), machine.get("backend", ""), multi=machine.get("multi", False),
-                  features=features, explicit_env=explicit_env, explicit_args=explicit_args, roots=roots, hipblaslt_version=hipblaslt_version)
+                  features=features, explicit_env=explicit_env, explicit_args=explicit_args, roots=roots, hipblaslt_version=hipblaslt_version,
+                  vram_gb=machine.get("vram_gb"), setup_env=setup_env)
+    model_name = model_id(model_name)
     cmd = f"{repeat_prefix} --install-tier {res.tier} --tune {tune} --yes"
     if model_name:
         cmd += f" --model {shlex.quote(str(model_name))}"
@@ -498,10 +598,10 @@ def make_plan(data: dict, machine: dict, model_name: str | None, tier: str, tune
             "card": tier_card(data, res, machine.get("gpu", "")), "repeat": cmd, "tune_text": S["tune_" + tune] if tune != "small" or machine.get("backend") == "hip" else S["tune_small_cuda"]}
 
 
-def offered_tiers(data: dict, machine: dict, model_name: str | None) -> list[str]:
+def offered_tiers(data: dict, machine: dict, model_name: str | dict | None) -> list[str]:
     """Tiers the wizard offers: all three where the data covers this GPU and model, else only exact."""
     hit = match_engine(data, model_name)
-    if hit is None or not applicable(hit[1], machine.get("arch"), machine.get("backend", ""), machine.get("multi", False))[0]:
+    if hit is None or not applicable(hit[1], machine.get("arch"), machine.get("backend", ""), machine.get("multi", False), machine.get("vram_gb"))[0]:
         return ["exact"]
     return list(TIERS)
 
@@ -523,10 +623,10 @@ def _ask(inp: Callable[[], str], out: Callable[[str], None], question: str, choi
     return default
 
 
-def wizard(data: dict, machine: dict, inp: Callable[[], str], out: Callable[[str], None], *, model_name: str | None = None,
+def wizard(data: dict, machine: dict, inp: Callable[[], str], out: Callable[[str], None], *, model_name: str | dict | None = None,
            models: list[str] | None = None, tier: str | None = None, tune: str | None = None, yes: bool = False,
            features: set[str] | None = None, explicit_env: Iterable[str] = (), explicit_args: Iterable[str] = (),
-           roots: Iterable[Path] = (), hipblaslt_version: int | None = None) -> dict | None:
+           roots: Iterable[Path] = (), hipblaslt_version: int | None = None, setup_env: dict[str, str] | None = None) -> dict | None:
     """The question flow, pure: answers (from `inp`) -> plan.  Returns None when the person declines (nothing changed).  Values given
     (`tier`, `tune`, `model_name`) are not asked; `yes` takes every default."""
     out("This PC: " + ", ".join(f"{k} {v}" for k, v in machine.items() if v not in ("", 0, 0.0, False)))
@@ -539,7 +639,8 @@ def wizard(data: dict, machine: dict, inp: Callable[[], str], out: Callable[[str
     offered = offered_tiers(data, machine, model_name)
     if tier is None:
         for t in TIERS:
-            r = resolve(data, t, model_name, machine.get("arch"), machine.get("backend", ""), multi=machine.get("multi", False), features=features)
+            r = resolve(data, t, model_name, machine.get("arch"), machine.get("backend", ""), multi=machine.get("multi", False), features=features,
+                        vram_gb=machine.get("vram_gb"))
             if t not in offered:
                 out(S["tier_" + t] + "\n  " + S["not_measured"])
             else:
@@ -554,7 +655,7 @@ def wizard(data: dict, machine: dict, inp: Callable[[], str], out: Callable[[str
             out("  " + (S["tune_small_cuda"] if t == "small" and machine.get("backend") != "hip" else S["tune_" + t]))
         tune = ask(S["q_tune"], list(TUNES), "none")
     plan = make_plan(data, machine, model_name, tier, tune, features=features, explicit_env=explicit_env, explicit_args=explicit_args,
-                     roots=roots, hipblaslt_version=hipblaslt_version)
+                     roots=roots, hipblaslt_version=hipblaslt_version, setup_env=setup_env)
     out("Plan:")
     for line in plan["card"]:
         out("  " + line)
@@ -660,7 +761,7 @@ class NotShipped(RuntimeError):
     pass
 
 
-def large_tune(data: dict, machine: dict, model_name: str | None, *, state_path: Path, measure: Callable[[str, str], dict] | None,
+def large_tune(data: dict, machine: dict, model_name: str | dict | None, *, state_path: Path, measure: Callable[[str, str], dict] | None,
                gpu_busy: Callable[[], bool], small: Callable[[], list[str]] | None = None, quality: Callable[[str], dict] | None = None,
                allow_lossy: bool = False, repeats: int = 3, workloads: Iterable[str] = METRICS_LARGE, say: Callable[[str], None] = print,
                clock: Callable[[], float] = time.time) -> dict:
@@ -676,6 +777,7 @@ def large_tune(data: dict, machine: dict, model_name: str | None, *, state_path:
         raise NotShipped("the user-runnable measurement entry point is not shipped: needs a managed server start per tier plus the "
                          "strata_cli/bench.py phases (prefill / decode, n=3) reduced to tok/s; the small tune-up and the recommendation "
                          "logic are in place")
+    config, model_name = model_name, model_id(model_name)
     state: dict = {"model": model_name, "done": {}, "started": clock()}
     try:
         old = json.loads(Path(state_path).read_text(encoding="utf-8"))
@@ -690,7 +792,7 @@ def large_tune(data: dict, machine: dict, model_name: str | None, *, state_path:
         tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
         os.replace(tmp, state_path)
     small_lines = small() if small else []
-    plans = {t: resolve(data, t, model_name, machine.get("arch"), machine.get("backend", "")) for t in TIERS}
+    plans = {t: resolve(data, t, config, machine.get("arch"), machine.get("backend", ""), vram_gb=machine.get("vram_gb")) for t in TIERS}
     tiers = ["stock"] + [t for t in TIERS if plans[t].applies and (t == "exact" or plans[t].env or plans[t].args)]
     for t in [*tiers, "stock-null"]:
         for w in workloads:
@@ -723,7 +825,7 @@ def large_tune(data: dict, machine: dict, model_name: str | None, *, state_path:
                            "prefill_gain_pct": gain(t, [w for w in workloads if w.startswith("prefill")]),
                            "kl": q.get("kl"), "task_gate": q.get("task_gate"), "gates_pass": q.get("gates_pass")}
     null = [abs((mean("stock-null", w) / mean("stock", w) - 1) * 100) for w in workloads if mean("stock", w) and mean("stock-null", w)]
-    hit = match_engine(data, model_name)
+    hit = match_engine(data, config)
     best, why = recommend(measured, allow_lossy=allow_lossy, gates_stand_in=bool(hit and hit[1].get("balanced_rule") == "gates-stand-in"))
     rep = [f"measured on this PC ({machine.get('gpu')}), n={repeats}; stock-vs-stock null {max(null):.1f}%" if null else "no null measured"]
     for t, m in measured.items():

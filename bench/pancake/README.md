@@ -31,7 +31,7 @@ and commits are in [HOW_IT_WORKS.md](../../docs/HOW_IT_WORKS.md).
 
 ## Carried over on the v0.2.48 base (2027-01-01)
 
-Options of the earlier fork that were missing here. All off by default. The figures are from the earlier fork (RX 7900 XT); none was measured again on this base.
+Options of the earlier fork that were missing here. All off by default. The figures are from the earlier fork (RX 7900 XT); what has been measured on this base since (2027-01-01) is in [PANCAKE-MAIN.md](../../PANCAKE-MAIN.md) under "Install levels" and in `TEST_LEDGER.md`, rows T-2537 to T-2548.
 
 | what it does | switch | earlier figure | output | source |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ request; see [bench/guard/README.md](../guard/README.md).
 
 `winners` in [profile-qwen4-gfx1100.json](profile-qwen4-gfx1100.json), on top of its base settings: `STRATA_XTX_Q4_PF=fp16`, `STRATA_PA_PAIRS=1`,
 `STRATA_XTX_FUSE=7782399`, `STRATA_MTP_LOOKUP_SKIP=8`, `STRATA_MTP_LOOKUP_SKIP_FULL=24`, `STRATA_SCORES_THREAD_F16=1`. `STRATA_VERIFY_DEVICE_HITS`
-is on by default for Qwen4 on gfx1100.
+is on by default for Qwen4 with `STRATA_RDNA23=1` on an RX 7900 XT, one card and one chat.
 
 Qwen4-35B-A3B UD-IQ4_XS on an RX 7900 XT (20 GB), ROCm 10.2, Ryzen 9 5950X, two starts each, tok/s:
 
