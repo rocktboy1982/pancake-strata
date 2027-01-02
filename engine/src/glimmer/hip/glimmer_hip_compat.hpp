@@ -23,7 +23,7 @@
 // Pull hip_bf16.h BEFORE any __shfl_*_sync macro shims so hip_bf16's own declarations compile cleanly.
 #include <hip/hip_bf16.h>
 
-#include "strata/hip_compat/permlane_pin.hpp"   // ROCm before 7.2 only
+#include "strata/hip_compat/permlane_pin.hpp"   // ROCm 6.3 to 7.1.1 only
 
 #if defined(STRATA_GLIMMER_HIP_NEED_BLAS) && STRATA_GLIMMER_HIP_NEED_BLAS
 #include <hipblas/hipblas.h>

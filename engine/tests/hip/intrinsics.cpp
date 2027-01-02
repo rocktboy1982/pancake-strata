@@ -89,7 +89,7 @@ __global__ void byte_perm_probe(const uint32_t* inputs, uint32_t* results) {
         static_cast<uint32_t>(__vcmpne4(static_cast<int>(x), static_cast<int>(x ^ (s & 0xff00ff00u))));
 }
 
-// A wave32 sum whose result only lane 0 uses, as the kernels write it: ROCm before 7.2 moved the last exchange into the
+// A wave32 sum whose result only lane 0 uses, as the kernels write it: ROCm 6.3 to 7.1.1 moved the last exchange into the
 // branch and lost lanes 16-31 (hip_compat/permlane_pin.hpp).
 __global__ void wave_sum_probe(const float* in, float* out) {
 #if !defined(__gfx906__)
