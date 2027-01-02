@@ -1,4 +1,4 @@
-# The ROCm 7.1.1 guard (hip_compat/permlane_pin.hpp): which compilers move permlanex16 into a branch, and engines with the guard.
+# HY4 built by its own script with and without the ROCm 7.1.1 guard (hip_compat/permlane_pin.hpp)
 name: ROCm permlane guard
 on:
   push:
@@ -6,45 +6,25 @@ on:
 permissions:
   contents: read
 jobs:
-  engine:
+  hy4:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    container: rocm/dev-ubuntu-24.04:${{ matrix.rocm }}-complete
+    timeout-minutes: 90
+    container: rocm/dev-ubuntu-24.04:${{ matrix.rocm }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { rocm: '7.2.4', geo: q4_lite, ref: 3a78c82f1db91b6caccec3d5a8b0a4a284372aa0, name: q4-base-rocm724 }
-          - { rocm: '7.1.1', geo: q4_lite, ref: 3a78c82f1db91b6caccec3d5a8b0a4a284372aa0, name: q4-base-rocm711 }
+        rocm: ['7.1.1', '7.2.4']
     steps:
-      - name: Tools
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.ref }}
           persist-credentials: false
-      - name: Configure
+      - name: Device code of hy4_main without and with the guard
         run: |
-          cmake -S engine --preset hip-compile -B build \
-            -DSTRATA_GEOMETRY=${{ matrix.geo }} -DSTRATA_WINDOW_MAX_T=16 \
-            "-DCMAKE_HIP_ARCHITECTURES=gfx1100;gfx1101" \
-            -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm \
-            "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,'\$ORIGIN:/opt/rocm/lib' -Wl,--enable-new-dtags"
-      - name: Build
-        run: cmake --build build --target strata -j "$(nproc)"
-      - name: Package
-        run: |
-          D=strata-${{ matrix.name }}; mkdir -p $D
-          cp build/strata LICENSE $D/; cp -r notices $D/
-          cp terminal/tools/hip/gfx1100-hipblaslt-*.txt $D/ || true
-          strip --strip-unneeded $D/strata
-          test "$($D/strata --geometry)" = ${{ matrix.geo }}
-          tar czf $D.tar.gz $D; sha256sum $D.tar.gz $D/strata | tee SHA256SUMS
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.name }}
-          path: |
-            strata-*.tar.gz
-            SHA256SUMS
+          mkdir -p plain; cp -r engine/include plain/include
+          echo '#pragma once' > plain/include/strata/hip_compat/permlane_pin.hpp
+          E=engine; R=$E/src/hy4flash/run; Z=$E/third_party/zstd-dec
+          for v in plain engine; do
+            /opt/rocm/llvm/bin/clang++ -x hip --rocm-path=/opt/rocm --offload-arch=gfx1100 -std=c++20 -O3 -Wno-everything -cuid=probe --offload-device-only -S -I$v/include -I$R -I$Z -I$Z/common -I$E/third_party/stb $R/hy4_main.hip.cpp -o $v.s &
+          done; wait
+          for v in plain engine; do test -s $v.s && echo "hy4 $v: compiled, $(grep -c v_permlanex16 $v.s) permlanex16, $(awk '/saveexec|v_cmpx/{n=1} /s_or_b32 exec_lo|^_Z/{n=0} /v_permlanex16/&&n{c++} END{print c+0}' $v.s) under a narrowed exec" || echo "hy4 $v: no compile"; done
+          cmp plain.s engine.s > /dev/null && echo "hy4: same device code with and without the guard" || echo "hy4: device code differs"
