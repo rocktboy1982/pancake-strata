@@ -378,7 +378,7 @@
    "models": [
     "inkling"
    ],
-   "source": "pancake",
+   "source": "upstream's Strix Halo kernels; idea: pengin0503 87e51ded2",
    "env": {
     "STRATA_INK_Q8_TRUNK": "1",
     "STRATA_INK_Q8_TRUNK_WO": null
@@ -402,7 +402,7 @@
    "models": [
     "qwen36"
    ],
-   "source": "pancake",
+   "source": "serboox/strata f8fb28ca1f08, 0f040ef5e8c8, licence not verified",
    "env": {
     "STRATA_Q36_EXPERTS_USED": null
    },
@@ -452,7 +452,7 @@
     "ornith",
     "qwen36"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: ILG2021 3f2818332f",
    "env": {
     "STRATA_Q36_REQUANT_DOWN": null
    },
@@ -500,7 +500,7 @@
    "models": [
     "qwen36"
    ],
-   "source": "pancake",
+   "source": "storm-ace/Strata f74984a171",
    "env": {
     "STRATA_Q36_SPEC_SAMPLE": null
    },
@@ -624,7 +624,7 @@
    "models": [
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: upstream PR 3545, jmnargi/Strata-V100 24894e676b",
    "lossy": true,
    "env": {
     "STRATA_VERIFY_ECAP": null,
@@ -696,7 +696,7 @@
    "models": [
     "qwen3-6"
    ],
-   "source": "pancake",
+   "source": "storm-ace/Strata e4fc07ee57, f74984a171, 161309c707",
    "lossy": true,
    "env": {
     "STRATA_Q36_FA": "1",
@@ -738,7 +738,7 @@
    "models": [
     "inkling"
    ],
-   "source": "pancake",
+   "source": "upstream's Strix Halo kernels; idea: pengin0503 83d04b4e3",
    "lossy": true,
    "env": {
     "STRATA_INK_GFX11_FAST": "1",
@@ -818,7 +818,7 @@
    "status": "carried",
    "kind": "fix",
    "origin": "fork",
-   "source": "pancake; request format and server side after basalt d64768699, 02e1006fe, 011e13d72",
+   "source": "pancake; guard, redraw, request format and server side adapted from basalt d64768699, 02e1006fe, 011e13d72, c7813a6c3",
    "args": {
     "--grammar": "on"
    },
@@ -1753,7 +1753,7 @@
    "models": [
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "Ben1078/Strata 8b90ab8077",
    "where": {
     "terminal/serve/trailing_reminder.py": "STRATA_TRAILING_REMINDER",
     "terminal/serve/server.py": "trailing_reminder.find(messages)"
@@ -1773,7 +1773,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: vLLM, SGLang",
    "env": {
     "STRATA_FORK_CKPT": null
    },
@@ -1794,7 +1794,7 @@
    "models": [
     "qwen4"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: AlligatorDan",
    "env": {
     "STRATA_HIP_IQ_DOWN_SUB8": null
    },
@@ -1838,7 +1838,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: ExLlamaV3 PR 834",
    "env": {
     "STRATA_MMVF_ROWS_EXACT": null
    },
@@ -1880,7 +1880,7 @@
    "models": [
     "qwen36"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: Asofwar/Strata-Turbo 6ebe841e2e",
    "env": {
     "STRATA_Q36_ATTN_WINDOW": null
    },
@@ -1924,7 +1924,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "moro-mugi/Strata a5a971236f (upstream PR 8433)",
    "env": {
     "STRATA_SELECT_WMMA_F16": null
    },
@@ -1946,7 +1946,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, ideas: QEngine, Kinetic",
    "env": {
     "STRATA_SUFFIX_KEEP": null
    },
@@ -1968,7 +1968,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: LMCache PR 5710",
    "env": {
     "STRATA_ARENA_LOCK_FIRST": null
    },
@@ -2159,7 +2159,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: bsorensen110/Strata 13989903e8",
    "env": {
     "STRATA_DF2_SELQ_REUSE": null
    },
@@ -2180,7 +2180,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "bsorensen110/Strata 13989903e8",
    "env": {
     "STRATA_DF2_TOPK_REG": null
    },
@@ -2224,7 +2224,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: kindi (AGPL-3.0), read there",
    "env": {
     "STRATA_DRAFT_UFAC": null
    },
@@ -2268,7 +2268,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: ExFlow",
    "env": {
     "STRATA_FS_AFFINITY": null
    },
@@ -2394,7 +2394,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: ik_llama.cpp",
    "env": {
     "STRATA_IQ256_GEMM": null
    },
@@ -2415,7 +2415,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: FLUTE (arXiv 2407.10960)",
    "env": {
     "STRATA_IQ_LUT_DUP": null
    },
@@ -2562,7 +2562,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: Continuum (arXiv 2511.02230)",
    "env": {
     "STRATA_PARK_TTL_HOLD_S": null,
     "STRATA_PARK_TTL_S": null,
@@ -2587,7 +2587,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: Kinetic",
    "env": {
     "STRATA_PCIE_RECALIB": null
    },
@@ -2608,7 +2608,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: Junjie Li 89da64b939",
    "env": {
     "STRATA_PCIE_SKIP_EMPTY": null
    },
@@ -2909,7 +2909,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: radiance",
    "env": {
     "STRATA_SNAP_STATE_F16_DISK": null
    },
@@ -2952,7 +2952,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: HOBBIT (arXiv 2411.01433)",
    "env": {
     "STRATA_TIER_MISS_BUDGET": null,
     "STRATA_TIER_MISS_FILE": null
@@ -3057,7 +3057,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: llama.cpp PR 34229",
    "env": {
     "STRATA_WMMA_SMALL_T": null
    },
@@ -3249,7 +3249,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, idea: SILVERTHRONE32/llama.cpp-rdna3-int4",
    "env": {
     "STRATA_HIP_RAW_BUFFER_WEIGHTS": null
    },
@@ -3269,7 +3269,7 @@
    "models": [
     "inkling"
    ],
-   "source": "pancake",
+   "source": "pancake, ideas: schmittcn 25184b85a, pengin0503 085f72582",
    "env": {
     "STRATA_INK_DEC_SPLITS": null,
     "STRATA_INK_DEC_SPLITS_MIN_CTX": null
@@ -3290,7 +3290,7 @@
    "models": [
     "inkling"
    ],
-   "source": "pancake",
+   "source": "upstream's Strix Halo kernels; idea: pengin0503 83d04b4e3",
    "env": {
     "STRATA_INK_FAST_ATTN_GLOBAL": null,
     "STRATA_INK_FAST_ATTN_SWA": null,
@@ -3315,7 +3315,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "pancake",
+   "source": "pancake, extends upstream PR 7037 (mnott)",
    "env": {
     "STRATA_BOUNDARY_SUPERSEDE": null
    },

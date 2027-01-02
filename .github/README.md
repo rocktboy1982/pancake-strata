@@ -79,6 +79,10 @@ Then follow [the AMD guide](../docs/AMD_HIP.md). The speed switches are off unti
 ## Thanks
 
 To [Niko1221](https://github.com/Niko1221) and everyone who works on Strata. Much of the speed here rests on ideas and code of other people; each one is
-named in [Credits and licenses](../docs/DETAILS.md#credits-and-licenses). What holds up in our tests goes back to Strata as pull requests.
+named in [Credits](../docs/HOW_IT_WORKS.md#credits). What holds up in our tests goes back to Strata as pull requests.
 
-License: [MIT](../LICENSE), as Strata.
+Two fixes for Qwen3.6 come from [D.L. AI - Strata](https://github.com/DamirLukina88/D.L.-AI---Strata), whose licence asks for this credit:
+[Strata](https://github.com/Niko1221/Strata) and its contributors for the core engine, server, and architecture development; D.L. AI - Strata and
+Damir Lukina for the fork development, features, and modifications.
+
+License: [MIT](../LICENSE), as Strata. Parts from other projects keep their own licenses: [notices](../notices).

@@ -86,7 +86,7 @@ The [details](DETAILS.md#how-it-works) explain every part and its numbers, and t
 - `STRATA_GR_DOWN_HIP` and `STRATA_GR_UP_HIP` (AMD gfx11, off by default): the Q8_0 hyper-connection kernels are by
   [AlligatorDan](https://github.com/AlligatorDan/Strata-7900XTX) (Patrick), commit b0c441354 (MIT).
 - `STRATA_GDN_FUSE_GFX11` (AMD gfx11, off by default, changes the output): the chunked recurrence on FP16 convolution rows is by
-  [AlligatorDan](https://github.com/AlligatorDan/Strata-7900XTX) (Patrick).
+  [AlligatorDan](https://github.com/AlligatorDan/Strata-7900XTX) (Patrick), commit b0c441354 (MIT).
 - `STRATA_BOUNDARY_SUPERSEDE` (off by default) extends the cache rule of upstream pull request #7037 by
   [mnott](https://github.com/mnott).
 - The bit-exact fixes of the fused expert kernel and the CPU quantizers are from upstream pull request #12694 by
@@ -133,10 +133,19 @@ The [details](DETAILS.md#how-it-works) explain every part and its numbers, and t
   - `STRATA_ROUTE_PRIOR_PROTECT`: [mandoof1/Strata](https://github.com/mandoof1/Strata), commit 3e0489e118. `STRATA_ROUTE_PRIOR_KEEP_P` and
     `STRATA_ROUTE_PRIOR_SCOPE`: [zsariboga/Strata](https://github.com/zsariboga/Strata), commit 8d7042ad97.
   - `STRATA_PREFILL_STANDIN` and the estimate of `STRATA_STANDIN_LEARN`:
-    [sangharshadhyeta/Strata-HotRod](https://github.com/sangharshadhyeta/Strata-HotRod), commits 4e0b5d18dd and 7cf5e8d715.
+    [sangharshadhyeta/Strata-HotRod](https://github.com/sangharshadhyeta/Strata-HotRod), commits 4e0b5d18dd and 7cf5e8d715,
+    Copyright (c) 2026 Sangharsh Adhyeta and Strata-HotRod contributors.
   - `STRATA_CAPTURE_BEAT`: [0FL01/Strata](https://github.com/0FL01/Strata), commit d3a7502d. `STRATA_CLASS_POLICY`:
     [TwoAnts/Strata](https://github.com/TwoAnts/Strata), commit ab6e6edfe8. `STRATA_SESSION_STREAMED` and `STRATA_SESSION_TWO_PASS`:
-    [ElXreno/Strata](https://github.com/ElXreno/Strata), commits 9c18aed118, e7d05ec08, 7efef35d0d and c56e9138e.
+    written anew after [ElXreno/Strata](https://github.com/ElXreno/Strata), commits 9c18aed118 (by pspranger-throw) and 7efef35d0d (by ElXreno).
+  - `STRATA_Q36_FA`, `STRATA_Q36_FA_FAST`, `STRATA_Q36_FA_HEAVY_FIRST` and `STRATA_Q36_ATT_GROUPED`: copied and adapted from
+    [storm-ace/Strata](https://github.com/storm-ace/Strata), commits e4fc07ee57, f74984a171 and 161309c707. The flash-attention kernel is
+    storm-ace's work.
+  - `STRATA_SELECT_WMMA_F16`: moro-mugi's kernel, adapted from [moro-mugi/Strata](https://github.com/moro-mugi/Strata), commit a5a971236f
+    (upstream PR #8433).
+  - `-DSTRATA_HIP_DPP_SHFL=ON`: the two shuffle functions are by [nicejunjie](https://github.com/nicejunjie/Strata) (Junjie Li), commit 89da64b939.
+  - `-DSTRATA_CPU_GRID_GPR=ON`: the helper is from [qwertie/Strataq](https://github.com/qwertie/Strataq), commit b5060a89f5.
+  - `STRATA_DF2_TOPK_REG`: adapted from [bsorensen110/Strata](https://github.com/bsorensen110/Strata), commit 13989903e8.
   - `STRATA_Q4_GU_RPW`, `STRATA_Q4_SWIGLU_NOH` and `STRATA_Q4_GU_IQ4XS`: MoFaye, upstream PR #8603.
   - `STRATA_Q5K_HEAD` and `STRATA_MTP_PROXY`: [basalt](https://github.com/jesdga95/basalt), commit a9468e5c, Copyright (c) 2026 Jesus Gulfo;
     licence text: `notices/BASALT-MIT.txt`.
@@ -153,32 +162,50 @@ The [details](DETAILS.md#how-it-works) explain every part and its numbers, and t
     `engine/third_party/strata-ggml/LICENSE`. The code that calls them (`moe_mmq.cu`, `ggml_cuda_host.cu`) is from Strata v0.2.15.
 - Sources named in pancake's feature list ([bench/pancake/README.md](../bench/pancake/README.md)):
   - `STRATA_GDN_AB_HIP`: [AlligatorDan](https://github.com/AlligatorDan/Strata-7900XTX), commit b0c441354 (MIT).
-  - `--grammar on`: written for Strata; the request format and the server side follow [basalt](https://github.com/jesdga95/basalt),
-    commits d64768699, 02e1006fe and 011e13d72 (`notices/BASALT-MIT.txt`).
+  - `--grammar on`: the automaton was written for Strata. The guard around it, the redraw of a row (`resample_row`), the request format and the
+    server side are adapted from [basalt](https://github.com/jesdga95/basalt), commits d64768699, 02e1006fe, 011e13d72 and c7813a6c3 (MIT,
+    `notices/BASALT-MIT.txt`).
   - `STRATA_PROMPT_TAIL`: the idea is from [Strata-HotRod](https://github.com/sangharshadhyeta/Strata-HotRod), commit fd41f7174 (MIT),
     written fresh. `STRATA_ADAPT_SWAPS_AUTO`: the idea is from Pie (UC Berkeley).
-  - `STRATA_Q36_EXPERTS_USED`: serboox/strata, commits f8fb28ca1f08 and 0f040ef5e8c8. `STRATA_Q36_SPEC_SAMPLE`: the storm-ace fork,
-    commit f74984a171.
+  - `STRATA_Q36_EXPERTS_USED`: ported from serboox/strata, commits f8fb28ca1f08 and 0f040ef5e8c8; licence not verified, the repository and both
+    commits are gone from GitHub. `STRATA_Q36_SPEC_SAMPLE`: copied and adapted from storm-ace/Strata, commit f74984a171 (MIT).
   - `STRATA_Q36_REQUANT_DOWN`: the idea is from ILG2021, commit 3f2818332f. `STRATA_INK_Q8_TRUNK`: upstream's Strix Halo kernels;
     the idea is from pengin0503, commit 87e51ded2. `STRATA_TOOL_STEP_SPLIT`: the idea and first form are from DevDock-AI/Speedy. `STRATA_TRAILING_REMINDER`: adapted from Ben1078/Strata, commit 8b90ab8077 (MIT).
 - Fixes carried over from pancake's older branches, each from a fork of Strata:
   - The token of a logits row that is all NaN, and the lower bound of `--hybrid-rows`, in `strata-q36`:
-    [DamirLukina88/Strata](https://github.com/DamirLukina88/Strata), commit d5ba8b3333.
+    [D.L. AI - Strata](https://github.com/DamirLukina88/D.L.-AI---Strata) by Damir Lukina, commit d5ba8b3333, under the "MIT License with
+    Attribution Requirement". Credit as it asks: [Strata](https://github.com/Niko1221/Strata) and its contributors for the core engine,
+    server, and architecture development; D.L. AI - Strata and Damir Lukina for the fork development, features, and modifications. Licence
+    text: `notices/DL-AI-STRATA-MIT-ATTRIBUTION.txt`.
   - Freeing the verify graphs of more than 8 rows when VRAM runs out (8-row builds):
     [ElXreno/Strata](https://github.com/ElXreno/Strata), commit 20e3ea4b79.
   - The sum of squares of the prompt's hyper-connection write where the row is not aligned, and the explicit `fmaf` in the MoE combine:
     [bsorensen110/Strata](https://github.com/bsorensen110/Strata), commits c0d54e3aa3 and ce16a1c5f2.
-  - The idle unload's thread ends at shutdown: [chynggi/Strata](https://github.com/chynggi/Strata), commit b72271d574.
+  - The idle unload's thread ends at shutdown: [chynggi/Strata](https://github.com/chynggi/Strata), commit b72271d574 (by VecSzn).
   - The stage counters of pipelined windows on a layer split: [svgop/Strata](https://github.com/svgop/Strata), commit c45eeb2a17.
   - The pipelined prompt read on a layer split, which allocated and unpinned memory under windows in flight:
-    [rpcribari/Strata](https://github.com/rpcribari/Strata), commit 7293b8590d.
+    [rpcribari/Strata](https://github.com/rpcribari/Strata), commit 7293b8590d (by freapsy).
+  - A client that closes right after a JSON answer is not counted as disconnected: adapted from
+    [aktalascloud/strata-legacy-gpu](https://github.com/aktalascloud/strata-legacy-gpu), commit 3da17a80fe.
+  - The lock in `test_vision_workdir.py`: Skyrion9, upstream PR #11035.
 - Ideas only in the same set, no code taken: `STRATA_TIER_MISS_BUDGET` from HOBBIT ([arXiv 2411.01433](https://arxiv.org/abs/2411.01433)),
   `STRATA_XATTN` from [arXiv 2503.16428](https://arxiv.org/abs/2503.16428), `STRATA_IQ_LUT_DUP` from FLUTE
   ([arXiv 2407.10960](https://arxiv.org/abs/2407.10960)), `STRATA_PARK_TTL_S` from Continuum
   ([arXiv 2511.02230](https://arxiv.org/abs/2511.02230)), `STRATA_ASYNC_COMPACT` from Slipstream, `STRATA_TOOL_SNIP` from ContextSniper,
-  `STRATA_CPU_UNROLL_HINTS` from qwertie/Strataq, `STRATA_DF2_SELQ_REUSE` and `STRATA_DF2_TOPK_REG` from bsorensen110/Strata,
-  `STRATA_HIP_GLOBAL_WEIGHTS` from Lamina, `STRATA_PSI_PARK_PCT` from Speedy C4, `STRATA_SNAP_STATE_F16_DISK` from radiance,
-  `STRATA_PREFILL_TYPING` from Strata-HotRod and `STRATA_INK_DSPARK` from liedwardtw.
+  `STRATA_CPU_UNROLL_HINTS` from qwertie/Strataq, `STRATA_DF2_SELQ_REUSE` from bsorensen110/Strata,
+  `STRATA_HIP_GLOBAL_WEIGHTS` from Lamina, `STRATA_PSI_SHED` from Speedy C4 after basalt PR #113, `STRATA_SNAP_STATE_F16_DISK` from radiance,
+  `STRATA_PREFILL_TYPING` from Strata-HotRod (after Stream2LLM), `STRATA_INK_DSPARK` from liedwardtw, `STRATA_HIP_IQ_DOWN_SUB8` from
+  AlligatorDan, `STRATA_HIP_RAW_BUFFER_WEIGHTS` from [llama.cpp-rdna3-int4](https://github.com/SILVERTHRONE32/llama.cpp-rdna3-int4)
+  (SILVERTHRONE32, MIT), `STRATA_FS_AFFINITY` from ExFlow, `STRATA_PCIE_SKIP_EMPTY` from Junjie Li's Strata-rdna3 (commit 89da64b939),
+  `STRATA_Q36_ATTN_WINDOW` from Asofwar/Strata-Turbo (commit 6ebe841e2e), `STRATA_SIDE_QUERY_ONESHOT` from ElXreno/Strata (commit 4373596a),
+  `STRATA_INK_DEC_SPLITS` from schmittcn (commit 25184b85a, on maakiopus's fork) and pengin0503 (commit 085f72582), and
+  `STRATA_INK_GFX11_FAST` with its parts `STRATA_INK_FAST_*` from pengin0503 (commit 83d04b4e3).
+- `STRATA_DRAFT_UFAC`: the idea, a cost term for the distinct experts that a draft window reads, is from
+  [kindi](https://github.com/ahtx/kindi) (AGPL-3.0). It was read there, in the source file `kindi/dsv41.py` (commit dce89df). By our notes no code
+  was taken; the two were not compared line by line.
+- One file of the frozen benchmark text, `bench/corpus/src/spec/copy_lane_test.cpp`, rewrites tests of
+  [hipfire](https://github.com/warpfront/hipfire) (Apache-2.0, Copyright (c) 2026 Kaden Schutt); licence text and notice:
+  `notices/HIPFIRE-APACHE-2.0.txt`.
 
 ## License
 
