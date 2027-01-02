@@ -28,6 +28,10 @@ TOOLS = [{"type": "function", "function": {"name": "read", "description": "Read 
 SWITCH = "STRATA_TOOL_TURN_RESTORE"
 
 
+def setUpModule():
+    tool_turns._ON = None           # a test of the server's main() in the same process may have configured it
+
+
 def call(path, line=1):
     return f"<tool_call>\n<function=read>\n<parameter=path>\n{path}\n</parameter>\n<parameter=line>\n{line}\n</parameter>\n</function>\n</tool_call>"
 
