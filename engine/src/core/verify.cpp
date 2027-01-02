@@ -11493,6 +11493,33 @@ bool Verifier::copy_logits(int t, float* host) const {
                       cudaMemcpyDeviceToHost) == cudaSuccess;
 }
 
+bool Verifier::redraw_row(int t, int64_t pos0, const uint32_t* words, int64_t n_words, int32_t& token, std::string& err) {
+#if defined(STRATA_GPU_METAL)
+    (void) t; (void) pos0; (void) words; (void) n_words; (void) token;
+    err = "verify: redraw_row is the CUDA / HIP path";
+    return false;
+#else
+    if (next_ != nullptr) return next_->redraw_row(t, pos0, words, n_words, token, err);   // a layer split: the head is on the last stage
+    const OnDevice on_device(device_);
+    tmask_row_.resize((size_t) n_vocab_);
+    if (t < 0 || t >= last_t_ || !copy_logits(t, tmask_row_.data())) { err = "verify: reading a row to draw again failed"; return false; }
+    if (mask_apply_row(tmask_row_.data(), n_vocab_, words, n_words) == 0) { err = "verify: the mask allows no token"; return false; }
+    float* row = head_logits_ + (size_t) t * (size_t) n_vocab_;
+    const bool put = cudaMemcpyAsync(row, tmask_row_.data(), (size_t) n_vocab_ * sizeof(float), cudaMemcpyHostToDevice, cs_) == cudaSuccess;
+    if (!put) { err = "verify: writing a masked row failed"; return false; }
+    // the request's own sampler and penalty row, but a random number of its own: the first one is not independent of the refusal
+    strata::kernels::SamplerParams sp = sampling_;
+    sp.counter = ((uint64_t) pos0 + (uint64_t) t) | (1ull << 62);
+    strata::kernels::sample_tokens(row, 1, (int) n_vocab_, hist_d_ != nullptr ? hist_d_ + (size_t) t * (size_t) hist_len_ : nullptr,
+                                   hist_d_ != nullptr ? hist_len_ : 0, sp, m_out_ + t, cs_);
+    if (cudaStreamSynchronize(cs_) != cudaSuccess) { err = "verify: drawing a row again failed"; return false; }
+    volatile int32_t* o = (volatile int32_t*) h_out_;
+    if (!mask_allows(words, n_words, o[t])) o[t] = mask_argmax(tmask_row_.data(), n_vocab_, words, n_words);   // (rounding, as in run)
+    token = o[t];
+    return true;
+#endif
+}
+
 
 // ================================ PIPELINED WINDOWS (see verify.hpp) ================================
 //

@@ -210,6 +210,9 @@ public:
     bool prepare(int T, bool& no_vram, std::string& err, int64_t pos0 = 0);
     /// Diagnostics: row `t` of the last window's head logits (n_vocab floats) to the host. Valid after run().
     bool copy_logits(int t, float* host) const;
+    /// Row `t` of the last window (its first token at pos0) drawn once more, from the tokens of one mask row only
+    /// (token_mask.hpp's words): for a pick that is judged after the window ran (GEN mask=2).  Before commit.
+    bool redraw_row(int t, int64_t pos0, const uint32_t* words, int64_t n_words, int32_t& token, std::string& err);
     int64_t vocab() const { return next_ ? next_->vocab() : n_vocab_; }
     /// Read-only access to the latest QSA layer's selected cell IDs [T, cap] on device (R9700 sparse drafter KV).
     const int32_t* qsa_sel_dev() const { return sel_; }
