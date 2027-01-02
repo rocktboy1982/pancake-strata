@@ -192,7 +192,7 @@ The [details](DETAILS.md#how-it-works) explain every part and its numbers, and t
   ([arXiv 2407.10960](https://arxiv.org/abs/2407.10960)), `STRATA_PARK_TTL_S` from Continuum
   ([arXiv 2511.02230](https://arxiv.org/abs/2511.02230)), `STRATA_ASYNC_COMPACT` from Slipstream, `STRATA_TOOL_SNIP` from ContextSniper,
   `STRATA_CPU_UNROLL_HINTS` from qwertie/Strataq, `STRATA_DF2_SELQ_REUSE` from bsorensen110/Strata,
-  `STRATA_HIP_GLOBAL_WEIGHTS` from Lamina, `STRATA_PSI_SHED` from Speedy C4 after basalt PR #113, `STRATA_SNAP_STATE_F16_DISK` from radiance,
+  `STRATA_HIP_GLOBAL_WEIGHTS` from Lamina, `STRATA_PSI_SHED` from Speedy C4 (DevDock-AI/Speedy, commit 0ccf981153, MIT then) after basalt PR #113, `STRATA_SNAP_STATE_F16_DISK` from radiance,
   `STRATA_PREFILL_TYPING` from Strata-HotRod (after Stream2LLM), `STRATA_INK_DSPARK` from liedwardtw, `STRATA_HIP_IQ_DOWN_SUB8` from
   AlligatorDan, `STRATA_HIP_RAW_BUFFER_WEIGHTS` from [llama.cpp-rdna3-int4](https://github.com/SILVERTHRONE32/llama.cpp-rdna3-int4)
   (SILVERTHRONE32, MIT), `STRATA_FS_AFFINITY` from ExFlow, `STRATA_PCIE_SKIP_EMPTY` from Junjie Li's Strata-rdna3 (commit 89da64b939),

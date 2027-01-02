@@ -2711,7 +2711,7 @@
     "qwen4",
     "flash-next"
    ],
-   "source": "code of others, see docs/HOW_IT_WORKS.md",
+   "source": "pancake, idea: Speedy C4 (0ccf981153, MIT then), basalt PR 113",
    "env": {
     "STRATA_PSI_SHED": null
    },
