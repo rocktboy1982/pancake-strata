@@ -1,4 +1,6 @@
-// The schema constraint of one request (see guard.hpp).  Written for Strata: the automaton follows the schema directly.
+// The schema constraint of one request (see guard.hpp).  The automaton was written for Strata and follows the schema directly.
+// The guard around it and the vocabulary reader are adapted from basalt (https://github.com/jesdga95/basalt, commit 02e1006fe),
+// Copyright (c) 2026 Jesús Gulfo, MIT License (notices/BASALT-MIT.txt).
 #include "strata/program/grammar/guard.hpp"
 
 #include <algorithm>

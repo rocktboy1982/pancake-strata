@@ -1180,6 +1180,7 @@ __device__ __forceinline__ sel_f8 wmma_f16_sel(const sel_h16& a, const sel_h16& 
 // STRATA_SELECT_WMMA_F16 (gfx11): block_scores_wmma_kernel with its operands split in FP16 instead of three bf16 pieces.
 // TWO_PART (=2): x = hi + lo, 22 bits of the mantissa, three products per head and step instead of six (34 KB LDS).
 // Else (=1): x rounded to FP16, one product (17 KB LDS); the scores move by about 2^-11, so more cells flip at the cut-off.
+// The kernel is moro-mugi's, adapted (moro-mugi/Strata a5a971236f, upstream PR #8433, MIT).
 __device__ __forceinline__ _Float16 sel_to_h(float x) { return (_Float16) fminf(fmaxf(x, -65504.f), 65504.f); }
 template <bool TWO_PART>
 __global__ void __launch_bounds__(128) block_scores_wmma_f16_kernel(const float* __restrict__ pooled,

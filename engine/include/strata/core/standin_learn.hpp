@@ -7,7 +7,8 @@
 // nothing is stored: every start learns anew.
 //
 // From sangharshadhyeta/Strata-HotRod (include/strata/core/standin_pool.hpp, 4e0b5d18dd and 7cf5e8d715, MIT): the estimate,
-// its decay and its sample count.  Host only (tests/core/standin_learn_test.cpp).
+// its decay and its sample count.  Copyright (c) 2026 Niko1221 and the Strata contributors, Copyright (c) 2026 Sangharsh Adhyeta and
+// Strata-HotRod contributors.  Host only (tests/core/standin_learn_test.cpp).
 #pragma once
 
 #include <algorithm>

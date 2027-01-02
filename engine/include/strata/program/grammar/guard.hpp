@@ -3,6 +3,9 @@
 // A byte-level automaton built from the request itself (the declared tools, or a JSON schema): no grammar language in
 // between.  Guard::scan feeds the sampled tokens in order and reports the first one the schema refuses; the caller draws
 // that row again under mask_bias() and hands the new token to take().  Nothing here knows a GPU or an OS.
+//
+// The guard's interface and its helpers are adapted from basalt (https://github.com/jesdga95/basalt, commits 02e1006fe and 011e13d72),
+// Copyright (c) 2026 Jesús Gulfo, MIT License (notices/BASALT-MIT.txt).  The automaton was written for Strata.
 #pragma once
 
 #include <cstddef>

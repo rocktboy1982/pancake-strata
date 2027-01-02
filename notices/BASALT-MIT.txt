@@ -4,8 +4,13 @@ basalt (MIT License)
 The NVIDIA-only output head kernels engine/src/kernels/cuda/{q5k_head.cu,head_proxy.cuh,smem_opt_in.cuh} and their headers
 engine/include/strata/kernels/{q5k_head.hpp,packed_byte.hpp} are taken from basalt (https://github.com/jesdga95/basalt, commit
 a9468e5c) with the namespace, the includes and the error report renamed. engine/src/kernels/cuda/head_fmt.cu follows the same design for
-other weight formats. They are built for STRATA_Q5K_HEAD=1 and STRATA_MTP_PROXY=1, both off by default. basalt is distributed under
-this licence:
+other weight formats. They are built for STRATA_Q5K_HEAD=1 and STRATA_MTP_PROXY=1, both off by default.
+
+For --grammar on, these parts are adapted from basalt, commits 02e1006fe, 011e13d72 and c7813a6c3: the guard's interface and helpers in
+engine/include/strata/program/grammar/guard.hpp and engine/src/program/grammar/guard.cpp, its calls in
+engine/src/program/generate.cpp, Verifier::resample_row in engine/src/core/verify.cpp, and terminal/serve/grammar.py.
+
+basalt is distributed under this licence:
 
 MIT License
 

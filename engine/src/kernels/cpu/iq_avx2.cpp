@@ -184,7 +184,7 @@ inline void grid_indices(const uint8_t* q, uint64_t hi, uint16_t* sp) {
 // STRATA_CPU_GRID_GPR (CMake option, default OFF): the same eight 16-bit grid indices, moved to two general registers (movq, pextrq) and
 // cut out of them with shifts.  The store above followed by eight 16-bit loads can become eight vpextrw, and Zen 3 moves one value a
 // cycle from a vector register to a general one.  Index k is bits 16 * (k & 3) of word k >> 2: the same integers, so the same grids, sums
-// and bits (iq_rows_hash).  The idea is qwertie/Strataq's (b5060a89f5, MIT); its author reports 5-10 % less CPU time per expert on a Zen 3
+// and bits (iq_rows_hash).  The code of the helper is from qwertie/Strataq (b5060a89f5, MIT); its author reports 5-10 % less CPU time per expert on a Zen 3
 // 5600G with GCC 15, not measured by us.
 #if defined(STRATA_CPU_GRID_GPR)
 inline void grid_indices_w(const uint8_t* q, uint64_t hi, uint64_t* w) {

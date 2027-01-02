@@ -12044,6 +12044,7 @@ def make_handler(svc: Service):
             done = self.watch_done = threading.Event()
             # one lock serializes the watcher's EOF decision with _json retiring a finished response, so a client that
             # closes right after the last body byte is not logged (and cancelled) as disconnected
+            # (adapted from aktalascloud/strata-legacy-gpu 3da17a80fe, MIT)
             self.watch_lock = threading.Lock()
             self.cancel_event = cancel
             # #5004 (the config's "api_keys"): carry the key this request arrived on to Service.run(), where the

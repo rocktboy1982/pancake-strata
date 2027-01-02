@@ -1,0 +1,441 @@
+hipfire (Apache License 2.0)
+============================
+
+bench/corpus/src/spec/copy_lane_test.cpp: its first five cases are the tests of MtpCopyContext in hipfire
+(https://github.com/warpfront/hipfire, crates/hipfire-runtime/src/ngram_mod.rs, read at commit d435a753; Copyright (c) 2026 Kaden
+Schutt, SPDX Apache-2.0), rewritten in C++ for this project. That is a modified file. It is part of the frozen benchmark text and is
+not built.
+
+Below, unchanged from that commit: the file NOTICE, then the file LICENSE-APACHE.
+
+---------------------------------------------------------------- NOTICE
+
+hipfire — RDNA/CDNA inference engine for AMD GPUs
+
+Copyright (c) 2026 Kaden Schutt <kaden@hipfire.dev>
+Portions Copyright (c) 2026 hipfire contributors (see git log,
+CREDITS.md, and per-file SPDX/copyright headers).
+
+hipfire is licensed under the Apache License 2.0 (see LICENSE-APACHE).
+
+Individual source files whose substantive authors have not elected
+Apache-2.0 remain under the MIT License (see LICENSE-MIT), identified
+by their per-file SPDX-License-Identifier. Those grants are preserved
+unchanged: existing contributors who submitted under MIT are NOT
+relicensed in absentia. MIT is freely combinable into an Apache-2.0
+work — its conditions are a strict subset of Apache License 2.0 § 4
+(the Apache Software Foundation classifies MIT/X11 as Category A).
+
+New contributions default to Apache 2.0 via the DCO sign-off described
+in CONTRIBUTING.md, and individual contributors may still elect
+MIT-only for their own contributions.
+
+This NOTICE file is provided pursuant to Apache License 2.0 § 4(d)
+because portions of hipfire are distributed under that license.
+Derivative works that include any Apache-2.0-licensed file MUST
+include a readable copy of this NOTICE in the materials provided to
+recipients.
+
+== Per-file SPDX semantics ==
+
+Each first-party source file in hipfire carries an SPDX-License-
+Identifier reflecting the actual authorship of that file:
+
+    Apache-2.0               File's substantive authors (>= 30% of
+                             lines per `git blame`) are all in the
+                             set of authors who have opted into
+                             Apache-2.0 for hipfire going forward,
+                             currently {Kaden Schutt, Kevin Read}.
+
+    MIT                      File's substantive authors are all
+                             outside the Apache-2.0-opt-in set. The
+                             contributor's original MIT grant is
+                             preserved as-is. If they later opt in,
+                             the SPDX tag is refreshed by re-running
+                             scripts/governance/apply_spdx_headers.py
+                             --rewrite-spdx after the opt-in is
+                             recorded.
+
+    MIT OR Apache-2.0        File has substantive authors on both
+                             sides of the opt-in boundary. The dual
+                             tag is the conservative default until
+                             the non-opted-in author elects which
+                             grant applies to their portion.
+
+A small number of license-administration files created in the
+relicense work itself (e.g. scripts/governance/apply_spdx_headers.py)
+are explicitly Apache-2.0.
+
+== Components and primary authors ==
+
+The authoritative, per-contributor record of substantive code
+contributions is maintained in CREDITS.md (regenerated from merged
+PRs by scripts/refresh-credits.sh). The summary below reflects the
+state at the time of dual licensing (2026-05) and is informational;
+CREDITS.md, the per-file SPDX/copyright headers, and PRIOR-ART.md
+together govern attribution.
+
+- crates/{hip-bridge, hsa-bridge, rdna-compute, hipfire-runtime,
+  hipfire-arch-qwen35, hipfire-arch-qwen35-vl, hipfire-arch-llama,
+  hipfire-arch-toy, hipfire-quantize, hipfire-atlas, hipfire-detect,
+  engine}:
+    Primary author: Kaden Schutt (2026).
+    Substantial contributions: Kevin Read (unverbraucht), Björn Bösel
+    (fivetide), alpineq, Robin Van Cauter (RobinVanCauter), beanssec,
+    Daniil Markevich (KotDath), Grégory D (flamme-demon), and others
+    listed in CREDITS.md.
+
+- kernels/src/*.hip, *.cuh:
+    Primary author: Kaden Schutt (2026).
+    Significant per-arch / per-kernel contributions: Kevin Read
+    (gfx906 HFQ family), Robin Van Cauter (gfx12 WMMA family port,
+    issue #54 / PR #56), beanssec (gfx1100 deterministic batched
+    prefill fixes, FP32 dequant HFQ4-G256), Linus Gubenis (gfx908 /
+    MI100 wave64 dispatch + fused_gate_up), Matt Yaple (gfx906
+    bring-up path), nickfinease (vision GEMM family), alpineq
+    (tiled online-softmax in attention_dflash).
+
+- scripts/{mq4_masked_calib.py, gptq_gpu.py, gptq_gpu_pkg/,
+  collect_hessian.py, and adjacent AWQ/GPTQ tooling}:
+    Primary author: Kevin Read (unverbraucht).
+
+- All other files: per git blame and CREDITS.md.
+
+PRIOR-ART.md documents original architectural innovations
+originating in hipfire (with dates and commit hashes) so that
+derivative works can attribute them correctly.
+
+== Third-party derived material: XDNA2 / AIE2P NPU stack ==
+
+crates/peacemaker-npu, crates/railgun (feature `npu`, src/npu/) and
+crates/npu-tools contain material transcribed or derived from the
+following upstream projects. No upstream source file is vendored;
+the derived files carry the SPDX identifier noted below.
+
+- Xilinx/llvm-aie (AIE2P TableGen: AIE2PGenInstrInfo.td,
+  AIE2PGenSchedule.td, MC operand encoders, AIEBaseDisassembler.h).
+  Copyright the LLVM Project contributors and Advanced Micro Devices,
+  Inc. Licensed Apache-2.0 WITH LLVM-exception.
+  Derived files (SPDX `Apache-2.0 WITH LLVM-exception`):
+  crates/peacemaker-npu/src/isa.rs, src/isa/{gen,sched,decode,rules}.rs,
+  src/sim/{mod,decode}.rs, src/kernels/{gemm_i8, gemm_core,
+  gemm_core_g80, gemm_array, gemm_array_lean, gemm_g80, bw_probe, iu4,
+  iu4_fold_model, iu4_ief15, iu4_ief15_core, iu4_ief15_probe}.rs, and
+  the generated-file header emitted by crates/npu-tools/src/tblgen.rs.
+
+- Xilinx/mlir-aie (AIE target model, npu2 transaction/runtime-sequence
+  format, the add_one reference design words used as field-placement
+  checks). Copyright the mlir-aie contributors and Advanced Micro
+  Devices, Inc. Licensed Apache-2.0 WITH LLVM-exception.
+  Referenced in: crates/peacemaker-npu/src/{txn,dma,regs}.rs,
+  src/kernels/gemm_core.rs, src/sim/mod.rs.
+
+- Xilinx/aie-rt (driver/src/global/xaie2pgbl_params.h register
+  offsets and DMA/stream-switch field layouts).
+  Copyright (C) 2021-2022 Xilinx, Inc.; Copyright (C) 2022-2025
+  Advanced Micro Devices, Inc. Licensed MIT (permission notice as in
+  LICENSE-MIT, with the aie-rt copyright lines above).
+  Derived files (SPDX `Apache-2.0 AND MIT`): crates/peacemaker-npu/src/regs.rs,
+  crates/peacemaker-npu/src/dma.rs. Further register facts cited in
+  crates/peacemaker-npu/src/{route,kernels/gemm_array,kernels/bw_probe,
+  kernels/ring,sim/dma}.rs.
+
+- Linux amdxdna accel driver UAPI (include/uapi/drm/amdxdna_accel.h,
+  kernel 7.0). Copyright (C) 2022-2024 Advanced Micro Devices, Inc.
+  Licensed GPL-2.0 WITH Linux-syscall-note; the syscall note permits
+  userspace programs to use the ioctl ABI it defines. The ioctl
+  numbers and struct layouts are re-declared in
+  crates/railgun/src/npu/mod.rs (no header text copied).
+
+- crates/npu-tools/native/coop27/v2b_pm_gfx1151.s is hipfire's own PM
+  emitter output (`peacemaker-isa emit --kernel iu4_v2b --epi all --arch
+  gfx1151`); coop27 embeds the incumbent code object directly from
+  kernels/gemm_mq4g256v2_residual_iu4_pm_v2b_gfx1151.hxaco.
+
+== Third-party components: ggml (MIT) ==
+
+Quantised block formats and HIP kernels under third_party/ggml and
+kernels/src/ggml_*.hip.
+
+- third_party/ggml/ is a verbatim, unedited snapshot of a subset of the ggml
+  sources shipped in https://github.com/ggml-org/llama.cpp (the `ggml/`
+  directory plus the repository-root LICENSE), pinned at commit
+  2e0d86bebc210947680e8f0d67daa79f3260c106 (2026-10-28). The pin, the
+  upstream path of every file and its SHA-256 are recorded in
+  third_party/ggml/PIN; any local change lives as a patch file under
+  third_party/ggml-patches/, never inside the snapshot.
+  Copyright (c) 2023-2026 The ggml authors. Licensed MIT; the copyright
+  notice and permission notice are retained in third_party/ggml/LICENSE
+  (verbatim) and in every imported file. The imported files keep their
+  upstream terms (MIT) and are NOT relabelled Apache-2.0; they are excluded
+  from scripts/governance/apply_spdx_headers.py (any `third_party/` path).
+
+- kernels/src/ggml_*.hip are hipfire shim files (SPDX `Apache-2.0`) derived
+  from ggml: they #include the pinned upstream headers and loop or call
+  upstream's device functions (`vec_dot_*_q8_1` of the mmvq shims,
+  `dequantize_*` of ggml_convert_shim.hip, whose gather and dequantise kernel
+  bodies are transcriptions of upstream's convert.cu / getrows.cu kernels), and
+  carry a "Derived from ggml (MIT)" line. Each compiled shim object
+  (kernels/ggml_*_shim_gfx1201.co) contains code compiled from both.
+
+hipfire imports ggml's quantised-weight formats and kernels (MIT) as a
+library for GGUF-native serving; it is not a wrapper around llama.cpp: the
+executor, attention/GDN/MoE/KV/speculation, dispatch and the PeaceMaker
+toolchain are hipfire's.
+
+== Attribution requirements (when distributing under Apache 2.0) ==
+
+Any redistribution of Apache-2.0-licensed portions of this Software
+(modified or unmodified) MUST:
+
+(a) Provide a copy of the Apache License 2.0 to recipients.
+(b) Modified files MUST carry prominent notices identifying the
+    modifications.
+(c) Retain (preserve unmodified) all copyright, patent, trademark,
+    and attribution notices present in the Source form, including
+    per-file SPDX/copyright headers and the CREDITS.md inventory.
+(d) Include a readable copy of this NOTICE file in the materials
+    provided to recipients.
+
+Stripping copyright headers, NOTICE entries, or attribution claims
+when redistributing modified or unmodified hipfire code is a license
+violation enforceable as a breach of copyright. See `Jacobsen v.
+Katzer`, 535 F.3d 1373 (Fed. Cir. 2008), which established that
+open-source attribution clauses are conditions of the copyright
+license, not mere contract terms — meaning violations carry
+copyright-infringement remedies, not just contract damages.
+
+== Attribution requirements (when distributing under MIT) ==
+
+For portions distributed under MIT, the MIT license text in
+LICENSE-MIT applies: redistribution must preserve the copyright
+notice and the MIT permission text. The per-file SPDX/copyright
+headers satisfy this when carried through the source.
+
+== Prior license history ==
+
+hipfire's canonical repository was originally MIT-licensed (LICENSE
+added in commit b068a2ac, 2026-04-27). It briefly transitioned to
+Apache 2.0 unilaterally in commit 79167568 (2026-05-19, on branch
+relicense-apache2), then was course-corrected within the same branch
+to the dual MIT/Apache-2.0 posture documented here. Existing
+MIT-licensed copies in the wild remain governed by their MIT grant.
+See docs/governance/relicense-2026-05.md for the full decision
+record including the course-correction reasoning.
+
+Tag `v-mit-final` marks the final commit before the dual-license
+transition; that revision and all prior tags remain MIT-licensed.
+
+Effective with v0.3.0, the project's outbound license is Apache-2.0
+rather than "MIT OR Apache-2.0 at your option". This does NOT relicense
+any contributor's file: every per-file SPDX-License-Identifier is
+unchanged, LICENSE-MIT is retained, and MIT-tagged files keep their MIT
+grant. What changed is the license offered for the work as a whole.
+Releases up to and including v0.2.1 remain dual-licensed and that grant
+cannot be revoked. See docs/governance/relicense-2026-05.md § "Outbound
+Apache-2.0 for v0.3.0" for the decision record.
+
+---------------------------------------------------------------- LICENSE-APACHE
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.

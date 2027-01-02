@@ -33,6 +33,7 @@
 // A copy that has not landed when its layer is planned is not used, as above.  The router's own picks and weights are
 // never changed; as with the PCIe share, only the processor that computes an expert changes.
 //
+// (the idea of the affinity table below is ExFlow's, a paper; no code taken)
 // STRATA_FS_AFFINITY=P (opt-in, either mode): a count table of which experts of layer l + 1 followed those of layer l adds up
 // to P predictions a layer (fs_ring::Affinity).  In ring mode they pass the same gate, as classes of their own.
 #include "strata/core/foresight_ring.hpp"
