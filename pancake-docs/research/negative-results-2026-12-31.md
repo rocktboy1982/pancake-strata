@@ -129,6 +129,8 @@ RX 7900 XT, ROCm 10.2, v0.2.48, two starts per arm. Qwen4 = Qwen4-35B IQ4_XS unl
 | Small writes sent at once; id text reused | `STRATA_TCP_NODELAY=1`, `STRATA_GEN_LINE_CACHE=1` | nothing beyond the spread (T-2573) | off |
 | Root checkpoint in a saved session | `STRATA_SESSION_KEEP_ROOT=1` | a new chat after the restore reads the same tokens (T-2576) | off |
 | Long tool results to a file | `STRATA_EXTERNALIZE_TOKENS` | 7 times faster, but no fact kept unless the agent opens the file (T-2574) | off |
+| Expert cache seeded by the kind of text | `STRATA_DOMAIN_PROFILES` | named by the client +5 % on code; found by the server -15 %, because it takes code questions for prose (T-2589) | off; needs a better classifier first |
+| DFlash2 with lookup windows of 16 instead of MTP | branch `df2-wide-lookup` | +6 to 7 % on short code and prose, -4 to -6 % on edits and long context (T-2587) | opt-in, the levels use MTP |
 
 Three lessons:
 
