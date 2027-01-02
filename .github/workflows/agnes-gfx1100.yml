@@ -1,4 +1,4 @@
-# One build of the Agnes 3.1 Flash engine (48-layer Qwen4 geometry) for RX 7900 cards on Linux, from commit 30729db9a (v0.2.48 + the Agnes change).
+# Plain v0.2.49 (q4_lite) built with three ROCm versions: a build with 7.1.1 answered in loops for Agnes 3.1 Flash.
 name: Agnes gfx1100 engine
 on:
   push:
@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { rocm: '7.2.4', ref: 30729db9a04cf8b18d428e7558582576480954ac, name: v0248-rocm724 }
-          - { rocm: '7.2.4', ref: 51ae2d47877e743a55b8662ecca6bb0db9c53b31, name: v0249-rocm724 }
-          - { rocm: '7.1.1', ref: 51ae2d47877e743a55b8662ecca6bb0db9c53b31, name: v0249-rocm711 }
+          - { rocm: '7.1.1', geo: q4_lite, name: q4-v0249-rocm711 }
+          - { rocm: '7.2.4', geo: q4_lite, name: q4-v0249-rocm724 }
+          - { rocm: '7.0.2', geo: q4_lite, name: q4-v0249-rocm702 }
     steps:
       - name: Tools
         run: |
@@ -24,12 +24,12 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.ref }}
+          ref: 3a78c82f1db91b6caccec3d5a8b0a4a284372aa0
           persist-credentials: false
       - name: Configure
         run: |
           cmake -S engine --preset hip-compile -B build \
-            -DSTRATA_GEOMETRY=agnes31 -DSTRATA_WINDOW_MAX_T=16 \
+            -DSTRATA_GEOMETRY=${{ matrix.geo }} -DSTRATA_WINDOW_MAX_T=16 \
             "-DCMAKE_HIP_ARCHITECTURES=gfx1100;gfx1101" \
             -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm \
             "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,'\$ORIGIN:/opt/rocm/lib' -Wl,--enable-new-dtags"
@@ -37,21 +37,21 @@ jobs:
         run: cmake --build build --target strata -j "$(nproc)"
       - name: Check (no GPU)
         run: |
-          test "$(./build/strata --geometry)" = agnes31
+          test "$(./build/strata --geometry)" = ${{ matrix.geo }}
           ./build/strata --build-info
           python3 tools/check_no_ggml.py build/strata
           python3 tools/check_no_mmq.py build/strata
       - name: Package
         run: |
-          D=strata-agnes31-${{ matrix.name }}; mkdir -p $D
+          D=strata-${{ matrix.name }}; mkdir -p $D
           cp build/strata LICENSE $D/; cp -r notices $D/
           cp terminal/tools/hip/gfx1100-hipblaslt-*.txt $D/ || true
           strip --strip-unneeded $D/strata
-          test "$($D/strata --geometry)" = agnes31
+          test "$($D/strata --geometry)" = ${{ matrix.geo }}
           tar czf $D.tar.gz $D; sha256sum $D.tar.gz $D/strata | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: agnes31-${{ matrix.name }}
+          name: ${{ matrix.name }}
           path: |
-            strata-agnes31-*.tar.gz
+            strata-*.tar.gz
             SHA256SUMS
