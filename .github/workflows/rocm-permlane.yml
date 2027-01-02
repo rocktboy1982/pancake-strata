@@ -24,7 +24,8 @@ jobs:
           echo '#pragma once' > plain/include/strata/hip_compat/permlane_pin.hpp
           E=engine; R=$E/src/hy4flash/run; Z=$E/third_party/zstd-dec
           for v in plain engine; do
-            /opt/rocm/llvm/bin/clang++ -x hip --rocm-path=/opt/rocm --offload-arch=gfx1100 -std=c++20 -O3 -Wno-everything -cuid=probe --offload-device-only -S -I$v/include -I$R -I$Z -I$Z/common -I$E/third_party/stb $R/hy4_main.hip.cpp -o $v.s &
+            /opt/rocm/llvm/bin/clang++ -x hip --rocm-path=/opt/rocm --offload-arch=gfx1100 -std=c++20 -O3 -Wno-everything -cuid=probe --offload-device-only --no-gpu-bundle-output -c -I$v/include -I$R -I$Z -I$Z/common -I$E/third_party/stb $R/hy4_main.hip.cpp -o $v.co &
           done; wait
-          for v in plain engine; do test -s $v.s && echo "hy4 $v: compiled, $(grep -c v_permlanex16 $v.s) permlanex16, $(awk '/saveexec|v_cmpx/{n=1} /s_or_b32 exec_lo|^_Z/{n=0} /v_permlanex16/&&n{c++} END{print c+0}' $v.s) under a narrowed exec" || echo "hy4 $v: no compile"; done
-          cmp plain.s engine.s > /dev/null && echo "hy4: same device code with and without the guard" || echo "hy4: device code differs"
+          for v in plain engine; do test -s $v.co && /opt/rocm/llvm/bin/llvm-objdump -d --no-show-raw-insn --no-leading-addr $v.co > $v.s; done
+          for v in plain engine; do test -s $v.s && echo "hy4 $v: compiled, $(grep -c v_permlanex16 $v.s) permlanex16, $(awk '/saveexec|v_cmpx/{n=1} /s_or_b32 exec_lo|^<|>:$/{n=0} /v_permlanex16/&&n{c++} END{print c+0}' $v.s) under a narrowed exec" || echo "hy4 $v: no compile"; done
+          cmp plain.co engine.co > /dev/null && echo "hy4: same device code with and without the guard" || echo "hy4: device code differs"
