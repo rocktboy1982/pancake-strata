@@ -3383,7 +3383,7 @@ __global__ void topk_merge_kernel(const float* cval_, const int32_t* cidx_, cons
 // STRATA_DF2_TOPK_REG=1 (default off): the same two top-k kernels with their candidates in registers instead of a 16 KB / 4 KB
 // shared array.  A round scans the thread's own registers (candidate tid + j * 256), and after the block's reduction the thread that owns
 // the winner clears its register.  The order (value descending, ties to the lower index) is the one above, so the bits are the same
-// (dflash2_small_bench compares them).  The idea is bsorensen110's (13989903e8, MIT); the code is our own.
+// (dflash2_small_bench compares them).  Adapted from bsorensen110/Strata 13989903e8 (MIT).
 constexpr int TK_PER_THR = TK_CHUNK_MAX / 256;
 __global__ void topk_part_reg_kernel(const float* logits_, int n, int ld, float* cval_, int32_t* cidx_) {
     const float* DF2_PDL_RESTRICT logits = logits_;

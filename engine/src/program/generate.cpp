@@ -3956,6 +3956,7 @@ double pcie_frac_for_gbps(double gbps, double base) {
     return gbps <= 0.0 ? base : base * std::min(1.0, gbps / 20.0);
 }
 
+/// (Junjie Li's Strata-rdna3 first skipped the PCIe path at --pcie-frac 0, commit 89da64b939; the code here is our own)
 /// STRATA_PCIE_SKIP_EMPTY=1 (opt-in): with a PCIe share fixed at 0 the decode windows leave out each layer's PCIe part (Verifier::set_skip_empty_pcie).
 /// The work left out writes nothing, so a window of given tokens computes the same bits.  The rounds take another time, though, and the draft policy
 /// picks its window sizes by measured round times (spec/draft_policy.hpp): a sampled text can still differ, as between two plain runs.

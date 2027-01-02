@@ -1027,7 +1027,7 @@ __global__ void k_gate_mul(float* att, const float* gate, int64_t n) {
     if (i < n) att[i] *= sigm(gate[i]);
 }
 
-// ---- STRATA_Q36_ATT_GROUPED=1 (idea from the storm-ace fork, f74984a171; opt-in; not bit-exact: other GEMM shapes): the
+// ---- STRATA_Q36_ATT_GROUPED=1 (code copied and adapted from storm-ace/Strata f74984a171, MIT; opt-in; not bit-exact: other GEMM shapes): the
 // prompt attention's G query heads of a KV head as ONE product of nt * G columns instead of G narrow ones.
 /// The prompt's queries as FP16 in GQA groups: q [t][h][HD] -> q16 [kvh][t][g][HD] (h = kvh * G + g), so the G heads of
 /// a KV head are the consecutive columns (t, g) of one product.  grid1(T * H * HD).
@@ -1069,7 +1069,7 @@ __global__ void k_att_ungroup_gate(const float* att2, const float* gate, float* 
     const size_t o = ((size_t) t * H + kvh * G + g) * HD + d;
     att[o] = att2[i] * sigm(gate[o]);
 }
-// ---- STRATA_Q36_FA=1 (idea from the storm-ace fork, e4fc07ee57 / 161309c707; opt-in; with STRATA_Q36_ATT_GROUPED=1; lossy at FP16
+// ---- STRATA_Q36_FA=1 (storm-ace's kernel, copied and adapted from storm-ace/Strata e4fc07ee57 / 161309c707, MIT; opt-in; with STRATA_Q36_ATT_GROUPED=1; lossy at FP16
 // level): the grouped prompt attention fused on the matrix cores (RDNA3 / RDNA3.5 WMMA, wave32): flash attention.
 //
 // Replaces the scores GEMM, the softmax and the values GEMM of a prompt chunk: no T x P score matrix is written, the
@@ -1214,7 +1214,7 @@ __global__ void __launch_bounds__(128) k_attn_fa_wmma(const __half* __restrict__
 #endif
 }
 
-// ---- STRATA_Q36_FA_FAST=1 (default off, with STRATA_Q36_FA=1 acting):
+// ---- STRATA_Q36_FA_FAST=1 (default off, with STRATA_Q36_FA=1 acting; built on storm-ace's kernel above):
 // k_attn_fa2_wmma is k_attn_fa_wmma with two changes in the per-tile work, the LDS layout, grid, tile and WMMA calls unchanged:
 //  (1) the V tile is written to its transposed LDS rows two cells at a time (one 32-bit write per pair, 8 writes per cell pair and
 //      thread where the single-cell version issues 16 16-bit writes): the same halves end up in the same places;
@@ -1400,6 +1400,7 @@ __global__ void k_argmax(const float* x, int n, int32_t* out, float* pv, int32_t
     }
     if (threadIdx.x == 0) {
         // a row with no logit above -inf (all NaN or -inf) leaves the 0x7fffffff sentinel: token 0, never an id past the vocabulary
+        // (fix by Damir Lukina, D.L. AI - Strata d5ba8b3333; licence: notices/DL-AI-STRATA-MIT-ATTRIBUTION.txt)
         if (stage2) *out = bi[0] == 0x7fffffff ? 0 : bi[0];
         else { pv[blockIdx.x] = bv[0]; pi[blockIdx.x] = bi[0]; }
     }

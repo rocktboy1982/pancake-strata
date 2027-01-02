@@ -3,6 +3,7 @@
 // STRATA_Q36_EXPERTS_USED=K (opt-in, lossy; MOD_PLAN.md section 6 item 15, LEADS.md): route each token of the 35B
 // (strata-q36) to K experts instead of the file's expert_used_count; the router renormalises the weights over the K kept.
 // Ported from serboox/strata (author serboox): f8fb28ca1f08 (engine), 0f040ef5e8c8 (router / grouping kernels for 1..8).
+// Licence not verified: that repository and both commits are gone from GitHub (checked 2027-01-02).
 // Author's numbers (RTX 3050 laptop, Qwen3.6 IQ4_XS): +14.4% decode at K=7/8, +18.7% at K=6/8, KLD 0.0254 at K=7.
 // Unset or empty: the file's count, the same kernels and launches as before.
 

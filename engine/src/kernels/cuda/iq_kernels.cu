@@ -12303,6 +12303,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #elif defined(STRATA_HIP_GFX906)
 #define STRATA_DOWN_LDS_IQ(T) STRATA_DOWN_LDS_PDL(T)
 #else
+        // (eight lanes for these down rows on a Radeon: AlligatorDan's idea)
         // STRATA_HIP_IQ_DOWN_SUB8=1 (wave32 Radeon, opt-in): the same 8-lane rows; without them the 16 calls of an FF 512 row
         // take 16 lanes.  The same sums in the same tree
         static const bool iq_sub8_env = env_on("STRATA_HIP_IQ_DOWN_SUB8");

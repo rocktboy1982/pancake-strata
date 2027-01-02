@@ -123617,6 +123617,17 @@
    "note": "1 holds a tool call to the request's tools (tool and parameter names, required parameters, integer / number / boolean / enum values, JSON arrays and objects): the engine draws a token that leaves them again from those that stay. Serial path of a CUDA or HIP engine, not with --batch or --grammar on; docs/DETAILS.md",
    "where": {
     "terminal/serve/tool_guard.py": "STRATA_TOOL_GUARD"
+    }
+   },
+   {
+   "name": "STRATA_TOOL_TURN_RESTORE",
+   "kind": "env",
+   "family": "all",
+   "status": "opt-in",
+   "default": "0",
+   "note": "1 renders a history's merged assistant turn (several tool calls in one message) as the separate steps this server wrote, when its record of its own replies proves them, so the conversation cache is hit; anything unproven is rendered as sent",
+   "where": {
+    "terminal/serve/tool_turns.py": "STRATA_TOOL_TURN_RESTORE"
    }
   }
  ]

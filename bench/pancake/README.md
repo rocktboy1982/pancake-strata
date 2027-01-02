@@ -7,7 +7,7 @@ cut from upstream; `pkg/pancake-0240` holds all of them.
 |---|---|---|---|---|
 | GDN alpha/beta 4-warp kernel | `feat/gdn-ab-hip` | `STRATA_GDN_AB_HIP=1` | faster verify for T<=8 on gfx1100 (HIP) | AlligatorDan/Strata-7900XTX b0c441354 (MIT) |
 | packed Q6_K head threshold | `feat/q6-packed-min-cols` | `STRATA_Q6_PACKED_MIN_COLS=N` | below N columns read the GGUF layout | pancake |
-| grammar for tool calls / JSON | `feat/grammar-clean` | `--grammar on` | holds a call or JSON reply to its schema; written for Strata, no third-party code | pancake; request format and server side after basalt d64768699, 02e1006fe, 011e13d72 |
+| grammar for tool calls / JSON | `feat/grammar-clean` | `--grammar on` | holds a call or JSON reply to its schema; the automaton was written for Strata | pancake; guard, redraw, request format and server side adapted from basalt d64768699, 02e1006fe, 011e13d72, c7813a6c3 (MIT) |
 | swap budget hill climb | `feat/adapt-swaps-auto` | `STRATA_ADAPT_SWAPS_AUTO=1` | swaps per round chosen online | idea: Pie (UC Berkeley) |
 | k-miss tier admission | `feat/adapt-kmiss` | `STRATA_ADAPT_KMISS=k,W` | admit after k misses in W rounds | pancake |
 | prompt tail | `feat/prompt-tail` | `STRATA_PROMPT_TAIL=1` | last prompt chunk's routing counts for the expert tier | idea: Strata-HotRod fd41f7174 (sangharshadhyeta, MIT), written fresh |
@@ -35,8 +35,8 @@ Options of the earlier fork that were missing here. All off by default. The figu
 
 | what it does | switch | earlier figure | output | source |
 |---|---|---|---|---|
-| Qwen3.6: fewer routed experts per token | `STRATA_Q36_EXPERTS_USED=K` | decode +18 % (K=6), +11 to +12 % (K=7) | lossy, quality not checked | serboox/strata f8fb28ca1f08, 0f040ef5e8c8 |
-| Qwen3.6: a sampled request drafts too | `STRATA_Q36_SPEC_SAMPLE=1` | none | same distribution | storm-ace fork f74984a171 |
+| Qwen3.6: fewer routed experts per token | `STRATA_Q36_EXPERTS_USED=K` | decode +18 % (K=6), +11 to +12 % (K=7) | lossy, quality not checked | serboox/strata f8fb28ca1f08, 0f040ef5e8c8 (licence not verified) |
+| Qwen3.6: a sampled request drafts too | `STRATA_Q36_SPEC_SAMPLE=1` | none | same distribution | copied and adapted from storm-ace/Strata f74984a171 (MIT) |
 | Ornith: files with a Q4_K down tensor keep the fast prompt path | `STRATA_Q36_PF_GROUPED=1` | 16K prompt x14, decode after it x0.92 | small difference (KL 0.0082) | pancake |
 | Ornith: those down rows are rewritten at load | `STRATA_Q36_REQUANT_DOWN=1` | 16K prompt x19 with flash attention, decode after it x0.88 | small difference (KL 0.0058) | idea: ILG2021 3f2818332f |
 | Qwen3.6: fused int8 prompt experts on RDNA3 | `STRATA_Q36_FUSED_W11=1` | prompt +7.3 % at 32K, +4.4 % at 64K | small difference (KL 0.0018) | pancake, on upstream's gfx12 kernels |
@@ -45,8 +45,8 @@ Options of the earlier fork that were missing here. All off by default. The figu
 | saved sessions keep the system prompt's checkpoint | `STRATA_SESSION_KEEP_ROOT=1` | none | exact | pancake |
 | the server warms the engine before it takes requests | `STRATA_STARTUP_WARM=1` or `2` | none | exact | pancake |
 | the server's threads stay off the decode cores (Linux) | `STRATA_SERVER_CPUS=auto` | none | exact | pancake |
-| tool calls a client merged are split back into steps | `STRATA_TOOL_STEP_SPLIT=1` | none | other prompt form | idea: DevDock-AI/Speedy |
-| a last message of reminders goes into the system turn | `STRATA_TRAILING_REMINDER=1` | none | other prompt form | pancake |
+| tool calls a client merged are shown as the steps this server wrote | `STRATA_TOOL_TURN_RESTORE=1` | none | other prompt form | pancake |
+| a last message of reminders goes into the system turn | `STRATA_TRAILING_REMINDER=1` | none | other prompt form | adapted from Ben1078/Strata 8b90ab8077 (MIT) |
 
 The other options of the older branches came in on the same day. [OPTIONS.md](OPTIONS.md) lists all of them with their old figures.
 

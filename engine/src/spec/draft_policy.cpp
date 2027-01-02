@@ -458,6 +458,7 @@ void mark_learned_real(CostFile& cf) {
 
 // ---------------------------------------------------------------------------------------------------- DraftPolicy
 
+// (the idea, a cost term for the distinct experts of a window, was read in kindi, AGPL-3.0, kindi/dsv41.py; no code taken)
 // STRATA_DRAFT_UFAC=u1,u2,... (set_ufac), read once: a list of 2 or more positive numbers, else empty
 static const std::vector<double>& ufac_env() {
     static const std::vector<double> u = [] {

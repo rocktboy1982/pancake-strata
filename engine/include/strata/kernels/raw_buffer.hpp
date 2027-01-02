@@ -1,5 +1,6 @@
 // include/strata/kernels/raw_buffer.hpp - buffer-resource ("raw buffer") loads for gfx11, used by STRATA_HIP_RAW_BUFFER_WEIGHTS
 // (rdna_mmvq.cu: the weight reads of the RDNA decode GEMVs).  The descriptor layout is taken from the AMD ISA documentation.
+// The idea is from llama.cpp-rdna3-int4 (SILVERTHRONE32, MIT, 5e851d6b); written from its report, no code taken.
 //
 // A buffer load takes a 4-dword descriptor (base, size, flags) in scalar registers and a per-lane byte offset: the address is base + offset
 // with the bounds check done by the hardware (offset >= size reads 0), the offset is a plain 32-bit VGPR (no 64-bit address arithmetic per

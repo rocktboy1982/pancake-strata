@@ -120,6 +120,7 @@ __device__ __forceinline__ void syncwarp(uint32_t mask = 0xffffffffu) {
 // NaN payloads).  Other masks, widths above 32 and other value sizes keep __shfl_xor.  It is not measured on its own.
 // shfl_xor_dpp exists on every HIP target (plain __shfl_xor where this device pass has no DPP form), so the parity
 // test runs in a default build; STRATA_DPP_SHFL is defined only where __shfl_xor_sync really takes the DPP form.
+// dpp_xor32 and shfl_xor_dpp (there: shfl_xor_fast) are by Junjie Li (nicejunjie), Strata commit 89da64b939, MIT; gfx1152 was added here.
 #if defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || defined(__gfx1150__) || \
     defined(__gfx1151__) || defined(__gfx1152__)
 #define STRATA_HIP_DPP_XOR 1

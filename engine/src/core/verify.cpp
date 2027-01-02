@@ -12034,7 +12034,7 @@ void Verifier::ensure_full_logits(int T, bool sync) const {
 #endif
 }
 
-// pancake --grammar on (TEST_LEDGER.md T-315; basalt c7813a6c3): row t of the window just run, drawn again under the
+// pancake --grammar on (TEST_LEDGER.md T-315; adapted from basalt c7813a6c3, MIT, notices/BASALT-MIT.txt): row t of the window just run, drawn again under the
 // grammar's mask (the request's logit_bias with every token the grammar refuses at -inf).  The logits are the window's own
 // (a lazy bitplane head or a split head writes them first, as window_logprobs does), and so are the sampling parameters,
 // the penalty row and the draw: Philox(seed, pos0 + t), the counter run() gives row t.  The pick lands in out row t, so the

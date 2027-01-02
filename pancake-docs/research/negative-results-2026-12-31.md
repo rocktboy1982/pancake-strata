@@ -122,8 +122,16 @@ RX 7900 XT, ROCm 10.2, v0.2.48, two starts per arm. Qwen4 = Qwen4-35B IQ4_XS unl
 | No chunked GDN | `STRATA_GDN_CHUNKED=0` instead of `=2` | 6 to 9 % slower long prompts (T-2540) | still the balanced candidate: quality PASS (T-2547) |
 | Down experts rewritten at load, Ornith | `STRATA_Q36_REQUANT_DOWN` | it runs (143 resident experts a layer instead of 148, 19.28 GiB instead of 18.66; its line is printed for layer 0 only) and gives no gain on top of the fused prompt attention (T-2544) | not closed: together with `STRATA_Q36_FUSED_W11` it is queued |
 | Fewer experts, Qwen3.6 | `STRATA_Q36_EXPERTS_USED=7` or `6` | +7 to +10 % decode (T-2545), lossy | small gain; its quality run decides |
+| Prompt-lookup index kept across requests, Qwen4 | `STRATA_SUFFIX_KEEP=4` | first token +34 %, decode -2.7 % (T-2567) | no pull request; reopen with a case where the same text comes back after other requests |
+| Expert memory locked before it is registered, plain v0.2.49 | `STRATA_ARENA_LOCK_FIRST=1` | no pause with or without it, same times (T-2570) | no pull request; stays in our levels because of T-2533 |
+| Throw-away prompts at start-up | `STRATA_STARTUP_WARM=1` or `2` | first long prompt -5 to -12 %, first short prompt slower (T-2575) | off |
+| Sub-agent chats leave the cache early | `STRATA_PARK_TTL_S` | 92 to 131 ms, same tokens read (T-2572) | off; reopen with more chats than places |
+| Small writes sent at once; id text reused | `STRATA_TCP_NODELAY=1`, `STRATA_GEN_LINE_CACHE=1` | nothing beyond the spread (T-2573) | off |
+| Root checkpoint in a saved session | `STRATA_SESSION_KEEP_ROOT=1` | a new chat after the restore reads the same tokens (T-2576) | off |
+| Long tool results to a file | `STRATA_EXTERNALIZE_TOKENS` | 7 times faster, but no fact kept unless the agent opens the file (T-2574) | off |
 
-Two lessons:
+Three lessons:
 
 - Wider lookup windows (`--lookup-max-t 16 --lookup-sizes 10,12,16`) check every token but change the texts, because other window widths round other last bits (T-2541). Their level was decided by a token-forcing run (T-2548).
 - A missing log line is not proof that a switch did nothing: look at where it is printed and at the resident figures too (`STRATA_Q36_REQUANT_DOWN`, T-2544).
+- Measure with the CPU left alone. Qwen3.6 and Ornith use all 16 cores, and a test suite, a download or an agent beside them made single starts up to 30 % slower (T-2569).

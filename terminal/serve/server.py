@@ -388,6 +388,7 @@ from serve import expert_heat  # noqa: E402
 from serve import commit_limit  # noqa: E402
 from serve import oomd_pacer  # noqa: E402
 from serve import lastrun  # noqa: E402
+from serve import tool_turns  # noqa: E402
 from serve import hy4_kind  # noqa: E402
 from serve import hy4_dialect  # noqa: E402
 from serve import inkling_kind  # noqa: E402
@@ -438,7 +439,6 @@ from serve import prompt_kind  # noqa: E402  (STRATA_THINKING_POLICY)
 from serve import tool_snip  # noqa: E402  (STRATA_TOOL_SNIP)
 from serve import agent_loop  # noqa: E402  (STRATA_TEST_BEFORE_DONE, STRATA_EXTERNALIZE_TOKENS, STRATA_EDIT_OLDSTRING_CHECK)
 from serve import structured  # noqa: E402  (STRATA_RF_TOPLEVEL_SCHEMA)
-from serve import tool_steps  # noqa: E402  (STRATA_TOOL_STEP_SPLIT)
 from serve import class_profile  # noqa: E402  (STRATA_CLASS_POLICY)
 from serve import trailing_reminder  # noqa: E402  (STRATA_TRAILING_REMINDER)
 from serve import side_query  # noqa: E402  (STRATA_SIDE_QUERY_ONESHOT)
@@ -6911,6 +6911,7 @@ class Service(LoopGuardService):
         # #11459: exact digest matches scoped by principal/chat/tools/system; conflicting writes become a miss until evicted.
         self.turn_reasoning: collections.OrderedDict[bytes, str | None] = collections.OrderedDict()
         self.reasoning_lock = threading.Lock()
+        self.tool_turns = tool_turns.ToolTurns(self._digest_message, self._answer_key) if tool_turns.enabled() else None   # STRATA_TOOL_TURN_RESTORE=1
         self.cautious_state: dict | None = None       # A15: active cautious fallback state (level, env, no_drafts)
         self._death_times_24h: list[float] = []
         self._pin_reexec_done: bool = False           # A9 (#5708): lower --resident-budget-gib once on pin GPU kill
@@ -8998,6 +8999,8 @@ class Service(LoopGuardService):
              t.get("tool_calls_unread", 0)),
             ("strata:tool_markup_retries_total", "counter", "Replies that ended in tool-call markup that is no call and were written again once (STRATA_TOOL_MARKUP_RETRY)",
              t.get("tool_markup_retries", 0)),
+            ("strata:tool_turns_restored_total", "counter", "Merged tool turns of a history rendered as the steps this server wrote (STRATA_TOOL_TURN_RESTORE)",
+             t.get("tool_turns_restored", 0)),
             ("strata:tool_args_repaired_total", "counter", "Tool call arguments (a JSON array or object) that were damaged and read as written",
              t.get("tool_args_repaired", 0)),
             ("strata:model_loaded", "gauge", "1 while the model is loaded", int(self.loaded())),
@@ -9435,6 +9438,7 @@ class Service(LoopGuardService):
             scope = self._reasoning_scope(req or {}, getattr(cancel, "_strata_key", None), tools)
             if cancel is not None:
                 cancel._strata_reasoning_scope = scope
+        self._restore_tool_turns(messages, scope)           # first: the steps then get their own thinking back
         thread = self._restore_reasoning(messages, scope, preserve=keep_hist)
         if cancel is not None:
             cancel._strata_thread = thread
@@ -9879,14 +9883,29 @@ class Service(LoopGuardService):
         """Bind each answer to the exact prior turns, including system and developer instructions."""
         h, out = hashlib.blake2b(scope, digest_size=16), []
         for m in messages:
-            role, content = m.get("role"), m.get("content")
-            if role == "assistant":
-                content = cls._answer_key(content, m.get("tool_calls"))
-            data = json.dumps([role, content], sort_keys=True, ensure_ascii=False, default=str,
-                              separators=(",", ":")).encode("utf-8", "surrogatepass")
-            h.update(len(data).to_bytes(8, "little") + data)
+            cls._digest_message(h, m)
             out.append(h.digest())
         return out
+
+    @classmethod
+    def _digest_message(cls, h, m) -> None:
+        role, content = m.get("role"), m.get("content")
+        if role == "assistant":
+            content = cls._answer_key(content, m.get("tool_calls"))
+        data = json.dumps([role, content], sort_keys=True, ensure_ascii=False, default=str,
+                          separators=(",", ":")).encode("utf-8", "surrogatepass")
+        h.update(len(data).to_bytes(8, "little") + data)
+
+    def _restore_tool_turns(self, messages, scope: bytes) -> None:
+        """STRATA_TOOL_TURN_RESTORE=1: a merged assistant turn becomes the steps this server wrote (tool_turns)."""
+        if getattr(self, "tool_turns", None) is None:
+            return
+        turns, steps = self.tool_turns.restore(messages, hashlib.blake2b(scope, digest_size=16))
+        if turns:
+            with self.status_lock:
+                self.totals["tool_turns_restored"] = self.totals.get("tool_turns_restored", 0) + turns
+            print(f"[strata] {turns} merged tool turn(s) of the history rendered as the {steps} steps this server wrote "
+                  "(STRATA_TOOL_TURN_RESTORE)", flush=True)
 
     @staticmethod
     def _turn_key(before: bytes, answer: str) -> bytes:
@@ -10017,6 +10036,8 @@ class Service(LoopGuardService):
                                              thread=getattr(cancel, "_strata_thread", None))
                     if async_compact.TOKENS:             # STRATA_ASYNC_COMPACT: the turn ended
                         async_compact.turn_end(self, ids, "".join(content), calls, item[1].get("finish"))
+                    if getattr(self, "tool_turns", None) is not None:
+                        self.tool_turns.remember(getattr(cancel, "_strata_thread", None), "".join(content), calls, "".join(reasoning))
                 yield item
         finally:
             if counted:
@@ -10191,14 +10212,11 @@ class Service(LoopGuardService):
                                    and issubclass(self.parser_cls, OutputParser)))
         parser_done, markup_retried, budget_wrapped = False, None, False
         guard = None                                    # STRATA_LOOP_GUARD: this reply's GuardedRun (below)
-        step = tool_steps.new_step()                    # STRATA_TOOL_STEP_SPLIT: this response's mark in its call ids
 
         def cut(evs):
             """The events with the answer's text cut at a stop string (OpenAI stop, Anthropic stop_sequences), then
             through the tool-markup hold (a).  A finished call's written values are kept for its return in the
             history (frontend.WrittenCalls)."""
-            if step is not None:
-                step.stamp(evs)                         # before the id is remembered or sent
             for ev in evs:
                 if ev.kind == "tool_call" and ev.call is not None:
                     WRITTEN_CALLS.remember(ev.call)
@@ -10227,8 +10245,6 @@ class Service(LoopGuardService):
         forced = force                                  # a forced call keeps the mask unarmed even once the
         if force and not thinking:                      # opening has been fed (see _with_constraint)
             opening, force = parser.feed(force), None
-            if step is not None:
-                step.stamp(opening)
         tail = ""                                       # the last characters written (the newlines before a call)
         ltail = ""                                      # the last characters written (reasoning_soft_landing)
         answered, close_retried = False, False          # #1053: content or a call came out; the thinking was closed
@@ -12044,6 +12060,7 @@ def make_handler(svc: Service):
             done = self.watch_done = threading.Event()
             # one lock serializes the watcher's EOF decision with _json retiring a finished response, so a client that
             # closes right after the last body byte is not logged (and cancelled) as disconnected
+            # (adapted from aktalascloud/strata-legacy-gpu 3da17a80fe, MIT)
             self.watch_lock = threading.Lock()
             self.cancel_event = cancel
             # #5004 (the config's "api_keys"): carry the key this request arrived on to Service.run(), where the
@@ -15718,7 +15735,6 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     if a.engine == "strata":                            # STRATA_STARTUP_WARM (off by default): throw-away prompts before ready
         startup_warm.maybe_warm(engine, tok, lazy=lazy, environ=switches, say=lambda m: print(m, flush=True),
                                 skip="replicas" if groups else "split serving" if split else "")
-    tool_steps.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_TOOL_STEP_SPLIT (off by default)
     class_profile.configure(switches, tok.decode, say=lambda m: print(m, flush=True))   # STRATA_CLASS_POLICY (off by default)
     trailing_reminder.configure(                        # STRATA_TRAILING_REMINDER (off by default)
         switches, say=lambda m: print(m, flush=True),
@@ -15742,6 +15758,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         raise SystemExit(f"[strata] {e}") from None
     if svc.agent_loop.active:
         print(agent_loop.start_line(svc.agent_loop, bool(svc.loop_guard)), flush=True)
+    tool_turns.configure(svc, switches, say=lambda m: print(m, flush=True))   # STRATA_TOOL_TURN_RESTORE (off by default)
     prompt_kind.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_THINKING_POLICY (off by default)
     context_dedup.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_CONTEXT_DEDUP (off by default, lossy)
     async_compact.configure(switches, say=lambda m: print(m, flush=True))   # STRATA_ASYNC_COMPACT (off by default, lossy)
