@@ -774,14 +774,28 @@ run one at a time, the ordinary batch of unconstrained requests is untouched. `S
 run config's `"env"`, off by default) turns the question round on an engine that says `mask_check=1` (the serial path of CUDA and HIP,
 not with `--batch`): the window runs free, its tokens are shown to the server behind it (`MV`), and the first one that leaves the
 grammar is drawn again under its mask (`MR`). Every token that comes out is still one the grammar allows; with `top_k`, `top_p` or
-`min_p` the cut is made before the check instead of after the mask, and a seed gives another text than with the masks. Without the engine support or the package
+`min_p` the cut is made before the check instead of after the mask, and a seed gives another text than with the masks.
+
+`STRATA_TOOL_MASK_ARGS=1` (the same two places, off by default; needs the same package) holds a whole tool call, for models that write
+it as `<function=...>` tags: the tool's name, the parameters' names in any order but each once, the required ones before
+the close, and the values. A value that is not a string is JSON after its own schema (`$ref`, `anyOf`, `pattern`, limits;
+`oneOf` as `anyOf`), an object's keys in any order, and only the declared ones unless `additionalProperties` lets others in. A
+string is held to its `enum`, `pattern`, `minLength` / `maxLength` (to 512) and the formats date, time, date-time, uuid and ipv4; a
+free one ends where the server's parser ends it. The text around the calls stays free. Several calls in a turn work (one at most with
+`parallel_tool_calls: false` or Anthropic's `disable_parallel_tool_use`), a forced `tool_choice`, and the call branch beside a JSON format. The
+window is checked behind (as with `STRATA_MASK_CHECK=1`) where the engine can, else masked before. Not held: conditions over
+several parameters, a pattern with look-around, "each once" past 63 parameters;
+what cannot be held costs that parameter or tool alone its check, and the log names it. Requests with deferred tools or
+`"undeclared_tool_calls": "call"` are not held.
+
+Without the engine support or the package
 the server says so once and validation after the turn is all there is. Either way one generation is made per
 request, with no hidden retry. Successful responses contain a validated JSON object. Malformed JSON,
 duplicate keys, non-finite numbers, schema violations and incomplete generations return **502** with
 `error.code: structured_output_failed`; invalid request schemas return **400**. While the masks are live the
 chat route also takes `tools` (and `strata_mcp: true`) together with a JSON format: the grammar has two
 branches, so a turn that calls a tool comes back as the call, unchecked against the schema, and only the final
-answer is masked to the schema and validated after the turn. A forced `tool_choice` does not arm the mask; such
+answer is masked to the schema and validated after the turn. A forced `tool_choice` does not arm the mask (but see `STRATA_TOOL_MASK_ARGS`); such
 a request answers under schema prompting and the validation after the turn. Where the masks are not live, a
 JSON format combined with `strata_mcp` returns **400**; with plain `tools` the pair still answers (#782) - the
 call passes through and the schema binds the final answer. Without `response_format`, ordinary text and

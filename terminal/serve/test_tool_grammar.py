@@ -99,7 +99,7 @@ class Base(unittest.TestCase):
             calls.add(fn)
         for name in called:
             calls.add({"name": name}, free=True)
-        m = made(calls.lark())
+        m = made(calls.lark(False))
         self.assertFalse(m.is_error(), m.get_error())
         return m
 
@@ -205,7 +205,7 @@ class Holds(Base):
         for n in (10, 20):
             g = G.Calls(self.vocab(CallTokenizer), print, lambda text: True)
             g.add(tool("t", {f"p{i}": {"type": "string"} for i in range(n)})["function"])
-            size.append(len(g.lark()))
+            size.append(len(g.lark(False)))
         self.assertLess(size[1], 2 * size[0])
 
 

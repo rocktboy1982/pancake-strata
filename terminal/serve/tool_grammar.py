@@ -411,15 +411,19 @@ class Calls:
         self.calls.append(f'"{name}>" {body}{first}')
         return None
 
-    def lark(self) -> str:
-        """The grammar.  With the tag as one token it is one call, from its tag on (to be asked only inside calls); else the whole
-        turn, text and calls."""
+    def lark(self, single: bool, schema: dict | None = None) -> str:
+        """The grammar.  With the tag as one token and no `schema` it is one call, from its tag on (to be asked only inside calls); else the whole turn: text and calls, or the `schema`'s JSON or calls.  `single`: one call at most."""
         if not self.calls:
             raise ValueError("no tool that can be called")
-        func = "func: " + "\n    | ".join(self.calls)
-        if self.tag is not None:            # (a tag that the text only shows, in code quotes, is no call)
-            head = [f'start: <[{self.tag}]> ("\\n{FUNC_START}" func | "`")']
+        tag, ws = f"<[{self.tag}]>" if self.tag is not None else json.dumps(CALL_START), "WS: /[ \\t\\r\\n]+/"
+        call = [f'call: {tag} "\\n{FUNC_START}" func', "func: " + "\n    | ".join(self.calls)]
+        if schema is not None:
+            head = ["start: WS? (answer WS? | call " + ("WS?)" if single else "(WS? call)* WS?)"), "answer: %json " + json.dumps(schema, ensure_ascii=False), ws]
+        elif self.tag is not None:          # (a tag that the text only shows, in code quotes, is no call)
+            head = ["start: call" + (" WS?" if single else "") + f' | {tag} "`"', ws]
         else:
-            opened = r"<tool_call>\s*<function="
-            head = ["start: (open func)* TAIL", "open[lazy]: OPEN", rf"OPEN: /(?s:.*){opened}/", rf"TAIL: ~/(?s:.*){opened}(?s:.*)/"]
-        return "\n".join([*head, func, *self.rules]) + "\n"
+            opened = rf"<tool_call>\s*<function="
+            head = ["start: " + ("TAIL | open func WS?" if single else "(open func)* TAIL"), "open[lazy]: OPEN", rf"OPEN: /(?s:.*){opened}/",
+                    rf"TAIL: ~/(?s:.*){opened}(?s:.*)/", ws]
+            call = call[1:]
+        return "\n".join(head + call + self.rules) + "\n"
