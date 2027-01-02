@@ -4,17 +4,22 @@ Skipped without llguidance.    python -m unittest serve.test_tool_grammar -v
 """
 from __future__ import annotations
 import json
+import math
 import os
 import random
 import re
+import sys
+import tempfile
+import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from serve import constrain as C
 from serve import tool_grammar as G
 from serve.frontend import parse_tool_call
-from serve.server import IM_END, ByteTokenizer, MockEngine
-from serve.test_constrain import FMT, Http, TagTokenizer, need
+from serve.server import IM_END, ByteTokenizer, MockEngine, Service, StrataEngine
+from serve.test_constrain import FMT, TEMPLATE, Http, TagTokenizer, need
 
 
 class TextTokenizer(ByteTokenizer):
@@ -419,6 +424,138 @@ class Turn(Base):
             for i in range(C.TOOL_SETS + 2):
                 C.tool_matcher(v, [tool(f"t{i}")])
             self.assertEqual(len(v.tool_sets), C.TOOL_SETS)
+
+
+@need
+class Check(Base):
+    """GEN mask=2: the engine shows a window's tokens behind it (MV, ToolConstraint.check) instead of asking for masks before it."""
+
+    def pair(self, cls, tools):
+        v = self.vocab(cls)
+        return v, *(C.ToolConstraint(v, C.tool_matcher(v, tools), True) for _ in range(2))
+
+    def test_the_same_tokens_stand_and_the_same_mask_comes_back(self):
+        r = random.Random(3)
+        helper, refusals = Random(), 0
+        for n in range(Random.ROUNDS):
+            s, make = objects(r)
+            tools = [TOOLS[0], {"name": "t", "parameters": s}]
+            args = make() if n % 3 else helper.broken(r, make(), s)
+            text = "Look: " + call("t", *args.items()) + "\n" + call("read", ("path", "a")) + " ok."
+            v, before, fast = self.pair((CallTokenizer, TextTokenizer, WordTokenizer)[n % 3], tools)
+            ids, i = v.tok.encode(text + IM_END, parse_special=True), 0
+            while i < len(ids):
+                window = ids[i:i + r.randint(1, 9)]
+                got, want = fast.check(window), "MO"
+                for k, t in enumerate(window):
+                    bits = before.mask()
+                    self.assertIsNone(before.failed)
+                    if bits is not None and not before.allowed(bits, t):
+                        want = f"MR {k} " + C.base64.b64encode(bits).decode()
+                        break
+                    before.feed(t)
+                self.assertEqual(got, want, (text, i))
+                if want != "MO":
+                    refusals += 1
+                    break
+                for t in window:
+                    fast.feed(t)
+                self.assertEqual((fast.ahead, fast.fed), ([], before.fed))
+                i += len(window)
+        self.assertGreater(refusals, 5)
+
+    def test_the_same_reply_for_a_seed(self):
+        """A model of random scores, greedy and with a seed's own noise on every token's score (that is how a draw by temperature can
+        be written): masks before every token, and windows that run free and are checked, write the same ids.  With tokens of many bytes
+        both texts follow the grammar, but where only one text can follow, llguidance's mask holds its usual split alone (`>\\n<`), and
+        the check lets the model's own (`>\\n`, `<`) stand."""
+        for seed in range(6):
+            for cls in (CallTokenizer, WordTokenizer):
+                v, before, fast = self.pair(cls, TOOLS)
+                wish = v.tok.encode("Hm. " + call("read", ("limit", 5), ("path", "x y")) + "\n" + call("stop"), parse_special=True)
+
+                def score(ids, noise):
+                    r = random.Random(f"{ids[-3:]} {len(ids)}")
+                    row = [r.gauss(0, 1) for _ in range(v.n)]
+                    row[wish[len(ids)] if len(ids) < len(wish) else v.eos[0]] += r.choice((9, 9, 9, 2))
+                    g = random.Random(f"{seed} {len(ids)}")
+                    return [x - math.log(-math.log(g.random() or .5)) for x in row] if noise else row
+
+                def pick(row, bits=None):
+                    return max((t for t in range(v.n) if bits is None or C.Constraint.allowed(bits, t)), key=row.__getitem__)
+                for noise in (False, True):
+                    a, b = [], []
+                    before.restart()
+                    fast.restart()
+                    while len(a) < 90 and (not a or a[-1] not in v.eos):
+                        a.append(pick(score(a, noise), before.mask()))
+                        before.feed(a[-1])
+                    while len(b) < 90 and (not b or b[-1] not in v.eos):
+                        window = []
+                        for _ in range(5):
+                            window.append(pick(score(b + window, noise)))
+                        answer = fast.check(window)
+                        if answer != "MO":
+                            k, bits = int(answer.split()[1]), C.base64.b64decode(answer.split()[2])
+                            window = window[:k] + [pick(score(b + window[:k], noise), bits)]
+                            self.redrawn += 1
+                        for t in window:                # (up to the turn's end, as the engine emits them)
+                            b.append(t)
+                            fast.feed(t)
+                            if t in v.eos or len(b) == 90:
+                                break
+                    self.assertIsNone(fast.failed)
+                    if cls is CallTokenizer:
+                        self.assertEqual(a, b)
+                    judge = C.ToolConstraint(v, C.tool_matcher(v, TOOLS), True)
+                    for t in b:
+                        judge.feed(t)
+                    self.assertIsNone(judge.failed)
+        self.assertGreater(self.redrawn, 10)
+    redrawn = 0
+
+    def test_a_refused_draw_taken_again_has_the_masked_distribution(self):
+        """By temperature alone: q(y) + q(not allowed) * p(y) = p(y)."""
+        r = random.Random(1)
+        row = [math.exp(r.gauss(0, 2)) for _ in range(50)]
+        allowed = set(r.sample(range(50), 20))
+        q, inside = [x / sum(row) for x in row], sum(row[t] for t in allowed)
+        for t in range(50):
+            p = row[t] / inside if t in allowed else 0.0
+            self.assertAlmostEqual((q[t] if t in allowed else 0.0) + (1 - sum(q[a] for a in allowed)) * p, p)
+
+    def test_the_engine_may_keep_less_than_it_showed(self):
+        v, _, c = self.pair(CallTokenizer, TOOLS)
+        ids = v.tok.encode(call("read", ("path", "ab")), parse_special=True)
+        self.assertEqual(c.check(ids[:20]), "MO")
+        for t in ids[:12]:
+            c.feed(t)
+        self.assertEqual(c.check(ids[12:]), "MO")
+        for t in ids[12:]:
+            c.feed(t)
+        self.assertEqual((c.idle, c.failed, c.ahead), (True, None, []))
+        self.assertTrue(c.check([c.tool_call, *v.eos]).startswith("MR 1 "))      # no end inside a call
+        self.assertEqual(c.check([ord("a"), v.eos[0], c.tool_call, ord("x")]), "MO")       # nothing behind the end is emitted
+
+    @unittest.skipIf(os.name == "nt", "the fake engine is started through a POSIX shell script")
+    def test_over_the_pipe(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"FAKE_LOG": d + "/log", "STRATA_TOOL_MASK_ARGS": "1"}):
+            exe = Path(d, "strata")
+            exe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(C.__file__).with_name("fake_mask_engine.py")}" "$@"\n')
+            exe.chmod(0o755)
+            os.environ["FAKE_SCRIPT"] = "Look.\n\n" + Server.WRONG.replace("reed", "rxead") + "\n" + call("stop")
+            engine = StrataEngine(str(exe), ["--max-context", "65536", "--check"])
+            try:
+                svc, tools = Service(engine, TextTokenizer(), TEMPLATE), [t["function"] for t in TOOLS]
+                got = [x.call for k, x in svc.run(svc.tok.encode("go"), False, tools, 999, {}, threading.Event()) if k == "event" and x.kind == "tool_call"]
+                self.assertEqual([(c.name, c.arguments) for c in got], [("read", {"limit": 7, "path": "a.c"}), ("stop", {})])
+                gen = engine.generate([1, 2], 99, svc._with_constraint({}, tools, False, called=["read"]), threading.Event())
+                next(gen)
+                gen.close()                             # stopped while the engine waits for an answer
+                self.assertEqual(len(list(engine.generate([1, 2], 9, {}, threading.Event()))), 9)
+            finally:
+                engine.close()
+            self.assertEqual(set(Path(d, "log").read_text().split()), {"MO", "MR"})
 
 
 @need

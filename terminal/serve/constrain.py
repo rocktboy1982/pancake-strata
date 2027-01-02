@@ -13,6 +13,12 @@ engine that said token_mask=2 sends them); the server answers on stdin with one 
     MKN <n> <b0> ...    constrained, n rows: row i is the mask for the token after the engine's i-th draft (the same
                         encoding as MK).  Only sent in answer to `MQ d...`; an engine that knows only MK never sees it.
 
+With `mask=2` on GEN (INFO mask_check=1; ToolConstraint only) nothing is asked before a window; the engine shows the tokens
+the window would keep, `MV t0 t1 ...`, and the server answers
+
+    MO                  all of them stand
+    MR <k> <base64>     t0 .. tk-1 stand; token k is drawn again under this mask, and ends the window
+
 The grammar is the request's JSON schema (json_object: any object), and with tools also "<tool_call> + anything": a
 turn that calls tools stays a tool call (the server's own parser reads it), a turn that answers is the schema's JSON
 token for token.  Leading whitespace is allowed before either.  The thinking is not constrained: the mask starts
@@ -654,6 +660,7 @@ class ToolConstraint(Constraint):
         self.unused, self.single = matcher, single        # unused: the set's own, never fed
         self.between = self.idle = self.tool_call is not None and not with_json     # idle: outside a call, nothing to hold
         self.start, self.fed = armed, []                  # what sync() needs: the turn's ids since it began
+        self.ahead: list[int] = []                        # the ids check() has read and feed() has not seen yet
 
     def active(self) -> bool:
         return super().active() and not self.idle
@@ -697,8 +704,53 @@ class ToolConstraint(Constraint):
         text = [base64.b64encode(b).decode("ascii") for b in rows]
         return "MK " + text[0] if len(rows) == 1 else f"MKN {len(rows)} " + " ".join(text)
 
+    def check(self, ids) -> str:
+        """The answer to the engine's `MV` line (GEN mask=2, engine/include/strata/core/token_mask.hpp): the tokens a window that
+        ran free would keep.  "MO": all stand.  "MR k <mask>": ids[k] does not; the engine draws it again under the mask.
+        No mask is computed, sent or applied for a window that follows the grammar, and the engine waits for nothing before one.
+        (Where one text alone can follow, a mask holds only its usual split into tokens; here the model's own split stands.)
+
+        What is emitted follows the grammar exactly as with the masks: each kept token was accepted by the matcher or drawn
+        under its mask.  How it is drawn: x from the free distribution q, and if x is outside the allowed set A, y from the masked
+        one p (a random number of its own).  P(y) = q(y) + q(not A) p(y).  Greedy, and sampling by temperature, penalties and
+        biases alone: p = q / q(A) on A, so P = p, the draw under the mask.  With top_k, top_p or min_p the cut is made before the
+        check where the masks make it after: a token the free cut leaves out comes up only behind a refusal.  The same rule
+        as STRATA_TOOL_GUARD and --grammar on.  A seed gives another text than with the masks: one uniform number is read against
+        another sum."""
+        if self.ahead:                                    # the engine kept fewer than it had shown
+            self.restart(self.fed, thinking=not self.start)
+        for k, t in enumerate(ids):
+            if self.failed is not None:
+                return "MO"
+            if self.active() and not self.m.try_consume_tokens([t]):
+                bits = self.mask()
+                if bits is None:
+                    return "MO"
+                self.masked += 1
+                return f"MR {k} " + base64.b64encode(bits).decode("ascii")
+            elif self.active():
+                self._after()
+            else:
+                self._step(t)
+            self.ahead.append(t)
+            if t in self.vocab.eos:
+                break                                     # (the engine emits nothing behind it)
+        return "MO"
+
+    def _after(self) -> None:
+        if self.between and not self.single and self.m.is_stopped():
+            self.idle = True                              # the call is complete
+
     def feed(self, t: int) -> None:
+        if self.ahead:
+            if self.ahead[0] == t:
+                self.fed.append(self.ahead.pop(0))
+                return None
+            self.restart(self.fed, thinking=not self.start)
         self.fed.append(t)
+        return self._step(t)
+
+    def _step(self, t: int) -> None:
         if self.failed is not None or not self.armed:
             return super().feed(t)                        # (not armed: the thinking, up to its end)
         if self.idle:
@@ -707,9 +759,7 @@ class ToolConstraint(Constraint):
             self.idle = not self.m.reset()
         if not self.m.consume_token(t):
             return self.give_up(self.m.get_error() or f"token {t} is outside the grammar")
-        if self.between and not self.single and self.m.is_stopped():
-            self.idle = True                              # the call is complete
-        return None
+        return self._after()
 
     def observe(self, ids) -> None:
         """All of them: a forced call's opening stands behind the thinking's end."""
@@ -719,10 +769,10 @@ class ToolConstraint(Constraint):
     def restart(self, ids=(), thinking: bool = False) -> None:
         """A new turn of the reply begins: `ids` stand in it already (a forced call's opening)."""
         self.failed, self.armed, self.idle, self.m = None, not thinking, self.between, self.unused.deep_copy()   # (an error cannot be reset)
-        self.start, self.fed, self.tail = self.armed, [], b""
+        self.start, self.fed, self.ahead, self.tail = self.armed, [], [], b""
         self.observe(ids)
 
     def sync(self, mark: int, ids) -> None:
         """The ids fed since `mark` (a len(fed)) turned out to be `ids`: the loop guard drops repeats the engine wrote already."""
-        if self.fed[mark:] != list(ids):
+        if self.ahead or self.fed[mark:] != list(ids):
             self.restart(self.fed[:mark] + list(ids), thinking=not self.start)

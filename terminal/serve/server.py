@@ -2271,7 +2271,10 @@ class StrataEngine:
         # "MQ d1 d2 ..." (token_mask=2): the drafts become the multi-row lookahead (serve/constrain.py 1-2);
         # a bare "MQ" is answered as before, so an older engine never sees MKN.
         drafts = [int(w) for w in line.split()[1:] if w.lstrip("-").isdigit()]
-        line = "MF" if c is None else c.reply(drafts=drafts or None)
+        if line.startswith("MV"):                        # (mask=2: the tokens of the window that ran)
+            line = "MO" if c is None else c.check(drafts)
+        else:
+            line = "MF" if c is None else c.reply(drafts=drafts or None)
         try:
             self.proc.stdin.write(line + "\n")
             self.proc.stdin.flush()
@@ -4470,7 +4473,8 @@ class StrataEngine:
             f"GEN {int(max_new)}{self._gen_keys(sampling)}{pen}{self.draft_file_key(cancel)}{class_profile.key(getattr(self, 'info', None), ids)}{held}"
         c = (sampling or {}).get(constrain.KEY) if self.supports_mask and not embeddings else None
         if c is not None:
-            head += " mask=1"                               # the engine asks MQ before every window
+            # the engine asks MQ before every window, or (mask=2) shows the tokens of each one behind it: MV, c.check()
+            head += " mask=2" if hasattr(c, "check") and str((getattr(self, "info", None) or {}).get("mask_check")) == "1" else " mask=1"
         if prefill_only:                                 # split serving (serve/split.py): read the prompt, make no token
             if embeddings or int(max_new) != 0:
                 raise ValueError("prefill_only is a text prompt and max_new 0")
@@ -4547,7 +4551,7 @@ class StrataEngine:
                 if stall_state:
                     stall_state.clear()
                     
-                if line.startswith("MQ"):                           # serve/constrain.py: the mask for the next window
+                if line.startswith(("MQ", "MV")):                   # serve/constrain.py: the mask for the next window, or a check of the last
                     self._mask_reply(c, line)
                     continue
 
@@ -4644,8 +4648,8 @@ class StrataEngine:
                     except queue.Empty:
                         raise self._silent("the engine did not finish the request after it was stopped (STOP) "
                                            f"within {allow:.0f} s") from None
-                    if line is not None and line.startswith("MQ"):   # stopped: it still waits for an answer
-                        self._mask_reply(None)
+                    if line is not None and line.startswith(("MQ", "MV")):   # stopped: it still waits for an answer
+                        self._mask_reply(None, line)
                         continue
                     if line is None or line.startswith("ERR"):
                         break

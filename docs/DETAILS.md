@@ -805,7 +805,11 @@ the close, and the values. A value that is not a string is JSON after its own sc
 beside the declared ones are refused unless `additionalProperties` lets them in. It works for a forced `tool_choice`, for
 several calls in a turn (one at most with `parallel_tool_calls: false` or Anthropic's `disable_parallel_tool_use`) and for the
 call branch beside a JSON format. Where `<tool_call>` is one token the text around the calls stays free and drafts run up to
-the tag; inside a call they go on with `token_mask=2`. Not held: conditions over several parameters, a pattern with
+the tag; inside a call they go on with `token_mask=2`. An engine that says `mask_check=1` in its INFO line (the serial path of
+CUDA and HIP, not with `--batch`) is not asked before a window at all: the window runs free, its tokens are shown to the server behind
+it (`MV`), and the first one that leaves the grammar is drawn again under its mask. Every token that comes out is still one the grammar
+allows; with `top_k`, `top_p` or `min_p` the cut is made before the check instead of after the mask, and a seed gives another text
+than with the masks. Against a stand-in engine with 15 ms windows the masks cost 3.0 ms of host time per window, the check 0.09 ms. Not held: conditions over several parameters, a pattern with
 look-around, "each once" past 63 parameters; what cannot be held costs that parameter or tool alone its check, and the log
 names it. A tool set is compiled once and kept (16 sets); 30 tools of 10 parameters took 16 ms, a mask 0.02 ms in free text,
 0.1 ms in JSON and 2 ms at a tag or in a string with a `maxLength` (248K tokens, llguidance 1.11.0). A request held this way
